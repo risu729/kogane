@@ -180,8 +180,9 @@ also bundles the Worker and applies the schema there), keeps its seeding and any
 schema setup of its own in `beforeAll`, disposes it in `afterAll`, and declares
 its cases with `settledTest()` from `services/processor/test/support/settle.ts`.
 That `test` keeps each case's body, and its `afterEach` waits for the body to
-settle before the next case begins, so a timeout fails that case alone; Bun
-still reports a late rejection as an error between tests. The wait is bounded by
+settle before the next case begins, so a timeout fails that case alone. The hook
+prints a rejection that arrives after the timeout, which Bun 1.5 no longer
+reports by itself. The wait is bounded by
 `afterEach`'s default 5 s deadline: a body that has not settled by then fails
 its case at the hook and goes on running while the next case reads the store.
 `settledTest()` refuses `test.concurrent`, since it keeps one body at a time;
@@ -208,8 +209,9 @@ before, and the probe's route cases still run. Their local server and seeding
 stay in `beforeAll`, the browser is closed in `afterAll`, and their cases are
 declared with `settledTest()` from `apps/web/test/settle.ts`. That `test`
 keeps each case's body, and its `afterEach` waits for the body to settle before
-the next case begins, so a timeout fails that case alone; Bun still reports a
-late rejection as an error between tests. The wait is bounded by `afterEach`'s
+the next case begins, so a timeout fails that case alone. The hook prints a
+rejection that arrives after the timeout, which Bun 1.5 no longer reports by
+itself. The wait is bounded by `afterEach`'s
 default 5 s deadline: a body that has not settled by then fails its case at the
 hook and goes on driving the browser while the next case runs.
 `activity-semantics.browser.test.ts` and `synthetic-display.browser.test.ts`
@@ -347,7 +349,7 @@ installation still needs network access.
 | `Checks`                    | Every hk linter and the complete native remainder, storage suite and Worker validations |
 | `Processor (1/2)`           | First native processor file shard, serial on its own runner                             |
 | `Processor (2/2)`           | Second native processor file shard, serial on its own runner                            |
-| `Processor` | Fail if the processor matrix fails, times out or unexpectedly skips |
+| `Processor`                 | Fail if the processor matrix fails, times out or unexpectedly skips                     |
 | `Generate Actions Timeline` | Publish the run timeline                                                                |
 
 The workflow runs for every pull request and every push to `main`, including

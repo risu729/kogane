@@ -5,8 +5,9 @@
 // `settledTest()` keeps each case's body and registers an `afterEach` that
 // waits for it to settle, so the next case starts only once it has. The wait
 // is bounded by `afterEach`'s default 5 s deadline: a body that has not
-// settled by then fails its case at the hook and goes on running. A late
-// rejection is still reported by Bun as an error between tests.
+// settled by then fails its case at the hook and goes on running. The hook
+// prints a rejection that arrives after the timeout: Bun 1.4 also reports it as
+// an error between tests, Bun 1.5 no longer does.
 //
 // The browser itself must launch while the module loads (a top-level `await`),
 // not in `beforeAll`: at a timeout Bun SIGTERMs every process a hook or a case
@@ -43,19 +44,31 @@ const FACTORIES = new Set([
 /** Call once at the top level of a test file, before its cases. */
 export function settledTest(): typeof bunTest {
   let body: unknown;
+  let settled = true;
   afterEach(async () => {
     const running = body;
+    const late = !settled;
     body = undefined;
     try {
       await running;
-    } catch {
-      // The case has already failed with this rejection, or timed out.
+    } catch (error) {
+      // A body settled before this hook failed its case with this rejection.
+      // A late one belongs to a case that timed out and is shown nowhere else.
+      if (late) console.error("settledTest: a timed-out case rejected late:", error);
     }
   });
   const keep = (fn: Callable): Callable => {
     const kept = function (this: unknown, ...args: unknown[]) {
-      body = fn.apply(this, args);
-      return body;
+      const running = fn.apply(this, args);
+      body = running;
+      settled = !(running instanceof Promise);
+      if (running instanceof Promise) {
+        const settle = () => {
+          if (body === running) settled = true;
+        };
+        running.then(settle, settle);
+      }
+      return running;
     };
     // Bun reads a case's arity to decide whether to pass `done`.
     Object.defineProperty(kept, "length", { value: fn.length });
