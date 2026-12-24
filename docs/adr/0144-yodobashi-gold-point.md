@@ -79,7 +79,9 @@ when something not collected so far starts to be used.
 ### Decision
 
 Use Browser Run with at most one submit per run and stop at any refusal,
-challenge or second password request. Seed the schedule disabled in CORE 0162.
+challenge or second password request. The limit is enforced on the browser's
+requests, because an answer that reloads itself makes Chromium post the form
+again. Seed the schedule disabled in CORE 0162.
 Store only the validated projection above.
 
 Open the history page after the balance and report whether it still says that
@@ -93,14 +95,15 @@ release is unchanged, because no earlier Yodobashi row exists.
 
 ### Consequences
 
-A new kind of point, a zero balance or a changed layout fails the run instead
-of giving a wrong total. A history page that always asks for the password again
-leaves activity unknown. A change of the balance itself is still collected.
+A new kind of point in the widget, a zero balance or a changed layout fails the
+run instead of giving a wrong total. One shown elsewhere is not noticed. A
+history page that always asks for the password again leaves activity unknown. A
+change of the balance itself is still collected.
 
 ### Verification
 
-Offline Chromium tests drive the real browser module through the form checks,
-the single submit, refusals, other widgets and every history state. The sealed
-run test covers registration, the reward holding with its date and a refused
-sign-in. Deployment, a fresh sign-in, the first provider read and production
-READ need separate verification.
+Offline Chromium tests drive the real browser module and Puppeteer client
+through the form checks, the single submit, answers that repeat it, refusals,
+other widgets and every history state. The sealed run test covers registration,
+the reward holding with its date and a refused sign-in. Deployment, a fresh
+sign-in, the first provider read and production READ need separate verification.

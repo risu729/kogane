@@ -1,11 +1,15 @@
 // These functions are serialized and run in the provider's page. They may
-// reference nothing outside their own body, even after bundling, and never
-// return an input value, HTML or a link.
+// reference nothing outside their own body and never return an input value,
+// HTML or a link. They name no inner function: the bundler would wrap it in
+// its own helper, which the page does not have.
 
-/** The one public sign-in form. The provider's own script adds the submit
- * marker and posts the form when its button is clicked. */
+/** The one public sign-in form, holding exactly these values. The provider's
+ * own script adds the submit marker and posts the form when its button is
+ * clicked. */
 export function loginForm(
-  phase: "empty" | "identified" | "filled" | "submit",
+  memberId: string,
+  secret: string,
+  submit: boolean,
 ): "ready" | "unsupported" {
   const origin = "https://order.yodobashi.com";
   if (location.href !== origin + "/yc/login/index.html") return "unsupported";
@@ -42,11 +46,12 @@ export function loginForm(
     button.target ||
     !button.getClientRects().length ||
     button.innerText.trim() !== "ログイン" ||
-    Boolean(id.value) !== (phase !== "empty") ||
-    Boolean(password.value) !== (phase === "filled" || phase === "submit")
+    // A length limit or a moved focus would spend an attempt on a wrong value.
+    id.value !== memberId ||
+    password.value !== secret
   )
     return "unsupported";
-  if (phase === "submit") button.click();
+  if (submit) button.click();
   return "ready";
 }
 
@@ -82,10 +87,12 @@ export function readAccountWidget(): unknown {
   const header = labels[0];
   const row = header?.parentElement;
   const cell = row?.children[1];
+  const widget = header?.closest(".pointInfoWidget");
+  const table = header?.closest("table");
   if (
     labels.length !== 1 ||
     !(header instanceof HTMLElement) ||
-    !header.closest(".pointInfoWidget .gpDetailBox > .gpUnit > table") ||
+    !table?.matches(".pointInfoWidget .gpDetailBox > .gpUnit > table") ||
     document.querySelectorAll(".pointInfoWidget .gpDetailBox .gpUnit").length !== 1 ||
     row?.children.length !== 2 ||
     !cell?.matches("td.txtArea") ||
@@ -106,27 +113,48 @@ export function readAccountWidget(): unknown {
   )
     return null;
   const [label, amount, unit, through, until] = parts.map((part) => part!.innerText.trim());
-  // Text beside the known spans would change what the total means.
   if (
-    (cell as HTMLElement).innerText.replace(/\s+/gu, "") !==
-    [amount, unit, through, until].join("").replace(/\s+/gu, "")
+    // Text beside the known spans would change what the total means.
+    table.innerText.replace(/\s+/gu, "") !==
+      [label, amount, unit, through, until].join("").replace(/\s+/gu, "") ||
+    // Another amount of points in the widget is a holding of another kind.
+    Array.from(widget!.querySelectorAll<HTMLElement>("*")).some(
+      (element) =>
+        !element.contains(table) &&
+        !table.contains(element) &&
+        element.getClientRects().length &&
+        /(?:ポイント|pt)[^\p{L}\d]*\d|\d(?:ゴールド)?(?:ポイント|pt)/iu.test(
+          element.innerText.replace(/\s+/gu, ""),
+        ),
+    )
   )
     return null;
   return { label, amount, unit, through, validity: until };
 }
 
-/** Whether the point history still shows no activity. Rows are never read. */
-export function historyState(): "empty" | "activity" | "unknown" {
+/** Whether the point history shows its empty notice or a dated row, or null
+ * when it shows neither. The rows themselves are never returned. */
+export function historyState(): "empty" | "activity" | null {
   if (location.href !== "https://order.yodobashi.com/yc/mypage/pointhistory/index.html")
-    return "unknown";
-  const text = document.body.innerText;
-  if (!text.includes("ゴールドポイントご利用履歴一覧")) return "unknown";
-  const notices = Array.from(
-    document.querySelectorAll<HTMLElement>("form#js_i_form div.nb"),
-  ).filter((element) => element.getClientRects().length);
-  return notices.some(
-    (element) => element.innerText.trim() === "ゴールドポイントご利用履歴はございません。",
+    return null;
+  if (!document.body.innerText.includes("ゴールドポイントご利用履歴一覧")) return null;
+  const shown = Array.from(
+    document.querySelectorAll<HTMLElement>("form#js_i_form :is(div.nb, tr, li)"),
+  ).filter((element) => element.getClientRects().length && !element.closest(".pointInfoWidget"));
+  if (
+    shown.some(
+      (element) =>
+        element.matches("div.nb") &&
+        element.innerText.trim() === "ゴールドポイントご利用履歴はございません。",
+    )
   )
-    ? "empty"
-    : "activity";
+    return "empty";
+  // No row was ever seen, so only its date is assumed. An error text has none.
+  return shown.some(
+    (element) =>
+      element.matches("tr, li") &&
+      /\d{4}(?:年|[/.-])\d{1,2}(?:月|[/.-])\d{1,2}/u.test(element.innerText),
+  )
+    ? "activity"
+    : null;
 }

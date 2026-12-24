@@ -9,22 +9,27 @@
 The `kogane-yodobashi-collector` Worker opens a fresh desktop browser with the
 `BROWSER` binding for the whole collection. There is no Container, Durable
 Object, saved login or credential in R2. The owner supplies
-`YODOBASHI_MEMBER_ID` and `YODOBASHI_PASSWORD` as Worker secrets. Without them
-a run ends as `not-configured` before a browser starts.
+`YODOBASHI_MEMBER_ID` and `YODOBASHI_PASSWORD` as Worker secrets. Without them,
+or with a line break or another control character in one, a run ends as
+`not-configured` before a browser starts.
 
 1. Open the account page. The provider redirects a signed-out visitor to its
    sign-in page and is expected to return there afterwards.
-2. Check the address, the form, its POST address, the two inputs, the selected
-   member choice and the button before each input is filled and again before the
-   click. Record the `yodobashi-com` attempt, then click once.
+2. Check the address, the form, its POST address, the exact values of the two
+   inputs, the selected member choice and the button before each input is filled
+   and again before the click. Record the `yodobashi-com` attempt, then click
+   once.
 3. Open the account page unless the sign-in already ended there, and read the
    one dated total.
 4. Open the point history and note only whether it still says that there is no
    history.
 
-An earlier sign-in reached the provider's retry limit, so a run submits the
-form **at most once**, also when the history asks for the password again. It
-stops at a refused page (403 or 429), a CAPTCHA or code request, another form
+An earlier sign-in reached the provider's retry limit, so a run submits the form
+**at most once**, also when the history asks for the password again. A page that
+reloads itself would make the browser post the form again, so
+[the shared guard](../../packages/collection/src/single-submit.ts) stops every
+later POST before it leaves; the trace counts them as `login-repeats-blocked`.
+It stops at a refused page (403 or 429), a CAPTCHA or code request, another form
 or an unconfirmed sign-in. It answers none of them and never retries.
 
 The Processor owns the schedule. CORE 0162 seeds a **disabled** daily job at
@@ -42,9 +47,10 @@ of
 HTML, form values and member identity are never stored. The terminal is written
 last under `runs/yodobashi/` in `DATA`, by producer `collector-yodobashi`.
 
-A second total, another unit, extra text in the widget, a zero balance or a
-missing date fails the run as `balance-unsupported`. A new kind of point
-therefore shows up as a failed collection, never as a wrong total.
+A second total, another unit, extra text in the table of the total, another
+amount of points anywhere in the widget, a zero balance or a missing date fails
+the run as `balance-unsupported`. A new kind of point in the widget therefore
+shows up as a failed collection. One shown elsewhere on the page is not noticed.
 
 ## Activity that is not collected
 
@@ -57,9 +63,9 @@ change the outcome of the balance.
 | State | Meaning |
 | --- | --- |
 | `empty` | The page says that there is no history in its three-month window |
-| `activity` | The page no longer says so: points were added or used |
+| `activity` | The page shows a row with a date: points were added or used |
 | `sign-in-required` | The page asked for the password again, so the state is unknown |
-| `unknown` | Another page or an error |
+| `unknown` | Neither of the two within three seconds, another page or an error |
 | `not-attempted` | The run failed first or reached its deadline |
 
 ## First production check
@@ -86,7 +92,8 @@ change the outcome of the balance.
 
 Run `mise run //services/collector-yodobashi:ci` and
 `mise run //services/collector-yodobashi:dry-run`. The browser tests drive the
-real module in the repository's Playwright Chromium (or `CHROMIUM_PATH`). Every
-request is answered locally with synthetic pages.
+real module and the real Puppeteer client in the repository's Playwright
+Chromium (or `CHROMIUM_PATH`). Every host name resolves to a local server with
+synthetic pages, whose certificate `openssl` makes for the test.
 `services/processor/test/yodobashi-pipeline.test.ts` covers registration,
 parsing, publication and the reward claim.

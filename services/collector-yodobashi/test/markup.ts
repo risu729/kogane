@@ -31,6 +31,6 @@ export function accountPage(points = GOLD_POINT, expiration = EXPIRATION, extra 
     <th>ゴールドポイント</th><td class="txtArea">${points}${expiration}</td></tr></table></div>${extra}</div></div>`;
 }
 
-const HEADING = "<h1>ゴールドポイントご利用履歴一覧</h1>";
+export const HEADING = "<h1>ゴールドポイントご利用履歴一覧</h1>";
 export const EMPTY_HISTORY = `${HEADING}<form id="js_i_form"><div class="nb">ゴールドポイントご利用履歴はございません。</div></form>`;
-export const ACTIVE_HISTORY = `${HEADING}<form id="js_i_form"><table><tr><td>SYNTHETIC ROW</td></tr></table></form>`;
+export const ACTIVE_HISTORY = `${HEADING}<form id="js_i_form"><table><tr><td>2096年1月2日</td><td>SYNTHETIC ROW</td></tr></table></form>`;

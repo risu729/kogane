@@ -109,11 +109,14 @@ afterEach(async () => {
  * table. 0160 creates `vpass_statement_slots`, which today's transaction read
  * joins (ADR 0129 amendment 2026-12-24), with its triggers and an index; 0063
  * rebuilds none of the tables they are on, and no unit here is a Vpass one.
+ * 0152 declares the source `yodobashi`, which today's ingest bootstrap grants
+ * its producer; it only adds that source's own rows.
  */
 const LATER_MIGRATIONS = [
   "0086_collection_provider_failure_code.sql",
   "0113_aggregator_link_status_observations.sql",
   "0117_account_mapping_roles.sql",
+  "0152_yodobashi_balance.sql",
   "0160_vpass_statement_slots.sql",
 ];
 

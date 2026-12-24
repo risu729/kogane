@@ -35,6 +35,16 @@ const FROZEN = {
   retire: frozen("retire-replaced-jobs"),
 } as const;
 
+/** What the frozen candidate read binds after the release and the limit: the
+ * mapping rules of its own day. A rule added since names a source that no store
+ * here holds. */
+const FROZEN_REWARD_VALUES: readonly string[] = JSON.parse(
+  readFileSync(
+    new URL("./fixtures/scheduled-read-starts/reward-candidates.bindings.json", import.meta.url),
+    "utf8",
+  ),
+);
+
 const NOW = 4_070_908_800_000;
 const LANES = ["incremental", "repair", "replay"] as const;
 const REGISTRY = JSON.stringify(
@@ -234,7 +244,10 @@ function afterRetirement(db: Database, sql: string): unknown[] {
 type Reads = Record<"ready" | "valuationBound" | "positionBound" | "reward" | "retire", string>;
 /** Every answer of one set of texts, the pages cut at several limits. */
 function answers(db: Database, reads: Reads): Record<keyof Reads, unknown[]> {
-  const { bindings } = rewardCandidateQuery(REWARD_PROMOTION_RELEASE, 1);
+  const values =
+    reads.reward === FROZEN.reward
+      ? FROZEN_REWARD_VALUES
+      : rewardCandidateQuery(REWARD_PROMOTION_RELEASE, 1).bindings.slice(2);
   return {
     ready: LANES.flatMap((lane) =>
       [1, 5, 1000].map((limit) =>
@@ -244,7 +257,7 @@ function answers(db: Database, reads: Reads): Record<keyof Reads, unknown[]> {
     valuationBound: rows(db, reads.valuationBound),
     positionBound: rows(db, reads.positionBound),
     reward: [1, 7, 5000].map((limit) =>
-      rows(db, reads.reward, [bindings[0]!, limit, ...bindings.slice(2)]),
+      rows(db, reads.reward, [REWARD_PROMOTION_RELEASE, limit, ...values]),
     ),
     retire: afterRetirement(db, reads.retire),
   };
@@ -457,13 +470,16 @@ const MORE_CANDIDATES = 100;
 const ROWS_PER_CANDIDATE = 20;
 
 test("rows read do not grow with history that cannot match, and fall below the text replaced", async () => {
-  const { bindings } = rewardCandidateQuery(REWARD_PROMOTION_RELEASE, 500);
   const args: Record<keyof Reads, readonly (string | number | null)[]> = {
     ready: ["incremental", PARSE_MAX_ATTEMPTS, NOW, REGISTRY, 25],
     valuationBound: [],
     positionBound: [],
-    reward: bindings,
+    reward: rewardCandidateQuery(REWARD_PROMOTION_RELEASE, 500).bindings,
     retire: [REGISTRY, null, NOW],
+  };
+  const frozenArgs = {
+    ...args,
+    reward: [REWARD_PROMOTION_RELEASE, 500, ...FROZEN_REWARD_VALUES],
   };
   const measured: Record<string, Record<keyof Reads, { before: number; after: number }>> = {};
   await Promise.all(
@@ -478,16 +494,16 @@ test("rows read do not grow with history that cannot match, and fall below the t
       const source = historyStore(days, candidates);
       await copyIntoD1(source, db);
       source.close();
-      const read = async (key: keyof Reads, sql: string) =>
+      const read = async (sql: string, values: readonly (string | number | null)[]) =>
         await db
           .prepare(sql)
-          .bind(...args[key])
+          .bind(...values)
           .all();
       const result = {} as Record<keyof Reads, { before: number; after: number }>;
       for (const key of Object.keys(args) as (keyof Reads)[]) {
         // Nothing here is replaced, so the retirement writes no row either way.
-        const before = await read(key, FROZEN[key]);
-        const after = await read(key, CURRENT[key]);
+        const before = await read(FROZEN[key], frozenArgs[key]);
+        const after = await read(CURRENT[key], args[key]);
         expect(after.results).toEqual(before.results);
         expect(after.meta.changes).toBe(0);
         result[key] = { before: before.meta.rows_read, after: after.meta.rows_read };

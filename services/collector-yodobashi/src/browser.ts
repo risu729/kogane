@@ -3,6 +3,7 @@ import {
   readPageContext,
   type createTrace,
 } from "../../../packages/collector-diagnostics/src/trace";
+import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
 import { YodobashiFailure, type Failure, type MemberSession } from "./collection";
 import { historyState, interruption, loginForm, readAccountWidget } from "./page";
 
@@ -14,6 +15,8 @@ export const HISTORY = ORIGIN + "/yc/mypage/pointhistory/index.html";
 /** The only addresses whose responses are traced. */
 const TRACED: ReadonlySet<string> = new Set([LOGIN, LOGIN_POST, ACCOUNT, HISTORY]);
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 30_000 };
+/** Typing one of these presses a key, and a line break can submit the form. */
+const CONTROL = /\p{Cc}/u;
 type Trace = ReturnType<typeof createTrace>;
 type Navigation = Awaited<ReturnType<Page["goto"]>>;
 
@@ -57,22 +60,40 @@ async function assertAdmitted(page: Page, response: Navigation): Promise<"sign-i
   return state;
 }
 
-async function submitLogin(page: Page, credentials: Credentials): Promise<void> {
+/** The first answer of a page function that is not null, for pages that finish
+ * rendering after their document has loaded. */
+async function settled<T>(page: Page, read: () => T, timeout: number): Promise<Awaited<T> | null> {
+  try {
+    const handle = await page.waitForFunction(read, { timeout });
+    return (await handle.jsonValue()) as Awaited<T>;
+  } catch {
+    return null;
+  }
+}
+
+async function submitLogin(
+  page: Page,
+  { memberId, password, beforeLogin }: Credentials,
+  repeated: Promise<never>,
+): Promise<void> {
   // Asking for the account page first lets the provider return there itself.
   const opened = await page.goto(ACCOUNT, NAV);
   await assertAdmitted(page, opened);
   if (!opened?.ok() || page.url() !== LOGIN) throw new YodobashiFailure("login-form-unsupported");
-  const check = async (phase: Parameters<typeof loginForm>[0]) => {
-    if ((await page.evaluate(loginForm, phase)) !== "ready")
+  const check = async (...expected: Parameters<typeof loginForm>) => {
+    if ((await page.evaluate(loginForm, ...expected)) !== "ready")
       throw new YodobashiFailure("login-form-unsupported");
   };
-  await check("empty");
-  await page.type("#memberId", credentials.memberId);
-  await check("identified");
-  await page.type("#password", credentials.password);
-  await check("filled");
-  await credentials.beforeLogin();
-  const [answered] = await Promise.all([page.waitForNavigation(NAV), check("submit")]);
+  await check("", "", false);
+  await page.type("#memberId", memberId);
+  await check(memberId, "", false);
+  await page.type("#password", password);
+  await check(memberId, password, false);
+  await beforeLogin();
+  const [answered] = await Promise.all([
+    Promise.race([page.waitForNavigation(NAV), repeated]),
+    check(memberId, password, true),
+  ]);
   if ((await assertAdmitted(page, answered)) === "sign-in" || !answered?.ok())
     throw new YodobashiFailure("login-unconfirmed");
 }
@@ -90,8 +111,10 @@ export async function openSession(
   binding: BrowserRun,
   credentials: Credentials,
   trace: Trace,
+  settleMs = 3_000,
 ): Promise<MemberSession> {
-  if (!credentials.memberId || !credentials.password) throw new YodobashiFailure("not-configured");
+  if ([credentials.memberId, credentials.password].some((value) => !value || CONTROL.test(value)))
+    throw new YodobashiFailure("not-configured");
   trace.secret(credentials.memberId);
   trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
@@ -102,6 +125,21 @@ export async function openSession(
     const page = await step(trace, "member-tab", "browser-unavailable", () => browser.newPage());
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
     page.setDefaultTimeout(NAV.timeout);
+    // A service worker's requests would pass the guard by.
+    await page.setBypassServiceWorker(true);
+    let stopWaiting = () => {};
+    const repeated = new Promise<never>((_resolve, reject) => {
+      stopWaiting = () => reject(new YodobashiFailure("login-unconfirmed"));
+    });
+    repeated.catch(() => {});
+    await guardSingleSubmit(page, LOGIN_POST, {
+      onSubmit: (sent) => trace.count("login-posts", sent),
+      onRepeat: (blocked) => {
+        trace.count("login-repeats-blocked", blocked);
+        // A stopped repeat leaves the navigation open until its time limit.
+        stopWaiting();
+      },
+    });
     page.on("response", (response) => {
       if (TRACED.has(response.url()))
         trace.response({
@@ -116,7 +154,7 @@ export async function openSession(
           trace,
           "member-login",
           "login-unconfirmed",
-          () => submitLogin(page, credentials),
+          () => submitLogin(page, credentials, repeated),
           page,
         );
         await step(trace, "account-page", "navigation-failed", () => openAccount(page), page);
@@ -127,7 +165,7 @@ export async function openSession(
           "read-balance",
           "balance-unsupported",
           async () => {
-            const shown = await page.evaluate(readAccountWidget);
+            const shown = await settled(page, readAccountWidget, settleMs);
             if (shown === null) throw new YodobashiFailure("balance-unsupported");
             return shown;
           },
@@ -143,7 +181,7 @@ export async function openSession(
             // The provider can ask for the password again here. One submit is
             // the limit of a run, so the state stays unknown with its reason.
             if ((await assertAdmitted(page, response)) === "sign-in") return "sign-in-required";
-            return response?.ok() ? await page.evaluate(historyState) : "unknown";
+            return (response?.ok() && (await settled(page, historyState, settleMs))) || "unknown";
           },
           page,
         ),
