@@ -254,7 +254,8 @@ Rules that hold for every collector below:
   request is started by the Processor's dispatch lane, and it collects the job's
   daily scope (for PRESTIA also every statement PDF,
   [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
-  and for SBI VC Trade and SBI Securities every offered document,
+  for SBI VC Trade and SBI Securities every offered document, and for Sony Bank
+  the whole ledger,
   [ADR 0154](adr/0154-recent-months-daily.md)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
@@ -444,11 +445,14 @@ carried over unchanged, so no capture is parsed twice.
 | `delivered-document-NNNN.pdf` (documents run)                                             | `provider_export`            |
 | `manifest.json`                                                                           | `collector_manifest`         |
 
-Every run requests two ranges per currency: the month window `defaultWindow`
-names (stored under the `monthly-` keys) and all retained history through the
-same end date, with no start date (stored under the unprefixed keys, which are
-the ones registration maps;
-[ADR 0099](adr/0099-sony-retained-history.md)). Both must pass the checks below.
+A daily run requests one range per currency, from the first day of the previous
+JST month through yesterday, stored under the unprefixed keys, which are the
+ones registration maps. A run on the 1st or the 15th in Tokyo, or a requested
+one, requests two ([ADR 0154](adr/0154-recent-months-daily.md)): the month
+window `defaultWindow` names (stored under the `monthly-` keys) and all retained
+history through the same end date, with no start date (stored under the
+unprefixed keys; [ADR 0099](adr/0099-sony-retained-history.md)). Every range
+must pass the checks below.
 
 For each currency/window, the first JSON history page's `countCnt` is the
 expected total, already checked against every walked JSON page. A zero total
@@ -504,23 +508,21 @@ writes no terminal instead of publishing the value (G3-08).
 Terminal fields of the core run: `producer: collector-sony-bank`; one unit
 `account` (`unitKind: account`) whose `artifactCount` counts every artifact but
 `manifest.json`, which belongs to the run and names no unit (ADR 0021; until
-then the manifest named the unit and was counted in it); ranges
-`request-window` and, when wallet statements were collected, `wallet-months`;
-one `terminal` report carrying the outcome. Every core run, from the alarm or
-from an operations-API `collect`, neither of which carries a window, requests
-the month window from the first of yesterday's JST month through yesterday
-(`defaultWindow`) and also the provider's whole retained history through
-yesterday, whose files are the parser input (`runSharedCollection`,
-`src/worker.ts`). The terminal states the retained request: `request-window`
-has a null start and yesterday as its end, and `requestedScope.scopeKind` is
-`full_snapshot` over the same bounds, so a later successful run recovers a day
-an earlier missed run did not read, as long as the provider still retains it
-and each currency's retained history fits the 1,000-page walk (beyond it the
-retained step stops the core run, `partial`, with
+then the manifest named the unit and was counted in it); ranges `request-window`
+and, when wallet statements were collected, `wallet-months`; one `terminal`
+report carrying the outcome. The terminal states the range of the files that are
+the parser input (`readWindow`, `src/worker.ts`). For a daily run that is a
+closed window: `request-window` and `requestedScope` (`date_range`) start on the
+first of the previous JST month and end yesterday. For a run that reads
+everything, `request-window` has a null start and yesterday as its end, and
+`requestedScope.scopeKind` is `full_snapshot` over the same bounds, so it
+recovers a day an earlier missed run did not read, as long as the provider still
+retains it and each currency's retained history fits the 1,000-page walk (beyond
+it the retained step stops the core run, `partial`, with
 `history_page_limit_exceeded`). `coverageStatus` is `complete` for a successful
-run, `partial` for a core run that stopped after a step that stores an
-artifact, and `unknown` for a failure. The null start names the
-provider's retention, not proved account-opening coverage.
+run, `partial` for a core run that stopped after a step that stores an artifact,
+and `unknown` for a failure. The null start names the provider's retention, not
+proved account-opening coverage.
 
 The realised-gains and documents runs, read only after the core steps succeed,
 share the core run's ID as `acquisitionSessionRef` and as `attemptId`, since

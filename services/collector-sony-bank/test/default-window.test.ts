@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { defaultWindow } from "../src/worker";
+import { defaultWindow, readWindow } from "../src/worker";
 
 // The window names Japanese calendar dates: Sony Bank books in JST, so the
 // window ends on yesterday's JST date (the last finished JST day), whatever
@@ -64,6 +64,31 @@ describe("defaultWindow", () => {
     expect(defaultWindow(new Date("2026-12-31T15:00:00Z"))).toEqual({
       from: "2026-12-01",
       to: "2026-12-31",
+    });
+  });
+});
+
+describe("readWindow", () => {
+  test("a daily run reads from the first day of the previous month", () => {
+    // 2027-01-05T06:00+09:00.
+    expect(readWindow(new Date("2027-01-04T21:00:00Z"), false)).toEqual({
+      range: "recent",
+      from: "2026-12-01",
+      to: "2027-01-04",
+    });
+  });
+
+  test("the 1st, the 15th and a requested run read everything beside the month window", () => {
+    expect(readWindow(new Date("2026-12-31T21:00:00Z"), false)).toEqual({
+      range: "all",
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+    expect(readWindow(new Date("2027-01-14T21:00:00Z"), false).range).toBe("all");
+    expect(readWindow(new Date("2027-01-04T21:00:00Z"), true)).toEqual({
+      range: "all",
+      from: "2027-01-01",
+      to: "2027-01-04",
     });
   });
 });

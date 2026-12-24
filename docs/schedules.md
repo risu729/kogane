@@ -472,7 +472,8 @@ page and one from an MCP client are the same kind of stored operation.
   then waits), the next scheduled run and the maintenance status, and says that
   the collector runs its daily scope (for PRESTIA also every statement PDF,
   [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
-  and for SBI VC Trade and SBI Securities every offered document,
+  for SBI VC Trade and SBI Securities every offered document, and for Sony Bank
+  the whole ledger,
   [ADR 0154](adr/0154-recent-months-daily.md))
   and that a started collection cannot be taken back. **依頼を送信** sends the
   request; **やめる** sends nothing. After a send whose answer did not say

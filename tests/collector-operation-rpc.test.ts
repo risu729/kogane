@@ -103,9 +103,10 @@ describe("operation connections", () => {
 const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-st-george": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every statement (ADR 0042),
-  // or every delivered document (ADR 0154).
+  // every delivered document or the whole ledger (ADR 0154).
   "collector-prestia-bank": "this.#run(cron, time, true)",
   "collector-sbi-securities": "this.#run(cron, time, true)",
+  "collector-sony-bank": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade":
     'requested: true,\n        forceReauth: accepted.action === "refresh-session",',
 };
@@ -136,7 +137,7 @@ describe("collector entrypoints", () => {
       );
       // Two collectors treat an accepted request as the operator's decision
       // (ADR 0069, 2026-11-08 amendment); PRESTIA reads every statement and
-      // SBI VC and SBI Securities every document (ADR 0154). The rest run exactly as the
+      // SBI VC, SBI Securities and Sony Bank everything (ADR 0154). The rest run exactly as the
       // alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");

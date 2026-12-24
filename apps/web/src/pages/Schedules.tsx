@@ -59,6 +59,7 @@ const NAMES: Record<string, string> = {
 const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
   "prestia-bank": "取引明細書の PDF は、銀行にある全期間分を取得します。",
   "sbi-vc-trade": "月次報告書と損益計算用データは、掲載されている全期間分を取得します。",
+  "sony-bank": "円と外貨の入出金明細は、銀行にある全期間分を取得します。",
   "sbi-securities": "電子交付書面は、掲載されている全期間分を取得します。",
 };
 // One label per status the occurrence table's CHECK allows (CORE 0085); a

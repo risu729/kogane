@@ -281,7 +281,7 @@ function Execution({ execution }: { execution: OperationRecordExecutionWire }): 
         <Notice tone="warn" role="note">
           依頼で指定した期間は保存されるだけで、収集には使われません。収集は接続先の定期実行と同じ既定の範囲で行われます(PRESTIA
           の取引明細書の PDF と SBI
-          VCトレードの月次報告書・損益計算用データ、SBI証券の電子交付書面は全期間分を取得します)。
+          VCトレードの月次報告書・損益計算用データ、SBI証券の電子交付書面、ソニー銀行の入出金明細は全期間分を取得します)。
         </Notice>
       ) : null}
       {execution.currentResult ? (
