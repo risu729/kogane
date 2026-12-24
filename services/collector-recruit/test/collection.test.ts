@@ -138,6 +138,23 @@ describe("one Recruit ID inquiry per run", () => {
     ).rejects.toThrow("lease-lost");
     expect(calls).toEqual(["close"]);
   });
+  test("a page that stops answering ends the run at its deadline", async () => {
+    let closed = 0;
+    const data = await collect(
+      "ponta",
+      startedAt,
+      async () => ({
+        ...session("ponta"),
+        read: () => new Promise(() => {}),
+        async close() {
+          closed++;
+        },
+      }),
+      () => clock() + 149_950,
+    );
+    expect(data).toEqual({ error: "run-deadline", closeFailed: false });
+    expect(closed).toBe(1);
+  });
   test("no login starts after the deadline", async () => {
     const calls: string[] = [];
     const data = await collect(

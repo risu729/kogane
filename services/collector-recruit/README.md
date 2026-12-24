@@ -10,10 +10,10 @@
 One Worker, `kogane-recruit-collector`, reads two member pages of
 `point.recruit.co.jp` with one Recruit ID. Each page is its own connection.
 
-| Connection | Page | Unit and key | Daily job (JST) |
-| --- | --- | --- | --- |
-| `recruit-point` | `/point/balanceRef/` | `balances`, `balances.json` | 07:50 |
-| `ponta` | `/point/pwbBalanceRef/` | `balance`, `balance.json` | 08:05 |
+| Connection      | Page                    | Unit and key                | Daily job (JST) |
+| --------------- | ----------------------- | --------------------------- | --------------- |
+| `recruit-point` | `/point/balanceRef/`    | `balances`, `balances.json` | 07:50           |
+| `ponta`         | `/point/pwbBalanceRef/` | `balance`, `balance.json`   | 08:05           |
 
 They are separate connections because each page starts its own login request,
 and each parser reads a run only when the whole run succeeded. One run for both
@@ -32,7 +32,9 @@ stops the run before launch.
 2. The Worker checks the origin, the form's name and POST destination, where the
    provider returns afterwards, and the one enabled button before it fills each
    field and again before one submit. It records the `recruit-id` sign-in just
-   before the submit.
+   before the submit. One login POST may leave the browser, and only then: a
+   page that reloads itself after the submit would otherwise make Chromium send
+   the password again without end. A stopped repeat ends the run.
 3. It waits up to four seconds for the provider to forward itself to the page.
    It clicks nothing else. A CAPTCHA, a code request, a notice to accept or any
    other page ends the run. Nothing is retried.
@@ -47,30 +49,37 @@ is unknown until the first production run.
 The Processor owns the schedule. CORE 0162 seeds both jobs **disabled**. Manual
 requests use the same `ScheduledCollection` entrypoint, which takes the
 connection from the job's trigger, and a lease per connection. Only
-`GET /health` is public. Each navigation has a 20-second timeout, and no step
-starts after 150 seconds. Logs contain counts, codes and a redacted trace.
+`GET /health` is public. Each navigation has a 20-second timeout, and the run
+stops waiting for the page after 150 seconds. The leases do not exclude each
+other: an operator's request can sign in for one connection while the other
+runs. If the provider then ends one session, that run fails and the next one
+starts afresh.
 
 ## What gets stored
 
 One validated JSON projection per run, with role `sanitized_provider_capture`
 and a redaction record, under `runs/<connection>/` in `DATA`. It holds the
 labels, amounts and dates that the parser reads and nothing else. The page
-returns only recognized cells to the Worker, so a member name, a linked program
-or an unknown label never leaves the browser.
+returns only recognized cells to the Worker, so no member name, linked program
+or unknown label is stored.
+
+Logs contain counts, codes and a redacted trace. A failed step adds the page's
+address without its query and its title, both redacted
+([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)).
 
 A failed run stores one of these codes and no artifact, and the job shows as
 failing:
 
-| Code | Meaning |
-| --- | --- |
-| `not-configured` | A secret is missing. No browser was started. |
-| `browser-unavailable` | Browser Run did not start. |
-| `login-form-unsupported` | The login page is not the checked form. Nothing was submitted. |
-| `verification-required` | The provider asks for a CAPTCHA, a code or an identity check. |
-| `login-unconfirmed` | The submit did not lead to the member page. |
-| `inquiry-unsupported` | The page does not show the known cells, or its totals do not agree. The trace counts the known elements. |
-| `unlisted-balance` | The Recruit page shows a site or a kind of point outside the known ones: the owner started to hold something Kogane does not read. |
-| `run-deadline` | The run took too long. |
+| Code                     | Meaning                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `not-configured`         | A secret is missing. No browser was started.                                                                                       |
+| `browser-unavailable`    | Browser Run did not start.                                                                                                         |
+| `login-form-unsupported` | The login page is not the checked form. Nothing was submitted.                                                                     |
+| `verification-required`  | The provider asks for a CAPTCHA, a code or an identity check.                                                                      |
+| `login-unconfirmed`      | The submit did not lead to the member page.                                                                                        |
+| `inquiry-unsupported`    | The page does not show the known cells, or its totals do not agree. The trace counts the known elements.                           |
+| `unlisted-balance`       | The Recruit page shows a site or a kind of point outside the known ones: the owner started to hold something Kogane does not read. |
+| `run-deadline`           | The run took too long.                                                                                                             |
 
 Not collected: history, scheduled additions, how many points expire on a
 displayed date, and the other programs both pages show.

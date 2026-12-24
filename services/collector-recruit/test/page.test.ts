@@ -1,7 +1,8 @@
 // No live context or network. Playwright serializes each function into
 // Chromium, just as Browser Run must do after the Worker has been bundled.
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect } from "bun:test";
 import { chromium } from "playwright";
+import { settledTest } from "../../../apps/web/test/settle";
 import { RECRUIT_LIMITED_SITES } from "../../../packages/domain/src/recruit-point";
 import { capture } from "../src/collection";
 import { INQUIRIES, ORIGIN, type Source } from "../src/inquiry";
@@ -14,11 +15,14 @@ const SUBMIT = ORIGIN + "/member/OIDCLogin/doAuth";
 const browser = await chromium.launch({
   executablePath: process.env["CHROMIUM_PATH"] ?? chromium.executablePath(),
 });
+const test = settledTest();
 const page = await browser.newPage({ serviceWorkers: "block" });
 let markup = "";
 const posts: string[] = [];
+let requests: string[] = [];
 await page.context().setOffline(true);
 await page.route("**/*", async (route) => {
+  requests.push(route.request().url());
   if (route.request().method() !== "GET") posts.push(route.request().url());
   await route.fulfill({ contentType: "text/html; charset=utf-8", body: markup });
 });
@@ -99,7 +103,10 @@ test("only the requested page without a sign-in or a check counts as signed in",
 
 test("each page yields exactly the cells its parser admits and opens nothing", async () => {
   for (const source of ["recruit-point", "ponta"] as const) {
-    const cells = await readHtml(source, render(source));
+    await visit(INQUIRIES[source].page, render(source));
+    requests = [];
+    const cells = await read(source);
+    expect(requests).toEqual([]);
     expect(cells).toEqual(sample(source));
     expect(capture(source, cells)).toBe(JSON.stringify(sample(source)));
     expect(page.url()).toBe(INQUIRIES[source].page);
@@ -107,6 +114,7 @@ test("each page yields exactly the cells its parser admits and opens nothing", a
     for (const url of [
       INQUIRIES[source === "ponta" ? "recruit-point" : "ponta"].page,
       INQUIRIES[source].page + "?synthetic=other",
+      INQUIRIES[source].page + "#synthetic",
       INQUIRIES[source].page.replace("point.recruit.co.jp", "example.invalid"),
     ]) {
       await visit(url, render(source));
@@ -118,23 +126,35 @@ test("each page yields exactly the cells its parser admits and opens nothing", a
 test("a site or a kind of point outside the known ones is reported as unlisted", async () => {
   const html = render("recruit-point");
   const row = siteRow({
-    site: "synthetic-private-name",
+    site: "private-member-name",
     points: "10",
     earliestExpiry: "2099/10/01",
     noPoint: false,
   });
   for (const added of [
     html.replace('<ul class="list-body">', '<ul class="list-body">' + row),
-    html.replace("じゃらんnet", "synthetic-private-name"),
     html.replace(
       '<li class="ins-recruit-point">',
-      '<li>synthetic-private-name</li><li class="ins-recruit-point">',
+      '<li>private-member-name</li><li class="ins-recruit-point">',
     ),
   ]) {
     const cells = await readHtml("recruit-point", added);
     expect(cells).toBe("unlisted");
     expect(() => capture("recruit-point", cells)).toThrow("unlisted-balance");
   }
+  // An unknown site that holds nothing is not a new balance.
+  const empty = siteRow({
+    site: "private-member-name",
+    points: "0",
+    earliestExpiry: "",
+    noPoint: true,
+  });
+  expect(
+    await readHtml(
+      "recruit-point",
+      html.replace('<ul class="list-body">', '<ul class="list-body">' + empty),
+    ),
+  ).toEqual(sample("recruit-point"));
 });
 
 test("an invisible, relabelled, duplicate or inconsistent cell invalidates the page", async () => {
@@ -151,7 +171,7 @@ test("an invisible, relabelled, duplicate or inconsistent cell invalidates the p
       recruit.replace('class="ins-recruit-point"', 'class="ins-recruit-point" style="opacity:0"'),
     ],
     ["recruit-point", recruit.replace("1,380", "1,381")],
-    ["recruit-point", recruit.replace("1,000", "synthetic-private-name")],
+    ["recruit-point", recruit.replace("1,000", "private-member-name")],
     ["recruit-point", recruit.replace("ポイント合計", "合計ポイント")],
     ["recruit-point", recruit.replace("最短の有効期限", "有効期限")],
     ["recruit-point", recruit.replace("2099/08/24", "2099/04/31")],
@@ -173,11 +193,11 @@ test("an invisible, relabelled, duplicate or inconsistent cell invalidates the p
     ["ponta", ponta.replace("（2096/4/30まで）", "")],
     ["ponta", ponta.replace('class="limitday"', 'class="limitday" hidden')],
     ["ponta", ponta.replace("</p></div>", '</p><p class="limitday">2096/4/30まで</p></div>')],
-    ["ponta", ponta.replace("1200</strong>ポイント</p>", "synthetic-private-name</strong></p>")],
+    ["ponta", ponta.replace("1200</strong>ポイント</p>", "private-member-name</strong></p>")],
   ] as const) {
     expect(html).not.toBe(render(source));
     const cells = await readHtml(source, html);
-    expect(JSON.stringify(cells) ?? "").not.toContain("synthetic-private-name");
+    expect(JSON.stringify(cells) ?? "").not.toContain("private-member-name");
     expect(() => capture(source, cells)).toThrow("inquiry-unsupported");
   }
 });

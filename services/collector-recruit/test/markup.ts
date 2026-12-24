@@ -30,7 +30,7 @@ export function siteRow(row: {
 function recruitPage() {
   const { total, common, limited, headers, sites } = recruitBalancesFixture();
   return `<style>div { min-height: 18px } img { width: 120px; height: 20px }</style>
-    <div class="member">synthetic-private-name</div>
+    <div class="member">private-member-name</div>
     <div class="pc-left"><div class="total-point"><div class="block-shadow">
       <div class="point-total"><span class="text">${total.label}</span>
       <span class="pt-val-l">${total.points}</span></div>
@@ -53,7 +53,7 @@ function recruitPage() {
 
 function pontaPage() {
   const { heading, summary, detail } = pontaFixture();
-  return `<div class="member">synthetic-private-name</div><h2>${heading}</h2>
+  return `<div class="member">private-member-name</div><h2>${heading}</h2>
     <ul><li class="messageBalanceref01"><strong class="pontaPoint01">${summary.label}</strong>
       <strong>${summary.amount.replace("ポイント", "")}</strong><span>ポイント</span> ${summary.through}</li>
     <li class="messageBalanceref01"><strong class="recruitPoint01">リクルートポイント</strong> 777ポイント</li></ul>

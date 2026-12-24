@@ -88,6 +88,12 @@ are the CORE ids `recruit-point` and `ponta`, and registration keeps its current
 version because no earlier terminal of either exists. The parsers and policies
 keep their semantics.
 
+One submit is not one POST: when the page that answers a login POST reloads
+itself, Chromium repeats the POST with the password. A synthetic page caused
+about 2,000 POSTs before the run gave up. The Worker therefore intercepts
+requests, lets one login POST through after the guarded submit and stops any
+other.
+
 The Worker does not hide that its browser is automated. If the provider answers
 the sign-in with a check, the run ends and the jobs stay disabled.
 

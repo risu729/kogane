@@ -6,12 +6,13 @@ import {
   type PageContext,
 } from "../../../packages/collector-diagnostics/src/trace";
 import { RECRUIT_LIMITED_SITES } from "../../../packages/domain/src/recruit-point";
-import { RecruitFailure, type Failure, type MemberSession } from "./collection";
+import { capture, RecruitFailure, type Failure, type MemberSession } from "./collection";
 import { INQUIRIES, ORIGIN, type Source } from "./inquiry";
 import { loginForm, memberState } from "./page-controls";
 import { pageShape, readPontaPoints, readRecruitPoints, type ReadCells } from "./page-reader";
 
 const LOGIN = ORIGIN + "/member/OIDCLogin/index/";
+const LOGIN_POST = ORIGIN + "/member/OIDCLogin/doAuth";
 const NAV = { timeout: 20_000 };
 /** How long a shown page may take to forward itself or to fill its cells. */
 const SETTLE = { attempts: 8, everyMs: 500 };
@@ -74,34 +75,82 @@ async function landed(page: Page, inquiry: string) {
   }
 }
 
-async function submitLogin(page: Page, inquiry: string, credentials: Credentials) {
+/** Lets one login POST leave the browser, and only after `arm`. Chromium repeats
+ * a POST by itself, with the password, when the page that answers it reloads,
+ * and a repeated wrong password can lock the member out. */
+async function guardLogin(page: Page) {
+  let armed = false;
+  let refuse = () => {};
+  const refused = new Promise<never>((_, reject) => {
+    refuse = () => reject(new RecruitFailure("login-unconfirmed"));
+  });
+  // Nobody may be waiting for it.
+  refused.catch(() => {});
+  page.on("request", (request) => {
+    const login =
+      request.method() === "POST" &&
+      request.isNavigationRequest() &&
+      (request.url() === LOGIN_POST || /passwd/u.test(request.postData() ?? ""));
+    const allowed = !login || armed;
+    if (login) armed = false;
+    if (!allowed) refuse();
+    // The page can be gone before the answer.
+    (allowed ? request.continue() : request.abort("blockedbyclient")).catch(() => {});
+  });
+  await page.setRequestInterception(true);
+  return {
+    arm() {
+      armed = true;
+    },
+    /** Rejects when a login POST was stopped. */
+    refused,
+  };
+}
+type LoginGuard = Awaited<ReturnType<typeof guardLogin>>;
+
+/** Everything before the submit. A failure here has used no sign-in. */
+async function fillLogin(page: Page, inquiry: string, credentials: Credentials) {
   // The member page sends a signed-out browser to the login form, with the
   // request that brings it back.
   const response = await page.goto(inquiry, { ...NAV, waitUntil: "load" });
   if (!response?.ok() || page.url().split("?", 1)[0] !== LOGIN)
     throw new RecruitFailure("login-form-unsupported");
-  const check = async (phase: Parameters<typeof loginForm>[0]) => {
-    const state = await page.evaluate(loginForm, phase);
-    if (state !== "ready")
-      throw new RecruitFailure(
-        state === "challenge" ? "verification-required" : "login-form-unsupported",
-      );
-  };
-  await check("empty");
+  await checkLogin(page, "empty");
   await page.type("#mainEmail", credentials.email);
-  await check("identified");
+  await checkLogin(page, "identified");
   await page.type("#passwordText", credentials.password);
-  await check("filled");
+  await checkLogin(page, "filled");
   await credentials.beforeLogin();
-  await Promise.all([
+}
+
+async function checkLogin(page: Page, phase: Parameters<typeof loginForm>[0]) {
+  const state = await page.evaluate(loginForm, phase);
+  if (state !== "ready")
+    throw new RecruitFailure(
+      state === "challenge" ? "verification-required" : "login-form-unsupported",
+    );
+}
+
+async function submitLogin(page: Page, inquiry: string, guard: LoginGuard) {
+  guard.arm();
+  const submitted = Promise.all([
     page.waitForNavigation({ ...NAV, waitUntil: "domcontentloaded" }),
-    check("submit"),
-  ]);
-  const state = await landed(page, inquiry);
+    checkLogin(page, "submit"),
+  ]).then(() => landed(page, inquiry));
+  const state = await Promise.race([submitted, guard.refused]);
   // A rejected password, a second check, a notice to accept or any other page
   // ends the run here.
   if (state !== "member")
     throw new RecruitFailure(state === "challenge" ? "verification-required" : "login-unconfirmed");
+}
+
+function admitted(source: Source, cells: ReadCells): boolean {
+  try {
+    capture(source, cells);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function readCells(page: Page, source: Source): Promise<ReadCells> {
@@ -120,7 +169,9 @@ async function readCells(page: Page, source: Source): Promise<ReadCells> {
             url,
             sites: RECRUIT_LIMITED_SITES.map(({ label }) => label as string),
           });
-    if (cells !== null || attempt === SETTLE.attempts) return cells;
+    // A page can be read while it fills in. Only cells that agree are taken.
+    if (cells === "unlisted" || attempt === SETTLE.attempts || admitted(source, cells))
+      return cells;
     await pause();
   }
 }
@@ -131,7 +182,9 @@ export async function openSession(
   credentials: Credentials,
   trace: Trace,
 ): Promise<MemberSession> {
-  if (!credentials.email || !credentials.password) throw new RecruitFailure("not-configured");
+  // The browser types a line break as Enter, which submits the form unchecked.
+  if ([credentials.email, credentials.password].some((value) => !value || /\p{Cc}/u.test(value)))
+    throw new RecruitFailure("not-configured");
   trace.secret(credentials.email);
   trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
@@ -143,16 +196,26 @@ export async function openSession(
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
     page.setDefaultTimeout(NAV.timeout);
     observePage(page, trace, { hosts: new Set([new URL(ORIGIN).hostname]) });
+    const guard = await guardLogin(page);
     const where = () => readPageContext(page);
     return {
-      signIn: () =>
-        step(
+      signIn: async () => {
+        const inquiry = INQUIRIES[source].page;
+        await step(
+          trace,
+          "login-form",
+          "login-not-submitted",
+          () => fillLogin(page, inquiry, credentials),
+          where,
+        );
+        await step(
           trace,
           "member-login",
           "login-unconfirmed",
-          () => submitLogin(page, INQUIRIES[source].page, credentials),
+          () => submitLogin(page, inquiry, guard),
           where,
-        ),
+        );
+      },
       read: () =>
         step(
           trace,
@@ -160,7 +223,7 @@ export async function openSession(
           "inquiry-unsupported",
           async () => {
             const cells = await readCells(page, source);
-            if (cells !== null) return cells;
+            if (cells === "unlisted" || admitted(source, cells)) return cells;
             const shapes = Object.entries(SHAPES[source]);
             const counts = await page.evaluate(
               pageShape,

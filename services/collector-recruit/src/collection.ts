@@ -6,6 +6,7 @@ export type Failure =
   | "not-configured"
   | "browser-unavailable"
   | "login-form-unsupported"
+  | "login-not-submitted"
   | "login-unconfirmed"
   | "verification-required"
   | "inquiry-unsupported"
@@ -40,6 +41,23 @@ export interface MemberSession {
 
 export type Collection = ({ body: string } | { error: Failure }) & { closeFailed: boolean };
 
+/** A page that shows a dialog answers no script, and the browser library waits
+ * minutes for it. The run stops waiting at its own deadline instead. */
+async function before<T>(limitMs: number, task: () => Promise<T>): Promise<T> {
+  if (limitMs <= 0) throw new RecruitFailure("run-deadline");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new RecruitFailure("run-deadline")), limitMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** One sign-in and one page. Nothing is retried. */
 export async function collect(
   source: Source,
@@ -56,18 +74,17 @@ export async function collect(
     signal?.throwIfAborted();
     session = await launch();
     signal?.throwIfAborted();
-    if (now() >= deadline) throw new RecruitFailure("run-deadline");
-    await session.signIn();
+    const { signIn, read } = session;
+    await before(deadline - now(), signIn);
     signal?.throwIfAborted();
-    if (now() >= deadline) throw new RecruitFailure("run-deadline");
-    result = { body: capture(source, await session.read()) };
+    result = { body: capture(source, await before(deadline - now(), read)) };
   } catch (error) {
     signal?.throwIfAborted();
     result = { error: error instanceof RecruitFailure ? error.code : "inquiry-unsupported" };
   } finally {
     if (session) {
       try {
-        await session.close();
+        await before(10_000, session.close);
       } catch {
         closeFailed = true;
       }

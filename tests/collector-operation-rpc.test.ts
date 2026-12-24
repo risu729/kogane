@@ -75,6 +75,25 @@ describe("operation connections", () => {
       ]).toEqual([workspace, [TERMINAL_SOURCES[workspace]!].flat()]);
   });
 
+  test("the Recruit Worker reads each trigger as the connection that sends it", () => {
+    const connections = OPERATION_CONNECTIONS.filter(
+      (entry) => entry.workspace === "collector-recruit",
+    );
+    expect(connections.map((entry) => recruit.sourceForCron(entry.cron))).toEqual([
+      ...([recruit.RECRUIT_POINT_SOURCE, recruit.PONTA_SOURCE] as const),
+    ]);
+    const jobs = JSON.parse(readFileSync(join(REPO_ROOT, "config/alarm-jobs.json"), "utf8")) as {
+      id: string;
+      workspace: string;
+      cron: string;
+    }[];
+    expect(
+      jobs
+        .filter((job) => job.workspace === "collector-recruit")
+        .map((job) => [job.id, recruit.sourceForCron(job.cron)]),
+    ).toEqual(connections.map((entry) => [entry.connectionId, entry.terminalSource]));
+  });
+
   test("each CORE source has at most one connection per action, and every connection is reachable", () => {
     for (const connection of OPERATION_CONNECTIONS) {
       const core = coreSourceId(connection.terminalSource);

@@ -7,7 +7,8 @@
 export type ReadCells = Record<string, unknown> | "unlisted" | null;
 
 /** The Recruit balance page. `unlisted` says that the page shows a balance
- * outside the kinds and sites the parser knows (ADR 0142). */
+ * outside the kinds and sites the parser knows (ADR 0142). An unknown site with
+ * an explicit zero holds nothing and is left out. */
 export function readRecruitPoints(known: { url: string; sites: string[] }): ReadCells {
   if (location.href !== known.url || window !== window.top) return null;
   // A thrown error never leaves the page with provider text.
@@ -55,9 +56,17 @@ export function readRecruitPoints(known: { url: string; sites: string[] }): Read
       text(cell, name);
     }
     const body = one(siteList, "ul.list-body");
-    const rows = Array.from(body.children, (child) => shown(child));
-    if (list.children.length > 2 || rows.some((row) => !known.sites.includes(siteOf(row))))
-      return "unlisted";
+    const rows: HTMLElement[] = [];
+    for (const child of body.children) {
+      const row = shown(child);
+      if (known.sites.includes(siteOf(row))) rows.push(row);
+      else if (
+        !row.classList.contains("no-point") ||
+        one(row, ".limited-point .pt-val-s").innerText.trim() !== "0"
+      )
+        return "unlisted";
+    }
+    if (list.children.length > 2) return "unlisted";
     if (list.children.length !== 2 || rows.length !== known.sites.length) return null;
     const common = one(list, ":scope > li.ins-recruit-point");
     const limited = one(list, ":scope > li:not(.ins-recruit-point)");

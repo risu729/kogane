@@ -1125,11 +1125,11 @@ which reads terminals (03 §4).
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
 
-| Artifact key            | Role                | Bytes                                                              |
-| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| Artifact key            | Role                | Bytes                                                                     |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
 ([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),

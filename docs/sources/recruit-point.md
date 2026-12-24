@@ -35,12 +35,12 @@ The desktop summary under `.pc-left > .total-point > .block-shadow` showed
 a `ポイント合計` total, then two immediate `ul.list > li` entries.
 The following checks held on the observed page.
 
-| Field | Source on the balance page | Interpretation |
-| --- | --- | --- |
-| Recruit balance | `li.ins-recruit-point` with `リクルートポイント` and its own `.list-right .pt-val-s` | Current Recruit points. The adjacent expiry read `（YYYY/MM/DDまで）`. |
-| Limited subtotal | `期間限定ポイント合計` in the other direct list entry | Reconciles to the sum of the five visible site-limited amounts. Use only as a check. |
-| Overall total | `.point-total .pt-val-l` | Equals Recruit plus the limited subtotal. Use only as a check. |
-| Linked programs | Nested list in `.point-connect` | Exclude Ponta and d POINT. The same ID can show another program's balance. |
+| Field            | Source on the balance page                                                           | Interpretation                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Recruit balance  | `li.ins-recruit-point` with `リクルートポイント` and its own `.list-right .pt-val-s` | Current Recruit points. The adjacent expiry read `（YYYY/MM/DDまで）`.               |
+| Limited subtotal | `期間限定ポイント合計` in the other direct list entry                                | Reconciles to the sum of the five visible site-limited amounts. Use only as a check. |
+| Overall total    | `.point-total .pt-val-l`                                                             | Equals Recruit plus the limited subtotal. Use only as a check.                       |
+| Linked programs  | Nested list in `.point-connect`                                                      | Exclude Ponta and d POINT. The same ID can show another program's balance.           |
 
 The separate `.site-list` header read `サイト名`, `期間限定ポイント`,
 `最短の有効期限`, `合計ポイント` and a blank action column. The five
@@ -50,13 +50,13 @@ visible `ul.list-body > li.list-item` rows identified the site by its logo's
 An explicit `.no-point` row showed a numeric zero and a blank expiry.
 A missing amount, row or date on a positive row is unverified.
 
-| Logo label | Site-limited balance |
-| --- | --- |
-| じゃらんnet | Jalan travel |
-| ホットペッパー グルメ | Hot Pepper Gourmet |
-| HOT PEPPER Beauty | Hot Pepper Beauty |
-| Oisix | Oisix |
-| じゃらんゴルフ | Jalan Golf |
+| Logo label            | Site-limited balance |
+| --------------------- | -------------------- |
+| じゃらんnet           | Jalan travel         |
+| ホットペッパー グルメ | Hot Pepper Gourmet   |
+| HOT PEPPER Beauty     | Hot Pepper Beauty    |
+| Oisix                 | Oisix                |
+| じゃらんゴルフ        | Jalan Golf           |
 
 The breakdown dialog repeated the site restriction and marked its date
 as the earliest expiry. A displayed date is useful even when the number of
