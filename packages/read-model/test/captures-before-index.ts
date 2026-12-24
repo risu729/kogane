@@ -28,8 +28,99 @@ const PUBLISHED_CAPTURE = `FROM published_parse_runs p
 const NESTED_LEGACY = LEGACY_CAPTURE.replace("\n         WHERE", "\n           WHERE");
 const NESTED = "\n           ";
 
+// ADR 0129's amendment of 2026-12-24 gives the Vpass ranking a start: the pages
+// of the captures that can be current (CORE 0160). Written out here like the
+// rest, so a change to it fails the frozen comparisons; that it never drops a
+// current capture is vpass-statement-slots.test.ts's to prove.
+const VPASS_START = `vpass_slot_heads AS MATERIALIZED (
+         SELECT slot.source_id, slot.unit_key, slot.statement_month, (
+           SELECT coalesce(page.fetched_at_ms, page.recorded_at_ms)
+           FROM fetch_artifacts page INDEXED BY idx_fetch_artifacts_statement_month
+           WHERE coalesce(page.fetched_at_ms, page.recorded_at_ms) IS NOT NULL
+             AND page.dataset = 'statement-page'
+             AND page.source_id = slot.source_id
+             AND CASE WHEN substr(page.artifact_key, 1, 7) = 'months/'
+                   THEN substr(page.artifact_key, 8, 6)
+                   ELSE substr(page.artifact_key, 23, 6)
+                 END = +slot.statement_month
+             AND EXISTS (SELECT 1 FROM fetch_units page_unit
+                         WHERE page_unit.id = page.fetch_unit_id
+                           AND page_unit.unit_key = slot.unit_key)
+             AND EXISTS (SELECT 1 FROM observation_fetch_runs page_run
+                         WHERE page_run.id = page.fetch_run_id)
+             AND NOT EXISTS (
+               SELECT 1 FROM fetch_units sibling_unit
+               CROSS JOIN fetch_artifacts sibling ON sibling.fetch_unit_id = sibling_unit.id
+               CROSS JOIN observation_fetch_artifacts sibling_fa ON sibling_fa.id = sibling.id
+               CROSS JOIN observation_fetch_runs sibling_f ON sibling_f.id = sibling_fa.fetch_run_id
+               WHERE sibling_unit.fetch_run_id = page.fetch_run_id
+                 AND sibling_unit.unit_key = slot.unit_key
+                 AND +sibling.fetch_run_id = page.fetch_run_id
+                 AND +sibling.source_id = slot.source_id
+                 AND +sibling.dataset = 'statement-page'
+                 AND CASE WHEN substr(sibling.artifact_key, 1, 7) = 'months/'
+                   THEN substr(sibling.artifact_key, 8, 6)
+                   ELSE substr(sibling.artifact_key, 23, 6)
+                 END = slot.statement_month
+                 AND ((sibling_f.status = 'success' AND sibling_f.failure_count = 0 OR (EXISTS (SELECT 1 FROM dataset_snapshot_policies unit_policy
+        WHERE unit_policy.source_id = sibling_fa.source_id
+          AND unit_policy.dataset = sibling_fa.dataset
+          AND unit_policy.unit_scope = 'unit')
+      AND EXISTS (SELECT 1 FROM observation_fetch_artifact_units artifact_unit
+        WHERE artifact_unit.fetch_artifact_id = sibling_fa.id
+          AND artifact_unit.unit_status = 'success')))
+                      AND EXISTS (SELECT 1 FROM published_parse_runs sibling_p
+                                  WHERE sibling_p.fetch_artifact_id = sibling_fa.id
+                                    AND sibling_p.parser_name = 'vpass-statement-page')) IS NOT TRUE
+             )
+           ORDER BY coalesce(page.fetched_at_ms, page.recorded_at_ms) DESC, page.id DESC
+           LIMIT 1
+         ) AS head_ms
+         FROM vpass_statement_slots slot
+       ), vpass_candidate_pages AS MATERIALIZED (
+         SELECT run_page.id
+         FROM (
+           SELECT DISTINCT page.fetch_run_id
+           FROM vpass_slot_heads slot
+           CROSS JOIN fetch_artifacts page INDEXED BY idx_fetch_artifacts_statement_month
+             ON coalesce(page.fetched_at_ms, page.recorded_at_ms) IS NOT NULL
+             AND page.dataset = 'statement-page'
+             AND page.source_id = slot.source_id
+             AND CASE WHEN substr(page.artifact_key, 1, 7) = 'months/'
+                   THEN substr(page.artifact_key, 8, 6)
+                   ELSE substr(page.artifact_key, 23, 6)
+                 END = +slot.statement_month
+             AND EXISTS (SELECT 1 FROM fetch_units page_unit
+                         WHERE page_unit.id = page.fetch_unit_id
+                           AND page_unit.unit_key = slot.unit_key)
+             AND coalesce(page.fetched_at_ms, page.recorded_at_ms) = slot.head_ms
+         ) head_run
+         CROSS JOIN fetch_artifacts run_page
+           ON run_page.fetch_run_id = head_run.fetch_run_id
+          AND +run_page.dataset = 'statement-page'
+       ), `;
+const VPASS_PUBLISHED_CAPTURE = PUBLISHED_CAPTURE.replace(
+  "FROM published_parse_runs p",
+  `FROM vpass_candidate_pages candidate
+         CROSS JOIN published_parse_runs p ON p.fetch_artifact_id = candidate.id`,
+);
+
+/** The text with the Vpass ranking reading every published statement page again. */
+export function beforeVpassSlotStart(sql: string): string {
+  if (!sql.includes("vpass_slot_heads")) return sql;
+  let text = sql;
+  for (const [fragment, before] of [
+    [VPASS_START, ""],
+    [VPASS_PUBLISHED_CAPTURE, PUBLISHED_CAPTURE],
+  ] as const) {
+    if (text.split(fragment).length !== 2) throw new Error("Vpass statement start changed");
+    text = text.replace(fragment, () => before);
+  }
+  return text;
+}
+
 export function beforePublishedCaptureIndex(sql: string, selections: number): string {
-  const parts = sql.split(PUBLISHED_CAPTURE);
+  const parts = beforeVpassSlotStart(sql).split(PUBLISHED_CAPTURE);
   if (parts.length !== selections + 1) throw new Error("capture selection count changed");
   return parts
     .map((part, i) =>

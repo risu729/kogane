@@ -19,7 +19,9 @@ import {
   OBSERVATION_TABLES,
   type ObservationKind,
   type ObservationTable,
+  publishedParses,
   successfulFetchRuns,
+  unitParseable,
   unitScopedDataset,
   unitSucceeded,
   visibleEvidence,
@@ -44,6 +46,7 @@ import {
   MONEYFORWARD_SNAPSHOT_CTES,
   myjcbPastMonthsSnapshotCtes,
   PUBLISHED_CAPTURES,
+  publishedCapturesFrom,
   SMBC_DIRECT_SNAPSHOT_CTES,
   UNIT_CAPTURE_CTES,
   UNIT_CAPTURE_MEMBER,
@@ -393,6 +396,25 @@ export const MYJCB_LEDGER_SNAPSHOT_CTES = `ranked_myjcb_snapshots AS (
          WHERE snapshot_rank = 1 AND position_rank = 1 AND statement_slot IS NOT NULL
        )`;
 
+/** The capture time of a `fetch_artifacts` row: the sealed view's `fetched_at`, in milliseconds. */
+const CAPTURE_MS = (artifact: string): string =>
+  `coalesce(${artifact}.fetched_at_ms, ${artifact}.recorded_at_ms)`;
+
+/**
+ * The `fetch_artifacts` row is a statement page of the card-month `slot`. The
+ * `IS NOT NULL` always holds; it is what lets the read use CORE 0160's partial
+ * index. The unary `+` keeps the month's comparison free of a column affinity,
+ * which the index expression doesn't have.
+ */
+const VPASS_SLOT_PAGE = (artifact: string): string =>
+  `${CAPTURE_MS(artifact)} IS NOT NULL
+             AND ${artifact}.dataset = 'statement-page'
+             AND ${artifact}.source_id = slot.source_id
+             AND ${VPASS_STATEMENT_MONTH(artifact)} = +slot.statement_month
+             AND EXISTS (SELECT 1 FROM fetch_units page_unit
+                         WHERE page_unit.id = ${artifact}.fetch_unit_id
+                           AND page_unit.unit_key = slot.unit_key)`;
+
 /**
  * Vpass statement pages: per (source, card unit, statement month) the newest
  * fetch run in which every statement-page artifact of that card-month has an
@@ -401,12 +423,72 @@ export const MYJCB_LEDGER_SNAPSHOT_CTES = `ranked_myjcb_snapshots AS (
  * one. Defines `current_vpass_snapshots(fetch_run_id, source_id,
  * fetch_unit_key, statement_month, fetched_at)`, where `fetched_at` is the
  * snapshot's newest artifact time.
+ *
+ * `eligible_vpass_snapshots` and what follows decide currentness. The two CTEs
+ * before it only choose which pages it reads, so that a read costs the captures
+ * that can be current and not the whole history (ADR 0129, amendment of
+ * 2026-12-24):
+ *
+ * - `vpass_slot_heads`: per card-month ever published (CORE 0160), the time of
+ *   the newest page whose run is visible and has no page of the card-month
+ *   without an active parse. No complete capture is newer than that time.
+ * - `vpass_candidate_pages`: every statement page of the runs that have a page
+ *   of the card-month at exactly that time. Runs tied at it are all offered, and
+ *   the ranking below chooses between them as before.
+ *
+ * A page's completeness reads the pages of its own unit in its run, not the
+ * run. The unary `+` on those pages and on a run's pages leaves the unit or the
+ * run as their only indexed term: without table statistics SQLite otherwise
+ * built an automatic index over every statement page ever stored inside the
+ * stale-key read.
  */
-export const VPASS_STATEMENT_SNAPSHOT_CTES = `eligible_vpass_snapshots AS (
+export const VPASS_STATEMENT_SNAPSHOT_CTES = `vpass_slot_heads AS MATERIALIZED (
+         SELECT slot.source_id, slot.unit_key, slot.statement_month, (
+           SELECT ${CAPTURE_MS("page")}
+           FROM fetch_artifacts page INDEXED BY idx_fetch_artifacts_statement_month
+           WHERE ${VPASS_SLOT_PAGE("page")}
+             AND EXISTS (SELECT 1 FROM ${visibleEvidence.fetchRuns} page_run
+                         WHERE page_run.id = page.fetch_run_id)
+             AND NOT EXISTS (
+               SELECT 1 FROM fetch_units sibling_unit
+               CROSS JOIN fetch_artifacts sibling ON sibling.fetch_unit_id = sibling_unit.id
+               CROSS JOIN ${visibleEvidence.fetchArtifacts} sibling_fa ON sibling_fa.id = sibling.id
+               CROSS JOIN ${visibleEvidence.fetchRuns} sibling_f ON sibling_f.id = sibling_fa.fetch_run_id
+               WHERE sibling_unit.fetch_run_id = page.fetch_run_id
+                 AND sibling_unit.unit_key = slot.unit_key
+                 AND +sibling.fetch_run_id = page.fetch_run_id
+                 AND +sibling.source_id = slot.source_id
+                 AND +sibling.dataset = 'statement-page'
+                 AND ${VPASS_STATEMENT_MONTH("sibling")} = slot.statement_month
+                 AND (${unitParseable.policyPredicate("sibling_f", "sibling_fa")}
+                      AND EXISTS (SELECT 1 FROM ${publishedParses.relation} sibling_p
+                                  WHERE sibling_p.fetch_artifact_id = sibling_fa.id
+                                    AND sibling_p.parser_name = 'vpass-statement-page')) IS NOT TRUE
+             )
+           ORDER BY ${CAPTURE_MS("page")} DESC, page.id DESC
+           LIMIT 1
+         ) AS head_ms
+         FROM vpass_statement_slots slot
+       ), vpass_candidate_pages AS MATERIALIZED (
+         SELECT run_page.id
+         FROM (
+           SELECT DISTINCT page.fetch_run_id
+           FROM vpass_slot_heads slot
+           CROSS JOIN fetch_artifacts page INDEXED BY idx_fetch_artifacts_statement_month
+             ON ${VPASS_SLOT_PAGE("page")}
+             AND ${CAPTURE_MS("page")} = slot.head_ms
+         ) head_run
+         CROSS JOIN fetch_artifacts run_page
+           ON run_page.fetch_run_id = head_run.fetch_run_id
+          AND +run_page.dataset = 'statement-page'
+       ), eligible_vpass_snapshots AS (
          SELECT fa.fetch_run_id, fa.source_id, fa.fetch_unit_key,
                 ${VPASS_STATEMENT_MONTH("fa")} AS statement_month,
                 MAX(fa.fetched_at) AS fetched_at
-         ${PUBLISHED_CAPTURES}
+         ${publishedCapturesFrom(
+           `vpass_candidate_pages candidate
+         CROSS JOIN ${publishedParses.relation} p ON p.fetch_artifact_id = candidate.id`,
+         )}
            AND p.parser_name = 'vpass-statement-page'
            AND fa.dataset = 'statement-page'
            AND fa.fetch_unit_key IS NOT NULL

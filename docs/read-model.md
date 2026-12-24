@@ -310,7 +310,8 @@ only while it is also the newest capture of its position,
 [ADR 0016](adr/0016-myjcb-pending-statement-slots.md)) and
 `VPASS_STATEMENT_SNAPSHOT_CTES` (`current_vpass_snapshots`: per card unit and
 statement month, the newest fetch run whose statement pages all have an active
-parse, whatever the family), with the membership predicates
+parse, whatever the family; [where it starts](#vpass-statement-slots)), with the
+membership predicates
 `MYJCB_LEDGER_MEMBER` and `VPASS_SNAPSHOT_MEMBER`. `listTransactions` composes
 them unchanged.
 
@@ -449,11 +450,11 @@ it now names the revisions holding a current key once, through
 `card_purchase_recognition_keys_key`. No index was added: a partial index on the
 two card datasets saved about 10 ms. The shared capture rankings now start from
 the publication pointers for the requested parsers. CORE 0108's covering index
-`idx_published_parse_runs_parser` gives MyJCB ledger captures and Vpass
-statement pages independently. The artifact and run lookups use their primary
-keys through the visibility views. The stale-key read and the unrecognised count
-use the same two indexed selections. Both rankings still visit those parsers'
-published history, including the expected pages of each candidate card month.
+`idx_published_parse_runs_parser` gives the MyJCB ledger captures, and that
+ranking still visits their whole published history. The Vpass ranking starts
+from [each card-month's newest captures](#vpass-statement-slots). The artifact
+and run lookups use their primary keys through the visibility views. The
+stale-key read and the unrecognised count use the same two selections.
 The stale-key read still checks every live recognition key. See
 [ADR 0129](adr/0129-d1-rows-read-latest-state.md#parser-specific-capture-lookups-2026-12-21).
 `card-usage-scale.test.ts` compares every read with the shipped text
@@ -473,6 +474,31 @@ confirmed captures at positions 0 and 1 so that the substituted rules decide
 rows; the plan checks run the unmodified shipped text. This proves the plan
 rewrite and the rule change separately: the rewrite returns what the shipped
 plan returns under the intended rules, not the shipped rows byte for byte.
+
+### Vpass statement slots
+
+`VPASS_STATEMENT_SNAPSHOT_CTES`, migration 0160,
+[ADR 0129, amendment 2026-12-24](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-24-reads-that-start-from-the-rows-that-can-match).
+
+- `vpass_statement_slots` holds each (source, card unit, statement month) that
+  ever had a published statement page. Triggers on `published_parse_runs` fill
+  it and the migration backfilled it. A row says where to look, never what is
+  current, and is never removed. A migration that rewrites
+  `fetch_units.unit_key`, as 0063 did, must run that backfill again.
+- `vpass_slot_heads` walks a slot's pages newest first
+  (`idx_fetch_artifacts_statement_month`) to the first one whose run is visible
+  and has an active parse of every page of the card-month. Each page walked
+  costs the pages of its unit in its run. A slot without a complete capture is
+  walked to its end.
+- `vpass_candidate_pages` offers every statement page of the runs with a page
+  of the slot at that time, ties included. `eligible_vpass_snapshots` and the
+  ranking after it are unchanged and decide which capture is current.
+
+Current card usage, the stale-key read, Transactions and collection quality all
+compose these CTEs. `vpass-statement-slots.test.ts` compares the ranking,
+Transactions and collection quality with the text that reads every published
+page, on random stores (`KOGANE_RANDOM_SEEDS`, 24 by default), and requires the
+stores to tell apart a start that lacks any one of its predicates.
 
 ### Rows read by the latest-state reads
 
@@ -538,13 +564,14 @@ their reward claims per day), copied into Miniflare D1:
 | `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |     79 (24,401) |   1.00 | 3 / 3         |
 | `currentRewardBucketsSql("memo")`    | `captureRewardInput` |     60 (8,571) |     60 (17,101) |   1.00 | 2 / 2         |
 | the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
-| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  |         13,516 |          24,089 |   1.78 | 5 / 5         |
-| `currentCardUsageSql` page           | `cardPurchaseSweep`  |         12,725 |          23,137 |   1.82 | 68 / 85       |
+| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  | 6,546 (13,516) |  9,578 (24,089) |   1.46 | 5 / 5         |
+| `currentCardUsageSql` page           | `cardPurchaseSweep`  | 5,755 (12,725) |  8,626 (23,137) |   1.50 | 68 / 85       |
 | `BALANCE_COVERAGE_SQL`               | `captureFixedInput`  |            224 |             224 |   1.00 | 2 / 2         |
 | Vpass binding insert                 | `identitySweep`      |     3 (75,890) |     3 (283,740) |   1.00 | (insert)      |
 
 Rows read are per call; in brackets, the shipped inline read the lane made
-before ADR 0129's second slice. The memo-backed reads start from the memo's
+before ADR 0129's second slice, and for the two card reads the text before
+migration 0160. The memo-backed reads start from the memo's
 members. On these stores doubling the history costs no extra rows for valuations
 of the current positions or for the current reward buckets. Before the
 [slot lookup](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)
@@ -554,7 +581,8 @@ position reads is the history parsers' parses (MyJCB statement totals and
 ledgers, Vpass statement pages, SMBC transactions: every published row of a
 parser that no snapshot rule governs is current), which the memo-backed reads
 still visit one index probe each, and in the balance read rank; ADR 0129's
-fourth slice bounds them. The card sweeps are its third; the Vpass binding
+fourth slice bounds them. The card reads grow with the MyJCB ledger captures and
+with the statement months; the Vpass binding
 insert reads a constant per candidate (the table's call reaches no Vpass run; in
 brackets, the joins' order before decision 4). The report job's second run over
 unchanged inputs reads 3 rows at either size (its skip gate,
@@ -574,20 +602,19 @@ at 250 rows and five more rows at twice the history. See
 [ADR 0129](adr/0129-d1-rows-read-latest-state.md#coverage-for-balance-candidates-2026-12-21).
 
 The test fails when a statement's growth exceeds its ceiling (2.2 for the
-memo-backed reads, 1.1 for the valuations, 1.8 for the walk, 2.4 for the card
-sweeps, 1.1 for the Vpass binding insert) or when a memo-backed read at 60
-days reads more than its measurement plus about a tenth, so a read that falls
-back to the inline selection, or starts to grow faster with history, fails it;
-a read made cheaper passes, and its PR restates the numbers above and lowers
-the ceiling. That these reads do not grow with history, issue #1491's
-acceptance, is a test for the valuations and the Vpass binding insert and a
-`test.todo` for the others.
-`tick-query-plan.test.ts` checks the `SCAN` steps of every statement a tick
-prepares: a whole read of a growing table is either bounded (with the reason)
-or an exception that names the issue removing it and an expiry date after
-which the test fails (ADR 0129, decision 8). Nested searches, automatic indexes
-and per-row probes pass it; its one-capture store does not reach the Vpass
-binding insert, whose plan `tick-rows-read.test.ts` checks instead.
+memo-backed reads, 1.1 for the valuations, 1.8 for the walk, 1.7 for the card
+reads, 1.1 for the Vpass binding insert) or when a memo-backed or card read at
+60 days reads more than its measurement plus about a tenth, so a read that falls
+back to the inline selection, or starts to grow faster with history, fails it; a
+read made cheaper passes, and its PR restates the numbers above and lowers the
+ceiling. That these reads do not grow with history, issue #1491's acceptance, is
+a test for the valuations and the Vpass binding insert and a `test.todo` for the
+others. `tick-query-plan.test.ts` checks the `SCAN` steps of every statement a
+tick prepares: a whole read of a growing table is either bounded (with the
+reason) or an exception that names the issue removing it and an expiry date
+after which the test fails (ADR 0129, decision 8). Nested searches, automatic
+indexes and per-row probes pass it; its one-capture store does not reach the
+Vpass binding insert, whose plan `tick-rows-read.test.ts` checks instead.
 
 ### Snapshot memo
 

@@ -7,7 +7,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { beforePublishedCaptureIndex } from "./captures-before-index";
-import { explain, PUBLISHED_CAPTURE_SEARCH, type PlanStep } from "./card-usage-plan";
+import {
+  explain,
+  PUBLISHED_CAPTURE_SEARCH,
+  type PlanStep,
+  VPASS_CANDIDATE_SEARCH,
+  VPASS_SLOT_SEARCH,
+} from "./card-usage-plan";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import {
   LEGACY_CELL_QUALITY_SQL,
@@ -892,7 +898,9 @@ describe("collection quality on the complete CORE schema without statistics", ()
       explain(scaled.db, STATUS_CELLS_SQL, ["vpass"]),
       explain(scaled.db, ACCOUNT_COVERAGE_SQL, ["vpass"]),
     ]) {
-      expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(7);
+      expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(6);
+      expect(plan.filter((step) => step.detail === VPASS_CANDIDATE_SEARCH)).toHaveLength(1);
+      expect(plan.filter((step) => step.detail === VPASS_SLOT_SEARCH)).toHaveLength(1);
       const namedCaptures = plan.filter((step) =>
         ancestors(plan, step).some((parent) =>
           /^(?:MATERIALIZE|CO-ROUTINE) (?:cq_)?ranked_(?:global_pass|myjcb|moneyforward|smbc_direct|vpass)_snapshots$|^(?:MATERIALIZE|CO-ROUTINE) ranked_vpoint_runs$/u.test(

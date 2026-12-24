@@ -50,7 +50,8 @@ const PRODUCTION_FLAGS = {
  * handful of rows that no capture adds to. The snapshot memo's keys (migration
  * 0108) are the current revision's, one per deployed build, and its container
  * registry gains a row only when a new container (source, parser, dataset,
- * unit) first publishes, never per capture.
+ * unit) first publishes, never per capture. The Vpass card-months (migration
+ * 0160) gain one per card a month.
  */
 const SMALL = new Set([
   "active_releases",
@@ -62,6 +63,7 @@ const SMALL = new Set([
   "reward_programs",
   "snapshot_selection_containers",
   "snapshot_selection_keys",
+  "vpass_statement_slots",
 ]);
 
 /**
