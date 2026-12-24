@@ -25,6 +25,7 @@ import {
 import {
   addMonths,
   compareTemporal,
+  civilFromDays,
   daysFromCivil,
   formatLocalDate,
   parseLocalDate,
@@ -186,6 +187,11 @@ export interface QualifyingActivityPolicy {
   excludedKinds: readonly string[];
   extensionMonths: number;
   endOfMonthPolicy: EndOfMonthPolicy;
+  /**
+   * The last usable day: the anniversary of the anchor itself, or the day
+   * before it, as "one year" counted from the anchor day ends.
+   */
+  lastDay: "anniversary" | "day-before-anniversary";
   /** Which date of an activity anchors the deadline. */
   dateBasis: "provider-posted" | "member-used";
 }
@@ -249,9 +255,10 @@ export type DeadlineBasis = (typeof DEADLINE_BASES)[number];
  * bumped whenever the same inputs could produce a different date or reason.
  * v4: the READ projection evaluates on each rule's calendar day of the
  * evaluation instant instead of its UTC date (ADR 0049, amendment of
- * 2026-12-01).
+ * 2026-12-01). v5: a policy says whether the anniversary of the anchor is
+ * still usable (ADR 0049, amendment of 2026-12-24).
  */
-export const EXPIRY_DERIVATION_RELEASE = "reward-expiry-v4";
+export const EXPIRY_DERIVATION_RELEASE = "reward-expiry-v5";
 
 /**
  * The deadline the provider displayed for one bucket. An observation, never a
@@ -694,6 +701,7 @@ function validQualifyingActivityPolicy(value: unknown): value is QualifyingActiv
       "excludedKinds",
       "extensionMonths",
       "endOfMonthPolicy",
+      "lastDay",
       "dateBasis",
     ]) &&
     REF(value.policyRef) &&
@@ -701,6 +709,7 @@ function validQualifyingActivityPolicy(value: unknown): value is QualifyingActiv
     isRefList(value.excludedKinds, 100) &&
     isSafeInt(value.extensionMonths, 1, 1200) &&
     isOneOf(["clamp", "preserve-end-of-month"] as const)(value.endOfMonthPolicy) &&
+    isOneOf(["anniversary", "day-before-anniversary"] as const)(value.lastDay) &&
     isOneOf(["provider-posted", "member-used"] as const)(value.dateBasis)
   );
 }
@@ -1409,11 +1418,12 @@ export function estimateExpiry(
       else if (notRetroactive) reasonCode = "membership_not_retroactive";
       else if (!anchor || !rule.qualifyingActivity) reasonCode = "no_qualifying_activity_observed";
       else {
-        const deadline = addMonths(
-          anchor,
-          rule.qualifyingActivity.extensionMonths,
-          rule.qualifyingActivity.endOfMonthPolicy,
-        );
+        const policy = rule.qualifyingActivity;
+        const anniversary = addMonths(anchor, policy.extensionMonths, policy.endOfMonthPolicy);
+        const deadline =
+          policy.lastDay === "anniversary"
+            ? anniversary
+            : civilFromDays(daysFromCivil(anniversary) - 1);
         if (!versionInForce(rule, anchor) || !versionInForce(rule, deadline))
           reasonCode = "rule_transition_unconfirmed";
         else {

@@ -77,7 +77,7 @@ async function seedRewards() {
         quantity_coefficient,quantity_scale,quantity_status,observed_expiry_json,observed_at,
         promotion_release,recorded_at)
        VALUES(?1,?2,'balance',?3,'program:v-point','program:v-point:member',?4,?5,'[]',
-         'points:v-point',?6,0,'exact',?7,'2026-09-08T00:00:00.000Z','reward-promotion-v2',
+         'points:v-point',?6,0,'exact',?7,'2026-09-08T00:00:00.000Z','reward-promotion-v3',
          '2026-09-09T00:00:00.000Z')`,
     ).bind(digest, parse!.id, fact, bucket, kind, amount, expiry);
   };

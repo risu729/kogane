@@ -87,7 +87,7 @@ async function seedClaims() {
           quantity_coefficient,quantity_scale,quantity_status,observed_expiry_json,observed_at,
           promotion_release,recorded_at)
          VALUES(?1,?2,'balance',?3,?4,?5,?6,?7,'[]',?8,?9,?10,?11,?12,'2026-11-20T00:00:00.000Z',
-           'reward-promotion-v2','2026-11-21T00:00:00.000Z')`,
+           'reward-promotion-v3','2026-11-21T00:00:00.000Z')`,
       ).bind(
         `reward-window-claim-${String(index).padStart(2, "0")}`,
         parse,

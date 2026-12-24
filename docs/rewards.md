@@ -202,7 +202,12 @@ rule's calendar day of that instant: for an `Asia/Tokyo` rule, the Tokyo day at
 every hour, and a deadline on a Tokyo date is `deadline_passed` from 00:00 JST
 the next day
 ([ADR 0049 amendment of 2026-12-01](adr/0049-reward-expiry-basis.md#amendment-the-read-projection-evaluates-on-the-rules-calendar-day)).
-It gives no activities (`UNCLASSIFIED_REWARD_HISTORY`)
+For V Point it gives the history rows of the same run as the buckets
+(`vPointActivityHistory`), always with completeness `unknown`, because the
+provider also counts activity it does not list
+([V Point](sources/v-point.md#2026-12-24-what-the-displayed-expiry-follows)).
+The basis names the newest listed movement and no date is computed. Every other
+programme gets no activities (`UNCLASSIFIED_REWARD_HISTORY`)
 ([ADR 0049 amendment of 2026-11-23](adr/0049-reward-expiry-basis.md#amendment-an-instant-counts-on-the-rules-deadline-calendar)).
 
 | reasonCode                           | Meaning                                                                                                                   |
@@ -1155,7 +1160,9 @@ terms, production-scale pagination performance, or real stored-simulation data
 
 ### 2026-10-09: Current set and unclassified kinds
 
-Current claims use `reward_bucket_claims_v2` / `reward-promotion-v2`. V Point
+Current claims use `reward_bucket_claims_v2` / `reward-promotion-v3`. Since v3
+the V Point common bucket with `point_type` 0 is `regular`; any other number
+stays `unclassified` (ADR 0049, amendment of 2026-12-24). V Point
 ranks slots only within the same capture selected by shared
 `ELIGIBLE_VPOINT_RUNS`, without filling slots absent from an older array. Even
 an empty array can be an eligible run when history-page-0001 is published as a
@@ -1170,10 +1177,9 @@ quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and
 computed expiry is unavailable for the same reason. READ uses
 `reward_expiry_estimates_v2`. Old tables/claims stay as history;
 snapshots/continuations from an older release are not returned as newly
-established values. Normal migration, v2 re-promotion and READ rebuild are
-required, with expiry returning 503 meanwhile. Incomplete promotion does not
-seal input and returns `reward_promotion_incomplete`. Connecting real activity
-classification/windows/terms transitions is unimplemented; #554 is not complete.
+established values. A new promotion release re-promotes the stored rows and
+rebuilds READ, with expiry returning 503 meanwhile. Incomplete promotion does
+not seal input and returns `reward_promotion_incomplete`.
 See the ADR0049 amendment (accepted when #632 merged).
 
 <a id="v2への通常復旧の適用条件"></a>

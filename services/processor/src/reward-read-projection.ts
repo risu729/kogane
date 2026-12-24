@@ -73,6 +73,7 @@ import {
   buildRewardProjection,
   CONVERSION_OFFERS_SQL,
   currentRewardBucketsSql,
+  currentVPointActivitySql,
   d1Executor,
   EXPIRY_RULES_SQL,
   MEMBERSHIP_SQL,
@@ -92,6 +93,8 @@ import {
   type RewardProjectionInputContent,
   type RewardSimulationProjectionRow,
   type SavedSimulationSqlRow,
+  V_POINT_ACTIVITY_BOUND,
+  type VPointActivitySqlRow,
 } from "../../../packages/read-model/src/index";
 import { withSnapshotSelection } from "./snapshot-memo-step.ts";
 import { canonicalJson, sha256Hex } from "../../../packages/domain/src/context.ts";
@@ -241,6 +244,11 @@ export async function captureRewardInput(
     const buckets = await withSnapshotSelection(db, (source) =>
       sql.all<RewardBucketSqlRow>(currentRewardBucketsSql(source), [PROMOTION_RELEASE, null, 0]),
     );
+    const vPointActivity = await withSnapshotSelection(db, (source) =>
+      sql.all<VPointActivitySqlRow>(currentVPointActivitySql(source), []),
+    );
+    if (vPointActivity.length > V_POINT_ACTIVITY_BOUND)
+      return { ok: false, status: "refused", code: "activity_set_too_large" };
     // The reader's page limit is a page, not a bound on the holding: a larger
     // set is refused rather than projected as if it were everything.
     if (buckets.length > REWARD_PAGE_LIMIT)
@@ -282,6 +290,7 @@ export async function captureRewardInput(
       },
       rules,
       buckets,
+      vPointActivity,
       providerSections,
       membership,
       offers,
@@ -361,6 +370,7 @@ async function rewardInputRefs(
         canonicalJson({
           buckets: content.buckets,
           providerSections: content.providerSections ?? [],
+          vPointActivity: content.vPointActivity ?? [],
         }),
       ),
     },
