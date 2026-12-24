@@ -18,6 +18,8 @@ export interface ArtifactSpec {
   period?: string;
   state?: "confirmed" | "unconfirmed";
   role?: string;
+  /** Its own capture time (ISO) when not the run's; null when the provider gave none. */
+  at?: string | null;
 }
 
 interface UnitSpec {
@@ -27,7 +29,7 @@ interface UnitSpec {
 
 export interface RunSpec {
   source: string;
-  /** Capture time of every artifact of the run (ISO). */
+  /** Capture time of every artifact of the run that states none of its own (ISO). */
   at: string;
   outcome?: "success" | "partial" | "failed";
   producer?: string;
@@ -142,11 +144,13 @@ export class QualityStore {
       const unit = artifact.unit === undefined ? null : units.get(artifact.unit);
       if (unit === undefined) throw new Error(`undeclared unit ${artifact.unit}`);
       const role = artifact.role ?? "provider_response";
+      const fetchedAt =
+        artifact.at === undefined ? at : artifact.at === null ? null : Date.parse(artifact.at);
       this.exec(
         `INSERT INTO fetch_artifacts(id,fetch_run_id,source_id,producer_id,first_ingested_by_client_id,fetch_unit_id,artifact_key,artifact_role,
           payload_fidelity,container_kind,lineage_disposition,dataset,format_id,format_version,declared_media_type,media_type_basis,
           fetched_at_ms,fetched_at_basis,sha256,byte_size,descriptor_version,descriptor_sha256,recorded_at_ms)
-         VALUES(?,?,?,?,?,?,?,?,?,'single','not_applicable',?,NULL,NULL,'application/json','response_header',?,'response',?,3,'v1',?,?)`,
+         VALUES(?,?,?,?,?,?,?,?,?,'single','not_applicable',?,NULL,NULL,'application/json','response_header',?,?,?,3,'v1',?,?)`,
         [
           artifactId,
           run,
@@ -161,7 +165,8 @@ export class QualityStore {
             ? "generated"
             : "exact",
           artifact.dataset,
-          at,
+          fetchedAt,
+          fetchedAt === null ? null : "response",
           SHA,
           artifactId.toString(16).padStart(64, "0"),
           at,

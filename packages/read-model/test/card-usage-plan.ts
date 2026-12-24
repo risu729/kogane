@@ -17,6 +17,13 @@ export function explain(db: Database, sql: string, args: readonly unknown[]): Pl
 export const PUBLISHED_CAPTURE_SEARCH =
   "SEARCH p USING COVERING INDEX idx_published_parse_runs_parser (parser_name=?)";
 
+// ADR 0129's amendment of 2026-12-24. The Vpass ranking reaches a publication
+// from a candidate page, and a card-month's pages newest first, both by key.
+export const VPASS_CANDIDATE_SEARCH =
+  "SEARCH p USING INDEX sqlite_autoindex_published_parse_runs_1 (fetch_artifact_id=? AND parser_name=?)";
+export const VPASS_SLOT_SEARCH =
+  "SEARCH page USING INDEX idx_fetch_artifacts_statement_month (source_id=? AND <expr>=?)";
+
 /** The details of every step enclosing `step`, innermost first. */
 function ancestors(steps: readonly PlanStep[], step: PlanStep): string[] {
   const byId = new Map(steps.map((entry) => [entry.id, entry]));
@@ -38,6 +45,11 @@ const BOUNDED = new Set([
   "parses",
   "representations",
   "keyed",
+  // `vpass_statement_slots` (CORE 0160) and the heads read from it: one row per
+  // card-month ever published, never one per capture.
+  "slot",
+  // The runs those heads belong to.
+  "head_run",
   "eligible_vpass_snapshots",
   "ranked_vpass_snapshots",
   "ranked_myjcb_snapshots",

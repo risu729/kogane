@@ -451,6 +451,22 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "stored current snapshot sets",
   },
+  // ADR 0129 (0160): the Vpass card-months a read starts from. Written by
+  // triggers on published_parse_runs, which could rebuild it at any time.
+  vpass_statement_slots: {
+    classification: "operational-mutable",
+    planRow: "Vpass card-month registry",
+  },
+  // ADR 0129 (0161): where the balance and position reads start. Written by
+  // triggers on the observation tables, which could rebuild them at any time.
+  balance_history_slots: {
+    classification: "operational-mutable",
+    planRow: "balance slot registry",
+  },
+  position_parsers: {
+    classification: "operational-mutable",
+    planRow: "position parser registry",
+  },
   balance_coverage_scopes: {
     classification: "operational-mutable",
     planRow: "published coverage lookup for current balance candidates",

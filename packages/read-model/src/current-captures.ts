@@ -12,11 +12,16 @@ import { publishedParses, unitParseable, visibleEvidence } from "./concepts";
  * predicate matches the partial index. Keep activeStateProjection's same
  * eligibility check for a successful run or independent successful unit.
  */
-export const PUBLISHED_CAPTURES = `FROM ${publishedParses.relation} p
+export const PUBLISHED_CAPTURES = publishedCapturesFrom(`${publishedParses.relation} p`);
+
+/** The same chain and eligibility from `start`, which yields publications as `p`. */
+export function publishedCapturesFrom(start: string): string {
+  return `FROM ${start}
          CROSS JOIN ${visibleEvidence.fetchArtifacts} fa ON fa.id = p.fetch_artifact_id
          CROSS JOIN ${visibleEvidence.fetchRuns} f ON f.id = fa.fetch_run_id
          WHERE coalesce(p.parser_name, p.parse_run_id) IS NOT NULL
            AND ${unitParseable.policyPredicate("f", "fa")}`;
+}
 
 /** The existing partition expression, not a new date parser. */
 export const MONEYFORWARD_MONTH = (fa: string): string => `substr(${fa}.artifact_key, -12, 7)`;

@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sonyBankHistoryCsv, sonyBankHistoryJson } from "../../parsers/src/parsers/sony-bank";
 import type { ArtifactMeta, Observation, TransactionObservation } from "../../parsers/src/types";
-import { beforeUnitCaptures, withPublishedCaptureIndex } from "./captures-before-index";
+import {
+  beforeUnitCaptures,
+  beforeVpassSlotStart,
+  withPublishedCaptureIndex,
+} from "./captures-before-index";
 import { QualityStore } from "./collection-quality-fixture";
 import { explain, PUBLISHED_CAPTURE_SEARCH } from "./card-usage-plan";
 import { latestBalancesSql, transactionsSql } from "../src/sql";
@@ -276,10 +280,13 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
     const page = transactionsSql({}, 0);
     // Compare every plan step after the six explicit capture lookups in
     // ADR 0129. The row comparison above still uses the original SQL.
-    // unit-captures.test.ts checks the plan of the rule removed here.
-    const currentPlan = explain(store.db, beforeUnitCaptures(page.sql), page.args).map(
-      (step) => step.detail,
-    );
+    // unit-captures.test.ts and vpass-statement-slots.test.ts check the plans
+    // of the rule and of the Vpass start removed here.
+    const currentPlan = explain(
+      store.db,
+      beforeVpassSlotStart(beforeUnitCaptures(page.sql)),
+      page.args,
+    ).map((step) => step.detail);
     expect(currentPlan.filter((step) => step === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(6);
     expect(currentPlan.sort()).toEqual(
       explain(store.db, withPublishedCaptureIndex(LEGACY, 6), page.args)
