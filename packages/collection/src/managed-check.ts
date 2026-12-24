@@ -31,17 +31,18 @@ export async function checkManagedContainer(options: {
     workerVersion: options.workerVersion,
     durableObjectVersion: options.durableObjectVersion,
   };
-  const run = await container.subordinateRun();
-  record["runId"] = run.runId;
+  let runId: string | undefined;
   let stage = "start";
   let ok = false;
   try {
+    const run = await container.subordinateRun();
+    record["runId"] = runId = run.runId;
     Object.assign(record, await container.beginRun(run));
     stage = "relay";
-    const response = await container.fetch(run.runId, "/relay-check", {
+    const response = await container.fetch(runId, "/relay-check", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ relayUrl: `ws://${MANAGED_RELAY_HOST}/tcp?runId=${run.runId}` }),
+      body: JSON.stringify({ relayUrl: `ws://${MANAGED_RELAY_HOST}/tcp?runId=${runId}` }),
       signal: AbortSignal.timeout(CHECK_LIMIT_MS),
     });
     record["containerStatus"] = response.status;
@@ -55,8 +56,10 @@ export async function checkManagedContainer(options: {
   const failedStage = ok ? undefined : stage;
   const stopping = Date.now();
   try {
-    record["destroyed"] = (await container.endRun(run.runId)).destroyed;
-    record["stopMs"] = Date.now() - stopping;
+    if (runId !== undefined) {
+      record["destroyed"] = (await container.endRun(runId)).destroyed;
+      record["stopMs"] = Date.now() - stopping;
+    }
   } catch {
     // The stored alarm stops it instead.
     ok = false;

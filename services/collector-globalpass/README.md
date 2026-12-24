@@ -622,14 +622,15 @@ opens the same tunnel to TAMIA as the public `/tcp` route but needs no token,
 because only this container is given it. For now that entrypoint admits one
 host, this Worker's own, so the container cannot reach the provider.
 
-After each collection the Worker asks for a check, which the Durable Object runs
-from its alarm: it starts the container, lets the collection's own browser open
-this Worker's `/health` through the relay (`POST /relay-check` in the container)
-and stops it. One `globalpass-managed-check` line gives the `outcome` (`ok`, or
-`failed` with the `stage`), the start, browser, page and stop times, the
-platform's location codes, the image digest, and the Worker's and the Durable
-Object's versions, which can differ for some minutes after a deployment.
-`globalpass-managed-container` lines record each start, exit and forced stop.
+After each run that was stored the Worker asks for a check, which the Durable
+Object runs from its alarm: it starts the container, lets the collection's own
+browser open this Worker's `/health` through the relay (`POST /relay-check` in
+the container) and stops it. One `globalpass-managed-check` line gives the
+`outcome` (`ok`, or `failed` with the `stage`), the start, browser, page and
+stop times, the platform's location codes, the image digest, and the Worker's
+and the Durable Object's versions, which can differ for some minutes after a
+deployment. `globalpass-managed-container` lines record each start, exit and
+forced stop.
 
 A collection first makes the managed container stand aside and fails without a
 login if that is not possible. A stored alarm stops a managed container that has

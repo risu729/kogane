@@ -13,6 +13,7 @@ const STARTED: StartedContainer = {
 
 async function checked(
   options: {
+    run?: () => Promise<typeof RUN>;
     begin?: () => Promise<StartedContainer>;
     answer?: () => Promise<Response>;
     end?: () => Promise<{ destroyed: boolean }>;
@@ -23,7 +24,7 @@ async function checked(
   const ended: string[] = [];
   await checkManagedContainer({
     container: {
-      subordinateRun: async () => RUN,
+      subordinateRun: options.run ?? (async () => RUN),
       beginRun: options.begin ?? (async () => STARTED),
       fetch: async (runId, path, init) => {
         requests.push({ runId, path, body: JSON.parse(String(init.body)) });
@@ -44,7 +45,7 @@ async function checked(
     log: (level, record) => void logs.push({ level, ...record }),
   });
   expect(logs).toHaveLength(1);
-  expect(ended).toEqual([RUN.runId]);
+  expect(ended).toEqual(options.run ? [] : [RUN.runId]);
   return { entry: logs[0]!, requests };
 }
 
@@ -82,6 +83,7 @@ test.each([
   ["the page did not load", "relay", { answer: async () => Response.json({ ok: false }) }],
   ["the server refused", "relay", { answer: async () => new Response(null, { status: 400 }) }],
   ["the request failed", "relay", { answer: fails("synthetic private text") }],
+  ["its run could not be named", "start", { run: fails("synthetic private text") }],
   ["it did not start", "start", { begin: fails("container_image_missing") }],
   ["it could not be stopped", "stop", { end: fails("synthetic private text") }],
   // The first failure is the one to read.
