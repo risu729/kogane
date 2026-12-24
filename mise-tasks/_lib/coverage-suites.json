@@ -226,11 +226,13 @@
   },
   {
     "workspace": "services/collector-yodobashi",
-    "suite": "bun"
+    "suite": "bun",
+    "partition": "checks"
   },
   {
     "workspace": "services/collector-yodobashi",
-    "suite": "vitest"
+    "suite": "vitest",
+    "partition": "checks"
   },
   {
     "workspace": "services/processor",
