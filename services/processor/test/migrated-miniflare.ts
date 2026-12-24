@@ -9,7 +9,7 @@
 // migrated in place.
 //
 // The files live in this workspace's `node_modules/.cache`, so the parallel
-// test workers (`bun test --parallel`, one global object per file) share them.
+// test workers (`bun test --parallel`) share them.
 // A template is named by the digest of its scripts' text and the Miniflare
 // version, so an edited migration never meets an old file. No migration writes
 // the current time or a random value into an empty store, so a template does
