@@ -506,7 +506,8 @@ period: the old name is refused, never kept beside the new one.
   refs name `view` when that is missing or holds a measure, and an unknown key
   only as `(body)`, because this refusal never repeats the caller's own text.
   The query answers `filters.view` as it answers any unknown filter,
-  `unsupported_semantics` with `filter:view`.
+  `unsupported_semantics` with `filter:view`; its route refuses a `measure`
+  parameter with the same code.
 - **Earlier text.** ADRs and plans written before this keep the names of their
   time; [the agent API](../agent-api.md#ui-read-pages) has the current ones.
 - **Verification.** `services/app/test/ui-mcp-parity.test.ts` reads every

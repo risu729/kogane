@@ -108,4 +108,12 @@ describe("the measure argument", () => {
     expect(renamed.status).toBe(400);
     expect(renamed.body).toMatchObject({ error: "unsupported_semantics" });
   });
+
+  it("opens a context on `measure`, and names the old filter it refuses", async () => {
+    const open = (filters: Record<string, string>) =>
+      page.mcp("kogane.context.open", { query: { intent: "reported-state", filters } });
+    expect((await open({ measure: "balances" })).isError).toBe(false);
+    const old = await open({ view: "balances" });
+    expect(old.body).toMatchObject({ code: "unsupported_semantics", refs: ["filter:view"] });
+  });
 });
