@@ -1,0 +1,19 @@
+{
+  "name": "@kogane/collector-recruit",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cloudflare/puppeteer": "3.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "cf": "1.4.0",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

@@ -33,6 +33,7 @@ import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
 import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
+import * as recruit from "../services/collector-recruit/src/inquiry.ts";
 import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
@@ -125,6 +126,22 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: jalMileageBank.JAL_MILEAGE_BANK_SOURCE,
       producerName: "JAL_MILEAGE_BANK_PRODUCER",
       producer: jalMileageBank.JAL_MILEAGE_BANK_PRODUCER,
+    },
+  ],
+  "collector-recruit": [
+    {
+      file: "src/inquiry.ts",
+      sourceName: "RECRUIT_POINT_SOURCE",
+      source: recruit.RECRUIT_POINT_SOURCE,
+      producerName: "RECRUIT_POINT_PRODUCER",
+      producer: recruit.RECRUIT_POINT_PRODUCER,
+    },
+    {
+      file: "src/inquiry.ts",
+      sourceName: "PONTA_SOURCE",
+      source: recruit.PONTA_SOURCE,
+      producerName: "PONTA_PRODUCER",
+      producer: recruit.PONTA_PRODUCER,
     },
   ],
   "collector-wester-points": [

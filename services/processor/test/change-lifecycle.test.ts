@@ -1980,7 +1980,7 @@ test("a command without the audit envelope is refused like one without an actor,
   expect((await auditRows()).length).toBe(records);
 });
 
-test("a commit whose guard fails writes neither the effect nor its record; a raced pair records one", async () => {
+test("a commit whose guard fails writes neither the effect nor its record", async () => {
   const mapping = await seedParse(242, "smbc-bank:audit-guard");
   const plan = await planFor(mapping.ref, await target("target-audit-guard"));
   const approval = await approveFor(plan);
@@ -2018,8 +2018,9 @@ test("a commit whose guard fails writes neither the effect nor its record; a rac
   expect(audit.recorded).toBe(false);
   expect(await counts()).toEqual(before);
   expect(await auditRows("idempotency_key='op-audit-guard'")).toEqual([]);
+});
 
-  // Two different commits of one approved plan: one effect, one record.
+test("two different commits raced on one approved plan leave one effect and one record", async () => {
   const raced = await seedParse(243, "smbc-bank:audit-race");
   const racedPlan = await planFor(raced.ref, await target("target-audit-race"));
   const racedApproval = await approveFor(racedPlan);
@@ -2042,8 +2043,9 @@ test("a commit whose guard fails writes neither the effect nor its record; a rac
   expect(
     await auditRows("operation='command.commit' AND target_ref=?", `plan:${racedPlan.planId}`),
   ).toHaveLength(1);
+});
 
-  // The same commit resent and raced with itself: one receipt, one record.
+test("a commit resent and raced with itself leaves one receipt and one record", async () => {
   const resent = await seedParse(244, "smbc-bank:audit-resend");
   const resentPlan = await planFor(resent.ref, await target("target-audit-resend"));
   const resentApproval = await approveFor(resentPlan);

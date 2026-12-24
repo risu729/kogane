@@ -894,7 +894,7 @@ independent unit policy and the limits on accounting use.
 The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
 with the owner's passkey in a fresh Browser Run session and reads the
 [mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
-0170 seeds a disabled daily job at 08:10 JST. A one-time password request stops
+0171 seeds a disabled daily job at 08:10 JST. A one-time password request stops
 the run.
 
 Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
@@ -904,6 +904,24 @@ that no mile expires, the balance is still stored and the run logs
 `expiryDisplay: "unread"`. The [usage check](#usage-checks-adr-0152)
 `expiring-miles` reports a month with an amount above zero
 ([ADR 0151](adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)).
+
+### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
+
+The [Worker](../services/collector-recruit/README.md) reads two balance pages of
+`point.recruit.co.jp` with a fresh Browser Run session each. CORE 0170 seeds two
+disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
+submits the normal login form once and stops on any other page.
+
+| Source and connection | Producer                  | Unit       | Artifact        |
+| --------------------- | ------------------------- | ---------- | --------------- |
+| `recruit-point`       | `collector-recruit-point` | `balances` | `balances.json` |
+| `ponta`               | `collector-ponta`         | `balance`  | `balance.json`  |
+
+Both artifacts are sanitized projections with the UTF-8 JSON media type. A
+balance of an unknown site or kind on the Recruit page fails that run with
+`unlisted-balance`, so its job shows as failing when the owner starts to hold
+one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
+[ADR 0146](adr/0146-ponta-balance.md).
 
 ### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
 

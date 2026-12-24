@@ -1008,6 +1008,59 @@
       ]
     },
     {
+      "directory": "services/collector-recruit",
+      "workspace": "services",
+      "disposition": {
+        "source": "Recruit ID point pages, ADR 0142 and ADR 0146",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-recruit",
+        "requiredVerification": "Verify the first Browser Run collection of each connection, the challenge stop and registered datasets before enabling the schedules",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-recruit/wrangler.jsonc",
+          "name": "kogane-recruit-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/collector-sbi-securities",
       "workspace": "services",
       "disposition": {
@@ -1834,7 +1887,7 @@
     }
   ],
   "summary": {
-    "configCount": 29,
+    "configCount": 30,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1922,6 +1975,7 @@
           "kogane-observation-pipeline",
           "kogane-observation-read-diagnostic",
           "kogane-prestia-bank-collector",
+          "kogane-recruit-collector",
           "kogane-sbi-collector-poc",
           "kogane-sbi-shinsei-collector-poc",
           "kogane-sbi-vc-session-poc",
@@ -1992,6 +2046,7 @@
           "kogane-observation-pipeline",
           "kogane-observation-read-diagnostic",
           "kogane-prestia-bank-collector",
+          "kogane-recruit-collector",
           "kogane-sbi-collector-poc",
           "kogane-sbi-shinsei-collector-poc",
           "kogane-sbi-vc-session-poc",

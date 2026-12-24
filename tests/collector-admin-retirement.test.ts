@@ -16,6 +16,7 @@ const retired = [
   "mizuho",
   "epos",
   "jal-mileage-bank",
+  "recruit",
   "wester-points",
   "prestia-bank",
   "smbc-direct",

@@ -208,6 +208,38 @@
     }
   },
   {
+    "id": "recruit-point",
+    "source": "recruit-point",
+    "workspace": "collector-recruit",
+    "worker": "kogane-recruit-collector",
+    "cron": "50 22 * * *",
+    "kind": "collection",
+    "enabled": false,
+    "supported": true,
+    "timezone": "Asia/Tokyo",
+    "pattern": {
+      "kind": "daily",
+      "time": "07:50",
+      "weekdays": [0, 1, 2, 3, 4, 5, 6]
+    }
+  },
+  {
+    "id": "ponta",
+    "source": "ponta",
+    "workspace": "collector-recruit",
+    "worker": "kogane-recruit-collector",
+    "cron": "5 23 * * *",
+    "kind": "collection",
+    "enabled": false,
+    "supported": true,
+    "timezone": "Asia/Tokyo",
+    "pattern": {
+      "kind": "daily",
+      "time": "08:05",
+      "weekdays": [0, 1, 2, 3, 4, 5, 6]
+    }
+  },
+  {
     "id": "jal-mileage-bank",
     "source": "jal-mileage-bank",
     "workspace": "collector-jal-mileage-bank",

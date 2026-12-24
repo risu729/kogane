@@ -83,7 +83,7 @@ by expiry. No run ever stored the older projection.
 **Decision.** The third option, in `kogane-jal-mileage-bank-collector`, with one
 submission, no retry and no password. Collector id `jal-mileage-bank` registers
 under CORE source `jal`, because JAL Pay belongs to the same source and would
-get its own collector. CORE 0170 seeds the daily job disabled and pins version
+get its own collector. CORE 0171 seeds the daily job disabled and pins version
 `2.0.0` of the reader, which takes the detail page in place of the mileage home.
 The balance now has the displayed day as its as-of day.
 
