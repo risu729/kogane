@@ -139,7 +139,9 @@ stopped, because the server has no way to know that it stopped.
    operations API's lease check is unchanged: a silent lease blocks for at most
    one tick after it turns stale.
 
-7. **The operator's release stays** as it is (R3, UI only); it now also clears
+7. **The operator's release stays** as it is (R3, UI only; since the
+   [amendment of 2026-12-24](#amendment-2026-12-24-the-operator-cannot-release-a-lease-whose-heartbeat-is-fresh)
+   it is refused while the heartbeat is fresh); it now also clears
    `heartbeat_at`, and a live holder whose lease was released aborts within one
    heartbeat. Over MCP it stays refused as R3 (`operation_not_delegable`, ADR
    0084): the lease frees itself, so nothing is added to the MCP path.
@@ -237,3 +239,48 @@ Verification: `services/processor/test/schedule-bootstrap-identity.test.ts`
 `alarm.lease.expire` record) and
 `services/processor/test/schedule-alarm-audit.test.ts` (the `processor-tick`
 alarm frees it and records `alarm:processor-tick`).
+
+## Amendment 2026-12-24: the operator cannot release a lease whose heartbeat is fresh
+
+- Status: proposed
+- Decided by: an agent, on the owner's request of 2026-12-24 to verify the
+  cases of [#1977](https://github.com/risu729/kogane/issues/1977) and fix what
+  is found
+
+**What was wrong.** Item 7 let the operator release any lease after confirming
+that its execution stopped, and relied on that person being right. If the
+execution still ran, the release freed the source at once, while the execution
+only noticed at its next heartbeat, up to a minute later. A run that started in
+between logged in to the provider next to it. The exploration below finds that
+order in six steps: run A claims, the operator releases, run B claims.
+
+**Decision.** The release's own `UPDATE` now also requires that the lease's
+heartbeat is at least 5 minutes old (`LEASE_RELEASE_SILENT_MINUTES`), on D1's
+clock. A holder that cannot write its heartbeat stops itself after 3 minutes,
+notices that at most 1 minute later and is ended 30 seconds after that, so
+after 5 minutes it has stopped whatever anyone believes. Otherwise the answer is
+`409 lease_active`, nothing changes, and the page says that the execution still
+runs. A lease without a heartbeat of its own (an older build's claim) proves
+nothing about its holder and stays releasable as before, and so does an empty
+one. The operator's release thus only shortens the wait for the tick from 10–15
+minutes to 5; to stop a live execution, nothing on this page is offered.
+
+**How it was checked.** `tests/lease-interleavings.test.ts` runs the shipped
+`withCollectionLease`, `expireStaleLeases` and `releaseCollectionLease` on
+SQLite with the real migrations under a virtual clock, and tries every order of
+their D1 answers, timers, crashes, the tick and the operator's release for two
+runs of one source. A D1 call can answer, lose its answer, fail, or fail and
+land later. In every order with up to two such faults (one with the operator),
+at most one run contacts the provider and no run clears another's lease. With
+the previous release statement the same search reports the order above, and with
+a holder that stops later than the tick frees its lease it reports two runs at
+once, so the search does see such errors. Three faults were searched once by
+hand and are not run in CI, for time.
+
+This was chosen over a TLA+ or Lean model because a model is a second
+description that has to be kept equal to the TypeScript and the SQL by hand,
+while the search runs the code that ships and fails when that code changes. The
+state space is small enough to visit completely. Its limits: two runs, a bounded
+number of faults, a heartbeat every 3 minutes instead of every minute (the
+shipped interval is searched without faults), and SQLite standing in for D1's
+serial writes.

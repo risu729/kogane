@@ -187,12 +187,15 @@ challenges still pause.
 
 **停止した実行を解除** remains for the operator, for a source that should not
 wait for the tick. Only after confirming the previous execution stopped, use it.
+The release is refused with `409 lease_active` while the lease's heartbeat is
+less than 5 minutes old, because the execution then still runs: a holder that
+cannot write its heartbeat has stopped itself by then
+([ADR 0085, amendment of 2026-12-24](adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-the-operator-cannot-release-a-lease-whose-heartbeat-is-fresh)).
 The release compares the exact lease reference, clears no newer lease, and
 starts no collection. Repeating the confirmed request succeeds while that
 source's lease is already empty; if another execution acquired a different
 reference, the retry conflicts and leaves it intact. A source with no lease row
-still conflicts. A live execution whose lease was released this way aborts
-within a minute. The button blocks repeated confirmation and submission for the
+still conflicts. The button blocks repeated confirmation and submission for the
 same source until the release and its state readback finish. The page refreshes
 after success or failure, and keeps the result visible after the released lease
 disappears. Normal executions release their own leases on completion.
@@ -573,7 +576,8 @@ login or render with JavaScript cannot be read this way.
 - `POST /api/ops/v1/schedules/:id`: version-checked job edits.
 - `POST /api/ops/v1/schedules/maintenance`: versioned maintenance edits.
 - `POST /api/ops/v1/schedules/leases/:sourceId`: release the exact stopped
-  execution lease after confirmation, without starting collection.
+  execution lease after confirmation, without starting collection;
+  `409 lease_active` while its heartbeat is fresh.
 - `POST /api/ops/v1/schedules/proposals/:id`: accept or reject one undecided
   re-survey proposal (`{"decision":"accept"}` or `"reject"`).
 
