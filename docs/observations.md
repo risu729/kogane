@@ -16,6 +16,33 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## SBI VC Trade: month-end values from the monthly reports (month-end valuations 1.0.0)
+
+2026-12-24
+([what the report holds](sources/sbi-vc-trade.md#2026-12-24-month-end-values-in-the-monthly-report)).
+`sbi-vc-month-end-valuations@1.0.0` reads the table `口座残高（現物）` of each
+stored monthly report PDF. It publishes one `valuation` per currency with a
+balance, subject `portfolio:month-end:<currency>`, and one for the report's
+total, subject `portfolio:month-end:ALL`. All are yen, `asOf` the last day of
+the month. The balance and the rate stay in `extra`: they are not published as
+balances, because an old month must not compete with the daily balance.
+
+The parser refuses the whole report when a cell is outside its column, when the
+rows do not add up to the table's own total, or when the dates are not the ones
+of the report's key. It reads the same files as `sbi-vc-document-metadata`,
+which still publishes when this parser refuses. The dataset's existing unit
+policy (CORE 0097) admits both, so no migration is needed, and the repair lane
+reads the reports already stored.
+
+The shared PDF reader (`packages/parsers/src/pdf-text.ts`) now also reads two
+kinds of font that have no `ToUnicode` map. This changes the digest of the
+PRESTIA statement parser, not what it reads.
+
+| Parser                      | Previous | Release |
+| --------------------------- | -------- | ------- |
+| sbi-vc-month-end-valuations |          | 1.0.0   |
+| prestia-bank-statement      | 1.0.0    | 1.0.1   |
+
 ## SBI Securities: dividends and realised gains over 30 rows (0.1.4)
 
 2026-12-24

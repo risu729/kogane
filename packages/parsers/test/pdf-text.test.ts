@@ -51,6 +51,36 @@ describe("readPdfTextRuns", () => {
     expect(moved.right).toBeCloseTo(90 + 2 * (5 * 4.5 + 2 * 9 + 7), 6);
   });
 
+  test("reads UCS-2 and ASCII fonts without a ToUnicode map, whose widths are unknown", () => {
+    const texts = ["評価レート（円）", "1,234.5", "(\\)", "\u0a0d\u0d0a\u285c"];
+    const page = texts.map((text, index) => ({
+      x: 35,
+      y: 700 - index * 10,
+      text,
+      font: "ucs2" as const,
+    }));
+    const [runs] = readPdfTextRuns(
+      buildPdf([[...page, { x: 542.6, y: 820.6, text: "(1/ 4)", font: "ascii" }]]),
+    );
+    expect(runs!.map((run) => run.text)).toEqual([...texts, "(1/ 4)"]);
+    expect(runs![0]).toMatchObject({ x: 35, y: 700, right: null });
+    expect(runs!.every((run) => run.right === null)).toBe(true);
+  });
+
+  test("refuses a character outside those fonts, and a place that needs an unknown width", () => {
+    const drawn = (text: string, font: "ucs2" | "ascii", prelude = "") =>
+      codeOf(buildPdf([[{ x: 35, y: 700, text, font }]], { prelude }));
+    expect(drawn("", "ucs2")).toBe("read");
+    for (const text of ["\u0009", "\ud842\udfb7", "\ue000", "\ufffd"])
+      expect(drawn(text, "ucs2")).toBe("pdf-glyph-unmapped");
+    expect(drawn("\u00a5", "ascii")).toBe("pdf-glyph-unmapped");
+    expect(drawn("a", "ucs2", "BT /U 8 Tf (\\000a) Tj ET")).toBe("read");
+    expect(drawn("a", "ucs2", "BT /U 8 Tf (\\000a) Tj (\\000b) Tj ET")).toBe(
+      "pdf-font-unsupported",
+    );
+    expect(drawn("a", "ucs2", "BT /U 8 Tf (abc) Tj ET")).toBe("pdf-font-unsupported");
+  });
+
   test("refuses what it doesn't read instead of skipping it", () => {
     expect(built({ encoding: "WinAnsiEncoding" })).toBe("pdf-font-unsupported");
     expect(built({ unmapped: "合" })).toBe("pdf-glyph-unmapped");

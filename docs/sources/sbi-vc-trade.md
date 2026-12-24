@@ -1931,11 +1931,9 @@ content could not be compared.
 is a text table of currency, `評価レート` (rate), `残高` (balance) and
 `日本円換算額（円）` (yen value), under one `総資産円換算額` (total in yen). It
 also lists currencies with no balance. This is the provider's own valuation
-history, one point a month, and the stored files already hold it. Reading it
-needs a PDF text reader
-([#1249](https://github.com/risu729/kogane/issues/1249)). The files are from
-iText 2.1.7: text in `UniJIS-UCS2-H` without a ToUnicode map, and in Identity-H
-with one.
+history, one point a month, and the stored files already hold it. How the
+collected files are read is in
+[the next section](#2026-12-24-month-end-values-in-the-monthly-report).
 
 **Lending (`貸コイン`) and wrap (`ラップ・デリゲート`).** Both pages read
 `lendingStatusList` with `dalType` `["LENDING"]` or `["WRAP"]`, `status`,
@@ -1968,6 +1966,48 @@ An empty leverage view alone does not prove that the gateway applied its filters
 an open position. A read that the gateway refuses stops the reads after it, so a
 refused report leaves the leverage and lending checks without an answer. The SBI
 Web3 wallet is a separate service and is not watched.
+
+## 2026-12-24: month-end values in the monthly report
+
+Observed in every monthly report the provider listed for the year, in the
+owner's signed-in browser on the gateway of section 18. Only the layout, label
+words and pass or fail were kept; no value, date, currency held or count of the
+account is recorded.
+
+**The file.** PDF 1.5 from iText: one classic cross-reference table, Flate
+streams, not encrypted, no form XObjects, one image. Every text is a `Tj` with
+its own position. Its fonts are Helvetica with `WinAnsiEncoding` (page numbers),
+a Type0 font with `UniJIS-UCS2-H` and no ToUnicode map (nearly everything), and
+an embedded `Identity-H` font with one (the customer's name). The first two
+state no glyph width that can be looked up by character code.
+
+**The values.** The section `口座残高（現物）` starts on page 1 and goes on over
+the next pages:
+
+| Part | Shape |
+| ---- | ----- |
+| Page start | page number as three texts `n`, `/`, `N`, then the headings again |
+| Headings | drawn as `評価レート`, `残高`, `日本円換算額（円）`; from left to right they are 残高, 評価レート, 日本円換算額 |
+| Row | four texts in this order: currency code, balance, rate, yen value; the numbers are right-aligned |
+| End | `合計` and the sum of the yen values |
+
+The first row is `JPY`. A row for yen, or without a balance, has `-` for its
+rate. Currencies without a balance are listed too. The report's head states
+`総資産円換算額` with its amount and `円`, `作成基準日：YYYY/MM/DD` and
+`対象期間：YYYY/MM/DD ～ YYYY/MM/DD`.
+
+| Check | Result in every report |
+| ----- | ---------------------- |
+| the yen values add up to `合計`, and `合計` equals `総資産円換算額` | pass |
+| yen value = balance × rate, rounded down | pass on every row with a rate |
+| `作成基準日` is the last day of the month, the end of `対象期間` and the `basisYmdDate` of the list | pass |
+| no currency is listed twice | pass |
+
+`sbi-vc-month-end-valuations` publishes these values
+([observations](../observations.md#sbi-vc-trade-month-end-values-from-the-monthly-reports-month-end-valuations-100)).
+The section `口座残高（レバレッジ）` after it was not read. Whether
+`総資産円換算額` includes a leverage balance is unknown, because no report had
+one, so the parser keeps the headline and the table's total apart.
 
 ## 2026-12-25: yen of a spot trade
 

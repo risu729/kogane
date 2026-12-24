@@ -242,10 +242,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // row semantics remain unobserved (#1227). The balance-history screen's
   // dated quantities are already held in those lists (checked 2026-12-09) and
   // in the daily cash-balance snapshots; the provider's own valuation history
-  // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
-  // open. Crypto transfers and rewards remain uncollected. Monthly PDFs, P&L
-  // ZIPs and annual PDFs are archived as evidence only; no annual PDF has been
-  // offered yet, and the gateway returns daily PDFs damaged (#1249).
+  // is one point a month, read from the monthly PDFs. Crypto transfers and
+  // rewards remain uncollected. The PDFs' other sections, P&L ZIPs and annual
+  // PDFs are archived as evidence only; no annual PDF has been offered yet, and
+  // the gateway returns daily PDFs damaged (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),
@@ -256,7 +256,7 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     ]),
     missing("asset_transfer", 1227),
     missing("income", 1227),
-    missing("valuation_history", 1249),
+    partial("valuation_history", ["sbi-vc-month-end-valuations"], 1249),
     partial("document", ["sbi-vc-document-metadata"], 1249),
   ],
   // Smart EX: the purchases, cancellations and refund fees of the 15 months the

@@ -327,6 +327,8 @@ for `sbi-vc-document-metadata` 1.0.0, with `coverage-v1`,
 `replaces_previous_on_complete_empty=0` and `snapshot_selection=0`. These rows
 admit evidence-only metadata from the document's own successful unit in a
 partial run. They emit no economic observations and select no container.
+`sbi-vc-month-end-valuations` reads the same monthly reports and needs no row of
+its own, because eligibility follows the dataset.
 Raw artifact listing/retrieval itself needs no parser policy. Existing operator
 rows are preserved by `INSERT OR IGNORE`.
 

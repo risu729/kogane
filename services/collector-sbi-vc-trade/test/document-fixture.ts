@@ -1,5 +1,7 @@
 // Independent synthetic CSV and ordinary ZIP fixtures for the observed export.
-export const PDF_BYTES = new TextEncoder().encode("%PDF-1.7\nSynthetic private report\n%%EOF\n");
+import { monthlyReportPdf } from "../../../packages/parsers/test/sbi-vc-monthly-report-fixture";
+
+export const PDF_BYTES = monthlyReportPdf();
 const TRADE_HEADER =
   "約定日時,取引番号,取引区分,銘柄,注文先（自己または委託の別）,売買,数量,約定レート,建玉損益,建玉損益（円）,取引手数料,ファンディングレート（円）,決済損益（円）,円転レート";
 const CASH_HEADER =
