@@ -60,9 +60,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
-  // みずほダイレクト: accounts and balances; ordinary-account history beyond the
-  // first page, term/foreign/global-account contracts and みずほポイント are
-  // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
+  // みずほダイレクト: accounts, balances and the ordinary-account history the bank
+  // offers; term/foreign/global-account contracts and みずほポイント are not
+  // collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
   // and PDF are kept unchanged as evidence but, by the owner's decision, not
   // parsed, so `document` names no parser (ADR 0136).
   "mizuho-bank": [
