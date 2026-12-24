@@ -1889,6 +1889,17 @@
         }
       ],
       "sha256": "53329cb4da80d6168f682a720d255fc28677775412545e538ae35a6552cb4eda"
+    },
+    {
+      "file": "0160_vpass_statement_slots.sql",
+      "statementCount": 5,
+      "insertStatements": [
+        {
+          "table": "vpass_statement_slots",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "e30a4fc3238c50343d81b9575fedf023286c6d594c7b5f678710c6aa23e4d7db"
     }
   ],
   "tables": [
@@ -9255,6 +9266,17 @@
           ]
         },
         {
+          "name": "idx_fetch_artifacts_statement_month",
+          "unique": false,
+          "partial": true,
+          "columns": [
+            "source_id",
+            "(expression)",
+            "(expression)",
+            "id"
+          ]
+        },
+        {
           "name": "idx_fetch_artifacts_unit",
           "unique": false,
           "partial": true,
@@ -16378,6 +16400,8 @@
         "published_parse_runs_no_delete",
         "published_parse_runs_register_snapshot_container_insert",
         "published_parse_runs_register_snapshot_container_update",
+        "published_parse_runs_register_vpass_statement_slot_insert",
+        "published_parse_runs_register_vpass_statement_slot_update",
         "published_parse_runs_requires_ok_insert",
         "published_parse_runs_requires_ok_update"
       ],
@@ -19125,6 +19149,48 @@
       ],
       "appendOnly": true,
       "sqlSha256": "5ef11fbe5aeffd7f"
+    },
+    {
+      "name": "vpass_statement_slots",
+      "classification": "operational-mutable",
+      "planRow": "Vpass card-month registry",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "source_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "unit_key",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "name": "statement_month",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 3
+        }
+      ],
+      "primaryKey": [
+        "source_id",
+        "unit_key",
+        "statement_month"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "a27b339122c72d08"
     }
   ],
   "views": [
@@ -23511,6 +23577,20 @@
       "sqlSha256": "089c5b6aaacc7c2e"
     },
     {
+      "name": "published_parse_runs_register_vpass_statement_slot_insert",
+      "table": "published_parse_runs",
+      "timing": "AFTER",
+      "event": "INSERT",
+      "sqlSha256": "541cd99c50f46f5c"
+    },
+    {
+      "name": "published_parse_runs_register_vpass_statement_slot_update",
+      "table": "published_parse_runs",
+      "timing": "AFTER",
+      "event": "UPDATE",
+      "sqlSha256": "73cbba3d53ae0dbb"
+    },
+    {
       "name": "published_parse_runs_requires_ok_insert",
       "table": "published_parse_runs",
       "timing": "BEFORE",
@@ -24717,6 +24797,11 @@
       "sqlSha256": "fc9442ead7a3a5d2"
     },
     {
+      "name": "idx_fetch_artifacts_statement_month",
+      "table": "fetch_artifacts",
+      "sqlSha256": "afaf0ba91c2a2945"
+    },
+    {
       "name": "idx_fetch_artifacts_unit",
       "table": "fetch_artifacts",
       "sqlSha256": "25c87165526e4c27"
@@ -25178,10 +25263,10 @@
     }
   ],
   "summary": {
-    "tableCount": 160,
+    "tableCount": 161,
     "viewCount": 49,
-    "triggerCount": 648,
-    "explicitIndexCount": 162,
+    "triggerCount": 650,
+    "explicitIndexCount": 163,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -25341,7 +25426,8 @@
         "sbi_mailbox_progress",
         "snapshot_selection_containers",
         "snapshot_selection_keys",
-        "snapshot_selection_members"
+        "snapshot_selection_members",
+        "vpass_statement_slots"
       ],
       "unclassified-keep": [
         "dataset_snapshot_policies",
@@ -25412,7 +25498,8 @@
       "snapshot_selection_keys",
       "snapshot_selection_members",
       "source_external_ids",
-      "sources"
+      "sources",
+      "vpass_statement_slots"
     ],
     "nonStrictTables": [],
     "withoutRowidTables": [
@@ -25429,7 +25516,8 @@
       "sealed_instrument_uses",
       "snapshot_selection_containers",
       "snapshot_selection_members",
-      "source_external_ids"
+      "source_external_ids",
+      "vpass_statement_slots"
     ],
     "migrationsWithInserts": [
       "0002_registry.sql",
@@ -25512,8 +25600,9 @@
       "0156_mufg_card_observations.sql",
       "0157_mercari_sales_history.sql",
       "0158_merpay_points_balance.sql",
-      "0159_jmb_mileage_balance.sql"
+      "0159_jmb_mileage_balance.sql",
+      "0160_vpass_statement_slots.sql"
     ],
-    "schemaSha256": "16eb179adb6e5e70d7c4612a308f550b24561342a9608757e796903f10736279"
+    "schemaSha256": "30a71a7d3a395ea56c93bbb1b1485d082193f1e694cb909518aaf4a2dfc72e0a"
   }
 }

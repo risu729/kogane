@@ -32,6 +32,8 @@ import {
   PUBLISHED_CAPTURE_SEARCH,
   perRowKeyProbes,
   unboundedScans,
+  VPASS_CANDIDATE_SEARCH,
+  VPASS_SLOT_SEARCH,
 } from "./card-usage-plan";
 import {
   allCurrentUsage,
@@ -145,12 +147,19 @@ describe("current card usage on a scaled store without statistics", () => {
     ).toBe(true);
     const count = explain(db, UNRECOGNIZED_CARD_USAGE_COUNT_SQL, ALL_PAGES);
     expect(unboundedScans(count, ["usage"])).toEqual([]);
-    // Each ranking starts with that parser's published captures. A keyed
-    // search behind an automatic index could still walk an unrelated table.
+    // The MyJCB ranking starts with that parser's published captures, and the
+    // Vpass one with each card-month's newest pages. A keyed search behind an
+    // automatic index could still walk an unrelated table.
     for (const plan of [usage, stale, count]) {
-      expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(2);
+      expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(1);
+      expect(plan.filter((step) => step.detail === VPASS_CANDIDATE_SEARCH)).toHaveLength(1);
+      expect(plan.filter((step) => step.detail === VPASS_SLOT_SEARCH)).toHaveLength(1);
       expect(
-        plan.filter((step) => /^SEARCH (?:t|a|p|fa|f) USING AUTOMATIC /u.test(step.detail)),
+        plan.filter((step) =>
+          /^SEARCH (?:t|a|p|fa|f|page|run_page|sibling|sibling_\w+) USING AUTOMATIC /u.test(
+            step.detail,
+          ),
+        ),
       ).toEqual([]);
     }
 

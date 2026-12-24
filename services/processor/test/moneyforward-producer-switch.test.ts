@@ -97,7 +97,7 @@ afterEach(async () => {
 });
 
 /**
- * Later migrations whose columns today's registration writes, applied ahead
+ * Later migrations that today's code writes or reads, applied ahead
  * of their turn on a store stopped before the rewrite: 0086 adds
  * `collection_runs.provider_failure_code`. It touches only `collection_runs`,
  * which neither 0063 nor any migration between them rebuilds. 0113 creates
@@ -105,12 +105,15 @@ afterEach(async () => {
  * index's link statuses into (ADR 0132); it only adds that table. 0117
  * creates `account_mapping_roles`, which today's identity store writes each
  * rule revision's role into (ADR 0012 amendment 2026-12-01); it only adds that
- * table.
+ * table. 0160 creates `vpass_statement_slots`, which today's transaction read
+ * joins (ADR 0129 amendment 2026-12-24), with its triggers and an index; 0063
+ * rebuilds none of the tables they are on, and no unit here is a Vpass one.
  */
-const WRITER_COLUMNS = [
+const LATER_MIGRATIONS = [
   "0086_collection_provider_failure_code.sql",
   "0113_aggregator_link_status_observations.sql",
   "0117_account_mapping_roles.sql",
+  "0160_vpass_statement_slots.sql",
 ];
 
 /** A store with every CORE migration before `before` applied (all by default). */
@@ -128,7 +131,7 @@ async function store(before = "9999"): Promise<Env> {
   const read = await mf.getD1Database("READ");
   for (const file of migrationFiles(CORE_MIGRATIONS_URL).filter((name) => name < before))
     await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
-  for (const file of WRITER_COLUMNS.filter((name) => name >= before))
+  for (const file of LATER_MIGRATIONS.filter((name) => name >= before))
     await applyTestSql(db, migrationSql(CORE_MIGRATIONS_URL, file));
   const bootstrap = readFileSync(
     new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url),

@@ -34,6 +34,7 @@ import {
   visibleEvidence,
 } from "../src/index";
 import * as sql from "../src/sql";
+import { beforeVpassSlotStart } from "./captures-before-index";
 
 const D_POINT_UNIT_POLICIES = ["balance", "history"].map((dataset) => ({
   source_id: "d-point",
@@ -366,7 +367,11 @@ describe("named concepts in the final SQL", () => {
   };
 
   test("every read names a sealed observation view and no bare Layer A table", () => {
-    for (const [name, text] of Object.entries(texts)) {
+    for (const [name, full] of Object.entries(texts)) {
+      // The Vpass start picks ids from the raw table by its month index (CORE
+      // 0160) and every page it offers is read again through the views;
+      // vpass-statement-slots.test.ts holds it to visible runs.
+      const text = beforeVpassSlotStart(full);
       expect(text, name).toMatch(/\bobservation_(fetch_artifacts|fetch_runs|sources)\b/);
       expect(text, name).not.toMatch(/\b(fetch_runs|fetch_artifacts|sources)\b/);
       // The download path reads the raw table only through a visible artifact.

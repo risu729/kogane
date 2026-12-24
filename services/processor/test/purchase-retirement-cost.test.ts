@@ -80,6 +80,15 @@ test("the no-statistics bytecode dependency closure is covered by direct trigger
     const triggers = db
       .query("SELECT tbl_name,sql FROM sqlite_master WHERE type='trigger'")
       .all() as { tbl_name: string; sql: string }[];
+    // The Vpass card-months (CORE 0160) are written by the publication triggers
+    // alone, in the transaction that moves the revision for the publication.
+    expect(dependencies.delete("vpass_statement_slots")).toBe(true);
+    expect(dependencies).toContain("published_parse_runs");
+    expect(
+      triggers
+        .filter((row) => /\b(?:INTO|UPDATE|FROM) vpass_statement_slots\b/u.test(row.sql))
+        .map((row) => row.tbl_name),
+    ).toEqual(["published_parse_runs", "published_parse_runs"]);
     for (const dependency of dependencies)
       for (const action of ["INSERT", "UPDATE", "DELETE"])
         expect(

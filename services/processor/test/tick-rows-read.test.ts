@@ -125,9 +125,10 @@ type Named = keyof typeof NAMED;
 
 /**
  * The most each statement's rows read per call may grow from N to 2N capture
- * days (docs/read-model.md, Rows read by the latest-state reads). The reads
- * that still walk history double (1.78 to 1.89: the card sweeps, and the
- * history parsers' parses the memo-backed reads still visit), the valuations
+ * days (docs/read-model.md, Rows read by the latest-state reads). The
+ * memo-backed reads that still visit the history parsers' parses double (1.87
+ * and 1.89), the card sweeps still visit the MyJCB ledger captures (1.46 and
+ * 1.50; their Vpass pages start from CORE 0160's card-months), the valuations
  * of the current positions, the current reward buckets (found by slot and by
  * the selected V Point run) and the Vpass binding insert, which starts from its
  * candidates (ADR 0129, decision 4; it walked every Vpass artifact once per
@@ -139,8 +140,8 @@ const GROWTH_CEILING: Record<Named, number> = {
   positionValuations: 1.1,
   rewardBuckets: 1.1,
   snapshotMemo: 1.8,
-  staleKeys: 2.0,
-  cardUsage: 2.0,
+  staleKeys: 1.7,
+  cardUsage: 1.7,
   vpassBindingInsert: 1.1,
   identityWait: 1.1,
 };
@@ -158,10 +159,10 @@ const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   positionValuations: 90,
   rewardBuckets: 59,
   snapshotMemo: 1_750,
-  // The indexed card rankings still visit their own published history.
-  // Returning to the whole store costs 32,606 and 27,702 respectively.
-  staleKeys: 26_500,
-  cardUsage: 25_500,
+  // The Vpass ranking starts from each card-month's newest capture; reading
+  // every published statement page again costs 24,089 and 23,137.
+  staleKeys: 10_600,
+  cardUsage: 9_500,
 };
 
 interface Tally {
