@@ -64,7 +64,9 @@ const sha = "a".repeat(40),
   trustedSha = "b".repeat(40);
 const context = { runId: "123", sha, trustedSha, attempt: 2 };
 const digest = `sha256:${"c".repeat(64)}`;
-const target = CONTAINER_TARGETS[0]!;
+// A target with only the default application; `container-managed-release.test.ts`
+// runs these commands for one that also has a managed application.
+const target = CONTAINER_TARGETS.find((entry) => entry.managed === undefined)!;
 const image = `registry.cloudflare.com/synthetic/${target.appName}@${digest}`;
 const versionId = "dddddddd-dddd-4ddd-addd-dddddddddddd";
 const before = {

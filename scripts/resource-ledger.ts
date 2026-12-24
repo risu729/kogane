@@ -460,6 +460,7 @@ const COSMETIC_KEYS = new Set([
   "placement",
   "preview_urls",
   "upload_source_maps",
+  "version_metadata",
   "workers_dev",
 ]);
 
@@ -559,7 +560,14 @@ export interface WorkerResources {
   durableObjects: { name: string; className: string; scriptName?: string }[];
   durableObjectExports: { className: string; storage?: string }[];
   durableObjectMigrations: { tag: string; newSqliteClasses: string[]; newClasses: string[] }[];
-  containers: { className: string; image?: string; instanceType?: string; maxInstances?: number }[];
+  containers: {
+    className: string;
+    image?: string;
+    instanceType?: string;
+    maxInstances?: number;
+    /** Set when the Durable Object starts the container itself (ADR 0043). */
+    managedApplication?: string;
+  }[];
   browserBinding?: string;
   vpcNetworks: { binding: string; tunnelId?: string; networkId?: string }[];
   serviceBindings: { binding: string; service: string }[];
@@ -679,7 +687,11 @@ function readWorker(root: string, configPath: string): WorkerResources {
       newClasses: strings(entry["new_classes"]),
     })),
     containers: array(config["containers"]).map((entry) => {
-      const image = text(entry["image"]);
+      const managed = text(entry["scheduling_policy"]) === "durable_object";
+      const image = managed
+        ? text(object(object(entry["images"])["collector"])["dockerfile"])
+        : text(entry["image"]);
+      const managedApplication = managed ? text(entry["name"]) : undefined;
       const instanceType = text(entry["instance_type"]);
       const maxInstances =
         typeof entry["max_instances"] === "number" ? (entry["max_instances"] as number) : undefined;
@@ -688,6 +700,7 @@ function readWorker(root: string, configPath: string): WorkerResources {
         ...(image === undefined ? {} : { image }),
         ...(instanceType === undefined ? {} : { instanceType }),
         ...(maxInstances === undefined ? {} : { maxInstances }),
+        ...(managedApplication === undefined ? {} : { managedApplication }),
       };
     }),
     ...(text(object(config["browser"])["binding"]) === undefined
@@ -1100,7 +1113,7 @@ export function renderResourceMarkdown(ledger: ResourceLedger): string {
         `- DO migration tags: ${list(worker.durableObjectMigrations.map((entry) => `${entry.tag}: ${[...entry.newSqliteClasses, ...entry.newClasses].join(", ")}`))}`,
       );
       lines.push(
-        `- Containers: ${list(worker.containers.map((entry) => `${entry.className} (${cell(entry.image)}, ${cell(entry.instanceType)}, max ${entry.maxInstances ?? "?"})`))}`,
+        `- Containers: ${list(worker.containers.map((entry) => `${entry.className} (${cell(entry.image)}, ${entry.managedApplication === undefined ? `${cell(entry.instanceType)}, max ${entry.maxInstances ?? "?"}` : `started by its Durable Object, ${cell(entry.managedApplication)}`})`))}`,
       );
       lines.push(`- Browser binding: ${cell(worker.browserBinding)}`);
       lines.push(
@@ -1201,7 +1214,7 @@ export function resourceIdentityLines(ledger: ResourceLedger, root = REPO_ROOT):
         `containers=${list(
           worker.containers.map(
             (item) =>
-              `${item.className}:${item.image ?? "-"}:${item.instanceType ?? "-"}:${item.maxInstances ?? "-"}`,
+              `${item.className}:${item.image ?? "-"}:${item.managedApplication ?? `${item.instanceType ?? "-"}:${item.maxInstances ?? "-"}`}`,
           ),
         )}`,
         `browser=${worker.browserBinding ?? "-"}`,

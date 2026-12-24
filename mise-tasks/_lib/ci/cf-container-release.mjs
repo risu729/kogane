@@ -36,6 +36,7 @@ export const CONTAINER_TARGETS = [
     appName: "kogane-globalpass-collector-poc-globalpasscollectorcontainer",
     appId: "a03ac341-52a7-4e81-9a7c-279a90cc4b0c",
     maxInstances: 2,
+    managed: { className: "GlobalPassCollector", appName: "kogane-globalpass-collector" },
   },
   {
     name: "sbi-shinsei-worker",

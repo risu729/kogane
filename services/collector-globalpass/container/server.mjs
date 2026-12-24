@@ -17,6 +17,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 
 import { startConnectRelay } from "./connect-relay.mjs";
+import { validRelayAccess } from "./relay-access.mjs";
 
 const LOGIN_URL = "https://www.debit.vpass.ne.jp/p/login/RW1312010001?cc=01006";
 const GLOBALPASS_HOST = "www.debit.vpass.ne.jp";
@@ -72,22 +73,12 @@ function validRequest(value) {
     value.user.length > 0 &&
     typeof value.password === "string" &&
     value.password.length > 0 &&
-    typeof value.relayToken === "string" &&
-    value.relayToken.length >= 32 &&
-    typeof value.relayUrl === "string" &&
-    value.relayUrl.startsWith("wss://")
+    validRelayAccess(value)
   );
 }
 
 function validProbeRequest(value) {
-  return (
-    value &&
-    PROBE_VARIANTS.includes(value.variant) &&
-    typeof value.relayToken === "string" &&
-    value.relayToken.length >= 32 &&
-    typeof value.relayUrl === "string" &&
-    value.relayUrl.startsWith("wss://")
-  );
+  return value && PROBE_VARIANTS.includes(value.variant) && validRelayAccess(value);
 }
 
 function normalizeMonth(label, value) {
@@ -755,6 +746,44 @@ function httpHostClass(hostname) {
   return "other";
 }
 
+/**
+ * Whether the browser reaches this collector's own Worker through the relay.
+ * The browser and its settings are the collection's; no provider page is opened.
+ */
+async function checkRelay(payload) {
+  const startedAt = Date.now();
+  const relay = await startConnectRelay({
+    relayToken: payload.relayToken,
+    relayUrl: payload.relayUrl,
+    allowedHosts: new Set([PROBE_EGRESS_HOST]),
+  });
+  let launched;
+  try {
+    launched = await launchProbeContext(
+      probeConfiguration("chrome-stable-no-ua-all-tamia"),
+      relay.port,
+    );
+    const browserMs = Date.now() - startedAt;
+    const page = await launched.context.newPage();
+    const response = await page.goto(`https://${PROBE_EGRESS_HOST}/health`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    return {
+      ok: response?.status() === 200,
+      httpStatus: response?.status() ?? null,
+      browserMs,
+      pageMs: Date.now() - startedAt - browserMs,
+    };
+  } finally {
+    try {
+      await launched?.close();
+    } finally {
+      await relay.close();
+    }
+  }
+}
+
 const collect = (payload, response) =>
   collectWithDependencies(payload, response, {
     startRelay: startConnectRelay,
@@ -820,12 +849,22 @@ const server = http
   .createServer(async (request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ ok: true, runtimeRevision: RUNTIME_REVISION }));
+      response.end(
+        JSON.stringify({
+          ok: true,
+          runtimeRevision: RUNTIME_REVISION,
+          // Set by the platform: where it placed this container.
+          location: process.env.CLOUDFLARE_LOCATION ?? null,
+          region: process.env.CLOUDFLARE_REGION ?? null,
+          country: process.env.CLOUDFLARE_COUNTRY_A2 ?? null,
+        }),
+      );
       return;
     }
     const isCollect = request.method === "POST" && request.url === "/collect";
     const isProbe = request.method === "POST" && request.url === "/probe";
-    if (!isCollect && !isProbe) {
+    const isRelayCheck = request.method === "POST" && request.url === "/relay-check";
+    if (!isCollect && !isProbe && !isRelayCheck) {
       response.writeHead(404, { "content-type": "application/json" });
       response.end('{"error":"not found"}');
       return;
@@ -838,6 +877,17 @@ const server = http
     collecting = true;
     try {
       const payload = await readJson(request);
+      if (isRelayCheck) {
+        if (!validRelayAccess(payload)) {
+          response.writeHead(400, { "content-type": "application/json" });
+          response.end('{"error":"invalid relay check request"}');
+          return;
+        }
+        const result = await checkRelay(payload);
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify(result));
+        return;
+      }
       if (isProbe) {
         if (!validProbeRequest(payload)) {
           response.writeHead(400, { "content-type": "application/json" });

@@ -75,6 +75,7 @@ async function trigger(target: string | undefined) {
       COLLECTOR_SCHEMA_VERSION: GLOBALPASS_SCHEMA_VERSION,
       ...(target === undefined ? {} : { COLLECTION_TARGET: target }),
       COLLECTOR_CONTAINER: {},
+      COLLECTOR: { getByName: () => ({ standAside: async () => undefined }) },
       DATA: data,
       SNAPSHOTS: {
         async put(key: string) {

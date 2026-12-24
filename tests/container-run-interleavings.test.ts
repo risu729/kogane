@@ -48,7 +48,7 @@ const owned = (container: Platform): Calls => {
 };
 /** What the collectors did before: any run starts, uses and destroys the shared container. */
 const unowned = (container: Platform): Calls => ({
-  begin: () => container.start(),
+  begin: (run) => container.start(run),
   admits: async () => true,
   end: () => container.destroy(),
   remembers: () => null,
