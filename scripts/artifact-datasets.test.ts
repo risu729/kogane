@@ -55,6 +55,22 @@ const html = "text/html";
 /** Artifacts as the collectors write them. */
 const SAMPLES: readonly Sample[] = [
   {
+    source: "smart-ex",
+    artifactKey: "points-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-balance",
+    unitKey: "points-balance",
+  },
+  {
+    source: "smart-ex",
+    artifactKey: "points-history/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-history",
+    unitKey: "points-history:2099-01",
+  },
+  {
     source: "jal-mileage-bank",
     artifactKey: "miles-balance.json",
     role: "sanitized_provider_capture",
@@ -918,6 +934,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
     "foreign-history-usd-csv",
     "wallet-history-202601",
   ],
+  "smart-ex": ["points-balance", "points-history"],
   "st-george": ["account-snapshot"],
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
@@ -937,8 +954,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["mufg-card-confirmed-usage", "mufg-card"],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
-  ["smart-ex-points-balance", "smart-ex"],
-  ["smart-ex-points-history", "smart-ex"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

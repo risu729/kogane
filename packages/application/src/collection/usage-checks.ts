@@ -25,6 +25,8 @@ export interface UsageCheck {
 
 /** CORE source id → its checks, by name. */
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  // A month with a kind of row or a further page the parser does not read.
+  "smart-ex": [{ check: "unread-points-history", type: "reward_activity", issue: 460 }],
   jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
@@ -99,6 +101,11 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     income: "to_build",
     valuation_history: "to_build",
     document: "to_build",
+  },
+  // The owner's card charges and receipts are on the usage-history page.
+  "smart-ex": {
+    cash_movement: "in_use",
+    document: "in_use",
   },
   "smbc-bank": {
     balance: "to_build",

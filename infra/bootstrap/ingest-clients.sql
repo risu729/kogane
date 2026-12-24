@@ -103,6 +103,13 @@ SELECT 'processor-shared-r2', 'collector-sbi-vc-trade'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sbi-vc-trade');
 INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-smart-ex', 'collector', 'Shared-R2 collector collector-smart-ex'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-smart-ex');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-smart-ex'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-smart-ex');
+INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-smbc-direct', 'collector', 'Shared-R2 collector collector-smbc-direct'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-smbc-direct');
 INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
@@ -282,6 +289,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sbi-vc-trade' AND source_id = 'sbi-vc-trade');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sbi-vc-trade' AND source_id = 'sbi-vc-trade' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-smart-ex', 'smart-ex'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-smart-ex' AND source_id = 'smart-ex');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-smart-ex', 'smart-ex', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-smart-ex' AND source_id = 'smart-ex');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-smart-ex' AND source_id = 'smart-ex' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-smbc-direct', 'smbc-bank'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-smbc-direct' AND source_id = 'smbc-bank');

@@ -82,6 +82,11 @@
       "config": "wrangler.jsonc"
     },
     {
+      "name": "smart-ex-worker",
+      "path": "services/collector-smart-ex",
+      "config": "wrangler.jsonc"
+    },
+    {
       "name": "processor",
       "path": "services/processor",
       "config": "wrangler.jsonc"

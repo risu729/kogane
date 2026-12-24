@@ -40,6 +40,7 @@ import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiShinseiHistory from "../services/collector-sbi-shinsei/src/local/history-evidence.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
+import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
 import * as smbcDirect from "../services/collector-smbc-direct/src/shared-collection.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
@@ -195,6 +196,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: sbiVcTrade.SHARED_SOURCE,
       producerName: "PRODUCER",
       producer: sbiVcTrade.PRODUCER,
+    },
+  ],
+  "collector-smart-ex": [
+    {
+      file: "src/storage.ts",
+      sourceName: "SMART_EX_SOURCE",
+      source: smartEx.SMART_EX_SOURCE,
+      producerName: "SMART_EX_PRODUCER",
+      producer: smartEx.SMART_EX_PRODUCER,
     },
   ],
   "collector-smbc-direct": [

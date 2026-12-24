@@ -274,6 +274,18 @@
       "after": []
     },
     {
+      "name": "smart-ex-worker",
+      "path": "services/collector-smart-ex",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-smart-ex-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc",
