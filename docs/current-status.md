@@ -26,10 +26,11 @@ coverage are separate claims. Historical acceptance records are linked from the
 
 ## Source and execution blockers
 
-- The [EPOS Net Worker](../services/collector-epos/README.md) has a disabled
-  schedule. Synthetic cases cover publication of three usage months, two
-  payment inquiries and separate point and prepaid balances. Production
-  sign-in, access from Browser Run, ingestion and READ are unverified.
+- The [EPOS Net Worker](../services/collector-epos/README.md) is part of the
+  release, with a disabled schedule and no secrets until its first production
+  check. Synthetic cases cover publication of three usage months, two payment
+  inquiries and separate point and prepaid balances. Production sign-in, access
+  from Browser Run, ingestion and READ are unverified.
   [The outstanding scope](https://github.com/risu729/kogane/issues/480)
   includes prepaid movements and older statements.
 - The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers
