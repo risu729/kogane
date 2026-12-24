@@ -535,17 +535,17 @@ cannot disagree.
 
 The scheduled job (`services/processor/src/balance-projection-job.ts`, one call
 from `scheduled`) first continues any unfinished build from the input that build
-fixed, unless a deploy
-[changed the releases it was started under](read-model-d1.md#identity-and-the-limit-it-fixes).
-Otherwise it captures a new input and, if the resulting snapshot id is already
-sealed, does nothing but advance the pointer's watermark. A build writes at most
-`PROJECTION_WRITE_BUDGET` rows per invocation, committing each chunk with its
-checkpoint in one batch; after the last row the written rows are verified
-against the build, and the snapshot is sealed and published in one further
-batch, so a reader that selects `status='complete'` never observes a partial
-build. Two complete snapshots are retained so a reader with an open cursor
-survives one rebuild. An older build is retired and loses its rows in one batch
-(`retireOldSnapshots`, `abandonSnapshot` in
+fixed; one that a deploy left behind under older releases is
+[retired, and the next tick starts again](read-model-d1.md#identity-and-the-limit-it-fixes).
+Without an unfinished build it captures a new input and, if the resulting
+snapshot id is already sealed, does nothing but advance the pointer's watermark.
+A build writes at most `PROJECTION_WRITE_BUDGET` rows per invocation, committing
+each chunk with its checkpoint in one batch; after the last row the written rows
+are verified against the build, and the snapshot is sealed and published in one
+further batch, so a reader that selects `status='complete'` never observes a
+partial build. Two complete snapshots are retained so a reader with an open
+cursor survives one rebuild. An older build is retired and loses its rows in one
+batch (`retireOldSnapshots`, `abandonSnapshot` in
 `packages/storage-d1/src/read/writer.ts`): a failed batch leaves it as it was
 (`complete` or `building`) with its rows for the next pass, never retired with
 rows no pass selects again. The published one is never retired: the retirement

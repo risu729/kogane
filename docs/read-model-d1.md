@@ -106,7 +106,8 @@ Here the row identity carries an attempt, allocated when a build starts and
 An unfinished build is continued only under the `buildDigest` that started it,
 which names the releases its rows depend on. When the running code has another
 one, the tick retires the build and answers `projection_build_release_changed`
-(`reward_build_release_changed` for rewards), and the next tick starts one. The
+(`reward_build_release_changed` for rewards, also when the claims release
+changed), and the next tick starts one. The
 new releases may make other rows of the same input, and then the rows already
 written would never verify.
 
