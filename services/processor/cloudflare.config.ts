@@ -93,6 +93,10 @@ export default defineConfig({
         worker: "kogane-prestia-bank-collector",
         exportName: "ScheduledCollection",
       }),
+      SCHEDULE_EPOS: bindings.worker({
+        worker: "kogane-epos-collector",
+        exportName: "ScheduledCollection",
+      }),
       SCHEDULE_ALARMS: bindings.durableObject({
         worker: "kogane-observation-pipeline",
         exportName: "ScheduleAlarm",
