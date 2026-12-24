@@ -29,7 +29,9 @@
 //
 // A securities account's detail page has no transaction ledger, and with it
 // neither input. Its identity is the same digest over the account id alone,
-// which the run's index gives by ordinal (ADR 0027, amendment 2026-12-24):
+// which the run's index gives by ordinal (ADR 0027, amendment 2026-12-24). The
+// page states no id to compare with the index's, so the index must link to
+// exactly as many accounts as the run holds details:
 //
 //   moneyforward-account-v2- + SHA-256(JSON(["moneyforward-account-v2", account id]))
 //
@@ -78,9 +80,9 @@ class Unavailable extends Error {
 
 /** The page as the run stores it: the UTF-8 bytes of the body, decoded strictly. */
 function document(body: string): Node {
-  return parse(
-    new TextDecoder("utf-8", { fatal: true }).decode(new TextEncoder().encode(body)),
-  ) as Node;
+  return parse(new TextDecoder("utf-8", { fatal: true }).decode(new TextEncoder().encode(body)), {
+    sourceCodeLocationInfo: true,
+  }) as Node;
 }
 
 function attribute(node: Node, name: string): string | undefined {
@@ -96,17 +98,22 @@ function indexPaths(body: string): string[] {
  * Whether a detail page is an account's page without a transaction ledger, as
  * a securities account's is: the account section is there, and the ledger's
  * table and both identity inputs are not. A page with any of the three is a
- * ledger page, and one without the account section is no detail page; neither
- * is excused from the checks here.
+ * ledger page, one without the account section is no detail page, and one whose
+ * account section, body or document is not closed is cut short, so its ledger
+ * may be in the part that is missing; none is excused from the checks here.
  */
 export function isLedgerlessDetail(body: string): boolean {
   let account = false;
   let ledger = false;
+  const closed = new Set<string>();
   const visit = (node: Node): void => {
     if ("tagName" in node) {
       const name = attribute(node, "name");
+      const ended = Boolean(node.sourceCodeLocation?.endTag);
+      if (ended) closed.add(node.tagName);
       if (node.tagName === "section") {
-        account ||= (attribute(node, "class") ?? "").split(/\s+/u).includes("accounts-form");
+        account ||=
+          ended && (attribute(node, "class") ?? "").split(/\s+/u).includes("accounts-form");
       } else if (node.tagName === "table") ledger ||= attribute(node, "id") === "cf-detail-table";
       else if (node.tagName === "input") ledger ||= name === INPUTS[0] || name === INPUTS[1];
     }
@@ -114,7 +121,7 @@ export function isLedgerlessDetail(body: string): boolean {
     if ("content" in node) visit(node.content as Node);
   };
   visit(document(body));
-  return account && !ledger;
+  return account && !ledger && closed.has("body") && closed.has("html");
 }
 
 /** `[account[id_hash], service[id]]` of one account-detail page. */
@@ -163,6 +170,7 @@ export async function moneyForwardAccountIdentities(
       (artifact) => artifact.dataset === "accounts-index" && artifact.filename === "accounts.html",
     );
     const sortedPaths = index === undefined ? undefined : indexPaths(index.body);
+    const details = artifacts.filter((artifact) => artifact.dataset === "account-detail").length;
     const byOrdinal = new Map<string, string>();
     const identities = new Set<string>();
     for (const artifact of artifacts) {
@@ -171,7 +179,9 @@ export async function moneyForwardAccountIdentities(
       const ordinal = ordinalText === undefined ? Number.NaN : Number(ordinalText);
       const indexed = sortedPaths?.[ordinal - 1];
       const values =
-        indexed !== undefined && isLedgerlessDetail(artifact.body)
+        indexed !== undefined &&
+        sortedPaths?.length === details &&
+        isLedgerlessDetail(artifact.body)
           ? [indexed]
           : tuple(artifact.body);
       const digest = await crypto.subtle.digest(

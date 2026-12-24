@@ -293,6 +293,27 @@ describe("ADR 0027 no identity: the run keeps positional units and logs one code
       "identity_tuple_absent",
     ],
     [
+      "a page cut short after its account section",
+      input([
+        index(["a"]),
+        { ...detail(1, "x", "y"), body: `<html><body><section class="accounts-form"></section>` },
+      ]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page cut short inside its account section",
+      input([
+        index(["a"]),
+        { ...detail(1, "x", "y"), body: `<html><body><section class="accounts-form"><h1>x</h1>` },
+      ]),
+      "identity_tuple_absent",
+    ],
+    [
+      "a page without a ledger when the index links to more accounts than the run read",
+      input([index(["a", "b"]), ledgerless(1)]),
+      "identity_tuple_absent",
+    ],
+    [
       "a page without a ledger in a run without its index",
       input([ledgerless(1)]),
       "identity_tuple_absent",

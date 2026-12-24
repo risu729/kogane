@@ -287,7 +287,8 @@ summaries with another heading count, order or wording fail as
 and disagreeing bank totals are rejected with closed parser errors. Document
 HTML/body and selected section closing tags must be present, so a truncated
 capture cannot replace complete membership through DOM repair. Securities
-positions remain unimplemented because no securities schema was observed. The
+positions remain unimplemented; their schema was first observed on 2026-12-24
+([below](#a-securities-account-has-no-ledger-observed-2026-12-24)). The
 catalogue is partial; production replay/publication and live-reader validation
 remain outstanding.
 

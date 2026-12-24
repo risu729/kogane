@@ -132,7 +132,9 @@ describe("an account without a transaction ledger", () => {
   test("its page is stored, no month is asked for it, and the next account is read", async () => {
     const flow = await syntheticProvider({
       detailBody: (hash) =>
-        hash === "hash-a" ? `<section class="accounts-form">synthetic</section>` : undefined,
+        hash === "hash-a"
+          ? `<section class="accounts-form">synthetic</section></body></html>`
+          : undefined,
     });
     const result = await collectMoneyForward({
       credential: flow.credential,
@@ -146,12 +148,17 @@ describe("an account without a transaction ledger", () => {
     ).toEqual(["account-detail-01.html", "account-detail-02.html"]);
   });
 
-  test("a page that is not an account's still stops the run", async () => {
-    const flow = await syntheticProvider({ detailBody: () => "<p>synthetic error</p>" });
-    await expect(
-      collectMoneyForward({ credential: flow.credential, fetcher: flow.fetcher }),
-    ).rejects.toMatchObject({ reasonCode: "missing-account-context" });
-  });
+  for (const [name, body] of [
+    ["a page that is not an account's", "<p>synthetic error</p></body></html>"],
+    ["an account's page cut short", `<section class="accounts-form">synthetic</section>`],
+  ] as const) {
+    test(`${name} still stops the run`, async () => {
+      const flow = await syntheticProvider({ detailBody: () => body });
+      await expect(
+        collectMoneyForward({ credential: flow.credential, fetcher: flow.fetcher }),
+      ).rejects.toMatchObject({ reasonCode: "missing-account-context" });
+    });
+  }
 });
 
 // The collector records its login before the assertion is posted (ADR 0140),
@@ -224,7 +231,7 @@ async function syntheticProvider(
       const hash = url.pathname.slice("/accounts/show/".length);
       hooks.onAccountDetail?.(accounts.indexOf(hash));
       return new Response(
-        `${csrf}${
+        `<html>${csrf}<body>${
           hooks.detailBody?.(hash) ??
           `<input name="account[id_hash]" value="${hash}"><input name="service[id]" value="1">`
         }`,

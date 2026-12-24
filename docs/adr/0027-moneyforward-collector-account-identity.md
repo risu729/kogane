@@ -404,14 +404,17 @@ The options were:
 ### Decision
 
 A detail page is ledgerless when it has a `section` with the class
-`accounts-form` and has neither `table#cf-detail-table` nor either identity
-input. The collector stores such a page and asks for none of its months. Its
+`accounts-form`, has neither `table#cf-detail-table` nor either identity input,
+and closes that section, `body` and `html`: a page cut short may have lost its
+ledger. The collector stores such a page and asks for none of its months. Its
 unit key is `moneyforward-account-v2-` +
 SHA-256(`["moneyforward-account-v2", account id]`), where the account id is the
-`NN`th of the run's index. A two-element array can't equal any account's
+`NN`th of the run's index. The page states no id to compare with it, so the
+index must link to exactly as many accounts as the run holds details. A
+two-element array can't equal any account's
 three-element one. Every other page is checked as before: one with any part of
-the ledger, one without the account section and one in a run without its index
-stop the run or keep it on positional units.
+the ledger, one without the account section, one cut short and one in a run
+without its index stop the run or keep it on positional units.
 
 ### Consequences and verification
 
@@ -420,8 +423,15 @@ stop the run or keep it on positional units.
   observed.
 - The parsers do not read the page: the evidence boundary requires the ledger's
   markers, so the page is `parser_rejected` and its holdings stay unread. The
-  other accounts of the run parse.
+  other accounts of the run parse. The collection status lists `account-detail`
+  under `notPublishing` with this unit for as long as the account is linked; the
+  job stays `ok`, because the dataset's age is that of its newest parsed page.
+- Any complete account page without a ledger is accepted, not only a securities
+  account's. If MoneyForward served a bank's page without its ledger once, that
+  run would be a success without the bank's months and with another identity for
+  it.
 - Verified with synthetic pages in
   `services/collector-moneyforward/test/account-identity.test.ts`,
-  `services/collector-moneyforward/test/moneyforward.test.ts` and
-  `services/processor/test/collector-plans.test.ts`.
+  `services/collector-moneyforward/test/moneyforward.test.ts`,
+  `services/processor/test/collector-plans.test.ts` and, end to end,
+  `services/processor/test/moneyforward-shared-r2.test.ts`.

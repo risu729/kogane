@@ -1012,7 +1012,7 @@ test("moneyforward-me: an account without a ledger registers beside one with mon
       page(
         "account-detail",
         "account-detail-02.html",
-        `<section class="accounts-form">synthetic</section>`,
+        `<html><body><section class="accounts-form">synthetic</section></body></html>`,
       ),
     ],
     failures: [],
