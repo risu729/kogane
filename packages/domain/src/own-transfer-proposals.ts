@@ -96,7 +96,15 @@ export type OwnTransferLinkRule =
    * reference is the debit's plus one (`RowLink`). A row that states no link,
    * or a pair whose statements do not meet, is never a candidate.
    */
-  | { rule: "mutual-account-next-reference" };
+  | { rule: "mutual-account-next-reference" }
+  /**
+   * Two banks' rows give the same account holder: the debit as the receiver
+   * and the credit as the sender (`RowHolder`), in identical text and over one
+   * route. The names alone say who, not which transfer nor whose name it is, so
+   * the caller must also have found the pair to be the only one of its day,
+   * amount and holder, and the holder to be the owner.
+   */
+  | { rule: "mutual-holder-other-bank" };
 
 export interface OwnTransferPolicy {
   /** `[a-z0-9][a-z0-9.-]*`, at most 64 characters; pinned per proposal. */
@@ -122,6 +130,16 @@ export const OWN_TRANSFER_AUTO_POLICY: OwnTransferPolicy = {
   window: { minDaysAfterDebit: 0, maxDaysAfterDebit: 0 },
   difference: { rule: "exact" },
   link: { rule: "mutual-account-next-reference" },
+};
+
+/**
+ * The rule's second policy: the same day, currency and amount at two banks,
+ * each row naming the same holder.
+ */
+export const OWN_TRANSFER_HOLDER_POLICY: OwnTransferPolicy = {
+  ...OWN_TRANSFER_AUTO_POLICY,
+  policyVersion: "own-transfer-holder-v1",
+  link: { rule: "mutual-holder-other-bank" },
 };
 
 const POLICY_VERSION = /^[a-z0-9][a-z0-9.-]{0,63}$/u;
@@ -159,7 +177,9 @@ function validLinkRule(value: unknown): value is OwnTransferLinkRule {
   return (
     isRecord(value) &&
     hasExactKeys(value, ["rule"]) &&
-    (value.rule === "none" || value.rule === "mutual-account-next-reference")
+    (value.rule === "none" ||
+      value.rule === "mutual-account-next-reference" ||
+      value.rule === "mutual-holder-other-bank")
   );
 }
 
@@ -218,6 +238,15 @@ export interface RowLink {
   counterpartReference: string;
 }
 
+/**
+ * The holder of the other side's account, as the row's provider prints the
+ * name, and the route the row's text states: a bank transfer or Kotora.
+ */
+export interface RowHolder {
+  counterpartHolder: string;
+  route: "transfer" | "kotora";
+}
+
 /** One stored transaction row, as its observation and parse run state it. */
 export interface OwnTransferRowInput {
   observationId: number;
@@ -233,7 +262,7 @@ export interface OwnTransferRowInput {
   /** The provider's posting day, `YYYY-MM-DD`, or null when the row states none. */
   postingDate: string | null;
   /** The other side as this row states it, or null when it states none. */
-  link: RowLink | null;
+  link: RowLink | RowHolder | null;
 }
 
 /** Live holders in book `cash-movement`, as stored texts (key and alias class). */
@@ -309,6 +338,8 @@ export const OWN_TRANSFER_PROPOSAL_CODES = [
   "difference_within_policy",
   /** Each row names the other's account, and their references follow each other. */
   "counterpart_stated",
+  /** Two banks' rows give the same holder on the other side. */
+  "counterpart_holder_equal",
   "candidate_not_unique",
 ] as const;
 export type OwnTransferProposalCode = (typeof OWN_TRANSFER_PROPOSAL_CODES)[number];
@@ -499,29 +530,56 @@ function pairCheck(
   const order = compareDecimals(difference, zero);
   if (order < 0 || allowed === null || compareDecimals(difference, allowed) > 0)
     return { refusal: "amount_outside_policy" };
-  const mustLink = policy.link.rule === "mutual-account-next-reference";
-  if (mustLink && !linked(debit, credit)) return { refusal: "counterpart_not_stated" };
+  const link = LINKS[policy.link.rule];
+  if (link !== null && !link.holds(debit, credit)) return { refusal: "counterpart_not_stated" };
   return {
     codes: [
       "both_accounts_self",
       "same_currency",
       "date_within_window",
       order === 0 ? "amount_equal" : "difference_within_policy",
-      ...(mustLink ? (["counterpart_stated"] as const) : []),
+      ...(link === null ? [] : [link.code]),
     ],
   };
 }
 
 /** Whether each row names the other row: its source account and its provider reference. */
 function linked(debit: AdmittedRow, credit: AdmittedRow): boolean {
-  const names = (link: RowLink | null, key: ConsumptionKey) =>
-    link !== null && link.counterpartAccount === key[3] && link.counterpartReference === key[4];
+  const names = (link: OwnTransferRowInput["link"], key: ConsumptionKey) =>
+    link !== null &&
+    "counterpartAccount" in link &&
+    link.counterpartAccount === key[3] &&
+    link.counterpartReference === key[4];
   return (
     debit.row.key[0] === credit.row.key[0] &&
     names(debit.row.link, credit.row.key) &&
     names(credit.row.link, debit.row.key)
   );
 }
+
+/** Whether two banks' rows give one holder, in identical text, over one route. */
+function sameHolder(debit: AdmittedRow, credit: AdmittedRow): boolean {
+  const [from, to] = [debit.row.link, credit.row.link];
+  return (
+    debit.row.key[0] !== credit.row.key[0] &&
+    from !== null &&
+    to !== null &&
+    "counterpartHolder" in from &&
+    "counterpartHolder" in to &&
+    from.counterpartHolder === to.counterpartHolder &&
+    from.route === to.route
+  );
+}
+
+/** What each link rule checks, and the code a candidate that passes carries. */
+const LINKS: Record<
+  OwnTransferLinkRule["rule"],
+  { holds(debit: AdmittedRow, credit: AdmittedRow): boolean; code: OwnTransferProposalCode } | null
+> = {
+  none: null,
+  "mutual-account-next-reference": { holds: linked, code: "counterpart_stated" },
+  "mutual-holder-other-bank": { holds: sameHolder, code: "counterpart_holder_equal" },
+};
 
 function sameValues(a: AdmittedRow, b: AdmittedRow): boolean {
   return (

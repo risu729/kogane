@@ -70,7 +70,7 @@ describe("alarm activation configuration", () => {
     );
     db.exec(readFileSync("packages/storage-d1/migrations/core/0170_recruit_schedules.sql", "utf8"));
     db.exec(
-      readFileSync("packages/storage-d1/migrations/core/0171_yodobashi_schedule.sql", "utf8"),
+      readFileSync("packages/storage-d1/migrations/core/0172_yodobashi_schedule.sql", "utf8"),
     );
     const seeded = db
       .query(

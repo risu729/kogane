@@ -252,6 +252,10 @@ test.each<[string, () => string]>([
     () => changed(accountPage(), "</table>", `</table><p>${LIMITED}</p><p>500</p>`),
   ],
   [
+    "a bar before an amount",
+    () => changed(accountPage(), "</table>", `</table><p>${LIMITED}｜500</p>`),
+  ],
+  [
     "an amount in a list of its own",
     () => changed(accountPage(), "</table>", `</table><dl><dt>${LIMITED}</dt><dd>500</dd></dl>`),
   ],

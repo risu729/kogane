@@ -926,7 +926,7 @@ something the collector does not know, the run fails with `limited-points` or
 
 The [Worker](../services/collector-yodobashi/README.md) signs in once with a
 fresh Browser Run session and reads the
-[account page](sources/yodobashi.md#one-online-balance). CORE 0171 seeds a
+[account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
 disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
 sign-in stops the run, and the form is never submitted a second time.
 

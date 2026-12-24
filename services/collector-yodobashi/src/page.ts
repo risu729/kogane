@@ -119,9 +119,10 @@ export function readAccountWidget(): unknown {
     table.innerText.replace(/\s+/gu, "") !==
       [label, amount, unit, through, until].join("").replace(/\s+/gu, "") ||
     // Another amount of points in the widget is a holding of another kind, also
-    // when its label and amount are on separate lines.
-    /(?:ポイント|pt)[^\p{L}\d|]*\d|\d(?:ゴールド)?(?:ポイント|pt)/iu.test(
-      widget.innerText.replace(table.innerText, "|").normalize("NFKC").replace(/\s+/gu, ""),
+    // when its label and amount are on separate lines. Only a letter ends the
+    // search, so one stands in for the table that was checked above.
+    /(?:ポイント|pt)[^\p{L}\d]*\d|\d(?:ゴールド)?(?:ポイント|pt)/iu.test(
+      widget.innerText.replace(table.innerText, "x").normalize("NFKC").replace(/\s+/gu, ""),
     )
   )
     return null;

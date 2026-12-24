@@ -687,7 +687,7 @@ for current behavior.
 - [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.
-- [ADR 0154 – A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other](0154-own-transfer-auto-rule.md)
+- [ADR 0154 – A rule adopts a transfer between the owner's own accounts when both banks' rows name each other](0154-own-transfer-auto-rule.md)
   — accepted. The bank's text names the other account on
   both sides; the withdrawal is a reviewed command, and the reconstructed state
   applies each side to its own account.
