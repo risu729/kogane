@@ -417,7 +417,7 @@ describe("the deploy workflow follows the ledger", () => {
     );
   });
 
-  test("only credential preflight, migrations, deployment and identity/trigger readback see the Cloudflare token (G5-17)", () => {
+  test("only credential preflight, migrations, ingest registration, deployment and identity/trigger readback see the Cloudflare token (G5-17)", () => {
     const usingToken = workflowSteps(deployWorkflow)
       .filter((step) => step.body.includes("secrets.CLOUDFLARE_API_TOKEN"))
       .map((step) => step.name.replace(/ with cf$/u, ""))
@@ -428,6 +428,7 @@ describe("the deploy workflow follows the ledger", () => {
       "Capture the existing DO namespaces and lifecycle",
       "Capture Container identity and pin rollback images",
       "Apply the CORE migrations",
+      "Register the declared ingest clients",
       "Apply the READ migrations",
       "Verify the original GlobalPass baseline immediately before publication",
       "Deploy the GlobalPass collector",

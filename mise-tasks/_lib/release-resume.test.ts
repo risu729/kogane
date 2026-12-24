@@ -635,6 +635,7 @@ describe("serial workflow resumes publication once without bypassing a Container
     for (const name of [
       "Compare the schema with the recorded release",
       "Apply the CORE migrations",
+      "Register the declared ingest clients",
       "Apply the READ migrations",
     ])
       expect(steps.find((s) => s.name === name)?.body).not.toContain(

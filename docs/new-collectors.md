@@ -286,10 +286,9 @@ once the Worker exists and the token covers it. The owner sets the new secrets
 in the production check ([step 5](#1-order-of-work)); the merge waits for them
 only if the deploy refuses the Worker without them.
 
-`infra/bootstrap/ingest-clients.sql` is applied to production by an operator,
-not by CD
+Every release applies `infra/bootstrap/ingest-clients.sql` to production
 ([processor: resources](processor.md#10-resources-to-create-before-the-flag-is-turned-on));
-until it is, the source's runs do not register. Never ask the owner for a
+until one has, the source's runs do not register. Never ask the owner for a
 password, code or HAR capture.
 
 ## 4. Done when, common to every new source

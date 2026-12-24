@@ -3,7 +3,7 @@
 --
 -- Idempotent: every INSERT is conditional on its own absence and every UPDATE
 -- converges one `active` flag, so applying this file twice changes nothing.
--- It is applied by an operator, never by a migration (docs/processor.md §10).
+-- Every release applies it after the CORE migrations (docs/processor.md §10).
 
 -- ingest client processor-shared-r2
 INSERT INTO ingest_clients (id, display_name, active)
