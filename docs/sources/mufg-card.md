@@ -9,7 +9,7 @@
 Initial research used public information on 2026-08-26. The member checks
 below supersede its unverified sign-in and statement display assumptions.
 
-## 2026-12-24 UTC — sign-in form and 16 confirmed months
+## 2026-12-24 UTC — sign-in form and 16 months
 
 The owner allowed looking at every provider sign-in at 14:05 UTC
 (`すべてログインしてみていいよ`, "you may try signing in to all of them"). One
@@ -65,17 +65,19 @@ The other two logins, and any J-WEST or JAL card, are still unchecked.
 
 ### Confirmed detail
 
-16 months were opened. Twelve had a bill and four, the oldest, showed
-`月のご請求はございません。` without a usage table. In the twelve:
+All 16 choices of the month selector were opened. The first is the unconfirmed
+month. It and the four oldest showed `YYYY年M月のご請求はございません。` in a
+red box, under the heading `請求額・利用明細照会`, without a usage table. The
+other eleven had a bill. In those eleven:
 
 - `お支払日` has its own one-row table with the date.
 - The usage table had one line each, after a separator row that has only the
-  cardholder name.
+  cardholder name. The line's amount was the month's `当月お支払合計額`.
 - The payment count is the full-width `１`; `何回目` is blank.
 - `摘要` spans the last three columns and held a month in full-width digits on
   every line, such as `１月分`. The page does not say what it dates.
-- A second table, `ご請求明細`, splits the bill by payment method. Only
-  `通常払い` had an amount.
+- A second table, `ご請求明細`, splits the bill by payment method. Only its
+  first row had a name, `通常払い`, and an amount; the other rows were blank.
 
 No line with a foreign currency, an instalment, a refund or a negative amount
 was seen, and no populated unconfirmed detail.

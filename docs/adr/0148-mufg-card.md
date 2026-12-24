@@ -95,7 +95,7 @@ Review card binding and collection access separately before deployment.
 ## Amendment 2026-12-24: the observed usage lines
 
 The
-[second member check](../sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-confirmed-months)
+[second member check](../sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months)
 read every confirmed month one login offers. Version 1.0.0 would have refused
 each month that has a line:
 
