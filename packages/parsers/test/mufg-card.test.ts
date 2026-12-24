@@ -166,33 +166,31 @@ test("only a known, non-empty confirmed detail can state purchases", () => {
   ])
     expect(() => usage({ ...data, ...patch })).toThrow();
   const overseas = ["", "", "", ""];
-  const purchase = ["2096/01/01", "店", "１", "", "2", ""];
-  const plain = usage({ ...data, rows: [data.rows[0], [...purchase, ...overseas]] }).observations;
-  expect(plain).toHaveLength(2);
-  expect(plain[1]!.extra).not.toHaveProperty("_kogane.note");
-  const noted = (note: string) => [...purchase.slice(0, 5), note, ...overseas];
+  const purchase = ["2096/01/01", "店", "１", "", "2"];
+  const noted = (note: string) => [...purchase, note, ...overseas];
   for (const note of ["１月分", "９月分", "１０月分", "１２月分"])
-    expect(usage({ ...data, rows: [noted(note)] }).observations[0]).toMatchObject({
+    expect(usage({ ...data, rows: [data.rows[0], noted(note)] }).observations[1]).toMatchObject({
       extra: { _kogane: { note } },
     });
   for (const row of [
     ["", "会員名", "", "", "", "", ...overseas],
-    ["2096/02/10", "店", "１", "", "2", "", ...overseas],
-    ["2095/02/29", "店", "１", "", "2", "", ...overseas],
-    ["2096/01/01", "", "１", "", "2", "", ...overseas],
-    ["2096/01/01", "店", "1", "", "2", "", ...overseas],
-    ["2096/01/01", "店", "２", "１", "2", "", ...overseas],
-    ["2096/01/01", "店", "１", "１", "2", "", ...overseas],
-    ["2096/01/01", "店", "１", "", "-2", "", ...overseas],
-    // Another note is unread text and refuses the month.
-    ...["返品", "１３月分", "０月分", "1月分", "１月分 返品"].map(noted),
+    ["2096/02/10", "店", "１", "", "2", "１月分", ...overseas],
+    ["2095/02/29", "店", "１", "", "2", "１月分", ...overseas],
+    ["2096/01/01", "", "１", "", "2", "１月分", ...overseas],
+    ["2096/01/01", "店", "1", "", "2", "１月分", ...overseas],
+    ["2096/01/01", "店", "２", "１", "2", "１月分", ...overseas],
+    ["2096/01/01", "店", "１", "１", "2", "１月分", ...overseas],
+    ["2096/01/01", "店", "１", "", "-2", "１月分", ...overseas],
+    // A missing or another note is unread text and refuses the month.
+    ...["", "返品", "１３月分", "０月分", "1月分", "１月分 返品"].map(noted),
     // So does any overseas cell.
     ...overseas.map((_, filled) => [
       ...purchase,
+      "１月分",
       ...overseas.map((cell, i) => (i === filled ? "USD" : cell)),
     ]),
-    purchase,
-    [...purchase, ...overseas, ""],
+    [...purchase, "１月分"],
+    [...noted("１月分"), ""],
   ])
     expect(() => usage({ ...data, rows: [data.rows[0], row] })).toThrow();
 });

@@ -4162,5 +4162,5 @@ with a due day, and one exchangeable point display. The confirmed
 detail is scoped to a payment month and preserves separate usage days.
 Neither dataset states full account history or an actual bank withdrawal.
 An empty or unrecognized shape cannot retire a prior snapshot. Since 1.0.1 a
-usage line counts the full-width `１` payment and may carry a month note such as
-`１１月分`, which is kept as shown and not interpreted.
+usage line counts the full-width `１` payment and has a month note such as
+`１月分`, which is kept as shown and not interpreted.

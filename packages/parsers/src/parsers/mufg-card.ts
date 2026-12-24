@@ -141,7 +141,7 @@ export const mufgCardConfirmedUsage = memberParser(
             amountBasis: "displayed-usage",
             paymentCount: 1,
             // The month label is kept as shown; what it dates is not stated.
-            ...(row.note === "" ? {} : { note: row.note }),
+            note: row.note,
             identityOrigin: "provider-fields-and-occurrence",
             duplicateOccurrenceScope: "capture",
           },

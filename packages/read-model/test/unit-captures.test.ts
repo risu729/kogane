@@ -17,6 +17,8 @@ beforeAll(() => {
 interface UnitParser {
   source: string;
   parser: string;
+  /** The version the dataset's snapshot policy requires. */
+  version: string;
   dataset: string;
   unit: (month: string) => string;
   key: (month: string) => string;
@@ -28,6 +30,7 @@ const PARSERS: readonly UnitParser[] = [
   {
     source: "d-point",
     parser: "d-point-history",
+    version: "1.0.0",
     dataset: "history",
     unit: (month) => `history:${month}`,
     key: (month) => `history/${month}.json`,
@@ -36,6 +39,7 @@ const PARSERS: readonly UnitParser[] = [
   {
     source: "epos",
     parser: "epos-monthly-usage",
+    version: "1.0.0",
     dataset: "monthly-usage",
     unit: (month) => `usage:${month}`,
     key: (month) => `usage/${month}.json`,
@@ -44,6 +48,7 @@ const PARSERS: readonly UnitParser[] = [
   {
     source: "mufg-card",
     parser: "mufg-card-confirmed-usage",
+    version: "1.0.1",
     dataset: "confirmed-usage",
     unit: (month) => `confirmed:card-syntheticfixture:${month}`,
     key: (month) => `confirmed/card-syntheticfixture/${month}.json`,
@@ -91,8 +96,8 @@ function publish(
 ): void {
   const parse = s.id();
   s.db.run(
-    "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,'1.0.0','2099-04-01','pending','[]')",
-    [parse, artifact, p.parser],
+    "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,?,'2099-04-01','pending','[]')",
+    [parse, artifact, p.parser, p.version],
   );
   for (const [row, text] of texts.entries())
     s.db.run(
@@ -119,8 +124,8 @@ function publish(
     [artifact, p.parser, parse],
   );
   s.db.run(
-    "INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind) VALUES(?,?,?,'1.0.0','2099-04-01','normal')",
-    [artifact, p.parser, parse],
+    "INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind) VALUES(?,?,?,?,'2099-04-01','normal')",
+    [artifact, p.parser, parse, p.version],
   );
 }
 

@@ -44,14 +44,15 @@ require exact agreement. No capture URL is admitted.
   than the confirmed one, otherwise the two rows may be swapped. All three are
   non-additive. Each capture is indivisible.
 - `confirmed-usage` binds `confirmed:{alias}:YYYY-MM` to
-  `confirmed/{alias}/YYYY-MM.json`. The payment day states the month.
-  A line carries its own usage day. Project the ten cells of both header
-  rows, with `""` for a cell the line does not show. Admit only a
-  populated single-payment line with a date, place, payment count, blank
-  instalment number and unsigned yen magnitude. Any notes or overseas
-  cell with text refuses the whole month, because it can mark a refund, a
-  foreign purchase or a changed payment. Omit holder separators. A detail
-  with no bill does not imply zero purchases.
+  `confirmed/{alias}/YYYY-MM.json`. The payment day states the month. A line
+  carries its own usage day. Project the ten cells of both header rows, with
+  `""` for a cell the line does not show. Admit only a populated single-payment
+  line with a date, place, payment count, blank instalment number and unsigned
+  yen magnitude. Any overseas cell with text, or a note other than the month
+  label of the [amendment](#amendment-2026-12-24-the-observed-usage-lines),
+  refuses the whole month, because it can mark a refund, a foreign purchase or a
+  changed payment. Omit holder separators. A detail with no bill does not imply
+  zero purchases.
 
 Three details of `confirmed-usage` were assumptions, not observations: the
 detail page states its payment day under `お支払日`, a single payment
@@ -86,7 +87,7 @@ on challenges or uncertain submission. The Chrome check used Pateat.
 ## Verification
 
 Synthetic tests bind card, period and labels, refuse other layouts and
-filled notes or overseas cells, and retain equal purchases. A migrated
+unknown notes or filled overseas cells, and retain equal purchases. A migrated
 store tests publication, identity, a month captured again, prior snapshot
 retention and the lack of reward promotion.
 Review card binding and collection access separately before deployment.
@@ -99,13 +100,14 @@ read every confirmed month one login offers. Version 1.0.0 would have refused
 each month that has a line:
 
 - The payment count is the full-width `１`, not `1`.
-- Every line has a month in `摘要`, such as `１１月分`.
+- Every line has a month in `摘要`, such as `１月分`.
 
-Version 1.0.1 of both parsers accepts exactly that count, and either an empty
-`摘要` or one month label from `１月分` to `１２月分`. The label is kept as
-shown in `extra._kogane.note`; the page does not say what the month dates, so
-nothing is derived from it. Any other note still refuses the month, because it
-can mark a refund or a changed payment. The overseas cells must still be blank.
+Version 1.0.1 of both parsers accepts exactly that count and one month label
+from `１月分` to `１２月分` in `摘要`. The label is kept as shown in
+`extra._kogane.note`; the page does not say what the month dates, so nothing is
+derived from it. Any other note still refuses the month, because it can mark a
+refund or a changed payment, and so does a blank one, which was never seen. The
+overseas cells must still be blank.
 
 CORE 0162 moves the snapshot policy to 1.0.1. No capture was stored under
 1.0.0, so nothing is parsed again.

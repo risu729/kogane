@@ -12,7 +12,7 @@ below supersede its unverified sign-in and statement display assumptions.
 ## 2026-12-24 UTC — sign-in form and 16 confirmed months
 
 The owner allowed looking at every provider sign-in at 14:05 UTC
-(`すべてログイン してみていいよ`, "you may try signing in to all of them"). One
+(`すべてログインしてみていいよ`, "you may try signing in to all of them"). One
 of the three logins was checked in the owner's Chrome, where Pateat signs in;
 the public login page was then read again in a fresh browser without signing in.
 The other two logins, and any J-WEST or JAL card, are still unchecked.
@@ -24,20 +24,28 @@ The other two logins, and any J-WEST or JAL card, are still unchecked.
   Connect) shows the form at once: `#loginFormNavi`, `POST` to
   `/newsplus/loginaction.html`, with `webId`, `webPassword` and the button
   `#submit1`.
-- The button does not send the form. The page's script checks the two fields
-  with the server and then always opens the dialog `追加確認項目の入力`
-  (`#addAuthPU`). It asks for one more fact: the birth year and month as six
-  digits (`webBirthDay`) or the last four digits of the registered phone number
-  (`webPhoneNum`). The dialog's own form `#loginFormNaviPU` and button `#submit`
-  sign in. A wrong value shows a message in the dialog.
+- The button first sends the ID and password to the same address in a
+  background request (`webAddAuthVFlg=1`). If the answer has an error, the page
+  shows it in `#errMsgText`, clears both fields and opens nothing. Otherwise it
+  opens the dialog `追加確認項目の入力` (`#addAuthPU`).
+- The dialog asks for one more fact: the birth year and month as six digits
+  (`webBirthDay`) or the last four digits of the registered phone number
+  (`webPhoneNum`). Its button `#submit` checks that value in a second background
+  request (`webAddAuthVFlg=2`), shows an error in `#errorText2`, and otherwise
+  posts the dialog's own form `#loginFormNaviPU`, which signs in. Where a value
+  that does not match the member is refused was not seen.
 - These facts do not change per sign-in, so a stored value can answer them. No
   one-time code and no CAPTCHA appeared. How Pateat filled the dialog was not
-  seen.
+  seen. The page also carries a large obfuscated inline script that looks like
+  bot detection; its product was not identified.
 - The issuer
-  [announced passkeys](https://www.cr.mufg.jp/landing/mufgcard/passkey/index.html)
-  for spring 2027, without a day. On the web they are optional, but once a
-  passkey is registered for a login, its ID and password stop working. A
-  collector that signs in with them would then stop for that card.
+  [announced changes](https://www.cr.mufg.jp/landing/mufgcard/passkey/index.html)
+  for spring 2027, without a day. The birth fact becomes the full date in eight
+  digits, and the phone digits stay valid, so a collector uses the phone digits.
+  Passkeys are optional on the web, but once one is registered for a login, its
+  ID and password stop working, and so would a collector that signs in with
+  them. For some members the identity check at sign-in changes; the page does
+  not say for whom.
 
 ### Inquiry
 
@@ -50,7 +58,7 @@ The other two logins, and any J-WEST or JAL card, are still unchecked.
 - The overview has one card table (`カード名称`, `カード番号`), no card
   selector, and a table row each for `未確定分` and `確定分`.
 - A confirmed month opens from the link in its row, or from the month selector
-  `selectdt` (values like `202701`) with the button `照会`, which posts a form
+  `selectdt` (values like `209602`) with the button `照会`, which posts a form
   with a hidden `tag`. A request with a `tag` of our own got the page
   `通信エラーが発生いたしました`, so months have to be opened with the page's
   own controls. Responses are Shift_JIS.
@@ -65,7 +73,7 @@ The other two logins, and any J-WEST or JAL card, are still unchecked.
   cardholder name.
 - The payment count is the full-width `１`; `何回目` is blank.
 - `摘要` spans the last three columns and held a month in full-width digits on
-  every line, such as `１１月分`. The page does not say what it dates.
+  every line, such as `１月分`. The page does not say what it dates.
 - A second table, `ご請求明細`, splits the bill by payment method. Only
   `通常払い` had an amount.
 
@@ -178,7 +186,7 @@ number, name or URL. The values below are invented.
 Each row holds the ten cells of the two header rows in order. Copy a cell's
 trimmed text and use `""` for a cell the row does not show. Never drop text
 from the notes or overseas cells: the reader refuses a month with any overseas
-text, or with a note other than a month label such as `１月分`.
+text, or with anything but a month label such as `１月分` as its note.
 Leave out only the cardholder separator.
 
 ## 2026-08-26 UTC — public research
