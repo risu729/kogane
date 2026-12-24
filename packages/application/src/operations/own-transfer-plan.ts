@@ -4,12 +4,10 @@
 // resolves a plan (targets, expected revisions, a counts-only simulation) or
 // refuses with a closed code as its second ref.
 //
-// They are NOT registered. `ECONOMIC_EVENT_PLANNERS` stays empty and the
-// processor's writer slot answers null, so the change lifecycle refuses every
-// economic-event command exactly as before G3-a. The reason is ADR 0054's
-// production gate (remote D1 conformance and the unlogged-revision check are
-// not done), not a rule about who may act. Registering them, and a writer, is
-// a later change behind that gate (ADR 0057, Rollback: unregistered is off).
+// Only the withdrawal is registered in `ECONOMIC_EVENT_PLANNERS`, with its
+// writer (`services/processor/src/own-transfer-commands.ts`, ADR 0152): it
+// undoes what rule `own-transfer-auto-v1` adopted. The other three have no
+// writer, so the change lifecycle still refuses their commands.
 //
 // What they read, by key, never through the UNION views a trigger avoids:
 // the proposal and its retirement (CORE 0072), the cited rows (re-deriving
@@ -644,9 +642,8 @@ const planOwnTransferMove: EconomicEventPlanner = async (store, kind, payload) =
 };
 
 /**
- * The four planners by kind. Deliberately not merged into
- * `ECONOMIC_EVENT_PLANNERS`: registering them is the switch ADR 0054's
- * production gate keeps off.
+ * The four planners by kind. `ECONOMIC_EVENT_PLANNERS` registers only the one
+ * with a writer, the withdrawal (ADR 0152).
  */
 export const OWN_TRANSFER_PLANNERS: Readonly<
   Record<EconomicEventCommandKind, EconomicEventPlanner>

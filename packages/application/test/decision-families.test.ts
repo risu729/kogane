@@ -4,8 +4,9 @@
 // out each on its own; this file freezes those spellings and proves the
 // derived gates in this package answer exactly as they did, for every change
 // kind and a set of malformed kinds. ADR 0139 added a fourth family,
-// `card-debit-account`, to the list; the frozen spellings name it beside the
-// three, so every gate still answers exactly as the spelled-out list would.
+// `card-debit-account`, and ADR 0152 a fifth, `economic-event`, to the list; the
+// frozen spellings name them beside the three, so every gate still answers
+// exactly as the spelled-out list would.
 import { describe, expect, test } from "bun:test";
 import type { OperationCall } from "../src/audit/call.ts";
 import { CHANGE_KINDS } from "../src/command/contract.ts";
@@ -46,6 +47,7 @@ const LEGACY_DELEGATION_CAPABILITIES = [
   "commands.decide.relation",
   "commands.decide.identity",
   "commands.decide.card-debit-account",
+  "commands.decide.economic-event",
   "schedules.maintenance.update",
   "schedules.survey.decide",
   "schedules.job.update",
@@ -67,15 +69,23 @@ function legacyCommandFamilies(capabilities: readonly string[]): string[] {
     ...(capabilities.includes("commands.decide.card-debit-account")
       ? ["card-debit-account" as const]
       : []),
+    ...(capabilities.includes("commands.decide.economic-event") ? ["economic-event" as const] : []),
   ];
 }
 function legacyFamiliesValid(v: { commandFamilies: unknown }): boolean {
   return (
     Array.isArray(v.commandFamilies) &&
-    v.commandFamilies.length <= 5 &&
+    v.commandFamilies.length <= 6 &&
     new Set(v.commandFamilies).size === v.commandFamilies.length &&
     v.commandFamilies.every((f) =>
-      ["plan", "card-settlement", "relation", "identity", "card-debit-account"].includes(String(f)),
+      [
+        "plan",
+        "card-settlement",
+        "relation",
+        "identity",
+        "card-debit-account",
+        "economic-event",
+      ].includes(String(f)),
     )
   );
 }
@@ -88,7 +98,8 @@ function legacyFamilyAllowed(call: OperationCall | undefined, kind: string): boo
     (family === "identity" ||
       family === "relation" ||
       family === "card-settlement" ||
-      family === "card-debit-account") &&
+      family === "card-debit-account" ||
+      family === "economic-event") &&
     call.delegatedExecution.commandFamilies.includes(family)
   );
 }
@@ -97,14 +108,15 @@ function legacyFamilyAllowed(call: OperationCall | undefined, kind: string): boo
 function subsets<T>(items: readonly T[]): T[][] {
   return items.reduce<T[][]>((all, item) => [...all, ...all.map((s) => [...s, item])], [[]]);
 }
-const COMMAND_CAPABILITIES = LEGACY_DELEGATION_CAPABILITIES.slice(0, 5);
-const OTHER_CAPABILITIES = LEGACY_DELEGATION_CAPABILITIES.slice(5);
+const COMMAND_CAPABILITIES = LEGACY_DELEGATION_CAPABILITIES.slice(0, 6);
+const OTHER_CAPABILITIES = LEGACY_DELEGATION_CAPABILITIES.slice(6);
 const FAMILY_WORDS = [
   "plan",
   "card-settlement",
   "relation",
   "identity",
   "card-debit-account",
+  "economic-event",
   "card-purchase",
 ];
 
@@ -125,7 +137,7 @@ describe("DECISION_FAMILIES is the one decidable-family list", () => {
       JSON.stringify(LEGACY_DELEGATION_CAPABILITIES),
     );
     expect(JSON.stringify(DECISION_CAPABILITIES)).toBe(
-      JSON.stringify(LEGACY_DELEGATION_CAPABILITIES.slice(1, 5)),
+      JSON.stringify(LEGACY_DELEGATION_CAPABILITIES.slice(1, 6)),
     );
   });
 
@@ -136,7 +148,8 @@ describe("DECISION_FAMILIES is the one decidable-family list", () => {
         family === "identity" ||
         family === "relation" ||
         family === "card-settlement" ||
-        family === "card-debit-account"
+        family === "card-debit-account" ||
+        family === "economic-event"
           ? family
           : null;
       expect([kind, decisionFamilyOf(kind)]).toEqual([kind, legacy]);
@@ -169,7 +182,7 @@ describe("DECISION_FAMILIES is the one decidable-family list", () => {
 
   test("delegatedCommandFamilyAllowed decides every kind, call shape and family list as before", () => {
     const calls: (OperationCall | undefined)[] = [undefined];
-    for (const commandFamilies of subsets(FAMILY_WORDS.slice(0, 5)))
+    for (const commandFamilies of subsets(FAMILY_WORDS.slice(0, 6)))
       for (const principalKind of ["delegated", "agent"])
         for (const step of ["confirm", "prepare"])
           for (const confirmsAuditId of [`aud_${"0".repeat(8)}`, undefined])

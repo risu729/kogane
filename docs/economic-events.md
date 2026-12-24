@@ -48,20 +48,21 @@ produce the complete economic event or its balance effect.
 
 ## What is automatic and what is proposal-only
 
-| Step                                                      | Who does it                                                                                     |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Producing stage A candidates from published observations  | The rule job, whenever `RECONCILIATION_ENABLED` is on                                           |
-| Accepting a candidate                                     | A decision in the decision log, through a guarded command                                       |
-| Accepting a candidate the provider itself linked          | The rule, **still** as a recorded `accept` decision                                             |
-| Recognising an adopted card usage row as a purchase       | The rule job, **still** as a recorded `rule` decision                                           |
-| Pairing a recognised pending event with posted events     | The purchase lane's candidate pass: proposals only                                              |
-| Merging a pending and a posted event into one purchase    | A reviewed `relation.accept` (change lifecycle)                                                 |
-| Merging a pair the provider itself linked                 | The purchase lane, **still** as recorded `rule` decisions                                       |
-| Merging a retired pending event into its one posted twin  | The purchase lane's rule `card-purchase-pending-link-v1`, as recorded `rule` decisions          |
-| Anything from amount + date closeness, a heuristic, or AI | Proposal only. Never accepted without a decision (INV07)                                        |
-| Pairing an own-account debit and credit (own transfer)    | Proposal only ([below](#own-transfer-proposals-migration-0072)); nothing adopts one today       |
-| Allocating several bank debits to one card statement      | A pure planner ([ADR 0074](adr/0074-card-statement-allocation-planner.md)); one review reads it |
-| Accepting a card statement settlement an owner setting covers | The rule `card-settlement-auto-v1`, as recorded `rule` decisions ([card settlements](card-settlements.md#automatic-acceptance)) |
+| Step                                                             | Who does it                                                                                                                     |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Producing stage A candidates from published observations         | The rule job, whenever `RECONCILIATION_ENABLED` is on                                                                           |
+| Accepting a candidate                                            | A decision in the decision log, through a guarded command                                                                       |
+| Accepting a candidate the provider itself linked                 | The rule, **still** as a recorded `accept` decision                                                                             |
+| Recognising an adopted card usage row as a purchase              | The rule job, **still** as a recorded `rule` decision                                                                           |
+| Pairing a recognised pending event with posted events            | The purchase lane's candidate pass: proposals only                                                                              |
+| Merging a pending and a posted event into one purchase           | A reviewed `relation.accept` (change lifecycle)                                                                                 |
+| Merging a pair the provider itself linked                        | The purchase lane, **still** as recorded `rule` decisions                                                                       |
+| Merging a retired pending event into its one posted twin         | The purchase lane's rule `card-purchase-pending-link-v1`, as recorded `rule` decisions                                          |
+| Anything from amount + date closeness, a heuristic, or AI        | Proposal only. Never accepted without a decision (INV07)                                                                        |
+| Pairing two SBI Shinsei rows that name each other (own transfer) | The rule `own-transfer-auto-v1`, as recorded `rule` decisions ([below](#automatic-own-transfers-migration-0162))                |
+| Any other own transfer                                           | Not proposed or adopted today ([below](#own-transfer-proposals-migration-0072))                                                 |
+| Allocating several bank debits to one card statement             | A pure planner ([ADR 0074](adr/0074-card-statement-allocation-planner.md)); one review reads it                                 |
+| Accepting a card statement settlement an owner setting covers    | The rule `card-settlement-auto-v1`, as recorded `rule` decisions ([card settlements](card-settlements.md#automatic-acceptance)) |
 
 [Card purchase recognition](#card-purchase-recognition) runs only while
 `PURCHASE_RECOGNITION_ENABLED` is on, and only for single-payment rows with an
@@ -137,23 +138,23 @@ Shinsei's writer admits a row only when that row records its origin (parser
 0.1.3); rows stored by 0.1.2 runs are refused per row
 (`identity_origin_unrecorded`).
 
-| Family                       | Writer      | Parsers whose rows belong to it                                                                                                                                                                                                                  | Why no event is written (`familyUnsupportedReasons`)                                                                                                                               |
-| ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Family                       | Writer      | Parsers whose rows belong to it                                                                                                                                                                                                                                           | Why no event is written (`familyUnsupportedReasons`)                                                                                                                               |
+| ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bank-movement`              | unsupported | `mizuho-ordinary-history`, `moneyforward-monthly-transactions`, `prestia-bank-activity`, `sbi-shinsei-savings-activity`, `sbi-shinsei-top-balances-and-activity`, `smbc-direct-transactions`, `sony-bank-history-csv`, `sony-bank-history-json`, `st-george-transactions` | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending`                                                           |
-| `stored-value-movement`      | unsupported | `mobile-suica-sf-history`, `paypay-csv`, `v-point-pay-notification-event`                                                                                                                                                                        | `no_event_writer`, `identity_fingerprint_only`, `identity_evidence_digest`, `identity_origin_unrecorded`, `semantics_unobserved`, `writer_guard_pending`                           |
+| `stored-value-movement`      | unsupported | `mobile-suica-sf-history`, `paypay-csv`, `v-point-pay-notification-event`                                                                                                                                                                                                 | `no_event_writer`, `identity_fingerprint_only`, `identity_evidence_digest`, `identity_origin_unrecorded`, `semantics_unobserved`, `writer_guard_pending`                           |
 | `fx-exchange`                | unsupported | `global-pass-activity`, `paypay-csv`, `prestia-bank-activity`, `sbi-shinsei-savings-activity`, `sbi-shinsei-top-balances-and-activity`, `sony-bank-history-csv`, `sony-bank-history-json`, `sony-bank-wallet-history`, `vpass-statement-page`                             | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending`                             |
-| `overseas-remittance`        | unsupported | none                                                                                                                                                                                                                                             | `no_event_writer`, `semantics_unobserved`, `writer_guard_pending`                                                                                                                  |
-| `securities-order`           | unsupported | none                                                                                                                                                                                                                                             | `no_event_writer`, `not_collected`                                                                                                                                                 |
-| `securities-execution`       | unsupported | `sbi-domestic-cash-positions`, `sbi-domestic-trade-records`, `sbi-foreign-cash-positions`, `sbi-foreign-trade-records`                                                                                                                           | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `direction_code_unmapped`, `snapshot_only`, `writer_guard_pending`                                   |
-| `securities-settlement-cash` | unsupported | `sbi-foreign-cash-history`, `sbi-yen-detail-history`                                                                                                                                                                                             | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                     |
-| `crypto-execution`           | unsupported | `sbi-vc-executions`, `sbi-vc-position-summary`                                                                                                                                                                                                   | `no_event_writer`, `identity_origin_unrecorded`, `cash_amount_not_stated`, `snapshot_only`, `writer_guard_pending`                                                                 |
-| `crypto-fiat-remittance`     | unsupported | `sbi-vc-cashflows`                                                                                                                                                                                                                               | `no_event_writer`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                                                  |
-| `reward-exchange`            | unsupported | `d-point-history`, `v-point-history-page`                                                                                                                                                                                                                           | `no_event_writer`, `identity_absent`, `not_collected`, `semantics_unobserved`                                                                                                      |
-| `prepaid-funding`            | unsupported | `mobile-suica-sf-history`, `paypay-csv`, `v-point-pay-notification-event`                                                                                                                                                                        | `no_event_writer`, `identity_fingerprint_only`, `identity_evidence_digest`, `identity_origin_unrecorded`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending` |
-| `prepaid-notification`       | unsupported | `v-point-pay-notification-event`                                                                                                                                                                                                                 | `no_event_writer`, `identity_evidence_digest`, `semantics_unobserved`                                                                                                              |
-| `marketplace-sale` | unsupported | `mercari-sales-history` | `no_event_writer`, `identity_fingerprint_only`, `writer_guard_pending` |
-| `card-purchase`              | supported   | `epos-monthly-usage`, `global-pass-activity`, `mufg-card-confirmed-usage`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
-| `card-settlement`            | supported   | `epos-payment-history`, `sbi-shinsei-savings-activity` (writer), `sbi-shinsei-top-balances-and-activity` (writer), `smbc-direct-transactions` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated` |
+| `overseas-remittance`        | unsupported | none                                                                                                                                                                                                                                                                      | `no_event_writer`, `semantics_unobserved`, `writer_guard_pending`                                                                                                                  |
+| `securities-order`           | unsupported | none                                                                                                                                                                                                                                                                      | `no_event_writer`, `not_collected`                                                                                                                                                 |
+| `securities-execution`       | unsupported | `sbi-domestic-cash-positions`, `sbi-domestic-trade-records`, `sbi-foreign-cash-positions`, `sbi-foreign-trade-records`                                                                                                                                                    | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `direction_code_unmapped`, `snapshot_only`, `writer_guard_pending`                                   |
+| `securities-settlement-cash` | unsupported | `sbi-foreign-cash-history`, `sbi-yen-detail-history`                                                                                                                                                                                                                      | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                     |
+| `crypto-execution`           | unsupported | `sbi-vc-executions`, `sbi-vc-position-summary`                                                                                                                                                                                                                            | `no_event_writer`, `identity_origin_unrecorded`, `cash_amount_not_stated`, `snapshot_only`, `writer_guard_pending`                                                                 |
+| `crypto-fiat-remittance`     | unsupported | `sbi-vc-cashflows`                                                                                                                                                                                                                                                        | `no_event_writer`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                                                  |
+| `reward-exchange`            | unsupported | `d-point-history`, `v-point-history-page`                                                                                                                                                                                                                                 | `no_event_writer`, `identity_absent`, `not_collected`, `semantics_unobserved`                                                                                                      |
+| `prepaid-funding`            | unsupported | `mobile-suica-sf-history`, `paypay-csv`, `v-point-pay-notification-event`                                                                                                                                                                                                 | `no_event_writer`, `identity_fingerprint_only`, `identity_evidence_digest`, `identity_origin_unrecorded`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending` |
+| `prepaid-notification`       | unsupported | `v-point-pay-notification-event`                                                                                                                                                                                                                                          | `no_event_writer`, `identity_evidence_digest`, `semantics_unobserved`                                                                                                              |
+| `marketplace-sale`           | unsupported | `mercari-sales-history`                                                                                                                                                                                                                                                   | `no_event_writer`, `identity_fingerprint_only`, `writer_guard_pending`                                                                                                             |
+| `card-purchase`              | supported   | `epos-monthly-usage`, `global-pass-activity`, `mufg-card-confirmed-usage`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer)                                                                              | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
+| `card-settlement`            | supported   | `epos-payment-history`, `sbi-shinsei-savings-activity` (writer), `sbi-shinsei-top-balances-and-activity` (writer), `smbc-direct-transactions` (writer)                                                                                                                    | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`                                                                                                           |
 
 The reasons, all closed:
 
@@ -467,9 +468,10 @@ epoch its tick read).
 a debit and a credit of two of the person's own deposit accounts
 (`bank-movement` rows) into a proposal, under an explicit, versioned policy
 (date window, `same-currency`, and `exact` or a per-currency `fee-within`
-difference). The module has no default policy: without one it refuses
-(`policy_missing`, `policy_unsupported`), and nothing in the repository
-supplies one, so no code path produces a proposal outside tests. Ownership is
+difference, and whether the two rows must name each other). The module has no
+default policy: without one it refuses (`policy_missing`,
+`policy_unsupported`). The one policy in use is the rule's
+([below](#automatic-own-transfers-migration-0162)). Ownership is
 an input; an unresolved account is refused. Rows pass the identity rules of
 ADR 0054 through `humanAdoptedRowIdentity` (an SMBC row with a recorded
 `provider-id` origin is admitted; an SBI Shinsei row is refused
@@ -488,28 +490,54 @@ versions.
 | `own_transfer_proposals`            | One proposal: `status` (`proposed`, `needs_review`), closed `codes_json`, per side the observation, parse run, 5-tuple key, alias class and account, `policy_version`, `engine_release`, `identity_epoch`, `manifest_json`. Append-only; the current identity epoch only. |
 | `own_transfer_proposal_retirements` | A proposal no longer in force, once: `engine_superseded`, `evidence_changed` or `identity_epoch_changed`. Append-only.                                                                                                                                                    |
 
-No lane writes these tables. The four economic-event planners
+The rule writes `own_transfer_proposals`, one row per transfer it adopts;
+nothing writes a retirement. The four economic-event planners
 (`packages/application/src/operations/own-transfer-plan.ts`) read them and the
 guard's tables and refuse with closed codes (a proposal not in force, a stale
 identity epoch, an alias conflict or held key, a released key another holder
-keeps, a re-adoption of a withdrawn event, a move that restates other claims),
-but they are not registered in `ECONOMIC_EVENT_PLANNERS` and the writer slot
-answers null: every economic-event command is refused as before, because ADR
-0054's production gate (remote D1 conformance, the unlogged-revision check) is
-not met. Nothing adopts, corrects, withdraws or moves an own transfer today.
+keeps, a re-adoption of a withdrawn event, a move that restates other claims).
+Only `economic-event.withdraw` is registered in `ECONOMIC_EVENT_PLANNERS` and
+has a writer ([ADR 0152](adr/0152-own-transfer-auto-rule.md#taking-one-back));
+the other three are refused `unsupported_semantics`.
 
-Limits: the policy values, families beyond `bank-movement`, the SBI Shinsei
-origin route, enabling the planners and a writer, and cost carried by a
-transfer into lots are owner items (ADR 0057); the planners do not re-read the
+Limits: other policies, families beyond `bank-movement`, and cost carried by a
+transfer into lots are open (ADR 0057); the planners do not re-read the
 account mapping (only the alias class they recompute) or whether a cited row
 is still published.
+
+### Automatic own transfers (migration 0162)
+
+Rule `own-transfer-auto-v1` ([ADR 0152](adr/0152-own-transfer-auto-rule.md),
+`services/processor/src/own-transfer-auto.ts`) adopts a transfer between two of
+the owner's SBI Shinsei accounts in the `own_transfer_auto` lane, right after
+`card_settlement_auto` under `RECONCILIATION_ENABLED`. It needs both rows to
+name each other's account number and to carry consecutive references, one owner
+on both accounts, and one date, currency and amount
+([what the bank's rows say](sources/sbi-shinsei-bank.md#transfers-between-own-accounts-observed-2026-12-24)).
+
+- **What it writes**: one `transfer` event with a decrease on one account and
+  an increase on the other, as a `rule` decision with no operation. The
+  [reconstructed state](reconstructed-state.md) applies each side.
+- **What it leaves alone**, counted in the lane's tick by reason:
+  `counterpart_missing`, `counterpart_not_stated`, `duplicate_unresolved`,
+  `economic_claim_held`, `ownership_unresolved`, `owner_not_self`,
+  `same_account`, `currency_differs`, `date_outside_window`,
+  `amount_outside_policy`, `other`.
+- **What a run reads**: `own_transfer_auto_cursor` (one row) holds the last
+  identity seal and ownership relation read. With nothing new it reads only
+  the marks; at most ten adoptions a run.
+- **Taking one back**: plan, approve and commit `economic-event.withdraw` with
+  the event id, revision 1, its decision id and a reason
+  (`kogane.command.*`). The rule never adopts that pair again.
+- **To record an account's owner**: accept its `beneficial_owner` default
+  (`relation.accept`, ADR 0082); the next run reads every transfer again.
 
 Decided on 2026-12-04
 ([manual decision lanes, §4](plans/2026-12-manual-decision-lanes.md#4-owner-decisions-2026-12-04)):
 no collector reads a transfer's destination account for now. The bank rows
 already name the counterpart's account holder, which a person or an MCP client
-can weigh when deciding a proposal; a rule would need the account itself, so
-own-transfer proposals stay decided one by one.
+can weigh when deciding a proposal; a rule needs the account itself, which only
+SBI Shinsei's own-account transfer rows state.
 
 ### Where the decisions live
 
@@ -742,9 +770,9 @@ fixtures):
 | SBI Shinsei (`txnReferenceNo`) as parser 0.1.2 stored it, SBI Securities yen detail history (the provider `did`), SBI VC Trade cash flows (`cashflowID`) and executions (`CExecutionId` + `CExecutionIdSubNo`), PayPay (`transactionNumber`) | A provider row id; the parser records no `_kogane.identityOrigin`                                                                                                   | Stage A reads the origin as unknown and pairs nothing. Does not link pending to posted.                                                                                                                                                                                                                                      |
 | V Point Pay                                                                                                                                                                                                                                  | The SHA-256 of the stored notification message, recorded as `_kogane.identityOrigin: "normalized-event-id"`                                                         | One notification, not an id the provider issued; stage A currently reads that text as provider-issued, a limit until a parser release records its origin (no effect today: V Point Pay is in no reconciliation slice). No pending/posted link. A human-adopted writer refuses it (`identity_digest_not_provider`, ADR 0054). |
 | MyJCB                                                                                                                                                                                                                                        | A third-party column survey mentions an approval number on the debit sections                                                                                       | Not read by the deployed ledger parser.                                                                                                                                                                                                                                                                                      |
-| EPOS, Vpass, MyJCB, Sony Bank (deposit JSON and CSV histories, WALLET), Mizuho, MoneyForward, Mobile Suica, GLOBAL PASS, St.George, SBI Securities foreign trade records                                                                           | External ids derived from a fingerprint of the row's fields plus an occurrence, recorded in `_kogane.identityOrigin`                                                | Not a provider identifier at all.                                                                                                                                                                                                                                                                                            |
+| EPOS, Vpass, MyJCB, Sony Bank (deposit JSON and CSV histories, WALLET), Mizuho, MoneyForward, Mobile Suica, GLOBAL PASS, St.George, SBI Securities foreign trade records                                                                     | External ids derived from a fingerprint of the row's fields plus an occurrence, recorded in `_kogane.identityOrigin`                                                | Not a provider identifier at all.                                                                                                                                                                                                                                                                                            |
 | SBI Securities domestic trade records                                                                                                                                                                                                        | The collector's fingerprint of the table cells plus an occurrence, recorded under `_kogane.externalIdOrigin: "collector-fingerprint"`, not `_kogane.identityOrigin` | Not a provider identifier; stage A, which reads only `identityOrigin`, sees no origin.                                                                                                                                                                                                                                       |
-| d POINT and V Point histories                                                                                                                                                                                                                              | No external id (`_kogane.providerStableId: "unavailable"`)                                                                                                          | Nothing to pair.                                                                                                                                                                                                                                                                                                             |
+| d POINT and V Point histories                                                                                                                                                                                                                | No external id (`_kogane.providerStableId: "unavailable"`)                                                                                                          | Nothing to pair.                                                                                                                                                                                                                                                                                                             |
 
 So **no source currently supplies a pending-to-posted link id**, and every
 proposal this job writes stays `proposed` until a decision accepts it (a
@@ -1340,9 +1368,9 @@ to be read from Workers Logs ([operations.md](operations.md#lane-tick-records)).
 
 ### Flag, deploy and rollback
 
-| Flag                           | Where                     | Default | Effect when on                                                                              |
-| ------------------------------ | ------------------------- | ------- | ------------------------------------------------------------------------------------------- |
-| `PURCHASE_RECOGNITION_ENABLED` | `services/processor` vars | `"0"`   | The `purchase_recognition` lane runs right after `card_settlement_auto` and writes events.  |
+| Flag                           | Where                     | Default | Effect when on                                                                             |
+| ------------------------------ | ------------------------- | ------- | ------------------------------------------------------------------------------------------ |
+| `PURCHASE_RECOGNITION_ENABLED` | `services/processor` vars | `"0"`   | The `purchase_recognition` lane runs right after `card_settlement_auto` and writes events. |
 
 `"1"` or `"true"` turns it on; any other value leaves the lane unrun and silent
 in the log; its only write is then the `skipped-by-flag` tick record above.
@@ -1710,13 +1738,13 @@ either.
 
 ## Flags
 
-| Flag                     | Where                     | Default | Effect when on                                                                  |
-| ------------------------ | ------------------------- | ------- | ------------------------------------------------------------------------------- |
-| `RECONCILIATION_ENABLED` | `services/processor` vars | `"0"`   | The scheduled reconciliation, card-debit-account and card-settlement lanes run (the settlement acceptance rule included). |
+| Flag                     | Where                     | Default | Effect when on                                                                                                                                       |
+| ------------------------ | ------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RECONCILIATION_ENABLED` | `services/processor` vars | `"0"`   | The scheduled reconciliation, card-debit-account and card-settlement lanes run (the settlement acceptance rule included), and the own-transfer rule. |
 
 With `RECONCILIATION_ENABLED` off, `reconciliation_sweep`,
-`card_debit_account_sweep`, `card_settlement_sweep` and `card_settlement_auto`
-are not run. Each records
+`card_debit_account_sweep`, `card_settlement_sweep`, `card_settlement_auto` and
+`own_transfer_auto` are not run. Each records
 a `skipped-by-flag` tick (`processor_lane_ticks`, one day kept;
 [processor.md §6.1](processor.md#61-tick-records)). The browser still serves the
 event routes when `economic_event_revisions` is present (`present === 1`), the
@@ -1742,11 +1770,12 @@ production Worker rollback.
    does not read `EVENTS_V2_ENABLED` now.
 
 Current rollback: set Processor `RECONCILIATION_ENABLED` to `"0"`. The
-`reconciliation_sweep`, `card_debit_account_sweep`, `card_settlement_sweep` and
-`card_settlement_auto` lanes stop. The read routes stay while the tables exist.
-The tables stay. A build that predates this change never reads or writes the new
-tables, so it rolls back cleanly with the schema in place. Rows are never
-deleted to undo a decision — a new revision is appended instead.
+`reconciliation_sweep`, `card_debit_account_sweep`, `card_settlement_sweep`,
+`card_settlement_auto` and `own_transfer_auto` lanes stop. The read routes stay
+while the tables exist. The tables stay. A build that predates this change never
+reads or writes the new tables, so it rolls back cleanly with the schema in
+place. Rows are never deleted to undo a decision — a new revision is appended
+instead.
 
 ## Bounds
 

@@ -1915,6 +1915,17 @@
         }
       ],
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
+    },
+    {
+      "file": "0162_own_transfer_auto.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "own_transfer_auto_cursor",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "b66d58c436af2facedf52b2dd481682c04513d72f244c3b45fa16b1001349448"
     }
   ],
   "tables": [
@@ -14170,6 +14181,46 @@
       "sqlSha256": "9e015a3a35d46018"
     },
     {
+      "name": "own_transfer_auto_cursor",
+      "classification": "unclassified-keep",
+      "planRow": "MISSING from scripts/core-schema-ledger.ts classification",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "singleton",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "seals",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "owners",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "singleton"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "0fda86e633ab8ce4"
+    },
+    {
       "name": "own_transfer_proposal_retirements",
       "classification": "core-keep",
       "planRow": "economic events",
@@ -23170,7 +23221,7 @@
       "table": "own_transfer_proposals",
       "timing": "BEFORE",
       "event": "INSERT",
-      "sqlSha256": "1fa7396f7e78c58a"
+      "sqlSha256": "d33149007e030f09"
     },
     {
       "name": "own_transfer_proposals_no_delete",
@@ -25403,7 +25454,7 @@
     }
   ],
   "summary": {
-    "tableCount": 163,
+    "tableCount": 164,
     "viewCount": 49,
     "triggerCount": 652,
     "explicitIndexCount": 164,
@@ -25576,6 +25627,7 @@
         "fetch_run_annotations",
         "observation_artifact_metadata",
         "observation_scan_state",
+        "own_transfer_auto_cursor",
         "parse_issues"
       ]
     },
@@ -25620,6 +25672,7 @@
       "ops_request_stages",
       "ops_requests",
       "origin_template_policies",
+      "own_transfer_auto_cursor",
       "parse_run_candidates",
       "parse_runs",
       "position_parsers",
@@ -25748,8 +25801,9 @@
       "0158_merpay_points_balance.sql",
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
-      "0161_balance_history_slots.sql"
+      "0161_balance_history_slots.sql",
+      "0162_own_transfer_auto.sql"
     ],
-    "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
+    "schemaSha256": "f7d6a70a7ae7e15500c671069c71bf369c63059399b0a7d6bf22ce60ff47f01e"
   }
 }

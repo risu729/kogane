@@ -670,3 +670,7 @@ for current behavior.
 - [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
   — proposed until the PR merges. Keep the displayed valid miles distinct
   from qualification scores and wallet holdings.
+- [ADR 0152 – A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other](0152-own-transfer-auto-rule.md)
+  — proposed until the PR merges. The bank's text names the other account on
+  both sides; the withdrawal is a reviewed command, and the reconstructed state
+  applies each side to its own account.

@@ -29,6 +29,7 @@
 import { canonicalJson, sha256Hex } from "./context.ts";
 import { CARD_PURCHASE_WRITER_RELEASE } from "./card-purchase.ts";
 import type { EconomicEventKind } from "./events.ts";
+import { OWN_TRANSFER_WRITER_RELEASE } from "./own-transfer-proposals.ts";
 import type {
   AdoptedSelection,
   SelectedAdoptedRevision,
@@ -52,8 +53,11 @@ import {
 } from "./reconstruction.ts";
 import { validInstantText } from "./time.ts";
 
-/** v2 interprets the settlement v2 posting-time contract; manifests must distinguish it. */
-export const RECONSTRUCTION_ADAPTER_RELEASE = "reconstruction-adapter-b-v2";
+/**
+ * v2 interprets the settlement v2 posting-time contract, and v3 reads
+ * own-transfer events (ADR 0152); manifests must distinguish them.
+ */
+export const RECONSTRUCTION_ADAPTER_RELEASE = "reconstruction-adapter-b-v3";
 /** No producer states family or history coverage yet; pinned so a producer changes the id. */
 export const COVERAGE_PRODUCER_NONE = "coverage-producer-none-v1";
 
@@ -68,6 +72,7 @@ const WRITER_OF_KIND: Partial<Record<EconomicEventKind, ProvisionalWriter>> = {
   purchase: "card-purchase-recognition-v1",
   refund: "card-purchase-recognition-v1",
   card_settlement: "card-settlement-review",
+  transfer: "own-transfer-v1",
 };
 export const KNOWN_WRITER_RELEASES: Readonly<Record<ProvisionalWriter, readonly string[]>> = {
   "card-purchase-recognition-v1": [CARD_PURCHASE_WRITER_RELEASE],
@@ -75,6 +80,7 @@ export const KNOWN_WRITER_RELEASES: Readonly<Record<ProvisionalWriter, readonly 
     "card-statement-settlement-v1:economic-guard-v1",
     "card-statement-settlement-v2:economic-guard-v1",
   ],
+  "own-transfer-v1": [OWN_TRANSFER_WRITER_RELEASE],
 };
 
 /** Why the adapter could not hand a revision, or a leg of it, over as stored. */

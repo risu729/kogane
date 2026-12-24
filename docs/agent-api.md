@@ -2108,19 +2108,20 @@ approval, receipt or decision itself.
 An MCP client plans, approves and commits as itself (`mcp-client:<sub>`,
 [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)): the same
 principal must approve and commit, and the receipt names it. Approve and commit
-decide only the `identity`, `relation`, `card-settlement` and
-`card-debit-account` kinds; any other kind is refused `operation_not_delegable`,
+decide only the `identity`, `relation`, `card-settlement`, `card-debit-account`
+and `economic-event` kinds; any other kind is refused `operation_not_delegable`,
 and the Processor refuses to plan it for an MCP client with
 `unsupported_semantics`. Those are the kinds whose planners exist: the card
-purchase review and economic-event kinds are refused `unsupported_semantics` for
-every caller. The `card-debit-account` kinds record, end and withdraw the
-owner's per-card debit account settings
-([ADR 0139](adr/0139-card-debit-account-settings.md)); an MCP client's approval
-of one counts like the operator's (an agent on merit, under the owner's
-2026-11-07 rule that an MCP client acts as itself,
-[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). The four
-families are
-one list, `DECISION_FAMILIES` in
+purchase review kinds and the economic-event kinds other than
+`economic-event.withdraw` are refused `unsupported_semantics` for every caller.
+`economic-event.withdraw` takes back an own transfer the rule adopted
+([ADR 0152](adr/0152-own-transfer-auto-rule.md#taking-one-back)). The
+`card-debit-account` kinds record, end and withdraw the owner's per-card debit
+account settings ([ADR 0139](adr/0139-card-debit-account-settings.md)); an MCP
+client's approval of one counts like the operator's (an agent on merit, under
+the owner's 2026-11-07 rule that an MCP client acts as itself,
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). The five
+families are one list, `DECISION_FAMILIES` in
 `packages/application/src/delegation/contract.ts`: the App's capability check
 (`decisionCapabilityFor`), the delegated envelope's `commandFamilies`, the
 Processor route's plan and decision checks (`delegatedPlanAllowed`,

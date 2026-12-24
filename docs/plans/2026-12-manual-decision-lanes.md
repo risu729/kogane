@@ -162,6 +162,12 @@ such a source exists.
 
 ### 2.4 Own transfers (migration 0072)
 
+**Corrected on 2026-12-24.** SBI Shinsei's activity rows do name the other
+account by number, on both sides, for transfers between two accounts of the same
+customer. A rule adopts those
+([ADR 0152](../adr/0152-own-transfer-auto-rule.md)). What follows still holds
+for every other bank.
+
 **Why not.** `proposeOwnTransfers` refuses without a policy and nothing
 supplies one; the planners exist but `ECONOMIC_EVENT_PLANNERS` is empty, so no
 command can adopt one, for a person or a rule
@@ -303,20 +309,21 @@ production evidence where it asks about evidence.
    Every other pending-to-posted pair stays a decision of a person or an MCP
    client.
 
-3. **No observation request for a transfer's destination account now.** The
-   SMBC source note's safety boundary keeps the collector off transfer
+3. **No observation request for a transfer's destination account now.**
+   (2026-12-24: not needed for transfers between SBI Shinsei accounts, whose
+   rows already state it; [ADR 0152](../adr/0152-own-transfer-auto-rule.md).)
+   The SMBC source note's safety boundary keeps the collector off transfer
    screens ([SMBC](../sources/smbc-bank.md)), and SBI Shinsei's transfer-status
-   view is a transfer surface that lists only the latest 30 transfers within
-   45 days ([SBI Shinsei](../sources/sbi-shinsei-bank.md)). The statement
-   rows already collected name the counterpart's account holder (an SMBC
+   view is a transfer surface that lists only the latest 30 transfers within 45
+   days ([SBI Shinsei](../sources/sbi-shinsei-bank.md)). The statement rows
+   already collected name the counterpart's account holder (an SMBC
    `パソコン振込 <holder>` debit and an SBI Shinsei `振込・振替:<holder>` credit
-   of the same day), which is enough for a person or an MCP client to decide
-   an own-transfer proposal once ADR 0057's prerequisites (§2.4: the owner's
-   policy values, ownership of both accounts, registered planners and ADR
-   0054's production gate) are met in Phase 4.
-   It is not enough for a rule: the holder is not the account, so a rule
-   would still pair on amount and date (INV07). Revisit if deciding own
-   transfers one by one becomes the bottleneck
+   of the same day), which is enough for a person or an MCP client to decide an
+   own-transfer proposal once ADR 0057's prerequisites (§2.4: the owner's policy
+   values, ownership of both accounts, registered planners and ADR 0054's
+   production gate) are met in Phase 4. It is not enough for a rule: the holder
+   is not the account, so a rule would still pair on amount and date (INV07).
+   Revisit if deciding own transfers one by one becomes the bottleneck
    ([own-transfer proposals](../economic-events.md#own-transfer-proposals-migration-0072)).
 
 ## 5. What to read in production before acting

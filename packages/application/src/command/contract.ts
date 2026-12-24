@@ -78,8 +78,8 @@ export function isCardReviewKind(kind: unknown): kind is CardReviewKind {
 }
 
 /**
- * The economic-event command kinds (ADR 0054, G2; CORE 0071): vocabulary
- * only. A kind is plannable only once its planner is registered in
+ * The economic-event command kinds (ADR 0054, G2; CORE 0071); only the
+ * withdrawal has a planner and a writer (ADR 0152). A kind is plannable only once its planner is registered in
  * `ECONOMIC_EVENT_PLANNERS`; until then planning, simulating, approving and
  * committing one are refused with `unsupported_semantics` for every
  * principal, before any row is written. The reserved
