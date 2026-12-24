@@ -747,20 +747,26 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
-  test("beside a balance too old to compare, the bank's Money Forward total shows with its time", async () => {
-    const first = upcomingBills.byDebitAccount[0]!;
-    const total = {
-      source: "moneyforward-me",
-      ...exact("200000"),
-      providerFetchedAt: "2098-03-18T07:44:00.000Z",
-      atLeastBills: true as boolean | null,
-    };
-    for (const [change, words] of [
-      [{}, "合計は請求額以上ですが、この口座で足りるとは限りません"],
-      [{ ...exact("20000"), atLeastBills: false }, "合計でも請求額に足りません"],
-      [{ atLeastBills: null }, "金額のない商品があるため、請求額と比べていません"],
-    ] as const) {
-      const institutionTotal = { ...total, ...change };
+  // One test per case: each opens a page of its own.
+  test.each([
+    ["at least the bills", {}, "合計は請求額以上ですが、この口座で足りるとは限りません"],
+    ["below the bills", { ...exact("20000"), atLeastBills: false }, "合計でも請求額に足りません"],
+    [
+      "a product with no amount",
+      { atLeastBills: null },
+      "金額のない商品があるため、請求額と比べていません",
+    ],
+  ] as const)(
+    "beside a balance too old to compare, the bank's Money Forward total shows with its time: %s",
+    async (_name, change, words) => {
+      const first = upcomingBills.byDebitAccount[0]!;
+      const institutionTotal = {
+        source: "moneyforward-me",
+        ...exact("200000"),
+        providerFetchedAt: "2098-03-18T07:44:00.000Z",
+        atLeastBills: true as boolean | null,
+        ...change,
+      };
       upcomingPage = {
         ...upcomingBills,
         byDebitAccount: [
@@ -786,8 +792,8 @@ describe.if(runnable)("card settlement review", () => {
       expect(await lines.nth(1).innerText()).not.toContain("Money Forward");
       expect(await auditView(page)).toEqual([]);
       await page.close();
-    }
-  });
+    },
+  );
 
   test("a covers its figures do not carry is refused before it renders", async () => {
     upcomingPage = {
