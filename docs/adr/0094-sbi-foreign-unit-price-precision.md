@@ -173,7 +173,9 @@ Parser `sbi-foreign-cash-balances` `0.2.3`:
 - emits observations for the row with `daysLater` 0 only, and carries the later
   rows as given in `extra.laterDays`;
 - reports a membership issue for a row whose `daysLater` is not a count of
-  days, and for a schedule with rows but not exactly one current day;
+  days, for a schedule with rows but not exactly one current day, and for a
+  current day whose `keepCash` is null or absent, because a complete capture
+  without it would replace the last known cash with nothing;
 - emits no observation for an empty string in exactly
   `transferPossibleAmount` and `amountPayValue`, and notes a `row_unreadable`
   issue of impact `field`. An empty string in another metric, and any other
@@ -185,8 +187,8 @@ Parser `sbi-foreign-cash-balances` `0.2.3`:
   once a 0.2.3 parse is published.
 - On a day off the balance carries the next business day as its `as_of`,
   because that is the date SBI gives the row.
-- An unreadable value in a later row is no longer reported; it stays in
-  `extra.laterDays` and in the raw capture.
+- An unreadable value or an unknown field in a later row is not reported; it
+  stays in `extra.laterDays` and in the raw capture.
 - What the two blanks mean stays unknown, and no completeness of the two
   metrics is claimed.
 - `buy_possible_amount` and `remaining_buy_possible_amount` share the metric

@@ -34,8 +34,9 @@ current read. In 0.2.3:
   before.
 - Only the row of SBI's current business day (`daysLater` 0) gives
   observations. The later days' rows are carried in `extra.laterDays`.
-- A `daysLater` that is not a count of days, and a schedule with rows but not
-  exactly one current day, are membership issues.
+- A `daysLater` that is not a count of days, a schedule with rows but not
+  exactly one current day, and a current day whose `keepCash` is null or absent
+  are membership issues.
 
 | Parser                    | Previous | Release |
 | ------------------------- | -------- | ------- |
@@ -2619,6 +2620,10 @@ field is still preserved: the parser also lists the row keys it does not
 map to a metric and warns about them by name, so `totalBalance` appearing
 in a future payload shows up as a warning rather than as silence.
 
+`laterDays` is the deliberate exception (0.2.3): the few rows of later business
+days yield no observation of their own, so each observation of the current day
+carries them, and what they hold is not reported.
+
 ### SBI VC Trade source-separated parsing
 
 The SBI VC Trade collector writes six independently hashed artifacts and
@@ -3634,7 +3639,7 @@ carried in `extra.laterDays`, 0.2.3) — `buy_possible_amount`, `keep_cash`,
 — with `instrument` from `currencyCode`, `as_of` from `businessDate` when it is
 a calendar `YYYY-MM-DD` date (any other stated value is a membership issue and
 no `as_of`, 0.2.2). An empty `transfer_possible_amount` or `amount_pay_value` is
-a field gap (0.2.3). Each observation carries the three-part
+a field gap (0.2.3). Each observation carries the
 `{ account, currencyEntry, row }` context in `extra`. It does not decide which
 of the five is "the" balance. All five coexist, which is what `docs/design.md`
 means by balances being measurements rather than columns. It is also the parser

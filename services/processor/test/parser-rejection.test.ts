@@ -299,7 +299,9 @@ describe("SBI Securities closed replay categories", () => {
                 currencyCashBalances: [
                   {
                     currencyCode: "USD",
-                    foreignScheduleCashBalances: [{ daysLater: 0, [field]: "SENTINEL amount" }],
+                    foreignScheduleCashBalances: [
+                      { daysLater: 0, keepCash: "1.00", [field]: "SENTINEL amount" },
+                    ],
                   },
                 ],
               },

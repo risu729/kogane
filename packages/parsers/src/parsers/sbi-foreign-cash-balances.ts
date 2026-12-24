@@ -212,7 +212,17 @@ export const sbiForeignCashBalances: Parser = {
           }
           for (const { field, metric } of METRIC_FIELDS) {
             const value = row[field];
-            if (value === undefined || value === null) continue;
+            if (value === undefined || value === null) {
+              // The balance itself: a complete capture without it would
+              // replace the last known cash with nothing.
+              if (field === "keepCash")
+                skipped(
+                  "row_unreadable",
+                  `${locator}.${field}`,
+                  `${locator}.${field}: the current day states no cash balance`,
+                );
+              continue;
+            }
             if (value === "" && BLANK_METRIC_FIELDS.has(field)) {
               // `note`, not `report`: the snapshot policy of this dataset
               // still reads warning text, and nothing was lost.

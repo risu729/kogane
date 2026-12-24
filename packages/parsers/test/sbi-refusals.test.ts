@@ -258,6 +258,28 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
     });
   });
 
+  test("a current day without its cash balance is a membership error; a later day's is not", () => {
+    for (const keepCash of [undefined, null]) {
+      const current = { ...row("2026-08-20", 0), keepCash };
+      const result = parse(usd([current, row("2026-08-21", 1)]));
+      expect(result.observations.map((o) => o.kind === "balance" && o.metric)).toEqual([
+        "buy_possible_amount",
+        "remaining_buy_possible_amount",
+      ]);
+      expect(result.issues!.filter((issue) => issue.impact === "membership")).toEqual([
+        expect.objectContaining({
+          code: "row_unreadable",
+          locator: expect.stringMatching(/\[0\]\.keepCash$/u) as unknown as string,
+        }),
+      ]);
+      expect(result.coverage![0]).toMatchObject({ completeness: "partial" });
+      const later = { ...row("2026-08-21", 1), keepCash };
+      expect(parse(usd([row("2026-08-20", 0), later])).coverage![0]).toMatchObject({
+        completeness: "complete",
+      });
+    }
+  });
+
   test("a schedule without exactly one current day is a membership error", () => {
     const partial = { completeness: "partial", membershipComplete: false };
     for (const daysLater of [undefined, null, "0", -1, 0.5]) {
@@ -292,8 +314,12 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
       ["transferPossibleAmount", " "],
       ["amountPayValue", "-"],
     ] as const) {
-      const result = parse(usd([{ businessDate: "2026-08-20", daysLater: 0, [field]: value }]));
-      expect(result.observations).toEqual([]);
+      const result = parse(
+        usd([{ businessDate: "2026-08-20", daysLater: 0, keepCash: "1.00", [field]: value }]),
+      );
+      expect(result.observations.map((o) => o.kind === "balance" && o.metric)).toEqual(
+        field === "keepCash" ? [] : ["keep_cash"],
+      );
       expect(result.issues).toEqual([
         expect.objectContaining({ code: "row_unreadable", impact: "membership" }),
       ]);
@@ -353,7 +379,9 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
 
   test("precision beyond the currency scale is kept as text, never rounded", () => {
     const result = parse(
-      usd([{ businessDate: "2026-08-20", daysLater: 0, buyPossibleAmount: "1.005" }]),
+      usd([
+        { businessDate: "2026-08-20", daysLater: 0, buyPossibleAmount: "1.005", keepCash: "1.00" },
+      ]),
     );
     const balance = result.observations[0];
     if (balance?.kind !== "balance") throw new Error("expected balance");
@@ -363,7 +391,7 @@ describe("sbi-foreign-cash-balances demotes membership instead of skipping silen
       expect.objectContaining({ code: "exact_decimal_without_minor_units", impact: "none" }),
     ]);
     // An unknown currency has no minor-unit table entry: text only.
-    const unknown = parse(usd([{ daysLater: 0, buyPossibleAmount: "1" }], "XZZ")).observations[0];
+    const unknown = parse(usd([{ daysLater: 0, keepCash: "1" }], "XZZ")).observations[0];
     if (unknown?.kind !== "balance") throw new Error("expected balance");
     expect(unknown.amountMinor).toBeUndefined();
     expect(unknown.asOf).toBeUndefined();
