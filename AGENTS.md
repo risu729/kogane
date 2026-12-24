@@ -295,9 +295,15 @@ shapes ([ci](docs/ci.md); examples in
 [economic events](docs/economic-events.md#single-payment-per-source) and
 [ADR 0003](docs/adr/0003-relative-period-labels.md)).
 
-Logging in to a provider yourself, a hosted Container experiment, and reading
-or changing a secret each need the owner's approval for that action. Never ask
-the owner for passwords, codes or HAR captures.
+A hosted Container experiment and reading or changing a secret each need the
+owner's approval for that action. Never ask the owner for passwords, codes or
+HAR captures.
+
+Signing in to a provider to look at its pages needs no approval (owner,
+2026-12-24 14:05 UTC: 「すべてログインしてみていいよ。聞かないで」). Only read
+there: change no setting, accept no terms or notice, and book, pay or transfer
+nothing. Do not work around a CAPTCHA or another protection mechanism. When a
+sign-in needs a code or an approval on the owner's phone, stop and ask.
 
 Run a new or changed collector as soon as it is deployed, after the checks
 below, and check what it stored; do not wait for its schedule (owner,
