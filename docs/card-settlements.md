@@ -642,8 +642,12 @@ Limits:
   it until then. Until the Vpass collector's finalized statements are parsed
   (proposal v2, Unit A), an importer-era Vpass row with no due date as a
   card's newest statement does this.
-- Vpass cards are labelled by their account entity, the same for every Vpass
-  card; the source account (`vpass:card-00N`) tells them apart.
+- A card and a bank account are named as the account list names them
+  (`readAccountLabels`,
+  [ADR 0120](adr/0120-readable-account-labels.md#amendment-2026-12-24-the-card-answers-name-accounts-by-the-same-rule)):
+  a Vpass card by its card name, `<card name>（card-00N）`. A Vpass card whose
+  newest credit capture gives no single name keeps `Vpassカード明細`, and the
+  source account (`vpass:card-00N`) tells it apart.
 - The reported state reads every account to find the debit accounts. Past its
   row bound every balance is `missing` / `reported_state_limit_exceeded`.
 - A bank source account is joined to its account entity only through the
@@ -1572,7 +1576,9 @@ Upcoming bills cost that read, the reported state for the date without the count
 and the scheduled payments (four reads: positions, balances and statements, each
 bounded by `DATED_STATE_ROW_BOUND`, the snapshots, one row per perimeter
 container and chosen snapshot and not bounded, and its settlement read), and
-`ACCOUNT_LABELS_SQL`, one primary-key lookup per account entity named, and
+the account labels (`readAccountLabels`: `ACCOUNT_LABELS_SQL`, one primary-key
+lookup per account entity named, one pass over the current account mappings, the
+connection reviews and, with a Vpass card, its credit captures), and
 `EARLIER_STATEMENT_DUE_SQL` once per card with a statement whose debit account
 is answered (at most `CARD_DEBIT_ACCOUNTS_CARDS_MAX`, 100, issued together): the
 card's source and source account are partition columns of

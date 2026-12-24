@@ -185,3 +185,60 @@ observations reach.
 - After deploy: `kogane.identity.read` `account-list` shows the four Money
   Forward accounts with their connection labels on every reference, and, after
   the next Vpass credit run, the seven cards by name.
+
+## Amendment 2026-12-24: the card answers name accounts by the same rule
+
+### Context
+
+On 2026-12-24 `kogane.card-settlements.debit-accounts` `view: upcoming` named
+every Vpass card `Vpassカード明細` in production, while `kogane.identity.read`
+`account-list` named the same accounts by card. An agent asked "how much is my
+next card bill?" needed a second call to say which card a bill is for
+([issue 1414](https://github.com/risu729/kogane/issues/1414)). The upcoming view
+and `kogane.purchases.explain` `view: cards` read `accounts.label` directly,
+each with its own copy of the query.
+
+### Decision
+
+`accountLabel` holds the account list's rule in one place: the manual label when
+the account's manual mappings agree, else the entity's label (connection or
+card name), else the label its mappings agree on, else the stored one.
+`readAccountLabels(sql, accountIds)` applies it to accounts named by id. The
+account list, the upcoming view (cards and debit accounts) and the per-card
+purchase view use it.
+
+### Consequences
+
+- The wire shapes and schemas are unchanged; only the text of `label` changes.
+- `readAccountLabels` reads every current mapping of an account; the account
+  list reads only the references with current observations (of the filtered
+  source, with `source`). The two can differ for an account whose mappings carry
+  different labels. Connection and card-name labels come from one function in
+  both.
+- The upcoming view answers at top level, so its card names reach an agent
+  outside a `data` key. This narrows the last point of this ADR's Consequences;
+  the [agent API](../agent-api.md#untrusted-content-and-leakage) names the
+  exception. A card name is at most 64 characters, without control characters or
+  a run of four digits.
+- Size: ten cards with full-width names of 20 characters answer in under 8 KB in
+  both views. Ten names near the 64-character bound, all full-width, would take
+  the per-card purchase view past 8 KB; an open limit.
+- Cost: the two answers also read the current references of the accounts they
+  name (one pass over the account mappings, as every organized page does), the
+  connection reviews and, with a Vpass card, its credit captures, which grow by
+  one capture (two files) a day per card. They stay on-demand reads that name at
+  most 100 cards and their debit accounts. Past the label read's own bounds, or
+  on a malformed connection review, they fail as the other organized reads do.
+- `kogane.card-settlements.debit-accounts` without a `view` still lists the bank
+  accounts a setting can name by their stored label.
+
+### Verification
+
+- `services/app/test/account-labels.test.ts`: the order of the rule, and
+  `readAccountLabels` against the account list.
+- `packages/application/test/card-upcoming-bills.test.ts`: a bill carries the
+  card name of its newest credit capture, a card without one keeps its label,
+  and every bill's label equals the account list's.
+- `packages/application/test/card-purchase-cards.test.ts`: the per-card view
+  shows the current mapping's label where it differs from the stored one; both
+  files hold ten long names to 8 KB.
