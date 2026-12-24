@@ -655,6 +655,10 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                 p.parser_name || '@' || p.parser_version AS parser,
                 ROW_NUMBER() OVER (
                   PARTITION BY CASE
+                    WHEN p.parser_name IN ('prestia-bank-activity', 'prestia-bank-statement')
+                         AND json_extract(t.extra_json, '$._kogane.movementKey') IS NOT NULL
+                      THEN json_array(fa.source_id, 'prestia-deposit-movement',
+                        json_extract(t.extra_json, '$._kogane.movementKey'))
                     WHEN p.parser_name IN (
                            'sbi-vc-executions',
                            'sbi-vc-cashflows',

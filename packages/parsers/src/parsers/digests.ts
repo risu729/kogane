@@ -127,9 +127,11 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/ponta.ts":
       "daf8c6b9cbfabca4160504f9e2db589442eb50d73b7091fa8222dcc4f368d7e5",
     "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts":
-      "9f475ec27d66abaa46489e21db6f8e2b2524684a5f1482c6922af4e4d868fde6",
+      "b758c1fb03838a98ff9732eb5a48b586414b737a01eb39f5131fe95c7eb92188",
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
       "ad7466be0bd1bbd0151855443e32ce53b70fa9a82bf96bfd53ee3e51a5daa6f0",
+    "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts":
+      "33ea15af352b9c2a758f706e2a6add36c5745eb8c27269f7300e96ee5a1bec34",
     "poc/observation-pipeline/src/parsers/recruit-point.ts":
       "dc91eafac222daa50b0383ce5a15a2c06ac0fa9ceb78957b5f708d4e4a40c0bf",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-current.ts":
@@ -224,6 +226,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "72074586ec25e9b4c1a803c4dd5c644b5d1ee324e6e42962354fb2817f1b2427",
     "poc/observation-pipeline/src/parsers/yodobashi.ts":
       "39c535f8d8b1d92e4d5878ebbca9c7c2c54d2a98cb43d81993f428143ce60bf2",
+    "poc/observation-pipeline/src/pdf-text.ts":
+      "a66d20ef3c45e900da24ca5412e8f78f6d27c858ea628bf7182427fbc050995d",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
       "4700253c653f928185ec45e38deb598d03b446e4dfad48427ab688c00174cf28",
     "poc/observation-pipeline/src/scheduled-payment.ts":
@@ -796,8 +800,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "prestia-bank-activity": {
-      version: "1.0.0",
-      codeDigest: "ab21dbe139517cb56fac5686247f70bfaea891ebe6f0210f032cb8360070503a",
+      version: "1.1.0",
+      codeDigest: "172f4fa5b6ebf3b04f1b73e9257634abd3a9463ff79d6e3984fecdf2fabbba9f",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -819,6 +823,22 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/prestia-bank-html.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "prestia-bank-statement": {
+      version: "1.0.0",
+      codeDigest: "2b28a7c55e284678b41e1bec1cf7a3728899a5b073872ca8da65d81d04d98ced",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts",
+        "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/pdf-text.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },

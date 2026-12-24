@@ -320,6 +320,7 @@ describe("lookups", () => {
       "global-pass/global-pass-activity",
       "paypay/paypay-csv",
       "prestia/prestia-bank-activity",
+      "prestia/prestia-bank-statement",
       "sbi-shinsei-bank/sbi-shinsei-savings-activity",
       "sbi-shinsei-bank/sbi-shinsei-top-balances-and-activity",
       "sony-bank/sony-bank-history-csv",

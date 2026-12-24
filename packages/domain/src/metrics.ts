@@ -1220,6 +1220,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       transaction("sbi-vc-trade", "sbi-vc-cashflows"),
       transaction("mobile-suica", "mobile-suica-sf-history"),
       transaction("prestia", "prestia-bank-activity"),
+      transaction("prestia", "prestia-bank-statement"),
     ],
     {
       metricId: "account.cash-movement",
