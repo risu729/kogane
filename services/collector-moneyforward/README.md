@@ -2,8 +2,9 @@
 
 A PoC that reads Money Forward ME from a browserless Cloudflare Worker using a
 Money Forward ID passkey. Connected-service lists, account details and detail
-fragments for the latest 12 months available on screen are stored as unmodified
-HTML in private shared DATA (`kogane-raw-evidence`).
+fragments for the latest 12 months available on screen, and each account's daily
+asset history, are stored as unmodified responses in private shared DATA
+(`kogane-raw-evidence`).
 
 ## Runtime profile
 
@@ -215,11 +216,11 @@ Processor also use it. The old dedicated source bucket
 Each run logs `collector-stage-started` and `collector-stage-failed` with the
 same `runId`. Stages distinguish credential parsing, login entry, passkey
 options, local signing, assertion, redirects, account selection, account pages,
-monthly fragments, artifact storage, and manifest storage. Failure records
-retain only allowlisted error categories, HTTP status and fixed protocol
-reasons. Partial R2 failures are logged individually; manifest-write failures
-remain traceable even when no manifest can be saved. Logging is best effort and
-cannot stop collection.
+asset histories, monthly fragments, artifact storage, and manifest storage.
+Failure records retain only allowlisted error categories, HTTP status and fixed
+protocol reasons. Partial R2 failures are logged individually; manifest-write
+failures remain traceable even when no manifest can be saved. Logging is best
+effort and cannot stop collection.
 
 Exception messages/stacks, provider response bodies, redirect URLs, cookie names
 or values, CSRF/challenge values, account identifiers and passkey material are

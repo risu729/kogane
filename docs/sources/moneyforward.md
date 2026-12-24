@@ -73,11 +73,11 @@ times, status, artifact order, dataset, media type, byte size, SHA-256, failure
 stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
-Complete order: accounts index, then each account's detail and its 12 monthly
-fragments. On R2 write failure, saved artifacts must be a subsequence of that
-order and failures the exact complement of missing items. Distinguish provider
-read failures from R2 write failures, cross-checking status, failure
-stages/codes, and saved artifact counts.
+Complete order: accounts index, then each account's detail, its asset history
+(if read) and its 12 monthly fragments. On R2 write failure, saved artifacts
+must be a subsequence of that order and failures the exact complement of missing
+items. Distinguish provider read failures from R2 write failures, cross-checking
+status, failure stages/codes, and saved artifact counts.
 
 Pin accepted saved-manifest failure contracts to collector generation sites.
 
@@ -392,19 +392,20 @@ holds only the last month.
 - The answer is `text/javascript`, about 10 KB: `categoriesData` is an array of
   days (`'YYYY-MM-DD'`) and each series has a `name` and one number per day. The
   three bank accounts had one series, the securities account two.
-- `all` held 291 days, 2026-03-10 to 2026-12-25 JST, for each of the four
-  accounts in the display slots.
+- `all` held about 290 days up to the current day, the same number for each of
+  the four accounts in the display slots.
 - MoneyForward erases the history when the link is deleted. For an account
   Kogane collects directly, the days before its first direct run may be nowhere
-  else: SBI Securities' daily total before 2026-08-27 is not in the direct
-  evidence. A bank's can be rebuilt from its transactions.
+  else: SBI Securities' daily total before its first direct run is not in the
+  direct evidence. A bank's can be rebuilt from its transactions.
 
 The collector stores the `all` answer unchanged for every account in each run
 (dataset `asset-history`, `account-NN-asset-history.js`). The answer is an
-addition to the page: if it fails or names no day, the run logs
-`moneyforward-asset-history-unavailable` with a reason and goes on without it.
-No parser reads it, so it has no Processor dataset. Before a link is deleted,
-check that its last run stored this file.
+addition to the page: if it fails, takes over 30 seconds or names no day, the
+run logs `moneyforward-asset-history-unavailable` with the account's ordinal and
+a reason and goes on without it, and a refused answer's cookies are ignored so
+that it can't end the run's session. No parser reads it, so it has no Processor
+dataset. Before a link is deleted, check that its last run stored this file.
 
 ## Runtime feasibility and recommendation
 
