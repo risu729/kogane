@@ -385,4 +385,4 @@ behind script links that were not opened.
 
 The [reader](#jmb-balance-projection) accepts the mileage home only. This page
 needs its own artifact and reader. Not checked: a cancelled award, the layout of
-a filled expiry row, and whether the passkey works from Cloudflare.
+an expiry row, and whether the passkey works from Cloudflare.

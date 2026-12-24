@@ -431,8 +431,8 @@ asks. On 2026-12-21 UTC the owner requested
 [feasibility checks](new-collector-feasibility.md) and implementation alongside
 existing repairs. The owner prioritized EPOS and providers sending login or
 usage notices to Fumi at 14:30 UTC. This updates the 2026-11-09 sequencing
-decision. On 2026-12-24 seven sources were chosen to start, Amazon was dropped,
-and several others wait
+decision. On 2026-12-24 seven collectors were chosen to start, Amazon was
+dropped, and several others wait
 ([route checks and decisions](new-collector-feasibility.md#member-sign-ins-2026-12-24-utc)).
 Continue work on the `partial` and `not_collected` entries of the provider
 data-type catalogue ([ADR 0087](adr/0087-provider-data-type-catalogue.md)),

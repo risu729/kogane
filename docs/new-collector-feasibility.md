@@ -215,8 +215,8 @@ On 2026-12-24 the owner also decided:
 - 14:27 UTC: LINE Points [#470](https://github.com/risu729/kogane/issues/470),
   KrisFlyer [#504](https://github.com/risu729/kogane/issues/504), AirAsia
   rewards [#469](https://github.com/risu729/kogane/issues/469) and Kuroneko
-  Members [#510](https://github.com/risu729/kogane/issues/510) are unused or not
-  looked at. Their issues stay open and nobody works on them for now.
+  Members [#510](https://github.com/risu729/kogane/issues/510) are not needed
+  for now. Their issues stay open and nobody works on them.
 
 Washington Net [#467](https://github.com/risu729/kogane/issues/467) and Ikyu.com
 [#509](https://github.com/risu729/kogane/issues/509) are closed as not planned;
