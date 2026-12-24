@@ -889,6 +889,22 @@ and UTF-8 JSON media type are checked at registration. No browser state is
 stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
 independent unit policy and the limits on accounting use.
 
+### JAL Mileage Bank (`services/collector-jal-mileage-bank`, `kogane-jal-mileage-bank-collector`)
+
+The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
+with the owner's passkey in a fresh Browser Run session and reads the
+[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
+0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
+the run.
+
+Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
+`collector-jal-mileage-bank` publishes one unit, `miles-balance`, with one
+sanitized JSON projection, `miles-balance.json`. When the page no longer says
+that no mile expires, the balance is still stored and the run logs
+`expiryDisplay: "unread"`. The [usage check](#usage-checks-adr-0152)
+`expiring-miles` reports a month with an amount above zero
+([ADR 0151](adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)).
+
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
@@ -1203,11 +1219,11 @@ which reads terminals (03 §4).
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
 
-| Artifact key            | Role                | Bytes                                                              |
-| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| Artifact key            | Role                | Bytes                                                                     |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
 ([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),

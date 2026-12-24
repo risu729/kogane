@@ -115,6 +115,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-jal-mileage-bank",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-jal-mileage-bank",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/collector-mizuho",
     "suite": "bun",
     "partition": "checks"

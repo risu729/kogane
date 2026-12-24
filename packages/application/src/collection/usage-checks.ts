@@ -25,6 +25,7 @@ export interface UsageCheck {
 
 /** CORE source id → its checks, by name. */
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
   yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
@@ -47,6 +48,9 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_balance: "to_build",
     reward_activity: "to_build",
     reward_expiry: "to_build",
+  },
+  jal: {
+    reward_activity: "in_use",
   },
   "mizuho-bank": {
     cash_movement: "to_build",

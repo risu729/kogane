@@ -675,6 +675,61 @@
       ]
     },
     {
+      "directory": "services/collector-jal-mileage-bank",
+      "workspace": "services",
+      "disposition": {
+        "source": "JAL Mileage Bank mileage detail page, ADR 0151",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-jal-mileage-bank",
+        "requiredVerification": "Verify the first passkey sign-in from Browser Run and the registered dataset before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-jal-mileage-bank/wrangler.jsonc",
+          "name": "kogane-jal-mileage-bank-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/collector-mizuho",
       "workspace": "services",
       "disposition": {
@@ -1888,7 +1943,7 @@
     }
   ],
   "summary": {
-    "configCount": 30,
+    "configCount": 31,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1968,6 +2023,7 @@
           "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
+          "kogane-jal-mileage-bank-collector",
           "kogane-mizuho-collector",
           "kogane-mobile-suica-collector-poc",
           "kogane-moneyforward-collector-poc",
@@ -2039,6 +2095,7 @@
           "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
+          "kogane-jal-mileage-bank-collector",
           "kogane-mizuho-collector",
           "kogane-mobile-suica-collector-poc",
           "kogane-moneyforward-collector-poc",

@@ -36,6 +36,7 @@ import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-colle
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
+import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
 import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
 import * as vpoint from "../services/collector-vpoint/src/shared-run.ts";
 
@@ -58,6 +59,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-st-george": stGeorge.ST_GEORGE_SOURCE,
   "collector-vpass": vpass.SOURCE,
   "collector-vpoint": vpoint.VPOINT_SOURCE,
+  "collector-jal-mileage-bank": jalMileageBank.JAL_MILEAGE_BANK_SOURCE,
   "collector-wester-points": westerPoints.WESTER_POINTS_SOURCE,
 };
 

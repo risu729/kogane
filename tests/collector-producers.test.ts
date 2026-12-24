@@ -32,6 +32,7 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
 import * as recruit from "../services/collector-recruit/src/inquiry.ts";
 import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
 import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
@@ -126,6 +127,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: epos.EPOS_SOURCE,
       producerName: "EPOS_PRODUCER",
       producer: epos.EPOS_PRODUCER,
+    },
+  ],
+  "collector-jal-mileage-bank": [
+    {
+      file: "src/storage.ts",
+      sourceName: "JAL_MILEAGE_BANK_SOURCE",
+      source: jalMileageBank.JAL_MILEAGE_BANK_SOURCE,
+      producerName: "JAL_MILEAGE_BANK_PRODUCER",
+      producer: jalMileageBank.JAL_MILEAGE_BANK_PRODUCER,
     },
   ],
   "collector-recruit": [

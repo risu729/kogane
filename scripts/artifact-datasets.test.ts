@@ -55,6 +55,14 @@ const html = "text/html";
 /** Artifacts as the collectors write them. */
 const SAMPLES: readonly Sample[] = [
   {
+    source: "jal-mileage-bank",
+    artifactKey: "miles-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "miles-balance",
+    unitKey: "miles-balance",
+  },
+  {
     source: "wester-points",
     artifactKey: "points-balance.json",
     role: "sanitized_provider_capture",
@@ -847,6 +855,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  jal: ["miles-balance"],
   yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
   "recruit-point": ["balances"],
@@ -926,7 +935,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["paypay-csv", "paypay"],
   ["mufg-card-billing-overview", "mufg-card"],
   ["mufg-card-confirmed-usage", "mufg-card"],
-  ["jal-mileage-bank-miles-balance", ["jal", "miles-balance"]],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
   ["smart-ex-points-balance", "smart-ex"],
