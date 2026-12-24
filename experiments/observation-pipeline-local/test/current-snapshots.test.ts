@@ -112,7 +112,9 @@ describe("complete container snapshots", () => {
                 currencyCashBalances: [
                   {
                     currencyCode: "USD",
-                    foreignScheduleCashBalances: [{ keepCash: "1.001", totalBalance: "2" }],
+                    foreignScheduleCashBalances: [
+                      { daysLater: 0, keepCash: "1.001", totalBalance: "2" },
+                    ],
                   },
                 ],
               },
@@ -358,7 +360,7 @@ describe("coverage-v1 policy", () => {
           currencyCashBalances: [
             {
               currencyCode: "USD",
-              foreignScheduleCashBalances: [{ keepCash: "1.001", totalBalance: "2" }],
+              foreignScheduleCashBalances: [{ daysLater: 0, keepCash: "1.001", totalBalance: "2" }],
             },
           ],
         },

@@ -532,7 +532,9 @@ describe("shadow comparison of legacy-warning-compat-v1 and coverage-v1", () => 
                 currencyCashBalances: [
                   {
                     currencyCode: "USD",
-                    foreignScheduleCashBalances: [{ keepCash: "1.001", totalBalance: "2" }],
+                    foreignScheduleCashBalances: [
+                      { daysLater: 0, keepCash: "1.001", totalBalance: "2" },
+                    ],
                   },
                 ],
               },
