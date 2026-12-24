@@ -367,8 +367,7 @@ describe("each card's next bill", () => {
       answer: "accepted-settlement",
       account: "acct-bank-a",
       sourceAccount: BANK_A,
-      // The fixture's mapping label: an account is named as the account list names it.
-      label: "Synthetic",
+      label: "Synthetic bank acct-bank-a",
       since: "2026-08-27",
       codes: [],
     });
@@ -424,7 +423,7 @@ describe("each card's next bill", () => {
       answer: "owner-setting",
       account: "acct-bank-b",
       sourceAccount: BANK_B,
-      label: "Synthetic",
+      label: "Synthetic bank acct-bank-b",
       since: "2026-10-01",
       codes: [],
     });
@@ -979,7 +978,8 @@ describe("the answer as served", () => {
       entity(
         store,
         `acct-card-${n}`,
-        `合成カード名${n}（card-${String(n).padStart(3, "0")}）`,
+        // A full-width card name of 20 characters with its ordinal (ADR 0120).
+        `${"合成".repeat(10)}（card-${String(n).padStart(3, "0")}）`,
         "provider-local",
       );
       const august = statement(store, {
@@ -1009,6 +1009,7 @@ describe("the answer as served", () => {
     ]);
     const answer = await review(store);
     expect(answer.bills).toHaveLength(10);
+    expect(answer.bills.every((bill) => bill.card.label?.startsWith("合成合成"))).toBe(true);
     const bytes = new TextEncoder().encode(JSON.stringify({ apiVersion: 2, ...answer })).length;
     expect(bytes).toBeLessThan(8 * 1024);
   });

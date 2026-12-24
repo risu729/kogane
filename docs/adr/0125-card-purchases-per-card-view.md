@@ -75,7 +75,8 @@ last amounts and candidates of 50 events, which the question does not need.
   `CARD_PURCHASE_CARDS_MAX` = 100 cards by source then account, `cardsTruncated`
   saying when more exist:
   - `label`: the stored `accounts.label`, by primary key (`ACCOUNT_LABELS_SQL`),
-    or null without a row.
+    or null without a row (since 2026-12-24 the readable label of
+    [ADR 0120](0120-readable-account-labels.md#amendment-2026-12-24-the-card-answers-name-accounts-by-the-same-rule)).
   - `events` and `unresolved`.
   - `figures`: `cardPurchaseSummary` of the card's events, as decimal text per
     unit (`captured`, `authorized`, `capturedRefunds`, `authorizedRefunds`). The

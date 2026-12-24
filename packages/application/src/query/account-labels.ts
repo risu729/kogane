@@ -244,9 +244,11 @@ export function accountLabel(
 }
 
 /**
- * The label of each of these accounts as `kogane.identity.read` `account-list`
- * shows it (`accountLabel`), for an answer that names accounts by id. An id
- * with no account entity has no entry.
+ * The label of each of these accounts by the account list's rule
+ * (`accountLabel`), for an answer that names accounts by id. It reads every
+ * current mapping of an account, where the list reads only the references
+ * with current observations, so the two can differ for an account whose
+ * mappings carry different labels. An id with no account entity has no entry.
  */
 export async function readAccountLabels(
   sql: SqlExecutor,

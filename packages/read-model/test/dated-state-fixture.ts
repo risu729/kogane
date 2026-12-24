@@ -338,9 +338,11 @@ export class DatedStore {
       ]);
       if (this.db.query("SELECT 1 FROM accounts WHERE id=?").get(account) === null)
         this.db.run("INSERT INTO accounts VALUES(?,'Synthetic','synthetic',?)", [account, status]);
+      // As the identity rules do, the mapping carries the label of its account.
       this.db.run(
-        "INSERT INTO account_mappings VALUES(?,?,1,?,'rule','synthetic',1,'2098-01-01','Synthetic',?)",
-        [`${ref}-r1`, ref, account, status],
+        `INSERT INTO account_mappings SELECT ?,?,1,id,'rule','synthetic',1,'2098-01-01',label,?
+         FROM accounts WHERE id=?`,
+        [`${ref}-r1`, ref, status, account],
       );
       this.mapped.add(ref);
     }

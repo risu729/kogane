@@ -18,8 +18,10 @@ import {
   SELECTION_SQL,
   USAGE_MONTH_SELECTION_SQL,
 } from "../src/query/card-purchases.ts";
+import { answerPurchasesExplain } from "../src/query/purchases-explain.ts";
 import { cardsAddedUp } from "./card-purchase-cards-sum.ts";
 import { PurchaseWorld } from "./card-purchase-world.ts";
+import { grant } from "./fixture.ts";
 import { migratedDatabase } from "./sqlite-store.ts";
 
 beforeAll(() => {
@@ -188,8 +190,7 @@ describe("the per-card view", () => {
       {
         accountId: "acct-card",
         sourceId: "vpass",
-        // The label its current mapping gives it, as the account list shows it (ADR 0120).
-        label: "synthetic",
+        label: "Synthetic card",
         events: 3,
         unresolved: 0,
         figures: [
@@ -359,7 +360,7 @@ describe("the per-card view", () => {
   test("ten cards, each with two settled statements in one usage month, answer in under 8 KB", async () => {
     const w = world();
     // Account ids as long as the identity store's (`account_` and a SHA-256),
-    // a label as long as a card name with its ordinal, two statements per
+    // a full-width card name of 20 characters with its ordinal, two statements per
     // card (a usage month can reach two) and an accepted settlement on each:
     // the largest per-card shape the view has.
     for (let card = 1; card <= 10; card += 1) {
@@ -368,7 +369,7 @@ describe("the per-card view", () => {
       w.run(
         "INSERT INTO accounts(id,label,role,status) VALUES(?,?,'liability','identified')",
         accountId,
-        `Synthetic card label ${id}（card-${id}）`,
+        `${"合成".repeat(10)}（card-${id}）`,
       );
       for (const [period, day] of [
         ["202609", "0"],
@@ -413,7 +414,15 @@ describe("the per-card view", () => {
           card.statements.every((statement) => statement.debit !== null),
       ),
     ).toBe(true);
-    const bytes = new TextEncoder().encode(JSON.stringify(answer)).length;
+    expect(answer.cards.every((card) => card.label?.startsWith("合成合成"))).toBe(true);
+    // The size of the whole `kogane.purchases.explain` answer, not only its `data`.
+    const explained = await answerPurchasesExplain({
+      grant: grant(),
+      sql: w.sql,
+      request: { view: "cards", usageMonth: "2026-09" },
+    });
+    if (!explained.ok) throw new Error(explained.error.code);
+    const bytes = new TextEncoder().encode(JSON.stringify(explained.explanation)).length;
     expect(bytes).toBeLessThan(8 * 1024);
     // The first page of events, which a client pages through for this question today, is far larger.
     const page = await queryCardPurchases(w.sql);

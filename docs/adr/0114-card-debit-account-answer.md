@@ -452,7 +452,9 @@ date in Asia/Tokyo, under rule `card-upcoming-bills-v1`
    reason). The entity is the one the reported state maps that bank source
    account to, when it maps it to exactly one; its references are the
    reported-state entries of that entity. Labels are `accounts.label`. Vpass
-   card product names are not shown yet (proposal v2, Unit F).
+   card product names are not shown yet (proposal v2, Unit F); since 2026-12-24
+   cards and accounts carry the readable label of
+   [ADR 0120](0120-readable-account-labels.md#amendment-2026-12-24-the-card-answers-name-accounts-by-the-same-rule).
 3. **Lines.** `byDebitAccount` has one line per debit account (the entity,
    else the bank source account; bills with no known account share a line
    whose `account` and `sourceAccount` are null) and debit date. A line counts
