@@ -119,12 +119,22 @@ export function beforeVpassSlotStart(sql: string): string {
   return text;
 }
 
-/** The text without the key derived for `prestia-bank-activity` 1.0.0 rows. */
+/** The text without the key and rank derived for `prestia-bank-activity` 1.0.0 rows. */
 export function beforePrestiaDerivedKey(sql: string): string {
-  const branch =
-    /                    WHEN p\.parser_name = 'prestia-bank-activity' AND p\.parser_version = '1\.0\.0'\n[\s\S]*?earlier\.amount_text = t\.amount_text\)\)\)\n/gu;
-  if (sql.match(branch)?.length !== 1) throw new Error("PRESTIA derived key changed");
-  return sql.replace(branch, "");
+  const fragments = [
+    [
+      /                    WHEN p\.parser_name = 'prestia-bank-activity' AND p\.parser_version = '1\.0\.0'\n[\s\S]*?ELSE t\.amount_text END\)\)\)\n/gu,
+      "",
+    ],
+    [
+      /CASE coalesce\((json_extract\(t\.extra_json, '\$\._kogane\.sourceView'\)),\n *CASE WHEN p\.parser_name = 'prestia-bank-activity' THEN 'recent' END\)/gu,
+      "CASE $1",
+    ],
+  ] as const;
+  return fragments.reduce((text, [fragment, before]) => {
+    if (text.match(fragment)?.length !== 1) throw new Error("PRESTIA derived key changed");
+    return text.replace(fragment, before);
+  }, sql);
 }
 
 export function beforePublishedCaptureIndex(sql: string, selections: number): string {

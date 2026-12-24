@@ -3,6 +3,7 @@ import { applyTestSql } from "./migration-setup.ts";
 // publication through Miniflare D1. No bank or authentication request occurs.
 import { afterAll, beforeAll, expect } from "bun:test";
 import { readFileSync } from "node:fs";
+import { Database } from "bun:sqlite";
 import { Miniflare } from "miniflare";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { sanitizePrestiaBankPage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
@@ -14,9 +15,13 @@ import {
   statementPdf,
   yenTable,
 } from "../../../packages/parsers/test/prestia-bank-statement-fixture.ts";
-import { renderPrestiaBankActivity } from "../../../packages/parsers/src/parsers/prestia-bank-activity.ts";
+import {
+  prestiaMovementKeys,
+  renderPrestiaBankActivity,
+} from "../../../packages/parsers/src/parsers/prestia-bank-activity.ts";
 import { resolveMetric } from "../../../packages/domain/src/metrics.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
+import { transactionsSql } from "../../../packages/read-model/src/sql.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { sweep } from "../src/worker.ts";
 import { prestiaBankRunPlan } from "../../collector-prestia-bank/src/storage.ts";
@@ -650,6 +655,18 @@ test("PRESTIA statements: each PDF is its own unit, and a movement the activity 
 
 test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with the statements", async () => {
   const runId = "prestia-bank-synthetic-statements-2";
+  const statement = statementPdf([
+    [
+      ...chapter(694.5, "お取引明細（異動明細）"),
+      ...section(674.3, "■円普通預金"),
+      ...yenTable(650.3, "XXXX468", [
+        ["2026/08/10", "", "500", ["合成入金"], "500"],
+        ["2026/09/10", "100", "", ["合成手数料"], "400"],
+        ["2026/09/10", "100", "", ["合成手数料"], "300"],
+        ["2026/09/20", "", "1,200", ["合成入金"], "1,500"],
+      ]).texts,
+    ],
+  ]);
   const plan = await prestiaBankRunPlan({
     runId,
     startedAt: "2026-10-06T06:00:00.000Z",
@@ -684,18 +701,7 @@ test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with 
     statements: [
       {
         issueMonth: "2026-09",
-        bytes: statementPdf([
-          [
-            ...chapter(694.5, "お取引明細（異動明細）"),
-            ...section(674.3, "■円普通預金"),
-            ...yenTable(650.3, "XXXX468", [
-              ["2026/08/10", "", "500", ["合成入金"], "500"],
-              ["2026/09/10", "100", "", ["合成手数料"], "400"],
-              ["2026/09/10", "100", "", ["合成手数料"], "300"],
-              ["2026/09/20", "", "1,200", ["合成入金"], "1,500"],
-            ]).texts,
-          ],
-        ]),
+        bytes: statement,
       },
     ],
   });
@@ -718,13 +724,12 @@ test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with 
     ["prestia-bank:account:XXXX468:JPY", "2026-08-10", "500", "prestia-bank-statement@1.0.0"],
   ]);
 
-  // Publish every activity page as 1.0.0 stored it: the same rows, no key.
+  // Publish every activity page as 1.0.0 stored it: the same rows with neither key nor view.
   const pages = (
     await env.DB.prepare(
       "SELECT parse_run_id AS id FROM published_parse_runs WHERE parser_name='prestia-bank-activity' AND parser_version='1.1.0' ORDER BY parse_run_id",
     ).all<{ id: number }>()
   ).results;
-  expect(pages.length).toBeGreaterThan(1);
   const columns = (
     await env.DB.prepare("SELECT name FROM pragma_table_info('transaction_observations')").all<{
       name: string;
@@ -741,7 +746,7 @@ test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with 
       .first<{ id: number }>();
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO transaction_observations(parse_run_id,extra_json,${columns}) SELECT ?,json_remove(extra_json,'$._kogane.movementKey'),${columns} FROM transaction_observations WHERE parse_run_id=? ORDER BY id`,
+        `INSERT INTO transaction_observations(parse_run_id,extra_json,${columns}) SELECT ?,json_remove(extra_json,'$._kogane.movementKey','$._kogane.sourceView'),${columns} FROM transaction_observations WHERE parse_run_id=? ORDER BY id`,
       ).bind(old!.id, page.id),
       env.DB.prepare(
         "UPDATE published_parse_runs SET parse_run_id=?,parser_version='1.0.0' WHERE parse_run_id=?",
@@ -751,4 +756,65 @@ test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with 
   expect(await shown()).toEqual(
     keyed.map((row) => row.map((value) => value?.replace("activity@1.1.0", "activity@1.0.0"))),
   );
+
+  // The next day's run holds the statement alone: the activity rows still win.
+  const later = await prestiaBankRunPlan({
+    runId: "prestia-bank-synthetic-statements-3",
+    startedAt: "2026-10-07T06:00:00.000Z",
+    completedAt: "2026-10-07T06:00:09.000Z",
+    version: "prestia-bank-collector-v1",
+    body: sanitizePrestiaBankPage(prestiaBankHtml()),
+    signoffFailed: false,
+    activity: [],
+    statements: [{ issueMonth: "2026-09", bytes: statement }],
+  });
+  expect((await persistRun(env.EVIDENCE, later)).outcome).toBe("persisted");
+  await registerCollectionRun(env, {
+    source: "prestia-bank",
+    runId: "prestia-bank-synthetic-statements-3",
+  });
+  expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+  expect(await shown()).toEqual(
+    keyed.map((row) => row.map((value) => value?.replace("activity@1.1.0", "activity@1.0.0"))),
+  );
+});
+
+test("the key derived for a 1.0.0 row is the one 1.1.0 writes, whatever the amount's scale", () => {
+  const sql = transactionsSql({}, 0).sql;
+  const derived =
+    /p\.parser_version = '1\.0\.0'\n\s*THEN json_array\(fa\.source_id, 'prestia-deposit-movement', (\([\s\S]*?ELSE t\.amount_text END\)\))\)\n/u.exec(
+      sql,
+    )![1]!;
+  const db = new Database(":memory:");
+  db.run(
+    "CREATE TABLE transaction_observations(id INTEGER PRIMARY KEY,parse_run_id INTEGER,source_account TEXT,as_of TEXT,amount_text TEXT)",
+  );
+  const amounts = ["1.50", "1.5", "-1.5", "1.500", "100", "100.00", "0.05", "-2010.10", "10", "1"];
+  const expected: string[] = [];
+  for (const [run, accountNumber, currency] of [
+    [1, "1357468", "JPY"],
+    [2, "13571357", "USD"],
+  ] as const) {
+    const key = prestiaMovementKeys();
+    for (const date of ["2026-09-10", "2026-09-11"])
+      for (const amountText of amounts) {
+        db.run(
+          "INSERT INTO transaction_observations(parse_run_id,source_account,as_of,amount_text) VALUES(?,?,?,?)",
+          [
+            run,
+            `prestia-bank:account:${accountNumber}:${currency}`,
+            `${date}T00:00:00+09:00`,
+            amountText,
+          ],
+        );
+        expected.push(key({ accountNumber, currency, date, amountText }));
+      }
+  }
+  const keys = db
+    .query<{ key: string }, []>(
+      `SELECT ${derived} AS key FROM transaction_observations t ORDER BY id`,
+    )
+    .all();
+  expect(keys.map((row) => row.key)).toEqual(expected);
+  db.close();
 });

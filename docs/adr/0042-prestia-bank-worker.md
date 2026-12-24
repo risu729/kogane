@@ -327,9 +327,9 @@ activity page covers 180 days.
 - **Older years.** A year whose list is refused no longer ends the walk. The run
   records the code and reads the next year, and logs the message codes the page
   prints, never its text. A year whose only message is `ACESLST01` has no
-  statement: the requested run of 2026-12-24 18:48 UTC got it for each of the
-  five years before the account opened, and those years count as read. The same
-  message for a year the newest list shows a statement in is refused.
+  statement: a requested run of 2026-12-24 got it for every year before the
+  first statement, and such a year counts as read. The message is refused on a
+  page that links a statement, and for a year the newest list shows one in.
 
 Options considered: a PDF library (rejected: megabytes in the Processor bundle
 for one font and one layout), OCR (rejected: the text is exact in the file),
@@ -339,21 +339,21 @@ failed activity unit would then hide movements), matching on the description
 would change its description and lose its rate when its statement appears).
 
 Consequences: activity parser 1.1.0 states the key, and stored activity pages
-stay published at 1.0.0, without it, until the repair scan reaches them (about
-two days for a full cycle). The replay operation does not shorten this: its
-results are release candidates and are not published
-([observation lanes](../observation-lanes.md)). It was requested once, on
-2026-12-24, and the pages it read at 1.1.0 are not published at that version by
-the normal lanes. The current-transaction read therefore derives the key of a
-1.0.0 row from its account, currency, date, amount and its index among the
-capture's equal rows, which is what 1.1.0 writes, so neither version shows a
-movement beside the statement's. Two 7-digit accounts with the same last three
-digits would share keys, because the statements do not tell them apart; one
-statement holding both is refused, and the contract has one such account. Two
-equal movements on one day have no order both pages share, so the pairing of
-descriptions within such a pair is not certain; the count and the sum are. Money
-Forward stays a separate source, as for the other banks. Statement rows are bank
-movements; no event is written from them.
+are published at 1.0.0, without it. The public replay operation was requested
+for them on 2026-12-24, but its results are release candidates
+([observation lanes](../observation-lanes.md)), and the normal lanes skip an
+artifact that has a result at the version, so those pages stay at 1.0.0 until
+the release is [activated](../release-adoption.md) or a later parser version
+reads them. The current-transaction read therefore derives the key of a 1.0.0
+row from its account, currency, date, amount and its index among the capture's
+equal rows, which is what 1.1.0 writes, and ranks it as an activity row. That
+branch stays while a page is published at 1.0.0. Two 7-digit accounts with the
+same last three digits would share keys, because the statements do not tell them
+apart; one statement holding both is refused, and the contract has one such
+account. Two equal movements on one day have no order both pages share, so the
+pairing of descriptions within such a pair is not certain; the count and the sum
+are. Money Forward stays a separate source, as for the other banks. Statement
+rows are bank movements; no event is written from them.
 
 Verification: parser tests on synthetic PDFs with the observed positions, a
 read-model test of the preference, and a Processor test from run plan to one

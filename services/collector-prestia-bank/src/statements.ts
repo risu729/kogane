@@ -74,7 +74,7 @@ const fail = (): never => {
   throw new PrestiaStatementError("statement-list-unknown");
 };
 /** What a year search prints when the year has no statement (observed 2026-12-24). */
-const EMPTY_YEAR_CODE = "ACESLST01";
+export const EMPTY_YEAR_CODE = "ACESLST01";
 
 /**
  * A provider message fails the page, except `accepted` as its only code
@@ -126,15 +126,20 @@ const VIEW_LINK =
  * 閲覧する link posts as `_SUBINDEX`. The menu page lists the most recent
  * months (`year` undefined); a year search (`ACESLSTnext1`, month すべて) lists
  * one year, and every row must belong to it. Months must be distinct and the
- * indexes 0, 1, 2… in row order. A provider message, or a list with no
- * row, fails closed.
+ * indexes 0, 1, 2… in row order. A year search whose only message is
+ * `EMPTY_YEAR_CODE` and that links no statement has no row. Any other provider
+ * message, or a list with no row, fails closed.
  */
 export function readStatementRows(
   html: string,
   year?: number,
 ): { issueMonth: string; index: number }[] {
   const doc = parse(html) as unknown as Node;
-  if (refuseMessage(doc, year === undefined ? undefined : EMPTY_YEAR_CODE)) return [];
+  if (refuseMessage(doc, year === undefined ? undefined : EMPTY_YEAR_CODE)) {
+    if (nodes(doc).some((n) => tag(n) === "a" && text(n) === "閲覧する"))
+      throw new PrestiaStatementError("statement-list-unknown", [EMPTY_YEAR_CODE]);
+    return [];
+  }
   const tables = nodes(doc).filter(
     (n) =>
       tag(n) === "table" && (attr(n, "class") ?? "").split(/\s+/u).includes("mc_table-normal__1"),
@@ -178,8 +183,7 @@ export function readStatementRows(
  * Which statements a run downloads, with no stored state (ADR 0042 amendments
  * 2026-12-10, statements, and 2026-12-24). On the first day of a JST month, or
  * when the caller asks for every statement: every offered year up to the
- * newest year the menu lists (a newer year has no statement yet, and an empty
- * year list was never observed). Otherwise: only the menu's rows for the
+ * newest year the menu lists (a newer year has no statement yet). Otherwise: only the menu's rows for the
  * current and previous issue months, so a new statement is kept within a day
  * of appearing.
  */

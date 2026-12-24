@@ -1364,14 +1364,14 @@ any search, the 12 most recent issue months in `table.mc_table-normal__1`, one
 row of `<td>YYYY/MM</td><td>閲覧する</td>` each; the link calls
 `doTransaction('/accountinfo/ACESLSTnext2','<row 0-11>',…,ACESLST,'_blank',…)`.
 A year before the account's first statement prints a message with code
-`ACESLST01` and no list (2026-12-24, five years of one requested run, all the
-same page). Not observed: whether the mobile `ACESLST`
-form carries `hashedCIF` like the home form, and whether a list's token still
-works for a list search after its PDF downloads (the collector starts every list
-from a fresh home form instead). `POST /ib/accountinfo/ACESLSTnext2.prst` with
-the `ACESLST` fields and `_SUBINDEX=<row>` returns `200 application/pdf` as an
-attachment; it does not spend the form's token, and two downloads of one
-statement had identical bytes.
+`ACESLST01` (2026-12-24, one requested run; every such year returned the same
+page). Not observed: whether that page still holds a list table, whether the
+mobile `ACESLST` form carries `hashedCIF` like the home form, and whether a
+list's token still works for a list search after its PDF downloads (the
+collector starts every list from a fresh home form instead).
+`POST /ib/accountinfo/ACESLSTnext2.prst` with the `ACESLST` fields and
+`_SUBINDEX=<row>` returns `200 application/pdf` as an attachment; it does not
+spend the form's token, and two downloads of one statement had identical bytes.
 
 **What the collector does (2026-12-10,
 [ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-10-deposit-account-activity)).**

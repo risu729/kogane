@@ -17,6 +17,7 @@ import {
   type PrestiaDetailKey,
 } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
 import {
+  EMPTY_YEAR_CODE,
   PRESTIA_STATEMENT_ERROR_CODES,
   PRESTIA_STATEMENT_MAX_BYTES,
   PRESTIA_STATEMENT_RUN_MAX_BYTES,
@@ -603,7 +604,7 @@ export async function collectPrestiaBank(
         rows = readStatementRows(page, year);
         // "No statement" for a year the newest list shows one in contradicts it.
         if (!rows.length && recent.some((row) => row.issueMonth.startsWith(`${year}-`)))
-          throw new PrestiaStatementError("statement-list-unknown");
+          throw new PrestiaStatementError("statement-list-unknown", [EMPTY_YEAR_CODE]);
       } catch (error) {
         // One year's list says nothing about the others: keep the first code
         // and go on, so an unreadable year does not hide the older ones.

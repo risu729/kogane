@@ -639,21 +639,22 @@ export const MYJCB_LEDGER_MEMBER =
 
 const TRANSACTION_CTES = `${MYJCB_LEDGER_SNAPSHOT_CTES}, ${SMBC_DIRECT_SNAPSHOT_CTES}, ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES}, ${MONEYFORWARD_SNAPSHOT_CTES}, ${ELIGIBLE_VPOINT_RUNS}, ${VPASS_STATEMENT_SNAPSHOT_CTES}, ${UNIT_CAPTURE_CTES}`;
 
+const prestiaAmountOf = (row: string): string =>
+  `CASE WHEN instr(${row}.amount_text, '.') > 0 THEN rtrim(rtrim(${row}.amount_text, '0'), '.') ELSE ${row}.amount_text END`;
 /**
  * The movement key of a `prestia-bank-activity` 1.0.0 row, which states none:
  * what `prestiaMovementKeys` (packages/parsers) writes since 1.1.0. Rows are
  * stored in parse order, so counting the capture's earlier equal rows gives the
- * same index. Without it, a page not parsed again yet would show its movements
- * beside the statement's.
+ * same index. Without it, a page published at 1.0.0 would show its movements
+ * beside the statement's (ADR 0042, "reading the statement PDFs").
  */
 const PRESTIA_KEY_OF_1_0_0 = `(CASE WHEN length(t.source_account) = length('prestia-bank:account:1234567:JPY')
                           THEN 'XXXX' || substr(t.source_account, 26) ELSE substr(t.source_account, 22) END
                         || ':' || substr(t.as_of, 1, 10)
-                        || ':' || CASE WHEN instr(t.amount_text, '.') > 0
-                          THEN rtrim(rtrim(t.amount_text, '0'), '.') ELSE t.amount_text END
+                        || ':' || ${prestiaAmountOf("t")}
                         || ':' || (SELECT count(*) FROM transaction_observations earlier
                           WHERE earlier.parse_run_id = t.parse_run_id AND earlier.id < t.id
-                            AND earlier.as_of = t.as_of AND earlier.amount_text = t.amount_text))`;
+                            AND earlier.as_of = t.as_of AND ${prestiaAmountOf("earlier")} = ${prestiaAmountOf("t")}))`;
 
 /**
  * Current transactions: one row per provider transaction identity. Sources
@@ -709,7 +710,8 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                     ELSE json_array('observation-row', t.id)
                   END
                   ORDER BY CASE WHEN p.parser_name IN ('sbi-shinsei-top-balances-and-activity','sbi-shinsei-savings-activity') THEN fa.fetched_at END DESC,
-                  CASE json_extract(t.extra_json, '$._kogane.sourceView')
+                  CASE coalesce(json_extract(t.extra_json, '$._kogane.sourceView'),
+                    CASE WHEN p.parser_name = 'prestia-bank-activity' THEN 'recent' END)
                     WHEN 'historical' THEN 0
                     WHEN 'official-csv' THEN 0
                     WHEN 'wallet-monthly-html' THEN 0
