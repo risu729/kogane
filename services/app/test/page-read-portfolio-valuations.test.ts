@@ -57,7 +57,7 @@ async function seedMonthEnds(): Promise<void> {
       Object.entries(report.yen).map(([currency, yen]) =>
         env.DB.prepare(
           `INSERT INTO valuation_observations(parse_run_id,source_account,subject,metric,amount_minor,amount_text,amount_scale,currency,as_of,observed_at,raw_locator,extra_json)
-           VALUES(?,'sbi-vc-trade:account',?,'valuation',?,?,0,'JPY',?,NULL,?,?)`,
+           VALUES(?,'sbi-vc-trade:main',?,'valuation',?,?,0,'JPY',?,NULL,?,?)`,
         ).bind(
           parse!.id,
           `portfolio:month-end:${currency}`,

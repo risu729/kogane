@@ -223,12 +223,13 @@ currencies.
 - The summary has a line per currency. A currency with a zero balance has no
   point, so a gap in its line while `ALL` has the month means none was held.
 - Every daily run stores every report again, so the ranked rows grow with runs
-  times months. Only the reports' `ALL` rows are ranked (one per report), and
+  times months. Only the reports' `ALL` rows are ranked (one per report, found
+  through the index on account and subject), and
   the other rows are read by parse for the reports that won. The read is on
   demand, no screen or lane calls it, and the summary walks at most 20 pages, as
   above. On a synthetic SQLite store of 365 runs with 48 months and 15
   currencies a page took under half a second.
 
-Verification: the same test file seeds a month stored twice, a month without a
-report and a month without one currency, and checks the summary, the points,
-`currency`, and the refusals.
+Verification: the same test file seeds a month stored three times (the newest
+copy with a failed parse), a month without a report and a month without one
+currency, and checks the summary, the points, `currency`, and the refusals.

@@ -11,6 +11,7 @@ import {
   ASSET_HISTORY_CATEGORIES,
   type AssetHistoryCategory,
 } from "../../parsers/src/parsers/sbi-asset-history-schema.ts";
+import { SBI_VC_SOURCE_ACCOUNT } from "../../parsers/src/parsers/sbi-vc-common.ts";
 
 export interface PortfolioValuationHistoryQuery {
   profile: "full" | "without-deposit";
@@ -131,7 +132,7 @@ export function portfolioMonthEndHistorySql(query: PortfolioMonthEndHistoryQuery
     throw new Error("portfolio_valuation_history_query_invalid");
   return {
     sql: `WITH reports AS (
-      SELECT v.parse_run_id, fa.id AS fetch_artifact_id, fa.source_id,
+      SELECT v.parse_run_id, v.source_account, v.as_of, fa.id AS fetch_artifact_id, fa.source_id,
         p.parser_name, p.parser_version, fa.fetched_at,
         ROW_NUMBER() OVER (
           PARTITION BY v.source_account, v.as_of
@@ -141,12 +142,13 @@ export function portfolioMonthEndHistorySql(query: PortfolioMonthEndHistoryQuery
       WHERE ${activeStateProjection.predicate}
         AND fa.source_id = 'sbi-vc-trade' AND fa.dataset = 'monthly-report-pdf'
         AND p.parser_name = 'sbi-vc-month-end-valuations'
-        AND v.subject = '${MONTH_END_SUBJECT}ALL'
+        AND v.source_account = '${SBI_VC_SOURCE_ACCOUNT}' AND v.subject = '${MONTH_END_SUBJECT}ALL'
         AND (?2 IS NULL OR v.as_of >= ?2) AND (?3 IS NULL OR v.as_of <= ?3)
     ) SELECT o.id, o.parse_run_id, r.fetch_artifact_id, r.source_id, o.source_account, o.subject,
         o.metric, o.currency, o.as_of, CAST(o.amount_minor AS TEXT) AS amount_minor, o.amount_text,
         r.parser_name, r.parser_version, r.fetched_at, o.raw_locator, o.extra_json
       FROM reports r JOIN valuation_observations o ON o.parse_run_id = r.parse_run_id
+        AND o.source_account = r.source_account AND o.as_of = r.as_of
       WHERE r.report_rank = 1 AND (?1 IS NULL OR o.subject = ?1)
       ORDER BY o.as_of DESC, o.source_account, o.subject = '${MONTH_END_SUBJECT}ALL' DESC,
         o.subject, o.id DESC
