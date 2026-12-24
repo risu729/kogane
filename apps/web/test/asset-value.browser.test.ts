@@ -42,6 +42,14 @@ describe.if(runnable)("the asset value on a date", () => {
   container(store, "prestia", "prestia-bank-balance-html", "prestia-bank-balances", [
     { account: "prestia-1", metric: "available_balance", instrument: "SEK", minor: 12_345 },
   ]);
+  container(store, "epos", "prepaid-balance", "epos-prepaid-balance", [
+    {
+      account: "epos-1",
+      metric: "displayed_epos_prepaid_balance",
+      instrument: "JPY",
+      minor: 4_321,
+    },
+  ]);
   beforeEach(() => {
     advertised = true;
     tooMany = false;
@@ -174,8 +182,20 @@ describe.if(runnable)("the asset value on a date", () => {
     for (const text of ["負債", "ポイント", "Money Forward"]) expect(never).toContain(text);
     expect(
       await page.getByRole("list", { name: "取得元が示していない残高" }).innerText(),
-    ).toContain("DOMESTIC_DEPOSIT");
-    expect(await page.locator("main").innerText()).toContain("二重に足さないため");
+    ).toContain("証券口座の円の預り金");
+    // A balance no rule reads is named as unused, not as a double count: it may be prepaid money.
+    await page.getByText(/^この画面の計算に使わない残高 \d+ 種類$/u).click();
+    const unused = await page.getByRole("list", { name: "計算に使わない残高" }).innerText();
+    expect(unused).toContain("SBI新生銀行のハイパー預金");
+    expect(unused).toContain("displayed_epos_prepaid_balance");
+    await page.close();
+  }, 30_000);
+
+  test("a source with no usable capture at all is named beside the total", async () => {
+    const page = await open();
+    await choose(page, "2026-09-10");
+    const total = page.getByRole("region", { name: "2026-09-10 の評価額", exact: true });
+    expect(await total.innerText()).toMatch(/1件も出ていない取得元\s*みずほ銀行、三井住友銀行/u);
     await page.close();
   }, 30_000);
 

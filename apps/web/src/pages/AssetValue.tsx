@@ -40,6 +40,7 @@ type NotValued = Extract<PortfolioItem, { outcome: "not_valued" }>;
 
 const ZONE = "Asia/Tokyo";
 const SOURCES: Record<string, string> = {
+  epos: "エポスカード",
   "mizuho-bank": "みずほ銀行",
   prestia: "SMBC信託銀行 プレスティア",
   "sbi-securities": "SBI証券",
@@ -88,8 +89,28 @@ const EXCLUDED: Record<PortfolioValueExclusion, string> = {
   products_without_a_reading: "まだ読み取っていない商品（投資信託や債券など）",
 };
 
+/** The provider metrics the coverage names; any other shows its own name. */
+const METRICS: Record<string, string> = {
+  "portfolio:summaryDetails:DOMESTIC_DEPOSIT": "証券口座の円の預り金",
+  "portfolio:summaryDetails:SBI_HYBRID_DEPOSIT":
+    "SBI新生銀行のハイパー預金（銀行側の残高を使います）",
+  available_after_transaction: "普通預金の残高",
+  available_balance: "引き出せる残高",
+};
+const DATASETS: Record<string, string> = {
+  "account-assets-current": "資産の一覧",
+  "yen-history-csv": "円普通預金の明細",
+};
+const SONY_FOREIGN = /^foreign-history-([a-z]{3})-csv$/u;
+
 const label = (labels: Record<string, string>, code: string): string =>
   Object.hasOwn(labels, code) ? labels[code]! : code;
+function datasetLabel(dataset: string): string {
+  const foreign = SONY_FOREIGN.exec(dataset);
+  return foreign === null
+    ? label(DATASETS, dataset)
+    : `外貨普通預金の明細 ${foreign[1]!.toUpperCase()}`;
+}
 const idOf = (ref: string): string => ref.slice(ref.indexOf(":") + 1);
 const kindOf = (ref: string): string => ref.slice(0, ref.indexOf(":"));
 
@@ -118,7 +139,7 @@ function Held({ item }: { item: PortfolioItem }): ReactNode {
       {formatDecimal(quantity.value.value)} {unit === "JPY" ? "円" : unit}
     </span>
   ) : (
-    <Nullable value={null} placeholder={`不明（${quantity.value.reasonCode}）`} />
+    <Nullable value={null} placeholder="読み取れません" />
   );
 }
 
@@ -204,8 +225,16 @@ function NotValuedRow({ item }: { item: NotValued }): ReactNode {
   );
 }
 
+/** The sources a needed capture is missing or too old for and that list nothing at all. */
+function absentSources({ bySource, coverage }: PortfolioValue): string[] {
+  const listed = new Set(bySource.map((source) => source.sourceId));
+  const lacking = [...coverage.containersWithoutSnapshot, ...coverage.staleWithoutItems];
+  return [...new Set(lacking.map((entry) => entry.sourceId))].filter((id) => !listed.has(id));
+}
+
 function Total({ answer }: { answer: PortfolioValue }): ReactNode {
   const { counts, total } = answer;
+  const absent = absentSources(answer);
   return (
     <Panel id="asset-value-total" title={`${answer.date} の評価額`}>
       <div className="panel-body">
@@ -220,6 +249,12 @@ function Total({ answer }: { answer: PortfolioValue }): ReactNode {
           <KvRow label="評価できないもの">
             {counts.notValued} 件{counts.notValued === 0 ? "" : "（合計に入っていません）"}
           </KvRow>
+          {absent.length === 0 ? null : (
+            <KvRow label="1件も出ていない取得元">
+              {absent.map((id) => label(SOURCES, id)).join("、")}
+              （取得結果がないか古いため、残高があっても合計に入っていません）
+            </KvRow>
+          )}
           <KvRow label="残高が 0 の口座・通貨">
             {counts.zeroBalances} 件（一覧には出しません）
           </KvRow>
@@ -230,7 +265,7 @@ function Total({ answer }: { answer: PortfolioValue }): ReactNode {
       </div>
       {answer.bySource.length === 0 ? null : (
         <div className="table-scroll" role="region" aria-label="取得元ごとの評価額" tabIndex={0}>
-          <table>
+          <table className="stored-row-table asset-value-sources">
             <caption>取得元ごとの評価額。評価できないものは含みません。</caption>
             <thead>
               <tr>
@@ -263,7 +298,6 @@ function Total({ answer }: { answer: PortfolioValue }): ReactNode {
 
 function Coverage({ answer }: { answer: PortfolioValue }): ReactNode {
   const { coverage } = answer;
-  const restated = coverage.balancesNotUsed.reduce((sum, entry) => sum + entry.count, 0);
   return (
     <Panel id="asset-value-coverage" title="合計に入っていないもの">
       <div className="panel-body">
@@ -279,9 +313,7 @@ function Coverage({ answer }: { answer: PortfolioValue }): ReactNode {
               {coverage.balancesNotStated.map((entry) => (
                 <li key={`${entry.ref}/${entry.metric}`}>
                   {label(SOURCES, entry.sourceId)}{" "}
-                  <span className="dim">
-                    · {entry.dataset} · {entry.metric}
-                  </span>
+                  <span className="dim">· {label(METRICS, entry.metric)}</span>
                 </li>
               ))}
             </ul>
@@ -289,11 +321,12 @@ function Coverage({ answer }: { answer: PortfolioValue }): ReactNode {
         )}
         {coverage.staleWithoutItems.length === 0 ? null : (
           <>
-            <p>基準日の4日以上前の取得結果しかなく、いまの内容が分からないもの:</p>
+            <p>基準日の4日以上前の取得結果しかなく、基準日の内容が分からないもの:</p>
             <ul className="warning-list" aria-label="取得結果が古いもの">
               {coverage.staleWithoutItems.map((entry) => (
                 <li key={`${entry.ref}/${entry.parserName}`}>
-                  {label(SOURCES, entry.sourceId)} <span className="dim">· {entry.dataset}</span>
+                  {label(SOURCES, entry.sourceId)}{" "}
+                  <span className="dim">· {datasetLabel(entry.dataset)}</span>
                 </li>
               ))}
             </ul>
@@ -307,17 +340,28 @@ function Coverage({ answer }: { answer: PortfolioValue }): ReactNode {
             <ul className="warning-list" aria-label="取得結果のないもの">
               {coverage.containersWithoutSnapshot.map((entry) => (
                 <li key={`${entry.sourceId}/${entry.parserName}/${entry.dataset}`}>
-                  {label(SOURCES, entry.sourceId)} <span className="dim">· {entry.dataset}</span>
+                  {label(SOURCES, entry.sourceId)}{" "}
+                  <span className="dim">· {datasetLabel(entry.dataset)}</span>
                 </li>
               ))}
             </ul>
           </details>
         )}
-        {restated === 0 ? null : (
-          <p className="footnote">
-            ほかの残高の言い換えなので使っていない残高が {restated}{" "}
-            件あります（二重に足さないため）。
-          </p>
+        {coverage.balancesNotUsed.length === 0 ? null : (
+          <details>
+            <summary>この画面の計算に使わない残高 {coverage.balancesNotUsed.length} 種類</summary>
+            <p>同じ口座の別の見え方、前払式の残高、負債、上限額などです。</p>
+            <ul className="warning-list" aria-label="計算に使わない残高">
+              {coverage.balancesNotUsed.map((entry) => (
+                <li key={`${entry.sourceId}/${entry.metric}`}>
+                  {label(SOURCES, entry.sourceId)}{" "}
+                  <span className="dim">
+                    · {label(METRICS, entry.metric)} · {entry.count} 件
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         <p className="footnote">
           株を売買してから受渡日までは、買った株とその代金が両方入ったり、売った株の代金が入らなかったりします。

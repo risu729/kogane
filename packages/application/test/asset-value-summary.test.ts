@@ -97,7 +97,11 @@ describe("the summary", () => {
         },
       },
     }));
-    const many = { ...answer, items, counts: { valued: 200, notValued: 0, zeroBalances: 0 } };
+    const bySource = answer.bySource
+      .filter((source) => source.sourceId === sample!.sourceId)
+      .map((source) => ({ ...source, valued: 200, notValued: 0 }));
+    const counts = { valued: 200, notValued: 0, zeroBalances: 0 };
+    const many = { ...answer, items, bySource, counts };
     const summary = summarizeAssetValue(many);
     expect(pageReadAnswerBytes(wire(summary))).toBeLessThanOrEqual(ASSET_VALUE_SUMMARY_BYTES);
     expect(summary.items[0]!.value).toBe("1199");
@@ -135,6 +139,11 @@ describe("the wire contract", () => {
     expect(full((copy) => (copy.coverage.excluded = []))).toBe(false);
     expect(full((copy) => delete copy.coverage.balancesNotStated)).toBe(false);
     expect(full((copy) => (copy.counts.notValued = 0))).toBe(false);
+    expect(full((copy) => (copy.bySource = []))).toBe(false);
+    expect(full((copy) => (copy.bySource[0].value = copy.bySource[1].value))).toBe(false);
+    const valued = answer.items.findIndex((item) => item.outcome === "valued");
+    const missing = { status: "missing", reasonCode: "source_field_missing" };
+    expect(full((copy) => (copy.items[valued].quantity.value = missing))).toBe(false);
     const unvalued = answer.items.findIndex((item) => item.outcome === "not_valued");
     expect(full((copy) => (copy.items[unvalued].value = "0"))).toBe(false);
     expect(full((copy) => (copy.items[unvalued].reason = "unknown"))).toBe(false);
@@ -145,6 +154,8 @@ describe("the wire contract", () => {
     expect(summary((copy) => (copy.items[0].value = "0"))).toBe(false);
     expect(summary((copy) => (copy.items[1].amount = "0"))).toBe(false);
     expect(summary((copy) => copy.items.pop())).toBe(false);
+    expect(summary((copy) => (copy.bySource = []))).toBe(false);
+    expect(summary((copy) => (copy.bySource[0].value = "0"))).toBe(false);
   });
 
   test("a query takes one date and one detail", () => {

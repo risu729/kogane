@@ -3,7 +3,8 @@
 // only: the client recalculates nothing. Every object has exactly the fields
 // the answer names, every reason is a closed code, an item has a value exactly
 // when it says so, and the total is always partial and null exactly when
-// nothing is valued, so no answer can show a zero for what is unknown.
+// nothing is valued. Amounts are not added up again here: the counts per source
+// must agree with the items, the sums are the server's.
 import {
   BALANCE_VALUE_RULES,
   PORTFOLIO_ITEM_REASONS,
@@ -156,6 +157,15 @@ const LEG = {
   effectiveTime: validTemporalValue,
   ageDays: count,
 };
+/** Each source's figures add up to the answer's, and it has a value exactly when it lists one. */
+const sourcesAgree = (
+  sources: readonly { value: unknown; valued: number; notValued: number }[],
+  counts: PortfolioValue["counts"],
+): boolean =>
+  sources.every((source) => (source.value === null) === (source.valued === 0)) &&
+  sources.reduce((sum, source) => sum + source.valued, 0) === counts.valued &&
+  sources.reduce((sum, source) => sum + source.notValued, 0) === counts.notValued;
+
 const ITEM = {
   ref: (value: unknown) => matches(REF, value),
   kind: isOneOf(KINDS),
@@ -175,6 +185,7 @@ const validItem = (value: unknown): boolean =>
     ? shape(value, {
         ...ITEM,
         outcome: text,
+        quantity: (quantity) => validQuantity(quantity) && quantity.value.status === "exact",
         value: yen,
         basis: isOneOf(BASES),
         legs: (legs) => list(legs, (leg) => shape(leg, LEG)),
@@ -244,7 +255,7 @@ export function validAssetValue(value: unknown): value is PortfolioValue & { api
     answer.counts.valued === valued &&
     answer.counts.notValued === answer.items.length - valued &&
     (answer.total.value === null) === (valued === 0) &&
-    answer.bySource.every((source) => (source.value === null) === (source.valued === 0))
+    sourcesAgree(answer.bySource, answer.counts)
   );
 }
 
@@ -272,6 +283,7 @@ const validLine = (value: unknown): boolean =>
       })
     : shape(value, {
         ...LINE,
+        amount: decimalText,
         value: decimalText,
         basis: isOneOf(BASES),
         price: (price) =>
@@ -339,7 +351,8 @@ export function validAssetValueSummary(
   const answer = value as AssetValueSummary;
   return (
     answer.items.length + answer.itemsOmitted === answer.counts.valued + answer.counts.notValued &&
-    (answer.total.value === null) === (answer.counts.valued === 0)
+    (answer.total.value === null) === (answer.counts.valued === 0) &&
+    sourcesAgree(answer.bySource, answer.counts)
   );
 }
 
