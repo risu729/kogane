@@ -121,6 +121,35 @@ describe("a collector container belongs to one run", () => {
     }
   });
 
+  test("a destroy that ended leaves no limit behind to reset the object", async () => {
+    const { owner } = container();
+    const set = spyOn(globalThis, "setTimeout");
+    const cleared = spyOn(globalThis, "clearTimeout");
+    try {
+      await owner.begin({ runId: "a", startedAt: at(1) });
+      await owner.end("a");
+      expect(set).toHaveBeenCalledTimes(1);
+      expect(cleared.mock.calls.map(([timer]) => timer)).toContain(
+        set.mock.results[0]!.value as ReturnType<typeof setTimeout>,
+      );
+    } finally {
+      set.mockRestore();
+      cleared.mockRestore();
+    }
+  });
+
+  test("a run replaced while it destroys a leftover starts nothing", async () => {
+    const { owner, create, events } = container();
+    await owner.begin({ runId: "a", startedAt: at(1) });
+    const restarted = create();
+    const second = restarted.begin({ runId: "b", startedAt: at(2) });
+    second.catch(() => undefined);
+    while (!events.includes("destroy")) await Promise.resolve();
+    await restarted.begin({ runId: "c", startedAt: at(3) });
+    await expect(second).rejects.toThrow("container_run_superseded");
+    expect(events).toEqual(["start", "destroy", "start"]);
+  });
+
   test("a failed destroy keeps the owner, so the run's cleanup can repeat it", async () => {
     const { owner, state } = container();
     await owner.begin({ runId: "a", startedAt: at(1) });

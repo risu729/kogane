@@ -69,7 +69,11 @@ export class ContainerRunOwner {
     return this.#inTurn(async () => {
       if (!(await this.owns(run.runId))) throw new Error("container_run_superseded");
       const replaced = this.container.running();
-      if (replaced) await this.#destroy();
+      if (replaced) {
+        await this.#destroy();
+        // Another run may have taken over meanwhile.
+        if (!(await this.owns(run.runId))) throw new Error("container_run_superseded");
+      }
       this.#starting = true;
       try {
         await this.container.start();

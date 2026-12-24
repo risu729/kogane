@@ -356,14 +356,15 @@ that and the code:
    time; ending or replacing a run whose container is still starting kills it
    first, and a destroy that takes longer than a minute resets the object.
 2. A run whose signal is aborted ends its container at once (`endOnAbort`; all
-   three) and starts none after that. V Point aborts its request under way and
-   asks for no e-mail code.
+   three) and sends it no login request after that. V Point aborts its request
+   under way and asks for no e-mail code.
 3. All three container servers exit on `SIGTERM` once they have answered the
    request under way. The library sends it to an idle container; a rollout of a
    new image and host maintenance send it too, up to 15 minutes before the kill
    ([Cloudflare: rollouts](https://developers.cloudflare.com/containers/configuration/rollouts/)),
-   so a deployment does not cut off a collection. SBI Shinsei's server used to
-   exit at once.
+   so an image rollout does not cut off a collection. (The new Worker code of
+   the same deployment still resets a Durable Object that runs for minutes after
+   it.) SBI Shinsei's server used to exit at once.
 4. St George keeps one container per run. If its object stops, the container
    ends the browser after 180 seconds by itself, before the operator (5 minutes)
    or the tick (10) can free the lease.
