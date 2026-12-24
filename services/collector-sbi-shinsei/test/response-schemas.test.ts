@@ -43,6 +43,20 @@ describe("SBI Shinsei captured response schemas", () => {
     },
   );
 
+  // A contract row was never seen; refusing it would cost the run its balances.
+  test("accepts a contract row in the yen deposit lists, but no other shape", async () => {
+    const { yenDeposit } = await Bun.file(fixturePath).json();
+    const validate = () => validateKnownResponse("sbi-shinsei-yen-deposit-account-v1", yenDeposit);
+    yenDeposit.responseParam.tdDetails = [{ synthetic: { nested: "1" } }];
+    yenDeposit.responseParam.sdDetails = [{ synthetic: "1" }];
+    expect(validate()).toBe(yenDeposit);
+    yenDeposit.responseParam.tdDetails = {};
+    expect(validate).toThrow(UnknownResponseShapeError);
+    yenDeposit.responseParam.tdDetails = [];
+    yenDeposit.responseParam.loanDetails = [{ synthetic: "1" }];
+    expect(validate).toThrow(UnknownResponseShapeError);
+  });
+
   test("rejects an unknown field before data is stored", async () => {
     const fixtures = (await Bun.file(fixturePath).json()) as Record<string, unknown>;
     const source = fixtures.topBalances;

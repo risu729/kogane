@@ -25,6 +25,7 @@ import {
   type CoverageStatus,
   type ProviderOutcome,
   type R2BucketLike,
+  type TerminalReport,
   type TerminalRunFields,
   type TerminalTransformation,
   type TerminalUnit,
@@ -212,6 +213,8 @@ export interface SharedRunInput {
   readonly manifest: CollectionManifest;
   /** The in-memory artifacts of this run, in the order they were collected. */
   readonly artifacts: readonly RawArtifact[];
+  /** Usage check answers (ADR 0152); none when the run ended before its reads. */
+  readonly usageChecks?: readonly TerminalReport[];
   readonly identity: SharedRunIdentity;
 }
 
@@ -444,6 +447,7 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
         outcome: "success" as const,
         unitKey: artifact.unitKey!,
       })),
+      ...(input.usageChecks ?? []),
     ],
     transformations,
   };

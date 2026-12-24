@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseMonthlyReports } from "../src/monthly-reports";
+import { foreignHoldings } from "./foreign-holdings-fixture";
 import { reportListFixture, reportDownloadFixture } from "./monthly-report-fixtures";
 const source = await Bun.file(new URL("../container/server.mjs", import.meta.url)).text();
 const start = source.indexOf("async function collectAuthenticatedReadsInPage(");
@@ -18,6 +19,8 @@ async function run(stored: string[], failure: "none" | "http" | "schema" = "none
     "/SFC/app/IFTP_TopAdapter/getBalanceSummaryAndStage": fixtures.balanceSummary,
     "/SFC/app/IFCM_CommonAdapter/getExchangeRate": fixtures.exchangeRate,
     "/SFC/app/AIYD_YenDepositAdapter/getYenDepositAccount": fixtures.yenDeposit,
+    "/SFC/app/AIFD_ForeignCurrencyDepositsAdapter/getForeignCurrencyProductDetails":
+      foreignHoldings({ tdDetails: [], sdDetails: [] }),
     "/SFC/app/AIAI_AccountInfomationAdapter/getStatementReport": reportListFixture(
       large
         ? ["2099-01", "2099-02", "2099-03", "2099-04", "2099-05", "2099-06"]

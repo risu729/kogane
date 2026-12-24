@@ -24,7 +24,12 @@ export interface UsageCheck {
 }
 
 /** CORE source id → its checks, by name. */
-export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {};
+export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  "sbi-shinsei-bank": [
+    { check: "foreign-term-deposit", type: "term_deposit", issue: 1242 },
+    { check: "yen-term-deposit", type: "term_deposit", issue: 1242 },
+  ],
+};
 
 /**
  * Why an uncollected data type, or a part of it, has no check. `to_build`: none is written yet.
@@ -73,9 +78,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     settlement_cash: "to_build",
     income: "to_build",
     valuation_history: "to_build",
-  },
-  "sbi-shinsei-bank": {
-    term_deposit: "to_build",
   },
   "sbi-vc-trade": {
     execution: "to_build",

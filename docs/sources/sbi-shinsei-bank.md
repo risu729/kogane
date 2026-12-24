@@ -1302,6 +1302,31 @@ schemas, currency/principal/rate/start/maturity fields, totals and pagination
 before enabling daily capture and publication. This observation does not supply
 those semantics and does not prove a successful production collection.
 
+### Daily usage checks (2026-12-24)
+
+This replaces "neither route becomes production-enabled" above for the foreign
+route: every scheduled run now reads it once, as the last read of the page, to
+answer a [usage check](../collection.md#usage-checks-adr-0152)
+([ADR 0152](../adr/0152-usage-checks.md)). The yen check needs no extra read,
+because the core `getYenDepositAccount` response carries the same lists.
+
+| Check                  | Read                                                   | Lists                                                      |
+| ---------------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
+| `yen-term-deposit`     | `getYenDepositAccount` (core read, stored)             | `responseParam.tdDetails`, `sdDetails`                     |
+| `foreign-term-deposit` | `getForeignCurrencyProductDetails` (check, not stored) | `responseParam.accountsNewOverview.tdDetails`, `sdDetails` |
+
+A row in either list is `in_use`, two empty lists are `unused`, and anything
+else, such as a failed read or a missing list, is `unreadable`. A foreign read
+that fails, takes over 30 seconds or answers over 256 KiB changes only its
+check, never the run.
+
+No contract has been held since, so `term_deposit` stays `not_collected` and
+issue 1242 stays open. Until 2026-12-24 a yen contract would have failed the
+strict response schema, left every run partial and kept all of its balances
+unpublished. Now the response is stored as sent and the run completes; only the
+parser of that one response still refuses a contract row. The savings balances
+come from the top-page response, which the parser reads as before.
+
 ## Online monthly PDF report observation (2026-11-09)
 
 Ordinary authenticated Chrome navigation from TOP to `お取引レポート` issued

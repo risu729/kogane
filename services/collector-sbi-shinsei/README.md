@@ -62,12 +62,14 @@ validated read JSON responses leave the browser.
   strict validation and R2 storage.
 - The route catalog uses exact origins, paths and methods. The 2 bootstrap and 4
   core-read routes observed in 2026-08-31 captures, plus the
-  report-list/download routes observed on 2026-11-09 and the selected-period
-  savings route observed on 2026-11-10, have `productionEnabled: true`.
-  Candidates based only on the public bundle are unreachable.
+  report-list/download and foreign-currency holdings routes observed on
+  2026-11-09 and the selected-period savings route observed on 2026-11-10, have
+  `productionEnabled: true`. Candidates based only on the public bundle are
+  unreachable.
 - Direct HTTP transport is always refused, even for production routes. A single
   JSON handoff containing the 4 core responses, each savings account's
-  selected-period response and transient report-list/download results leaves the
+  selected-period response, transient report-list/download results and the
+  foreign-currency holdings answer (for its usage check only) leaves the
   scheduled container page for the Worker; credentials, CAFIS `jsc`, cookies,
   Authorization, CSRF and sessionStorage do not leave it.
 - The Container/browser is stopped and discarded after success, refusal or

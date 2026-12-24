@@ -41,6 +41,7 @@ const READ_OPERATION_IDS = [
   "email.address",
   "yen-deposit.product-details",
   "yen-deposit.account",
+  "foreign-deposit.product-details",
   "csv.download",
   "reports.list",
   "reports.download",
@@ -68,6 +69,7 @@ export type ResponseSchemaId =
   | "sbi-shinsei-balance-summary-v1"
   | "sbi-shinsei-exchange-rate-v1"
   | "sbi-shinsei-yen-deposit-account-v1"
+  | "sbi-shinsei-foreign-holdings-v1"
   | "sbi-shinsei-period-activity-v1"
   | "sbi-shinsei-report-list-v1"
   | "sbi-shinsei-report-download-v1";

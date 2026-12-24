@@ -69,6 +69,12 @@ export const READ_ROUTE_CATALOG = [
     "/SFC/app/AIYD_YenDepositAdapter/getYenDepositAccount",
     "sbi-shinsei-yen-deposit-account-v1",
   ),
+  // Read for the usage check only (src/term-deposit-usage.ts, ADR 0152).
+  capturedRoute(
+    "foreign-deposit.product-details",
+    "/SFC/app/AIFD_ForeignCurrencyDepositsAdapter/getForeignCurrencyProductDetails",
+    "sbi-shinsei-foreign-holdings-v1",
+  ),
   capturedRoute(
     "reports.list",
     "/SFC/app/AIAI_AccountInfomationAdapter/getStatementReport",
