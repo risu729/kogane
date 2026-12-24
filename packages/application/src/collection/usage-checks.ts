@@ -24,7 +24,10 @@ export interface UsageCheck {
 }
 
 /** CORE source id → its checks, by name. */
-export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {};
+export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  // The reader takes only a zero here, so a first point also fails the run.
+  wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
+};
 
 /**
  * Why an uncollected data type, or a part of it, has no check. `to_build`: none is written yet.
@@ -64,9 +67,17 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     document: "to_build",
     reward_expiry: "to_build",
   },
+  ponta: {
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
+  },
   prestia: {
     term_deposit: "in_use",
     document: "in_use",
+  },
+  "recruit-point": {
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
   },
   "sbi-securities": {
     position: "to_build",
@@ -105,6 +116,13 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   },
   vpass: {
     balance: "to_build",
+  },
+  // Uncollected parts: top-up-only points and the dates of limited points, of
+  // which no page was ever seen (either fails the run), and the history.
+  wester: {
+    reward_balance: "no_page",
+    reward_activity: "in_use",
+    reward_expiry: "no_page",
   },
 };
 

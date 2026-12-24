@@ -9,6 +9,7 @@ export type HistoryFailureCode =
   | "sbi_history_window_invalid"
   | "sbi_domestic_history_window_failed"
   | "sbi_domestic_history_truncated"
+  | "sbi_domestic_history_rows_unreadable"
   | "sbi_domestic_history_range_mismatch"
   | "sbi_foreign_history_window_failed"
   | "sbi_foreign_history_page_invalid"

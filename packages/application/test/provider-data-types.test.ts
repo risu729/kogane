@@ -28,14 +28,11 @@ const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
     "the aggregator's per-link update state and last fetch, not a provider data type (ADR 0132)",
   "myjcb-canonical-evidence-boundary":
     "keeps the menu and discovery pages as evidence, no observation",
-  "recruit-point-balances": "Recruit Point has no registered collector yet (#461)",
   "jal-mileage-bank-miles-balance": "JMB has no registered collector yet (#497)",
   "merpay-points-balance": "Merpay has no registered collector yet (#486)",
   "moppy-balance": "Moppy has no registered collector yet (#506)",
   "smart-ex-points-balance": "Smart EX has no registered collector yet (#460)",
   "smart-ex-points-history": "Smart EX has no registered collector yet (#460)",
-  "ponta-balance": "Ponta has no registered collector yet (#501)",
-  "wester-points-balance": "WESTER Points has no registered collector yet (#498)",
   "yodobashi-balance": "Yodobashi Gold Point has no registered collector yet (#508)",
   "paypay-csv": "a manual CSV import; PayPay has no collector (#455)",
 };

@@ -65,11 +65,15 @@ export type ReadEvent =
   | "getCashflowList"
   | "tradeReportList"
   | "monthlyTradeReport"
+  | "yearlyPlReport"
   | "plCalcData";
 
 export interface ProviderDocument {
-  kind: "monthly-report" | "pnl-data";
-  /** The provider's complete basisYmdDate, passed unchanged to downloads. */
+  kind: "monthly-report" | "annual-report" | "pnl-data";
+  /**
+   * The provider's complete basisYmdDate, passed unchanged to downloads; the
+   * annual report's download takes its year only.
+   */
   basisDate: string;
   mediaType: "application/pdf" | "application/zip";
 }
@@ -102,6 +106,7 @@ export interface CollectionUnit {
     | "report-annual-index"
     | `report-index-${number}`
     | `monthly-report-${string}`
+    | `annual-report-${string}`
     | `pnl-data-${string}`
     | `pnl-check-${string}`
     | "report-year-range";
