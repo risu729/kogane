@@ -124,15 +124,14 @@ cron shape:
   spot account and valid document units keep their own completion. The source
   execution capability remains partial. See the
   [observed filters and remaining limits](../../docs/sources/sbi-vc-trade.md#20-trader-leverage-execution-filters-2026-11-11).
-- The observed simple-mode report events are `tradeReportList`,
-  `monthlyTradeReport` and `plCalcData`. The collector walks MONTH and
+- The simple-mode report events are `tradeReportList`, `monthlyTradeReport`,
+  `yearlyPlReport` and `plCalcData`. The collector walks MONTH and
   TRADE_DATA indices for 2018 through the capture's Tokyo calendar year, and
   captures the unbounded YEAR index once. An empty annual index is explicit
-  complete-empty evidence; offered annual files stay partial because their
-  download event is unobserved. A scheduled run downloads the documents of the
-  current and previous basis month; the 1st and 15th in Tokyo and every
-  requested run download all of them
-  ([ADR 0154](../../docs/adr/0154-recent-months-daily.md)).
+  complete-empty evidence. Each listed annual report is downloaded as its own
+  unit `annual-report-YYYYMMDD`; the request comes from the provider's public
+  bundle, and no file has been offered yet. It runs after the other files. A
+  refused answer stops the leverage reads, like any refused document.
 - PDF/ZIP replies use JSON Buffer envelopes despite their MIME headers. Decode
   and validate native bytes before private content-addressed storage; keys carry
   the complete eight-digit report identity and SHA-256. Monthly PDF retrieval
@@ -144,13 +143,15 @@ cron shape:
   captures. The
   [cash-flow comparison](../../docs/sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
   counts every occurrence of a timestamp and currency pair. A mismatch fails
-  only the check. Missing API views never mean zero rows. Annual downloads,
-  daily reports and valuation history remain unsupported; see
-  [the dated protocol evidence](../../docs/sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
-- Later trader navigation observed balance quantities via Socket.IO and daily
-  report list/browser-PDF routes. Their HTTP collector compatibility, retention
-  and valuation/native-file semantics remain unverified; they add no runtime
-  events or publication. See the
+  only the check. Missing API views never mean zero rows. Annual files
+  are originals without a parser. Daily reports are not collected and valuation
+  history is not read yet; see the protocol evidence of
+  [2026-11-10](../../docs/sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10)
+  and
+  [2026-12-24](../../docs/sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).
+- The trader mode shows balance quantities over Socket.IO and daily reports as
+  browser PDFs. The collector uses neither: the simple-mode gateway returns the
+  daily file damaged, and the monthly report lists the month's trades. See the
   [balance-history boundary](../../docs/sources/sbi-vc-trade.md#21-trader-balance-history-quantities-2026-11-11)
   and
   [daily-report observation](../../docs/sources/sbi-vc-trade.md#22-trader-daily-report-list-and-browser-pdf-navigation-2026-11-11).

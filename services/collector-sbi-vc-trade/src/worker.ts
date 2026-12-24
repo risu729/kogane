@@ -12,7 +12,6 @@ import { DurableObject } from "cloudflare:workers";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { objectKey } from "../../../packages/collection/src/index";
-import { readRange } from "../../../packages/collection/src/read-range";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { collectSbiVcTrade, isLocalSbiVcCashflowFailure } from "./collector";
 import { collectSbiVcDocuments, isLocalSbiVcReportFailure } from "./documents";
@@ -81,7 +80,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
   /** Classify local persistence errors before the RPC boundary loses their identity. */
   async runScheduledCollection(
     cron: string,
-    options: { forceReauth?: boolean; requested?: boolean } = {},
+    options: { forceReauth?: boolean } = {},
   ): Promise<ScheduledResult> {
     try {
       const health = await ensureHealthySession(this, options.forceReauth === true);
@@ -93,7 +92,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
         };
       if (health.lastErrorCode !== null)
         return blockedScheduleResult(health, await this.recordBlockedCollection());
-      return scheduledResult(await this.runCollection(options.requested === true));
+      return scheduledResult(await this.runCollection());
     } catch (error) {
       if (error instanceof TerminalPersistenceError)
         return { status: "failed", runIds: [], failureCode: "terminal_persistence_failed" };
@@ -154,14 +153,13 @@ export class SbiVcSessionState extends DurableObject<Env> {
       this.#leaseOptions(),
     );
   }
-  /** `requested`: an operations-API request, which reads every document again. */
-  async runCollection(requested = false): Promise<CollectionSummary> {
+  async runCollection(): Promise<CollectionSummary> {
     return withCollectionLease(
       this.env,
       "sbi-vc-trade",
       async () => {
         if (this.#collectionRunning) return this.#collectionRunning;
-        this.#collectionRunning = this.#exclusive(() => this.#performCollection(requested));
+        this.#collectionRunning = this.#exclusive(() => this.#performCollection());
         try {
           return await this.#collectionRunning;
         } finally {
@@ -230,9 +228,8 @@ export class SbiVcSessionState extends DurableObject<Env> {
     const stored = await this.ctx.storage.get<string>("sessionRef");
     return stored === undefined ? {} : { acquisitionSessionRef: stored };
   }
-  async #performCollection(requested: boolean): Promise<CollectionSummary> {
+  async #performCollection(): Promise<CollectionSummary> {
     const startedAt = new Date().toISOString();
-    const range = readRange(new Date(startedAt), requested);
     const runId = crypto.randomUUID();
     const attemptId = `attempt-${crypto.randomUUID()}`;
     // Every gateway request writes a `collector-trace` line under the
@@ -338,7 +335,6 @@ export class SbiVcSessionState extends DurableObject<Env> {
             diagnostic,
             fetcher,
             now: new Date(startedAt),
-            range,
           });
           units.push(...documents.units);
           failures.push(...documents.failures);
@@ -378,7 +374,6 @@ export class SbiVcSessionState extends DurableObject<Env> {
         artifacts,
         failures,
         units,
-        range,
       };
       {
         // U09: the run's completion record is the terminal this Durable Object
@@ -403,7 +398,6 @@ export class SbiVcSessionState extends DurableObject<Env> {
           JSON.stringify({
             message: "sbi_vc_collection",
             runId,
-            range,
             status,
             artifactCount: artifacts.length,
             failureCount: failures.length,
@@ -742,7 +736,7 @@ export async function alarmCollection(
   env: Env,
   cron: string,
   _scheduledTime: number,
-  options: { forceReauth?: boolean; requested?: boolean } = {},
+  options: { forceReauth?: boolean } = {},
 ): Promise<ScheduledResult> {
   try {
     const stub = env.SESSION_STATE.getByName("singleton");

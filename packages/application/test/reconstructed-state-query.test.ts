@@ -272,9 +272,9 @@ describe("acceptance", () => {
     expect(two.contextId).toBe(one.contextId);
     expect(one.manifest).toMatchObject({
       selectorRelease: "knowledge-selector-v1",
-      adapterRelease: "reconstruction-adapter-b-v2",
+      adapterRelease: "reconstruction-adapter-b-v3",
       coverageProducer: "coverage-producer-none-v1",
-      foldPolicy: "reconstruction-fold-v1",
+      foldPolicy: "reconstruction-fold-v2",
     });
   });
 
@@ -393,8 +393,8 @@ test("the query context pins the changed B interpretation in both manifest layer
   });
   const inner = result.reconstruction!.manifest;
   const outer = result.manifest!;
-  expect(inner.adapterRelease).toBe("reconstruction-adapter-b-v2");
-  expect(outer.adapterRelease).toBe("reconstruction-adapter-b-v2");
+  expect(inner.adapterRelease).toBe("reconstruction-adapter-b-v3");
+  expect(outer.adapterRelease).toBe("reconstruction-adapter-b-v3");
   expect(outer.innerManifestDigest).toBe(await canonicalDigest(inner));
   expect(result.contextId).toBe(await canonicalDigest(outer));
   // Both version pins contribute to identity. This is a contract-identity
@@ -457,6 +457,50 @@ describe("refusals", () => {
       ),
     ).rejects.toThrow("cut_epoch_not_current");
   });
+});
+
+test("SBI Shinsei's three lists of one deposit are one start and one end", async () => {
+  const h = world(9_000);
+  const DEPOSIT = "acct-shinsei";
+  for (const [fetchedAt, minor] of [
+    ["2026-03-01T03:00:00Z", 50_000],
+    ["2026-03-31T03:00:00Z", 50_000],
+  ] as const)
+    for (const [dataset, parser, metrics] of [
+      [
+        "top-accounts-balance-and-activity",
+        "sbi-shinsei-top-balances-and-activity",
+        ["account_balance"],
+      ],
+      [
+        "yen-deposit-account",
+        "sbi-shinsei-yen-deposit-account",
+        ["yen_deposit_account_balance", "yen_deposit_savings_balance"],
+      ],
+    ] as const) {
+      const capture = h.store.capture({
+        source: "sbi-shinsei-bank",
+        dataset,
+        parser,
+        fetchedAt,
+        balances: metrics.map((metric) => ({
+          account: "shinsei-a",
+          metric,
+          instrument: "JPY",
+          minor,
+        })),
+      });
+      h.store.identify(capture, "sbi-shinsei-bank", DEPOSIT, "identified");
+    }
+  const result = await queryReconstructedState(storeExecutor(h.db), input({ accounts: [DEPOSIT] }));
+  const [cell, ...others] = result.reconstruction!.cells;
+  expect(others).toEqual([]);
+  expect(cell!.gaps).not.toContain("start_ambiguous_metrics");
+  for (const row of [cell!.start, cell!.explanation.reported])
+    expect(row!.oriented.value).toMatchObject({
+      status: "exact",
+      value: { coefficient: "50000", scale: 0 },
+    });
 });
 
 describe("a scope of several accounts (ADR 0116)", () => {

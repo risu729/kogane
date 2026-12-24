@@ -18,7 +18,8 @@ const iso = (text: unknown) =>
 function parser(kind: IncomeHistoryKind): Parser {
   return {
     name: kind === "income" ? "sbi-income-payments" : "sbi-realised-gains",
-    version: "0.1.3",
+    // 0.1.4 also reads a history of several row pages (bundle v2).
+    version: "0.1.4",
     accepts: (artifact) =>
       artifact.sourceId === "sbi-securities" && artifact.dataset === incomeDataset(kind),
     parse(bytes, artifact) {
@@ -37,11 +38,11 @@ function parser(kind: IncomeHistoryKind): Parser {
         throw new Error("sbi_income_history_schema");
       }
       const body = readIncomeJson(text).exact;
-      const { records } = validateIncomeHistory(body, kind);
+      const { bundle, records } = validateIncomeHistory(body, kind);
       const observations: Observation[] = [];
       const diagnostics = new ParseDiagnostics();
       const occurrences = new Map<string, number>();
-      for (const [index, row] of records.entries()) {
+      for (const { row, locator: rowLocator } of records) {
         const foreign = row["category"] === "FOREIGN_STOCK_US";
         const currency = foreign ? "USD" : "JPY";
         const suffix = foreign ? "Lc" : "";
@@ -79,7 +80,7 @@ function parser(kind: IncomeHistoryKind): Parser {
                 ["acquisitionCost", "average_acquisition_unit_cost", false],
               ];
         for (const [field, metric, isMoney] of metrics) {
-          const locator = `json:$.rowsText.${kind === "income" ? "dividends" : "profitLosses"}[${index}].${field}`;
+          const locator = `${rowLocator}.${field}`;
           if (row[field] === null) {
             diagnostics.note({
               code: "row_unreadable",
@@ -133,7 +134,11 @@ function parser(kind: IncomeHistoryKind): Parser {
             issues: diagnostics.issues,
             observedCount: observations.length,
             expectedCount: observations.length,
-            evidenceRefs: ["json:$.summaryText", "json:$.rowsText"],
+            evidenceRefs: [
+              "json:$.summaryText",
+              "json:$.rowsText",
+              ...(bundle.nextRowsTexts === undefined ? [] : ["json:$.nextRowsTexts"]),
+            ],
           }),
         ],
       };

@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { incomeBundle } from "../../../packages/parsers/test/fixtures/sbi-income.ts";
+import {
+  incomeBundle,
+  pagedIncomeBundle,
+} from "../../../packages/parsers/test/fixtures/sbi-income.ts";
 import {
   collectIncomeHistory,
   incomeHistoryInventoryComplete,
@@ -10,7 +13,7 @@ import { sbiRunPlan, safeFailureCode } from "../src/shared-run";
 import type { Artifact } from "../src/types";
 
 const encode = (text: string) => new TextEncoder().encode(text);
-test("requests use the observed full-retention filters and first-page values only", () => {
+test("requests use the observed full-retention filters and the 1-based row offset of a page", () => {
   const range = { from: "2021-08-01", to: "2099-12-31" };
   const income = incomeHistoryUrl("https://site.invalid/account/assets", "income", "rows", range);
   expect(income.pathname).toBe("/account/api/assets/dividends");
@@ -22,6 +25,8 @@ test("requests use the observed full-retention filters and first-page values onl
     offset: "1",
     limit: "30",
   });
+  const third = incomeHistoryUrl(income.origin, "income", "rows", range, 3);
+  expect([third.searchParams.get("offset"), third.searchParams.get("limit")]).toEqual(["61", "30"]);
   expect(
     incomeHistoryUrl(income.origin, "income", "summary", range).searchParams.has("offset"),
   ).toBe(false);
@@ -150,7 +155,7 @@ test("invalid UTF-8 refuses raw storage rather than silently rewriting original 
   expect(artifacts).toEqual([]);
 });
 
-test("gains requests retain independent all-product and domestic controls before refusing continuation", async () => {
+test("gains requests retain independent all-product and domestic controls before refusing a missing second page", async () => {
   const bundle = incomeBundle("gains");
   const artifacts: Artifact[] = [];
   const roles: string[] = [];
@@ -174,7 +179,46 @@ test("gains requests retain independent all-product and domestic controls before
       retain: (a) => partial.push(a),
       fetch: async (role) => encode(role === "rows" ? bundle.rowsText : summary),
     }),
-  ).rejects.toThrow("sbi_income_history_pagination_unobserved");
-  expect(partial).toHaveLength(3);
+  ).rejects.toThrow("sbi_income_history_count");
+  // Every page read is kept as evidence; none becomes a derived artifact.
+  expect(partial.map((a) => a.artifactKey)).toEqual([
+    "realised-gains-all-summary-source.json",
+    "realised-gains-summary-source.json",
+    "realised-gains-rows-source.json",
+    "realised-gains-rows-page-0002-source.json",
+  ]);
   expect(await incomeHistoryInventoryComplete(partial)).toBe(false);
+});
+
+test("a history over 30 rows is read page by page and sealed only with every page", async () => {
+  const bundle = pagedIncomeBundle();
+  const artifacts: Artifact[] = [];
+  const requests: [string, number][] = [];
+  await collectIncomeHistory({
+    kind: "income",
+    today: "2099-12-31",
+    retain: (a) => artifacts.push(a),
+    fetch: async (role, _range, page) => {
+      requests.push([role, page]);
+      if (role === "summary") return encode(bundle.summaryText);
+      return encode(page === 1 ? bundle.rowsText : bundle.nextRowsTexts![page - 2]!);
+    },
+  });
+  expect(requests).toEqual([
+    ["summary", 1],
+    ["rows", 1],
+    ["rows", 2],
+  ]);
+  const derived = artifacts.at(-1)!;
+  expect(derived.body).toEqual(bundle);
+  expect(derived.inputArtifactKeys).toEqual([
+    "income-payments-summary-source.json",
+    "income-payments-rows-source.json",
+    "income-payments-rows-page-0002-source.json",
+  ]);
+  expect(await incomeHistoryInventoryComplete(artifacts)).toBe(true);
+  expect(await incomeHistoryInventoryComplete(artifacts.filter((_, i) => i !== 2))).toBe(false);
+  const altered = structuredClone(artifacts);
+  altered[2]!.bytes = altered[1]!.bytes!;
+  expect(await incomeHistoryInventoryComplete(altered)).toBe(false);
 });

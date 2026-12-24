@@ -44,6 +44,7 @@ import { prepareIdentityCommand } from "./identity-commands.ts";
 
 import { cardSettlementMutation } from "./card-settlement-commands.ts";
 import { cardDebitAccountSettingMutation } from "./card-debit-account-commands.ts";
+import { ownTransferWithdrawMutation } from "./own-transfer-commands.ts";
 
 import { canonicalDigest } from "../../../packages/domain/src/context.ts";
 import { boundedText, INTERNAL_BODY_LIMIT } from "./bounded-body.ts";
@@ -130,11 +131,11 @@ export async function cardReviewMutation(_input: MutationInput): Promise<Mutatio
 }
 
 /**
- * The economic-event kinds (ADR 0054, G2; CORE 0071) are vocabulary only: no
- * planner is registered in `ECONOMIC_EVENT_PLANNERS`, so no plan of them can
- * be made or approved, and their slot answers null, so a plan row that
+ * The economic-event kinds (ADR 0054, G2; CORE 0071). Only
+ * `economic-event.withdraw` has a writer, for own transfers (ADR 0154). The
+ * other three have no planner in `ECONOMIC_EVENT_PLANNERS`, so no plan of them
+ * can be made or approved, and their slot answers null, so a plan row that
  * reached the table any other way commits nothing (`unsupported_semantics`).
- * The own-transfer writer (G3) fills these slots in.
  */
 export async function economicEventMutation(_input: MutationInput): Promise<MutationWrites | null> {
   return null;
@@ -158,7 +159,7 @@ export function changeMutationPlanners(db: D1Database): MutationPlanners {
     "card-installment.unlink": cardReviewMutation,
     "economic-event.adopt": economicEventMutation,
     "economic-event.correct": economicEventMutation,
-    "economic-event.withdraw": economicEventMutation,
+    "economic-event.withdraw": ownTransferWithdrawMutation,
     "economic-event.move": economicEventMutation,
     "card-debit-account.record": cardDebitAccountSettingMutation,
     "card-debit-account.end": cardDebitAccountSettingMutation,

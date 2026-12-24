@@ -14,8 +14,7 @@
   is accepted (merged 2026-11-20 in
   [#1443](https://github.com/risu729/kogane/pull/1443)); the
   [amendment of 2026-12-24](#amendment-2026-12-24-an-oversized-terminal-is-hashed-once-per-object-and-only-up-to-64-mib)
-  is accepted (merged 2026-12-24 in
-  [#2221](https://github.com/risu729/kogane/pull/2221))
+  is proposed
 - Date: 2026-09-26
 - Amends: [ADR 0010](0010-terminal-registration-budget.md) (how the scan's
   per-tick registration count is spent; the operation budget is unchanged)
@@ -701,8 +700,7 @@ The existing collection scan suites pass unchanged.
 
 ## Amendment 2026-12-24: an oversized terminal is hashed once per object, and only up to 64 MiB
 
-- Status: accepted (merged 2026-12-24 in
-  [#2221](https://github.com/risu729/kogane/pull/2221))
+- Status: proposed
 - Decided in: [#1629](https://github.com/risu729/kogane/issues/1629) (the order
   of the steps); the cap and the forms below by an agent
 

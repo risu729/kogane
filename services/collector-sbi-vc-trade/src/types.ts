@@ -1,4 +1,3 @@
-import type { ReadRange } from "../../../packages/collection/src/read-range";
 export interface SessionMaterial {
   cookies: {
     vctBffSid: string;
@@ -66,11 +65,15 @@ export type ReadEvent =
   | "getCashflowList"
   | "tradeReportList"
   | "monthlyTradeReport"
+  | "yearlyPlReport"
   | "plCalcData";
 
 export interface ProviderDocument {
-  kind: "monthly-report" | "pnl-data";
-  /** The provider's complete basisYmdDate, passed unchanged to downloads. */
+  kind: "monthly-report" | "annual-report" | "pnl-data";
+  /**
+   * The provider's complete basisYmdDate, passed unchanged to downloads; the
+   * annual report's download takes its year only.
+   */
   basisDate: string;
   mediaType: "application/pdf" | "application/zip";
 }
@@ -103,6 +106,7 @@ export interface CollectionUnit {
     | "report-annual-index"
     | `report-index-${number}`
     | `monthly-report-${string}`
+    | `annual-report-${string}`
     | `pnl-data-${string}`
     | `pnl-check-${string}`
     | "report-year-range";
@@ -124,8 +128,6 @@ export interface CollectionManifest {
   failures: CollectionFailure[];
   /** Absent on legacy manifests, whose whole run was one account unit. */
   units?: CollectionUnit[];
-  /** Which documents the run read (ADR 0154); absent before 2026-12-24. */
-  range?: ReadRange;
 }
 
 export interface CollectionSummary {

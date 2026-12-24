@@ -165,6 +165,38 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "45 22 * * *",
   },
   {
+    connectionId: "yodobashi",
+    workspace: "collector-yodobashi",
+    source: "yodobashi",
+    terminalSource: "yodobashi",
+    action: "collect",
+    cron: "5 23 * * *",
+  },
+  {
+    connectionId: "recruit-point",
+    workspace: "collector-recruit",
+    source: "recruit-point",
+    terminalSource: "recruit-point",
+    action: "collect",
+    cron: "50 22 * * *",
+  },
+  {
+    connectionId: "ponta",
+    workspace: "collector-recruit",
+    source: "ponta",
+    terminalSource: "ponta",
+    action: "collect",
+    cron: "5 23 * * *",
+  },
+  {
+    connectionId: "wester-points",
+    workspace: "collector-wester-points",
+    source: "wester-points",
+    terminalSource: "wester-points",
+    action: "collect",
+    cron: "50 22 * * *",
+  },
+  {
     connectionId: "st-george",
     workspace: "collector-st-george",
     source: "st-george",
@@ -266,9 +298,8 @@ export async function runCollectorOperation(
     /**
      * The accepted request itself. A collector may treat it as the operator's
      * explicit decision where its alarm would wait for one (St George's
-     * login block, SBI VC's login cooldown), and on one PRESTIA reads every
-     * statement PDF (ADR 0042) and SBI VC every offered report document
-     * (ADR 0154); the alarm never passes it.
+     * login block, SBI VC's login cooldown), and PRESTIA reads every statement
+     * PDF on one (ADR 0042) and GLOBAL PASS every offered month (ADR 0026); the alarm never passes it.
      */
     request: CollectorOperationRequest,
   ) => Promise<ScheduledResult>,

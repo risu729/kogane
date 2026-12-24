@@ -554,7 +554,9 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
   },
   {
     // Selected-period rows retain the same provider reference, native sides
-    // and recorded identity origin as top-page activity (ADR 0095).
+    // and recorded identity origin as top-page activity (ADR 0095). A transfer
+    // between two of the customer's own accounts does name the other one
+    // (`statedCounterpart`, ADR 0154); the bank movements as a family do not.
     sourceId: "sbi-shinsei-bank",
     parserName: "sbi-shinsei-savings-activity",
     observationKinds: ["transaction"],

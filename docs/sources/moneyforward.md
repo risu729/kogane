@@ -11,9 +11,9 @@
 - Collector: `services/collector-moneyforward`
 - Scope: linked institution lists, account details, latest 12 months of monthly
   statement fragments in authenticated MoneyForward ME screens
-- Out of scope: requests to refresh financial institutions, adding/deleting
-  links, transfers/payments/transactions, MoneyForward settings changes, claims
-  of completeness equivalent to official provider statements
+- Out of scope: adding/deleting links, transfers/payments/transactions,
+  MoneyForward settings changes, claims of completeness equivalent to official
+  provider statements
 
 ## Conclusion
 
@@ -51,12 +51,14 @@ source R2 writes/deletes before or after the audit.
 
 ## Collection surfaces and run boundaries
 
-Only three collector read surfaces are allowed.
+Only four collector read surfaces are allowed.
 
 1. One complete linked-institutions index HTML
 2. One detail HTML for each account enumerated from that index
 3. Monthly statement HTML fragments for the latest 12 months including current
    month, per account
+4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
+   account, since 2026-12-24
 
 The 12 months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
@@ -71,11 +73,11 @@ times, status, artifact order, dataset, media type, byte size, SHA-256, failure
 stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
-Complete order: accounts index, then each account's detail and its 12 monthly
-fragments. On R2 write failure, saved artifacts must be a subsequence of that
-order and failures the exact complement of missing items. Distinguish provider
-read failures from R2 write failures, cross-checking status, failure
-stages/codes, and saved artifact counts.
+Complete order: accounts index, then each account's detail, its asset history
+(if read) and its 12 monthly fragments. On R2 write failure, saved artifacts
+must be a subsequence of that order and failures the exact complement of missing
+items. Distinguish provider read failures from R2 write failures, cross-checking
+status, failure stages/codes, and saved artifact counts.
 
 Pin accepted saved-manifest failure contracts to collector generation sites.
 
@@ -313,7 +315,8 @@ row id.
   `アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
 - The `更新` button posts `/faggregation_queue2/{id}` (a refresh request,
   [observed once below](#one-link-refreshed-on-2026-12-24)). The collector does
-  not send it, nor `金融機関からのデータ一括更新`.
+  not send it, nor `金融機関からのデータ一括更新`; it refreshes links through
+  [the list of every link](#every-link-listed-and-refreshed-on-2026-12-24).
 
 The 2026-11-20 and 2026-11-28 captures show one link in `設定エラー` since
 11-01 02:31 JST with its last fetch on 09-22 02:45 JST, and three `正常`.
@@ -353,8 +356,42 @@ bank link in the owner's signed-in Chrome, on 2026-12-24 at about 13:14 UTC
   second factor. An unclear outcome must not be sent again.
 
 The browser index listed the same four links as the collector's. The owner
-reports that MoneyForward opened from the SMBC app shows more; that view has not
-been examined.
+reports that MoneyForward opened from the SMBC app shows more; that view is the
+next section.
+
+## Every link listed and refreshed on 2026-12-24
+
+The free plan shows four links in full on `/accounts`. A second MoneyForward
+page lists all of them and can refresh each one. Only the structure was
+recorded, in the owner's signed-in Chrome.
+
+- **Page:** `https://moneyforward.com/vault?return_url=vpass://`, opened with a
+  MoneyForward ME session, redirects to
+  `https://account.moneyforward.com/yushan/accounts`. It needs no sign-in of its
+  own.
+- **List:** the page reads `GET https://api.account.moneyforward.com/accounts`,
+  an event stream that stays open. Its first `account-list-update` event holds
+  `{ account_list: [...] }`, 37 links in 16 KB. Each has `id`, `service_name`,
+  `service_category_name`, `last_succeeded_at`, `last_aggregated_at`,
+  `next_aggregated_at`, `is_suspended`, `status_code`, `status_message` and
+  `error_code`, besides display fields. The times are RFC 3339 with an offset;
+  `next_aggregated_at` is absent when no automatic update is planned.
+- **States:** `status_code` 0 is normal. A link that needs the owner to
+  authenticate again has code 2 and still a next time. Three links with code 0
+  had no update since August and are not updated automatically.
+- **Refresh:**
+  `POST https://api.account.moneyforward.com/accounts/aggregate/{id}` without a
+  body. `last_aggregated_at` moves when the update ends, also after a temporary
+  error; `last_succeeded_at` only after a success.
+- **Next automatic update:** a press recomputes `next_aggregated_at`. Pressing
+  one link a second time gave it another, earlier time, so it is counted from
+  the last update with a part that varies. After the presses
+  every normal link was next due 35 hours or more later; one with a temporary
+  error, 16 hours later.
+- **Result:** 28 links were pressed one after another. 26 ended normally and two
+  with a temporary error. No limit, confirmation or second factor appeared.
+- **Not observed:** a refused press, a limit on presses per day, and whether the
+  collector's passkey session is accepted there as the browser's is.
 
 ## A securities account has no ledger (observed 2026-12-24)
 
@@ -377,6 +414,33 @@ recorded.
   page and asks for no months
   ([ADR 0027, amendment 2026-12-24](../adr/0027-moneyforward-collector-account-identity.md#amendment-2026-12-24-an-account-without-a-transaction-ledger)).
   No parser reads the holdings.
+
+### Daily asset history (observed 2026-12-24)
+
+Every detail page has a chart `資産の時系列推移` with the ranges 1, 3 and 6
+months, 1 year and `全期間`. The buttons load
+`GET /update_chart/{30|90|180|365|all}` with the query `account_id_hash` (the id
+in the page's own path), `include_lia=true` and `type=account`, and the header
+`x-requested-with: XMLHttpRequest`. No CSRF token is needed. The page itself
+holds only the last month.
+
+- The answer is `text/javascript`, about 10 KB: `categoriesData` is an array of
+  days (`'YYYY-MM-DD'`) and each series has a `name` and one number per day. The
+  three bank accounts had one series, the securities account two.
+- `all` held about 290 days up to the current day, the same number for each of
+  the four accounts in the display slots.
+- MoneyForward erases the history when the link is deleted. For an account
+  Kogane collects directly, the days before its first direct run may be nowhere
+  else: SBI Securities' daily total before its first direct run is not in the
+  direct evidence. A bank's can be rebuilt from its transactions.
+
+The collector stores the `all` answer unchanged for every account in each run
+(dataset `asset-history`, `account-NN-asset-history.js`). The answer is an
+addition to the page: if it fails, takes over 30 seconds or names no day, the
+run logs `moneyforward-asset-history-unavailable` with the account's ordinal and
+a reason and goes on without it, and a refused answer's cookies are ignored so
+that it can't end the run's session. No parser reads it, so it has no Processor
+dataset. Before a link is deleted, check that its last run stored this file.
 
 ## Runtime feasibility and recommendation
 
@@ -406,8 +470,7 @@ central runs; replay under new fixed contract namespaces.
 
 - MoneyForward HTML revision/private route change frequency in long-term
   operation
-- Actual source refresh frequency/delays for free accounts, and any limit on
-  refreshing one link by request; the free plan has
+- Any limit on how often one link may be refreshed by request; the free plan has
   [no bulk refresh or increased frequency](smbc-bank.md)
 - Safe official export routes for off-screen data older than 12 months
 - Per-linked-source pending/posted semantics and reconciliation with official

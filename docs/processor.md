@@ -634,7 +634,7 @@ contract in `packages/collection/src/stages.ts`, before this table is reached.
 ```text
 observation_sweep → collection_scan → identity_sweep → instrument_auto_adoption
   → account_connection_review → balance_projection → reconciliation_sweep → card_debit_account_sweep → card_settlement_sweep
-  → card_settlement_auto → purchase_recognition
+  → card_settlement_auto → own_transfer_auto → purchase_recognition
   → reward_claims_sweep → reward_read_projection → price_promotion
   → report_job → maintenance_survey → operation_dispatch → decision_outbox
   → audit_overflow
@@ -734,6 +734,13 @@ migration 0129;
 [card-settlements.md](card-settlements.md#automatic-acceptance),
 [ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)).
 
+`own_transfer_auto` shares the same flag and runs next: rule
+`own-transfer-auto-v1` adopts a transfer between two of the owner's SBI Shinsei
+accounts whose rows name each other, reading only what changed since its cursor
+(`own_transfer_auto_cursor`, migration 0168;
+[economic events](economic-events.md#automatic-own-transfers),
+[ADR 0154](adr/0154-own-transfer-auto-rule.md)).
+
 `purchase_recognition` runs only while `PURCHASE_RECOGNITION_ENABLED` is `"1"`
 or `"true"` (`"true"` in production since 2026-09-24); it turns adopted
 Vpass/MyJCB usage rows into purchase and refund events with rule decisions,
@@ -808,12 +815,12 @@ the plan includes per month):
 - the later ticks of that hour skip the lanes that recompute from stored state
   (`identity_sweep`, `instrument_auto_adoption`, `account_connection_review`,
   `balance_projection`, `reconciliation_sweep`, `card_debit_account_sweep`,
-  `card_settlement_sweep`, `card_settlement_auto`, `purchase_recognition`,
-  `reward_claims_sweep`, `reward_read_projection`, `price_promotion`,
-  `report_job`, `decision_outbox`),
-  each with a `{"event":<lane>,"skipped":"read_budget"}` line and no tick
-  record. Collection, parsing, operation dispatch, the maintenance survey and
-  the audit overflow keep their cadence;
+  `card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto`,
+  `purchase_recognition`, `reward_claims_sweep`, `reward_read_projection`,
+  `price_promotion`, `report_job`, `decision_outbox`), each with a
+  `{"event":<lane>,"skipped":"read_budget"}` line and no tick record.
+  Collection, parsing, operation dispatch, the maintenance survey and the audit
+  overflow keep their cadence;
 - the identity sweep is the exception while it drains a backlog: when its
   latest tick record is from the last 15 minutes, ran, made progress (sealed a
   run or identified an observation) and took a full page
@@ -882,6 +889,7 @@ each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 | `card_debit_account_sweep`  | `scanned`, `read`, `refused`, `written`                                                                                                                                                                                             |
 | `card_settlement_sweep`     | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
 | `card_settlement_auto`      | `assessed`, `wouldAccept`, `accepted`, `withdrawn`, `refused`, `truncated` ([card-settlements.md](card-settlements.md#automatic-acceptance))                                                                                        |
+| `own_transfer_auto`         | `read` (unclaimed transfer rows), `pairs`, `adopted`, `refused`, `skipped` by reason ([economic-events.md](economic-events.md#automatic-own-transfers))                                                              |
 | `purchase_recognition`      | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
 | `reward_claims_sweep`       | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
 | `price_promotion`           | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |
@@ -937,11 +945,12 @@ report the latest tick of each lane as `laneTicks`; reading them is in
 
 ### 6.2 Lane audit records
 
-Seven lanes write rule decisions, economic commits or proposals:
+Eight lanes write rule decisions, economic commits or proposals:
 `instrument_auto_adoption`, `account_connection_review`, `reconciliation_sweep`,
-`card_settlement_sweep`, `card_settlement_auto`, `purchase_recognition` and
-`maintenance_survey`. Each tick of one of them that wrote any also appends one
-`lane` record to the common audit log (`src/lane-audit.ts`,
+`card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto`,
+`purchase_recognition` and `maintenance_survey`. Each tick of one of them that
+wrote any also appends one `lane` record to the common audit log
+(`src/lane-audit.ts`,
 [audit log](audit-log.md#the-processors-own-records-alarm-and-lane),
 [ADR 0064](adr/0064-common-audit-log.md#amendment-the-alarm-and-lane-writers-slice-s7-2026-11-06)):
 principal `lane:<lane>` (hyphens for underscores), operation `lane.tick`,
@@ -1062,10 +1071,10 @@ or old-bucket binding in the Processor.
 
 ## 9. Flags
 
-| Flag                                 | Default   | What it gates                                                                                             |
-| ------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------- |
-| `SHARED_R2_INGEST_ENABLED`           | `"false"` | the Queue consumer **and** the `collection_scan` lane                                                     |
-| `OPS_DISPATCH_ENABLED`               | `"false"` | the `operation_dispatch` lane                                                                             |
+| Flag                       | Default   | What it gates                                         |
+| -------------------------- | --------- | ----------------------------------------------------- |
+| `SHARED_R2_INGEST_ENABLED` | `"false"` | the Queue consumer **and** the `collection_scan` lane |
+| `OPS_DISPATCH_ENABLED`     | `"false"` | the `operation_dispatch` lane                         |
 
 Only `"1"` and `"true"` enable. An absent, empty or misspelled value leaves
 the Processor doing what it does today. `MAINTENANCE_SURVEY_ENABLED` gates
@@ -1230,7 +1239,10 @@ primary key.
 
 Manifest `1.2.0` also matches the exact EPOS Net login notice. It first
 looks for a recorded `epos-net` attempt in the stated minute through
-receipt. With no such attempt it checks the latest MoneyForward run and
+receipt, then an unclaimed press of MoneyForward's 更新 that its collector
+recorded from four minutes before that minute
+([ADR 0140](adr/0140-login-notice-correlation.md#amendment-2026-12-24--a-recorded-press-explains-the-notice)).
+With neither it checks the latest MoneyForward run and
 the published account index in the claim transaction. A single fresh
 successful institution minute must agree with the notice and a verified
 v2 provider on the same run's detail. Missing, late, contradictory and

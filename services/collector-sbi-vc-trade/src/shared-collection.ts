@@ -145,8 +145,7 @@ export function sharedOutcome(manifest: CollectionManifest): {
 } {
   if (manifest.status === "success") {
     // The collector walks every historical page to exhaustion and verifies the
-    // provider's own pagination totals, so everything this run set out to read
-    // is complete. A document outside its `range` has no unit (ADR 0154).
+    // provider's own pagination totals, so the requested snapshot is complete.
     return { providerOutcome: "success", coverageStatus: "complete" };
   }
   return {
@@ -236,8 +235,7 @@ function runFields(input: SharedRunInput, transformations: TerminalTransformatio
       ? {}
       : { acquisitionSessionRef: input.identity.acquisitionSessionRef }),
     requestedScope: {
-      // A run that skipped older documents did not ask for a whole snapshot.
-      scopeKind: input.manifest.range === "recent" ? "unspecified" : "full_snapshot",
+      scopeKind: "full_snapshot",
       startValue: null,
       endValue: null,
       unitKeys: units.map((unit) => unit.unitKey),

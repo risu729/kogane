@@ -1665,7 +1665,8 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
   and names the first sources with every code; `offset` reads the rest, and
   `detail: "full"` (unpaged) or `kogane.schedules.read` gives each job.
 - The `coverage` block costs about 100 bytes: on the synthetic store the
-  summary is still one page.
+  summary is still one page. Since 2026-12-24 the registry has more than 20
+  lines even with one failing source, so a summary takes at least two pages.
 - The tool's description stays within the 2,048 characters a client accepts
   (2,045), shortened elsewhere to make room.
 - A client that read the summary as one answer must follow
@@ -1689,7 +1690,8 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
   last before 20 lines; the pages name every source once, in order, each
   line with its source's reasons, jobs and every failure and terminal code;
   a page from offsets 1, 7 and the last lists the walk's lines there; the
-  synthetic summary is one page with equal lines still shared; an offset
+  synthetic summary fills each page to 20 lines, with equal lines still
+  shared; an offset
   past the end is an empty last page; 60 jobs under no source are
   `CollectionQualityLimitError`; a page over 8 KB, a misplaced or missing
   `nextOffset`, a source named twice, a wrong `offset` or no `coverage`

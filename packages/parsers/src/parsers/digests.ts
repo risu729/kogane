@@ -165,9 +165,9 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-foreign-trade-records.ts":
       "cc8d28714c581f66f3fe972b9a1d27e1e2821178a2ec2948a2ca85f9d1925d3e",
     "poc/observation-pipeline/src/parsers/sbi-income-history-schema.ts":
-      "7dd0e1519cb85735d1aac740bb375c45507ed6e495f3a51b3b33d69b161c5907",
+      "4c5aaa1dfe2cb51d89ddb24beab9d851118b92041f44eea9171e758f33662119",
     "poc/observation-pipeline/src/parsers/sbi-income-history.ts":
-      "918b790cb73605dab05c0f28a7dca729abd193ff6c092944708dd424dfdc5bcd",
+      "4b982511930e9b878f39af833c7aa69ee278ba79a97a086dbdde4bcf8bdb46fd",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-balance-summary-and-stage.ts":
       "afed75b6bba5c0934a7be8085dda09d3ccb24992ea1dfead6968c7a4489b5be3",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-common.ts":
@@ -992,8 +992,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-income-payments": {
-      version: "0.1.3",
-      codeDigest: "0886a5a62d9a97de23143d926ed749c63abd8fd6b1e52b726ece524555477e10",
+      version: "0.1.4",
+      codeDigest: "f4fa7298f379f5ed34558024f42ed992ff74ebdde74d9f1623aeee2f19e1ecde",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1010,8 +1010,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-realised-gains": {
-      version: "0.1.3",
-      codeDigest: "0886a5a62d9a97de23143d926ed749c63abd8fd6b1e52b726ece524555477e10",
+      version: "0.1.4",
+      codeDigest: "f4fa7298f379f5ed34558024f42ed992ff74ebdde74d9f1623aeee2f19e1ecde",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

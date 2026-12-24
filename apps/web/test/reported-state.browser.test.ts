@@ -48,7 +48,7 @@ describe.if(runnable)("reported state on a date", () => {
     source: "sbi-securities",
     dataset: "income-payments",
     parser: "sbi-income-payments",
-    version: "0.1.3",
+    version: "0.1.4",
     fetchedAt: "2026-09-08T03:00:00Z",
     claim: "complete",
   });

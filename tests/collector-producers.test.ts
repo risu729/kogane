@@ -32,6 +32,9 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as recruit from "../services/collector-recruit/src/inquiry.ts";
+import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
+import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiShinseiHistory from "../services/collector-sbi-shinsei/src/local/history-evidence.ts";
@@ -107,6 +110,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       producer: prestiaBank.PRESTIA_BANK_PRODUCER,
     },
   ],
+  "collector-yodobashi": [
+    {
+      file: "src/storage.ts",
+      sourceName: "YODOBASHI_SOURCE",
+      source: yodobashi.YODOBASHI_SOURCE,
+      producerName: "YODOBASHI_PRODUCER",
+      producer: yodobashi.YODOBASHI_PRODUCER,
+    },
+  ],
   "collector-epos": [
     {
       file: "src/storage.ts",
@@ -114,6 +126,31 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: epos.EPOS_SOURCE,
       producerName: "EPOS_PRODUCER",
       producer: epos.EPOS_PRODUCER,
+    },
+  ],
+  "collector-recruit": [
+    {
+      file: "src/inquiry.ts",
+      sourceName: "RECRUIT_POINT_SOURCE",
+      source: recruit.RECRUIT_POINT_SOURCE,
+      producerName: "RECRUIT_POINT_PRODUCER",
+      producer: recruit.RECRUIT_POINT_PRODUCER,
+    },
+    {
+      file: "src/inquiry.ts",
+      sourceName: "PONTA_SOURCE",
+      source: recruit.PONTA_SOURCE,
+      producerName: "PONTA_PRODUCER",
+      producer: recruit.PONTA_PRODUCER,
+    },
+  ],
+  "collector-wester-points": [
+    {
+      file: "src/storage.ts",
+      sourceName: "WESTER_POINTS_SOURCE",
+      source: westerPoints.WESTER_POINTS_SOURCE,
+      producerName: "WESTER_POINTS_PRODUCER",
+      producer: westerPoints.WESTER_POINTS_PRODUCER,
     },
   ],
   "collector-sbi-securities": [
