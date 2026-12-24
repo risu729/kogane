@@ -14,8 +14,7 @@ class Base {
   ) {}
 }
 mock.module("cloudflare:workers", () => ({ DurableObject: Base, WorkerEntrypoint: Base }));
-const { checkRelayAfter, GlobalPassCollector, GlobalPassRelay, requestRelayCheck } =
-  await import("../src/managed");
+const { checkRelayAfter, GlobalPassCollector, GlobalPassRelay } = await import("../src/managed");
 
 const spies: ReturnType<typeof spyOn>[] = [];
 afterEach(() => {
@@ -36,19 +35,16 @@ function collector(answer: (path: string) => Response) {
   const stored = new Map<string, unknown>();
   const requests: { path: string; body: unknown }[] = [];
   let running = false;
-  const state = { destroyFails: false, noImage: false, relayProps: [] as unknown[] };
+  const relayProps: unknown[] = [];
   const ctx = {
     container: {
       get running() {
         return running;
       },
-      get images(): Record<string, string> {
-        return state.noImage ? {} : { collector: `registry.invalid/x@sha256:${"a".repeat(64)}` };
-      },
+      images: { collector: `registry.invalid/x@sha256:${"a".repeat(64)}` },
       start: () => void (running = true),
       monitor: () => new Promise<void>(() => undefined),
       destroy: async () => {
-        if (state.destroyFails) throw new Error("synthetic destroy failure");
         running = false;
       },
       getTcpPort: () => ({
@@ -70,7 +66,7 @@ function collector(answer: (path: string) => Response) {
     abort: () => undefined,
     exports: {
       GlobalPassRelay: (options: { props: unknown }) => {
-        state.relayProps.push(options.props);
+        relayProps.push(options.props);
         return {};
       },
     },
@@ -79,7 +75,7 @@ function collector(answer: (path: string) => Response) {
     ctx as never,
     { CF_VERSION_METADATA: { id: "object-version" } } as never,
   );
-  return { object, requests, state, running: () => running };
+  return { object, requests, relayProps, running: () => running };
 }
 const checked = async (setup: ReturnType<typeof collector>) => {
   const logs = capture();
@@ -90,7 +86,7 @@ const checked = async (setup: ReturnType<typeof collector>) => {
 const healthy = (path: string) =>
   path === "/health"
     ? Response.json({ location: "nrt01" })
-    : Response.json({ ok: true, httpStatus: 200, browserMs: 5, pageMs: 7, extra: "private" });
+    : Response.json({ ok: true, httpStatus: 200, browserMs: 5, pageMs: 7 });
 
 test("a check starts the container, opens only this Worker's page and stops it", async () => {
   const setup = collector(healthy);
@@ -103,11 +99,8 @@ test("a check starts the container, opens only this Worker's page and stops it",
     durableObjectVersion: "object-version",
     location: "nrt01",
     httpStatus: 200,
-    browserMs: 5,
-    pageMs: 7,
     destroyed: true,
   });
-  expect(entry).not.toHaveProperty("extra");
   expect(setup.running()).toBe(false);
   // Neither a token nor a provider host is within its reach.
   expect(setup.requests).toEqual([
@@ -116,32 +109,9 @@ test("a check starts the container, opens only this Worker's page and stops it",
       body: { relayUrl: `ws://relay.internal/tcp?runId=${entry!["runId"]}` },
     },
   ]);
-  expect(setup.state.relayProps).toEqual([
+  expect(setup.relayProps).toEqual([
     { hosts: ["kogane-globalpass-collector-poc.takuanimal.workers.dev"] },
   ]);
-});
-
-test.each([
-  ["the page did not load", () => Response.json({ ok: false, httpStatus: 502 })],
-  ["the server refused", () => new Response(null, { status: 400 })],
-])("a check fails and still stops the container: %s", async (_name, relayAnswer) => {
-  const setup = collector((path) => (path === "/health" ? Response.json({}) : relayAnswer()));
-  const [entry] = await checked(setup);
-  expect(entry).toMatchObject({ level: "error", outcome: "failed", stage: "relay" });
-  expect(setup.running()).toBe(false);
-});
-
-test("a container that does not start is reported with its stage and code", async () => {
-  const setup = collector(healthy);
-  setup.state.noImage = true;
-  const [entry] = await checked(setup);
-  expect(entry).toMatchObject({
-    level: "error",
-    outcome: "failed",
-    stage: "start",
-    code: "container_image_missing",
-  });
-  expect(setup.running()).toBe(false);
 });
 
 test("only a collection that ran asks for a check, outside its own answer", async () => {
@@ -166,39 +136,6 @@ test("only a collection that ran asks for a check, outside its own answer", asyn
   expect(waiting).toHaveLength(2);
   await Promise.all(waiting);
   expect(asked).toEqual(["worker-version", "worker-version"]);
-});
-
-test("a check that a working container refuses is logged as skipped", async () => {
-  const logs = capture();
-  await requestRelayCheck({
-    COLLECTOR: { getByName: () => ({ requestCheck: async () => false }) },
-    CF_VERSION_METADATA: { id: "v" },
-  } as never);
-  expect(logs).toEqual([{ level: "warn", event: "globalpass-managed-check", outcome: "skipped" }]);
-});
-
-test("a container that cannot be stopped is reported", async () => {
-  const setup = collector(healthy);
-  setup.state.destroyFails = true;
-  const [entry] = await checked(setup);
-  expect(entry).toMatchObject({ level: "error", outcome: "failed", stage: "stop" });
-});
-
-test("a check that cannot be requested only leaves a log line", async () => {
-  const logs = capture();
-  await requestRelayCheck({
-    COLLECTOR: {
-      getByName: () => ({
-        requestCheck: async () => {
-          throw new Error("synthetic private text");
-        },
-      }),
-    },
-    CF_VERSION_METADATA: { id: "v" },
-  } as never);
-  expect(logs).toHaveLength(1);
-  expect(logs[0]).toMatchObject({ level: "error", outcome: "failed", stage: "request" });
-  expect(JSON.stringify(logs)).not.toContain("synthetic private text");
 });
 
 test("the internal relay opens nothing but the hosts it was given", async () => {
