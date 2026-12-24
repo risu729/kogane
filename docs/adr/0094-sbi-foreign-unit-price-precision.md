@@ -212,16 +212,16 @@ the values of one metric, account and unit, so a capture in which SBI's first
 two figures differ was stored as a conflict and neither figure was adopted
 ([#446](https://github.com/risu729/kogane/issues/446)).
 
-| Provider metric                | Metric                          |
-| ------------------------------ | ------------------------------- |
-| `buy_possible_amount`          | `broker.buying-power` (as before) |
-| `remaining_buy_possible_amount` | `broker.remaining-buying-power` |
-| `transfer_possible_amount`     | `broker.transferable-amount`    |
+| Provider metric                 | Metric                            |
+| ------------------------------- | --------------------------------- |
+| `buy_possible_amount`           | `broker.buying-power` (as before) |
+| `remaining_buy_possible_amount` | `broker.remaining-buying-power`   |
+| `transfer_possible_amount`      | `broker.transferable-amount`      |
 
 All three stay capacities: non-additive, in the overlap group
 `sbi-securities:foreign-cash-vs-capacity`, and never part of a total. What
 separates the first two is not stated by SBI's page and stays unverified; the
-names repeat the provider's fields and claim nothing more.
+names follow the provider's fields and claim nothing more.
 `transfer_possible_amount` has been blank in every capture checked, so it gives
 no row yet. It is separated now because it would conflict the same way.
 
