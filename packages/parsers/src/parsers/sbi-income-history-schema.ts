@@ -369,10 +369,12 @@ function currencySuffix(category: string): "Lc" | "" {
 }
 
 /**
- * Rows of one day have no stated order, so two pages could repeat one and drop
- * another while every count still agrees. Then the category's own total differs.
+ * Rows of one day have no stated order, and a row can appear between two
+ * requests, so a full page can hold a row twice or push one out while every
+ * count still agrees. Then the category's own total differs. A page that is not
+ * full holds every row its count asks for and needs no such check.
  */
-function checkPagedTotals(
+function checkRowTotals(
   records: readonly Record<string, unknown>[],
   totals: ReadonlyMap<string, unknown>,
   kind: IncomeHistoryKind,
@@ -438,8 +440,8 @@ export function validateIncomeHistory(input: unknown, kind: IncomeHistoryKind): 
         string,
         unknown
       >[];
-      // Every page but the last is full, so a repeated or short page never
-      // balances against another one.
+      // Every page but the last is full, so a short page never balances against
+      // another one; `checkRowTotals` finds a repeated one.
       if (
         pageRows.length !==
         Math.min(INCOME_HISTORY_PAGE_SIZE, summary.total - page * INCOME_HISTORY_PAGE_SIZE)
@@ -514,8 +516,8 @@ export function validateIncomeHistory(input: unknown, kind: IncomeHistoryKind): 
       [...counts].some(([category]) => !summary.counts.has(category))
     )
       throw new IncomeHistoryError("sbi_income_history_count");
-    if (paged)
-      checkPagedTotals(
+    if (summary.total >= INCOME_HISTORY_PAGE_SIZE)
+      checkRowTotals(
         records.map(({ row }) => row),
         summary.totals,
         kind,

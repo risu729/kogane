@@ -23,7 +23,8 @@ rather than describing an intention as a fact.
 A history of more than 30 rows is collected as several pages, in the bundle
 `sbi-provider-income-history-v2` with `nextRowsTexts`. 0.1.4 reads both bundles.
 A row of a later page has the locator `json:$.nextRowsTexts[n]...`. A history of
-one page gives the same observations as 0.1.3.
+one page gives the same observations as 0.1.3, but a full page of 30 rows must
+also add up to the category totals.
 
 | Parser              | Previous | Release |
 | ------------------- | -------- | ------- |

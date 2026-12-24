@@ -388,8 +388,8 @@ date. These GETs use the observed `offset=1&limit=30`, existing cookies and
 referer; no collection window or login is added. When the summary counts more
 than 30 rows, the next pages are read by row offset (`31`, `61`, ..., at most
 100 pages). Summary counts, category counts and the rows of every page must
-agree, and with more than one page each category's amounts must add up to its
-stated total. A mismatch, unknown products/accounts/currencies or a missing
+agree, and from 30 rows on each category's amounts must add up to its stated
+total. A mismatch, unknown products/accounts/currencies or a missing
 source makes its `income-history-income` or `income-history-gains` unit and the
 run partial.
 

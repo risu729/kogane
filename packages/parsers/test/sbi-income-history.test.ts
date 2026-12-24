@@ -60,6 +60,29 @@ test("equivalent numeric spelling, labels and yen equivalents do not split origi
   );
 });
 
+test("a full single page whose oldest row was pushed out by a new one is refused", () => {
+  const bundle = incomeBundle("income");
+  const summary = JSON.parse(bundle.summaryText);
+  Object.assign(summary, { receivedTotal: 30 * 14, countTotal: 30 });
+  summary.dividendsSummaries = [
+    {
+      ...summary.dividendsSummaries[0],
+      receivedTotal: 30 * 14,
+      dividendTotal: 30 * 20,
+      taxTotal: 30 * 6,
+      count: 30,
+    },
+  ];
+  const row = JSON.parse(bundle.rowsText).dividends[0];
+  const page = (first: unknown) =>
+    JSON.stringify({ dividends: [first, ...Array.from({ length: 29 }, () => row)] });
+  const full = { ...bundle, summaryText: JSON.stringify(summary) };
+  expect(validateIncomeHistory({ ...full, rowsText: page(row) }, "income").totalCount).toBe(30);
+  expect(() =>
+    validateIncomeHistory({ ...full, rowsText: page({ ...row, receivedAmount: 15 }) }, "income"),
+  ).toThrow("sbi_income_history_count");
+});
+
 test("sale metrics keep provider amounts and per-unit values, without recomputing gains", () => {
   const result = sbiRealisedGains.parse(bytes(incomeBundle("gains")), meta("realised-gains"));
   expect(

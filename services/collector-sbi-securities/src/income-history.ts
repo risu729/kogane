@@ -27,7 +27,10 @@ const incomeSourceKeys = (kind: IncomeHistoryKind, rowPages: number): string[] =
   ...Array.from({ length: rowPages }, (_, index) => incomeSourceKey(kind, "rows", index + 1)),
 ];
 
-/** Only observed request values; `offset` is the 1-based number of a page's first row. */
+/**
+ * Only observed request values. `offset` is the 1-based number of a page's
+ * first row: seen on dividends, assumed for gains, whose one row cannot tell.
+ */
 export function incomeHistoryUrl(
   baseUrl: string,
   kind: IncomeHistoryKind,

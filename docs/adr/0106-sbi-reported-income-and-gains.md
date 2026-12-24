@@ -162,9 +162,10 @@ stated order.
 - Every page but the last must hold 30 rows and the last one the rest. The
   counts per category must match as before.
 - Rows of one day can change places between two requests, so a page could repeat
-  one row and lose another without changing any count. With more than one page,
-  the received amounts of each category (in yen, or in USD for US stock) must
-  therefore add up to the category's own total, and the gains to theirs.
+  one row and lose another without changing any count, and a row that appears
+  after the summary was read pushes the oldest one off a full page. From 30 rows
+  on, the received amounts of each category (in yen, or in USD for US stock)
+  must therefore add up to the category's own total, and the gains to theirs.
 - One page keeps the bundle `sbi-provider-income-history-v1` and its source
   keys. More pages give `sbi-provider-income-history-v2`, which adds
   `nextRowsTexts`; each page is its own source artifact
@@ -177,13 +178,16 @@ stated order.
 ### Consequences
 
 A history over 3,000 rows is refused with
-`sbi_income_history_pagination_unobserved`. A swap between two rows of the same
-category and the same received amount would not be noticed.
+`sbi_income_history_pagination_unobserved`. A row lost for another one of the
+same category and the same received amount (for gains, the same gain) would not
+be noticed until the next run: a swap between two pages, or a new row while the
+count is a multiple of 30.
 
 ### Verification
 
 `packages/parsers/test/sbi-income-history.test.ts` (pages, short and repeated
 pages, totals), `services/collector-sbi-securities/test/income-history.test.ts`
-(requests, sources, inventory) and
-`services/processor/test/sbi-income-history.test.ts` (publication and current
-read of two pages).
+(requests, sources, inventory),
+`services/collector-sbi-securities/test/asset-history.test.ts` (the offsets the
+main-site walk sends) and `services/processor/test/sbi-income-history.test.ts`
+(publication and current read of two pages).
