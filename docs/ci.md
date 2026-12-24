@@ -123,8 +123,8 @@ a pull request does not run only the tests its diff affects.
 
 `bun test --parallel` runs the test files of one suite in one worker process per
 CPU, each with its workspace's preload. A hosted processor shard runs two
-workers instead: each also drives a workerd process, and with three or four one
-case came close to its default 5 s deadline. It implies `--isolate`: every file
+workers instead: each also drives a workerd process, and with four one
+case took 4.9 s of its default 5 s deadline. It implies `--isolate`: every file
 gets a fresh global and module registry, so a file cannot depend on another file
 having run before it, and a value memoized in a module is computed again by each
 file. The cases of one file still run one after another. Bun collects one
@@ -460,7 +460,7 @@ variation.
 The first partitioned design (2026-10-04) ran the complete remainder on one
 runner and two serial processor shards on two others.
 
-By 2026-12-24 the suites had grown to 1,488 processor cases in 178 files. Two
+By 2026-12-24 the suites had grown to 1,489 processor cases in 178 files. Two
 causes stood out: the runners had four CPUs but each suite ran one file at a
 time, and every processor file spent about three seconds applying the same
 migrations. [#2190](https://github.com/risu729/kogane/pull/2190) runs the files

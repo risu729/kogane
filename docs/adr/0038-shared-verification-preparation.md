@@ -120,7 +120,7 @@ false and true CI with empty and nonempty browser paths.
 Status: proposed in [#2190](https://github.com/risu729/kogane/pull/2190).
 
 risu asked on 2026-12-24 for faster pull request CI, by any means, so that pull
-requests get through sooner. The suites had grown from 633 to 1,488 processor
+requests get through sooner. The suites had grown from 633 to 1,489 processor
 cases since the decision above, and a pull request waited 14 to 19 minutes.
 
 Decision:

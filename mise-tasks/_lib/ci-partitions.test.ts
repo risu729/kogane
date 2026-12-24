@@ -21,8 +21,11 @@ function defaultFiles(directory: string, prefix = ""): string[] {
     .sort();
 }
 
+/** The processor shards the workflow runs. */
+const SHARDS = [1, 2, 3];
+
 function nonemptyShards(directory: string): boolean {
-  return defaultFiles(directory).length >= 2;
+  return defaultFiles(directory).length >= SHARDS.length;
 }
 
 // The hard bound on each native process. Ten seconds suits the task listing
@@ -104,11 +107,11 @@ test(
       ]);
     const combined = new Set([...partitions.values()].flat());
     expect(combined.has("//services/processor:test")).toBe(false);
-    for (const index of [1, 2, 3]) {
+    for (const index of SHARDS) {
       const name = `//services/processor:test-shard-${index}`;
       const task = byName.get(name);
       expect(task?.run).toEqual([
-        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=${index}/3`,
+        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=${index}/${SHARDS.length}`,
       ]);
       expect(task?.dir).toBe(`${REPO_ROOT}/services/processor`);
       for (const leaf of leaves(name))
@@ -142,9 +145,10 @@ test("native Bun shards discover every default test suffix with a disjoint compl
   const directory = mkdtempSync(join(tmpdir(), "kogane-bun-shards-"));
   try {
     expect(nonemptyShards(directory)).toBe(false);
-    writeFileSync(join(directory, "solo.test.ts"), "");
+    const few = SHARDS.slice(1).map((index) => join(directory, `few-${index}.test.ts`));
+    for (const file of few) writeFileSync(file, "");
     expect(nonemptyShards(directory)).toBe(false);
-    rmSync(join(directory, "solo.test.ts"));
+    for (const file of few) rmSync(file);
     writeFileSync(join(directory, "bunfig.toml"), '[test]\npreload = ["./preload.ts"]\n');
     writeFileSync(
       join(directory, "preload.ts"),
@@ -186,12 +190,10 @@ test("${file}", async () => {
         .sort();
     expect(defaultFiles(directory)).toEqual(files.sort());
     expect(discovered([])).toEqual(defaultFiles(directory));
-    const first = discovered(["--shard=1/2"]);
-    const second = discovered(["--shard=2/2"]);
-    expect(first.length).toBeGreaterThan(0);
-    expect(second.length).toBeGreaterThan(0);
-    expect(first.filter((file) => second.includes(file))).toEqual([]);
-    expect([...first, ...second].sort()).toEqual(files);
+    const shards = SHARDS.map((index) => discovered([`--shard=${index}/${SHARDS.length}`]));
+    for (const shard of shards) expect(shard.length).toBeGreaterThan(0);
+    // Every file once: none missing, none in two shards.
+    expect(shards.flat().sort()).toEqual(files);
     const empty = Bun.spawnSync(["bun", "test", "--parallel", "--shard=33/33"], {
       cwd: directory,
       timeout: 10_000,
