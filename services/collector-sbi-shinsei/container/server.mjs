@@ -132,8 +132,7 @@ function validateHandoff(value) {
     parsed.ok !== true ||
     (envelopeKeys !== "ok,responses" &&
       envelopeKeys !== "failure,ok,responses" &&
-      envelopeKeys !== "documents,foreignHoldings,history,ok,responses") ||
-    !["string", "undefined"].includes(typeof parsed.foreignHoldings) ||
+      envelopeKeys !== "documents,history,ok,responses,termDeposits") ||
     !parsed.responses ||
     typeof parsed.responses !== "object" ||
     Array.isArray(parsed.responses)
@@ -242,7 +241,7 @@ async function collectAuthenticatedReadsInPage(session) {
         credentials: "include",
         cache: "no-store",
         redirect: "manual",
-        ...(stage === "history" || stage === "foreign-holdings" || stage.startsWith("report-")
+        ...(stage === "history" || stage === "term-deposits" || stage.startsWith("report-")
           ? { signal: AbortSignal.timeout(30_000) }
           : {}),
         headers: {
@@ -590,31 +589,33 @@ async function collectAuthenticatedReadsInPage(session) {
       documents.list = "";
       documents.downloads = [];
     }
-    // The foreign-currency contract list, only for its usage check (ADR 0152).
-    // It is read last, so a refusal cannot cost the run any other data, and a
-    // failed or oversized answer leaves the check unreadable. A holdings page of
-    // 16 savings rows is a few KiB; the cap keeps the handoff inside its limit.
-    let foreignHoldings = "";
-    if (Date.now() < deadline) {
+    // The two contract lists, only for their usage checks (ADR 0152). They are
+    // read last, so a refusal cannot cost the run any other data; one that
+    // fails or is oversized leaves its check unreadable. An answer with 16
+    // savings rows is a few KiB; the cap keeps the handoff inside its limit.
+    const termDeposits = { yen: "", foreign: "" };
+    const firstPage = {
+      moduleCode: "ALL",
+      inquiryType: "F",
+      uniqueRefNo: "",
+      pageNo: "1",
+      sortOrderType: "DDA",
+    };
+    for (const [key, path, requestParam] of [
+      ["yen", "/SFC/app/AIYD_YenDepositAdapter/getYenProductDetails", firstPage],
+      [
+        "foreign",
+        "/SFC/app/AIFD_ForeignCurrencyDepositsAdapter/getForeignCurrencyProductDetails",
+        { ...firstPage, currencyType: "ALL" },
+      ],
+    ]) {
+      if (Date.now() >= deadline) break;
       try {
-        const holdings = await read(
-          "/SFC/app/AIFD_ForeignCurrencyDepositsAdapter/getForeignCurrencyProductDetails",
-          {
-            requestParam: {
-              moduleCode: "ALL",
-              currencyType: "ALL",
-              inquiryType: "F",
-              pageNo: "1",
-              sortOrderType: "DDA",
-              uniqueRefNo: "",
-            },
-          },
-          "foreign-holdings",
-        );
-        if (handoffBytes(holdings.raw) <= 256 * 1024) foreignHoldings = holdings.raw;
+        const { raw } = await read(path, { requestParam }, "term-deposits");
+        if (handoffBytes(raw) <= 256 * 1024) termDeposits[key] = raw;
       } catch {}
     }
-    return JSON.stringify({ ok: true, responses, history, documents, foreignHoldings });
+    return JSON.stringify({ ok: true, responses, history, documents, termDeposits });
   } catch (error) {
     return fail(error?.stage ?? "read-failed");
   } finally {

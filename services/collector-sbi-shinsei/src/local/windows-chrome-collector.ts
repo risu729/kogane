@@ -148,7 +148,7 @@ export function parseCollectionHandoff(
       ...(partial ? ["failure"] : []),
       ...(Object.hasOwn(input, "history") ? ["history"] : []),
       ...(Object.hasOwn(input, "documents") ? ["documents"] : []),
-      ...(Object.hasOwn(input, "foreignHoldings") ? ["foreignHoldings"] : []),
+      ...(Object.hasOwn(input, "termDeposits") ? ["termDeposits"] : []),
     ],
     "collector",
   );
@@ -278,10 +278,7 @@ export function parseCollectionHandoff(
         : []),
     ],
     failures,
-    usageChecks: termDepositUsage({
-      yenDeposit: validated.find(({ plan }) => plan.key === "yenDeposit")?.response.data,
-      foreignHoldings: root.foreignHoldings,
-    }),
+    usageChecks: termDepositUsage(root.termDeposits),
   };
 }
 

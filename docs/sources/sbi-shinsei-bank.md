@@ -1304,28 +1304,36 @@ those semantics and does not prove a successful production collection.
 
 ### Daily usage checks (2026-12-24)
 
-This replaces "neither route becomes production-enabled" above for the foreign
-route: every scheduled run now reads it once, as the last read of the page, to
-answer a [usage check](../collection.md#usage-checks-adr-0152)
-([ADR 0152](../adr/0152-usage-checks.md)). The yen check needs no extra read,
-because the core `getYenDepositAccount` response carries the same lists.
+This replaces "neither route becomes production-enabled" above. After its other
+reads, a scheduled run now sends the two requests observed above once each, to
+answer two [usage checks](../collection.md#usage-checks-adr-0152)
+([ADR 0152](../adr/0152-usage-checks.md)). Neither response is stored.
 
-| Check                  | Read                                                   | Lists                                                      |
-| ---------------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
-| `yen-term-deposit`     | `getYenDepositAccount` (core read, stored)             | `responseParam.tdDetails`, `sdDetails`                     |
-| `foreign-term-deposit` | `getForeignCurrencyProductDetails` (check, not stored) | `responseParam.accountsNewOverview.tdDetails`, `sdDetails` |
+| Check                  | Read                               | Lists                                                      |
+| ---------------------- | ---------------------------------- | ---------------------------------------------------------- |
+| `yen-term-deposit`     | `getYenProductDetails`             | `responseParam.tdDetails`, `sdDetails`                     |
+| `foreign-term-deposit` | `getForeignCurrencyProductDetails` | `responseParam.accountsNewOverview.tdDetails`, `sdDetails` |
 
-A row in either list is `in_use`, two empty lists are `unused`, and anything
-else, such as a failed read or a missing list, is `unreadable`. A foreign read
-that fails, takes over 30 seconds or answers over 256 KiB changes only its
-check, never the run.
+A row in either list is `in_use`, whatever else the response holds; two empty
+lists are `unused`; anything else, such as a failed read or a missing list, is
+`unreadable`. A read that fails, takes over 30 seconds or answers over 256 KiB
+changes only its own check, never the run. Both checks are also `unreadable`
+when a core read failed or the run's ten-minute deadline passed, since the lists
+are then not read. A run that got no core response at all reports no check.
 
-No contract has been held since, so `term_deposit` stays `not_collected` and
-issue 1242 stays open. Until 2026-12-24 a yen contract would have failed the
-strict response schema, left every run partial and kept all of its balances
-unpublished. Now the response is stored as sent and the run completes; only the
-parser of that one response still refuses a contract row. The savings balances
-come from the top-page response, which the parser reads as before.
+Known limit: only the first page is read, as the site does when the page opens.
+How the bank pages these lists has not been observed, so a contract listed only
+on a later page would read as `unused`.
+
+No contract has been observed, so `term_deposit` stays `not_collected` and issue
+1242 stays open. What a yen contract does to the core `getYenDepositAccount`
+response, which has `tdDetails` and `sdDetails` too, is also unobserved. Until
+2026-12-24 a row there failed the response schema, left the run partial and kept
+all of its balances unpublished. Now the response is stored as sent, and
+`sbi-shinsei-yen-deposit-account` 0.1.3 reads the savings rows as before and
+warns that the contract is not read. The savings balances therefore stay
+current, while the money in the contract is in no balance until issue 1242 is
+done. Any other unknown field still fails the schema.
 
 ## Online monthly PDF report observation (2026-11-09)
 

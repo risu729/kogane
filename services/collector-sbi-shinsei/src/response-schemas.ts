@@ -17,8 +17,9 @@ export function validateKnownResponse(schema: ResponseSchemaId, value: unknown):
       return validateExchangeRate(value);
     case "sbi-shinsei-yen-deposit-account-v1":
       return validateYenDeposit(value);
+    case "sbi-shinsei-yen-holdings-v1":
     case "sbi-shinsei-foreign-holdings-v1":
-      return validateForeignHoldings(value);
+      return validateHoldings(value);
     case "sbi-shinsei-period-activity-v1":
       inspectSavingsPeriod(value);
       return value as JsonObject;
@@ -266,16 +267,15 @@ function validateExchangeRate(value: unknown): JsonObject {
 }
 
 /**
- * Only what the usage check reads (src/term-deposit-usage.ts). Nothing of this
- * response is stored, and a contract, never seen so far, may bring fields that
- * the observed empty answer lacks, so other fields are not refused.
+ * Only what the usage checks need (src/term-deposit-usage.ts). Nothing of these
+ * responses is stored, and a contract, never seen so far, may bring fields that
+ * the observed empty answers lack, so other fields are not refused.
  */
-function validateForeignHoldings(value: unknown): JsonObject {
-  const root = object(value, "foreignHoldings");
-  const header = object(root.header, "foreignHoldings.header");
-  successCode(header.adapterResultCode, "foreignHoldings.header.adapterResultCode");
-  const response = object(root.responseParam, "foreignHoldings.responseParam");
-  object(response.accountsNewOverview, "foreignHoldings.responseParam.accountsNewOverview");
+function validateHoldings(value: unknown): JsonObject {
+  const root = object(value, "holdings");
+  const header = object(root.header, "holdings.header");
+  successCode(header.adapterResultCode, "holdings.header.adapterResultCode");
+  object(root.responseParam, "holdings.responseParam");
   return root;
 }
 
@@ -361,9 +361,8 @@ function validateYenDeposit(value: unknown): JsonObject {
     optionalScalars(module, Object.keys(module), label);
   });
   // A contract in either list has never been seen, so its row is not checked
-  // here. The capture is kept as it is and the usage check reports it (ADR
-  // 0152); refusing it would leave the whole run partial, and every balance of
-  // that run unpublished.
+  // here. The capture is kept as it is; refusing it would leave the whole run
+  // partial, and every balance of that run unpublished.
   for (const key of ["tdDetails", "sdDetails"] as const) {
     if (response[key] !== undefined && !Array.isArray(response[key])) {
       throw unknown(`${labelOf("yenDeposit.responseParam", key)} must be an array`);

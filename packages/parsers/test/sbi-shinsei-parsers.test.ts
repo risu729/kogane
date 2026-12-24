@@ -428,10 +428,30 @@ describe("SBI Shinsei yen deposit", () => {
       sbiShinseiYenDepositAccount.parse(encode(unknown), artifact("yen-deposit-account")),
     ).toThrow(/unknown field/u);
     const unsupported = value("yen-deposit-account");
-    (unsupported["responseParam"] as Record<string, unknown>)["tdDetails"] = [{}];
+    (unsupported["responseParam"] as Record<string, unknown>)["loanDetails"] = [{}];
     expect(() =>
       sbiShinseiYenDepositAccount.parse(encode(unsupported), artifact("yen-deposit-account")),
     ).toThrow(/cardinality/u);
+  });
+
+  test("a deposit contract leaves the balances as they are and is not read", () => {
+    const parse = (root: Record<string, unknown>) =>
+      sbiShinseiYenDepositAccount.parse(encode(root), artifact("yen-deposit-account"));
+    const root = value("yen-deposit-account");
+    const response = root["responseParam"] as Record<string, unknown>;
+    response["tdDetails"] = [];
+    response["sdDetails"] = [];
+    const without = parse(root);
+    response["tdDetails"] = [{ principal: "SYNTHETIC-CONTRACT" }];
+    const held = parse(root);
+    expect(JSON.stringify(held)).not.toContain("SYNTHETIC-CONTRACT");
+    expect(held.warnings).toEqual(["tdDetails: deposit contracts are not read"]);
+    expect(held.coverage).toEqual(without.coverage!);
+    const figures = (result: typeof held) =>
+      result.observations.map(({ extra: _extra, ...observation }) => observation);
+    expect(figures(held)).toEqual(figures(without));
+    response["tdDetails"] = {};
+    expect(() => parse(root)).toThrow();
   });
 
   test("validates the exact merged Layer A product-detail tree", () => {

@@ -213,7 +213,7 @@ export interface SharedRunInput {
   readonly manifest: CollectionManifest;
   /** The in-memory artifacts of this run, in the order they were collected. */
   readonly artifacts: readonly RawArtifact[];
-  /** Usage check answers (ADR 0152); none when the run ended before its reads. */
+  /** Usage check answers (ADR 0152); empty when the run ended before its core reads. */
   readonly usageChecks?: readonly TerminalReport[];
   readonly identity: SharedRunIdentity;
 }

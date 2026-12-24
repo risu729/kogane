@@ -13,6 +13,7 @@ const REQUIRED_OPERATIONS = [
   "top.balance-summary-and-stage",
   "common.exchange-rate",
   "yen-deposit.account",
+  "yen-deposit.product-details",
   "foreign-deposit.product-details",
   "account.casa-activity-specific-period",
   "reports.list",

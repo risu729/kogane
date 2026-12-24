@@ -64,7 +64,7 @@ describe("SBI Shinsei read allowlist", () => {
       expect(route.origin).toBe("https://bk.web.sbishinseibank.co.jp");
     }
     expect(READ_ROUTE_CATALOG.filter((route) => route.responseSchema !== "unknown")).toHaveLength(
-      10,
+      11,
     );
   });
 

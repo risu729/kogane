@@ -70,6 +70,7 @@ export type ResponseSchemaId =
   | "sbi-shinsei-exchange-rate-v1"
   | "sbi-shinsei-yen-deposit-account-v1"
   | "sbi-shinsei-foreign-holdings-v1"
+  | "sbi-shinsei-yen-holdings-v1"
   | "sbi-shinsei-period-activity-v1"
   | "sbi-shinsei-report-list-v1"
   | "sbi-shinsei-report-download-v1";

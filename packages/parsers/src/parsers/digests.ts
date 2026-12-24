@@ -177,7 +177,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-shinsei-top-balances-and-activity.ts":
       "09be9df1bab1d5ed7aec8576dec0948ae92cebf95c088a1ac01db4d91e6f5f34",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-yen-deposit-account.ts":
-      "68419f2a531e4a854397033fd10496c74380e6f86019d16918a69686a6065c61",
+      "c9447a05537681daabc7d6ffcc8f065875a5e6263a14db2547b0ccce0e7e2af8",
     "poc/observation-pipeline/src/parsers/sbi-strict.ts":
       "4e9d1d18fb245ec195703c709fa5e380303f639aeb00fc6df05db09f44985abb",
     "poc/observation-pipeline/src/parsers/sbi-vc-account-margin.ts":
@@ -1075,8 +1075,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-shinsei-yen-deposit-account": {
-      version: "0.1.2",
-      codeDigest: "00522bf999525b170645c1578688a880d85ec554440d4b772ba9530b772d83e9",
+      version: "0.1.3",
+      codeDigest: "f0af8f877cd51d98fcd067e56b2c30c9319bec37c6bcdd866aa0bd7ae1b46825",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
