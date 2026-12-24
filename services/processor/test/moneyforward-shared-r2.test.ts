@@ -432,3 +432,63 @@ test("without a tuple the units stay positional and every parse is parser_reject
       .first<number>("n"),
   ).toBe(0);
 }, 60000);
+
+test("an account without a ledger is rejected alone; the run's other account parses (ADR 0027 amendment 2026-12-24)", async () => {
+  const runId = "00000000-0000-4000-8000-00000000e027";
+  const plan = await moneyForwardRunPlan({
+    schemaVersion: "moneyforward-worker-poc-v1",
+    runId,
+    startedAt: "2026-09-23T00:00:00.000Z",
+    completedAt: "2026-09-23T00:05:00.000Z",
+    status: "success",
+    accountDetailCount: 2,
+    monthlyFragmentCount: 2,
+    artifacts: [
+      ...artifacts.map((artifact) =>
+        artifact.dataset === "accounts-index"
+          ? {
+              ...artifact,
+              body: artifact.body.replace(
+                "</body>",
+                `<a href="/accounts/show/synthetic-securities">x</a></body>`,
+              ),
+            }
+          : artifact,
+      ),
+      {
+        dataset: "account-detail",
+        filename: "account-detail-02.html",
+        mediaType: HTML,
+        body: `<!doctype html><html><head><meta name="csrf-token" content="synthetic"></head><body><section class="accounts-form">synthetic</section></body></html>`,
+      },
+    ],
+    failures: [],
+  });
+  expect((await persistRun(env.EVIDENCE, plan)).outcome).toBe("persisted");
+  expect(await registerCollectionRun(env, { source: "moneyforward-me", runId })).toMatchObject({
+    outcome: "registered",
+  });
+  await sweep(env);
+  const states = (
+    await env.DB.prepare(
+      `SELECT a.artifact_key AS key,a.fetch_unit_key=? AS bank,j.parser_name AS parser,j.status,j.last_error_code AS code
+         FROM observation_parse_jobs j JOIN observation_fetch_artifacts a ON a.id=j.fetch_artifact_id
+        WHERE a.fetch_run_id=? AND a.dataset<>'accounts-index' ORDER BY 1,3`,
+    )
+      .bind(TOKEN, await fetchRun(runId))
+      .all()
+  ).results;
+  const done = { bank: 1, status: "done", code: null };
+  const rejected = { bank: 0, status: "failed", code: "parser_rejected" };
+  const monthly = "moneyforward-monthly-transactions";
+  const boundary = "moneyforward-canonical-evidence-boundary";
+  const balances = "moneyforward-detail-balances";
+  expect(states).toEqual([
+    { key: "account-01-month-2099-02.html", parser: monthly, ...done },
+    { key: "account-01-month-2099-03.html", parser: monthly, ...done },
+    { key: "account-detail-01.html", parser: boundary, ...done },
+    { key: "account-detail-01.html", parser: balances, ...done },
+    { key: "account-detail-02.html", parser: boundary, ...rejected },
+    { key: "account-detail-02.html", parser: balances, ...rejected },
+  ]);
+}, 60000);

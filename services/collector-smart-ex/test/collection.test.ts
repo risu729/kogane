@@ -4,6 +4,7 @@ import {
   smartExEmptyMonth,
   smartExMonth,
 } from "../../../packages/parsers/test/smart-ex-fixture";
+import { usageCheckReport } from "../../../packages/collection/src/index";
 import { capture, collect, SmartExFailure, type MemberSession } from "../src/collection";
 import { smartExRunPlan } from "../src/storage";
 import { artifactKey, requestedTargets, unitKey, type Target } from "../src/targets";
@@ -81,6 +82,27 @@ describe("one Smart EX run", () => {
       "partial",
       "complete",
     ]);
+  });
+
+  test("tells whether the history holds what the parser does not read", async () => {
+    const answer = async (read: MemberSession["read"]) => {
+      const plan = await smartExRunPlan({ ...props, ...(await run({ read })) });
+      return plan.run.reports.find((report) => report.reportKind === "usage-check");
+    };
+    const february = (value: unknown) => async (target: Target) =>
+      target === recent[2] ? value : page(target);
+    const month = smartExMonth();
+    const used = { ...month, rows: [{ ...month.rows[0]!, action: "利用", amount: "-10" }] };
+    expect(await answer(february(month))).toEqual(
+      usageCheckReport("unread-points-history", "unused"),
+    );
+    for (const value of [used, { ...month, pagerItems: 2 }])
+      expect(await answer(february(value))).toEqual(
+        usageCheckReport("unread-points-history", "in_use"),
+      );
+    expect(await answer(february(null))).toEqual(
+      usageCheckReport("unread-points-history", "unreadable"),
+    );
   });
 
   test("a page in another form loses only its own scope", async () => {

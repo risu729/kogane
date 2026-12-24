@@ -50,7 +50,7 @@ describe("alarm activation configuration", () => {
       ),
     );
     db.exec(readFileSync("packages/storage-d1/migrations/core/0134_epos_schedule.sql", "utf8"));
-    db.exec(readFileSync("packages/storage-d1/migrations/core/0164_smart_ex_schedule.sql", "utf8"));
+    db.exec(readFileSync("packages/storage-d1/migrations/core/0165_smart_ex_schedule.sql", "utf8"));
     const seeded = db
       .query(
         "SELECT id,pattern_json,enabled,next_nominal_at,next_run_at FROM collection_schedules ORDER BY id",

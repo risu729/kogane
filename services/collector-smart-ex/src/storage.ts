@@ -4,6 +4,8 @@ import {
   type PersistRunPlan,
   type R2BucketLike,
   type TerminalUnit,
+  usageCheckReport,
+  type UsageCheckResult,
 } from "../../../packages/collection/src/index";
 import { capture, type Collection } from "./collection";
 import { artifactKey, unitKey } from "./targets";
@@ -17,6 +19,25 @@ export interface SmartExRun extends Collection {
 
 export const SMART_EX_SOURCE = "smart-ex";
 export const SMART_EX_PRODUCER = "collector-smart-ex";
+
+/** Whether a month holds what the parser refuses: a row other than an earned or
+ * an expired one, such as used points, or a page after the first (ADR 0153). */
+function unreadHistory(results: SmartExRun["results"]): UsageCheckResult {
+  const months = results.filter((result) => result.target.dataset === "points-history");
+  const read = months.flatMap((result) =>
+    "body" in result
+      ? [JSON.parse(result.body) as { rows: { action: string }[]; pagerItems: number }]
+      : [],
+  );
+  if (
+    read.some(
+      ({ rows, pagerItems }) =>
+        pagerItems > 1 || rows.some(({ action }) => action !== "獲得" && action !== "失効"),
+    )
+  )
+    return "in_use";
+  return read.length > 0 && read.length === months.length ? "unused" : "unreadable";
+}
 
 export async function smartExRunPlan(input: SmartExRun): Promise<PersistRunPlan> {
   const units: TerminalUnit[] = [];
@@ -97,6 +118,7 @@ export async function smartExRunPlan(input: SmartExRun): Promise<PersistRunPlan>
               },
             ]
           : []),
+        usageCheckReport("unread-points-history", unreadHistory(input.results)),
         { reportRef: "terminal", reportKind: "terminal", scope: "run", outcome: providerOutcome },
       ],
       transformations: artifacts.map((artifact) => ({

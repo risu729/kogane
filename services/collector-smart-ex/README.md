@@ -31,7 +31,7 @@ answer to the sign-in is not the menu, the trace keeps its address. It also
 keeps the refusal line, redacted, if the form is shown again, and only the
 matching word on any other page.
 
-The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0165 seeds a **disabled** daily job at
 08:00 JST (`0 23 * * *` in UTC), outside the nightly closure of the site's usage
 history. Requests use the same `ScheduledCollection` entrypoint and
 `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait is limited to
@@ -55,6 +55,10 @@ other part of it. What a cell says is stored as displayed, so a kind of row the
 parser refuses, such as used points, is not lost. Only the first page of a month
 is read. No second one was ever seen, and a month that has one is stored with
 `partial` coverage and refused by the parser.
+
+Every run also answers the usage check `unread-points-history`
+([ADR 0152](../../docs/adr/0152-usage-checks.md)): whether a month holds a row
+other than an earned or expired one, or a second page.
 
 Not collected: card charges, refunds and fees of the usage history, receipts,
 bookings, and the coupons and bookings of the travel site.
