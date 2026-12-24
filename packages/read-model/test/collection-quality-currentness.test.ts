@@ -1,5 +1,9 @@
 // Synthetic only. No provider value, production store or collector execution.
-import { beforePublishedCaptureIndex, beforeUnitCaptures } from "./captures-before-index";
+import {
+  beforePrestiaDerivedKey,
+  beforePublishedCaptureIndex,
+  beforeUnitCaptures,
+} from "./captures-before-index";
 import { createHash } from "node:crypto";
 import { beforeAll, expect, test } from "bun:test";
 import { CELL_QUALITY_SQL, type CellQualityRow } from "../src/collection-quality";
@@ -50,7 +54,7 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   // ADR 0143 adds the unit-capture rule for parsers without a stable row id;
   // unit-captures.test.ts proves that delta.
   const renderedTransactions = beforePublishedCaptureIndex(
-    beforeUnitCaptures(transactionsSql({}, 0).sql),
+    beforePrestiaDerivedKey(beforeUnitCaptures(transactionsSql({}, 0).sql)),
     6,
   );
   expect(renderedTransactions).toContain("                           'myjcb-debit-ledger',\n");
