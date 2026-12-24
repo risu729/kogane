@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { startConnectRelay } from "./connect-relay.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
+import { observeStructure } from "./structure.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
@@ -407,6 +408,7 @@ export async function collectFromPage(
   onRefusal = () => {},
   onNotices = () => {},
   trace = undefined,
+  onStructure = async () => {},
 ) {
   // Named waits write `collector-trace` lines with the page they ended on
   // (ADR 0135); without a trace they run as before.
@@ -526,6 +528,7 @@ export async function collectFromPage(
     stage("portfolio-validate");
     if (!Array.isArray(portfolio) || portfolio.length === 0) fail("snapshot-shape");
     if (portfolio.length > MAX_ACCOUNTS) fail("account-limit");
+    await onStructure(page, { page: "portfolio" });
     const accounts = [];
     const seen = new Set();
     for (const account of portfolio) {
@@ -556,6 +559,7 @@ export async function collectFromPage(
       if (projectedState.login) fail("session-expired");
       if (projectedState.route !== "transactions") fail("unexpected-route");
       if (!projected || projected.accountKey !== account.accountKey) fail("snapshot-shape");
+      await onStructure(page, { page: "account-details", ordinal: accounts.length });
       accounts.push({
         accountKey: account.accountKey,
         label: account.label,
@@ -744,6 +748,7 @@ export async function runBrowserCollection(input) {
       diagnostic.refusal,
       diagnostic.notices,
       trace,
+      (read, context) => observeStructure(read, { runId: options.runId, ...context }),
     );
     if (expired) fail("deadline-exceeded");
     return result;

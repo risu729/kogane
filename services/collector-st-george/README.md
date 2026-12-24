@@ -179,6 +179,20 @@ navigations and each wait, under the run id the Worker sends in the request
 body. The login ID, security number, password and relay token are registered
 before the first line.
 
+Each successful run also writes `collector-trace` lines with `kind: "structure"`
+(`container/structure.mjs`, 2026-12-24) for the portfolio and each account page
+it already read: the forms with their method, route, control names and option
+values, the links with their route or handler name, the tables with their row
+count, and the field labels. They exist to find the date-range, eStatement and
+term deposit routes that are not implemented yet
+([#1246](https://github.com/risu729/kogane/issues/1246),
+[#1254](https://github.com/risu729/kogane/issues/1254),
+[#1244](https://github.com/risu729/kogane/issues/1244)). Reading them makes no
+request and submits nothing. A line holds only names from the page's markup and
+words from a fixed list: no input value and no visible text, and a name with
+three digits in a row or more than three digits becomes `other`. A failed or
+slow read (2 seconds) writes no line and never changes the run's result.
+
 The `st-george` job is seeded enabled in `config/alarm-jobs.json`.
 
 `GET /health` reports service configuration without contacting the bank. It and

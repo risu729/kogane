@@ -18,6 +18,20 @@
   logs rule; dated note there), the `AGENTS.md` invariant "Logs and stored
   operational records carry counts and closed codes only"
 
+## Amendment 2026-12-24: St.George names the structure of its pages
+
+`kind: "structure"` lines
+(`services/collector-st-george/container/structure.mjs`) list the forms, links,
+tables and field labels of the pages a St.George run already read. A signed-in
+look at those pages is needed before their other routes can be implemented, and
+the owner's browser could not sign in by itself (password left empty,
+2026-12-24). The daily run signs in anyway. The lines are stricter than the
+redacted text above: only names from the markup, filtered so that none can hold
+an account number or a token, and words from a fixed list. No visible text and
+no control's value is written, except a filtered option or radio value. They are
+written by the collector itself, not by the shared emitter, so no other
+container is rebuilt.
+
 ## Context
 
 A failed collector run says which coarse stage failed and little else. A
