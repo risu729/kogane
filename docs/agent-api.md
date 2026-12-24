@@ -1666,17 +1666,19 @@ and then from the largest value, `itemsOmitted` for those that did not fit, and
 the coverage as short names. `full` (`portfolio-value-v1`) lists every item with
 each price and rate and its account and capture refs. The total is never whole,
 and an item without a value has a `reason` and never a zero.
-`kogane.portfolio-valuations.read` below is another thing: SBI証券's own weekly
-totals, as it stated them.
+`kogane.portfolio-valuations.read` below is another thing: totals the providers
+stated themselves.
 
-`kogane.portfolio-valuations.read` takes `{ profile?, category?, metric?,
-from?, to?, detail?, offset? }`, the parameters of
-`GET /api/v2/portfolio-valuations` (ADR 0098, amendment of 2026-12-09). It
+`kogane.portfolio-valuations.read` takes `{ source?, profile?, category?,
+metric?, currency?, from?, to?, detail?, offset? }`, the parameters of
+`GET /api/v2/portfolio-valuations` (ADR 0098, amendments of 2026-12-09 and
+2026-12-24). `source` is `sbi-securities` (default) or `sbi-vc-trade`; a
+parameter that belongs to the other source is `400 invalid_query`. The default
 reads SBI証券's weekly My資産 asset history: one point per Saturday and metric
 (`valuation`, `acquisition_cost`, `profit_loss`), the latest witnessed
 revision of each point (`ObservationReader.listPortfolioValuationHistory`).
 `profile` is `full` (default) or `without-deposit`; `category` is `ALL`
-(default) or one held category; `from` and `to` bound the weeks. `detail`
+(default) or one held category; `from` and `to` bound the dates. `detail`
 is `summary` (the default, unpaged): per metric, the number of points, the
 first and last week, and the weeks missing between them (`missingWeeks`, the
 earliest 20 listed in `missing`), so whether the history is whole is one call.
@@ -1686,6 +1688,16 @@ earliest 20 listed in `missing`), so whether the history is whole is one call.
 added, converted or valued. `offset` with `summary` is `400 invalid_query`; a
 summary past 10,000 rows is `413 result_limit_exceeded` with
 `retryWith: {detail: "full"}`. The page 損益の推移 reads `full`.
+
+`source: sbi-vc-trade` reads the month-end values of SBI VCトレード's monthly
+reports (`ObservationReader.listPortfolioMonthEndHistory`): for the last day of
+each month, one `valuation` per currency held then and the report's own total
+as `ALL`, which already contains the others. `currency` narrows to one of them.
+A month is read from its latest stored report as a whole. The summary has one
+line per currency, `ALL` first, with `missingMonths` in place of
+`missingWeeks`: a month missing from `ALL` has no parsed report, one missing
+from a currency alone means none was held. A point of a currency adds
+`currency`, `balance` and `rate` as the report prints them.
 
 `kogane.investment-income.read` takes `{ view, from?, to?, detail?, offset? }`,
 the parameters of `GET /api/v2/investment-income` (ADR 0106, amendment of

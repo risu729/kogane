@@ -24,16 +24,63 @@ const GAP = WEEKS[10]!;
 const HELD = WEEKS.filter((week) => week !== GAP);
 const METRICS = ["valuation", "acquisition_cost", "profit_loss"] as const;
 
+/**
+ * Monthly reports of 2099: January (stored twice, the older copy with a
+ * currency the newer one lacks), February and April. March has none.
+ */
+const REPORTS = [
+  { asOf: "2099-01-31", yen: { ALL: 900, AAA: 100, OLD: 800 } },
+  { asOf: "2099-01-31", yen: { ALL: 300, AAA: 100, JPY: 200 } },
+  { asOf: "2099-02-28", yen: { ALL: 210, JPY: 210 } },
+  { asOf: "2099-04-30", yen: { ALL: 370, AAA: 150, JPY: 220 } },
+];
+
+async function seedMonthEnds(): Promise<void> {
+  const run = await seedRun({
+    source: "sbi-vc-trade",
+    count: REPORTS.length,
+    dataset: "monthly-report-pdf",
+  });
+  for (const [index, report] of REPORTS.entries()) {
+    const artifact = run.artifacts[index]!.id;
+    const parse = await env.DB.prepare(
+      `INSERT INTO parse_runs(fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+       VALUES(?,'sbi-vc-month-end-valuations','1.0.0','2099-06-01T00:00:00Z','ok','[]') RETURNING id`,
+    )
+      .bind(artifact)
+      .first<{ id: number }>();
+    await publishParse(parse!.id);
+    await env.DB.batch(
+      Object.entries(report.yen).map(([currency, yen]) =>
+        env.DB.prepare(
+          `INSERT INTO valuation_observations(parse_run_id,source_account,subject,metric,amount_minor,amount_text,amount_scale,currency,as_of,observed_at,raw_locator,extra_json)
+           VALUES(?,'sbi-vc-trade:account',?,'valuation',?,?,0,'JPY',?,NULL,?,?)`,
+        ).bind(
+          parse!.id,
+          `portfolio:month-end:${currency}`,
+          yen,
+          String(yen),
+          report.asOf,
+          `pdf:${currency}`,
+          JSON.stringify(currency === "ALL" ? {} : { currency, balance: "1.5", rate: "7" }),
+        ),
+      ),
+    );
+  }
+}
+
 beforeAll(async () => {
   await seedRegistry();
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO producer_sources (producer_id,source_id) VALUES ('evidence-test','sbi-securities')",
-    ),
-    env.DB.prepare(
-      "INSERT INTO ingest_client_routes (ingest_client_id,producer_id,source_id) VALUES ('evidence-test','evidence-test','sbi-securities')",
-    ),
-  ]);
+  await env.DB.batch(
+    ["sbi-securities", "sbi-vc-trade"].flatMap((source) => [
+      env.DB.prepare(
+        "INSERT INTO producer_sources (producer_id,source_id) VALUES ('evidence-test',?)",
+      ).bind(source),
+      env.DB.prepare(
+        "INSERT INTO ingest_client_routes (ingest_client_id,producer_id,source_id) VALUES ('evidence-test','evidence-test',?)",
+      ).bind(source),
+    ]),
+  );
   const run = await seedRun({
     source: "sbi-securities",
     count: 1,
@@ -46,6 +93,7 @@ beforeAll(async () => {
     .bind(run.artifacts[0]!.id)
     .first<{ id: number }>();
   await publishParse(parse!.id);
+  await seedMonthEnds();
   const statements: D1PreparedStatement[] = [];
   for (const [index, week] of HELD.entries())
     for (const metric of METRICS)
@@ -139,6 +187,83 @@ describe(TOOL, () => {
       detail: "full",
       offset: 500,
     });
+  });
+
+  it("summarizes the month-end values per currency, the total first", async () => {
+    const answer = await page.expectSameAnswer(`${PATH}?source=sbi-vc-trade`, TOOL, {
+      source: "sbi-vc-trade",
+    });
+    expect(answer.status).toBe(200);
+    const [first, last] = ["2099-01-31", "2099-04-30"];
+    const line = (currency: string, missing: string[]) => ({
+      currency,
+      points: 4 - missing.length,
+      first,
+      last,
+      missingMonths: missing.length,
+      missing,
+    });
+    expect(answer.body).toEqual({
+      apiVersion: 2,
+      source: "sbi-vc-trade",
+      currency: null,
+      detail: "summary",
+      currencies: [
+        line("ALL", ["2099-03-31"]),
+        line("AAA", ["2099-02-28", "2099-03-31"]),
+        line("JPY", ["2099-03-31"]),
+      ],
+    });
+  });
+
+  it("lists a month from its latest stored report only", async () => {
+    const answer = await page.expectSameAnswer(
+      `${PATH}?source=sbi-vc-trade&detail=full&to=2099-02-28`,
+      TOOL,
+      { source: "sbi-vc-trade", detail: "full", to: "2099-02-28" },
+    );
+    const { items, next } = answer.body as { items: Record<string, unknown>[]; next: unknown };
+    expect(next).toBeNull();
+    const listed = items.map((item) => [
+      item["asOf"],
+      item["currency"],
+      (item["amount"] as { value: string }).value,
+    ]);
+    expect(listed).toEqual([
+      ["2099-02-28", "ALL", "210"],
+      ["2099-02-28", "JPY", "210"],
+      ["2099-01-31", "ALL", "300"],
+      ["2099-01-31", "AAA", "100"],
+      ["2099-01-31", "JPY", "200"],
+    ]);
+    expect(items[0]).not.toHaveProperty("balance");
+    expect(items[1]).toMatchObject({
+      amount: { value: "210", unit: "JPY", status: "exact", scale: 0 },
+      balance: "1.5",
+      rate: "7",
+      parser: { name: "sbi-vc-month-end-valuations", version: "1.0.0" },
+    });
+    // A currency only the older copy of January names is not held then.
+    const old = await page.expectSameAnswer(
+      `${PATH}?source=sbi-vc-trade&detail=full&currency=OLD`,
+      TOOL,
+      { source: "sbi-vc-trade", detail: "full", currency: "OLD" },
+    );
+    expect((old.body as { items: unknown[] }).items).toEqual([]);
+  });
+
+  it("refuses a parameter of the other source", async () => {
+    for (const [query, args] of [
+      ["?currency=JPY", { currency: "JPY" }],
+      ["?source=sbi-vc-trade&category=ALL", { source: "sbi-vc-trade", category: "ALL" }],
+      ["?source=sbi-vc-trade&profile=full", { source: "sbi-vc-trade", profile: "full" }],
+      ["?source=sbi-vc-trade&metric=valuation", { source: "sbi-vc-trade", metric: "valuation" }],
+      ["?source=sbi-vc-trade&currency=A-B", { source: "sbi-vc-trade", currency: "A-B" }],
+    ] as const) {
+      const answer = await page.expectSameAnswer(`${PATH}${query}`, TOOL, args);
+      expect(answer.status).toBe(400);
+      expect((answer.body as { error: string }).error).toBe("invalid_query");
+    }
   });
 
   it("refuses a malformed request with the route's closed codes", async () => {

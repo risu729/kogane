@@ -306,6 +306,8 @@ export {
 } from "./events";
 
 export {
+  type PortfolioMonthEndHistoryQuery,
+  portfolioMonthEndHistorySql,
   type PortfolioValuationHistoryQuery,
   type PortfolioValuationHistoryRow,
   portfolioValuationHistorySql,
