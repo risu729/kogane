@@ -6,12 +6,19 @@ import {
 } from "./diagnostics";
 import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
+import { refreshLinks, type LinkRefreshResult } from "./link-refresh";
 import type { MoneyForwardCredential, RawArtifact } from "./types";
 import { createAssertion } from "./webauthn";
 
 const ID_ORIGIN = "https://id.moneyforward.com";
 const ME_ORIGIN = "https://moneyforward.com";
-const ALLOWED_HOSTS = new Set(["id.moneyforward.com", "moneyforward.com"]);
+const ACCOUNT_ORIGIN = "https://account.moneyforward.com";
+const ALLOWED_HOSTS = new Set([
+  "id.moneyforward.com",
+  "moneyforward.com",
+  "account.moneyforward.com",
+  "api.account.moneyforward.com",
+]);
 type Fetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 const BROWSER_HEADERS = {
   "accept-language": "ja,en-US;q=0.9,en;q=0.8",
@@ -50,10 +57,21 @@ export async function collectMoneyForward(options: {
   assetHistoryTimeoutMs?: number;
   /** Records the login just before the passkey assertion is submitted (ADR 0140); never throws. */
   beforeLogin?: () => Promise<void>;
+  /** Presses MoneyForward's 更新 before the pages are read; absent, nothing is pressed. */
+  linkRefresh?: {
+    /** Records what the press will cause, before it is sent; never throws. */
+    beforePress: (institution: string) => Promise<void>;
+    onResult: (result: LinkRefreshResult) => void;
+    /** The refresh stopped, or the index could not be read after it; the collection goes on. */
+    onFailure: (error: unknown) => void;
+    /** A link id that the caller's log must not show. */
+    secret?: (id: string) => void;
+    sleep?: (ms: number) => Promise<void>;
+  };
 }): Promise<MoneyForwardCollection> {
   const months = recentMonths(options.startedAt ?? new Date(), MONTH_WINDOW);
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const cookies = new CookieJar();
+  let cookies = new CookieJar();
   const onStage = (stage: Stage) => {
     try {
       options.onStage?.(stage);
@@ -159,9 +177,15 @@ export async function collectMoneyForward(options: {
     throw new MoneyForwardProtocolError("unexpected-redirect", accounts.response.status);
   }
   onStage("accounts-index");
-  const accountsHtml = await accounts.response.text();
+  let accountsHtml = await accounts.response.text();
   if (looksSignedOut(accountsHtml))
     throw new MoneyForwardProtocolError("session-not-authenticated");
+  if (options.linkRefresh) {
+    onStage("link-refresh");
+    const refreshed = await runLinkRefresh(options.linkRefresh, cookies.clone(), fetcher);
+    if (refreshed) ({ cookies, accountsHtml } = refreshed);
+    onStage("accounts-index");
+  }
   const detailPaths = extractAccountDetailPaths(accountsHtml);
   const artifacts: RawArtifact[] = [
     {
@@ -315,6 +339,53 @@ async function assetHistory(
     return body;
   } catch {
     return unavailable("request-failed");
+  }
+}
+
+/** One request of the refresh, its body included. */
+const REFRESH_REQUEST_TIMEOUT_MS = 20_000;
+
+/**
+ * The index read again after the refresh, with the session as the refresh left
+ * it. Null when either did not work: the collection then goes on with the index
+ * and the session it had before, so `cookies` must be a copy.
+ */
+async function runLinkRefresh(
+  refresh: NonNullable<Parameters<typeof collectMoneyForward>[0]["linkRefresh"]>,
+  cookies: CookieJar,
+  fetcher: Fetcher,
+): Promise<{ cookies: CookieJar; accountsHtml: string } | null> {
+  const bounded: Fetcher = (input, init) =>
+    fetcher(input, { ...init, signal: AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS) });
+  try {
+    const result = await refreshLinks({
+      open: (url) => followGetRedirects(url, cookies, bounded),
+      send: (url, init) => {
+        const headers = new Headers({ ...BROWSER_HEADERS, origin: ACCOUNT_ORIGIN });
+        new Headers(init.headers).forEach((value, name) => headers.set(name, value));
+        headers.set("referer", `${ACCOUNT_ORIGIN}/`);
+        return fetchWithCookies(url, { ...init, headers }, cookies, bounded);
+      },
+      beforePress: refresh.beforePress,
+      secret: refresh.secret ?? (() => {}),
+      sleep: refresh.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+      now: () => Date.now(),
+    });
+    refresh.onResult(result);
+    const { url, response } = await followGetRedirects(
+      new URL("/accounts", ME_ORIGIN),
+      cookies,
+      bounded,
+    );
+    if (url.hostname !== "moneyforward.com" || url.pathname !== "/accounts" || !response.ok)
+      throw new MoneyForwardProtocolError("unexpected-redirect", response.status);
+    const accountsHtml = await response.text();
+    if (looksSignedOut(accountsHtml))
+      throw new MoneyForwardProtocolError("session-not-authenticated");
+    return { cookies, accountsHtml };
+  } catch (error) {
+    refresh.onFailure(error);
+    return null;
   }
 }
 

@@ -102,9 +102,16 @@ The Worker has no Cron Trigger (`triggers.crons` is empty in `wrangler.jsonc`).
 The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 (`src/schedule-entrypoint.ts`) for the `moneyforward-me` job in
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json), daily at 06:15 JST
-(21:15 UTC). GitHub Actions is not the scheduler. Nothing requests a bank/card
-refresh on Money Forward's side; only the contents last synchronized into Money
-Forward are saved.
+(21:15 UTC). GitHub Actions is not the scheduler.
+
+Before it reads the pages, a run presses Money Forward's 更新 once for each
+healthy link that Money Forward updates by itself and last tried more than 20
+hours ago, and waits for the updates to end, five minutes in all
+(`src/link-refresh.ts`,
+[ADR 0132](../../docs/adr/0132-moneyforward-link-status.md#every-healthy-link-updated-before-the-collection-2026-12-24-utc)).
+`LINK_REFRESH_ENABLED` in `wrangler.jsonc` turns it off. A refresh that fails
+does not fail the run; the `moneyforward-link-refresh` log line has the counts
+or the closed code. What a run saves is still what Money Forward last fetched.
 
 <a id="中央raw-evidenceへの保存"></a>
 
