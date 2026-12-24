@@ -103,7 +103,9 @@ in #729).
 Use mise 2026.10.10 `skip_if` on `//apps/web:browser` to express its existing
 condition before the task body starts: skip when `CI` is not exactly `true`, or
 when `CHROMIUM_PATH` is nonempty. Otherwise run the same locked Playwright
-Chromium install with Linux system dependencies. `skip_if` first shipped in
+Chromium install with Linux system dependencies (since
+[#2215](https://github.com/risu729/kogane/pull/2215) without them, plus one
+pinned Japanese font: [docs/ci.md](../ci.md)). `skip_if` first shipped in
 mise 2026.10.10, which is the repository's `min_version`; hosted CI pins a
 newer release through `jdx/mise-action`. The web task config uses the same
 unversioned schema as the other `mise.toml` files.
