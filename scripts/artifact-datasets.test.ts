@@ -71,6 +71,14 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "points-history:2099-01",
   },
   {
+    source: "smart-ex",
+    artifactKey: "usage-history.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "usage-history",
+    unitKey: "usage-history",
+  },
+  {
     source: "jal-mileage-bank",
     artifactKey: "miles-balance.json",
     role: "sanitized_provider_capture",
@@ -934,7 +942,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
     "foreign-history-usd-csv",
     "wallet-history-202601",
   ],
-  "smart-ex": ["points-balance", "points-history"],
+  "smart-ex": ["points-balance", "points-history", "usage-history"],
   "st-george": ["account-snapshot"],
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],

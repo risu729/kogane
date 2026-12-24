@@ -1,8 +1,11 @@
 # Smart EX
 
 [Scope](https://github.com/risu729/kogane/issues/460) ·
-[Observed pages](../../docs/sources/smart-ex.md#ex-point-pages-2026-12-24-utc) ·
-[ADR 0153](../../docs/adr/0153-smart-ex-points.md)
+Observed pages:
+[points](../../docs/sources/smart-ex.md#ex-point-pages-2026-12-24-utc),
+[usage history](../../docs/sources/smart-ex.md#usage-history-2026-12-24-utc) ·
+[ADR 0153](../../docs/adr/0153-smart-ex-points.md),
+[ADR 0155](../../docs/adr/0155-smart-ex-usage-history.md)
 
 ## Runtime profile
 
@@ -16,10 +19,13 @@ A run opens the
 [sign-in page](https://shinkansen2.jr-central.co.jp/RSV_P/smart_index.htm),
 checks the form, its two fields, its one `ログイン` button and the absence of a
 challenge before each step, records the `smart-ex-web` sign-in attempt and
-presses the button once. It then presses one control of the menu, `EX旅先予約`,
-which signs in to the travel site in a new tab. The point pages of that site are
-opened by address. Booking, change, refund, point use and LINE controls are
-never pressed.
+presses the button once. It then opens the usage history from the menu, selects
+the whole range the page offers and presses `再検索` once. Back in the menu, it
+presses `EX旅先予約`, which signs in to the travel site in a new tab. The point
+pages of that site are opened by address. This order is fixed, because opening
+the travel site ends the session of the reservation site. Each control is
+pressed only if its action code is the observed one. Receipt, booking, change,
+refund, point use and LINE controls are never pressed.
 
 A verification request, a rejected sign-in or any other page ends the run, and
 nothing is retried. If the answer to the sign-in reloads itself, the browser
@@ -45,6 +51,7 @@ under `runs/smart-ex/` by producer `collector-smart-ex`:
 
 | Unit                     | File                          | Content                                                     |
 | ------------------------ | ----------------------------- | ----------------------------------------------------------- |
+| `usage-history`          | `usage-history.json`          | Every purchase, cancellation and refund fee of the last 15 months |
 | `points-balance`         | `points-balance.json`         | The total and its two parts with the amounts by through-day |
 | `points-history:YYYY-MM` | `points-history/YYYY-MM.json` | The rows of one month, or its empty message                 |
 
@@ -60,8 +67,11 @@ Every run also answers the usage check `unread-points-history`
 ([ADR 0152](../../docs/adr/0152-usage-checks.md)): whether a month holds a row
 other than an earned or expired one, or a second page.
 
-Not collected: card charges, refunds and fees of the usage history, receipts,
-bookings, and the coupons and bookings of the travel site.
+The usage history is read whole in every run. The card statement holds the same
+money, so its rows never count as spending of their own.
+
+Not collected: receipts, open bookings, and the coupons and bookings of the
+travel site.
 
 ## What a failed run says
 
@@ -70,9 +80,9 @@ bookings, and the coupons and bookings of the travel site.
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                   |
 | `login-form-unsupported`                                | The form is not the observed one; nothing was sent |
 | `login-unconfirmed`                                     | The button was pressed, and the observed menu did not follow                        |
-| `travel-site-unavailable`                               | The menu did not open the travel site                                               |
-| `session-ended`                                         | The travel site answered a point page with another address                          |
-| `navigation-failed`                                     | A point page did not load                                                           |
+| `travel-site-unavailable`                               | The menu did not open the travel site, or the usage history had no way back to the menu|
+| `session-ended`                                         | The travel site answered a point page with another address |
+| `navigation-failed`                                     | A point page, the usage history or its search did not load                         |
 | `inquiry-unsupported`                                   | One page is not the observed one. Only its unit fails, and the others are stored    |
 | `not-attempted`                                         | An earlier failure ended the run before this unit                                   |
 | `not-configured`, `browser-unavailable`, `run-deadline` | A missing or malformed secret, no Browser Run session, or out of time               |

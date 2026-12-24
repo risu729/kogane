@@ -1,7 +1,11 @@
 import { env } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
-import { smartExBalance, smartExEmptyMonth } from "../../../packages/parsers/test/smart-ex-fixture";
+import {
+  smartExBalance,
+  smartExEmptyMonth,
+  smartExUsage,
+} from "../../../packages/parsers/test/smart-ex-fixture";
 import { SmartExFailure } from "../src/collection";
 import type { Target } from "../src/targets";
 import worker, { alarmCollection } from "../src/worker";
@@ -9,9 +13,11 @@ import worker, { alarmCollection } from "../src/worker";
 const launched = async () => ({
   signIn: async () => {},
   read: async (target: Target): Promise<unknown> =>
-    target.dataset === "points-balance"
-      ? smartExBalance()
-      : smartExEmptyMonth(target.month.replace("-", "/")),
+    target.dataset === "usage-history"
+      ? smartExUsage()
+      : target.dataset === "points-balance"
+        ? smartExBalance()
+        : smartExEmptyMonth(target.month.replace("-", "/")),
   close: async () => {},
 });
 async function terminalOf(result: { runIds: string[] }) {
@@ -35,8 +41,8 @@ test("stores each inquiry of the run and logs no value", async () => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
     for (const [everyMonth, units] of [
-      [false, 4],
-      [true, 13],
+      [false, 5],
+      [true, 14],
     ] as const) {
       const result = await alarmCollection(env, everyMonth, { launch: launched });
       expect(result).toMatchObject({ status: "completed", failureCode: null });
@@ -50,7 +56,7 @@ test("stores each inquiry of the run and logs no value", async () => {
       await verifyReferencedObjects(env.DATA, manifest);
     }
     expect(JSON.stringify(logs.mock.calls)).not.toMatch(
-      /9000000001|synthpw1|1,350|1,230|2097\/03/u,
+      /9000000001|synthpw1|1,350|1,230|12,340|2097\/03/u,
     );
   } finally {
     logs.mockRestore();

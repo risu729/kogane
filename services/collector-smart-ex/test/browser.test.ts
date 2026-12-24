@@ -9,16 +9,24 @@ import {
   smartExBalance,
   smartExBalanceWithoutLimited,
   smartExEmptyMonth,
+  smartExEmptyUsage,
   smartExMonth,
+  smartExUsage,
 } from "../../../packages/parsers/test/smart-ex-fixture";
 import type { SmartExFailure } from "../src/collection";
-import { balancePage, FORM, historyPage, MENU } from "./markup";
+import { balancePage, FORM, historyPage, MENU, usagePage } from "./markup";
 
 const RSV = "https://shinkansen2.jr-central.co.jp/RSV_P/";
 const LOGIN = RSV + "smart_index.htm";
 const LOGIN_POST = RSV + "ClientService";
 const NEW_WINDOW = RSV + "p98/jsp/new_window.html";
-const TRAVEL_POST = RSV + "p98/ClientService";
+const SERVICE = RSV + "p98/ClientService";
+/** The reservation site answers by the code of the pressed control. */
+const action = (id: string) => SERVICE + "#" + id;
+const TRAVEL_POST = action("RSWP120AIDP044");
+const USAGE = action("RSWP120AIDP010");
+const USAGE_SEARCH = action("RSWP360AIDP042");
+const USAGE_BACK = action("RSWP360AIDP020");
 const TRAVEL = "https://ec.travel.jr-central.co.jp/extraindp/ex";
 const MYPAGE = "https://ec2.travel.jr-central.co.jp/reserve/mypage/";
 const BALANCE = MYPAGE + "expointbalance";
@@ -81,8 +89,10 @@ await mock.module("@cloudflare/puppeteer", () => ({
         const request = route.request();
         const url = request.url().split("?")[0]!;
         if (request.method() === "GET") gets.push(request.url());
-        else posts.push({ url, body: new URLSearchParams(request.postData() ?? "") });
-        const { path, html = "", status = 200 } = answers[url] ?? { status: 404 };
+        const body = new URLSearchParams(request.postData() ?? "");
+        if (request.method() !== "GET") posts.push({ url, body });
+        const key = url === SERVICE ? action(body.get("_ActionID") ?? "") : url;
+        const { path, html = "", status = 200 } = answers[key] ?? { status: 404 };
         await route.fulfill({
           status,
           contentType: "text/html; charset=utf-8",
@@ -120,6 +130,9 @@ beforeEach(() => {
     [TRAVEL]: { html: "<h1>EX旅先予約</h1>" },
     [BALANCE]: { html: balancePage() },
     [RECORD]: { html: historyPage(smartExMonth()) },
+    [USAGE]: { html: usagePage({ ...smartExUsage(), range: "2096年1月30日〜2096年2月29日" }) },
+    [USAGE_SEARCH]: { html: usagePage() },
+    [USAGE_BACK]: { html: MENU },
   };
 });
 
@@ -139,6 +152,7 @@ const code = (task: Promise<unknown>) =>
     () => "completed",
     (error: SmartExFailure) => error.code,
   );
+const sent = () => posts.map(({ body }) => body.get("_ActionID"));
 const february = { dataset: "points-history", month: "2096-02" } as const;
 
 test("one sign-in opens the travel site once and reads both pages without the name", async () => {
@@ -156,7 +170,7 @@ test("one sign-in opens the travel site once and reads both pages without the na
   // The booking action beside the link is never sent.
   expect(posts.map(({ url, body }) => [url, body.get("_ActionID")])).toEqual([
     [LOGIN_POST, "RSWP100AIDP008"],
-    [TRAVEL_POST, "RSWP120AIDP044"],
+    [SERVICE, "RSWP120AIDP044"],
   ]);
   expect(posts[0]!.body.get("01")).toBe("9000000001");
   expect(posts[0]!.body.get("02")).toBe("synthpw1");
@@ -165,6 +179,104 @@ test("one sign-in opens the travel site once and reads both pages without the na
   expect(log).toContain("expointbalance");
   expect(log).not.toMatch(/9000000001|synthpw1|one-time-value|カクウ|架空|1,350/u);
 });
+
+test("the usage history is searched once over all it offers, then the points follow", async () => {
+  const session = await open();
+  await session.signIn();
+  expect(await session.read({ dataset: "usage-history" })).toEqual(smartExUsage());
+  expect(await session.read({ dataset: "points-balance" })).toEqual(smartExBalance());
+  // No receipt, detail or booking control is among them.
+  expect(sent()).toEqual([
+    "RSWP100AIDP008",
+    "RSWP120AIDP010",
+    "RSWP360AIDP042",
+    "RSWP360AIDP020",
+    "RSWP120AIDP044",
+  ]);
+  const search = posts[2]!.body;
+  expect(["sel-1", "sel-2", "sel-3", "sel-4"].map((name) => search.get(name))).toEqual([
+    "209412",
+    "01",
+    "209602",
+    "29",
+  ]);
+  // The travel site has ended the session of the menu.
+  expect(await code(session.read({ dataset: "usage-history" }))).toBe("session-ended");
+  expect(sent()).toHaveLength(5);
+  await session.close();
+  expect(lines.join("\n")).not.toMatch(/架空|0001|12,340|7,890/u);
+});
+
+test("a range without a purchase is read as displayed", async () => {
+  answers[USAGE_SEARCH] = { html: usagePage(smartExEmptyUsage()) };
+  const session = await open();
+  await session.signIn();
+  expect(await session.read({ dataset: "usage-history" })).toEqual(smartExEmptyUsage());
+  await session.close();
+});
+
+test("a usage history that is closed or unfamiliar loses only itself", async () => {
+  const link = "JavaScript:cfEXPY_doAction('RSWP120AIDP010');return false;";
+  for (const [replies, pressed] of [
+    // At night the menu shows the item without its link.
+    [{ [LOGIN_POST]: { html: MENU.replace(link, "") } }, []],
+    [
+      { [USAGE]: { html: usagePage().replace("RSWP360P102", "RSWP360P804") } },
+      ["RSWP120AIDP010", "RSWP360AIDP020"],
+    ],
+    // A day the lists do not offer, and a search control with another action.
+    [
+      { [USAGE]: { html: usagePage().replace('value="209412"', 'value=""') } },
+      ["RSWP120AIDP010", "RSWP360AIDP020"],
+    ],
+    [
+      { [USAGE]: { html: usagePage().replace("RSWP360AIDP042", "RSWP360AIDP043") } },
+      ["RSWP120AIDP010", "RSWP360AIDP020"],
+    ],
+  ] as [Record<string, Reply>, string[]][]) {
+    posts = [];
+    const before = answers;
+    answers = { ...answers, ...replies };
+    const session = await open();
+    await session.signIn();
+    expect(await code(session.read({ dataset: "usage-history" }))).toBe("inquiry-unsupported");
+    expect(await session.read({ dataset: "points-balance" })).toEqual(smartExBalance());
+    expect(sent()).toEqual(["RSWP100AIDP008", ...pressed, "RSWP120AIDP044"]);
+    await session.close();
+    answers = before;
+  }
+}, 60_000);
+
+test("a usage history without its way back leaves the points unread, and nothing is tried again", async () => {
+  for (const html of [
+    "<h1>エラー</h1><p>再度ログインし直してください。</p>",
+    usagePage().replace("RSWP360AIDP020", "RSWP360AIDP021"),
+  ]) {
+    posts = [];
+    answers[USAGE_SEARCH] = { html };
+    const session = await open();
+    await session.signIn();
+    await session.read({ dataset: "usage-history" });
+    expect(await code(session.read({ dataset: "points-balance" }))).toBe("travel-site-unavailable");
+    expect(sent()).toEqual(["RSWP100AIDP008", "RSWP120AIDP010", "RSWP360AIDP042"]);
+    await session.close();
+  }
+}, 60_000);
+
+test("an item without its cell, reservation or place in the list is not read", async () => {
+  for (const html of [
+    usagePage().replace('class="ride"', 'class="other"'),
+    usagePage().replace('<h3 class="f22_h3_rcpt_num">', "<h3>"),
+    usagePage().replace("</form>", '<div class="rcpt_each"></div></form>'),
+    usagePage().replace('class="stat"', 'class="other"'),
+  ]) {
+    answers[USAGE_SEARCH] = { html };
+    const session = await open();
+    await session.signIn();
+    expect(await session.read({ dataset: "usage-history" })).toBeNull();
+    await session.close();
+  }
+}, 60_000);
 
 test("a zero part and an empty month are read as displayed", async () => {
   answers[BALANCE] = { html: balancePage(smartExBalanceWithoutLimited()) };

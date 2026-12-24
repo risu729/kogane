@@ -54,6 +54,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3b1ae56533fb54ddd35f1d8f9f11ab66203896ea331e8fe371532b34e240a04f",
     "packages/domain/src/reward-expiry-observations.ts":
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
+    "packages/domain/src/smart-ex-usage.ts":
+      "650e7c2bc466d308151a4a472ff707bddab38b5017873ff4749a2da04584861b",
     "packages/domain/src/smart-ex.ts":
       "a06926c44bcf2c2d6c4286d7543084a2f7cdf5bf55403214528287394ac97747",
     "packages/domain/src/smbc-account-context.ts":
@@ -200,6 +202,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
       "2797b36e7faa49be78d187df5bbc52209d24d3cf2583ba0609f39dd409c86992",
+    "poc/observation-pipeline/src/parsers/smart-ex-usage.ts":
+      "a756781e011c756d3b34b09269952ca8b9863922c9b9062faefd84a035247d84",
     "poc/observation-pipeline/src/parsers/smart-ex.ts":
       "8c1da8735e3db4d75dfe84845895edb559bd00946f47f3d4913ab6b8366e1a35",
     "poc/observation-pipeline/src/parsers/smbc-direct.ts":
@@ -1244,6 +1248,24 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/smart-ex.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "smart-ex-usage-history": {
+      version: "1.0.0",
+      codeDigest: "eb35f87abc677b56e51247759ee7fdc8e3d366e47ff5f8a0346097d1795f5de6",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/smart-ex-usage.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/smart-ex-usage.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
