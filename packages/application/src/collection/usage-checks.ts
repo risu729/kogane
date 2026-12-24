@@ -133,9 +133,7 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     term_deposit: "to_build",
   },
   "sony-bank": {
-    valuation_history: "to_build",
     term_deposit: "to_build",
-    document: "to_build",
   },
   "st-george": {
     cash_movement: "to_build",
