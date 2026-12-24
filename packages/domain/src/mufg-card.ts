@@ -79,15 +79,18 @@ export function readMufgCardOverview(value: unknown) {
 
 function usage(value: unknown, scheduledOn: string) {
   // The ten cells follow the two header rows. A cell the row does not show is
-  // projected as "". Notes and overseas cells were never seen filled, so a
-  // refund, a foreign purchase or a changed payment is refused, not misread.
-  const [day, place, count, installment, amount, ...unread] = cells(value, 10);
+  // projected as "". Every ordinary line seen counts "１" payment and notes a
+  // month ("１１月分"), both in full-width digits. Any other note, and any
+  // overseas cell, was never seen filled, so a refund, a foreign purchase or a
+  // changed payment is refused, not misread.
+  const [day, place, count, installment, amount, note, ...overseas] = cells(value, 10);
   check(/^\d{4}\/\d{2}\/\d{2}$/u.test(day!));
   const usedOn = day!.replaceAll("/", "-");
   check(parseLocalDate(usedOn) !== null && usedOn <= scheduledOn);
-  check(place && count === "1" && installment === "");
-  check(unread.every((cell) => cell === ""));
-  return { usedOn, place, amount: quantity(amount!, "") };
+  check(place && count === "１" && installment === "");
+  check(note === "" || /^(?:[１-９]|１[０-２])月分$/u.test(note!));
+  check(overseas.every((cell) => cell === ""));
+  return { usedOn, place, amount: quantity(amount!, ""), note: note! };
 }
 
 // Only the first, domestic one-payment layout is understood. The browser

@@ -45,12 +45,13 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
     updated_at_ms: 1797811200000,
   }),
   ...["billing-overview", "confirmed-usage"].map((dataset) =>
+    // Pinned by migration 0162.
     policy("mufg-card", dataset, "mufg-card-" + dataset, {
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.0",
+      required_parser_version: "1.0.1",
       replaces_previous_on_complete_empty: 0,
       snapshot_selection: 1,
-      updated_at_ms: 1797811200000,
+      updated_at_ms: 1798070400000,
     }),
   ),
   ...["balance", "history"].map((dataset) =>

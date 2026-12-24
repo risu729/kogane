@@ -410,6 +410,16 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     if (policy === undefined) throw new Error(migration + " names no snapshot policy rows");
     db.exec(policy);
   }
+  // Advances the MUFG policies inserted just above (ADR 0148 amendment).
+  db.exec(
+    readFileSync(
+      join(
+        EXPERIMENT_ROOT,
+        "../../packages/storage-d1/migrations/core/0162_mufg_card_policy_1_0_1.sql",
+      ),
+      "utf8",
+    ),
+  );
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

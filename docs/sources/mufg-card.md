@@ -6,8 +6,71 @@
 > [schedules](../schedules.md) before using these notes as operational
 > instructions.
 
-Initial research used public information on 2026-08-26. The member check
-below supersedes its unverified sign-in and statement display assumptions.
+Initial research used public information on 2026-08-26. The member checks
+below supersede its unverified sign-in and statement display assumptions.
+
+## 2026-12-24 UTC — sign-in form and 16 confirmed months
+
+The owner allowed looking at every provider sign-in at 14:05 UTC
+(`すべてログイン してみていいよ`, "you may try signing in to all of them"). One
+of the three logins was checked in the owner's Chrome, where Pateat signs in;
+the public login page was then read again in a fresh browser without signing in.
+The other two logins, and any J-WEST or JAL card, are still unchecked.
+
+### Sign-in
+
+- `https://www2.cr.mufg.jp/newsplus/` asks for the service logo first in a
+  fresh browser. `https://www2.cr.mufg.jp/newsplus/?cardBrand=0011` (My Digital
+  Connect) shows the form at once: `#loginFormNavi`, `POST` to
+  `/newsplus/loginaction.html`, with `webId`, `webPassword` and the button
+  `#submit1`.
+- The button does not send the form. The page's script checks the two fields
+  with the server and then always opens the dialog `追加確認項目の入力`
+  (`#addAuthPU`). It asks for one more fact: the birth year and month as six
+  digits (`webBirthDay`) or the last four digits of the registered phone number
+  (`webPhoneNum`). The dialog's own form `#loginFormNaviPU` and button `#submit`
+  sign in. A wrong value shows a message in the dialog.
+- These facts do not change per sign-in, so a stored value can answer them. No
+  one-time code and no CAPTCHA appeared. How Pateat filled the dialog was not
+  seen.
+- The issuer
+  [announced passkeys](https://www.cr.mufg.jp/landing/mufgcard/passkey/index.html)
+  for spring 2027, without a day. On the web they are optional, but once a
+  passkey is registered for a login, its ID and password stop working. A
+  collector that signs in with them would then stop for that card.
+
+### Inquiry
+
+- `ご請求額・利用明細照会` opens a new tab through
+  `/newsplus/seamless_login.html` and ends at
+  `https://www2.mufgcard.com/inet/dy/meisaisyokai/index.html`. Opened again in
+  the same session, that address loads directly.
+- The two hosts have separate sessions. Signing out of NEWS+PLUS leaves the
+  inquiry signed in; its own `ログアウト` leads to `/inet/dy/logout.html`.
+- The overview has one card table (`カード名称`, `カード番号`), no card
+  selector, and a table row each for `未確定分` and `確定分`.
+- A confirmed month opens from the link in its row, or from the month selector
+  `selectdt` (values like `202701`) with the button `照会`, which posts a form
+  with a hidden `tag`. A request with a `tag` of our own got the page
+  `通信エラーが発生いたしました`, so months have to be opened with the page's
+  own controls. Responses are Shift_JIS.
+
+### Confirmed detail
+
+16 months were opened. Twelve had a bill and four, the oldest, showed
+`月のご請求はございません。` without a usage table. In the twelve:
+
+- `お支払日` has its own one-row table with the date.
+- The usage table had one line each, after a separator row that has only the
+  cardholder name.
+- The payment count is the full-width `１`; `何回目` is blank.
+- `摘要` spans the last three columns and held a month in full-width digits on
+  every line, such as `１１月分`. The page does not say what it dates.
+- A second table, `ご請求明細`, splits the bill by payment method. Only
+  `通常払い` had an amount.
+
+No line with a foreign currency, an instalment, a refund or a negative amount
+was seen, and no populated unconfirmed detail.
 
 ## 2026-12-21 UTC — My Digital Connect member inquiry
 
@@ -108,13 +171,14 @@ number, name or URL. The values below are invented.
     ["ご利用日", "ご利用店名", "支払回数", "何回目", "ご利用金額（円）", "摘要"],
     ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"]
   ],
-  "rows": [["2096/01/04", "架空ショップ", "1", "", "1,200", "", "", "", "", ""]]
+  "rows": [["2096/01/04", "架空ショップ", "１", "", "1,200", "１月分", "", "", "", ""]]
 }
 ```
 
 Each row holds the ten cells of the two header rows in order. Copy a cell's
 trimmed text and use `""` for a cell the row does not show. Never drop text
-from the notes or overseas cells: the reader refuses a month that has any.
+from the notes or overseas cells: the reader refuses a month with any overseas
+text, or with a note other than a month label such as `１月分`.
 Leave out only the cardholder separator.
 
 ## 2026-08-26 UTC — public research

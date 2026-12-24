@@ -17,7 +17,7 @@ function memberParser(
     a.sourceId === "mufg-card" && a.dataset === dataset && a.mime === "application/json";
   return {
     name: "mufg-card-" + dataset,
-    version: "1.0.0",
+    version: "1.0.1",
     accepts,
     parse(bytes, artifact) {
       requireMatch(
@@ -140,6 +140,8 @@ export const mufgCardConfirmedUsage = memberParser(
             scheduledOn,
             amountBasis: "displayed-usage",
             paymentCount: 1,
+            // The month label is kept as shown; what it dates is not stated.
+            ...(row.note === "" ? {} : { note: row.note }),
             identityOrigin: "provider-fields-and-occurrence",
             duplicateOccurrenceScope: "capture",
           },

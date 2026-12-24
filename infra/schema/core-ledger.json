@@ -1915,6 +1915,12 @@
         }
       ],
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
+    },
+    {
+      "file": "0162_mufg_card_policy_1_0_1.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "8bc3e6234f4e76f1c2441f90135892fe742412378dd639b976e213d0aa3de119"
     }
   ],
   "tables": [

@@ -3,6 +3,8 @@
 - Status: accepted (merged 2026-12-23 in
   [#2169](https://github.com/risu729/kogane/pull/2169))
 - Date: 2026-12-21 UTC
+- Amended: 2026-12-24 UTC,
+  [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -51,9 +53,11 @@ require exact agreement. No capture URL is admitted.
   foreign purchase or a changed payment. Omit holder separators. A detail
   with no bill does not imply zero purchases.
 
-Three details of `confirmed-usage` are assumptions, not observations: the
+Three details of `confirmed-usage` were assumptions, not observations: the
 detail page states its payment day under `お支払日`, a single payment
-shows the count `1`, and its instalment cell is blank. A page that
+shows the count `1`, and its instalment cell is blank. The first and the
+last hold; the count does not
+([amendment](#amendment-2026-12-24-the-observed-usage-lines)). A page that
 differs is refused. One instalment line therefore refuses its whole month
 until that layout is checked.
 
@@ -86,3 +90,22 @@ filled notes or overseas cells, and retain equal purchases. A migrated
 store tests publication, identity, a month captured again, prior snapshot
 retention and the lack of reward promotion.
 Review card binding and collection access separately before deployment.
+
+## Amendment 2026-12-24: the observed usage lines
+
+The
+[second member check](../sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-confirmed-months)
+read every confirmed month one login offers. Version 1.0.0 would have refused
+each month that has a line:
+
+- The payment count is the full-width `１`, not `1`.
+- Every line has a month in `摘要`, such as `１１月分`.
+
+Version 1.0.1 of both parsers accepts exactly that count, and either an empty
+`摘要` or one month label from `１月分` to `１２月分`. The label is kept as
+shown in `extra._kogane.note`; the page does not say what the month dates, so
+nothing is derived from it. Any other note still refuses the month, because it
+can mark a refund or a changed payment. The overseas cells must still be blank.
+
+CORE 0162 moves the snapshot policy to 1.0.1. No capture was stored under
+1.0.0, so nothing is parsed again.

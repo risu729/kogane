@@ -659,8 +659,9 @@ for current behavior.
   — proposed until the PR merges. Record held points and the pending
   decision separately without inferring a credit or renewal.
 - [ADR 0148 – Keep My Digital Connect payment states and item rows apart](0148-mufg-card.md)
-  — proposed until the PR merges. Each comparison stays within an
-  independently bound card. Exchangeable points remain unclassified.
+  — accepted; amendment 2026-12-24: usage lines count a full-width `１` and note
+  a month. Each comparison stays within an independently bound card.
+  Exchangeable points remain unclassified.
 - [ADR 0149 – Preserve Mercari sale profit without inferring a payout](0149-mercari-sales-history.md)
   — proposed until the PR merges. Keep the seller report and its costs
   separate from wallet postings, receipts and balance snapshots.
