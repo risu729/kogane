@@ -57,7 +57,7 @@ jobs:
         # the processor shards on separate runners complete the same local hk
         # check graph.
         # hk also reports its findings as annotations and in the job summary.
-        # The ci hk profile runs the checks that call the GitHub API (hk-config
+        # The ci hk profile runs the checks that call the GitHub API (repo-checks
         # ADR 0004); it is passed to hk alone so the task graph's own hk plan
         # tests keep the local profile.
         run: |-
