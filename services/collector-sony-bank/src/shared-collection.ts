@@ -338,6 +338,11 @@ function assertStoppedCoreScope(
   }
 }
 
+/** Every product row the overall balance states: assets 001 to 011, loans 012 to 015. */
+const PRODUCT_TYPES: readonly string[] = Array.from({ length: 15 }, (_, index) =>
+  String(index + 1).padStart(3, "0"),
+);
+
 /** The dashboard's product rows Kogane collects: yen and foreign ordinary deposits. */
 const COLLECTED_PRODUCTS: ReadonlySet<unknown> = new Set(["001", "003"]);
 
@@ -363,24 +368,32 @@ function otherProductUsage(artifacts: readonly RawArtifact[]): UsageCheckResult 
   } catch {
     return "unreadable";
   }
-  const { assetBalAcTypTyp: assets, loanBalAcTypTyp: loans } = parsed ?? {};
-  if (!Array.isArray(assets) || !Array.isArray(loans) || !assets.length || !loans.length)
-    return "unreadable";
-  const products = [
-    ...(assets as Record<string, unknown>[]).map((row) => ({
-      type: row["assetGrsBalanceAccountType"],
-      shown: row["assetItmDispFlg"],
-      obtained: row["assetAcqRsltFlg"],
-      balance: row["assetBalance"],
+  const { assetBalAcTypTyp: assets, loanBalAcTypTyp: loans, errors } = parsed ?? {};
+  if (!Array.isArray(assets) || !Array.isArray(loans)) return "unreadable";
+  const rows = [
+    ...assets.map((row: Record<string, unknown> | null) => ({
+      type: row?.["assetGrsBalanceAccountType"],
+      shown: row?.["assetItmDispFlg"],
+      obtained: row?.["assetAcqRsltFlg"],
+      balance: row?.["assetBalance"],
     })),
-    ...(loans as Record<string, unknown>[]).map((row) => ({
-      type: row["loanGrsBalanceAccountType"],
-      shown: row["loanItmDispFlg"],
-      obtained: row["loanAcqRsltFlg"],
-      balance: row["loanBalance"],
+    ...loans.map((row: Record<string, unknown> | null) => ({
+      type: row?.["loanGrsBalanceAccountType"],
+      shown: row?.["loanItmDispFlg"],
+      obtained: row?.["loanAcqRsltFlg"],
+      balance: row?.["loanBalance"],
     })),
-  ].filter((row) => !COLLECTED_PRODUCTS.has(row.type));
+  ];
+  const products = rows.filter((row) => !COLLECTED_PRODUCTS.has(row.type));
   if (products.some((row) => row.shown === "1")) return "in_use";
+  // Only the whole list can say that nothing else is held.
+  if (
+    !Array.isArray(errors) ||
+    errors.length > 0 ||
+    rows.length !== PRODUCT_TYPES.length ||
+    !PRODUCT_TYPES.every((type) => rows.some((row) => row.type === type))
+  )
+    return "unreadable";
   return products.every(
     (row) =>
       row.shown === "0" &&

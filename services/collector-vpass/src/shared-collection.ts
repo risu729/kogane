@@ -688,6 +688,7 @@ function creditUsage(authoriRawJson: string, fields: readonly string[]): UsageCh
   const vo = objectField(bean, "authoriShokaiVo");
   const values = fields.map((field) => objectField(vo, field));
   if (
+    objectField(objectField(parsed, "header"), "loginFlg") !== true ||
     objectField(vo, "dataNotFindFlag") !== false ||
     !values.every((value) => typeof value === "string" && /^[+-]?\d{1,16}$/u.test(value))
   )
@@ -707,10 +708,17 @@ const CASHBACK_FIELDS = ["balanceAllKingaku", "balanceVpKingaku", "balanceOtherK
 /**
  * Whether the card has a cashback balance carried over to its next bills
  * (キャッシュバック繰越残高, ADR 0152): Kogane does not collect it. `undefined`
- * is an answer the run did not get.
+ * is an answer the run did not get, and one that can't be tied to the run's
+ * card says nothing about it.
  */
-function cashbackUsage(rawJson: string | undefined): UsageCheckResult {
-  if (rawJson === undefined) return "unreadable";
+async function cashbackUsage(
+  run: VpassCardRun,
+  binding: VpassCardBinding,
+  rawJson: string | undefined,
+): Promise<UsageCheckResult> {
+  if (rawJson === undefined || binding.status !== "derived") return "unreadable";
+  const answered = await deriveVpassCardBinding({ ...run, webMeisaiTopRawJson: rawJson });
+  if (answered.status !== "derived" || answered.token !== binding.token) return "unreadable";
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
@@ -722,6 +730,7 @@ function cashbackUsage(rawJson: string | undefined): UsageCheckResult {
     "VmValueShokaiDisplayServiceBean",
   );
   const values = CASHBACK_FIELDS.map((field) => objectField(bean, field));
+  if (objectField(objectField(parsed, "header"), "loginFlg") !== true) return "unreadable";
   if (!values.every((value) => typeof value === "string" && /^\d[\d,]{0,20}$/u.test(value)))
     return "unreadable";
   return values.every((value) => /^0+$/u.test(value as string)) ? "unused" : "in_use";
@@ -795,7 +804,11 @@ export async function vpassCreditRunPlan(
           creditUsage(credit.authori, CASHING_FIELDS),
           run.cardLabel,
         ),
-        usageCheckReport("cashback-balance", cashbackUsage(credit.cashback), run.cardLabel),
+        usageCheckReport(
+          "cashback-balance",
+          await cashbackUsage(run, binding, credit.cashback),
+          run.cardLabel,
+        ),
       ],
       units: base.run.units.map((unit) =>
         unit.unitKey === run.cardLabel

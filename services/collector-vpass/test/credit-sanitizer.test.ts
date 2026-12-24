@@ -86,19 +86,20 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
   const installment = "usage-check.installment-balance.card-001";
   const cashing = "usage-check.cashing-balance.card-001";
   const carried = "usage-check.cashback-balance.card-001";
-  const answer = (fields: Record<string, unknown>) =>
-    JSON.stringify({
-      body: {
-        content: {
-          VmValueShokaiDisplayServiceBean: {
-            balanceAllKingaku: "0",
-            balanceVpKingaku: "0",
-            balanceOtherKingaku: "0",
-            ...fields,
-          },
+  const answer = (fields: Record<string, unknown>, card = 1, header = {}) => {
+    const whole = envelope(
+      {
+        VmValueShokaiDisplayServiceBean: {
+          balanceAllKingaku: "0",
+          balanceVpKingaku: "0",
+          balanceOtherKingaku: "0",
+          ...fields,
         },
       },
-    });
+      card,
+    );
+    return JSON.stringify({ ...whole, header: { ...whole.header, ...header } });
+  };
   expect(await usage({ divisionBalance: "0" }, answer({}))).toEqual({
     [installment]: "success",
     [cashing]: "success",
@@ -114,7 +115,16 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
     [cashing]: "partial",
     [carried]: "partial",
   });
-  for (const unread of [undefined, "not json", "{}", answer({ balanceVpKingaku: "" })])
+  for (const unread of [
+    undefined,
+    "not json",
+    "{}",
+    answer({ balanceVpKingaku: "" }),
+    // Another card's zero, and one of a session that is not signed in.
+    answer({}, 2),
+    answer({}, 1, { loginFlg: false }),
+    answer({}, 1, { vpSessionBean: undefined }),
+  ])
     expect((await usage({ divisionBalance: "0" }, unread))[carried]).toBe("failed");
   for (const unread of [
     { divisionBalance: "", cashingBalance: null },

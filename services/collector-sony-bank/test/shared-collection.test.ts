@@ -626,6 +626,7 @@ describe("a product Kogane does not collect is noticed (ADR 0152)", () => {
   };
   /** The overall balance with two ordinary deposits, one of them shown; `row` changes one product. */
   const gross = (type?: string, row: Record<string, string> = {}) => ({
+    errors: [] as unknown[],
     assetBalAcTypTyp: Array.from({ length: 11 }, (_, index) => {
       const key = String(index + 1).padStart(3, "0");
       return {
@@ -661,6 +662,20 @@ describe("a product Kogane does not collect is noticed (ADR 0152)", () => {
     for (const body of ['{"synthetic":"balance"}', "null"])
       expect(await usage(body)).toBe("failed");
     expect(await usage(gross(), { status: "failed", artifacts: [] })).toBe("failed");
+  });
+
+  test("a list that is not whole is unreadable, and never fails the run", async () => {
+    const whole = gross();
+    const assets = whole.assetBalAcTypTyp;
+    for (const body of [
+      { ...whole, assetBalAcTypTyp: assets.slice(0, 1) },
+      { ...whole, assetBalAcTypTyp: [...assets.slice(0, 10), assets[0]] },
+      { ...whole, assetBalAcTypTyp: [...assets.slice(0, 10), null] },
+      { ...whole, loanBalAcTypTyp: [null] },
+      { ...whole, loanBalAcTypTyp: whole.loanBalAcTypTyp.map(() => ({})) },
+      { ...whole, errors: [{ code: "synthetic" }] },
+    ])
+      expect(await usage(body)).toBe("failed");
   });
 
   test("a supplement's run does not answer", async () => {
