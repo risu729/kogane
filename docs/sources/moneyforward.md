@@ -330,16 +330,18 @@ bank link in the owner's signed-in Chrome, on 2026-12-24 at about 13:14 UTC
 - **Request:** the row's first form, `POST /faggregation_queue2/{id}`, where
   `{id}` equals the row id (`account[id_hash]`). The form is `data-remote` and
   has one field, `commit` = `更新`; it has no `authenticity_token` field, and
-  the page has a `csrf-token` meta tag. A link in `設定エラー` has no such form,
-  only a disabled button. Edit and delete are separate forms in the same row, so
-  select the form by its action, never by position.
+  the page has a `csrf-token` meta tag. The one link in `設定エラー` has no such
+  form, only a disabled button. Edit and delete are separate forms in the same
+  row, so select the form by its action, never by position.
 - **Acceptance:** HTTP 200. The row changed to `更新中` and its three buttons
   were disabled. No confirmation, second factor or limit message appeared.
-- **Progress:** the page polls `GET /accounts/loading_statuses`, a JSON array of
-  `{ id: number, loading: boolean }`, every 3 seconds for the first 20 polls and
-  then more slowly, and reloads when the array changes or no entry is loading.
-  It had 39 entries for four rows, and the numeric `id` appears nowhere in the
-  index, so this answer cannot be tied to one link.
+- **Progress:** the page read `GET /accounts/loading_statuses` three times and
+  then reloaded. The answer is a JSON array of
+  `{ id: number, loading: boolean }`. By the page's public script, it polls
+  every 3 seconds for the first 20 polls and then more slowly, and reloads when
+  the array changes or no entry is loading. The array had 39 entries for four
+  rows, and none of its `id` values appears in the index, so it was not possible
+  to tell which entry is which link.
 - **Completion:** three polls and one reload later, less than 30 seconds after
   the press, the row read `正常` again and its last fetch in `td.created` had
   moved from four days earlier to the minute of the press. An advanced last
@@ -382,7 +384,8 @@ central runs; replay under new fixed contract namespaces.
 - MoneyForward HTML revision/private route change frequency in long-term
   operation
 - Actual source refresh frequency/delays for free accounts, and any limit on
-  refreshing one link by request
+  refreshing one link by request; the free plan has
+  [no bulk refresh or increased frequency](smbc-bank.md)
 - Safe official export routes for off-screen data older than 12 months
 - Per-linked-source pending/posted semantics and reconciliation with official
   transaction IDs
