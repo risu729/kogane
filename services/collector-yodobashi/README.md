@@ -34,7 +34,7 @@ followed there once with the same form.
 It stops at a refused page (403 or 429), a CAPTCHA or code request, another form
 or an unconfirmed sign-in. It answers none of them and never retries.
 
-The Processor owns the schedule. CORE 0170 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0171 seeds a **disabled** daily job at
 08:05 JST (`5 23 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. A navigation
 has 30 seconds. No sign-in or history visit starts 120 seconds after the start

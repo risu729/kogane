@@ -15,6 +15,8 @@ const retired = [
   "vpoint",
   "mizuho",
   "epos",
+  "recruit",
+  "wester-points",
   "yodobashi",
   "prestia-bank",
   "smbc-direct",

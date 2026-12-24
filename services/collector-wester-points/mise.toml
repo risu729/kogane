@@ -1,0 +1,55 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+
+[tasks.types]
+description = "Generate WESTER Points Worker binding types."
+run = "./node_modules/.bin/wrangler types worker-configuration.d.ts --env-file .dev.vars.example --strict-vars false"
+
+[tasks.typecheck]
+description = "Type-check the read-only WESTER Points collector."
+depends = ["//services/collector-wester-points:types"]
+run = "./node_modules/.bin/tsc --noEmit"
+
+[tasks.test]
+description = "Test WESTER Points collection without contacting the provider."
+depends = ["//services/collector-wester-points:types", "//apps/web:browser"]
+run = [
+  "node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test",
+  "node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+]
+
+[tasks.dry-run]
+description = "Validate WESTER Points deployment without uploading it."
+depends = [
+  "//services/collector-wester-points:cf-build",
+  "//services/collector-wester-points:types",
+]
+run = "./node_modules/.bin/wrangler deploy --dry-run"
+
+[tasks."bundle"]
+description = "Build the WESTER Points Worker deployment bundle."
+depends = [
+  "//services/collector-wester-points:cf-build",
+  "//services/collector-wester-points:types",
+]
+run = "./node_modules/.bin/wrangler deploy --dry-run --outdir ../../dist/wester-points-worker"
+
+[tasks.ci]
+description = "Verify the WESTER Points collector."
+depends = [
+  "//services/collector-wester-points:cf-typecheck",
+  "//services/collector-wester-points:typecheck",
+  "//services/collector-wester-points:test",
+]
+
+[tasks."cf-build"]
+description = "Build and validate the prebuilt cf production artifact without credentials."
+depends = ["//services/collector-wester-points:types"]
+run = [
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-wester-collector --dry-run",
+]
+
+[tasks."cf-typecheck"]
+description = "Type-check the native cf build and production configurations."
+depends = ["//services/collector-wester-points:types"]
+run = "./node_modules/.bin/tsc --noEmit --project tsconfig.cloudflare.json"

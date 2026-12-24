@@ -648,7 +648,8 @@ for current behavior.
   adds bounded EPOS Net collection and independent reward holdings.
 - [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
   — proposed until the PR merges. Require both displayed totals to
-  reconcile and keep the five sites' earliest expiries separate from lots.
+  reconcile and keep the five sites' earliest expiries separate from lots. A
+  proposed amendment collects this page and Ponta's with one Worker.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
   and upcoming loss dates without automatic reward claims.
@@ -683,3 +684,7 @@ for current behavior.
 - [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.
+- [ADR 0154 – A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other](0154-own-transfer-auto-rule.md)
+  — accepted. The bank's text names the other account on
+  both sides; the withdrawal is a reviewed command, and the reconstructed state
+  applies each side to its own account.

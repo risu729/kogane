@@ -625,6 +625,38 @@ describe("PRESTIA statement PDFs", () => {
     expect((await collect(undefined, NOW, false).run).statementFullWalk).toBe(false);
   });
 
+  test("a year the bank says has no statement is empty, not refused, unless the newest list shows one", async () => {
+    const notice = (year: string, message: string, list = "<tbody></tbody>"): Hook => {
+      return (path, fields, page) =>
+        path.endsWith("ACESLSTnext1.prst") && fields.get("selectOutputYear") === year
+          ? page
+              .replace('<div id="errorMsgArea"></div>', `<div id="errorMsgArea">${message}</div>`)
+              .replace(/<tbody>.*<\/tbody>/su, (rows) => list || rows)
+          : undefined;
+    };
+    const message = "合成メッセージ (ACESLST01)";
+    const empty = await collect(notice("2034", message), FIRST_OF_MONTH).run;
+    expect(empty.statementError).toBeUndefined();
+    expect(empty.statementMessageCodes).toEqual([]);
+    expect(empty.statements).toHaveLength(60);
+    expect(empty.statementListedCount).toBe(60);
+
+    const refused: [Hook, PrestiaStatementErrorCode, string][] = [
+      // Another code beside it.
+      [notice("2034", `${message} (SYNTH01)`), "statement-provider-message", "ACESLST01+SYNTH01"],
+      // The page still lists the year's statements.
+      [notice("2034", message, ""), "statement-list-unknown", "ACESLST01"],
+      // The menu's newest twelve months are 2039's.
+      [notice("2039", message), "statement-list-unknown", "ACESLST01"],
+    ];
+    for (const [hook, code, printed] of refused) {
+      const collection = await collect(hook, FIRST_OF_MONTH).run;
+      expect(collection.statementError).toBe(code);
+      expect(collection.statementMessageCodes).toEqual([printed]);
+      expect(collection.statements).toHaveLength(60);
+    }
+  });
+
   test("a wrong file, a provider message or an HTTP error stops the walk, keeps what was read and the rest of the run", async () => {
     let pdfs = 0;
     const cases: [Hook, PrestiaStatementErrorCode, number][] = [

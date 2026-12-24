@@ -62,6 +62,16 @@
       "config": "wrangler.jsonc"
     },
     {
+      "name": "recruit-worker",
+      "path": "services/collector-recruit",
+      "config": "wrangler.jsonc"
+    },
+    {
+      "name": "wester-points-worker",
+      "path": "services/collector-wester-points",
+      "config": "wrangler.jsonc"
+    },
+    {
       "name": "yodobashi-worker",
       "path": "services/collector-yodobashi",
       "config": "wrangler.jsonc"

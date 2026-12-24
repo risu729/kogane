@@ -264,6 +264,7 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
           "kogane-observation-pipeline",
           "kogane-observation-read-diagnostic",
           "kogane-prestia-bank-collector",
+          "kogane-recruit-collector",
           "kogane-sbi-collector-poc",
           "kogane-sbi-shinsei-collector-poc",
           "kogane-sbi-vc-session-poc",
@@ -271,6 +272,7 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
+          "kogane-wester-collector",
           "kogane-yodobashi-collector",
         ],
       },
@@ -469,10 +471,12 @@ describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", ()
         ...WORKER_CONFIGS_BEFORE_THE_PROMOTIONS,
         // Added after the directory promotions; no historical identity changed.
         "kogane-epos-collector wrangler.jsonc",
+        "kogane-recruit-collector wrangler.jsonc",
         "kogane-yodobashi-collector wrangler.jsonc",
         "kogane-mizuho-collector wrangler.jsonc",
         "kogane-st-george-collector wrangler.jsonc",
         "kogane-prestia-bank-collector wrangler.jsonc",
+        "kogane-wester-collector wrangler.jsonc",
         // Prepared only: disabled synthetic conformance, not a live deployment.
         "kogane-d1-conformance-20261009 wrangler.jsonc",
       ].sort(),

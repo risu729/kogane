@@ -82,7 +82,7 @@ Use Browser Run with at most one submit per run and stop at any refusal,
 challenge or second password request. The limit is enforced on the browser's
 requests, because an answer that reloads itself makes Chromium post the form
 again. A 307 or 308 answer to another address is followed once. Seed the
-schedule disabled in CORE 0170. Store only the validated projection above.
+schedule disabled in CORE 0171. Store only the validated projection above.
 
 Open the history page after the balance and report whether it still says that
 there is no history, as the usage check `point-history`

@@ -8,6 +8,7 @@ export type Stage =
   | "accounts-index"
   | "account-selector"
   | "account-detail"
+  | "asset-history"
   | "monthly-detail"
   | "artifact-store"
   | "manifest-store";

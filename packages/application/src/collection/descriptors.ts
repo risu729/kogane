@@ -112,6 +112,8 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   myjcb: "myjcb",
   "prestia-globalpass": "global-pass",
   epos: "epos",
+  "recruit-point": "recruit-point",
+  ponta: "ponta",
   yodobashi: "yodobashi",
   "prestia-bank": "prestia",
   "sbi-securities": "sbi-securities",
@@ -124,6 +126,7 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "v-point-pay": "v-point-pay",
   "v-point-pay-email": "v-point-pay",
   vpass: "vpass",
+  "wester-points": "wester",
 };
 
 /** The CORE source id a terminal's source registers under, or null when unknown. */
@@ -233,6 +236,9 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       "sanitized_provider_capture",
     ),
   ],
+  "recruit-point": jsonByName(["balances"], "sanitized_provider_capture"),
+  ponta: jsonByName(["balance"], "sanitized_provider_capture"),
+  "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),
   yodobashi: jsonByName(["balance"], "sanitized_provider_capture"),
   "prestia-bank": [
     {

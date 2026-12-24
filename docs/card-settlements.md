@@ -1156,14 +1156,14 @@ leg's subject stays the bare account id the 0044 readers tolerate.
 
 Writer `card-statement-settlement-v2:economic-guard-v1` also records one typed
 `posting` time for future SBI Shinsei acceptances whose cited, admitted
-`sbi-shinsei-top-balances-and-activity` row establishes that provider date.
-The time keeps `local-date`, `Asia/Tokyo` and `provider`, is included in the
-seal content digest and child count, and is written before the seal in the
-same guarded batch. SMBC gains no inferred time; withdrawal revisions have
-zero times. Reconstruction adapter `reconstruction-adapter-b-v2` accepts both
-v1 and v2 seals and pins its changed interpretation in the result identity.
-Old sealed correct matches stay unchanged; the existing correction flow
-cannot restate the same match just to add a posting time
+`sbi-shinsei-top-balances-and-activity` row establishes that provider date. The
+time keeps `local-date`, `Asia/Tokyo` and `provider`, is included in the seal
+content digest and child count, and is written before the seal in the same
+guarded batch. SMBC gains no inferred time; withdrawal revisions have zero
+times. Since reconstruction adapter `reconstruction-adapter-b-v2` the reader
+accepts both v1 and v2 seals and pins its changed interpretation in the result
+identity. Old sealed correct matches stay unchanged; the existing correction
+flow cannot restate the same match just to add a posting time
 ([ADR 0058 amendment](adr/0058-knowledge-selector-and-reconstruction-adapter.md#amendment-2026-11-12-sbi-shinsei-settlement-posting-dates)).
 
 An accepted decision can be withdrawn through a new approved plan. Withdrawal
@@ -2082,19 +2082,19 @@ accepted (`wouldAccept`, with the candidate in `wouldAcceptProposalIds`) when
 exactly one in-scope pair passes every check; otherwise it is `blocked`, each
 of its pairs' codes counted once:
 
-| Code | When |
-| --- | --- |
-| `bank_account_not_set` | no candidate debits the setting's bank account |
-| `statement_changed`, `bank_debit_changed` | the candidate's statement total or debit is no longer the newest capture's |
-| `ownership_not_established` | the card and bank account are not recorded as one owner's (a setting recorded since 2026-12-12 applies the ADR 0082 owner default where nothing stands against it) |
-| `allocation_unavailable` | the debit is already allocated, or another writer holds it (`claim_available`, ADR 0054) |
-| `debit_identity_not_admitted` | the debit row's identity is not one the acceptance writer admits (ADR 0054); read for the pairs in the setting's bank account only |
-| `bank_account_review_missing` | the debit's reference names a scope (SMBC's `smbc-bank:ordinary-yen`) and no current confirmed connection review pins it |
-| `bank_account_not_single` | those reviews pin more than one account of the debit's currency, or one whose currency is not read |
-| `statement_has_multiple_debits` | more than one current in-scope debit matches |
-| `debit_has_multiple_statements` | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn (a decision on a candidate proposed before the card account was resolved retires only such candidates) |
-| `prior_decision` | a candidate of the pair was rejected or withdrawn |
-| `provider_account_conflict` | MyJCB's statement names another account than the debit's, on any undecided candidate of the pair |
+| Code                                      | When                                                                                                                                                                                                            |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bank_account_not_set`                    | no candidate debits the setting's bank account                                                                                                                                                                  |
+| `statement_changed`, `bank_debit_changed` | the candidate's statement total or debit is no longer the newest capture's                                                                                                                                      |
+| `ownership_not_established`               | the card and bank account are not recorded as one owner's (a setting recorded since 2026-12-12 applies the ADR 0082 owner default where nothing stands against it)                                              |
+| `allocation_unavailable`                  | the debit is already allocated, or another writer holds it (`claim_available`, ADR 0054)                                                                                                                        |
+| `debit_identity_not_admitted`             | the debit row's identity is not one the acceptance writer admits (ADR 0054); read for the pairs in the setting's bank account only                                                                              |
+| `bank_account_review_missing`             | the debit's reference names a scope (SMBC's `smbc-bank:ordinary-yen`) and no current confirmed connection review pins it                                                                                        |
+| `bank_account_not_single`                 | those reviews pin more than one account of the debit's currency, or one whose currency is not read                                                                                                              |
+| `statement_has_multiple_debits`           | more than one current in-scope debit matches                                                                                                                                                                    |
+| `debit_has_multiple_statements`           | the debit also matches another statement's current candidate, unless that pair was rejected or withdrawn (a decision on a candidate proposed before the card account was resolved retires only such candidates) |
+| `prior_decision`                          | a candidate of the pair was rejected or withdrawn                                                                                                                                                               |
+| `provider_account_conflict`               | MyJCB's statement names another account than the debit's, on any undecided candidate of the pair                                                                                                                |
 
 A reference that names one account (a number, or a provider's own account id
 such as SBI Shinsei's) means one account without a review. A review pins the
@@ -2212,10 +2212,10 @@ stores through `services/processor/test/support/d1-copy.ts`. It compared all
 returned fields in order with one single-date query per distinct due date.
 The times below sum D1 statement durations. These are local measurements.
 
-| Synthetic store | Dates | Matches | Single-date reads | Grouped reads | Single-date time | Grouped time |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Random settlement store, seed 1 | 12 | 21 | 4,763 | 1,018 | 239 ms | 33 ms |
-| `STATEMENT_CI_SCALE` | 10 | 141 | 91,014 | 18,438 | 289 ms | 43 ms |
+| Synthetic store                 | Dates | Matches | Single-date reads | Grouped reads | Single-date time | Grouped time |
+| ------------------------------- | ----: | ------: | ----------------: | ------------: | ---------------: | -----------: |
+| Random settlement store, seed 1 |    12 |      21 |             4,763 |         1,018 |           239 ms |        33 ms |
+| `STATEMENT_CI_SCALE`            |    10 |     141 |            91,014 |        18,438 |           289 ms |        43 ms |
 
 On the same scaled fixture the sweep replay makes one bank query, down from
 ten with the same-date cache and fifteen without reuse. The existing-candidate

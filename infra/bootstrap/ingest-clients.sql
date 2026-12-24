@@ -47,6 +47,13 @@ SELECT 'processor-shared-r2', 'collector-myjcb'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-myjcb');
 INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-ponta', 'collector', 'Shared-R2 collector collector-ponta'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-ponta');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-ponta'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-ponta');
+INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-prestia-bank', 'collector', 'Shared-R2 collector collector-prestia-bank'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-prestia-bank');
 INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
@@ -60,6 +67,13 @@ INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
 SELECT 'processor-shared-r2', 'collector-prestia-globalpass'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-prestia-globalpass');
+INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-recruit-point', 'collector', 'Shared-R2 collector collector-recruit-point'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-recruit-point');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-recruit-point'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-recruit-point');
 INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-sbi-securities', 'collector', 'Shared-R2 collector collector-sbi-securities'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-sbi-securities');
@@ -131,6 +145,13 @@ SELECT 'processor-shared-r2', 'collector-vpass'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-vpass');
 INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-wester-points', 'collector', 'Shared-R2 collector collector-wester-points'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-wester-points');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-wester-points'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-wester-points');
+INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-yodobashi', 'collector', 'Shared-R2 collector collector-yodobashi'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-yodobashi');
 INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
@@ -183,6 +204,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-myjcb' AND source_id = 'myjcb' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-ponta', 'ponta'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-ponta' AND source_id = 'ponta');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-ponta', 'ponta', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-ponta' AND source_id = 'ponta');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-ponta' AND source_id = 'ponta' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-prestia-bank', 'prestia'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-prestia-bank' AND source_id = 'prestia');
 INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
@@ -200,6 +230,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-prestia-globalpass' AND source_id = 'global-pass');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-prestia-globalpass' AND source_id = 'global-pass' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-recruit-point', 'recruit-point'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-recruit-point' AND source_id = 'recruit-point');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-recruit-point', 'recruit-point', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-recruit-point' AND source_id = 'recruit-point');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-recruit-point' AND source_id = 'recruit-point' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-sbi-securities', 'sbi-securities'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-sbi-securities' AND source_id = 'sbi-securities');
@@ -290,6 +329,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-vpass' AND source_id = 'vpass');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-vpass' AND source_id = 'vpass' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-wester-points', 'wester'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-wester-points' AND source_id = 'wester');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-wester-points', 'wester', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-wester-points' AND source_id = 'wester');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-wester-points' AND source_id = 'wester' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-yodobashi', 'yodobashi'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-yodobashi' AND source_id = 'yodobashi');
