@@ -123,6 +123,9 @@ export const REVISION_EXCLUDED_TABLES = [
   // Where the acceptance rule card-settlement-auto-v1 has read up to
   // (migration 0129); its decisions move the revision through their own rows.
   "card_settlement_auto_cursor",
+  // Where the transfer rule own-transfer-auto-v1 has read up to (migration
+  // 0168); its decisions move the revision through their own rows.
+  "own_transfer_auto_cursor",
   // Card purchase recognition scan progress (migration 0047); the recognitions
   // themselves move the revision through their decision_revisions rows.
   "card_purchase_scan_cursor",
@@ -175,6 +178,9 @@ export const REVISION_EXCLUDED_TABLES = [
   // observation, for the same purpose and under the same rule.
   "balance_history_slots",
   "position_parsers",
+  // The newest answer of each usage check (CORE 0164, ADR 0152): whether data
+  // Kogane does not collect is in use, which no projection reads.
+  "usage_check_state",
 ] as const;
 
 export type LedgerTable =

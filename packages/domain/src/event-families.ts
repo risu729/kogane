@@ -445,6 +445,25 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     ],
   },
   {
+    // The savings rows of a PRESTIA statement PDF: the same movements as the
+    // activity page, as printed. No provider id, counterpart account or rate.
+    sourceId: "prestia",
+    parserName: "prestia-bank-statement",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: POSTED,
+    providerLinks: NO_LINK,
+    families: [
+      unsupported("bank-movement", "identity_fingerprint_only", "counterpart_not_stated"),
+      unsupported(
+        "fx-exchange",
+        "identity_fingerprint_only",
+        "counterpart_not_stated",
+        "semantics_unobserved",
+      ),
+    ],
+  },
+  {
     sourceId: "sbi-securities",
     parserName: "sbi-domestic-cash-positions",
     observationKinds: ["position"],
@@ -535,7 +554,9 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
   },
   {
     // Selected-period rows retain the same provider reference, native sides
-    // and recorded identity origin as top-page activity (ADR 0095).
+    // and recorded identity origin as top-page activity (ADR 0095). A transfer
+    // between two of the customer's own accounts does name the other one
+    // (`statedCounterpart`, ADR 0154); the bank movements as a family do not.
     sourceId: "sbi-shinsei-bank",
     parserName: "sbi-shinsei-savings-activity",
     observationKinds: ["transaction"],

@@ -427,7 +427,8 @@ export const STATUS_DEGRADED_AFTER_DAYS = 3;
  * it captures, waits on the owner: the `user_action_required` rule),
  * `failing` (failures since its newest success), `degraded` (its attempts
  * succeed, but a dataset's newest parsed capture is more than
- * STATUS_DEGRADED_AFTER_DAYS old) and `ok`.
+ * STATUS_DEGRADED_AFTER_DAYS old, or a usage check found uncollected data in
+ * use or has stopped telling, ADR 0152) and `ok`.
  */
 const COLLECTION_STATUS_STATES = ["disabled", "needs-owner", "failing", "degraded", "ok"] as const;
 /** Cell reasons a not-publishing dataset does not repeat: on every cell, or about identity. */
@@ -530,6 +531,35 @@ const providerLinkUpdate = z
     ),
   );
 
+/** Tokyo days a usage check may go without telling before it counts as not working. */
+export const USAGE_CHECK_OVERDUE_DAYS = 35;
+/** Tokyo days a scope may be missing while the check's other scopes answer, before it counts as closed. */
+export const USAGE_CHECK_GONE_DAYS = 70;
+
+/**
+ * One usage check of the job's sources that does not read `unused` (ADR 0152):
+ * data the provider offers and Kogane does not collect. `in_use`: a run saw
+ * that the owner now holds or uses it, and none has seen it unused since.
+ * `unreadable`: the newest run could not tell, an earlier one within
+ * USAGE_CHECK_OVERDUE_DAYS read it as unused. `overdue`: no run could tell for
+ * that long, or ever. `checkedAt` is the answer the state rests on; null only
+ * when no run ever told. `check` and `issue` are from the repository's table.
+ */
+const uncollectedUse = z
+  .strictObject({
+    check: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/u)),
+    type: z.enum(PROVIDER_DATA_TYPES),
+    issue: id,
+    state: z.enum(["in_use", "unreadable", "overdue"]),
+    checkedAt: z.nullable(instant),
+  })
+  .check(z.refine((value) => value.state === "overdue" || value.checkedAt !== null));
+
+/** Whether a listed check makes an enabled job `degraded`. */
+export function usageCheckDegrades(entry: { state: string }): boolean {
+  return entry.state === "in_use" || entry.state === "overdue";
+}
+
 const statusRow = z
   .strictObject({
     job: sourceId,
@@ -545,6 +575,19 @@ const statusRow = z
       z.maxLength(COLLECTION_QUALITY_BOUND),
       z.refine((values) =>
         values.every((value, index) => index === 0 || values[index - 1]!.dataset < value.dataset),
+      ),
+    ),
+    /**
+     * Only on a job whose sources have usage checks: those that do not read
+     * `unused`, by name. Empty when every check does. A disabled job keeps its
+     * list and its state.
+     */
+    uncollectedUse: z.optional(
+      z.array(uncollectedUse).check(
+        z.maxLength(COLLECTION_QUALITY_BOUND),
+        z.refine((values) =>
+          values.every((value, index) => index === 0 || values[index - 1]!.check <= value.check),
+        ),
       ),
     ),
     /**
@@ -592,8 +635,9 @@ const statusRow = z
       const owner = value.notPublishing.some((entry) =>
         entry.reasons.includes("user_action_required"),
       );
-      if (value.state === "degraded" && !stale) return false;
-      if (value.state === "ok" && (stale || owner)) return false;
+      const uses = value.uncollectedUse?.some(usageCheckDegrades) ?? false;
+      if (value.state === "degraded" && !stale && !uses) return false;
+      if (value.state === "ok" && (stale || owner || uses)) return false;
       return true;
     }),
   );
@@ -642,6 +686,7 @@ const collectionStatus = z
 export type CollectionStatusRun = z.output<typeof jobRun>;
 export type CollectionStatusNotPublishing = z.output<typeof notPublishing>;
 export type CollectionStatusRow = z.output<typeof statusRow>;
+export type CollectionStatusUncollectedUse = z.output<typeof uncollectedUse>;
 export type CollectionStatusProviderLinkUpdate = z.output<typeof providerLinkUpdate>;
 export type CollectionStatusProviderLinkError = z.output<typeof providerLinkError>;
 export type CollectionStatus = z.output<typeof collectionStatus>;

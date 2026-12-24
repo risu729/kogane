@@ -32,6 +32,7 @@ export const POLICY: OwnTransferPolicy = {
   currencyRule: "same-currency",
   window: { minDaysAfterDebit: 0, maxDaysAfterDebit: 2 },
   difference: { rule: "exact" },
+  link: { rule: "none" },
 };
 
 /** Source account → own account. */
@@ -197,6 +198,7 @@ export function engineRows(db: Database, ids: readonly number[]): OwnTransferRow
       amount: row.amount_text,
       currency: row.currency,
       postingDate: row.as_of,
+      link: null,
     };
   });
 }

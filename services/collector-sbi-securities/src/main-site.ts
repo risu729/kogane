@@ -201,8 +201,8 @@ export async function collectMainSiteArtifacts(options: {
           kind,
           today: jstDate(new Date()),
           retain,
-          fetch: async (role, range) => {
-            const url = incomeHistoryUrl(auth.assetsUrl, kind, role, range);
+          fetch: async (role, range, page) => {
+            const url = incomeHistoryUrl(auth.assetsUrl, kind, role, range, page);
             const response = await transportOf(auth).fetch(url, {
               headers: {
                 accept: "application/json, text/plain, */*",
@@ -873,6 +873,21 @@ interface DomesticTradeRecord {
   rawCells: string[];
 }
 
+/** How each column's heading starts, as the page showed them on 2026-12-24. */
+const DOMESTIC_TRADE_HEADINGS = [
+  "約定日",
+  "銘柄",
+  "取引",
+  "約定数量",
+  "手数料",
+  "受渡日",
+  "株価",
+] as const;
+
+/**
+ * Reads the whole result table or refuses it: a row left out would make a short
+ * list look like a complete window.
+ */
 export function parseDomesticTradeRecords(html: string): {
   records: DomesticTradeRecord[];
   hasMore: boolean;
@@ -893,45 +908,61 @@ export function parseDomesticTradeRecords(html: string): {
     throw new Error("SBI domestic history response omitted its result table");
   }
 
-  const occurrences = new Map<string, number>();
-  const records = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/giu)]
-    .map((row) =>
-      [...(row[1] ?? "").matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/giu)].map((cell) =>
-        htmlText(cell[1] ?? ""),
-      ),
+  const [headings, ...rows] = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/giu)].map((row) =>
+    [...(row[1] ?? "").matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/giu)].map((cell) =>
+      htmlText(cell[1] ?? ""),
+    ),
+  );
+  if (
+    headings?.length !== DOMESTIC_TRADE_HEADINGS.length ||
+    !DOMESTIC_TRADE_HEADINGS.every((heading, index) => headings[index]?.startsWith(heading)) ||
+    !rows.every(
+      (cells) =>
+        cells.length === DOMESTIC_TRADE_HEADINGS.length &&
+        /^\d{2}\/\d{2}\/\d{2}$/u.test(cells[0] ?? ""),
     )
-    .filter((cells) => cells.length === 7 && /^\d{2}\/\d{2}\/\d{2}$/u.test(cells[0] ?? ""))
-    .map((cells) => {
-      const issue = cells[1] ?? "";
-      const issueMatch = issue.match(/^(.+?)\s+([0-9A-Z]{4})\s+(.+)$/u);
-      const trade = (cells[2] ?? "").match(/^(.+?)\s+([^/]+)\/\s*(.*)$/u);
-      const quantityPrice = (cells[3] ?? "").match(/^([\d,.+-]+)\s+([\d,.+-]+)$/u);
-      const valueAmount = (cells[5] ?? "").match(/^(\d{2}\/\d{2}\/\d{2})\s+([\d,.+△()-]+)$/u);
-      const fingerprint = createHash("sha256")
-        .update(cells.join("\u001f"))
-        .digest("hex")
-        .slice(0, 24);
-      const occurrence = (occurrences.get(fingerprint) ?? 0) + 1;
-      occurrences.set(fingerprint, occurrence);
-      const tradeDate = shortDate(cells[0] ?? "");
-      const valueDate = shortDate(valueAmount?.[1] ?? "");
-      return {
-        id: `${fingerprint}:${occurrence}`,
-        ...(tradeDate ? { tradeDate } : {}),
-        issueName: issueMatch?.[1]?.trim() ?? issue,
-        issueCode: issueMatch?.[2] ?? "",
-        marketLabel: issueMatch?.[3] ?? "",
-        tradeType: trade?.[1]?.trim() ?? cells[2] ?? "",
-        accountLabel: trade?.[2]?.trim() ?? "",
-        orderKind: trade?.[3]?.trim() ?? "",
-        quantity: quantityPrice?.[1] ?? "",
-        price: quantityPrice?.[2] ?? "",
-        ...(valueDate ? { valueDate } : {}),
-        amount: valueAmount?.[2] ?? "",
-        rawCells: cells,
-      };
-    });
-  if (records.length >= 200) throw new SbiHistoryError("sbi_domestic_history_truncated");
+  )
+    throw new SbiHistoryError("sbi_domestic_history_rows_unreadable");
+  if (rows.length >= 200) throw new SbiHistoryError("sbi_domestic_history_truncated");
+  // 明細数 N件: the page's own number of executions in the window. Read from the
+  // markup right after the label, so nothing elsewhere on the page can hide it.
+  const stated = [...html.matchAll(/明細数(?=([\s\S]{0,300}))/gu)]
+    .map((match) => htmlText(match[1] ?? "").match(/^[:：]? ?([\d,]+) ?件/u)?.[1])
+    .find((count) => count !== undefined);
+  if (stated === undefined || Number(stated.replaceAll(",", "")) !== rows.length)
+    throw new SbiHistoryError("sbi_domestic_history_rows_unreadable");
+
+  const occurrences = new Map<string, number>();
+  const records = rows.map((cells) => {
+    const issue = cells[1] ?? "";
+    const issueMatch = issue.match(/^(.+?)\s+([0-9A-Z]{4})\s+(.+)$/u);
+    const trade = (cells[2] ?? "").match(/^(.+?)\s+([^/]+)\/\s*(.*)$/u);
+    const quantityPrice = (cells[3] ?? "").match(/^([\d,.+-]+)\s+([\d,.+-]+)$/u);
+    const valueAmount = (cells[5] ?? "").match(/^(\d{2}\/\d{2}\/\d{2})\s+([\d,.+△()-]+)$/u);
+    const fingerprint = createHash("sha256")
+      .update(cells.join("\u001f"))
+      .digest("hex")
+      .slice(0, 24);
+    const occurrence = (occurrences.get(fingerprint) ?? 0) + 1;
+    occurrences.set(fingerprint, occurrence);
+    const tradeDate = shortDate(cells[0] ?? "");
+    const valueDate = shortDate(valueAmount?.[1] ?? "");
+    return {
+      id: `${fingerprint}:${occurrence}`,
+      ...(tradeDate ? { tradeDate } : {}),
+      issueName: issueMatch?.[1]?.trim() ?? issue,
+      issueCode: issueMatch?.[2] ?? "",
+      marketLabel: issueMatch?.[3] ?? "",
+      tradeType: trade?.[1]?.trim() ?? cells[2] ?? "",
+      accountLabel: trade?.[2]?.trim() ?? "",
+      orderKind: trade?.[3]?.trim() ?? "",
+      quantity: quantityPrice?.[1] ?? "",
+      price: quantityPrice?.[2] ?? "",
+      ...(valueDate ? { valueDate } : {}),
+      amount: valueAmount?.[2] ?? "",
+      rawCells: cells,
+    };
+  });
   return { records, hasMore: false };
 }
 

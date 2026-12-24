@@ -142,6 +142,17 @@ async function store(before = "9999"): Promise<Env> {
     new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url),
     "utf8",
   );
+  // The bootstrap routes every collector's source. A store stopped before the
+  // migration that adds one gets a bare row; no run here names it.
+  const sources = [
+    ...bootstrap.matchAll(/FROM producer_sources WHERE .* AND source_id = '([a-z0-9-]+)'\)/gu),
+  ].map((match) => match[1]!);
+  expect(sources).toContain("moneyforward-me");
+  for (const source of sources)
+    await applyTestSql(
+      db,
+      `INSERT OR IGNORE INTO sources (id, provider, display_name) VALUES ('${source}', '${source}', '${source}');`,
+    );
   await applyTestSql(db, bootstrap);
   return {
     DB: db,

@@ -49,6 +49,7 @@ import { sha256Hex } from "../../../collection/src/digest.ts";
 import { sha256HexOfStream } from "../../../collection/src/stream-digest.ts";
 import type { TerminalArtifact, TerminalManifest } from "../../../collection/src/manifest.ts";
 import { verifyReferencedObjects } from "../../../collection/src/reader.ts";
+import { usageCheckAnswers } from "../../../collection/src/usage-check.ts";
 import { descriptorContractV1 } from "../../../evidence-contract/src/descriptor.ts";
 import { canonicalJsonV1, type JsonValue } from "../../../evidence-contract/src/json.ts";
 import type { ArtifactRequest } from "../../../evidence-contract/src/descriptor.ts";
@@ -67,6 +68,7 @@ import {
   readLatestCollectionStage,
   readCollectionRun,
   readCollectionRunsFor,
+  readRunBlockedForObject,
   type CollectionRunRow,
 } from "../../../storage-d1/src/core/collection-runs.ts";
 import { readFetchRunSessionId } from "../../../storage-d1/src/core/fetch-runs.ts";
@@ -77,6 +79,7 @@ import {
   readRunUnitReportKeys,
   readRunUnits,
 } from "../../../storage-d1/src/core/structure.ts";
+import { recordUsageCheckAnswers } from "../../../storage-d1/src/core/usage-checks.ts";
 import { rememberingRunLookups } from "../ingest/access.ts";
 import { IngestError, type IngestEnv } from "../ingest/contract.ts";
 import { directRegistrationPort, type RunRegistrationPort } from "../ingest/port.ts";
@@ -223,8 +226,8 @@ export type RegisterTerminalOutcome =
  */
 const RETRYABLE_INGEST_CODES = new Set(["inactive_ingest_client", "inactive_ingest_route"]);
 
-/** The reader's code for a terminal body R2 failed to return: an R2 failure, not a verdict. */
-const UNREADABLE_TERMINAL = "terminal_unreadable";
+/** The refusal of a run that failed and captured no provider bytes (`refusalFor`). */
+const PROVIDER_RUN_FAILED = "provider_run_failed";
 
 /** What one call works with once its bindings are metered. */
 interface Registration {
@@ -279,15 +282,7 @@ async function registerWithin(context: Registration): Promise<RegisterTerminalOu
   const { input, env, now } = context;
   const read = await readTerminal(context.bucket, input.source, input.runId);
   if (read.outcome === "missing") return { outcome: "missing" };
-  if (read.outcome === "blocked") {
-    // A body whose read failed says nothing about the terminal: R2 failed,
-    // exactly as when `get` itself throws. Recording it would block the run
-    // for good, and under the digest of whatever bytes the second read below
-    // returns, which for a valid terminal is the terminal's own identity. It
-    // throws instead: nothing is recorded and the next attempt reads again.
-    if (read.reasonCode === UNREADABLE_TERMINAL) throw new Error(UNREADABLE_TERMINAL);
-    return recordBlockedTerminal(context, read, now());
-  }
+  if (read.outcome === "blocked") return recordBlockedTerminal(context, read, now());
 
   const manifest = read.manifest;
   const identity = {
@@ -351,6 +346,8 @@ async function registerWithin(context: Registration): Promise<RegisterTerminalOu
   const conflict = conflictingDigest(row, siblings);
   if (conflict) return block(context, row, "terminal_digest_conflict", "registered", now());
   const refusal = await refusalFor(context, manifest);
+  if (refusal === null || refusal === PROVIDER_RUN_FAILED)
+    await recordUsageChecks(env.DB, manifest);
   if (refusal) return block(context, row, refusal, "registered", now());
 
   try {
@@ -382,6 +379,22 @@ async function registerWithin(context: Registration): Promise<RegisterTerminalOu
 }
 
 /**
+ * Keep what the run's usage checks said (ADR 0152). Beside the registration,
+ * not part of it: no evidence row, descriptor or outcome depends on it, and a
+ * failed run's answers count too, since a check says by itself when it could
+ * not tell. Safe to repeat, so a run continued over several calls may. A
+ * failed write throws like any other CORE failure here: the call is retried
+ * and the answer is not lost.
+ */
+async function recordUsageChecks(db: IngestEnv["DB"], manifest: TerminalManifest): Promise<void> {
+  const answers = usageCheckAnswers(manifest);
+  const sourceId = coreSourceId(manifest.source);
+  if (answers.length === 0 || sourceId === null) return;
+  const answeredAt = new Date(manifest.completedAt).toISOString();
+  await recordUsageCheckAnswers(db, sourceId, answeredAt, answers);
+}
+
+/**
  * Why a validated terminal is not registered at all, before any port call.
  * The terminal is still recorded in every case, so the run does not vanish
  * from the scan (G1-13).
@@ -405,7 +418,7 @@ async function refusalFor(
   if (sourceId === null) return "unknown_source";
   if (!(await sourceDeclared(context.env.DB, sourceId))) return "source_undeclared";
   if (manifest.providerOutcome === "failed" && !hasProviderArtifact(manifest)) {
-    return "provider_run_failed";
+    return PROVIDER_RUN_FAILED;
   }
   return null;
 }
@@ -830,10 +843,34 @@ async function descriptorDigest(request: ArtifactRequest, runId: number): Promis
 }
 
 /**
+ * The most bytes of a refused terminal that are read to hash it (ADR 0024,
+ * amendment of 2026-12-24). A tick attempts at most 55 terminals, 25 pending,
+ * 25 listed and 5 import requests, so it hashes at most 3.5 GiB.
+ */
+export const MAX_HASHED_TERMINAL_BYTES = 64 * 1024 * 1024;
+
+/**
+ * What a refused terminal's `persisted` stage says its row's digest is. Both
+ * forms name the stored object by its size and etag.
+ */
+const evidenceOfObject = {
+  /** The digest is the SHA-256 of the object's bytes. */
+  content: (byteSize: number, etag: string) => `r2-object-v1:${byteSize}:${etag}`,
+  /** The digest is of the reference itself. It proves nothing about the bytes. */
+  metadata: (byteSize: number, etag: string) => `r2-metadata-v1:${byteSize}:${etag}`,
+};
+
+/**
  * A terminal that could not be validated. It is still recorded — a run that
  * cannot be written down is a run that silently vanishes from the scan — under
- * the digest of the bytes that are actually there, so one corrupt terminal has
- * one identity and not a new one per sweep (G1-13).
+ * one identity per stored object, so one corrupt terminal is one row and not a
+ * new one per sweep (G1-13).
+ *
+ * A terminal the reader read is recorded under the SHA-256 of those bytes. One
+ * it refused for its size can be any size R2 stores, so its bytes are the last
+ * thing asked for: a block already recorded for this object answers first,
+ * then the SHA-256 R2 keeps, then a hash of the body as it streams, and over
+ * `MAX_HASHED_TERMINAL_BYTES` a digest of the object's size and etag.
  */
 async function recordBlockedTerminal(
   context: Registration,
@@ -841,15 +878,56 @@ async function recordBlockedTerminal(
   at: Date,
 ): Promise<RegisterTerminalOutcome> {
   const { input, env } = context;
-  // A second read, only on this path: the reader does not hand back the bytes
-  // of a terminal it refused, and an unreadable terminal is rare. The body is
-  // hashed as it streams, never buffered: a terminal refused as
-  // `terminal_too_large` can be any size R2 stores, larger than the Worker's
-  // memory. The digest is the same SHA-256 of the same bytes, so a run
-  // recorded when this read was buffered keeps its identity.
-  const stored = await context.bucket.get(read.key);
-  if (!stored) return { outcome: "missing" };
-  const digest = await sha256HexOfStream(stored.body);
+  const { stored } = read;
+  // A body whose read failed says nothing about the terminal: R2 failed,
+  // exactly as when `get` itself throws. Recording it would block the run for
+  // good. It throws instead: nothing is recorded and the next attempt reads
+  // again.
+  if (stored.body === "unreadable") throw new Error(read.reasonCode);
+  let digest: string;
+  let evidenceRef: string | undefined;
+  if (stored.body === "read") {
+    digest = stored.sha256;
+  } else {
+    const { byteSize, etag } = stored;
+    const content = evidenceOfObject.content(byteSize, etag);
+    const metadata = evidenceOfObject.metadata(byteSize, etag);
+    const judged = await readRunBlockedForObject(
+      env.DB,
+      {
+        source: input.source,
+        runId: input.runId,
+        registrationContractVersion: context.contractVersion,
+      },
+      [content, metadata],
+    );
+    if (judged !== null && judged.blocked_code !== null) {
+      return {
+        outcome: "blocked",
+        collectionRunId: judged.id,
+        code: judged.blocked_code,
+        recorded: true,
+      };
+    }
+    if (stored.nativeSha256 !== null) {
+      digest = stored.nativeSha256;
+      evidenceRef = content;
+    } else if (byteSize <= MAX_HASHED_TERMINAL_BYTES) {
+      const object = await context.bucket.get(read.key);
+      if (!object) return { outcome: "missing" };
+      // Another object since the reader refused this one: it may be a valid
+      // terminal, whose digest must not be blocked. The next attempt judges it.
+      if (object.etag !== etag) {
+        await object.body.cancel();
+        throw new Error("terminal_changed");
+      }
+      digest = await sha256HexOfStream(object.body);
+      evidenceRef = content;
+    } else {
+      digest = await sha256Hex(new TextEncoder().encode(metadata));
+      evidenceRef = metadata;
+    }
+  }
   const identity = {
     source: input.source,
     runId: input.runId,
@@ -869,13 +947,17 @@ async function recordBlockedTerminal(
     blockedCode: safeCode(read.reasonCode),
   });
   const row = await readCollectionRun(env.DB, identity);
-  if (row && inserted > 0) {
+  // A row that exists without this object's reference gets it now, or every
+  // walk would hash the object again: the row predates the reference, its
+  // stage was lost, or the same bytes were stored under another etag.
+  if (row && (inserted > 0 || evidenceRef !== undefined)) {
     await appendCollectionStage(env.DB, {
       collectionRunId: row.id,
       stage: "persisted",
       state: "blocked",
-      failureCode: safeCode(read.reasonCode),
+      failureCode: safeCode(row.blocked_code ?? read.reasonCode),
       recordedAt: seenAt,
+      ...(evidenceRef === undefined ? {} : { evidenceRef }),
     });
   }
   return {

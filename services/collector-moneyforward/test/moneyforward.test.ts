@@ -126,6 +126,121 @@ describe("the month window is one per run", () => {
   });
 });
 
+// A securities account's page has no transaction ledger (observed 2026-12-24):
+// it stopped the whole run, so every other account went uncollected too.
+describe("an account without a transaction ledger", () => {
+  test("its page is stored, no month is asked for it, and the next account is read", async () => {
+    const flow = await syntheticProvider({
+      detailBody: (hash) =>
+        hash === "hash-a"
+          ? `<section class="accounts-form">synthetic</section></body></html>`
+          : undefined,
+    });
+    const result = await collectMoneyForward({
+      credential: flow.credential,
+      fetcher: flow.fetcher,
+    });
+    expect(result.accountDetailCount).toBe(2);
+    expect(result.monthlyFragmentCount).toBe(12);
+    expect([...flow.monthsByAccount.keys()]).toEqual(["hash-b"]);
+    expect(
+      result.artifacts.filter((a) => a.dataset === "account-detail").map((a) => a.filename),
+    ).toEqual(["account-detail-01.html", "account-detail-02.html"]);
+  });
+
+  for (const [name, body] of [
+    ["a page that is not an account's", "<p>synthetic error</p></body></html>"],
+    ["an account's page cut short", `<section class="accounts-form">synthetic</section>`],
+  ] as const) {
+    test(`${name} still stops the run`, async () => {
+      const flow = await syntheticProvider({ detailBody: () => body });
+      await expect(
+        collectMoneyForward({ credential: flow.credential, fetcher: flow.fetcher }),
+      ).rejects.toMatchObject({ reasonCode: "missing-account-context" });
+    });
+  }
+});
+
+// Money Forward keeps one total per day for each linked account and erases it
+// with the link, so the run stores the chart script beside the account's page.
+describe("the asset history of an account", () => {
+  afterEach(() => mock.restore());
+
+  test("is stored for every account, one without a ledger included", async () => {
+    const flow = await syntheticProvider({
+      detailBody: (hash) =>
+        hash === "hash-a"
+          ? `<section class="accounts-form">synthetic</section></body></html>`
+          : undefined,
+    });
+    const stages: string[] = [];
+    const result = await collectMoneyForward({ ...flow, onStage: (stage) => stages.push(stage) });
+    expect(result.assetHistoryCount).toBe(2);
+    expect(stages.filter((stage) => stage === "asset-history")).toHaveLength(2);
+    expect(result.artifacts.filter((a) => a.dataset === "asset-history")).toEqual([
+      {
+        dataset: "asset-history",
+        filename: "account-01-asset-history.js",
+        mediaType: "text/javascript; charset=utf-8",
+        body: chart("hash-a"),
+      },
+      {
+        dataset: "asset-history",
+        filename: "account-02-asset-history.js",
+        mediaType: "text/javascript; charset=utf-8",
+        body: chart("hash-b"),
+      },
+    ]);
+  });
+
+  for (const [reasonCode, answer] of [
+    ["http-status", () => new Response("synthetic", { status: 500 })],
+    ["http-status", () => new Response(null, { status: 302, headers: { location: "/sign_in" } })],
+    ["unexpected-body", () => new Response("<html>synthetic</html>")],
+    ["unexpected-body", () => new Response("var categoriesData = [\n  ]")],
+    ["request-failed", () => Promise.reject(new Error("synthetic"))],
+    ["request-failed", (signal: AbortSignal) => stalled(signal)],
+    ["request-failed", (signal: AbortSignal) => new Response(stalledBody(signal))],
+  ] as const) {
+    test(`an unusable answer (${reasonCode}) is logged and the run goes on`, async () => {
+      const lines: string[] = [];
+      spyOn(console, "log").mockImplementation((line) => void lines.push(String(line)));
+      const flow = await syntheticProvider({
+        assetHistory: (hash, init) =>
+          hash === "hash-a" ? answer(init!.signal!) : new Response(chart(hash)),
+      });
+      const result = await collectMoneyForward({ ...flow, assetHistoryTimeoutMs: 20 });
+      expect(result.monthlyFragmentCount).toBe(24);
+      expect(result.assetHistoryCount).toBe(1);
+      expect(
+        result.artifacts.filter((a) => a.dataset === "asset-history").map((a) => a.filename),
+      ).toEqual(["account-02-asset-history.js"]);
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0]!)).toMatchObject({
+        event: "moneyforward-asset-history-unavailable",
+        account: "01",
+        reasonCode,
+      });
+      expect(lines[0]).not.toMatch(/hash-a|synthetic/u);
+    });
+  }
+
+  test("a refused answer that clears the session leaves it for the other requests", async () => {
+    spyOn(console, "log").mockImplementation(() => {});
+    const flow = await syntheticProvider({
+      session: "session=synthetic",
+      assetHistory: () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "/sign_in", "set-cookie": "session=; Path=/; Max-Age=0" },
+        }),
+    });
+    const result = await collectMoneyForward(flow);
+    expect(result.monthlyFragmentCount).toBe(24);
+    expect(result.assetHistoryCount).toBe(0);
+  });
+});
+
 // The collector records its login before the assertion is posted (ADR 0140),
 // so the Processor finds the row when Money Forward's notice arrives.
 describe("login record", () => {
@@ -152,8 +267,39 @@ describe("login record", () => {
  * two accounts; it records the `from` month of every monthly request by
  * account. No value here is from a provider.
  */
+/** The chart script's shape (observed 2026-12-24), with a synthetic day and value. */
+function chart(name: string): string {
+  return `var categoriesData = [\n    \n    '2026-01-01'\n  ]\n var series = [{ name: '${name}', data: [1] }]`;
+}
+
+/** An answer that never comes; like `fetch`, it ends only when the request is aborted. */
+function stalled(signal: AbortSignal): Promise<Response> {
+  return new Promise((_, reject) =>
+    signal.addEventListener("abort", () => reject(signal.reason as Error)),
+  );
+}
+
+/** A body that starts and never ends, until the request is aborted. */
+function stalledBody(signal: AbortSignal): ReadableStream<Uint8Array> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("var categoriesData"));
+      signal.addEventListener("abort", () => controller.error(signal.reason));
+    },
+  });
+}
+
 async function syntheticProvider(
-  hooks: { onSignIn?: () => void; onAccountDetail?: (index: number) => void } = {},
+  hooks: {
+    onSignIn?: () => void;
+    onAccountDetail?: (index: number) => void;
+    /** Replaces the two identity inputs of an account's page. */
+    detailBody?: (hash: string) => string | undefined;
+    /** Answers the asset history request; a chart with one day by default. */
+    assetHistory?: (hash: string, init?: RequestInit) => Response | Promise<Response>;
+    /** Answers `/cf/fetch` only while the request still carries this cookie. */
+    session?: string;
+  } = {},
 ) {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
     "sign",
@@ -186,19 +332,33 @@ async function syntheticProvider(
     if (route === "moneyforward.com/accounts")
       return new Response(
         `<a href="/sign_out">out</a>${accounts.map((hash) => `<a href="/accounts/show/${hash}">x</a>`).join("")}`,
+        hooks.session ? { headers: { "set-cookie": `${hooks.session}; Path=/; Secure` } } : {},
       );
     if (url.hostname === "moneyforward.com" && url.pathname.startsWith("/accounts/show/")) {
       const hash = url.pathname.slice("/accounts/show/".length);
       hooks.onAccountDetail?.(accounts.indexOf(hash));
       return new Response(
-        `${csrf}<input name="account[id_hash]" value="${hash}"><input name="service[id]" value="1">`,
+        `<html>${csrf}<body>${
+          hooks.detailBody?.(hash) ??
+          `<input name="account[id_hash]" value="${hash}"><input name="service[id]" value="1">`
+        }`,
       );
     }
     if (route === "moneyforward.com/cf/fetch") {
+      if (hooks.session && new Headers(init?.headers).get("cookie") !== hooks.session)
+        return new Response("signed out", { status: 401 });
       const form = new URLSearchParams(String(init?.body));
       const hash = form.get("account_id_hash") ?? "";
       monthsByAccount.set(hash, [...(monthsByAccount.get(hash) ?? []), form.get("from") ?? ""]);
       return new Response("<table></table>");
+    }
+    if (route === "moneyforward.com/update_chart/all") {
+      const hash = url.searchParams.get("account_id_hash") ?? "";
+      const asked =
+        url.search === `?account_id_hash=${hash}&include_lia=true&type=account` &&
+        new Headers(init?.headers).get("x-requested-with") === "XMLHttpRequest";
+      if (!asked) return new Response("unexpected", { status: 404 });
+      return hooks.assetHistory?.(hash, init) ?? new Response(chart(hash));
     }
     return new Response("unexpected", { status: 404 });
   };

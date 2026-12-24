@@ -103,6 +103,7 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
       );
       trace.count("account-details", collection.accountDetailCount);
       trace.count("monthly-fragments", collection.monthlyFragmentCount);
+      trace.count("asset-histories", collection.assetHistoryCount);
       counts = {
         accountDetailCount: collection.accountDetailCount,
         monthlyFragmentCount: collection.monthlyFragmentCount,

@@ -176,8 +176,10 @@ never sees it and nothing expires it (本人操作待ち).
 - The collector runs its connection's daily scope (since 2026-12-24 PRESTIA also
   reads every statement PDF,
   [ADR 0042](0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
+  GLOBAL PASS every offered month,
+  [ADR 0026](0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month),
   and SBI VC Trade every offered report document,
-  [ADR 0154](0154-recent-months-daily.md)).
+  [ADR 0155](0155-recent-months-daily.md)).
   A requested window is stored with the request and is **not** applied
   (`scope: "collector_default"`).
 

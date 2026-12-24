@@ -1,11 +1,13 @@
-# ADR 0154 – Read recent months daily and everything twice a month
+# ADR 0155 – Read recent months daily and everything twice a month
 
 - Status: proposed until the PR merges. The owner approved the proposal on
   2026-12-24 14:45 UTC.
 - Date: 2026-12-24 UTC
 - Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade
   first; Money Forward, SBI Securities and Sony Bank follow with their own
-  amendments here.
+  amendments here. GLOBAL PASS reads everything on the same days by its own
+  rule
+  ([ADR 0026](0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
 
 ## Context
 
@@ -31,7 +33,8 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
   reads everything, and so does every requested run
   (`packages/collection/src/read-range.ts`).
 - How many months are recent is each source's own number, taken from what was
-  seen to change: SBI VC Trade documents 2.
+  seen to change: SBI VC Trade documents 2. Its annual reports, one file a
+  year, are downloaded by every run.
 - Balances, holdings, sign-in checks and the lists that name what the provider
   offers are read whole every day.
 - A run records only what it read. It has no unit for a document or month it
