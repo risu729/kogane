@@ -14,14 +14,13 @@
 import { afterAll, beforeAll, describe, expect, spyOn } from "bun:test";
 import type { Database as SqliteDatabase } from "bun:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { Miniflare } from "miniflare";
 import jobs from "../../../config/alarm-jobs.json";
 import {
   DELEGATED_MAINTENANCE_REASONS,
   MAINTENANCE_CHANGE_REASONS,
 } from "../../../packages/collection/src/schedule-model";
-import { LAYER_A_SQL, layerBMigrations, applyMigration } from "./harness";
-import { applyTestReadMigrations } from "./migration-setup.ts";
+import { harnessScripts } from "./harness.ts";
 import {
   CONFIRMED_MAX_DEFERRAL_MS,
   currentMaintenanceRevision,
@@ -40,6 +39,7 @@ import { envelopeHeaders, testCall } from "./audit-envelope";
 import { maskRandomTokens } from "../../../packages/application/test/random-tokens.ts";
 import { newAuditId } from "../../../packages/application/src/audit/record";
 import { settledTest } from "./support/settle.ts";
+import { readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 const DELEGATE = "mcp-client:maintenance-owner-synthetic";
 const OTHER_DELEGATE = "mcp-client:other-owner-synthetic";
@@ -77,8 +77,8 @@ const serviceBindings = Object.fromEntries(
       { name: "provider", entrypoint: "ScheduledCollection" },
     ]),
 );
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     workers: [
       {
         name: "processor",
@@ -99,17 +99,13 @@ mf = new Miniflare(
         compatibilityDate: "2026-09-07",
       },
     ],
-  }),
+  },
+  { DB: harnessScripts(), READ: readScripts() },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   db = (await mf.getD1Database("DB", "processor")) as unknown as D1Database;
-  await db.exec(LAYER_A_SQL);
-  for (const name of layerBMigrations()) await applyMigration(db, name);
-  await applyTestReadMigrations(
-    (await mf.getD1Database("READ", "processor")) as unknown as D1Database,
-  );
   namespace = (await mf.getBindings("processor"))["SCHEDULE_ALARMS"];
   processorEnv = { DB: db, SCHEDULE_ALARMS: namespace } as unknown as Env;
   // Independent of the seeded research: every job off and every seeded rule
