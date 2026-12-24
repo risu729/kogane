@@ -304,6 +304,8 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     proposedTarget: "services/collector-wester-points",
     requiredVerification:
       "Verify the first Browser Run collection, challenge stop and registered dataset before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
   },
   "services/collector-yodobashi": {
     source: "Yodobashi Gold Point, ADR 0144",

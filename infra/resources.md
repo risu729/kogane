@@ -727,7 +727,7 @@ No wrangler config.
 
 - Disposition (WESTER Points inquiry, ADR 0145): `promote-service` → services/collector-wester-points
 - Required verification: Verify the first Browser Run collection, challenge stop and registered dataset before enabling the schedule
-- Execution status: undefined (plan recorded `undefined`)
+- Execution status: INTEGRATED_UNDEPLOYED (plan recorded `NOT_VERIFIED`)
 - Live resources: LIVE(buckets=kogane-raw-evidence)
 
 #### `kogane-wester-collector` — `services/collector-wester-points/wrangler.jsonc`

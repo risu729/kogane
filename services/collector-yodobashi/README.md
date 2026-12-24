@@ -67,10 +67,10 @@ outcome of the balance.
 
 | State | Answer | Meaning |
 | --- | --- | --- |
-| `empty` | `unused` | The page says that there is no history in its three-month window |
+| `empty` | `unused` | The page says that there is no history in its three-month window, so an earlier `in_use` ends when its rows leave that window |
 | `activity` | `in_use` | The page shows a row with a date: points were added or used |
 | `sign-in-required` | `unreadable` | The page asked for the password again |
-| `unknown` | `unreadable` | Neither of the first two within three seconds, another page or an error |
+| `unknown` | `unreadable` | Neither or both of the first two within three seconds, another page or an error |
 | `not-attempted` | `unreadable` | The run failed first or reached its deadline |
 
 ## First production check

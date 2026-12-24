@@ -32,8 +32,11 @@ let posts: { url: string; body: string }[] = [];
 const lines: string[] = [];
 
 const run = browserRun((method, url, body) => {
-  // Chromium's own services post too, to other hosts.
-  if (method === "POST" && new URL(url).hostname.endsWith(".yodobashi.com")) {
+  // Chromium's own services post too, to other hosts and without the password.
+  if (
+    method === "POST" &&
+    (new URL(url).hostname.endsWith(".yodobashi.com") || body.includes(MEMBER.password))
+  ) {
     posts.push({ url, body });
     signedIn = login.accepted;
     return login;
@@ -244,6 +247,18 @@ test.each<[string, () => string]>([
     "an amount without an element of its own",
     () => changed(accountPage(), "</table>", `</table>${LIMITED} ５００`),
   ],
+  [
+    "an amount in the paragraph after its label",
+    () => changed(accountPage(), "</table>", `</table><p>${LIMITED}</p><p>500</p>`),
+  ],
+  [
+    "an amount in a list of its own",
+    () => changed(accountPage(), "</table>", `</table><dl><dt>${LIMITED}</dt><dd>500</dd></dl>`),
+  ],
+  [
+    "an amount before its unit",
+    () => changed(accountPage(), "</table>", "</table><div>500</div><div>ポイント</div>"),
+  ],
   ["an amount in another box", () => accountPage(GOLD_POINT, EXPIRATION, "<div>500ポイント</div>")],
   [
     "an amount inside the total",
@@ -284,6 +299,7 @@ const LATE_NOTICE = `${HEADING}<div id="late"></div><script>setTimeout(() => {
 }, 300);</script>`;
 test.each<[string, Answer, string]>([
   ["a dated row", { html: ACTIVE_HISTORY }, "activity"],
+  ["the empty notice beside a dated row", { html: EMPTY_HISTORY + ACTIVE_HISTORY }, "unknown"],
   ["the empty notice after a moment", { html: LATE_NOTICE }, "empty"],
   ["a busy notice", { html: HEADING + "<p>ただいま混み合っております</p>" }, "unknown"],
   ["maintenance", { html: "<p>maintenance</p>" }, "unknown"],

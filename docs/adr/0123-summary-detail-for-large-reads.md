@@ -1690,7 +1690,8 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
   last before 20 lines; the pages name every source once, in order, each
   line with its source's reasons, jobs and every failure and terminal code;
   a page from offsets 1, 7 and the last lists the walk's lines there; the
-  synthetic summary is one page with equal lines still shared; an offset
+  synthetic summary fills each page to 20 lines, with equal lines still
+  shared; an offset
   past the end is an empty last page; 60 jobs under no source are
   `CollectionQualityLimitError`; a page over 8 KB, a misplaced or missing
   `nextOffset`, a source named twice, a wrong `offset` or no `coverage`

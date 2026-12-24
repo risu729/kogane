@@ -118,12 +118,10 @@ export function readAccountWidget(): unknown {
     // Text beside the known spans would change what the total means.
     table.innerText.replace(/\s+/gu, "") !==
       [label, amount, unit, through, until].join("").replace(/\s+/gu, "") ||
-    // Another amount of points in the widget is a holding of another kind.
-    /(?:ポイント|pt)[^\p{L}\d\n]*\d|\d(?:ゴールド)?(?:ポイント|pt)/iu.test(
-      widget.innerText
-        .replace(table.innerText, "\n")
-        .normalize("NFKC")
-        .replace(/[^\S\n]+/gu, ""),
+    // Another amount of points in the widget is a holding of another kind, also
+    // when its label and amount are on separate lines.
+    /(?:ポイント|pt)[^\p{L}\d|]*\d|\d(?:ゴールド)?(?:ポイント|pt)/iu.test(
+      widget.innerText.replace(table.innerText, "|").normalize("NFKC").replace(/\s+/gu, ""),
     )
   )
     return null;
@@ -131,7 +129,7 @@ export function readAccountWidget(): unknown {
 }
 
 /** Whether the point history shows its empty notice or a dated row, or null
- * when it shows neither. The rows themselves are never returned. */
+ * when it shows neither or both. The rows themselves are never returned. */
 export function historyState(): "empty" | "activity" | null {
   if (location.href !== "https://order.yodobashi.com/yc/mypage/pointhistory/index.html")
     return null;
@@ -139,20 +137,17 @@ export function historyState(): "empty" | "activity" | null {
   const shown = Array.from(
     document.querySelectorAll<HTMLElement>("form#js_i_form :is(div.nb, tr, li)"),
   ).filter((element) => element.getClientRects().length && !element.closest(".pointInfoWidget"));
-  if (
-    shown.some(
-      (element) =>
-        element.matches("div.nb") &&
-        element.innerText.trim() === "ゴールドポイントご利用履歴はございません。",
-    )
-  )
-    return "empty";
+  const empty = shown.some(
+    (element) =>
+      element.matches("div.nb") &&
+      element.innerText.trim() === "ゴールドポイントご利用履歴はございません。",
+  );
   // No row was ever seen, so only its date is assumed. An error text has none.
-  return shown.some(
+  const dated = shown.some(
     (element) =>
       element.matches("tr, li") &&
       /\d{4}(?:年|[/.-])\d{1,2}(?:月|[/.-])\d{1,2}/u.test(element.innerText),
-  )
-    ? "activity"
-    : null;
+  );
+  if (empty === dated) return null;
+  return empty ? "empty" : "activity";
 }
