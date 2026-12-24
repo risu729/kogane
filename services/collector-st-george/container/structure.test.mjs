@@ -66,7 +66,7 @@ test("a date-range form is named with its route, controls and page sizes", async
       <input type="radio" name="range" value="All">
       <input type="submit" id="searchButton" value="Search" onclick="return submitSearch(this)">
     </form>
-    <div id="filters"><input id="loose" type="text"></div>`);
+    <div id="filters"><input id="loose" type="text" value="close loan" onclick="pick()"></div>`);
   assert.deepEqual(parts.forms, [
     {
       id: "dateRange",
@@ -103,6 +103,7 @@ test("a date-range form is named with its route, controls and page sizes", async
       calls: ["submitSearch"],
       words: ["search"],
     },
+    { id: "loose", in: "filters", shown: true, calls: ["pick"] },
   ]);
 });
 
@@ -267,6 +268,16 @@ test("lines are bounded in size and number, and a bad run id is unknown", () => 
       { id: "short" },
     ],
     tables: null,
+    cards: [
+      {
+        labels: Array.from({ length: 30 }, () => ({
+          classes:
+            "long".repeat(18) +
+            " " +
+            Array.from({ length: 9 }, (_, n) => "name".repeat(15) + "abcdefghi"[n]).join(" "),
+        })),
+      },
+    ],
   };
   const lines = structureLines(raw, { runId: "not a run id", page: "portfolio" });
   assert.ok(lines.length > 3 && lines.length <= 40);
@@ -277,6 +288,7 @@ test("lines are bounded in size and number, and a bad run id is unknown", () => 
     { id: "large", method: "get", tooLong: true },
     { id: "short", method: "get" },
   ]);
+  assert.deepEqual(parsed.find(({ part }) => part === "cards")?.items, [{ tooLong: true }]);
   assert.equal(
     parsed.filter(({ part }) => part === "links").flatMap(({ items }) => items).length,
     600,

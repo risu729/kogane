@@ -63,6 +63,8 @@ export function describePage() {
   const cards = all(document, "#acctSummaryList > li", 20);
   // One link per transaction row would crowd out the page's own links.
   const inHistory = (node) => node.closest("table[id='txnHistoryTable'] tbody") !== null;
+  // Only a button's value is its label; another control's value is not read.
+  const buttons = "input[type=submit],input[type=button],input[type=image]";
   const controls = "input:not([type=submit]):not([type=button]):not([type=image]),select,textarea";
   return {
     forms: all(document, "form", 40).map((form) => ({
@@ -78,11 +80,7 @@ export function describePage() {
       .filter((node) => node.closest("form") === null)
       .slice(0, 60)
       .map((node) => ({ in: container(node), ...control(node) })),
-    links: all(
-      document,
-      "a,button,input[type=submit],input[type=button],input[type=image],[role=tab],[data-href],[data-url],[onclick]",
-      5000,
-    )
+    links: all(document, "a,button,[role=tab],[data-href],[data-url],[onclick]," + buttons, 5000)
       .filter((node) => !inHistory(node))
       .map((node) => {
         const href = attribute(node, "href");
@@ -103,7 +101,7 @@ export function describePage() {
             ),
             ...scripts.flatMap(({ routes }) => routes),
           ],
-          words: text(node) + " " + (node.tagName === "INPUT" ? attribute(node, "value") : ""),
+          words: text(node) + " " + (node.matches(buttons) ? attribute(node, "value") : ""),
         };
       }),
     tables: all(document, "table", 100).map((table) => ({
@@ -143,8 +141,8 @@ function wordsOf(value) {
 }
 /**
  * A name from the page's markup, its digits written as `#`. What could be an
- * account number (over three digits) or a token (letters that change case or
- * meet digits every few characters) is `other`.
+ * account number (over three digits) or a token (11 characters or more that change
+ * case or meet digits every few characters) is `other`.
  */
 function nameOf(value) {
   if (typeof value !== "string" || value === "") return undefined;
@@ -266,14 +264,14 @@ export function structureLines(raw, { runId, invocation, page, ordinal }) {
     const chunks = [];
     for (const item of items) {
       const fitting =
-        item.length > MAX_LINE_LENGTH
-          ? JSON.stringify({
-              ...JSON.parse(item),
-              controls: undefined,
-              options: undefined,
-              tooLong: true,
-            })
-          : item;
+        item.length <= MAX_LINE_LENGTH
+          ? item
+          : [
+              { ...JSON.parse(item), controls: undefined, options: undefined, tooLong: true },
+              { tooLong: true },
+            ]
+              .map((value) => JSON.stringify(value))
+              .find((value) => value.length <= MAX_LINE_LENGTH);
       const last = chunks.at(-1);
       if (last && last.join().length + fitting.length <= MAX_LINE_LENGTH) last.push(fitting);
       else chunks.push([fitting]);
