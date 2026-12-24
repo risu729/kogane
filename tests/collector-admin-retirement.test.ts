@@ -15,6 +15,7 @@ const retired = [
   "vpoint",
   "mizuho",
   "epos",
+  "smart-ex",
   "prestia-bank",
   "smbc-direct",
   // The last two, retired 2026-11-08 (ADR 0069 amendment).

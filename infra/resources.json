@@ -1151,6 +1151,61 @@
       ]
     },
     {
+      "directory": "services/collector-smart-ex",
+      "workspace": "services",
+      "disposition": {
+        "source": "Smart EX points, ADR 0153",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-smart-ex",
+        "requiredVerification": "Verify the first Browser Run sign-in, its single submit and the registered datasets before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-smart-ex/wrangler.jsonc",
+          "name": "kogane-smart-ex-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/collector-smbc-direct",
       "workspace": "services",
       "disposition": {
@@ -1724,7 +1779,7 @@
     }
   ],
   "summary": {
-    "configCount": 27,
+    "configCount": 28,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1814,6 +1869,7 @@
           "kogane-sbi-collector-poc",
           "kogane-sbi-shinsei-collector-poc",
           "kogane-sbi-vc-session-poc",
+          "kogane-smart-ex-collector",
           "kogane-smbc-direct-backfill-poc",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
@@ -1882,6 +1938,7 @@
           "kogane-sbi-collector-poc",
           "kogane-sbi-shinsei-collector-poc",
           "kogane-sbi-vc-session-poc",
+          "kogane-smart-ex-collector",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",

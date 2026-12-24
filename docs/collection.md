@@ -840,6 +840,20 @@ and UTF-8 JSON media type are checked at registration. No browser state is
 stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
 independent unit policy and the limits on accounting use.
 
+### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
+
+The [Worker](../services/collector-smart-ex/README.md) signs in once with a
+fresh Browser Run session, opens the travel site from the member menu and reads
+the two [EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
+CORE 0164 seeds a disabled daily job at 08:00 JST. A verification request stops
+the run, and the form is never submitted a second time.
+
+Source `smart-ex` and producer `collector-smart-ex` publish `points-balance`
+(`points-balance.json`) and one unit per month, `points-history:YYYY-MM`
+(`points-history/YYYY-MM.json`). A scheduled run reads three months and a
+requested run the 12 the page offers. A page in another form fails only its own
+unit ([ADR 0153](adr/0153-smart-ex-points.md#collection)).
+
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
 Daily reported credit snapshots (ADR 0105) are independent

@@ -291,6 +291,15 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-smart-ex": {
+    source: "Smart EX points, ADR 0153",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-smart-ex",
+    requiredVerification:
+      "Verify the first Browser Run sign-in, its single submit and the registered datasets before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
   "services/collector-prestia-bank": {
     source: "PRESTIA bank integration, ADR 0040",
     proposedAction: "promote-service",

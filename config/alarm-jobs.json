@@ -208,6 +208,22 @@
     }
   },
   {
+    "id": "smart-ex",
+    "source": "smart-ex",
+    "workspace": "collector-smart-ex",
+    "worker": "kogane-smart-ex-collector",
+    "cron": "0 23 * * *",
+    "kind": "collection",
+    "enabled": false,
+    "supported": true,
+    "timezone": "Asia/Tokyo",
+    "pattern": {
+      "kind": "daily",
+      "time": "08:00",
+      "weekdays": [0, 1, 2, 3, 4, 5, 6]
+    }
+  },
+  {
     "id": "st-george",
     "source": "st-george",
     "workspace": "collector-st-george",

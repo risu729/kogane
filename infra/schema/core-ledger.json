@@ -1934,6 +1934,21 @@
         }
       ],
       "sha256": "e56cd46c06541226b17a4e3b36f4c68a8342c61c41da1cefe225f9a68ba40528"
+    },
+    {
+      "file": "0164_smart_ex_schedule.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "19bdb623c8440756631fa7b12526ab765f6e4252a85f7b7d137faa9fb596d926"
     }
   ],
   "tables": [
@@ -25768,7 +25783,8 @@
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
       "0161_balance_history_slots.sql",
-      "0163_smart_ex_points.sql"
+      "0163_smart_ex_points.sql",
+      "0164_smart_ex_schedule.sql"
     ],
     "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
   }

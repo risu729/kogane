@@ -31,6 +31,7 @@ import * as mobileSuica from "../services/collector-mobile-suica/src/shared-run.
 import * as moneyforward from "../services/collector-moneyforward/src/shared-collection.ts";
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
+import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
@@ -114,6 +115,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: epos.EPOS_SOURCE,
       producerName: "EPOS_PRODUCER",
       producer: epos.EPOS_PRODUCER,
+    },
+  ],
+  "collector-smart-ex": [
+    {
+      file: "src/storage.ts",
+      sourceName: "SMART_EX_SOURCE",
+      source: smartEx.SMART_EX_SOURCE,
+      producerName: "SMART_EX_PRODUCER",
+      producer: smartEx.SMART_EX_PRODUCER,
     },
   ],
   "collector-sbi-securities": [

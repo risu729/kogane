@@ -43,9 +43,9 @@ unit of a partial run, and binds the dataset, unit, file and month first.
 - `smart-ex-points-history` reads `points-history/YYYY-MM.json` from
   `points-history:YYYY-MM`. 反映日 is the day of the row and must lie in the
   month. 獲得 must be positive and 失効 negative. Any other action refuses the
-  month until its meaning is seen. A collector must therefore store the
-  month even when it holds such a row, so that a later parser version can read
-  it. For a ride, the day, the reservation number and the journey are kept
+  month until its meaning is seen. The [collector](#collection) stores
+  the month even when it holds such a row, so that a later parser version can
+  read it. For a ride, the day, the reservation number and the journey are kept
   apart, and a ride written in another form refuses the month. Any other reason
   is kept whole.
 - The projection counts the items of the pager. More than one page has not been
@@ -63,12 +63,32 @@ Which activity sets or moves an expiry day was not checked. Keep
 `rule:ex-point:validity` unsupported with `needs-rule-verification`. The
 displayed days stay readable as provider facts, and no deadline is calculated.
 No reward claim is promoted and no economic event follows. The first month with
-used points will fail to parse visibly, and needs a new parser version. This
-decision adds no producer, schedule or unattended sign-in.
+used points will fail to parse visibly, and needs a new parser version.
+
+## Collection
+
+The owner asked at about 14:00 UTC on 2026-12-24 to move the open issues
+forward. `kogane-smart-ex-collector` signs in once in Browser Run and follows
+the menu's own link to the travel site. These alternatives were rejected:
+
+- Replaying the sign-in over plain HTTP. The site keeps its page state in hidden
+  fields and loads what is probably a bot-protection script, and nothing shows
+  that a session made that way is accepted.
+- Storing only what the parser accepts. A month with used points would then be
+  lost, although the page offers only 12 months. The collector checks the shape
+  of the projection, and the parser judges the text.
+
+A scheduled run reads three months and a requested run all 12. CORE 0164 seeds
+the daily job disabled at 08:00 JST. The sign-in from a new browser remains
+unproven until the first production run. A request for a one-time code stops the
+run and is never answered.
 
 ## Verification
 
 Synthetic tests cover the sums, a part of zero, the signs, repeated rows, the
 reason forms, the pager, the empty month and the refusals. A sealed run through
 the Processor publishes the balance and two independent months, skips a failed
-one, binds one member and lists a month captured twice once.
+one, binds one member and lists a month captured twice once. Offline Chromium
+tests drive the browser module through the sign-in, the new tab, both pages and
+the refusals, and a run of the collector registers and publishes through the
+Processor.

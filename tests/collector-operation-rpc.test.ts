@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { coreSourceId } from "../packages/application/src/collection/descriptors.ts";
 import { OPERATION_CONNECTIONS } from "../packages/collection/src/operation-rpc.ts";
 import { REPO_ROOT } from "../scripts/config-bootstrap.ts";
+import { readDeployOrder } from "../mise-tasks/_lib/deploy-order.ts";
 import { parseJsonc } from "../scripts/jsonc.ts";
 import { collectorBindingName } from "../services/processor/src/collector-binding.ts";
 import { connectionFor } from "../services/processor/src/operations/dispatch.ts";
@@ -30,6 +31,7 @@ import * as epos from "../services/collector-epos/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
+import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
@@ -48,6 +50,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string>> = {
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
   "collector-sony-bank": sonyBank.SOURCE,
+  "collector-smart-ex": smartEx.SMART_EX_SOURCE,
   "collector-st-george": stGeorge.ST_GEORGE_SOURCE,
   "collector-vpass": vpass.SOURCE,
   "collector-vpoint": vpoint.VPOINT_SOURCE,
@@ -86,7 +89,16 @@ describe("operation connections", () => {
       readFileSync(join(REPO_ROOT, "services/processor/wrangler.jsonc"), "utf8"),
       "wrangler.jsonc",
     ) as { services: { binding: string; entrypoint: string }[] };
-    for (const workspace of workspaces)
+    // Not bound until its Worker is in the release (docs/ci-cd.md); a dispatch
+    // reads the missing binding as no collector (`collectorBinding`).
+    // `mise-tasks/_lib/deploy-order.test.ts` names the Workers that wait.
+    const undeployed = readDeployOrder()
+      .workers.filter((worker) => worker.role === "producer" && !worker.deploy)
+      .map((worker) => worker.path.replace("services/", ""));
+    const bound = config.services.map((service) => service.binding);
+    for (const workspace of undeployed)
+      expect(bound).not.toContain(collectorBindingName(workspace));
+    for (const workspace of workspaces.filter((name) => !undeployed.includes(name)))
       expect(config.services).toContainEqual(
         expect.objectContaining({
           binding: collectorBindingName(workspace),
@@ -104,6 +116,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-st-george": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every statement (ADR 0042).
   "collector-prestia-bank": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every month of the history.
+  "collector-smart-ex": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
 };
 

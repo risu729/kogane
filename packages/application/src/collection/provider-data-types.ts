@@ -210,6 +210,17 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("valuation_history", 1249),
     partial("document", ["sbi-vc-document-metadata"], 1249),
   ],
+  // Smart EX: the EX point balance by last valid day and the earned and expired
+  // points of the last 12 months. The card charges, refunds and fees of the
+  // usage history are not read yet, and no month with used points was seen
+  // (docs/sources/smart-ex.md).
+  "smart-ex": [
+    missing("cash_movement", 460),
+    missing("document", 460),
+    collected("reward_balance", ["smart-ex-points-balance"]),
+    partial("reward_activity", ["smart-ex-points-history"], 460),
+    collected("reward_expiry", ["smart-ex-points-balance"]),
+  ],
   // SMBC Direct: yen ordinary deposits plus the observed AUD balance and
   // explicit-empty retained history. Nonempty AUD history is unreviewed;
   // term and installment deposits remain uncollected (docs/sources/smbc-bank.md).

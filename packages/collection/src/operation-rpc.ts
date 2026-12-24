@@ -165,6 +165,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "45 22 * * *",
   },
   {
+    connectionId: "smart-ex",
+    workspace: "collector-smart-ex",
+    source: "smart-ex",
+    terminalSource: "smart-ex",
+    action: "collect",
+    cron: "0 23 * * *",
+  },
+  {
     connectionId: "st-george",
     workspace: "collector-st-george",
     source: "st-george",
