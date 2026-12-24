@@ -10,7 +10,7 @@ export class ScheduledCollection extends WorkerEntrypoint<Env> {
    * One accepted operations-API request for this collector's connection
    * (ADR 0048): checked against the closed connection table, then run as the
    * connection's alarm runs it, under the same execution lease, except that it
-   * downloads every delivered document (ADR 0154).
+   * downloads every delivered document (ADR 0155).
    */
   async runOperation(request: unknown): Promise<ScheduledResult> {
     return runCollectorOperation(request, "collector-sbi-securities", (cron, time) =>

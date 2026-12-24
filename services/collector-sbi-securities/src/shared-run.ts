@@ -108,7 +108,7 @@ export interface SbiSharedRun {
   readonly scope: CollectionScope;
   /** The trade-history window the trigger asked for, when it named one. */
   readonly window?: { readonly from: string; readonly to: string };
-  /** How far back the mailbox run downloaded documents (ADR 0154). */
+  /** How far back the mailbox run downloaded documents (ADR 0155). */
   readonly mailboxRange?: ReadRange;
   readonly artifacts: readonly Artifact[];
   readonly failures: readonly SharedFailure[];

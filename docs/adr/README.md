@@ -78,6 +78,9 @@ for current behavior.
 - [ADR 0022: Give registered shared-R2 artifacts their parser dataset](0022-registration-artifact-datasets.md)
 - [ADR 0023: Do not trust a card binding for collector-vpass runs until the collector writes one](0023-vpass-collector-card-binding.md)
 - [ADR 0024: The collection scan does not spend registrations on terminals already judged](0024-collection-scan-judged-terminals.md)
+  — amendment 2026-12-24 (proposed): an oversized terminal is hashed once
+  per stored object, and over 64 MiB it is recorded under a digest of its size
+  and etag
 - [ADR 0025: The MyJCB metadata extractor reads both manifest shapes](0025-myjcb-shared-manifest-metadata.md)
 - [ADR 0026: A collector's unit coverage is a claim about what the run set out to collect](0026-collector-unit-coverage.md)
 - [ADR 0027: The MoneyForward collector derives the account identity the parser requires](0027-moneyforward-collector-account-identity.md)
@@ -378,7 +381,8 @@ for current behavior.
 - [ADR 0106: Preserve reported SBI payments and sales as complete retained containers](0106-sbi-reported-income-and-gains.md)
   — accepted; observed JPY/USD payments and domestic sales, exact raw numeric
   tokens, checked full-retention counts, complete-container current membership
-  and registration v9
+  and registration v9; amendment 2026-12-24 (accepted): a history over 30
+  rows is read page by page and checked against the stated totals
 - [ADR 0107: MyJCB acquisition-month points and statement document boundary](0107-myjcb-point-history-and-document-boundary.md)
   — accepted; J-POINT history from the observed history pages, checked across
   its three tabs and the run's total, non-additive measures; amended 2026-11-12
@@ -644,7 +648,8 @@ for current behavior.
   adds bounded EPOS Net collection and independent reward holdings.
 - [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
   — proposed until the PR merges. Require both displayed totals to
-  reconcile and keep the five sites' earliest expiries separate from lots.
+  reconcile and keep the five sites' earliest expiries separate from lots. A
+  proposed amendment collects this page and Ponta's with one Worker.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
   and upcoming loss dates without automatic reward claims.
@@ -672,9 +677,16 @@ for current behavior.
 - [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
   — proposed until the PR merges. Keep the displayed valid miles distinct
   from qualification scores and wallet holdings.
+- [ADR 0152 – Scheduled runs report when the owner starts to use something Kogane does not collect](0152-usage-checks.md)
+  — a terminal report per check, a table of the newest answers, and a `degraded`
+  job when one reads `in_use` or can no longer tell.
 - [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.
-- [ADR 0154 – Read recent months daily and everything twice a month](0154-recent-months-daily.md)
+- [ADR 0154 – A rule adopts a transfer between the owner's own SBI Shinsei accounts when both rows name each other](0154-own-transfer-auto-rule.md)
+  — accepted. The bank's text names the other account on
+  both sides; the withdrawal is a reviewed command, and the reconstructed state
+  applies each side to its own account.
+- [ADR 0155 – Read recent months daily and everything twice a month](0155-recent-months-daily.md)
   — proposed until the PR merges. Scheduled runs read recent months, and
   everything on the 1st, the 15th and on request.

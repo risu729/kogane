@@ -1,10 +1,12 @@
-# ADR 0154 – Read recent months daily and everything twice a month
+# ADR 0155 – Read recent months daily and everything twice a month
 
 - Status: proposed until the PR merges. The owner approved the proposal on
   2026-12-24 14:45 UTC.
 - Date: 2026-12-24 UTC
 - Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade
-  and SBI Securities; Money Forward and Sony Bank follow here.
+  and SBI Securities; Money Forward and Sony Bank follow with their own
+  amendments here. GLOBAL PASS already does the same by its own rule
+  (`collectionModeFor`).
 
 ## Context
 
@@ -30,13 +32,26 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
   reads everything, and so does every requested run
   (`packages/collection/src/read-range.ts`).
 - How many months are recent is each source's own number, taken from what was
-  seen to change: SBI VC Trade documents 2, SBI Securities documents 2. None of
-  the 81 SBI Securities documents stored from 12-02 to 12-24 changed, and the 6
-  new ones came at most 6 days after their base date.
+  seen to change: SBI VC Trade documents 2. Its annual reports, one file a
+  year, are downloaded by every run. SBI Securities documents 2: none of the 81
+  stored from 12-02 to 12-24 changed, and the 6 new ones came at most 6 days
+  after their base date.
 - Balances, holdings, sign-in checks and the lists that name what the provider
   offers are read whole every day.
 - A run records only what it read. It has no unit for a document or month it
   skipped, and its terminal does not ask for a `full_snapshot`.
+
+### What a requested run reads
+
+Beyond its connection's daily scope. The schedules page says the same in
+Japanese (`READ_WHOLE_ON_REQUEST`, `apps/web/src/pages/Schedules.tsx`).
+
+| Source       | A requested run reads                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| PRESTIA      | every statement PDF ([ADR 0042](0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement))                   |
+| GLOBAL PASS  | every offered month ([ADR 0026](0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)) |
+| SBI VC Trade | every offered report document                                                                                                              |
+| SBI Securities | every delivered document                                                                                                                   |
 
 ## Consequences
 

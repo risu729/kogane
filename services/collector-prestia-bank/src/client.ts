@@ -17,6 +17,7 @@ import {
   type PrestiaDetailKey,
 } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
 import {
+  EMPTY_YEAR_CODE,
   PRESTIA_STATEMENT_ERROR_CODES,
   PRESTIA_STATEMENT_MAX_BYTES,
   PRESTIA_STATEMENT_RUN_MAX_BYTES,
@@ -295,8 +296,13 @@ export interface PrestiaBankCollection {
   statementListedCount: number;
   /** Whether this run read every listed year (the first JST day of a month, or a requested run). */
   statementFullWalk: boolean;
-  /** Set when the statement walk stopped early; the PDFs read before stay. */
+  /**
+   * Set when a statement could not be read; the PDFs that could stay. The code
+   * that stopped the walk, or else the first refused year list's.
+   */
   statementError?: PrestiaStatementErrorCode;
+  /** The codes a list's provider message printed, one entry per refused year list, newest first. */
+  statementMessageCodes: string[];
   signoffFailed: boolean;
 }
 /** `YYYY/MM/DD` of a JST calendar day `offset` days from `now`'s JST day. */
@@ -461,6 +467,7 @@ export async function collectPrestiaBank(
       statements: [],
       statementListedCount: 0,
       statementFullWalk: false,
+      statementMessageCodes: [],
     };
     let keys: PrestiaDetailKey[] | undefined;
     try {
@@ -540,7 +547,8 @@ export async function collectPrestiaBank(
    * menu row; on a full walk, home → menu → one year's list → its PDFs, per
    * year. A list post spends its form token and a PDF post does not
    * (observed), so the PDFs of one list use that list's form and every list
-   * starts from a fresh home form.
+   * starts from a fresh home form. A year whose list can't be read is
+   * recorded and the walk goes on with the next year.
    */
   async function statementWalk(into: Omit<PrestiaBankCollection, "signoffFailed">) {
     const plan = statementPlan(prestiaJstDate(now()), input.everyStatement);
@@ -591,9 +599,22 @@ export async function collectPrestiaBank(
         selectOutputYear: String(year),
         selectOutputMonth: "13",
       });
-      const rows = readStatementRows(page, year);
+      let rows: ReturnType<typeof readStatementRows>;
+      try {
+        rows = readStatementRows(page, year);
+        // "No statement" for a year the newest list shows one in contradicts it.
+        if (!rows.length && recent.some((row) => row.issueMonth.startsWith(`${year}-`)))
+          throw new PrestiaStatementError("statement-list-unknown", [EMPTY_YEAR_CODE]);
+      } catch (error) {
+        // One year's list says nothing about the others: keep the first code
+        // and go on, so an unreadable year does not hide the older ones.
+        if (!(error instanceof PrestiaStatementError)) throw error;
+        into.statementError ??= error.code;
+        into.statementMessageCodes.push(error.messageCodes.join("+") || "none");
+        continue;
+      }
       into.statementListedCount += rows.length;
-      await download(rows, extractPrestiaForm(page, "ACESLST"));
+      if (rows.length) await download(rows, extractPrestiaForm(page, "ACESLST"));
     }
   }
 

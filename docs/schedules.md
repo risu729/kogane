@@ -470,10 +470,8 @@ page and one from an MCP client are the same kind of stored operation.
 - **Confirmation.** **収集を依頼** opens a confirmation, not a request. It shows
   the job's last run, whether an execution holds the source's lease (the request
   then waits), the next scheduled run and the maintenance status, and says that
-  the collector runs its daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
-  and for SBI VC Trade and SBI Securities every offered document,
-  [ADR 0154](adr/0154-recent-months-daily.md))
+  the collector runs its daily scope, and what it reads beyond that
+  ([ADR 0155](adr/0155-recent-months-daily.md#what-a-requested-run-reads)),
   and that a started collection cannot be taken back. **依頼を送信** sends the
   request; **やめる** sends nothing. After a send whose answer did not say
   whether the request was stored, **やめる** keeps that key and window: the

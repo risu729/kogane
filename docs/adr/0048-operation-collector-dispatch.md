@@ -173,11 +173,9 @@ never sees it and nothing expires it (本人操作待ち).
   existing `kogane.ops.operation.get` MCP tool calls the same service; no MCP
   tool, schema, grant or client connection is added here (that is #559's
   contract).
-- The collector runs its connection's daily scope (since 2026-12-24 PRESTIA also
-  reads every statement PDF,
-  [ADR 0042](0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
-  and SBI VC Trade and SBI Securities every offered document,
-  [ADR 0154](0154-recent-months-daily.md)).
+- The collector runs its connection's daily scope, and for some sources the
+  whole history as well (since 2026-12-24,
+  [ADR 0155](0155-recent-months-daily.md#what-a-requested-run-reads)).
   A requested window is stored with the request and is **not** applied
   (`scope: "collector_default"`).
 

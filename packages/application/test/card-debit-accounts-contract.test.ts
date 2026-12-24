@@ -9,6 +9,7 @@ import { CARD_DEBIT_ACCOUNT_REASONS } from "../../domain/src/card-debit-account.
 import { validApiResponse } from "../../observation-shared/src/api-validation.ts";
 import { CARD_DEBIT_ACCOUNTS_PATH } from "../../observation-shared/src/card-debit-accounts-contract.ts";
 import type { Grant } from "../src/grants.ts";
+import { ACCOUNT_LABELS_SQL, ACCOUNT_REFERENCES_SQL } from "../src/query/account-labels.ts";
 import {
   CARD_DEBIT_ACCOUNT_CANDIDATES_SQL,
   CARD_DEBIT_ACCOUNT_CARDS_SQL,
@@ -194,6 +195,12 @@ test("every answer the service makes from random evidence passes the wire contra
                 reference,
               })),
             ) as T[];
+          if (sql === ACCOUNT_REFERENCES_SQL) return [];
+          if (sql === ACCOUNT_LABELS_SQL)
+            return (JSON.parse(String(binds[0])) as string[]).map((id) => ({
+              id,
+              label: "Synthetic label of " + id,
+            })) as T[];
           throw new Error("unexpected read");
         },
         first: () => Promise.reject(new Error("unexpected read")),
@@ -203,6 +210,13 @@ test("every answer the service makes from random evidence passes the wire contra
     const wire: unknown = JSON.parse(JSON.stringify(outcome.review));
     if (!validApiResponse(CARD_DEBIT_ACCOUNTS_PATH, wire))
       throw new Error(`seed ${seed}: the contract refuses the service's answer`);
+    // Every card with an account and every bank choice has the account's label.
+    for (const { card } of outcome.review.items)
+      expect(card.label).toBe(
+        card.accountId === null ? null : "Synthetic label of " + card.accountId,
+      );
+    for (const bank of outcome.review.bankAccounts)
+      expect(bank.label).toBe("Synthetic label of " + bank.accountId);
     if (outcome.review.otherSettings.length > 0) seen.add("otherSettings");
     for (const item of outcome.review.items)
       for (const setting of item.settings) seen.add(`setting:${setting.status}`);

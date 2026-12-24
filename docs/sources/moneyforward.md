@@ -51,12 +51,14 @@ source R2 writes/deletes before or after the audit.
 
 ## Collection surfaces and run boundaries
 
-Only three collector read surfaces are allowed.
+Only four collector read surfaces are allowed.
 
 1. One complete linked-institutions index HTML
 2. One detail HTML for each account enumerated from that index
 3. Monthly statement HTML fragments for the latest 12 months including current
    month, per account
+4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
+   account, since 2026-12-24
 
 The 12 months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
@@ -71,11 +73,11 @@ times, status, artifact order, dataset, media type, byte size, SHA-256, failure
 stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
-Complete order: accounts index, then each account's detail and its 12 monthly
-fragments. On R2 write failure, saved artifacts must be a subsequence of that
-order and failures the exact complement of missing items. Distinguish provider
-read failures from R2 write failures, cross-checking status, failure
-stages/codes, and saved artifact counts.
+Complete order: accounts index, then each account's detail, its asset history
+(if read) and its 12 monthly fragments. On R2 write failure, saved artifacts
+must be a subsequence of that order and failures the exact complement of missing
+items. Distinguish provider read failures from R2 write failures, cross-checking
+status, failure stages/codes, and saved artifact counts.
 
 Pin accepted saved-manifest failure contracts to collector generation sites.
 
@@ -287,7 +289,8 @@ summaries with another heading count, order or wording fail as
 and disagreeing bank totals are rejected with closed parser errors. Document
 HTML/body and selected section closing tags must be present, so a truncated
 capture cannot replace complete membership through DOM repair. Securities
-positions remain unimplemented because no securities schema was observed. The
+positions remain unimplemented; their schema was first observed on 2026-12-24
+([below](#a-securities-account-has-no-ledger-observed-2026-12-24)). The
 catalogue is partial; production replay/publication and live-reader validation
 remain outstanding.
 
@@ -354,6 +357,55 @@ bank link in the owner's signed-in Chrome, on 2026-12-24 at about 13:14 UTC
 The browser index listed the same four links as the collector's. The owner
 reports that MoneyForward opened from the SMBC app shows more; that view has not
 been examined.
+
+## A securities account has no ledger (observed 2026-12-24)
+
+A securities account was put into a free display slot on 2026-12-24, and its
+detail page was read in the owner's signed-in Chrome. Only the structure was
+recorded.
+
+- **Present:** the `csrf-token` meta tag, `section.accounts-form`, the usual
+  `table.table-bordered` (`名称 / 種類 / 番号 / 残高`), one row per kind of
+  securities account, `section#portfolio_det_depo` with a cash row, and
+  `section#portfolio_det_eq` with `table.table-eq`: `銘柄コード / 銘柄名 /
+  保有数 / 平均取得単価 / 現在値 / 評価額 / 前日比 / 評価損益 / 評価損益率 /
+  取得日`. Domestic and foreign shares are in the same table. The acquisition
+  date was empty in every row, and there was no section for funds.
+- **Absent:** `section#in_out`, `table#cf-detail-table`, and the inputs
+  `account[id_hash]` and `service[id]`. The three bank details read at the same
+  time had each of them once.
+- **Collector:** the run of 14:40 UTC stopped at this page
+  (`missing-account-context`) and kept nothing. The collector now stores the
+  page and asks for no months
+  ([ADR 0027, amendment 2026-12-24](../adr/0027-moneyforward-collector-account-identity.md#amendment-2026-12-24-an-account-without-a-transaction-ledger)).
+  No parser reads the holdings.
+
+### Daily asset history (observed 2026-12-24)
+
+Every detail page has a chart `資産の時系列推移` with the ranges 1, 3 and 6
+months, 1 year and `全期間`. The buttons load
+`GET /update_chart/{30|90|180|365|all}` with the query `account_id_hash` (the id
+in the page's own path), `include_lia=true` and `type=account`, and the header
+`x-requested-with: XMLHttpRequest`. No CSRF token is needed. The page itself
+holds only the last month.
+
+- The answer is `text/javascript`, about 10 KB: `categoriesData` is an array of
+  days (`'YYYY-MM-DD'`) and each series has a `name` and one number per day. The
+  three bank accounts had one series, the securities account two.
+- `all` held about 290 days up to the current day, the same number for each of
+  the four accounts in the display slots.
+- MoneyForward erases the history when the link is deleted. For an account
+  Kogane collects directly, the days before its first direct run may be nowhere
+  else: SBI Securities' daily total before its first direct run is not in the
+  direct evidence. A bank's can be rebuilt from its transactions.
+
+The collector stores the `all` answer unchanged for every account in each run
+(dataset `asset-history`, `account-NN-asset-history.js`). The answer is an
+addition to the page: if it fails, takes over 30 seconds or names no day, the
+run logs `moneyforward-asset-history-unavailable` with the account's ordinal and
+a reason and goes on without it, and a refused answer's cookies are ignored so
+that it can't end the run's session. No parser reads it, so it has no Processor
+dataset. Before a link is deleted, check that its last run stored this file.
 
 ## Runtime feasibility and recommendation
 

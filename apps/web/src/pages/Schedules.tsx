@@ -54,10 +54,10 @@ const NAMES: Record<string, string> = {
   "smbc-direct": "SMBCダイレクト",
   "vpoint-pay": "VポイントPay",
 };
-
-/** What a requested run reads whole and the daily run does not (ADR 0042, ADR 0154). */
+/** What a requested run reads beyond the daily range (ADR 0155). */
 const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
   "prestia-bank": "取引明細書の PDF は、銀行にある全期間分を取得します。",
+  "prestia-globalpass": "利用明細は、サイトで選べるすべての月を取得します。",
   "sbi-vc-trade": "月次報告書と損益計算用データは、掲載されている全期間分を取得します。",
   "sbi-securities": "電子交付書面は、掲載されている全期間分を取得します。",
 };

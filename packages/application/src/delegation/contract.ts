@@ -15,6 +15,7 @@ export const DECISION_FAMILIES = [
   "relation",
   "identity",
   "card-debit-account",
+  "economic-event",
 ] as const;
 export type DecisionFamily = (typeof DECISION_FAMILIES)[number];
 export type DecisionCapability = `commands.decide.${DecisionFamily}`;

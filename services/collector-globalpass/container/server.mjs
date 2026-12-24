@@ -20,6 +20,9 @@ import { startConnectRelay } from "./connect-relay.mjs";
 
 const LOGIN_URL = "https://www.debit.vpass.ne.jp/p/login/RW1312010001?cc=01006";
 const GLOBALPASS_HOST = "www.debit.vpass.ne.jp";
+// The login form posts below this address (observed 2026-12-23). The guard
+// holds the exact address the click posted to, so a sign-out there passes.
+const LOGIN_POST_PREFIX = `https://${GLOBALPASS_HOST}/p/login/`;
 const TURNSTILE_HOST = "challenges.cloudflare.com";
 const TURNSTILE_HELPER_HOST = "brunhild.challenges.cloudflare.com";
 const PROBE_EGRESS_HOST = "kogane-globalpass-collector-poc.takuanimal.workers.dev";
@@ -255,8 +258,16 @@ async function selectMonth(page, index, value) {
  * (`[p/Ppage]` / `[p/Pページ]`); an enabled Next is `a.nablarch_nextSubmit`
  * inside `div.nablarch_nextSubmit`, a disabled one is text with no link. A
  * month with no statement shows no pager.
+ *
+ * The document must have been parsed to its end first. A page read while it is
+ * still arriving is cut off: its table would lack rows, and one cut before the
+ * pager would look like a month without statements. A page that never finishes
+ * throws, which ends the run as a container error.
  */
 async function readActivityPager(page) {
+  await page.waitForFunction(() => document.readyState !== "loading", undefined, {
+    timeout: PAGER_SETTLE_TIMEOUT_MS,
+  });
   return page.evaluate(() => {
     const text = (element) => (element?.textContent ?? "").replace(/\s+/gu, " ").trim();
     const pagers = [...document.querySelectorAll("div.nablarch_paging")];
@@ -758,6 +769,7 @@ const collect = (payload, response) =>
     },
     config: {
       loginUrl: LOGIN_URL,
+      loginPostPrefix: LOGIN_POST_PREFIX,
       allowedHosts: RELAY_HOSTS,
       runtimeRevision: RUNTIME_REVISION,
       httpHostClass,

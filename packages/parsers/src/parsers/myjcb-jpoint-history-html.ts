@@ -3,6 +3,7 @@ import {
   JPOINT_HISTORY_SCHEMA,
   JPOINT_HISTORY_MAX_ROWS,
   jpointHistoryFailure as fail,
+  isJPointRowStatus,
   readJPointHistory,
   type JPointAcquisitionRow,
   type JPointHistory,
@@ -27,16 +28,18 @@ const plain = (node: Element): string => {
 };
 const quantity = (node: Element): string => {
   const value = plain(node);
-  if (!/^-?(?:0|[1-9]\d*)$/u.test(value) || value.length > 40) return fail("quantity_unparsed");
-  return BigInt(value).toString();
+  if (!/^-?(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)$/u.test(value) || value.length > 40)
+    return fail("quantity_unparsed");
+  return BigInt(value.replaceAll(",", "")).toString();
 };
 const HEADERS = [
   ["獲得月（支払月）", "獲得ポイント", "使用済ポイント", "失効ポイント", "ポイント残高"],
   ["獲得月（支払月）", "当月獲得ポイント合計", "詳細"],
   ["獲得月（支払月）", "失効予定ポイント", "失効予定月", "ステータス"],
 ] as const;
+/** Labels break across lines and SPANs in the markup; none contains a space. */
 const headerKey = (values: readonly string[]): string =>
-  values.map((v) => v.normalize("NFKC")).join("|");
+  values.map((v) => v.replace(/\s+/gu, "").normalize("NFKC")).join("|");
 function acquisition(cell: Element): { acquiredOn: string; paymentText: string } {
   if (!cls(cell, "sp-fnt10px")) return fail("date_cell_unsupported");
   const nodes = kids(cell).filter((n) => !("value" in n && n.value.trim() === ""));
@@ -88,10 +91,17 @@ function detail(cell: Element): {
     !cls(parts[1]!, "js-toggle-content")
   )
     return fail("detail_shape_unsupported");
-  const lists = elements(parts[1]!);
-  if (lists.length !== 1 || lists[0]?.tagName !== "dl" || !cls(lists[0], "detail"))
+  // A row with preferential or bonus points may end in a link list to their
+  // breakdown. Only the DL carries quantities.
+  const [list, links, ...others] = elements(parts[1]!);
+  if (
+    list?.tagName !== "dl" ||
+    !cls(list, "detail") ||
+    (links !== undefined && (links.tagName !== "ul" || !cls(links, "link-list"))) ||
+    others.length !== 0
+  )
     return fail("detail_shape_unsupported");
-  const entries = elements(lists[0]);
+  const entries = elements(list);
   const labels = ["通常獲得ポイント", "優遇ポイント", "ボーナスポイント"];
   if (entries.length !== 6) return fail("detail_shape_unsupported");
   const values = labels.map((label, i) => {
@@ -142,7 +152,7 @@ export function normalizeJPointHistoryHtml(html: string, reportedTotal: string):
       return fail("header_unsupported");
     const headCells = elements(heads[0]);
     if (headCells.some((n) => n.tagName !== "th")) return fail("header_unsupported");
-    const key = headerKey(headCells.map((n) => text(n).trim()));
+    const key = headerKey(headCells.map(text));
     const kind = HEADERS.findIndex((headers) => headerKey(headers) === key);
     if (kind < 0 || tables.has(kind)) return fail("header_unsupported");
     tables.set(kind, table);
@@ -166,14 +176,16 @@ export function normalizeJPointHistoryHtml(html: string, reportedTotal: string):
       return quantity(cell);
     });
     const components = detail(details[i]![1]!);
-    if (plain(details[i]![2]!) !== "開く" || components.total !== values[0])
+    // The toggle's label is in the raw cell on some days and added by the
+    // site's JavaScript on others.
+    if (!["", "開く"].includes(plain(details[i]![2]!)) || components.total !== values[0])
       return fail("detail_total_mismatch");
     if (quantity(expiry[i]![1]!) !== values[3]) return fail("expiry_remaining_mismatch");
     const expiryText = plain(expiry[i]![2]!);
     if (expiryText !== "-" && !/^\d{4}\/(?:0[1-9]|1[0-2])$/u.test(expiryText))
       return fail("expiry_month_unparsed");
     const status = plain(expiry[i]![3]!);
-    if (status !== "-" && status !== "有効") return fail("status_unobserved");
+    if (!isJPointRowStatus(status)) return fail("status_unobserved");
     return {
       ...date,
       earned: values[0]!,

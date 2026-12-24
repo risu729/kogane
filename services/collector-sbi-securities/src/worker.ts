@@ -78,7 +78,7 @@ export default {
 /**
  * How many months of delivered documents a daily run downloads. A document
  * appeared at most 6 days after its base date, and none of 81 changed in 22
- * days (ADR 0154).
+ * days (ADR 0155).
  */
 const RECENT_DOCUMENT_MONTHS = 2;
 
@@ -90,7 +90,7 @@ async function runCollection(
     to: string;
   },
   onRunPersisted?: (runId: string) => void,
-  /** An operator asked for this run, so it reads every document (ADR 0154). */
+  /** An operator asked for this run, so it reads every document (ADR 0155). */
   requested = false,
 ): Promise<CollectionOutcome> {
   return withCollectionLease(env, "sbi-securities", async (leaseSignal) => {

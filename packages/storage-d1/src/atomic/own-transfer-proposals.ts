@@ -1,7 +1,7 @@
 // Own-transfer proposals as statements (CORE 0072, ADR 0057). Pure builders:
-// one append-only proposal row, and one retirement row. No lane calls them in
-// G3-a; a proposal lane needs an owner-decided policy, which does not exist
-// (the engine refuses without one: `policy_missing`).
+// one append-only proposal row, and one retirement row. Rule
+// `own-transfer-auto-v1` (ADR 0154) writes a proposal in the batch that adopts
+// it; nothing writes a retirement yet.
 //
 // Each statement is conditional on its own row not existing, so a replay
 // writes nothing. A proposal row is skipped only when the same id with the
@@ -18,7 +18,7 @@ import {
   type OwnTransferProposal,
 } from "../../../domain/src/own-transfer-proposals.ts";
 import type { SqlWrite } from "../core/operations.ts";
-import { canonicalKnownAt } from "./economic-commit.ts";
+import { canonicalKnownAt, type EconomicEntry } from "./economic-commit.ts";
 
 const OWN_TRANSFER_RETIREMENT_REASONS = [
   "engine_superseded",
@@ -27,13 +27,18 @@ const OWN_TRANSFER_RETIREMENT_REASONS = [
 ] as const;
 export type OwnTransferRetirementReason = (typeof OWN_TRANSFER_RETIREMENT_REASONS)[number];
 
-/** One `own_transfer_proposals` row. Throws on a proposal that is not the contract. */
+/**
+ * One `own_transfer_proposals` row. Throws on a proposal that is not the
+ * contract. A batch that adopts the proposal passes its `entry`, so a batch
+ * whose entry matched nothing stores no proposal either.
+ */
 export function ownTransferProposalWrite(input: {
   proposal: OwnTransferProposal;
   manifest: OwnTransferManifest;
   now: string;
+  entry?: EconomicEntry;
 }): SqlWrite {
-  const { proposal, manifest } = input;
+  const { proposal, manifest, entry } = input;
   if (
     !validOwnTransferProposal(proposal) ||
     manifest.policyVersion !== proposal.policyVersion ||
@@ -48,7 +53,7 @@ export function ownTransferProposalWrite(input: {
  credit_observation_id,credit_parse_run_id,credit_consumption_key,credit_alias_class,credit_account_id,
  policy_version,engine_release,identity_epoch,manifest_json,created_at)
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
- WHERE NOT EXISTS(SELECT 1 FROM own_transfer_proposals WHERE proposal_id=? AND proposal_digest=?)`,
+ WHERE NOT EXISTS(SELECT 1 FROM own_transfer_proposals WHERE proposal_id=? AND proposal_digest=?)${entry === undefined ? "" : ` AND ${entry.sql}`}`,
     binds: [
       proposal.proposalId,
       proposal.proposalDigest,
@@ -71,6 +76,7 @@ export function ownTransferProposalWrite(input: {
       canonicalKnownAt(input.now),
       proposal.proposalId,
       proposal.proposalDigest,
+      ...(entry?.binds ?? []),
     ],
   };
 }

@@ -7,9 +7,11 @@ import { chromium } from "playwright";
 import { startConnectRelay } from "./connect-relay.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
+import { guardSingleSubmit } from "./single-submit.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
+const LOGIN_POST = ORIGIN + "/ibank/logonActionSimple.action";
 const PORTFOLIO = ORIGIN + "/ibank/viewAccountPortfolio.html";
 const MAX_ACCOUNTS = 20;
 const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
@@ -433,7 +435,7 @@ export async function collectFromPage(
     fail("unexpected-route");
   };
   const request = (event) => {
-    if (event.method() === "POST" && event.url() === ORIGIN + "/ibank/logonActionSimple.action") {
+    if (event.method() === "POST" && event.url() === LOGIN_POST) {
       loginSubmitted = true;
       onLoginPost();
     }
@@ -486,7 +488,11 @@ export async function collectFromPage(
     await check();
     // Exactly one genuine button click: blur mapping and onclick device-print
     // handlers belong to the bank. Never form.submit(), guessed POST, or retry.
+    // The guard stops a bank page that reloads the login POST by itself.
     stage("login-submit");
+    await guardSingleSubmit(page, LOGIN_POST, () =>
+      trace?.failure("login-repeat", new Error("a repeated login POST was stopped")),
+    );
     await page.locator("#logonButton").click({ timeout: 30_000 });
     if (routeOf(page.url()) === "login") {
       stage("login-navigation");

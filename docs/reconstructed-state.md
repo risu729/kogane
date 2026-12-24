@@ -32,7 +32,7 @@ request and never stored.
 | Fold              | `reconstructState({ request, policy, start, end, selection, baseline })`                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Late diff         | `explainLate(baseline, now)`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Manifest          | `canonicalReconstructionManifest(manifest)`, digested by the caller                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Policy            | `RECONSTRUCTION_FOLD_V1` (`reconstruction-fold-v1`), passed explicitly                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Policy            | `RECONSTRUCTION_FOLD_V2` (`reconstruction-fold-v2`), passed explicitly                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Query             | `packages/application/src/query/reconstructed-state.ts`: `queryReconstructedState(sql, input)`                                                                                                                                                                                                                                                                                                                                                                                          |
 | Service           | `packages/application/src/query/reconstructed-state-read.ts`: `readReconstructedState({ grant, sql, body, now })`, `reconstructedStateBodyFromQuery`                                                                                                                                                                                                                                                                                                                                    |
 | Route, tool       | `services/app/src/reconstructed-state-api.ts` (`GET /api/v2/reconstructed-state`), `kogane.reconstructed-state.read` (`src/agent-service.ts`, `src/mcp.ts`)                                                                                                                                                                                                                                                                                                                             |
@@ -246,7 +246,7 @@ that matches):
 | 10  | `outside_range`                                                              | Before the start capture or after the end capture                                                                                                                                                                        |
 | 11  | `unknown_effect` (`leg_effect_unknown`)                                      | A state the policy does not map                                                                                                                                                                                          |
 | 12  | `unknown_effect` (`leg_subject_unrecognized`)                                | A movement no account resolves                                                                                                                                                                                           |
-| 13  | `unknown_effect` (`own_transfer_held`)                                       | Movements on two own accounts in one revision                                                                                                                                                                            |
+| 13  | `unknown_effect` (`own_transfer_held`)                                       | Movements on two own accounts in one revision, unless it is one whole transfer (below)                                                                                                                                   |
 | 14  | `unknown_effect` (`event_time_unknown`)                                      | No time to place it by                                                                                                                                                                                                   |
 | 15  | `unknown_effect` (`leg_value_not_exact`)                                     | An inexact value                                                                                                                                                                                                         |
 | 16  | `unknown_effect` (`leg_sign_unknown`)                                        | A negative value: the direction is the role, the value a magnitude                                                                                                                                                       |
@@ -328,7 +328,7 @@ reference and policy references. `canonicalReconstructionManifest` gives its
 canonical text synchronously; `contextId = canonicalDigest(manifest)` is the
 caller's step. Any input order gives the same output and the same id.
 
-The B adapter's posting-date interpretation is `reconstruction-adapter-b-v2`,
+The B adapter's posting-date interpretation is `reconstruction-adapter-b-v3`,
 pinned in both this manifest and the outer query manifest. Stored revisions
 and knowledge cuts are unchanged by the reader upgrade, but manifest/context
 identities intentionally change with that interpretation version. An old cut
@@ -406,8 +406,12 @@ an assurance of identical output identities across reader versions.
   measured once on `bun` locally (not asserted), 1,500 events with 4,500
   revisions loaded in 63–76 ms and selected in 198–257 ms; not measured on
   workerd or D1 (ADR 0058).
-- Own transfers are held, never applied; trade and settlement bases are never
-  compared with a provider figure.
+- A `transfer` revision with exactly two movements on the basis, a decrease and
+  an increase of one exact quantity on two known accounts, applies each side to
+  its own account
+  ([ADR 0154](adr/0154-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)).
+  Any other revision that moves two own accounts is held; trade and settlement
+  bases are never compared with a provider figure.
 
 ## Validated fold and late composition (2026-11-12)
 
