@@ -1665,7 +1665,8 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
   and names the first sources with every code; `offset` reads the rest, and
   `detail: "full"` (unpaged) or `kogane.schedules.read` gives each job.
 - The `coverage` block costs about 100 bytes: on the synthetic store the
-  summary is still one page.
+  summary is still one page. Since 2026-12-24 the registry has more than 20
+  lines even with one failing source, so a summary takes at least two pages.
 - The tool's description stays within the 2,048 characters a client accepts
   (2,045), shortened elsewhere to make room.
 - A client that read the summary as one answer must follow
