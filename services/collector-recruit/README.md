@@ -48,7 +48,7 @@ description of the browser to the provider, including that it is automated, and
 the Worker changes none of it. Whether the provider lets such a browser sign in
 is unknown until the first production run.
 
-The Processor owns the schedule. CORE 0169 seeds both jobs **disabled**. Manual
+The Processor owns the schedule. CORE 0170 seeds both jobs **disabled**. Manual
 requests use the same `ScheduledCollection` entrypoint, which takes the
 connection from the job's trigger, and a lease per connection. Only
 `GET /health` is public. Each navigation has a 20-second timeout, and the run

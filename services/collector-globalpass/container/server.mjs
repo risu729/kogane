@@ -258,8 +258,16 @@ async function selectMonth(page, index, value) {
  * (`[p/Ppage]` / `[p/Pページ]`); an enabled Next is `a.nablarch_nextSubmit`
  * inside `div.nablarch_nextSubmit`, a disabled one is text with no link. A
  * month with no statement shows no pager.
+ *
+ * The document must have been parsed to its end first. A page read while it is
+ * still arriving is cut off: its table would lack rows, and one cut before the
+ * pager would look like a month without statements. A page that never finishes
+ * throws, which ends the run as a container error.
  */
 async function readActivityPager(page) {
+  await page.waitForFunction(() => document.readyState !== "loading", undefined, {
+    timeout: PAGER_SETTLE_TIMEOUT_MS,
+  });
   return page.evaluate(() => {
     const text = (element) => (element?.textContent ?? "").replace(/\s+/gu, " ").trim();
     const pagers = [...document.querySelectorAll("div.nablarch_paging")];

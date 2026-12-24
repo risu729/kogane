@@ -83,7 +83,7 @@ Options:
    terminal source.
 
 Choose option 3, with Browser Run and one ordinary submit per run. The price is
-a second daily sign-in. CORE 0169 seeds both jobs disabled. The terminal sources
+a second daily sign-in. CORE 0170 seeds both jobs disabled. The terminal sources
 are the CORE ids `recruit-point` and `ponta`, and registration keeps its current
 version because no earlier terminal of either exists. The parsers and policies
 keep their semantics.

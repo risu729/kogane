@@ -35,6 +35,7 @@ import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-colle
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
+import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
 import * as vpoint from "../services/collector-vpoint/src/shared-run.ts";
 
 /** The terminal sources each scheduled collector writes, from its own module. */
@@ -55,6 +56,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-st-george": stGeorge.ST_GEORGE_SOURCE,
   "collector-vpass": vpass.SOURCE,
   "collector-vpoint": vpoint.VPOINT_SOURCE,
+  "collector-wester-points": westerPoints.WESTER_POINTS_SOURCE,
 };
 
 const workspaces = [...new Set(OPERATION_CONNECTIONS.map((entry) => entry.workspace))].sort();
@@ -117,10 +119,10 @@ describe("operation connections", () => {
     ) as { services: { binding: string; entrypoint: string }[] };
     // Not bound until its Worker is in the release (docs/ci-cd.md); a dispatch
     // reads the missing binding as no collector (`collectorBinding`).
+    // `mise-tasks/_lib/deploy-order.test.ts` names the Workers that wait.
     const undeployed = readDeployOrder()
       .workers.filter((worker) => worker.role === "producer" && !worker.deploy)
       .map((worker) => worker.path.replace("services/", ""));
-    expect(undeployed).toEqual(["collector-recruit"]);
     const bound = config.services.map((service) => service.binding);
     for (const workspace of undeployed)
       expect(bound).not.toContain(collectorBindingName(workspace));
@@ -142,6 +144,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-st-george": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every statement (ADR 0042).
   "collector-prestia-bank": "this.#run(cron, time, true)",
+  // A requested run reads every offered month (ADR 0026).
+  "collector-globalpass": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
 };
 
@@ -159,6 +163,17 @@ describe("collector entrypoints", () => {
     );
   });
 
+  test("GLOBAL PASS's alarm decides by the day, and a request reaches the run", () => {
+    const entrypoint = readFileSync(
+      join(REPO_ROOT, "services/collector-globalpass/src/schedule-entrypoint.ts"),
+      "utf8",
+    );
+    expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
+    expect(entrypoint).toContain(
+      "return alarmCollection(this.env, cron, scheduledTime, requested)",
+    );
+  });
+
   for (const workspace of workspaces)
     test(`${workspace} serves runOperation for its own workspace`, () => {
       const entrypoint = readFileSync(
@@ -170,8 +185,8 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment) and PRESTIA reads every statement;
-      // the rest run exactly as the alarm.
+      // (ADR 0069, 2026-11-08 amendment), PRESTIA reads every statement
+      // and GLOBAL PASS every month; the rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");
       // V Point shares its collection runtime between scheduled RPC and durable owner jobs.

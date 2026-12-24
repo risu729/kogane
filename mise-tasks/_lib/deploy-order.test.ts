@@ -242,11 +242,12 @@ describe("consumers deploy before producers (G5-14)", () => {
     // What stays out of CD is the probe role: experiments and the bootstrap,
     // audit and test-harness configurations.
     const producers = order.workers.filter((worker) => worker.role === "producer");
-    expect(producers.length).toBe(16);
+    expect(producers.length).toBe(17);
     // A new Worker waits here until the release token may edit it
     // (docs/ci-cd.md): its deploy would fail and stop every release.
     expect(producers.filter((worker) => !worker.deploy).map((worker) => worker.name)).toEqual([
       "recruit-worker",
+      "wester-points-worker",
     ]);
     expect(producers.every((worker) => worker.path.startsWith("services/collector-"))).toBe(true);
     expect(order.workers.filter((worker) => worker.role === "probe").length).toBeGreaterThan(0);

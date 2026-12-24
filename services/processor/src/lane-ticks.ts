@@ -30,6 +30,7 @@ import type { CardPurchaseSweepResult } from "./card-purchase-job.ts";
 import { safeFailureCode } from "./collection/failure-code.ts";
 import type { CardDebitAccountSweepResult } from "./card-debit-account-job.ts";
 import type { CardSettlementAutoResult } from "./card-settlement-auto.ts";
+import { OWN_TRANSFER_AUTO_SKIPS, type OwnTransferAutoResult } from "./own-transfer-auto.ts";
 import {
   CARD_SETTLEMENT_UNMATCHED_CODES,
   type CardSettlementSweepResult,
@@ -141,6 +142,9 @@ export const LANE_TICK_COUNTS = {
     "refused",
     "truncated",
   ]),
+  own_transfer_auto: countsOf<OwnTransferAutoResult>(["read", "pairs", "adopted", "refused"], {
+    skipped: OWN_TRANSFER_AUTO_SKIPS,
+  }),
   purchase_recognition: countsOf<CardPurchaseSweepResult>(
     [
       "scanned",

@@ -5,10 +5,12 @@
 // Nothing here adopts (INV07). A proposal is evidence-backed (the two rows it
 // cites, by observation and parse run, never an amount) and refusable: it
 // carries closed codes, and an ambiguous pairing is `needs_review`, never
-// chosen. No policy value is built in: the date window, the currency rule and
-// how a difference between the two legs is treated come from an explicit,
-// versioned policy, and without one the engine refuses (`policy_missing`,
-// `policy_unsupported`). The policy values are owner items (ADR 0057).
+// chosen. No policy value is built in: the date window, the currency rule,
+// how a difference between the two legs is treated and whether each row must
+// name the other come from an explicit, versioned policy, and without one the
+// engine refuses (`policy_missing`, `policy_unsupported`). The policy values are
+// owner items (ADR 0057); the one policy the repository holds is
+// `OWN_TRANSFER_AUTO_POLICY` (ADR 0154).
 //
 // Identity follows ADR 0054's eight fail-closed rules through
 // `humanAdoptedRowIdentity`: a row whose id the parser did not record as
@@ -47,13 +49,17 @@ import {
   type ExactDecimal,
 } from "./values.ts";
 
-/** The engine release, pinned in every proposal and manifest. A changed rule is a new release. */
-export const OWN_TRANSFER_ENGINE_RELEASE = "own-transfer-proposals-v1";
+/**
+ * The engine release, pinned in every proposal and manifest. A changed rule is
+ * a new release. v2 (ADR 0154) adds the policy's `link` rule; no proposal was
+ * ever stored under v1.
+ */
+export const OWN_TRANSFER_ENGINE_RELEASE = "own-transfer-proposals-v2";
 
 /**
- * The writer release a future own-transfer writer (G3-b, not built) seals its
- * revisions with. The planners recognise an own-transfer event by it; no code
- * writes it today.
+ * The writer release every own-transfer revision is sealed with: the adoptions
+ * of rule `own-transfer-auto-v1` and the reviewed withdrawals (ADR 0154). The
+ * planners and the reconstruction adapter recognise an own-transfer event by it.
  */
 export const OWN_TRANSFER_WRITER_RELEASE = "own-transfer-v1:economic-guard-v1";
 
@@ -81,6 +87,17 @@ export type OwnTransferDifferenceRule =
    */
   | { rule: "fee-within"; maxByCurrency: readonly { currency: string; amount: string }[] };
 
+/** What must tie the two rows to each other, beyond the date and the amount. */
+export type OwnTransferLinkRule =
+  /** Nothing: the pair is matched by date and amount alone. */
+  | { rule: "none" }
+  /**
+   * Each row names the other row's source account, and the credit's provider
+   * reference is the debit's plus one (`RowLink`). A row that states no link,
+   * or a pair whose statements do not meet, is never a candidate.
+   */
+  | { rule: "mutual-account-next-reference" };
+
 export interface OwnTransferPolicy {
   /** `[a-z0-9][a-z0-9.-]*`, at most 64 characters; pinned per proposal. */
   policyVersion: string;
@@ -90,7 +107,22 @@ export interface OwnTransferPolicy {
   /** The credit's posting day minus the debit's, inclusive bounds. */
   window: { minDaysAfterDebit: number; maxDaysAfterDebit: number };
   difference: OwnTransferDifferenceRule;
+  link: OwnTransferLinkRule;
 }
+
+/** The rule that adopts own transfers (ADR 0154) and the policy version it pins. */
+export const OWN_TRANSFER_AUTO_RULE = "own-transfer-auto-v1";
+/** The `rule:` actor of its decisions and the principal of its commits. */
+export const OWN_TRANSFER_AUTO_ACTOR = `rule:${OWN_TRANSFER_AUTO_RULE}`;
+/** What the rule adopts: one posting day, equal amounts, one currency, each row naming the other. */
+export const OWN_TRANSFER_AUTO_POLICY: OwnTransferPolicy = {
+  policyVersion: OWN_TRANSFER_AUTO_RULE,
+  family: OWN_TRANSFER_FAMILY,
+  currencyRule: "same-currency",
+  window: { minDaysAfterDebit: 0, maxDaysAfterDebit: 0 },
+  difference: { rule: "exact" },
+  link: { rule: "mutual-account-next-reference" },
+};
 
 const POLICY_VERSION = /^[a-z0-9][a-z0-9.-]{0,63}$/u;
 const CURRENCY = /^[A-Z]{3}$/u;
@@ -123,11 +155,26 @@ function validDifferenceRule(value: unknown): value is OwnTransferDifferenceRule
   );
 }
 
+function validLinkRule(value: unknown): value is OwnTransferLinkRule {
+  return (
+    isRecord(value) &&
+    hasExactKeys(value, ["rule"]) &&
+    (value.rule === "none" || value.rule === "mutual-account-next-reference")
+  );
+}
+
 /** Exact keys and closed values; anything else (an unversioned policy included) is unsupported. */
 export function validOwnTransferPolicy(value: unknown): value is OwnTransferPolicy {
   if (
     !isRecord(value) ||
-    !hasExactKeys(value, ["policyVersion", "family", "currencyRule", "window", "difference"]) ||
+    !hasExactKeys(value, [
+      "policyVersion",
+      "family",
+      "currencyRule",
+      "window",
+      "difference",
+      "link",
+    ]) ||
     typeof value.policyVersion !== "string" ||
     !POLICY_VERSION.test(value.policyVersion) ||
     value.family !== OWN_TRANSFER_FAMILY ||
@@ -141,7 +188,8 @@ export function validOwnTransferPolicy(value: unknown): value is OwnTransferPoli
     isSafeInt(min, -OWN_TRANSFER_WINDOW_DAYS_MAX, OWN_TRANSFER_WINDOW_DAYS_MAX) &&
     isSafeInt(max, -OWN_TRANSFER_WINDOW_DAYS_MAX, OWN_TRANSFER_WINDOW_DAYS_MAX) &&
     min <= max &&
-    validDifferenceRule(value.difference)
+    validDifferenceRule(value.difference) &&
+    validLinkRule(value.link)
   );
 }
 
@@ -160,6 +208,16 @@ export interface AccountOwnershipSource {
   ownershipOf(sourceId: string, sourceAccount: string): AccountOwnership;
 }
 
+/**
+ * What a row's provider states about the other side, read by its adapter
+ * (`stated-counterpart.ts`): the other row's source account and, from the
+ * provider's own numbering, the reference the other row carries.
+ */
+export interface RowLink {
+  counterpartAccount: string;
+  counterpartReference: string;
+}
+
 /** One stored transaction row, as its observation and parse run state it. */
 export interface OwnTransferRowInput {
   observationId: number;
@@ -174,6 +232,8 @@ export interface OwnTransferRowInput {
   currency: string;
   /** The provider's posting day, `YYYY-MM-DD`, or null when the row states none. */
   postingDate: string | null;
+  /** The other side as this row states it, or null when it states none. */
+  link: RowLink | null;
 }
 
 /** Live holders in book `cash-movement`, as stored texts (key and alias class). */
@@ -235,6 +295,8 @@ export const OWN_TRANSFER_PAIR_REFUSALS = [
   "currency_differs",
   "date_outside_window",
   "amount_outside_policy",
+  /** The policy asks for a link, and the two rows do not name each other. */
+  "counterpart_not_stated",
 ] as const;
 export type OwnTransferPairRefusal = (typeof OWN_TRANSFER_PAIR_REFUSALS)[number];
 
@@ -245,6 +307,8 @@ export const OWN_TRANSFER_PROPOSAL_CODES = [
   "date_within_window",
   "amount_equal",
   "difference_within_policy",
+  /** Each row names the other's account, and their references follow each other. */
+  "counterpart_stated",
   "candidate_not_unique",
 ] as const;
 export type OwnTransferProposalCode = (typeof OWN_TRANSFER_PROPOSAL_CODES)[number];
@@ -310,7 +374,7 @@ export type OwnTransferProposalRun =
 const IDENTITY_EPOCH = /^[a-z0-9.-]{1,64}$/u;
 export const OWN_TRANSFER_PROPOSAL_ID = /^otp_[0-9a-f]{64}$/u;
 
-/** The event an adopted proposal would write (G3-b): one per proposal, so a re-adoption is visible. */
+/** The event an adopted proposal writes: one per proposal, so a re-adoption is visible. */
 export function ownTransferEventId(proposalId: string): string {
   return `own-transfer-${proposalId}`;
 }
@@ -435,14 +499,28 @@ function pairCheck(
   const order = compareDecimals(difference, zero);
   if (order < 0 || allowed === null || compareDecimals(difference, allowed) > 0)
     return { refusal: "amount_outside_policy" };
+  const mustLink = policy.link.rule === "mutual-account-next-reference";
+  if (mustLink && !linked(debit, credit)) return { refusal: "counterpart_not_stated" };
   return {
     codes: [
       "both_accounts_self",
       "same_currency",
       "date_within_window",
       order === 0 ? "amount_equal" : "difference_within_policy",
+      ...(mustLink ? (["counterpart_stated"] as const) : []),
     ],
   };
+}
+
+/** Whether each row names the other row: its source account and its provider reference. */
+function linked(debit: AdmittedRow, credit: AdmittedRow): boolean {
+  const names = (link: RowLink | null, key: ConsumptionKey) =>
+    link !== null && link.counterpartAccount === key[3] && link.counterpartReference === key[4];
+  return (
+    debit.row.key[0] === credit.row.key[0] &&
+    names(debit.row.link, credit.row.key) &&
+    names(credit.row.link, debit.row.key)
+  );
 }
 
 function sameValues(a: AdmittedRow, b: AdmittedRow): boolean {

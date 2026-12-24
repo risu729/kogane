@@ -1,6 +1,8 @@
 # ADR 0057: Own-transfer proposals under an explicit policy, and planners that stay unregistered behind the production gate
 
-- Status: accepted (merged 2026-10-09 in #620)
+- Status: accepted (merged 2026-10-09 in #620); amended by
+  [ADR 0154](0154-own-transfer-auto-rule.md) (a required `link` rule in the
+  policy, the first policy, the registered withdrawal)
 - Date: 2026-10-09
 - Issue: #549 (own-account transfers), stage G3-a of
   [ADR 0054](0054-economic-consumption-guard.md#staged-plan)
