@@ -242,10 +242,14 @@ describe("consumers deploy before producers (G5-14)", () => {
     // What stays out of CD is the probe role: experiments and the bootstrap,
     // audit and test-harness configurations.
     const producers = order.workers.filter((worker) => worker.role === "producer");
-    expect(producers.length).toBe(16);
+    expect(producers.length).toBe(20);
     // A new Worker waits here until the release token may edit it
     // (docs/ci-cd.md): its deploy would fail and stop every release.
     expect(producers.filter((worker) => !worker.deploy).map((worker) => worker.name)).toEqual([
+      "jal-mileage-bank-worker",
+      "recruit-worker",
+      "wester-points-worker",
+      "yodobashi-worker",
       "smart-ex-worker",
     ]);
     expect(producers.every((worker) => worker.path.startsWith("services/collector-"))).toBe(true);
@@ -257,7 +261,7 @@ describe("consumers deploy before producers (G5-14)", () => {
     const directories = trackedFiles("services")
       .map((file) => /^(services\/collector-[^/]+)\//u.exec(file)?.[1] ?? "")
       .filter((directory) => directory !== "" && directory !== "services/collector-r2-importer");
-    expect(new Set(directories).size).toBe(16);
+    expect(new Set(directories).size).toBe(20);
     for (const directory of new Set(directories))
       expect(producers.some((worker) => worker.path === directory)).toBe(true);
   });

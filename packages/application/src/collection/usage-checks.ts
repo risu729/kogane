@@ -27,6 +27,10 @@ export interface UsageCheck {
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   // A month with a kind of row or a further page the parser does not read.
   "smart-ex": [{ check: "unread-points-history", type: "reward_activity", issue: 460 }],
+  jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
+  // The reader takes only a zero here, so a first point also fails the run.
+  wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
+  yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
 };
 
 /**
@@ -46,6 +50,9 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_balance: "to_build",
     reward_activity: "to_build",
     reward_expiry: "to_build",
+  },
+  jal: {
+    reward_activity: "in_use",
   },
   "mizuho-bank": {
     cash_movement: "to_build",
@@ -67,9 +74,17 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     document: "to_build",
     reward_expiry: "to_build",
   },
+  ponta: {
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
+  },
   prestia: {
-    term_deposit: "to_build",
-    document: "to_build",
+    term_deposit: "in_use",
+    document: "in_use",
+  },
+  "recruit-point": {
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
   },
   "sbi-securities": {
     position: "to_build",
@@ -113,6 +128,13 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   },
   vpass: {
     balance: "to_build",
+  },
+  // Uncollected parts: top-up-only points and the dates of limited points, of
+  // which no page was ever seen (either fails the run), and the history.
+  wester: {
+    reward_balance: "no_page",
+    reward_activity: "in_use",
+    reward_expiry: "no_page",
   },
 };
 

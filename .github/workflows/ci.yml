@@ -47,7 +47,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.15
+          version: 2026.12.16
       - name: Verify bounded large-artifact restore
         timeout-minutes: 2
         run: >-
@@ -57,9 +57,9 @@ jobs:
         # the processor shards on separate runners complete the same local hk
         # check graph.
         # hk also reports its findings as annotations and in the job summary.
-        # The ci hk profile runs the checks that call the GitHub API (hk-config
-        # ADR 0004); it is passed to hk alone so the task graph's own hk plan
-        # tests keep the local profile.
+        # The ci hk profile runs the checks that call the GitHub API (ADR 0004
+        # of repo-checks); it is passed to hk alone so the task graph's own hk
+        # plan tests keep the local profile.
         run: |-
           lint_result=0
           mise exec -- hk check --all --profile ci --skip-step repository \
@@ -111,7 +111,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.15
+          version: 2026.12.16
       - name: Run the complete native test suites
         run: mise run --continue-on-error "ci:suite:${SUITE}"
         env:
@@ -161,7 +161,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.15
+          version: 2026.12.16
       - name: Run the complete native processor shard
         run: >-
           mise run --continue-on-error

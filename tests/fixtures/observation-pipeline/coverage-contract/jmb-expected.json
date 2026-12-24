@@ -9,19 +9,21 @@
           "instrument": "JMB_MILE",
           "amountScale": 0,
           "amountText": "1200",
+          "asOf": "2096-03-01",
           "observedAt": "2026-09-07T00:00:00.000Z",
-          "rawLocator": "json:$.rows[0][1]",
+          "rawLocator": "json:$.balance[2]",
           "extra": {
             "_kogane": {
               "amountBasis": "displayed-valid-miles",
-              "displayed": "1,200マイル"
+              "displayed": "1,200マイル",
+              "expiryDisplay": "none-displayed"
             }
           }
         }
       ],
       "warnings": []
     },
-    "signed-out": {
+    "other-page": {
       "error": true
     }
   }

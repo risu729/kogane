@@ -31,7 +31,7 @@ answer to the sign-in is not the menu, the trace keeps its address. It also
 keeps the refusal line, redacted, if the form is shown again, and only the
 matching word on any other page.
 
-The Processor owns the schedule. CORE 0165 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0174 seeds a **disabled** daily job at
 08:00 JST (`0 23 * * *` in UTC), outside the nightly closure of the site's usage
 history. Requests use the same `ScheduledCollection` entrypoint and
 `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait is limited to

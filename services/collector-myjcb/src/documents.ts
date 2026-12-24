@@ -99,8 +99,7 @@ function rejectedCsvReason(bytes: Uint8Array) {
     return "csv_encoding";
   }
   if (csv.includes("\0") || csv.charCodeAt(0) === 0xfeff) return "csv_control";
-  if (/(?<!\r)\n|\r(?!\n)/u.test(csv)) return "csv_line_ending";
-  const lines = csv.split("\r\n");
+  const lines = csv.split(/\r\n|\n|\r/u);
   let header: number | undefined;
   for (const [index, line] of lines.entries()) {
     if (!line.includes(MYJCB_CREDIT_CSV_HEADERS[0])) continue;
@@ -127,7 +126,6 @@ const EXPORT_REASONS = [
   "unsupported",
   "csv_encoding",
   "csv_control",
-  "csv_line_ending",
   "csv_header_missing",
   "csv_header_repeated",
   "csv_preamble_missing",

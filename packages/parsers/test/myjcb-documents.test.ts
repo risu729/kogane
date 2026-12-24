@@ -61,6 +61,23 @@ test("file HTML, missing PDF EOF, changed OFX envelope and malformed CSV remain 
   expect(() => validateMyJcbCreditExport("csv", text(csv))).toThrow();
 });
 
+test("a CSV with other line breaks than CRLF is the same envelope", () => {
+  const csv = creditExportBytes("csv");
+  const withoutCr = csv.filter((byte) => byte !== 13);
+  const extra = new Uint8Array([...csv, ...new TextEncoder().encode('"line\nbreak",x\r\n')]);
+  for (const bytes of [withoutCr, extra]) {
+    expect(() => validateMyJcbCreditExport("csv", bytes)).not.toThrow();
+    expect(myJcbDocuments.parse(bytes, artifact("csv")).observations).toEqual([]);
+  }
+  // Exactly one header and a preamble are still required.
+  expect(() =>
+    validateMyJcbCreditExport("csv", new Uint8Array([...withoutCr, ...withoutCr])),
+  ).toThrow();
+  expect(() =>
+    validateMyJcbCreditExport("csv", withoutCr.subarray(withoutCr.indexOf(10) + 1)),
+  ).toThrow();
+});
+
 test("CSV requires the observed nonempty opaque preamble before its header", () => {
   const bytes = creditExportBytes("csv");
   const firstLineEnd = bytes.indexOf(10) + 1;

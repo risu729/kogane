@@ -1,6 +1,7 @@
 import { readGateway, type Fetcher } from "./collector";
 import { cashflowCheckKey, inspectPnlZip, type PnlCsvCounts } from "./pnl-zip";
 import type { SharedCapture } from "./shared-collection";
+import { DOCUMENT_DATASETS } from "./storage";
 import type {
   CollectionFailure,
   CollectionUnit,
@@ -49,7 +50,9 @@ export async function collectSbiVcDocuments(options: {
       ? await options.diagnostic.step(
           event === "tradeReportList"
             ? "gateway-report-list"
-            : event === "monthlyTradeReport"
+            : // The annual report shares the stage: the closed stage list is copied
+              // into three container images, not worth rebuilding for one file a year.
+              event === "monthlyTradeReport" || event === "yearlyPlReport"
               ? "gateway-monthly-report"
               : "gateway-pnl-data",
           action,
@@ -58,6 +61,27 @@ export async function collectSbiVcDocuments(options: {
     session = result.session;
     await options.onSession(session);
     return result;
+  };
+  const download = async (
+    kind: ProviderDocument["kind"],
+    basisDate: string,
+  ): Promise<Uint8Array> => {
+    const mediaType = kind === "pnl-data" ? "application/zip" : "application/pdf";
+    const result =
+      kind === "annual-report"
+        ? await read("yearlyPlReport", { basisYear: basisDate.slice(0, 4) }, mediaType)
+        : await read(
+            kind === "monthly-report" ? "monthlyTradeReport" : "plCalcData",
+            { basisYmDate: basisDate },
+            mediaType,
+          );
+    const bytes = decodeDocument(result.body, mediaType);
+    await options.onArtifact({
+      dataset: DOCUMENT_DATASETS[kind],
+      body: bytes,
+      document: { kind, basisDate, mediaType },
+    });
+    return bytes;
   };
   const failed = (unit: CollectionUnit, error: unknown) => {
     unit.status = "partial";
@@ -76,6 +100,7 @@ export async function collectSbiVcDocuments(options: {
   )
     throw new Error("report_year_range_invalid");
   const annual: CollectionUnit = { unitKey: "report-annual-index", status: "success" };
+  let annualRows: ReportRow[] = [];
   try {
     const result = await read("tradeReportList", {
       statementType: "YEAR",
@@ -100,7 +125,8 @@ export async function collectSbiVcDocuments(options: {
     annual.observedCount = body.list.length;
     annual.expectedCount = total;
     annual.absenceMeaning = total === 0 ? "complete-empty" : "not-applicable";
-    if (total !== 0) throw new Error("annual_report_download_unobserved");
+    annualRows = annualReportRows(body.list, year);
+    if (total > PAGE_SIZE) throw new Error("report_list_page_limit");
   } catch (error) {
     failed(annual, error);
   }
@@ -182,19 +208,7 @@ export async function collectSbiVcDocuments(options: {
         const unit: CollectionUnit = { unitKey: `${kind}-${row.basisYmdDate}`, status: "success" };
         let csv: PnlCsvCounts | undefined;
         try {
-          const mediaType = kind === "monthly-report" ? "application/pdf" : "application/zip";
-          const result = await read(
-            kind === "monthly-report" ? "monthlyTradeReport" : "plCalcData",
-            { basisYmDate: row.basisYmdDate },
-            mediaType,
-          );
-          const bytes = decodeDocument(result.body, mediaType);
-          const document: ProviderDocument = { kind, basisDate: row.basisYmdDate, mediaType };
-          await options.onArtifact({
-            dataset: kind === "monthly-report" ? "monthly-report-pdf" : "pnl-data-zip",
-            body: bytes,
-            document,
-          });
+          const bytes = await download(kind, row.basisYmdDate);
           if (kind === "pnl-data") csv = await inspectPnlZip(bytes, row.basisYmdDate);
         } catch (error) {
           failed(unit, error);
@@ -249,9 +263,40 @@ export async function collectSbiVcDocuments(options: {
       }
     }
   }
+  // Last: no answer to this request has been seen, so a refusal must not cost
+  // the monthly and P&L files their session.
+  for (const row of annualRows) {
+    const unit: CollectionUnit = {
+      unitKey: `annual-report-${row.basisYmdDate}`,
+      status: "success",
+    };
+    try {
+      await download("annual-report", row.basisYmdDate);
+    } catch (error) {
+      failed(unit, error);
+    }
+    units.push(unit);
+  }
   return { units, failures };
 }
 
+/**
+ * The rows of the unbounded annual index, one per year. No row has been seen
+ * yet, so only the fields the download needs are required.
+ */
+function annualReportRows(list: unknown[], lastYear: number): ReportRow[] {
+  const years = new Set<number>();
+  return list.map((row) => {
+    if (!record(row) || row.statementType !== "YEAR" || typeof row.basisYmdDate !== "string")
+      throw new Error("report_row_unobserved");
+    const year = Number(row.basisYmdDate.slice(0, 4));
+    if (!validBasis(row.basisYmdDate, year) || year < FIRST_OBSERVED_YEAR || year > lastYear)
+      throw new Error("report_row_unobserved");
+    if (years.has(year)) throw new Error("report_list_duplicate_identity");
+    years.add(year);
+    return { basisYmdDate: row.basisYmdDate };
+  });
+}
 function reportRows(list: unknown[], type: "MONTH" | "TRADE_DATA", year: number): ReportRow[] {
   const ids = new Set<string>();
   return list.map((row) => {
@@ -376,7 +421,6 @@ function apiMonth(captures: readonly SharedCapture[], month: string, cashflowsCo
   };
 }
 const LOCAL_REPORT_ERRORS = new Set([
-  "annual_report_download_unobserved",
   "report_year_range_invalid",
   "report_list_invalid",
   "report_list_pagination_invalid",

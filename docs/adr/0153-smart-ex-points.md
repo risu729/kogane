@@ -78,7 +78,7 @@ the menu's own link to the travel site. These alternatives were rejected:
   lost, although the page offers only 12 months. The collector checks the shape
   of the projection, and the parser judges the text.
 
-A scheduled run reads three months and a requested run all 12. CORE 0165 seeds
+A scheduled run reads three months and a requested run all 12. CORE 0174 seeds
 the daily job disabled at 08:00 JST. The sign-in from a new browser remains
 unproven until the first production run. A request for a one-time code stops the
 run and is never answered.

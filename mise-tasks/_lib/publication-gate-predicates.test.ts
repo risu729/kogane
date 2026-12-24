@@ -102,6 +102,12 @@ const OK_STATUS_ALLOW_LIST: Record<string, number> = {
   // price a reader uses is decided by joining published_parse_runs
   // (price-selection.ts, and the report job's SNAPSHOT_PRICE_SQL).
   "services/processor/src/price-promotion-job.ts": 2,
+  // Own transfer rule (ADR 0154): reads a bank row's newest capture only through
+  // its join on the projection; the status test only drops unfinished parses.
+  "services/processor/src/own-transfer-auto.ts": 1,
+  // Its second evidence (ADR 0154, amendment 2026-12-24): the holder and
+  // completeness reads take their parses from the projection the same way.
+  "services/processor/src/own-transfer-holder.ts": 2,
 };
 
 /** Migrations that may state the legacy rule: those up to the gate itself. */
