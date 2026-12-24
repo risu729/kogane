@@ -1308,10 +1308,12 @@ refused
 | `account-assets-history-<year>.json`         | `collector_derived` | `weekly-assets`         |
 | `income-payments-summary-source.json`        | `provider_response` | `income-history-income` |
 | `income-payments-rows-source.json`           | `provider_response` | `income-history-income` |
+| `income-payments-rows-page-NNNN-source.json` | `provider_response` | `income-history-income` |
 | `income-payments.json`                       | `collector_derived` | `income-history-income` |
 | `realised-gains-all-summary-source.json`     | `provider_response` | `income-history-gains`  |
 | `realised-gains-summary-source.json`         | `provider_response` | `income-history-gains`  |
 | `realised-gains-rows-source.json`            | `provider_response` | `income-history-gains`  |
+| `realised-gains-rows-page-NNNN-source.json`  | `provider_response` | `income-history-gains`  |
 | `realised-gains.json`                        | `collector_derived` | `income-history-gains`  |
 | `yen-detail-history.json`                    | `collector_derived` | `cash-history-yen`      |
 | `yen-detail-history-page-NNNN-source.json`   | `provider_response` | `cash-history-yen`      |

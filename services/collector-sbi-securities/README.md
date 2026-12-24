@@ -384,12 +384,14 @@ or coverage claim is rewritten. See
 
 Normal domestic main-site collection also reads the observed My Assets income
 and domestic realised-gain routes from `2021/08/01` through the current JST
-date. These five GETs use the observed first-page `offset=1&limit=30`, existing
-cookies and referer; no collection window, cursor or login is added. Summary
-counts, category counts and row counts must agree. More than 30 rows, unknown
-products/accounts/currencies or a missing source makes its
-`income-history-income` or `income-history-gains` unit and the run partial.
-Unobserved continuation requests are never guessed.
+date. These GETs use the observed `offset=1&limit=30`, existing cookies and
+referer; no collection window or login is added. When the summary counts more
+than 30 rows, the next pages are read by row offset (`31`, `61`, ..., at most
+100 pages). Summary counts, category counts and the rows of every page must
+agree, and from 30 rows on each category's amounts must add up to its stated
+total. A mismatch, unknown products/accounts/currencies or a missing
+source makes its `income-history-income` or `income-history-gains` unit and the
+run partial.
 
 Exact summary/row bytes stay in unmapped private `provider_response` artifacts.
 Only closed financial schemas reach that storage; duplicate-key secrets,
@@ -416,6 +418,6 @@ keep the preceding current snapshot. The internal production
 `ObservationReader.listSbiIncomeHistory` reads that membership before filtering
 and paging. It adds no UI, HTTP route or MCP operation.
 
-The catalogue stays partial. Other products, foreign gains, continuation beyond
-30 and scheduled production coverage/publication remain unproved
+The catalogue stays partial. Other products, foreign gains and the continuation
+of realised gains beyond 30 remain unproved
 ([ADR 0106](../../docs/adr/0106-sbi-reported-income-and-gains.md)).
