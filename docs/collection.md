@@ -832,7 +832,9 @@ G1-08, G1-09, G1-15, G1-16, G3-08, G3-11) and
 the collector's redacted pages unchanged and keeps the manifest facts). No
 provider was contacted and no production bucket was read or written.
 
-For a separate debit unit with `debit_other_unobserved`, check the
+A `:debit-other` unit that is complete with one artifact is a card the site says
+cannot use that service. For a separate debit unit with
+`debit_other_unobserved`, check the
 [menu and detail warnings](sources/myjcb.md#separate-debit-menu-refusals-2026-12-21).
 The `myjcb-debit-other-refused` event distinguishes failed reads from
 unrecognized menu and detail layouts. Refused menus report counts before
