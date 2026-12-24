@@ -60,6 +60,7 @@ const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
   "prestia-globalpass": "利用明細は、サイトで選べるすべての月を取得します。",
   "sbi-vc-trade": "月次報告書と損益計算用データは、掲載されている全期間分を取得します。",
   "sony-bank": "円と外貨の入出金明細は、銀行にある全期間分を取得します。",
+  "moneyforward-me": "各口座の明細は、過去 12 か月分を取得します。",
   "sbi-securities": "電子交付書面は、掲載されている全期間分を取得します。",
 };
 // One label per status the occurrence table's CHECK allows (CORE 0085); a

@@ -295,7 +295,11 @@ describe("Money Forward run counts are reported only when the collection finishe
     test(`a finished run reports its counts (${label})`, async () => {
       captureLogs();
       const data = new FakeR2Bucket();
-      const result = await runSharedCollection(fixture(await syntheticProvider(accounts), data));
+      // Requested, so that the day the test runs does not change the month count.
+      const result = await runSharedCollection(
+        fixture(await syntheticProvider(accounts), data),
+        true,
+      );
       expect(result.status).toBe("success");
       expect(result).toMatchObject(counts);
       expect(await storedManifest(data, result.terminalKey)).toMatchObject(counts);

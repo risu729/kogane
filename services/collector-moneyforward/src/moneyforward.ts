@@ -1,9 +1,5 @@
-import {
-  logEvent,
-  MoneyForwardHttpError,
-  MoneyForwardProtocolError,
-  type Stage,
-} from "./diagnostics";
+import type { ReadRange } from "../../../packages/collection/src/read-range";
+import { MoneyForwardHttpError, MoneyForwardProtocolError, type Stage } from "./diagnostics";
 import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
 import { refreshLinks, type LinkRefreshResult } from "./link-refresh";
@@ -37,8 +33,11 @@ export interface MoneyForwardCollection {
   assetHistoryCount: number;
 }
 
-/** How many calendar months, the current JST month included, each account is asked for. */
-const MONTH_WINDOW = 12;
+/**
+ * How many calendar months, the current JST month included, each account is asked
+ * for. The current month and the two before it are the ones seen to change (ADR 0155).
+ */
+const MONTH_WINDOW: Record<ReadRange, number> = { all: 12, recent: 3 };
 
 /** How long one asset history may take, its body included, before the run goes on without it. */
 const ASSET_HISTORY_TIMEOUT_MS = 30_000;
@@ -53,8 +52,8 @@ export async function collectMoneyForward(options: {
    * JST month boundary. Without it, the clock is read once here.
    */
   startedAt?: Date;
-  /** Shortened in tests. */
-  assetHistoryTimeoutMs?: number;
+  /** Which months to ask for; every one the window holds unless `recent`. */
+  range?: ReadRange;
   /** Records the login just before the passkey assertion is submitted (ADR 0140); never throws. */
   beforeLogin?: () => Promise<void>;
   /** Presses MoneyForward's 更新 before the pages are read; absent, nothing is pressed. */
@@ -69,7 +68,10 @@ export async function collectMoneyForward(options: {
     sleep?: (ms: number) => Promise<void>;
   };
 }): Promise<MoneyForwardCollection> {
-  const months = recentMonths(options.startedAt ?? new Date(), MONTH_WINDOW);
+  const months = recentMonths(
+    options.startedAt ?? new Date(),
+    MONTH_WINDOW[options.range ?? "all"],
+  );
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
   let cookies = new CookieJar();
   const onStage = (stage: Stage) => {

@@ -2,9 +2,10 @@
 
 A PoC that reads Money Forward ME from a browserless Cloudflare Worker using a
 Money Forward ID passkey. Connected-service lists, account details and detail
-fragments for the latest 12 months available on screen, and each account's daily
-asset history, are stored as unmodified responses in private shared DATA
-(`kogane-raw-evidence`).
+fragments for the latest 12 months available on screen are stored as unmodified
+HTML in private shared DATA (`kogane-raw-evidence`). A daily run reads the
+latest 3 months; the 1st and 15th in Tokyo and every requested run read all 12
+([ADR 0155](../../docs/adr/0155-recent-months-daily.md)).
 
 ## Runtime profile
 
@@ -20,10 +21,10 @@ asset history, are stored as unmodified responses in private shared DATA
   `ScheduledCollection.runScheduled` accepts only the `moneyforward-me` alarm
   job's cron `15 21 * * *`
   ([`config/alarm-jobs.json`](../../config/alarm-jobs.json)); `runOperation`
-  runs an accepted operations request the same way. Each run holds the
-  `moneyforward-me` execution lease (`withCollectionLease` in `src/worker.ts`,
-  D1 `SCHEDULE_DB`, which also gets the `provider_logins` row written before
-  each passkey login,
+  runs an accepted operations request the same way but for all 12 months. Each
+  run holds the `moneyforward-me` execution lease (`withCollectionLease` in
+  `src/worker.ts`, D1 `SCHEDULE_DB`, which also gets the `provider_logins` row
+  written before each passkey login,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md)) and writes shared
   DATA (`kogane-raw-evidence`) with the terminal last
   (`src/shared-collection.ts`). There is no Cron Trigger.

@@ -146,6 +146,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-prestia-bank": "this.#run(cron, time, true)",
   // A requested run reads every offered month (ADR 0026).
   "collector-globalpass": "this.#run(cron, time, true)",
+  // Twelve months (ADR 0155).
+  "collector-moneyforward": "this.#run(cron, time, true)",
   // Every delivered document (ADR 0155).
   "collector-sbi-securities": "this.#run(cron, time, true)",
   // The whole ledger (ADR 0155).
@@ -181,10 +183,24 @@ describe("collector entrypoints", () => {
   });
 
   test("the alarms of collectors that read everything on request do not ask for it", () => {
-    for (const workspace of ["collector-sbi-securities", "collector-sony-bank"])
-      expect(
-        readFileSync(join(REPO_ROOT, "services", workspace, "src/schedule-entrypoint.ts"), "utf8"),
-      ).toContain("return this.#run(cron, scheduledTime, false)");
+    for (const workspace of [
+      "collector-moneyforward",
+      "collector-sbi-securities",
+      "collector-sony-bank",
+    ]) {
+      const read = (file: string) =>
+        readFileSync(join(REPO_ROOT, "services", workspace, "src", file), "utf8");
+      expect(read("schedule-entrypoint.ts")).toContain(
+        "return this.#run(cron, scheduledTime, false)",
+      );
+      expect(read("schedule-entrypoint.ts")).toContain(
+        "return alarmCollection(this.env, cron, scheduledTime, requested)",
+      );
+      // The alarm's handler hands the choice on instead of making its own.
+      expect(read("worker.ts")).toMatch(
+        /\b(?:readWindow\(new Date\(\), requested\)|runSharedCollection\(env, requested\)|durableRunIds\.push\(runId\), requested\))/u,
+      );
+    }
   });
 
   for (const workspace of workspaces)

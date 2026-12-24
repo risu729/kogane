@@ -1,3 +1,4 @@
+import { readRange } from "../../../packages/collection/src/read-range";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -64,12 +65,16 @@ function sharedRunFailed(result: SharedResult): boolean {
  * written last. The per-source bucket is not written and the importer is not
  * called, so the run's bytes exist once (G1-15).
  */
-/** Module-only executor; the entrypoint exposes it solely through validated private RPC. */
-export async function runSharedCollection(env: Env): Promise<SharedResult> {
+/**
+ * Module-only executor; the entrypoint exposes it solely through validated private RPC.
+ * `requested`: an operations-API request, which reads every month again (ADR 0155).
+ */
+export async function runSharedCollection(env: Env, requested = false): Promise<SharedResult> {
   return withCollectionLease(env, "moneyforward-me", async () => {
     // One clock read: the terminal's startedAt and the month window agree.
     const started = new Date();
     const startedAt = started.toISOString();
+    const range = readRange(started, requested);
     const runId = crypto.randomUUID();
     const failures: CollectionFailure[] = [];
     let artifacts: readonly RawArtifact[] = [];
@@ -96,6 +101,7 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
         collectMoneyForward({
           onStage,
           startedAt: started,
+          range,
           credential,
           fetcher: trace.fetch((input, init) => fetch(input, init)),
           beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "moneyforward-me", "passkey"),
@@ -143,6 +149,7 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
       startedAt,
       completedAt,
       status,
+      range,
       ...counts,
       artifacts,
       failures,
@@ -190,9 +197,10 @@ export async function alarmCollection(
   env: Env,
   _cron: string,
   _scheduledTime: number,
+  requested = false,
 ): Promise<ScheduledResult> {
   try {
-    return scheduledResult(await runSharedCollection(env));
+    return scheduledResult(await runSharedCollection(env, requested));
   } catch (error) {
     return scheduledFailure(error);
   }
