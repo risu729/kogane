@@ -1,9 +1,10 @@
 // Rule `own-transfer-auto-v1` (ADR 0154): the Processor records a transfer
-// between two of the owner's SBI Shinsei accounts as one economic event when
-// the bank's own rows name each other.
+// between two of the owner's accounts as one economic event when the banks' own
+// rows name each other: two SBI Shinsei accounts by account number (below), or
+// an SMBC and an SBI Shinsei account by their holder (`own-transfer-holder.ts`).
 //
-// What it adopts (`OWN_TRANSFER_AUTO_POLICY`, decided by the engine
-// `proposeOwnTransfers`): a debit and a credit row the direct collector
+// What it adopts by account number (`OWN_TRANSFER_AUTO_POLICY`, decided by the
+// engine `proposeOwnTransfers`): a debit and a credit row the direct collector
 // published, each naming the other's 15-digit account in the bank's fixed
 // text, the credit's reference being the debit's plus one
 // (`statedCounterpart`), on one posting day, in one currency, of one amount,
@@ -37,25 +38,49 @@ import {
 } from "../../../packages/domain/src/economic-contract.ts";
 import {
   OWN_TRANSFER_AUTO_POLICY,
+  OWN_TRANSFER_HOLDER_POLICY,
   proposeOwnTransfers,
+  type OwnTransferPolicy,
   type OwnTransferRowInput,
 } from "../../../packages/domain/src/own-transfer-proposals.ts";
 import {
+  SMBC_TRANSFER_PARSER,
+  SMBC_TRANSFER_SOURCE,
   STATED_COUNTERPART_PARSER,
   STATED_COUNTERPART_SOURCE,
   statedCounterpart,
+  statedHolder,
 } from "../../../packages/domain/src/stated-counterpart.ts";
 import type { TemporalValue } from "../../../packages/domain/src/time.ts";
 import { decimalFromString } from "../../../packages/domain/src/values.ts";
 import { cardSettlementOwnershipCtes } from "../../../packages/read-model/src/card-settlement-ownership.ts";
 import { CURRENT_IDENTITY_EPOCH_SQL } from "../../../packages/storage-d1/src/atomic/card-purchase-recognition.ts";
 import { ownTransferAdoptionWrites } from "./own-transfer-commands.ts";
+import { HOLDER_WALKED_ROWS, holderPairs, postingDay } from "./own-transfer-holder.ts";
 
-/** The one producer whose rows are read: another producer's rows map to other account entities. */
-export const OWN_TRANSFER_AUTO_PRODUCER = "collector-sbi-shinsei";
-/** The source accounts of the bank, as an index range (`:` is followed by `;`). */
-const ACCOUNTS_FROM = "sbi-shinsei:";
-const ACCOUNTS_BEFORE = "sbi-shinsei;";
+/**
+ * The banks whose rows are read. `producer` is the one whose rows count:
+ * another producer's rows map to other account entities. A bank's source
+ * accounts are an index range (`:` is followed by `;`).
+ */
+const SHINSEI = {
+  source: STATED_COUNTERPART_SOURCE,
+  from: "sbi-shinsei:",
+  before: "sbi-shinsei;",
+  parser: STATED_COUNTERPART_PARSER,
+  producer: "collector-sbi-shinsei",
+  accountDataset: "savings-activity",
+};
+const SMBC = {
+  source: SMBC_TRANSFER_SOURCE,
+  from: "smbc-bank:",
+  before: "smbc-bank;",
+  parser: SMBC_TRANSFER_PARSER,
+  producer: "collector-smbc-direct",
+  accountDataset: null,
+};
+export const OWN_TRANSFER_AUTO_PRODUCER = SHINSEI.producer;
+const BANKS = [SHINSEI, SMBC] as const;
 /** Adoptions one run writes at most; the rest wait for the next run. */
 export const OWN_TRANSFER_AUTO_PER_RUN = 10;
 /** Identity seals one run reads at most; a longer backlog is read over several runs. */
@@ -65,7 +90,9 @@ export const OWN_TRANSFER_AUTO_SEALS_PER_RUN = 5000;
  * change that admits rows an earlier release left alone: the first run then
  * reads every row again.
  */
-export const OWN_TRANSFER_AUTO_READS = "own-transfer-stated-v1";
+export const OWN_TRANSFER_AUTO_READS = "own-transfer-holder-v1";
+/** The same, with a holder pair left waiting for its day to be over: the next new seal looks again. */
+export const OWN_TRANSFER_AUTO_READS_WAITING = `${OWN_TRANSFER_AUTO_READS}:waiting`;
 /** Pairs whose rows one statement reads. */
 const PAIRS_PER_READ = 50;
 /** The ownership read's version, pinned in every proposal's manifest. */
@@ -87,6 +114,12 @@ export const OWN_TRANSFER_AUTO_SKIPS = [
   "currency_differs",
   "date_outside_window",
   "amount_outside_policy",
+  /** Two banks' rows name one holder, but more than one debit or credit of the day fits. */
+  "candidate_not_unique",
+  /** They do, but a row of that day may still appear: not every account was captured on a later day yet. */
+  "day_not_complete",
+  /** They are the only ones, but the holder is not known to be the owner: seen in one direction only. */
+  "holder_not_established",
   "other",
 ] as const;
 type OwnTransferAutoSkip = (typeof OWN_TRANSFER_AUTO_SKIPS)[number];
@@ -133,13 +166,13 @@ export const OWN_TRANSFER_AUTO_TOUCHED_SQL = `WITH parses AS MATERIALIZED (
 ${UNCLAIMED_TRANSFERS}`;
 
 /**
- * Transfer rows of every account in the range [`?1`,`?2`): one row per
+ * One row of every transaction in the accounts of the range [`?1`,`?2`): one row per
  * (source account, provider reference), each found by one seek past the last,
  * so the read grows with the bank's transactions and not with their captures.
  * The next reference of one account and the next account are two seeks: SQLite
  * seeks a row value `(a,b)>(x,y)` on its first column only.
  */
-export const OWN_TRANSFER_AUTO_ALL_SQL = `WITH RECURSIVE picked(id) AS (
+const OWN_TRANSFER_WALK = `WITH RECURSIVE picked(id) AS (
  SELECT * FROM (SELECT id FROM transaction_observations
   WHERE source_account>=?1 AND source_account<?2 AND external_id>''
   ORDER BY source_account,external_id LIMIT 1)
@@ -153,8 +186,12 @@ export const OWN_TRANSFER_AUTO_ALL_SQL = `WITH RECURSIVE picked(id) AS (
    ORDER BY n.source_account,n.external_id LIMIT 1))
  FROM picked CROSS JOIN transaction_observations l ON l.id=picked.id
  WHERE picked.id IS NOT NULL
-)
+)`;
+export const OWN_TRANSFER_AUTO_ALL_SQL = `${OWN_TRANSFER_WALK}
 ${UNCLAIMED_TRANSFERS}`;
+/** Every holder row of the accounts in the range, one capture of each. */
+export const OWN_TRANSFER_HOLDER_WALK_SQL = `${OWN_TRANSFER_WALK}
+${HOLDER_WALKED_ROWS}`;
 
 /** The published captures of one asked row by parser `?2` and producer `?3`. */
 const CAPTURES = `transaction_observations t INDEXED BY transaction_observations_provider_row
@@ -180,8 +217,11 @@ export const OWN_TRANSFER_AUTO_ROWS_SQL = `WITH ${ASKED}, observed(observation_i
 ),
 ${cardSettlementOwnershipCtes("transaction")}
 SELECT t.id,t.parse_run_id,t.source_account,t.external_id,t.description,t.amount_text,t.currency,t.as_of,t.extra_json,
- a.source_id,p.parser_name,${ROW_KEY} AS consumption_key,o.account_id,o.owner_ref,o.evidence_refs_json,
- EXISTS(SELECT 1 FROM economic_claims x WHERE x.book='cash-movement' AND x.consumption_key=${ROW_KEY}) AS claimed
+ coalesce((SELECT rr.started_at_ms FROM fetch_run_reports rr WHERE rr.fetch_run_id=fr.id AND rr.report_kind='terminal'),
+  a.fetched_at_ms,a.recorded_at_ms) AS captured_at_ms,a.source_id,p.parser_name,${ROW_KEY} AS consumption_key,o.account_id,o.owner_ref,o.evidence_refs_json,
+ EXISTS(SELECT 1 FROM economic_claims x WHERE x.book='cash-movement' AND x.consumption_key=${ROW_KEY}) AS claimed,
+ EXISTS(SELECT 1 FROM economic_claims x CROSS JOIN economic_event_revisions r ON r.event_id=x.event_id AND r.revision=x.revision
+  WHERE x.book='cash-movement' AND x.consumption_key=${ROW_KEY} AND r.superseded_by IS NULL) AS live
 FROM observed
  CROSS JOIN transaction_observations t ON t.id=observed.observation_id
  CROSS JOIN parse_runs p ON p.id=t.parse_run_id
@@ -219,6 +259,7 @@ interface TransferRow {
   currency: string | null;
   as_of: string | null;
   extra_json: string;
+  captured_at_ms: number;
   source_id: string;
   parser_name: string;
   consumption_key: string;
@@ -226,12 +267,15 @@ interface TransferRow {
   owner_ref: string | null;
   evidence_refs_json: string | null;
   claimed: number;
+  live: number;
 }
 
 /** A pair as one of its rows states it. */
 interface StatedPair {
   debit: readonly [account: string, reference: string];
   credit: readonly [account: string, reference: string];
+  /** The evidence that ties them. */
+  policy: OwnTransferPolicy;
 }
 
 export interface OwnTransferAutoResult {
@@ -246,6 +290,14 @@ export interface OwnTransferAutoResult {
   skipped: Partial<Record<OwnTransferAutoSkip, number>>;
 }
 
+/** What the decision says ties the pair, by the policy's link. */
+const ADOPTION_EVIDENCE: Partial<Record<OwnTransferPolicy["link"]["rule"], string>> = {
+  "mutual-account-next-reference":
+    "each row names the other's account, their provider references follow each other, and day, currency and amount are equal",
+  "mutual-holder-other-bank":
+    "the two banks' rows name the same account holder, and they are the only debit and credit of that day, currency, amount and holder",
+};
+
 const refOf = (row: readonly [string, string]) => JSON.stringify(row);
 
 export async function ownTransferAutoLane(
@@ -258,7 +310,7 @@ export async function ownTransferAutoLane(
   const cursor = await store.first<Marks & { reads: string }>(OWN_TRANSFER_AUTO_CURSOR_SQL);
   if (marks === null || cursor === null) return result;
   const all =
-    cursor.reads !== OWN_TRANSFER_AUTO_READS ||
+    ![OWN_TRANSFER_AUTO_READS, OWN_TRANSFER_AUTO_READS_WAITING].includes(cursor.reads) ||
     marks.owners !== cursor.owners ||
     marks.mappings !== cursor.mappings;
   if (marks.seals === cursor.seals && !all) return result;
@@ -269,7 +321,20 @@ export async function ownTransferAutoLane(
     owners: marks.owners,
     mappings: marks.mappings,
   };
-  const pairs = await statedPairs(store, all ? null : [cursor.seals, next.seals], result);
+  const range = all ? null : ([cursor.seals, next.seals] as const);
+  const pairs = await statedPairs(store, range, result);
+  const named = await holderPairs({
+    store,
+    banks: BANKS,
+    range: cursor.reads === OWN_TRANSFER_AUTO_READS_WAITING ? null : range,
+    walkSql: OWN_TRANSFER_HOLDER_WALK_SQL,
+    readRows: (refs) => readRows(store, refs),
+    agree: (refs) => capturesAgree(store, refs),
+    now,
+  });
+  pairs.push(...named.pairs.map((pair) => ({ ...pair, policy: OWN_TRANSFER_HOLDER_POLICY })));
+  result.pairs = pairs.length;
+  Object.assign(result.skipped, named.skipped);
   const complete = await adoptPairs(store, pairs, marks, now, result);
   // With more to adopt the cursor stays: the next run reads the same rows, the
   // adopted ones now claimed. A pair skipped is read again when one of its rows
@@ -278,7 +343,14 @@ export async function ownTransferAutoLane(
     await store.batch([
       {
         sql: ADVANCE_SQL,
-        binds: [next.seals, next.owners, next.mappings, OWN_TRANSFER_AUTO_READS],
+        binds: [
+          next.seals,
+          next.owners,
+          next.mappings,
+          named.skipped.day_not_complete === undefined
+            ? OWN_TRANSFER_AUTO_READS
+            : OWN_TRANSFER_AUTO_READS_WAITING,
+        ],
       },
     ]);
   return result;
@@ -298,7 +370,7 @@ async function statedPairs(
     code: string;
   }>(
     range === null ? OWN_TRANSFER_AUTO_ALL_SQL : OWN_TRANSFER_AUTO_TOUCHED_SQL,
-    range === null ? [ACCOUNTS_FROM, ACCOUNTS_BEFORE] : [...range, STATED_COUNTERPART_PARSER],
+    range === null ? [SHINSEI.from, SHINSEI.before] : [...range, SHINSEI.parser],
   );
   result.read = rows.length;
   const pairs = new Map<string, StatedPair>();
@@ -316,12 +388,53 @@ async function statedPairs(
     if (stated === null) continue;
     const self = [row.source_account, row.external_id] as const;
     const other = [stated.link.counterpartAccount, stated.link.counterpartReference] as const;
-    const pair =
-      stated.side === "debit" ? { debit: self, credit: other } : { debit: other, credit: self };
+    const pair = {
+      ...(stated.side === "debit"
+        ? { debit: self, credit: other }
+        : { debit: other, credit: self }),
+      policy: OWN_TRANSFER_AUTO_POLICY,
+    };
     pairs.set(refOf(pair.debit) + refOf(pair.credit), pair);
   }
-  result.pairs = pairs.size;
   return [...pairs.values()];
+}
+
+/** The asked rows at their newest published capture, each bank by its own parser and producer. */
+async function readRows(
+  store: CommandStore,
+  refs: readonly (readonly [string, string])[],
+): Promise<TransferRow[]> {
+  const rows: TransferRow[] = [];
+  for (const bank of BANKS) {
+    const own = refs.filter(([account]) => account.startsWith(bank.from));
+    if (own.length > 0)
+      rows.push(
+        ...(await store.all<TransferRow>(OWN_TRANSFER_AUTO_ROWS_SQL, [
+          JSON.stringify(own),
+          bank.parser,
+          bank.producer,
+        ])),
+      );
+  }
+  return rows;
+}
+
+/** Whether all published captures of each asked row say the same, under one key. */
+async function capturesAgree(
+  store: CommandStore,
+  refs: readonly (readonly [string, string])[],
+): Promise<boolean> {
+  for (const bank of BANKS) {
+    const own = refs.filter(([account]) => account.startsWith(bank.from));
+    if (own.length === 0) continue;
+    const captures = await store.first<{ agree: number }>(OWN_TRANSFER_AUTO_AGREEMENT_SQL, [
+      JSON.stringify(own),
+      bank.parser,
+      bank.producer,
+    ]);
+    if (captures?.agree !== 1) return false;
+  }
+  return true;
 }
 
 /**
@@ -347,11 +460,10 @@ async function adoptPairs(
     const slice = pairs.slice(start, start + PAIRS_PER_READ);
     const rows = new Map(
       (
-        await store.all<TransferRow>(OWN_TRANSFER_AUTO_ROWS_SQL, [
-          JSON.stringify(slice.flatMap((pair) => [pair.debit, pair.credit])),
-          STATED_COUNTERPART_PARSER,
-          OWN_TRANSFER_AUTO_PRODUCER,
-        ])
+        await readRows(
+          store,
+          slice.flatMap((pair) => [pair.debit, pair.credit]),
+        )
       ).map((row) => [refOf([row.source_account, row.external_id]), row]),
     );
     for (const pair of slice) {
@@ -365,6 +477,7 @@ async function adoptPairs(
           store,
           rows.get(refOf(pair.debit)),
           rows.get(refOf(pair.credit)),
+          pair.policy,
           pins,
           now,
         );
@@ -388,10 +501,11 @@ function closedSkip(code: string | undefined): OwnTransferAutoSkip {
   return OWN_TRANSFER_AUTO_SKIPS.find((skip) => skip === code) ?? "other";
 }
 
-function engineRow(row: TransferRow): OwnTransferRowInput | null {
+function engineRow(row: TransferRow, policy: OwnTransferPolicy): OwnTransferRowInput | null {
   const key = parseConsumptionKey(row.consumption_key);
   if (key === null) return null;
   const extra: unknown = JSON.parse(row.extra_json);
+  const read = policy.link.rule === "mutual-holder-other-bank" ? statedHolder : statedCounterpart;
   return {
     observationId: row.id,
     parseRunId: row.parse_run_id,
@@ -400,9 +514,9 @@ function engineRow(row: TransferRow): OwnTransferRowInput | null {
     extra,
     amount: row.amount_text ?? "",
     currency: row.currency ?? "",
-    postingDate: row.as_of,
+    postingDate: postingDay(row.as_of),
     link:
-      statedCounterpart({
+      read({
         sourceId: row.source_id,
         parserName: row.parser_name,
         externalId: row.external_id,
@@ -417,13 +531,14 @@ async function adoptPair(
   store: CommandStore,
   debit: TransferRow | undefined,
   credit: TransferRow | undefined,
+  policy: OwnTransferPolicy,
   pins: Marks & { identityEpoch: string },
   now: string,
 ): Promise<"adopted" | "refused" | OwnTransferAutoSkip> {
   if (debit === undefined || credit === undefined) return "counterpart_missing";
   const sides = [debit, credit];
   if (sides.some((row) => row.claimed === 1)) return "economic_claim_held";
-  const rows = sides.map(engineRow).filter((row) => row !== null);
+  const rows = sides.map((row) => engineRow(row, policy)).filter((row) => row !== null);
   if (rows.length !== 2) return "other";
   const owner = debit.owner_ref;
   const run = await proposeOwnTransfers({
@@ -444,7 +559,7 @@ async function adoptPair(
           : { state: "other" };
       },
     },
-    policy: OWN_TRANSFER_AUTO_POLICY,
+    policy,
     identityEpoch: pins.identityEpoch,
     held: { keys: [], aliasClasses: [] },
   });
@@ -452,18 +567,20 @@ async function adoptPair(
   const proposal = run.proposals[0];
   if (proposal === undefined || proposal.status !== "proposed")
     return closedSkip(run.rowRefusals[0]?.code ?? run.pairRefusals[0]?.code);
-  const captures = await store.first<{ agree: number }>(OWN_TRANSFER_AUTO_AGREEMENT_SQL, [
-    JSON.stringify(sides.map((row) => [row.source_account, row.external_id])),
-    STATED_COUNTERPART_PARSER,
-    OWN_TRANSFER_AUTO_PRODUCER,
-  ]);
-  if (captures?.agree !== 1) return "duplicate_unresolved";
+  if (
+    !(await capturesAgree(
+      store,
+      sides.map((row) => [row.source_account, row.external_id]),
+    ))
+  )
+    return "duplicate_unresolved";
+  const day = postingDay(credit.as_of);
   const magnitude = decimalFromString(credit.amount_text ?? "");
-  if (!magnitude.ok || credit.currency === null || credit.as_of === null) return "other";
+  if (!magnitude.ok || credit.currency === null || day === null) return "other";
   // The provider's own posting day (ADR 0018), the same on both rows.
   const posting: TemporalValue = {
     kind: "local-date",
-    value: credit.as_of,
+    value: day,
     zone: "Asia/Tokyo",
     basis: "provider",
   };
@@ -472,6 +589,7 @@ async function adoptPair(
     manifest: run.manifest,
     amount: { unitRef: credit.currency, value: magnitude.value },
     posting,
+    evidence: ADOPTION_EVIDENCE[policy.link.rule] ?? policy.policyVersion,
     ownershipRefs: [
       ...new Set(
         sides.flatMap((row) =>

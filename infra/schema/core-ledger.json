@@ -1974,6 +1974,12 @@
         }
       ],
       "sha256": "e74f71aca3ee4143b4e722f2add0cb6889757d915fccb22658c0e72ada3a2272"
+    },
+    {
+      "file": "0169_own_transfer_holder.sql",
+      "statementCount": 2,
+      "insertStatements": [],
+      "sha256": "098d580a8da23e34c820665693e4a49c279fbc9d787bf6cbc38ccae4f9d591b3"
     }
   ],
   "tables": [
@@ -23360,7 +23366,7 @@
       "table": "own_transfer_proposals",
       "timing": "BEFORE",
       "event": "INSERT",
-      "sqlSha256": "d33149007e030f09"
+      "sqlSha256": "69aa5e4b150422c9"
     },
     {
       "name": "own_transfer_proposals_no_delete",
@@ -25948,6 +25954,6 @@
       "0166_prestia_bank_statement.sql",
       "0168_own_transfer_auto.sql"
     ],
-    "schemaSha256": "c6d4d19a571fa69a83abcf3f584d579be0919550f97d6945c2ae6f473a536888"
+    "schemaSha256": "c9b319e7331e57af330122c0bd50612cfada5ae858442db54efa32aed0ff94b1"
   }
 }
