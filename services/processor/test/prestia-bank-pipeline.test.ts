@@ -7,7 +7,13 @@ import { Miniflare } from "miniflare";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { sanitizePrestiaBankPage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "../../../packages/parsers/test/prestia-bank-fixture.ts";
-import { savingsStatement } from "../../../packages/parsers/test/prestia-bank-statement-fixture.ts";
+import {
+  chapter,
+  savingsStatement,
+  section,
+  statementPdf,
+  yenTable,
+} from "../../../packages/parsers/test/prestia-bank-statement-fixture.ts";
 import { renderPrestiaBankActivity } from "../../../packages/parsers/src/parsers/prestia-bank-activity.ts";
 import { resolveMetric } from "../../../packages/domain/src/metrics.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
@@ -640,4 +646,109 @@ test("PRESTIA statements: each PDF is its own unit, and a movement the activity 
     ["2026-09-10", "-0.75", "prestia-bank-activity@1.1.0"],
     ["2026-03-10", "10.00", "prestia-bank-statement@1.0.0"],
   ]);
+});
+
+test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with the statements", async () => {
+  const runId = "prestia-bank-synthetic-statements-2";
+  const plan = await prestiaBankRunPlan({
+    runId,
+    startedAt: "2026-10-06T06:00:00.000Z",
+    completedAt: "2026-10-06T06:00:09.000Z",
+    version: "prestia-bank-collector-v1",
+    body: sanitizePrestiaBankPage(prestiaBankHtml()),
+    signoffFailed: false,
+    activity: [
+      {
+        accountNumber: "1357468",
+        currency: "JPY",
+        body: renderPrestiaBankActivity({
+          accountNumber: "1357468",
+          currency: "JPY",
+          queries: [
+            {
+              from: "2026/04/10",
+              to: "2026/10/06",
+              totalRow: 3,
+              totalPage: 1,
+              rows: [
+                ["2026/09/20", "合成入金 / SYNTHETIC", "", "1,200 JPY"],
+                ["2026/09/10", "合成手数料 / FEE", "100 JPY", ""],
+                ["2026/09/10", "合成手数料 / FEE", "100 JPY", ""],
+              ],
+            },
+          ],
+        }),
+        rowCount: 3,
+      },
+    ],
+    statements: [
+      {
+        issueMonth: "2026-09",
+        bytes: statementPdf([
+          [
+            ...chapter(694.5, "お取引明細（異動明細）"),
+            ...section(674.3, "■円普通預金"),
+            ...yenTable(650.3, "XXXX468", [
+              ["2026/08/10", "", "500", ["合成入金"], "500"],
+              ["2026/09/10", "100", "", ["合成手数料"], "400"],
+              ["2026/09/10", "100", "", ["合成手数料"], "300"],
+              ["2026/09/20", "", "1,200", ["合成入金"], "1,500"],
+            ]).texts,
+          ],
+        ]),
+      },
+    ],
+  });
+  expect((await persistRun(env.EVIDENCE, plan)).outcome).toBe("persisted");
+  expect(await registerCollectionRun(env, { source: "prestia-bank", runId })).toMatchObject({
+    outcome: "registered",
+    artifacts: 3,
+  });
+  expect(await sweep(env)).toMatchObject({ parsed: 3, error: 0 });
+  const shown = async () =>
+    (
+      await createD1ObservationReader(env.DB).listTransactions({ source: "prestia", offset: 0 })
+    ).map((row) => [row.source_account, row.as_of?.slice(0, 10), row.amount_text, row.parser]);
+  const keyed = await shown();
+  const yen = "prestia-bank:account:1357468:JPY";
+  expect(keyed.filter(([account]) => /JPY$/u.test(account ?? ""))).toEqual([
+    [yen, "2026-09-20", "1200", "prestia-bank-activity@1.1.0"],
+    [yen, "2026-09-10", "-100", "prestia-bank-activity@1.1.0"],
+    [yen, "2026-09-10", "-100", "prestia-bank-activity@1.1.0"],
+    ["prestia-bank:account:XXXX468:JPY", "2026-08-10", "500", "prestia-bank-statement@1.0.0"],
+  ]);
+
+  // Publish every activity page as 1.0.0 stored it: the same rows, no key.
+  const pages = (
+    await env.DB.prepare(
+      "SELECT parse_run_id AS id FROM published_parse_runs WHERE parser_name='prestia-bank-activity' AND parser_version='1.1.0' ORDER BY parse_run_id",
+    ).all<{ id: number }>()
+  ).results;
+  expect(pages.length).toBeGreaterThan(1);
+  const columns = (
+    await env.DB.prepare("SELECT name FROM pragma_table_info('transaction_observations')").all<{
+      name: string;
+    }>()
+  ).results
+    .map((column) => column.name)
+    .filter((name) => !["id", "parse_run_id", "extra_json"].includes(name))
+    .join(",");
+  for (const page of pages) {
+    const old = await env.DB.prepare(
+      "INSERT INTO parse_runs(fetch_artifact_id,parser_name,parser_version,parsed_at,status) SELECT fetch_artifact_id,parser_name,'1.0.0',parsed_at,'ok' FROM parse_runs WHERE id=? RETURNING id",
+    )
+      .bind(page.id)
+      .first<{ id: number }>();
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO transaction_observations(parse_run_id,extra_json,${columns}) SELECT ?,json_remove(extra_json,'$._kogane.movementKey'),${columns} FROM transaction_observations WHERE parse_run_id=? ORDER BY id`,
+      ).bind(old!.id, page.id),
+      env.DB.prepare(
+        "UPDATE published_parse_runs SET parse_run_id=?,parser_version='1.0.0' WHERE parse_run_id=?",
+      ).bind(old!.id, page.id),
+    ]);
+  }
+  expect(await shown()).toEqual(
+    keyed.map((row) => row.map((value) => value?.replace("activity@1.1.0", "activity@1.0.0"))),
+  );
 });

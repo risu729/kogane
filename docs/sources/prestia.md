@@ -1363,10 +1363,9 @@ seven years), `selectOutputMonth` (an empty choice, 1–12 and すべて) and, b
 any search, the 12 most recent issue months in `table.mc_table-normal__1`, one
 row of `<td>YYYY/MM</td><td>閲覧する</td>` each; the link calls
 `doTransaction('/accountinfo/ACESLSTnext2','<row 0-11>',…,ACESLST,'_blank',…)`.
-A year before the account's first statement (2026-12-24, one requested run)
-returned a page the collector refused as `statement-list-unknown`; which message
-it prints is not recorded yet. Not observed:
-whether the mobile `ACESLST`
+A year before the account's first statement prints a message with code
+`ACESLST01` and no list (2026-12-24, five years of one requested run, all the
+same page). Not observed: whether the mobile `ACESLST`
 form carries `hashedCIF` like the home form, and whether a list's token still
 works for a list search after its PDF downloads (the collector starts every list
 from a fresh home form instead). `POST /ib/accountinfo/ACESLSTnext2.prst` with
@@ -1395,7 +1394,8 @@ newest listed one and keeps every statement; other runs keep the menu's
 current and previous issue months only. Each PDF is stored unchanged as
 `statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`). A year whose list can't
 be read is recorded (`statementError`, `statementMessageCodes`) and the walk
-goes on with the next year.
+goes on with the next year; `ACESLST01` alone means a year without statements
+and is no error.
 
 ## Statement PDF contents (2026-12-24)
 

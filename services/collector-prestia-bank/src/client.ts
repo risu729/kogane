@@ -601,6 +601,9 @@ export async function collectPrestiaBank(
       let rows: ReturnType<typeof readStatementRows>;
       try {
         rows = readStatementRows(page, year);
+        // "No statement" for a year the newest list shows one in contradicts it.
+        if (!rows.length && recent.some((row) => row.issueMonth.startsWith(`${year}-`)))
+          throw new PrestiaStatementError("statement-list-unknown");
       } catch (error) {
         // One year's list says nothing about the others: keep the first code
         // and go on, so an unreadable year does not hide the older ones.
@@ -610,7 +613,7 @@ export async function collectPrestiaBank(
         continue;
       }
       into.statementListedCount += rows.length;
-      await download(rows, extractPrestiaForm(page, "ACESLST"));
+      if (rows.length) await download(rows, extractPrestiaForm(page, "ACESLST"));
     }
   }
 

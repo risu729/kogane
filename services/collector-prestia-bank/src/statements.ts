@@ -73,17 +73,31 @@ function text(node: Node): string {
 const fail = (): never => {
   throw new PrestiaStatementError("statement-list-unknown");
 };
-/** A provider message fails the page; only the codes it prints in brackets are kept. */
-function refuseMessage(doc: Node): void {
+/** What a year search prints when the year has no statement (observed 2026-12-24). */
+const EMPTY_YEAR_CODE = "ACESLST01";
+
+/**
+ * A provider message fails the page, except `accepted` as its only code
+ * (then true); only the codes it prints in brackets are kept.
+ */
+function refuseMessage(doc: Node, accepted?: string): boolean {
   const messages = nodes(doc)
     .filter((n) => ["errorMsgArea", "dispErrorMsgArea"].includes(attr(n, "id") ?? ""))
     .map(text)
     .filter((notice) => notice !== "");
-  if (!messages.length) return;
-  const codes = messages.flatMap((notice) =>
+  if (!messages.length) return false;
+  const perNotice = messages.map((notice) =>
     [...notice.matchAll(/[(（]([A-Z_]{1,12}\d{1,6})[)）]/gu)].map((match) => match[1]!),
   );
-  throw new PrestiaStatementError("statement-provider-message", [...new Set(codes)].slice(0, 4));
+  if (
+    accepted !== undefined &&
+    perNotice.every((codes) => codes.length === 1 && codes[0] === accepted)
+  )
+    return true;
+  throw new PrestiaStatementError(
+    "statement-provider-message",
+    [...new Set(perNotice.flat())].slice(0, 4),
+  );
 }
 
 /** The years the list offers (`select[name=selectOutputYear]`), newest first. */
@@ -120,7 +134,7 @@ export function readStatementRows(
   year?: number,
 ): { issueMonth: string; index: number }[] {
   const doc = parse(html) as unknown as Node;
-  refuseMessage(doc);
+  if (refuseMessage(doc, year === undefined ? undefined : EMPTY_YEAR_CODE)) return [];
   const tables = nodes(doc).filter(
     (n) =>
       tag(n) === "table" && (attr(n, "class") ?? "").split(/\s+/u).includes("mc_table-normal__1"),
@@ -132,7 +146,7 @@ export function readStatementRows(
       ("childNodes" in tr ? tr.childNodes : []).filter((n) => ["td", "th"].includes(tag(n) ?? "")),
     )
     .filter((cells) => cells.some((cell) => tag(cell) === "td"));
-  // An empty list was never observed: no row fails closed rather than passing.
+  // An empty list without that message was never observed: it fails closed.
   if (!rows.length || rows.length > 13) fail();
   const months = new Set<string>();
   return rows.map((cells, position) => {

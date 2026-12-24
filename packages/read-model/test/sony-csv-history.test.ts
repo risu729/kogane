@@ -6,6 +6,7 @@ import { sonyBankHistoryCsv, sonyBankHistoryJson } from "../../parsers/src/parse
 import type { ArtifactMeta, Observation, TransactionObservation } from "../../parsers/src/types";
 import {
   beforeUnitCaptures,
+  beforePrestiaDerivedKey,
   beforeVpassSlotStart,
   withPublishedCaptureIndex,
 } from "./captures-before-index";
@@ -281,10 +282,17 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
     // Compare every plan step after the six explicit capture lookups in
     // ADR 0129. The row comparison above still uses the original SQL.
     // unit-captures.test.ts and vpass-statement-slots.test.ts check the plans
-    // of the rule and of the Vpass start removed here.
+    // of the rule and of the Vpass start removed here. The PRESTIA key counts
+    // rows of one parse run through its index.
+    const earlier = explain(store.db, page.sql, page.args)
+      .map((step) => step.detail)
+      .filter((step) => /\bearlier\b/u.test(step));
+    expect(new Set(earlier.map((step) => step.replace(/ AND rowid.*|\)$/u, "")))).toEqual(
+      new Set(["SEARCH earlier USING INDEX idx_txn_obs_parse_run (parse_run_id=?"]),
+    );
     const currentPlan = explain(
       store.db,
-      beforeVpassSlotStart(beforeUnitCaptures(page.sql)),
+      beforePrestiaDerivedKey(beforeVpassSlotStart(beforeUnitCaptures(page.sql))),
       page.args,
     ).map((step) => step.detail);
     expect(currentPlan.filter((step) => step === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(6);

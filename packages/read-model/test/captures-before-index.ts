@@ -119,6 +119,14 @@ export function beforeVpassSlotStart(sql: string): string {
   return text;
 }
 
+/** The text without the key derived for `prestia-bank-activity` 1.0.0 rows. */
+export function beforePrestiaDerivedKey(sql: string): string {
+  const branch =
+    /                    WHEN p\.parser_name = 'prestia-bank-activity' AND p\.parser_version = '1\.0\.0'\n[\s\S]*?earlier\.amount_text = t\.amount_text\)\)\)\n/gu;
+  if (sql.match(branch)?.length !== 1) throw new Error("PRESTIA derived key changed");
+  return sql.replace(branch, "");
+}
+
 export function beforePublishedCaptureIndex(sql: string, selections: number): string {
   const parts = beforeVpassSlotStart(sql).split(PUBLISHED_CAPTURE);
   if (parts.length !== selections + 1) throw new Error("capture selection count changed");

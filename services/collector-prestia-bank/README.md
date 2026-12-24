@@ -47,17 +47,18 @@ their movements. The decision and its limits are in
   `activityAccountCount`, `activityRowCount`, `activitySkippedCount` (time
   deposits), `activityErrors` (one closed code of `PRESTIA_ACTIVITY_ERROR_CODES`
   per failed account, no account number), `statementCount`,
-  `statementListedCount` (menu rows on a daily run, every year's rows on a
-  full walk), `statementFullWalk`, `statementError` (one of
+  `statementListedCount` (menu rows on a daily run, every year's rows on a full
+  walk), `statementFullWalk`, `statementError` (one of
   `PRESTIA_STATEMENT_ERROR_CODES` in `src/statements.ts`, when a list or a PDF
   could not be read), `statementMessageCodes` (one entry per year whose list was
-  refused: the codes in brackets in the bank's message, or `none`)
-  and `signoffFailed` after a successful read, and the closed `error` code when
-  the run failed (one of `PRESTIA_ERROR_CODES` in `src/client.ts`, or
-  `persistence-failed`, which replaces the read's code when the save threw). No
-  provider text is logged. The alarm's result carries only `collection_failed`
-  and the terminal only `collection-failed`, so this line is the only place the
-  read's closed code is recorded.
+  refused: the codes in brackets in the bank's message, or `none`; `ACESLST01`
+  alone is an empty year, not a refusal) and `signoffFailed` after a successful
+  read, and the closed `error` code when the run failed (one of
+  `PRESTIA_ERROR_CODES` in `src/client.ts`, or `persistence-failed`, which
+  replaces the read's code when the save threw). No provider text is logged. The
+  alarm's result carries only `collection_failed` and the terminal only
+  `collection-failed`, so this line is the only place the read's closed code is
+  recorded.
 - Budgets: `wrangler.jsonc` sets no `limits`; the CPU and subrequest budgets in
   effect are not recorded in the repository. A daily run makes about four
   requests per account plus three or four for statements; a full walk adds
