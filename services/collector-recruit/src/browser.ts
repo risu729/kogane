@@ -101,7 +101,9 @@ async function fillLogin(page: Page, inquiry: string, credentials: Credentials, 
   await checkLogin(page, "identified");
   await page.type("#passwordText", credentials.password);
   await checkLogin(page, "filled");
-  // A page that tried to submit by itself is not the checked form.
+  // A page that tried to submit by itself is not the checked form. Its request
+  // can be reported a moment after the page has answered.
+  await pause();
   if (login.stopped) throw new RecruitFailure("login-form-unsupported");
   await credentials.beforeLogin();
 }

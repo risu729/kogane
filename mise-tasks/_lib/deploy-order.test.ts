@@ -258,7 +258,7 @@ describe("consumers deploy before producers (G5-14)", () => {
     const directories = trackedFiles("services")
       .map((file) => /^(services\/collector-[^/]+)\//u.exec(file)?.[1] ?? "")
       .filter((directory) => directory !== "" && directory !== "services/collector-r2-importer");
-    expect(new Set(directories).size).toBe(16);
+    expect(new Set(directories).size).toBe(17);
     for (const directory of new Set(directories))
       expect(producers.some((worker) => worker.path === directory)).toBe(true);
   });
