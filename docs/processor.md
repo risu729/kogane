@@ -96,7 +96,9 @@ Such an answer costs three operations of the invocation's budget (the terminal
 read, the conditional insert and the row read) for a registered or blocked run,
 two for an oversized terminal already recorded (the lookup finds its row), and
 five for a retryable run within its interval (two stage reads more); it writes
-nothing. A page of 25 such terminals costs at most 125 of the 500, plus the
+nothing. The same oversized bytes stored again under another etag are the one
+exception: they are hashed once more, for six operations, and gain a stage row.
+A page of 25 judged terminals costs at most 125 of the 500, plus the
 scan's own four (the list, the pending read, the state read and the state
 write), so a page of 25 judged terminals finishes in one tick and the cursor
 moves on even when nothing registered. The retry interval is

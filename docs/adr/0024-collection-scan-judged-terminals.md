@@ -739,13 +739,13 @@ digits in `terminal_digest`. The check for two manifests under one run id does
 compare them, and rightly finds them different: an object over the cap is never
 the same bytes as a valid terminal.
 
-**The cap.** A tick attempts at most 50 terminals: 25 pending runs and one page
-of 25. The five registrations of a tick do not bound the hashing, because an
-object that finds its row again and a body that fails midway spend none. So a
-tick hashes at most 3.2 GiB. Hashing took about 0.8 seconds of CPU per GiB
-locally; at a hundred times that, a tick would take 250 of its 300 seconds. The
-rate in production is not measured. A valid terminal is at most 8 MiB, so
-nothing is lost by a low cap.
+**The cap.** A tick attempts at most 55 terminals: 25 pending runs, one page of
+25 and five import requests. The five registrations of a tick do not bound the
+hashing, because an object that finds its row again and a body that fails midway
+spend none. So a tick hashes at most 3.5 GiB. Hashing took about 0.8 seconds of
+CPU per GiB locally, so that is about 3 of the 300 seconds, with room for a much
+slower rate in production, which is not measured. A valid terminal is at most 8
+MiB, so nothing is lost by a low cap.
 
 A terminal under 8 MiB that is refused for what it says is now recorded under
 the SHA-256 the reader computed, without reading the object a second time.
