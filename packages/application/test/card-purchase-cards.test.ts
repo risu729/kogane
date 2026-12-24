@@ -357,6 +357,22 @@ describe("the per-card view", () => {
     );
   });
 
+  test("names a card by its current mapping's label, not the stored one, as the account list does", async () => {
+    const w = await threeCards();
+    // A later rule revision relabels every reference of one card (ADR 0120).
+    w.run(
+      `INSERT INTO account_mappings(id,source_account_id,revision,account_id,method,reason,policy_version,created_at,label,status)
+       SELECT id||'-relabel',source_account_id,revision+1,account_id,method,reason,policy_version,created_at,'Relabelled card',status
+       FROM current_account_mappings WHERE account_id='acct-card'`,
+    );
+    const answer = await queryCardPurchaseCards(w.sql, { period: "2026-09" });
+    expect(answer.cards.map((card) => [card.accountId, card.label])).toEqual([
+      ["acct-card", "Relabelled card"],
+      ["acct-card-3", "Synthetic second card"],
+      ["acct-jcb", "Synthetic card"],
+    ]);
+  });
+
   test("ten cards, each with two settled statements in one usage month, answer in under 8 KB", async () => {
     const w = world();
     // Account ids as long as the identity store's (`account_` and a SHA-256),
