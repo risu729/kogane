@@ -12,7 +12,7 @@ function requireShape(condition: unknown): asserts condition {
  * katakana. */
 const NO_EXPIRY = "積算されたﾏｲﾙの有効期限はございません。";
 
-/** The most the reader's limits below can add up to, in UTF-8. */
+/** Room for the longest text the limits below accept, in UTF-8. */
 export const JMB_MILEAGE_MAX_BYTES = 64 * 1024;
 
 const isTextList = (value: unknown, limit: number): value is string[] =>

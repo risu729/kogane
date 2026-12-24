@@ -68,14 +68,24 @@ async function openForm(page: Page) {
   await settle(page, "passkey", "login-form-unsupported");
 }
 
-async function submitPasskey(page: Page, passkey: Passkey, beforeLogin: () => Promise<void>) {
+async function submitPasskey(
+  page: Page,
+  passkey: Passkey,
+  beforeLogin: () => Promise<void>,
+  repeatStopped: () => boolean,
+) {
+  const unrepeated = () => {
+    if (repeatStopped()) throw new JmbFailure("login-form-unsupported");
+  };
   const check = async (phase: Parameters<typeof passkeyForm>[0]) => {
     if (!(await page.evaluate(passkeyForm, phase))) throw new JmbFailure("login-form-unsupported");
   };
   await check("empty");
   await page.type("#LB_input-jmbnumber", passkey.memberNumber);
   await check("filled");
+  unrepeated();
   await beforeLogin();
+  unrepeated();
   await check("submit");
 }
 
@@ -94,9 +104,11 @@ export async function openSession(
     puppeteer.launch(binding as unknown as BrowserWorker),
   );
   const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
+  let stopped = false;
   let onRepeat = () => {};
   const repeated = new Promise<never>((_, reject) => {
     onRepeat = () => {
+      stopped = true;
       onAnswer("repeat-stopped");
       // The step it interrupts gives the reason.
       reject(new Error("repeat-stopped"));
@@ -137,7 +149,7 @@ export async function openSession(
           Promise.race([openForm(page), repeated]),
         );
         await step(trace, "member-login", "login-unconfirmed", () =>
-          submitPasskey(page, passkey, beforeLogin),
+          submitPasskey(page, passkey, beforeLogin, () => stopped),
         );
         await step(trace, "login-return", "login-unconfirmed", () =>
           Promise.race([settle(page, "detail", "login-unconfirmed"), repeated]),

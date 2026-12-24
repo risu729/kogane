@@ -225,10 +225,30 @@ test("a repeat on the way to the form ends the run before the sign-in", async ()
     [RELAY]: { html: "<h1>x</h1><script>location.reload()</script>" },
   };
   let recorded = 0;
-  const session = await open(async () => void recorded++);
-  expect(await code(session.signIn())).toBe("login-form-unsupported");
-  await session.close();
+  const first = await open(async () => void recorded++);
+  expect(await code(first.signIn())).toBe("login-form-unsupported");
+  await first.close();
   expect([recorded, posts.length, relayed]).toEqual([0, 0, 1]);
+
+  // A hidden frame that starts with the typing is still in time for the submit.
+  relayed = 0;
+  answered.length = 0;
+  answers = {
+    ...answers,
+    [DETAIL]: { path: LOGIN + "?MESSAGE_AUTH=one-time-value" },
+    [LOGIN]: {
+      html:
+        LOGIN_PAGE +
+        `<iframe name="hidden" hidden></iframe><form id="relay" method="post" target="hidden" action="${RELAY}"></form>
+        <script>document.addEventListener("input", () => document.getElementById("relay").submit(), { once: true });</script>`,
+    },
+  };
+  const second = await open(async () => {
+    while (!answered.includes("repeat-stopped")) await Bun.sleep(10);
+  });
+  expect(await code(second.signIn())).toBe("login-form-unsupported");
+  await second.close();
+  expect([posts.length, relayed]).toEqual([0, 1]);
 });
 
 test("an unfamiliar form, a refused page or an unrecorded attempt sends nothing", async () => {

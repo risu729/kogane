@@ -411,6 +411,18 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     if (policy === undefined) throw new Error(migration + " names no snapshot policy rows");
     db.exec(policy);
   }
+  // 0164 also seeds a schedule. Its first statement advances the JMB reader.
+  db.exec(
+    readFileSync(
+      join(
+        EXPERIMENT_ROOT,
+        "../../packages/storage-d1/migrations/core/0164_jmb_mileage_detail.sql",
+      ),
+      "utf8",
+    )
+      .replace(/^\s*--.*$/gm, "")
+      .split(";")[0]!,
+  );
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

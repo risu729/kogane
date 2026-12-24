@@ -50,15 +50,15 @@ balance is stored, and the stored text is what a reader for dated miles needs.
 
 The run, its unit and its report carry the same `safeErrorCode`:
 
-| Code                                                    | Meaning                                                                          |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `verification-required`                                 | The provider asked for a one-time password or showed a CAPTCHA                   |
-| `login-form-unsupported`                                | The passkey form did not open or is not the observed one; nothing was sent       |
-| `login-rejected`                                        | The sign-in page showed an error after the passkey was sent                      |
-| `login-unconfirmed`                                     | The passkey may have been sent and the detail page did not open                  |
-| `detail-unsupported`                                    | The balance is not there once or not in the observed form                        |
-| `not-configured`, `browser-unavailable`, `run-deadline` | No valid secret, no Browser Run session, or out of time                          |
-| `run-failed`                                            | An unexpected error in the Worker                                                |
+| Code                                                    | Meaning                                                                    |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `verification-required`                                 | The provider asked for a one-time password or showed a CAPTCHA             |
+| `login-form-unsupported`                                | The passkey form did not open or is not the observed one; nothing was sent |
+| `login-rejected`                                        | The sign-in page showed an error after the passkey was sent                |
+| `login-unconfirmed`                                     | The passkey may have been sent and the detail page did not open            |
+| `detail-unsupported`                                    | The balance is not there once or not in the observed form                  |
+| `not-configured`, `browser-unavailable`, `run-deadline` | No valid secret, no Browser Run session, or out of time                    |
+| `run-failed`                                            | An unexpected error in the Worker                                          |
 
 ## The passkey secret
 

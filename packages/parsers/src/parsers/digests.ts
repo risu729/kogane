@@ -19,7 +19,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
     "packages/domain/src/jmb.ts":
-      "7258f9b4c65bd5bdc22d472f3290cb994778beb0c87d8408c64133357827dd9d",
+      "dea67642d4d68d1afde1cd22165c8e197f044dc07378de181ef8438c38a2ab7d",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/merpay.ts":
@@ -378,7 +378,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "jal-mileage-bank-miles-balance": {
       version: "2.0.0",
-      codeDigest: "3746064dbd034aba88385ea0056f130ea289b747672d13151d521495d1606404",
+      codeDigest: "55cd709c228523a195b4ed3ee3fba131ba4730ec6e95000e7ad7a2871002b49d",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
