@@ -51,7 +51,7 @@ describe("alarm activation configuration", () => {
     );
     db.exec(readFileSync("packages/storage-d1/migrations/core/0134_epos_schedule.sql", "utf8"));
     db.exec(
-      readFileSync("packages/storage-d1/migrations/core/0162_yodobashi_schedule.sql", "utf8"),
+      readFileSync("packages/storage-d1/migrations/core/0164_yodobashi_schedule.sql", "utf8"),
     );
     const seeded = db
       .query(
