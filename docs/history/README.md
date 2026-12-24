@@ -10,7 +10,7 @@ Use [current status](../current-status.md), [roadmap](../roadmap.md) and
 - [Production observations rollout](../production-observations-rollout.md)
 - [Production evidence browser](../production-evidence-browser.md)
 - [Account and instrument identity rollout](../identity-rollout.md)
-- [金融データの意味の監査（2026-09-08）](../financial-domain-audit.md)
+- [Audit of financial-data meanings (2026-09-08)](../financial-domain-audit.md)
 - [Organized display and connection evidence acceptance](../organized-display-acceptance.md)
 - [Legacy retirement — 2026-09-13](../legacy-retirement.md)
 - [Temporary Cloudflare collector](../vpass-cloudflare-temporary-collector.md)
