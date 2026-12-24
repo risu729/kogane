@@ -381,7 +381,8 @@ for current behavior.
 - [ADR 0106: Preserve reported SBI payments and sales as complete retained containers](0106-sbi-reported-income-and-gains.md)
   — accepted; observed JPY/USD payments and domestic sales, exact raw numeric
   tokens, checked full-retention counts, complete-container current membership
-  and registration v9
+  and registration v9; amendment 2026-12-24 (accepted): a history over 30
+  rows is read page by page and checked against the stated totals
 - [ADR 0107: MyJCB acquisition-month points and statement document boundary](0107-myjcb-point-history-and-document-boundary.md)
   — accepted; J-POINT history from the observed history pages, checked across
   its three tabs and the run's total, non-additive measures; amended 2026-11-12

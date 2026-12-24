@@ -1957,6 +1957,12 @@
         }
       ],
       "sha256": "5ab134bdf5457d735383ee240b2a0bfcb911f962061d858f6046ae4b9e9fcb78"
+    },
+    {
+      "file": "0167_sbi_income_policy_version_0_1_4.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "6eb4b9dd3ede4931b9572838839201162e6e72913dd6faa2b28b65dd4d2c526a"
     }
   ],
   "tables": [

@@ -90,8 +90,8 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
   ...(["income-payments", "realised-gains"] as const).map((dataset) =>
     policy("sbi-securities", dataset, `sbi-${dataset}`, {
       policy_id: "coverage-v1",
-      required_parser_version: "0.1.3",
-      updated_at_ms: 1795132800000,
+      required_parser_version: "0.1.4",
+      updated_at_ms: 1798070400000,
     }),
   ),
   ...(
