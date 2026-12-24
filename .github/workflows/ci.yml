@@ -36,7 +36,7 @@ jobs:
   repository:
     name: Repository
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
       contents: read  # for checkout
     steps:
@@ -93,7 +93,7 @@ jobs:
   suites:
     name: Suite (${{ matrix.suite }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
       contents: read  # for checkout
     strategy:
@@ -143,7 +143,7 @@ jobs:
   processor:
     name: Processor (${{ matrix.shard }}/3)
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
       contents: read  # for checkout
     strategy:

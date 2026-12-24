@@ -477,6 +477,21 @@ first job's start to the last one's end, without the timeline job.
 With the elapsed time near that of the CodeQL check, splitting further would
 mostly add setup time.
 
+These times are for a run whose jobs start at once. When many pull requests push
+together, jobs wait for a free runner instead: on 2026-12-24 from 14:36 to 14:56
+UTC, 16 to 25 of this repository's jobs ran while 29 to 38 waited. GitHub limits
+[concurrent jobs by plan](https://docs.github.com/en/actions/reference/limits).
+Then the sum of job seconds decides how many
+pull requests get through, so a split that adds more setup time than it saves
+makes the queue longer.
+
+Each test job stops after 20 minutes, about four times its usual length; the
+time spent waiting for a runner does not count. Main CI is never cancelled, so a
+stuck job keeps newer commits from being tested and deployed until that cap. The
+cap was 60 minutes until the first main run after #2190, whose `Suite (browser)`
+was still running after 20 minutes on 2026-12-24 instead of finishing in about
+four.
+
 [Standard public Ubuntu runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 provide four CPUs and 16 GB RAM; this repository is public. Mise defaults to
 [eight concurrent tasks](https://mise.jdx.dev/configuration/settings.html#jobs),
