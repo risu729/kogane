@@ -50,16 +50,15 @@ test("the registration path makes no Service Binding call", () => {
   );
   expect(processor).toHaveLength(1);
   expect(processor[0]!.name).toBe("kogane-observation-pipeline");
-  expect(processor[0]!.serviceBindings).toHaveLength(13);
+  expect(processor[0]!.serviceBindings).toHaveLength(14);
   expect(processor[0]!.serviceBindings).toContainEqual({
     binding: "SCHEDULE_PRESTIA_BANK",
     service: "kogane-prestia-bank-collector",
   });
-  // A binding to a Worker that was never deployed fails the Processor's own
-  // deploy, so EPOS is bound in the PR that adds it to the release.
-  expect(processor[0]!.serviceBindings.map((binding) => binding.binding)).not.toContain(
-    "SCHEDULE_EPOS",
-  );
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_EPOS",
+    service: "kogane-epos-collector",
+  });
   expect(
     processor[0]!.serviceBindings.every((binding) => binding.binding.startsWith("SCHEDULE_")),
   ).toBe(true);

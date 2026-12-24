@@ -41,10 +41,10 @@ repository and the issue alone.
    [section 3](#3-files-a-new-source-touches) in one PR, except those marked
    _release PR_, with the schedule seeded disabled. Its
    `infra/deploy-order.json` entry stays `deploy: false`, with no deploy steps
-   and no Processor binding, until the owner has created the Worker and the
-   deploy token has Editor on it
-   ([required settings](ci-cd.md#required-github-and-cloudflare-settings)); a
-   second PR, the _release PR_, then adds those three.
+   and no Processor binding, until
+   [infra's procedure](ci-cd.md#required-github-and-cloudflare-settings) has
+   created the Worker and given the deploy token Editor on it; a second PR,
+   the _release PR_, then adds those three.
 5. **Production check.** The owner sets the Worker's secrets after the first
    deploy (the pinned CLI refuses a new Worker whose required secrets were never
    set, so that deploy declares none and the Worker reports a missing secret

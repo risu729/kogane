@@ -755,7 +755,7 @@ The integrator cannot create any of these. The repository owner must, once:
    has nothing to do.
 
 2. **Environment secret** `CLOUDFLARE_API_TOKEN` — a token with **Editor on
-   the 16 individual deployed Workers** named by `infra/deploy-order.json`
+   the 17 individual deployed Workers** named by `infra/deploy-order.json`
    (`deploy: true`), plus these account permissions:
    - `D1: Edit` — apply CORE and READ migrations;
    - `Queues: Edit` — update the Processor's existing queue consumer
@@ -778,11 +778,13 @@ The integrator cannot create any of these. The repository owner must, once:
    Direct Tunnel bindings require Admin rather than Bind
    ([Cloudflare VPC roles](https://developers.cloudflare.com/workers-vpc/api/#required-roles)).
    The token cannot create a Worker. Deploying a name it has no Editor role on
-   answers 403 and stops the release before the Workers that follow, so a new
-   Worker enters the release in this order: the owner creates an empty Worker
-   with that name, the token gets Editor on it, and only then does a PR set
-   `deploy: true`, add its deploy steps and bind it to the Processor. A binding
-   to a Worker that does not exist fails the Processor's deploy too. On
+   answers 403 and stops the release before the Workers that follow, and a
+   binding to a Worker that does not exist fails the Processor's deploy. So a
+   new Worker enters the release in this order: a request PR in
+   [risu729/infra](https://github.com/risu729/infra/blob/main/docs/cloudflare.md#request-one-private-worker)
+   creates the empty Worker, with the owner's approval for that name; a second
+   PR there gives this token Editor on it; and only then does a PR here set
+   `deploy: true`, add its deploy steps and bind it to the Processor. On
    2026-12-23 the EPOS Worker was merged without the first two steps and every
    release stopped at it until it was taken out.
    No Workers Previews, KV, Tail, zone, R2 object or account-settings permission
