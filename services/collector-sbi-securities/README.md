@@ -238,17 +238,20 @@ but no new live-mobile verification has been performed; a scheduled run still
 has to establish the current contract. The fresh web observations describe a
 different surface and do not set this mobile bound.
 
-A failed window preserves the other windows but makes its scope incomplete
-with a closed code. If foreign retention discovery fails, the foreign scope
-keeps the old 90-day request as partial evidence and names
+A failed window preserves the other windows but makes its scope incomplete with
+a closed code. If foreign retention discovery fails, the foreign scope keeps the
+old 90-day request as partial evidence and names
 `sbi_foreign_history_retention_unavailable`. Missing foreign pagination flags,
-the 20-page bound and a domestic result reaching the unwalked 200-row cap
-also fail closed. A domestic empty window needs both its search form and the
-observed fixed empty-result message. All six returned domestic date controls
-must retain the requested range; a server clamp or cleared value is partial,
-not proof of that earlier window. Publication, complete retention counts
-and the 13-minute holder limit still require a scheduled production run to
-verify ([ADR 0096](../../docs/adr/0096-sbi-scheduled-execution-history.md)).
+the 20-page bound and a domestic result reaching the unwalked 200-row cap also
+fail closed. So does a domestic result table with an unknown heading, a row that
+is not seven cells starting with a date, or another number of rows than the page
+states (`sbi_domestic_history_rows_unreadable`). A domestic empty window needs
+both its search form and the observed fixed empty-result message. All six
+returned domestic date controls must retain the requested range; a server clamp
+or cleared value is partial, not proof of that earlier window. Publication,
+complete retention counts and the 13-minute holder limit still require a
+scheduled production run to verify
+([ADR 0096](../../docs/adr/0096-sbi-scheduled-execution-history.md)).
 
 `yen-detail-history.json` and `foreign-cash-history.json` use
 `sbi-retained-cash-history-v1`. Every main-site run selects the observed

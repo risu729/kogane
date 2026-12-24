@@ -16,6 +16,24 @@ import { assertDomesticHistoryRange, parseDomesticTradeRecords } from "../src/ma
 import { safeFailureCode, sbiRunPlan } from "../src/shared-run";
 import type { ForeignSession } from "../src/types";
 
+/** The result page: the table sits in a cell of an outer one, and the page states its row count. */
+const domesticPage = (
+  rows: string,
+  stated: number,
+  headings = [
+    "約定日",
+    "銘柄<br>コード 市場",
+    "取引<br>預り/課税",
+    "約定数量<br>約定単価",
+    "手数料/諸経費等<br>税額",
+    "受渡日<br>受渡金額/決済損益",
+    "株価<br>アラート",
+  ],
+) =>
+  `<p>明細数&nbsp;<b>${stated}</b>件</p><table><tr><td><table><tr>${headings
+    .map((heading) => `<td>${heading}</td>`)
+    .join("")}</tr>${rows}</table></td></tr></table>`;
+
 describe("scheduled SBI execution history windows", () => {
   test("the January-start retained interval is covered exactly once, preserving the normal newest 90 days", () => {
     for (const to of ["2099-11-10", "2100-03-01", "2096-02-29"]) {
@@ -111,15 +129,31 @@ describe("scheduled SBI execution history windows", () => {
     );
     const row =
       "<tr><td>99/01/01</td><td>合成会社 DEMO 合成市場</td><td>買付 合成口座/指値</td><td>3 20</td><td></td><td>99/01/03 60</td><td></td></tr>";
-    const page = (rows: string) =>
-      `<table><tr><th>約定日</th><th>約定数量</th></tr>${rows}</table>`;
-    const first = parseDomesticTradeRecords(page(row + row));
-    const second = parseDomesticTradeRecords(page(row + row));
+    const first = parseDomesticTradeRecords(domesticPage(row + row, 2));
+    const second = parseDomesticTradeRecords(domesticPage(row + row, 2));
     expect(first.records.map((entry) => entry.id)).toEqual(second.records.map((entry) => entry.id));
     expect(new Set(first.records.map((entry) => entry.id)).size).toBe(2);
-    expect(() => parseDomesticTradeRecords(page(row.repeat(200)))).toThrow(
+    expect(() => parseDomesticTradeRecords(domesticPage(row.repeat(200), 200))).toThrow(
       "sbi_domestic_history_truncated",
     );
+  });
+
+  test("a domestic result table with a row or column it cannot read is refused, not shortened", () => {
+    const row = (date: string, extra = "") =>
+      `<tr><td>${date}</td><td>合成会社 DEMO 合成市場</td><td>買付 合成口座/指値</td><td>3 20</td><td></td><td>99/01/03 60</td><td></td>${extra}</tr>`;
+    const good = row("99/01/01");
+    expect(parseDomesticTradeRecords(domesticPage(good, 1)).records).toHaveLength(1);
+    const headings = ["約定日", "取引", "銘柄", "約定数量", "手数料", "受渡日", "株価"];
+    for (const html of [
+      domesticPage(good + row("2099/01/02"), 2),
+      domesticPage(good + row("99/01/02", "<td></td>"), 2),
+      domesticPage(`${good}<tr><td colspan="7">合成の注記</td></tr>`, 1),
+      domesticPage(good, 2),
+      domesticPage("", 1),
+      domesticPage(good, 1).replace("明細数", "件数"),
+      domesticPage(good, 1, headings),
+    ])
+      expect(() => parseDomesticTradeRecords(html)).toThrow("sbi_domestic_history_rows_unreadable");
   });
   test("a cleared or clamped domestic date form cannot confirm a requested historical window", () => {
     const range = { from: "2097-01-01", to: "2097-03-31" };
