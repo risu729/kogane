@@ -354,8 +354,9 @@ listed none, and unbilled usage, installment remainders and loans stay missing.
 
 Transfers between two of the owner's SBI Shinsei accounts are adopted by rule
 when both rows name each other, and the reconstructed state applies each side
-([ADR 0154](adr/0154-own-transfer-auto-rule.md)). Transfers between banks, and
-between currencies, are not adopted yet.
+([ADR 0154](adr/0154-own-transfer-auto-rule.md)). Transfers between SMBC and SBI
+Shinsei are adopted when both rows name one holder, seen in both directions, and
+nothing else of that day fits. Transfers between currencies are not adopted yet.
 
 Issues: [#549](https://github.com/risu729/kogane/issues/549),
 [#550](https://github.com/risu729/kogane/issues/550),
