@@ -4,18 +4,19 @@
 // The fixture is the same synthetic variant-B activity page the collection
 // suite builds, so the real sanitizer runs before anything is planned. No
 // provider is contacted and no real statement appears anywhere.
+import { FakeContainer } from "../../../packages/collection/test/fake-container";
 import { describe, expect, mock, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { objectKey, readTerminal, terminalKey } from "../../../packages/collection/src/index";
 import { artifactFilename, GLOBALPASS_SCHEMA_VERSION } from "../src/model";
 
 let container: {
-  startAndWaitForPorts(): Promise<void>;
+  beginRun(): Promise<void>;
   fetch(request: Request): Promise<Response>;
-  destroy(): Promise<void>;
+  endRun(): Promise<{ destroyed: boolean }>;
 };
 mock.module("@cloudflare/containers", () => ({
-  Container: class {},
+  Container: FakeContainer,
   getContainer: () => container,
 }));
 const { runCollection } = await import("../src/worker");
@@ -47,13 +48,15 @@ async function trigger(target: string | undefined) {
     { type: "artifact", month: "2099-01", page: 1, pageCount: 1, html: fixtureHtml() },
   ];
   container = {
-    async startAndWaitForPorts() {},
+    async beginRun() {},
     async fetch() {
       return new Response(records.map((record) => JSON.stringify(record)).join("\n") + "\n", {
         status: 200,
       });
     },
-    async destroy() {},
+    async endRun() {
+      return { destroyed: true };
+    },
   };
   const data = new FakeR2Bucket();
   const importerCalls: string[] = [];

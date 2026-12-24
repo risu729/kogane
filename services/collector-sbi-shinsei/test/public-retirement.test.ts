@@ -1,6 +1,7 @@
+import { FakeContainer } from "../../../packages/collection/test/fake-container";
 import { expect, mock, test } from "bun:test";
 mock.module("@cloudflare/containers", () => ({
-  Container: class {},
+  Container: FakeContainer,
   getContainer: () => {
     throw Error("must-not-access-container");
   },

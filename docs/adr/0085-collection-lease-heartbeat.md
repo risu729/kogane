@@ -171,12 +171,15 @@ runs and its heartbeat is written.
   holder's heartbeats fail for 10 minutes while the Processor still reaches D1,
   the lease is freed. The SBI VC object has reset itself by then; a plain Worker
   is assumed to have ended with its call; but an action that ignores the abort
-  in an object without `forceStop` (St George) can still be running.
+  in an object without `forceStop` (St George) can still be running. Resolved
+  for St George and V Point by the
+  [second amendment of 2026-12-24](#amendment-2026-12-24-a-container-belongs-to-one-run).
 - **Open limit: container collectors** (GlobalPass, SBI Shinsei, St George).
   Whether a container keeps contacting the provider after the Worker that
   drives it died is not verified; if it does, the Worker's heartbeat stops with
   the Worker and the lease is freed while the container may still run. Their
   container servers' own time limits are to be checked in a follow-up.
+  Checked and resolved by the same amendment.
 - The token-gated HTTP routes of SBI VC and St George get the same deadline,
   since it lives in `withCollectionLease`.
 - Deployment: the migration is applied before any Worker uploads, as for every
@@ -242,7 +245,8 @@ alarm frees it and records `alarm:processor-tick`).
 
 ## Amendment 2026-12-24: the operator cannot release a lease whose heartbeat is fresh
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2178](https://github.com/risu729/kogane/pull/2178))
 - Decided by: an agent, on the owner's request of 2026-12-24 to verify the
   cases of [#1977](https://github.com/risu729/kogane/issues/1977) and fix what
   is found
@@ -296,12 +300,11 @@ property. The state space is small enough to visit completely.
 **What the search does not cover.**
 
 - An action that outlives its stop. The search takes an aborted action to end
-  within its grace period. Two objects without `forceStop` do not ensure that:
-  St George's, whose container runs on until its own time limit, and V Point's
-  collection alarm, whose requests ignore the signal. Neither does the search
-  look into the containers of GLOBAL PASS and SBI Shinsei. The open limits above
-  therefore stay, for the operator's release after 5 minutes as for the tick
-  after 10.
+  within its grace period. Two objects without `forceStop` ensure that only
+  since the
+  [next amendment](#amendment-2026-12-24-a-container-belongs-to-one-run): St
+  George's and V Point's collection alarm. The search does not look into the
+  containers; that amendment has its own search for them.
 - More than two runs, or more than two faults in one order: two for a plain
   Worker, one for the two kinds of Durable Object (two were searched once by
   hand) and one with the operator.
@@ -315,3 +318,72 @@ property. The state space is small enough to visit completely.
   nothing.)
 - A failing row insert or a failing read of the tick: neither changes a lease.
 - SQLite stands in for D1, which also runs its writes one after another.
+
+## Amendment 2026-12-24: a container belongs to one run
+
+- Status: proposed
+- Decided by: an agent, on the same request as the amendment above
+
+**What was wrong.** The lease keeps two Workers apart, but three collectors
+contact the provider from a browser in a container. A local container started
+through the same library showed that it outlives its caller: when the caller
+goes away the container is not told, and Node as PID 1 ignores the `SIGTERM`
+that the library sends to an idle container unless the program handles it. From
+that and the code:
+
+- GLOBAL PASS runs shared one container by name without saying whose it was. The
+  late cleanup of an interrupted run could destroy the next run's container, and
+  a run that found a browser still collecting for an earlier one failed.
+- SBI Shinsei gave every run its own container, so after a crash the earlier
+  run's browser could still be logged in while the next run logged in.
+- No collector with a container passed on the lease's stop signal. A stopped
+  run's browser went on until it finished; in St George's object the lease was
+  then no longer proof of who contacts the bank.
+- The GLOBAL PASS and St George servers did not handle `SIGTERM`, so a container
+  nobody ended stayed up, and St George has only one instance.
+- V Point's collection after an e-mail code runs in its session object's alarm,
+  which outlives the lease's call, and its requests ignored the signal.
+
+**Decision.**
+
+1. A source whose containers could overlap names one container and records in
+   its Durable Object which run it belongs to (`ContainerRunOwner` in
+   `packages/collection/src/container-run.ts`; GLOBAL PASS and SBI Shinsei). A
+   run destroys whatever is still running before it starts its own container. It
+   ends only its own. A request that names another run gets `409`, and a start
+   older than the latest one is refused (`container_run_superseded`), by the
+   time each run took after claiming the lease. Starts and destroys run one at a
+   time; ending or replacing a run whose container is still starting kills it
+   first, and a destroy that takes longer than a minute resets the object.
+2. A run whose signal is aborted ends its container at once (`endOnAbort`; all
+   three) and sends it no login request after that. V Point aborts its request
+   under way and asks for no e-mail code.
+3. All three container servers exit on `SIGTERM` once they have answered the
+   request under way. The library sends it to an idle container; a rollout of a
+   new image and host maintenance send it too, up to 15 minutes before the kill
+   ([Cloudflare: rollouts](https://developers.cloudflare.com/containers/configuration/rollouts/)),
+   so an image rollout does not cut off a collection. (The new Worker code of
+   the same deployment still resets a Durable Object that runs for minutes after
+   it.) SBI Shinsei's server used to exit at once.
+4. St George keeps one container per run. If its object stops, the container
+   ends the browser after 180 seconds by itself, before the operator (5 minutes)
+   or the tick (10) can free the lease.
+
+**How it was checked.** `tests/container-run-interleavings.test.ts` runs
+`ContainerRunOwner` and `endOnAbort` with two runs, where the second starts at
+any moment after the first was stopped, died or ended, and tries every order in
+which their calls arrive and the container's starts and destroys finish. No run
+destroys, uses or is refused because of the other's container, and none is left
+running. What the collectors did before breaks all of these in the same search.
+An earlier version of the helper that let a start and a destroy overlap also
+failed it, which is why they run one at a time. Starts and destroys that hang,
+and a restart of the object, are unit tests, not part of the search. The helper
+was also run once with the real library and a local container: replacing,
+refusing and ending runs, and the idle stop.
+
+**Remaining limits.** After a crash, an SBI Shinsei or GLOBAL PASS browser can
+go on until its own limits or the next run, whichever comes first; the next run
+ends it before logging in. V Point's request for an e-mail code itself does not
+take the signal. Two isolates' clocks decide which of two starts is later; runs
+of one source are separated by the lease, so they would have to differ by more
+than the time between two runs.

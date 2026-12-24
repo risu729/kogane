@@ -32,7 +32,12 @@ existing Kogane collectors.
   holds the `sbi-shinsei` execution lease (`withCollectionLease` in
   `src/worker.ts`, D1 `SCHEDULE_DB`) and writes shared DATA
   (`kogane-raw-evidence`) with the terminal last (`src/shared-collection.ts`).
-  The Container sleeps after 30 seconds idle. There is no Cron Trigger.
+  All runs use one Container instance, `sbi-shinsei-collection`, which belongs
+  to one run at a time
+  ([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-container-belongs-to-one-run)):
+  a run destroys what an interrupted run left before it starts its own
+  container, ends only its own, and ends it at once when it loses its lease. The
+  Container sleeps after 30 seconds idle. There is no Cron Trigger.
 - Retries and budgets: credentials are not retried; the Container is stopped
   after success, refusal or an unknown response. `wrangler.jsonc` sets no
   `limits`; the CPU, subrequest and Container budgets in effect are not
@@ -462,9 +467,11 @@ excluded from diagnostics.
 
 A completed Worker deployment does not mean the Container image rollout has
 finished. A newly assigned Durable Object can receive an older prewarmed image
-while that rollout is replacing instances. The platform can then stop that image
-during an authenticated read, producing an SDK HTTP 500 even when the bank login
-succeeded. Do not attribute an unclassified Container HTTP 500 to the bank.
+while that rollout is replacing instances. The platform then asks that image to
+stop. An image since 2026-12-24 finishes its collection first; an older one
+could exit during an authenticated read, producing an SDK HTTP 500 even when the
+bank login succeeded. Do not attribute an unclassified Container HTTP 500 to the
+bank.
 
 Before a smoke run, wait until the latest Container rollout
 is `completed`, its target version/image matches the application's current
@@ -481,7 +488,7 @@ authenticated operator session and substitute the relevant IDs:
 | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/accounts/<ACCOUNT_ID>/containers/applications/<APP_ID>`                                    | Current application `version` and `configuration.image`.                                                                                                                                                  |
 | `/accounts/<ACCOUNT_ID>/containers/applications/<APP_ID>/rollouts`                           | Latest rollout by `created_at`: `status`, `target_version`, and `target_configuration.image`.                                                                                                             |
-| `/accounts/<ACCOUNT_ID>/containers/dash/applications/<APP_ID>/instances`                     | Available instances and assigned `durable_objects`; resolve the run's `run-<RUN_ID>` name to its Durable Object ID.                                                                                       |
+| `/accounts/<ACCOUNT_ID>/containers/dash/applications/<APP_ID>/instances`                     | Available instances and assigned `durable_objects`; resolve the name `sbi-shinsei-collection` to its Durable Object ID (runs before 2026-12-24 each had their own, `run-<RUN_ID>`).                                                                                       |
 | `/accounts/<ACCOUNT_ID>/containers/dash/applications/<APP_ID>/instances/<DURABLE_OBJECT_ID>` | Actual `instance.app_version`, `instance.image`, and historical `placements[].events` / `placements[].status`. This endpoint also retains stopped-instance details omitted from the active instance list. |
 
 For a stopped instance, inspect the `VMStopped` event's `statusChange` fields,

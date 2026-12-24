@@ -304,7 +304,14 @@ Deployment output for Worker version `2abc1133-83db-4c8d-b593-c82ec8ca4dcf` on
 2026-08-30 also confirmed schedule `17 18 * * *` (a Workers Cron Trigger then;
 since #430 the Processor alarm calls the Worker instead).
 
-Daily/backfill sends `destroy()` to the ephemeral fixed Container instance last,
+All runs use one fixed Container instance, which belongs to one run at a time
+([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-container-belongs-to-one-run)):
+a run destroys what an interrupted run left before it starts its own container,
+and ends only its own. A run that loses its lease ends its container at once.
+On `SIGTERM` the server answers the request under way and exits, so an instance
+no run ends stops when idle and an image rollout does not cut off a collection.
+
+Daily/backfill destroys its Container instance last,
 regardless of success/failure including DATA storage. Destroy-request failures
 stay separate from collection results and enter structured logs. The `30s` idle
 timeout remains, but live verification showed an instance still `running` after

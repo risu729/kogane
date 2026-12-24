@@ -170,28 +170,29 @@ claim, or when its heartbeat finds the lease gone or has failed to write for
 three minutes, its provider work is aborted. If it has not stopped 30 s later,
 the call fails anyway; the SBI VC session object also resets itself. Its
 heartbeat continues until its work really ends, so a lease is not freed under a
-live execution that can still write it. (One that ignores its stop and cannot
-write for 10 minutes, or 5 before the operator's release, while the Processor
-can is the open limit in the ADR.) Such
-a run is recorded `uncertain` (`collection_deadline_exceeded` or
-`collection_lease_lost`), since the provider may have been contacted, and is
-never replayed. St George instead records a failed run with the stop as its
-reason; its next scheduled run tries again. Only a refused, challenged or
-unrecognised St George login pauses the source, until the credential secret
-changes or one requested collection (at most once per 24 hours) allows a login;
-a skipped alarm records `st_george_paused_<reason>`. The ambiguous
-`http-denied`, `bank-request-error` and `unexpected-route` failures do not
-create a pause when a validated diagnostic records zero login POSTs and a stage
-before the login click. The next alarm may then try again. A missing diagnostic
-or an existing stored pause remains conservative; explicit refusals and
-challenges still pause.
+live execution that can still write it. A collector whose browser runs in a
+container ends that container with the run. What a crash leaves behind is ended
+by the next run before it starts its own container (GLOBAL PASS, SBI Shinsei) or
+by the container's own limit of 180 seconds (St George).
+
+A run that stopped itself is recorded `uncertain`
+(`collection_deadline_exceeded` or `collection_lease_lost`), since the provider
+may have been contacted, and is never replayed. St George instead records a
+failed run with the stop as its reason; its next scheduled run tries again. Only
+a refused, challenged or unrecognised St George login pauses the source, until
+the credential secret changes or one requested collection (at most once per 24
+hours) allows a login; a skipped alarm records `st_george_paused_<reason>`. The
+ambiguous `http-denied`, `bank-request-error` and `unexpected-route` failures do
+not create a pause when a validated diagnostic records zero login POSTs and a
+stage before the login click. The next alarm may then try again. A missing
+diagnostic or an existing stored pause remains conservative; explicit refusals
+and challenges still pause.
 
 **停止した実行を解除** remains for the operator, for a source that should not
 wait for the tick. Only after confirming the previous execution stopped, use it.
 The release is refused with `409 lease_active` while the lease's heartbeat is
 less than 5 minutes old, because the execution may then still run: a holder that
-cannot write its heartbeat stops itself within 4.5 minutes (the ADR names the
-collectors that do not ensure it yet)
+cannot write its heartbeat stops itself within 4.5 minutes
 ([ADR 0085, amendment of 2026-12-24](adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-the-operator-cannot-release-a-lease-whose-heartbeat-is-fresh)).
 The release compares the exact lease reference, clears no newer lease, and
 starts no collection. Repeating the confirmed request succeeds while that

@@ -46,7 +46,7 @@ export async function runCollection(
   },
   sessionAccess?: SessionAccess,
 ): Promise<CollectionOutcome> {
-  return withCollectionLease(env, "vpoint", async () => {
+  return withCollectionLease(env, "vpoint", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     const trace = vPointTrace(runId, [env.VPOINT_MEMBER_NUMBER, env.VPOINT_EMAIL_RECIPIENT]);
@@ -76,13 +76,16 @@ export async function runCollection(
       const sessionCookie = await session.getSession();
       registerSecret(trace, sessionCookie);
       if (!sessionCookie) {
+        signal.throwIfAborted();
         onStage("email-challenge-request");
         await session.ensureEmailChallenge(runId);
         throw new VPointReauthenticationPendingError();
       }
       const collection = await collectVPoint({
         sessionCookie,
-        fetcher: tracedFetch(trace),
+        // The email code's session object runs this in its own alarm, which
+        // would go on after the lease's call was stopped (ADR 0085).
+        fetcher: tracedFetch(trace, signal),
         onStage,
       });
       counts = historyCounts(collection);
@@ -99,6 +102,7 @@ export async function runCollection(
         try {
           onStage("session-invalidate");
           await session.invalidateSession();
+          signal.throwIfAborted();
           onStage("email-challenge-request");
           await session.ensureEmailChallenge(runId);
         } catch (authError) {

@@ -52,7 +52,7 @@ interface Options {
    * What stops a run that lost its lease. `worker`: its invocation ends when
    * the lease call rejects. `reset`: `forceStop` resets the Durable Object.
    * `object`: a Durable Object lives on, so its action must settle within the
-   * grace period of the abort. Not all do yet (ADR 0085, open limits).
+   * grace period of the abort, as St.George's and V Point's do.
    */
   mode: "worker" | "object" | "reset";
   timing: LeaseTiming;

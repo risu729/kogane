@@ -30,7 +30,10 @@ export function registerSecret(trace: VPointTrace, value: unknown): void {
   }
 }
 
-/** The global `fetch`, read on each call, with every request written as a line. */
-export function tracedFetch(trace: VPointTrace) {
-  return trace.fetch((input, init) => fetch(input, init));
+/**
+ * The global `fetch`, read on each call, with every request written as a line.
+ * `signal` ends a request, or the reading of its answer, that is under way.
+ */
+export function tracedFetch(trace: VPointTrace, signal?: AbortSignal) {
+  return trace.fetch((input, init) => fetch(input, signal ? { ...init, signal } : init));
 }

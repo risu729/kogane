@@ -5,6 +5,12 @@ import {
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
 import { objectKey } from "../../../packages/collection/src/index";
+import {
+  CONTAINER_RUN_HEADER,
+  ContainerRunOwner,
+  endOnAbort,
+  type ContainerRun,
+} from "../../../packages/collection/src/container-run";
 import { Container, getContainer } from "@cloudflare/containers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
@@ -70,6 +76,30 @@ export class GlobalPassCollectorContainer extends Container<Env> {
   override sleepAfter = "30s";
   override enableInternet = true;
   override envVars = { TZ: "Asia/Tokyo" };
+  readonly #owner = new ContainerRunOwner(this.ctx.storage, {
+    running: () => this.ctx.container?.running === true,
+    destroy: () => this.destroy(),
+    start: () => this.startAndWaitForPorts(),
+    reset: () => this.ctx.abort("container_destroy_stuck"),
+  });
+  /** Starts a fresh container for `run`, ending one an interrupted run left. */
+  async beginRun(run: ContainerRun): Promise<void> {
+    const { replaced } = await this.#owner.begin(run);
+    if (replaced)
+      logEvent(
+        "warn",
+        JSON.stringify({ event: "globalpass-container-replaced", runId: run.runId }),
+      );
+  }
+  /** Destroys the container unless another run has taken it over. */
+  async endRun(runId: string): Promise<{ destroyed: boolean }> {
+    return this.#owner.end(runId);
+  }
+  override async fetch(request: Request): Promise<Response> {
+    if (!(await this.#owner.owns(request.headers.get(CONTAINER_RUN_HEADER))))
+      return Response.json({ error: "container run superseded" }, { status: 409 });
+    return super.fetch(request);
+  }
   override onStart(): void {
     console.log(JSON.stringify({ event: "globalpass-container-start" }));
   }
@@ -136,10 +166,11 @@ export async function runCollection(
     operationId?: string;
   } = {},
 ): Promise<CollectionResult> {
-  return withCollectionLease(env, "prestia-globalpass", async () => {
+  return withCollectionLease(env, "prestia-globalpass", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     const container = getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID);
+    endOnAbort(signal, () => container.endRun(runId));
     const diagnostics = createDiagnostics("prestia-globalpass", runId);
     try {
       const result = await collectWithContainer(
@@ -149,6 +180,7 @@ export async function runCollection(
         startedAt,
         runId,
         diagnostics,
+        signal,
         identity,
       );
       diagnostics.finish(result.status);
@@ -159,13 +191,16 @@ export async function runCollection(
       throw error;
     } finally {
       try {
-        await diagnostics.step("container-destroy", () => container.destroy());
+        const { destroyed } = await diagnostics.step("container-destroy", () =>
+          container.endRun(runId),
+        );
         logEvent(
           "log",
           JSON.stringify({
             event: "globalpass-collection-container-destroyed",
             runId,
             mode,
+            destroyed,
           }),
         );
       } catch (error) {
@@ -189,6 +224,7 @@ async function collectWithContainer(
   startedAt: string,
   runId: string,
   diagnostics: ReturnType<typeof createDiagnostics>,
+  signal: AbortSignal,
   identity: {
     operationId?: string;
   },
@@ -251,12 +287,14 @@ async function collectWithContainer(
     walk = undefined;
   };
   try {
-    await diagnostics.step("container-start", () => container.startAndWaitForPorts());
+    signal.throwIfAborted();
+    await diagnostics.step("container-start", () => container.beginRun({ runId, startedAt }));
+    signal.throwIfAborted();
     const response = await diagnostics.step("container-request", async () => {
       const result = await container.fetch(
         new Request("http://container/collect", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", [CONTAINER_RUN_HEADER]: runId },
           body: JSON.stringify({
             mode,
             user: requiredSecret(env.GLOBALPASS_ID, "GLOBALPASS_ID"),
