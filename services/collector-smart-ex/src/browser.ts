@@ -99,12 +99,18 @@ async function fillLogin(page: Page, credentials: Credentials, trace: Trace) {
   await credentials.beforeLogin();
 }
 
-async function submitLogin(page: Page) {
-  await Promise.all([page.waitForNavigation(LOGIN_NAV), checkForm(page, "submit")]);
+/** The page is the member menu, whose link to the travel site has the observed
+ * action. Nothing on another page may be pressed. */
+async function confirmMenu(page: Page, otherwise: "login-unconfirmed" | "travel-site-unavailable") {
   const handle = await page.waitForFunction(arrival, { timeout: NAV.timeout, polling: 250 });
   const state = await handle.jsonValue();
   if (state !== "menu")
-    throw new SmartExFailure(state === "challenge" ? "verification-required" : "login-unconfirmed");
+    throw new SmartExFailure(state === "challenge" ? "verification-required" : otherwise);
+}
+
+async function submitLogin(page: Page) {
+  await Promise.all([page.waitForNavigation(LOGIN_NAV), checkForm(page, "submit")]);
+  await confirmMenu(page, "login-unconfirmed");
 }
 
 /** Presses a control that leads to another page of the reservation site. The
@@ -182,10 +188,13 @@ export async function openSession(
     const openTravel = async () => {
       if (!menu) {
         // Without the menu there is no other way to the points.
-        await follow(page, USAGE_BACK).catch(() => {
-          throw new SmartExFailure("travel-site-unavailable");
-        });
-        await page.waitForFunction(arrival, { timeout: NAV.timeout, polling: 250 });
+        await follow(page, USAGE_BACK)
+          .then(() => confirmMenu(page, "travel-site-unavailable"))
+          .catch((error: unknown) => {
+            throw error instanceof SmartExFailure && error.code === "verification-required"
+              ? error
+              : new SmartExFailure("travel-site-unavailable");
+          });
         menu = true;
       }
       return openTravelSite(page, prepare);

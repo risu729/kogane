@@ -263,6 +263,31 @@ test("a usage history without its way back leaves the points unread, and nothing
   }
 }, 60_000);
 
+test("a way back that leads anywhere but the menu ends the run before the next press", async () => {
+  const booking = MENU.replace("RSWP120AIDP044", "RSWP120AIDP001");
+  const asked = (extra: string) => booking.replace("</form>", extra + "</form>");
+  for (const [html, expected] of [
+    [asked('<input autocomplete="one-time-code">'), "verification-required"],
+    [asked("<p>本人確認</p>"), "verification-required"],
+    [asked('<input type="password" name="02">'), "travel-site-unavailable"],
+    [booking, "travel-site-unavailable"],
+  ] as const) {
+    posts = [];
+    answers[USAGE_BACK] = { html };
+    const session = await open();
+    await session.signIn();
+    await session.read({ dataset: "usage-history" });
+    expect(await code(session.read({ dataset: "points-balance" }))).toBe(expected);
+    expect(sent()).toEqual([
+      "RSWP100AIDP008",
+      "RSWP120AIDP010",
+      "RSWP360AIDP042",
+      "RSWP360AIDP020",
+    ]);
+    await session.close();
+  }
+}, 60_000);
+
 test("an item without its cell, reservation or place in the list is not read", async () => {
   for (const html of [
     usagePage().replace('class="ride"', 'class="other"'),
