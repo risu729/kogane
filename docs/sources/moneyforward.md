@@ -51,12 +51,14 @@ source R2 writes/deletes before or after the audit.
 
 ## Collection surfaces and run boundaries
 
-Only three collector read surfaces are allowed.
+Only four collector read surfaces are allowed.
 
 1. One complete linked-institutions index HTML
 2. One detail HTML for each account enumerated from that index
 3. Monthly statement HTML fragments for the latest 12 months including current
    month, per account
+4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
+   account, since 2026-12-24
 
 The 12 months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
@@ -377,6 +379,32 @@ recorded.
   page and asks for no months
   ([ADR 0027, amendment 2026-12-24](../adr/0027-moneyforward-collector-account-identity.md#amendment-2026-12-24-an-account-without-a-transaction-ledger)).
   No parser reads the holdings.
+
+### Daily asset history (observed 2026-12-24)
+
+Every detail page has a chart `資産の時系列推移` with the ranges 1, 3 and 6
+months, 1 year and `全期間`. The buttons load
+`GET /update_chart/{30|90|180|365|all}` with the query `account_id_hash` (the id
+in the page's own path), `include_lia=true` and `type=account`, and the header
+`x-requested-with: XMLHttpRequest`. No CSRF token is needed. The page itself
+holds only the last month.
+
+- The answer is `text/javascript`, about 10 KB: `categoriesData` is an array of
+  days (`'YYYY-MM-DD'`) and each series has a `name` and one number per day. The
+  three bank accounts had one series, the securities account two.
+- `all` held 291 days, 2026-03-10 to 2026-12-25 JST, for each of the four
+  accounts in the display slots.
+- MoneyForward erases the history when the link is deleted. For an account
+  Kogane collects directly, the days before its first direct run may be nowhere
+  else: SBI Securities' daily total before 2026-08-27 is not in the direct
+  evidence. A bank's can be rebuilt from its transactions.
+
+The collector stores the `all` answer unchanged for every account in each run
+(dataset `asset-history`, `account-NN-asset-history.js`). The answer is an
+addition to the page: if it fails or names no day, the run logs
+`moneyforward-asset-history-unavailable` with a reason and goes on without it.
+No parser reads it, so it has no Processor dataset. Before a link is deleted,
+check that its last run stored this file.
 
 ## Runtime feasibility and recommendation
 

@@ -161,6 +161,63 @@ describe("an account without a transaction ledger", () => {
   }
 });
 
+// Money Forward keeps one total per day for each linked account and erases it
+// with the link, so the run stores the chart script beside the account's page.
+describe("the asset history of an account", () => {
+  afterEach(() => mock.restore());
+
+  test("is stored for every account, one without a ledger included", async () => {
+    const flow = await syntheticProvider({
+      detailBody: (hash) =>
+        hash === "hash-a"
+          ? `<section class="accounts-form">synthetic</section></body></html>`
+          : undefined,
+    });
+    const result = await collectMoneyForward(flow);
+    expect(result.artifacts.filter((a) => a.dataset === "asset-history")).toEqual([
+      {
+        dataset: "asset-history",
+        filename: "account-01-asset-history.js",
+        mediaType: "text/javascript; charset=utf-8",
+        body: chart("hash-a"),
+      },
+      {
+        dataset: "asset-history",
+        filename: "account-02-asset-history.js",
+        mediaType: "text/javascript; charset=utf-8",
+        body: chart("hash-b"),
+      },
+    ]);
+  });
+
+  for (const [reasonCode, answer] of [
+    ["http-status", () => new Response("synthetic", { status: 500 })],
+    ["http-status", () => new Response(null, { status: 302, headers: { location: "/sign_in" } })],
+    ["unexpected-body", () => new Response("<html>synthetic</html>")],
+    ["unexpected-body", () => new Response("var categoriesData = [\n  ]")],
+    ["request-failed", () => Promise.reject(new Error("synthetic"))],
+  ] as const) {
+    test(`an unusable answer (${reasonCode}) is logged and the run goes on`, async () => {
+      const lines: string[] = [];
+      spyOn(console, "log").mockImplementation((line) => void lines.push(String(line)));
+      const flow = await syntheticProvider({
+        assetHistory: (hash) => (hash === "hash-a" ? answer() : new Response(chart(hash))),
+      });
+      const result = await collectMoneyForward(flow);
+      expect(result.monthlyFragmentCount).toBe(24);
+      expect(
+        result.artifacts.filter((a) => a.dataset === "asset-history").map((a) => a.filename),
+      ).toEqual(["account-02-asset-history.js"]);
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0]!)).toMatchObject({
+        event: "moneyforward-asset-history-unavailable",
+        reasonCode,
+      });
+      expect(lines[0]).not.toMatch(/hash-a|synthetic/u);
+    });
+  }
+});
+
 // The collector records its login before the assertion is posted (ADR 0140),
 // so the Processor finds the row when Money Forward's notice arrives.
 describe("login record", () => {
@@ -187,12 +244,19 @@ describe("login record", () => {
  * two accounts; it records the `from` month of every monthly request by
  * account. No value here is from a provider.
  */
+/** The chart script's shape (observed 2026-12-24), with a synthetic day and value. */
+function chart(name: string): string {
+  return `var categoriesData = [\n    \n    '2026-01-01'\n  ]\n var series = [{ name: '${name}', data: [1] }]`;
+}
+
 async function syntheticProvider(
   hooks: {
     onSignIn?: () => void;
     onAccountDetail?: (index: number) => void;
     /** Replaces the two identity inputs of an account's page. */
     detailBody?: (hash: string) => string | undefined;
+    /** Answers the asset history request; a chart with one day by default. */
+    assetHistory?: (hash: string) => Response | Promise<Response>;
   } = {},
 ) {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
@@ -242,6 +306,10 @@ async function syntheticProvider(
       const hash = form.get("account_id_hash") ?? "";
       monthsByAccount.set(hash, [...(monthsByAccount.get(hash) ?? []), form.get("from") ?? ""]);
       return new Response("<table></table>");
+    }
+    if (route === "moneyforward.com/update_chart/all") {
+      const hash = url.searchParams.get("account_id_hash") ?? "";
+      return hooks.assetHistory?.(hash) ?? new Response(chart(hash));
     }
     return new Response("unexpected", { status: 404 });
   };

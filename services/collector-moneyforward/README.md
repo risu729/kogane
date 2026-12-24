@@ -42,6 +42,10 @@ HTML in private shared DATA (`kogane-raw-evidence`).
 - The latest 12 months, including the current month, sent as
   `from=YYYY/M/1&account_id_hash=...&service_id=...`. A securities account's
   page has no transaction ledger, so none is asked for it.
+- `/update_chart/all` for each account: the script with its daily totals over
+  the whole period Money Forward keeps, which it erases when the link is
+  deleted. If it can't be read, the run logs
+  `moneyforward-asset-history-unavailable` and goes on.
 - A manifest per run (counts, SHA-256, byte sizes, R2 keys and failure stages).
 
 Response HTML contains balances/details, so its body is returned in neither

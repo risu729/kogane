@@ -1,4 +1,9 @@
-import { MoneyForwardHttpError, MoneyForwardProtocolError, type Stage } from "./diagnostics";
+import {
+  logEvent,
+  MoneyForwardHttpError,
+  MoneyForwardProtocolError,
+  type Stage,
+} from "./diagnostics";
 import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
 import type { MoneyForwardCredential, RawArtifact } from "./types";
@@ -185,8 +190,18 @@ export async function collectMoneyForward(options: {
       body: detailHtml,
     });
     // A securities account has no transactions to ask for (ADR 0027, amendment 2026-12-24).
-    if (isLedgerlessDetail(detailHtml)) continue;
-    const context = extractAccountContext(detailHtml);
+    const context = isLedgerlessDetail(detailHtml) ? null : extractAccountContext(detailHtml);
+    onStage("asset-history");
+    const history = await assetHistory(path, cookies, fetcher);
+    if (history !== null) {
+      artifacts.push({
+        dataset: "asset-history",
+        filename: `account-${String(index + 1).padStart(2, "0")}-asset-history.js`,
+        mediaType: "text/javascript; charset=utf-8",
+        body: history,
+      });
+    }
+    if (context === null) continue;
     for (const month of months) {
       onStage("monthly-detail");
       const fragment = await fetchWithCookies(
@@ -224,6 +239,57 @@ export async function collectMoneyForward(options: {
     }
   }
   return { artifacts, accountDetailCount: detailPaths.length, monthlyFragmentCount };
+}
+
+/**
+ * The script behind the 全期間 button of the detail page's 資産の時系列推移
+ * chart: one total per day, which Money Forward erases when the link is
+ * deleted. It is an addition to the page: without a usable answer the run goes
+ * on, logs the reason and stores nothing for it.
+ */
+async function assetHistory(
+  detailPath: string,
+  cookies: CookieJar,
+  fetcher: Fetcher,
+): Promise<string | null> {
+  const url = new URL("/update_chart/all", ME_ORIGIN);
+  // The path's id is the page's `account[id_hash]` (`account-identity.ts` checks it).
+  url.searchParams.set("account_id_hash", detailPath.slice("/accounts/show/".length));
+  url.searchParams.set("include_lia", "true");
+  url.searchParams.set("type", "account");
+  const unavailable = (reasonCode: string, httpStatus?: number): null => {
+    logEvent({
+      event: "moneyforward-asset-history-unavailable",
+      source: "moneyforward-me",
+      reasonCode,
+      ...(httpStatus === undefined ? {} : { httpStatus }),
+    });
+    return null;
+  };
+  try {
+    const response = await fetchWithCookies(
+      url,
+      {
+        headers: {
+          ...BROWSER_HEADERS,
+          accept: "text/javascript, application/javascript, */*; q=0.01",
+          referer: new URL(detailPath, ME_ORIGIN).toString(),
+          "x-requested-with": "XMLHttpRequest",
+        },
+      },
+      cookies,
+      fetcher,
+    );
+    if (!response.ok) return unavailable("http-status", response.status);
+    const body = await response.text();
+    // The days of the chart's axis; an error page or a chart without days has none.
+    if (!/categoriesData\s*=\s*\[\s*'\d{4}-\d{2}-\d{2}'/u.test(body)) {
+      return unavailable("unexpected-body", response.status);
+    }
+    return body;
+  } catch {
+    return unavailable("request-failed");
+  }
 }
 
 async function selectActiveAccount(
