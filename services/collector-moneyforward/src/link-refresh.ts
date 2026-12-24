@@ -11,6 +11,7 @@ import { MoneyForwardHttpError, MoneyForwardProtocolError } from "./diagnostics"
 
 export const LINK_LIST_PAGE = "https://moneyforward.com/vault?return_url=vpass://";
 const PAGE_HOST = "account.moneyforward.com";
+const SITE = `https://${PAGE_HOST}/yushan/`;
 const API = "https://api.account.moneyforward.com";
 const LINKS_API = `${API}/accounts`;
 const LIST_EVENT = "account-list-update";
@@ -131,7 +132,8 @@ async function signIn(ports: LinkRefreshPorts): Promise<void> {
   const callback = new URL(`${API}/mfid/callback`);
   callback.searchParams.set("code", queryValue(back, "code"));
   callback.searchParams.set("state", queryValue(back, "state"));
-  await exchange(ports, callback, {});
+  // Where the site goes next is not needed: the answer is taken to set its session.
+  await exchange(ports, callback, { "content-type": "application/json" });
 }
 
 /** The address a page opened at `url` ends on, which must be the site's page at `path`. */
@@ -166,13 +168,11 @@ async function exchange(
     throw new MoneyForwardProtocolError("invalid-response");
   if ("email" in answer && answer.email)
     throw new MoneyForwardProtocolError("session-not-authenticated");
-  if (
-    !("redirect_url" in answer) ||
-    typeof answer.redirect_url !== "string" ||
-    !URL.canParse(answer.redirect_url)
-  )
+  const next = "redirect_url" in answer ? answer.redirect_url : undefined;
+  // The page's script may also be given an address relative to the page.
+  if (typeof next !== "string" || next === "" || !URL.canParse(next, SITE))
     throw new MoneyForwardProtocolError("invalid-response");
-  return new URL(answer.redirect_url);
+  return new URL(next, SITE);
 }
 
 async function readLinks(ports: LinkRefreshPorts): Promise<ProviderLink[]> {

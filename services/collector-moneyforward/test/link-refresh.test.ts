@@ -58,6 +58,7 @@ function provider(
     /** Where opening the list's page ends, and where the ID sign-in ends. */
     landing?: string;
     returned?: string;
+    pageStatus?: number;
     /** What the site's API answers to the token and to the code. */
     login?: () => Response;
     callback?: () => Response;
@@ -83,7 +84,7 @@ function provider(
             ? (options.returned ?? `${SITE}/mfid/callback?code=c%2B1&state=s1`)
             : (options.landing ?? `${SITE}/auth/me?token=t.1&return_url=vpass%3A%2F%2F`),
         ),
-        response: new Response("<html></html>"),
+        response: new Response("<html></html>", { status: options.pageStatus ?? 200 }),
       };
     },
     send: async (url, init) => {
@@ -216,6 +217,13 @@ describe("refreshLinks", () => {
     expect(elapsed()).toBeLessThanOrEqual(5 * 60_000 + 10_000);
   });
 
+  test("the site may name its next page relative to itself", async () => {
+    const { ports } = provider([row("a", 30)], {
+      callback: () => Response.json({ redirect_url: "/yushan/accounts" }),
+    });
+    expect(await refreshLinks(ports)).toMatchObject({ pressed: 1 });
+  });
+
   for (const [name, options, reasonCode, steps] of [
     [
       "a sign-in page",
@@ -224,6 +232,13 @@ describe("refreshLinks", () => {
       1,
     ],
     ["no token", { landing: `${SITE}/auth/me?return_url=vpass%3A%2F%2F` }, "invalid-response", 1],
+    [
+      "another host",
+      { landing: "https://moneyforward.com/yushan/auth/me?token=t.1&return_url=vpass%3A%2F%2F" },
+      "unexpected-redirect",
+      1,
+    ],
+    ["an unavailable page", { pageStatus: 503 }, undefined, 1],
     ["a refused token", { login: () => new Response("{}", { status: 401 }) }, undefined, 2],
     ["no address for the token", { login: () => Response.json({}) }, "invalid-response", 2],
     [

@@ -180,7 +180,7 @@ which the `/accounts` page does not show in full:
 
 - **Sign-in:** the page of that list belongs to another MoneyForward site. The
   collector signs in there with the ME session it has, by
-  [the steps the page's own script takes](../sources/moneyforward.md#the-account-site-signs-in-with-a-script-observed-2026-12-24).
+  [the steps the page's own script takes](../sources/moneyforward.md#the-account-site-signs-in-with-a-script-read-2026-12-24).
 - **When:** after the sign-in is proven and before any stored page is read. The
   index is read again afterwards, so the saved pages are the updated ones.
 - **Which links:** those MoneyForward reports as normal, not suspended, with a
@@ -192,9 +192,9 @@ which the `/accounts` page does not show in full:
   refused or unanswered press is not sent again. A second run within 20 hours
   presses nothing that was updated since.
 - **Limits:** no press later than three minutes into the refresh, no wait later
-  than five, and 20 seconds for each request. A link that ends later is saved as
-  updated on the next run; until then its row may still read `更新中`, which the
-  status view lists as unrecognized.
+  than five, 20 seconds for each request, and six minutes for all of it. A link
+  that ends later is saved as updated on the next run; until then its row may
+  still read `更新中`, which the status view lists as unrecognized.
 - **Failure:** a refresh that fails is logged with a closed code and never fails
   the collection. The run then goes on with the index and the session it had
   before the refresh, also when only the index could not be read again.

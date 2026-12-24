@@ -301,7 +301,14 @@ describe("link refresh", () => {
       case "api.account.moneyforward.com/mfid/login":
         expect(headers.get("authorization")).toBe("Bearer synthetic-token");
         return Response.json({ redirect_url: "https://id.moneyforward.com/oauth/authorize" });
+      // The ID may ask which account to use, as it does before `/accounts`.
       case "id.moneyforward.com/oauth/authorize":
+        return redirect("https://id.moneyforward.com/account_selector", "chosen=0; Path=/");
+      case "id.moneyforward.com/account_selector":
+        return new Response(
+          `<script>gon.accounts=[{"active":false,"formAction":"/other"},{"active":true,"formAction":"/synthetic-select"}];gon.x=1</script>`,
+        );
+      case "id.moneyforward.com/synthetic-select":
         return redirect(`${site}/mfid/callback?code=synthetic-code&state=s`, "id=1; Path=/");
       case "api.account.moneyforward.com/mfid/callback":
         expect(url.searchParams.get("code")).toBe("synthetic-code");
@@ -384,8 +391,15 @@ describe("link refresh", () => {
     for (const answer of [
       () => new Response("denied", { status: 403 }),
       () => Promise.reject(new DOMException("timed out", "TimeoutError")),
-    ])
-      expect(await run(answer)).toEqual(["index", "failure", "detail", "detail"]);
+    ]) {
+      const asked: string[] = [];
+      const steps = await run((route) => {
+        asked.push(route);
+        return answer();
+      });
+      expect(steps).toEqual(["index", "failure", "detail", "detail"]);
+      expect(asked).toEqual(["api.account.moneyforward.com/accounts"]);
+    }
   });
 
   test("an index that cannot be read again leaves the one already read", async () => {
