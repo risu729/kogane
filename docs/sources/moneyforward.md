@@ -287,7 +287,8 @@ summaries with another heading count, order or wording fail as
 and disagreeing bank totals are rejected with closed parser errors. Document
 HTML/body and selected section closing tags must be present, so a truncated
 capture cannot replace complete membership through DOM repair. Securities
-positions remain unimplemented because no securities schema was observed. The
+positions remain unimplemented; their schema was first observed on 2026-12-24
+([below](#a-securities-account-has-no-ledger-observed-2026-12-24)). The
 catalogue is partial; production replay/publication and live-reader validation
 remain outstanding.
 
@@ -354,6 +355,28 @@ bank link in the owner's signed-in Chrome, on 2026-12-24 at about 13:14 UTC
 The browser index listed the same four links as the collector's. The owner
 reports that MoneyForward opened from the SMBC app shows more; that view has not
 been examined.
+
+## A securities account has no ledger (observed 2026-12-24)
+
+A securities account was put into a free display slot on 2026-12-24, and its
+detail page was read in the owner's signed-in Chrome. Only the structure was
+recorded.
+
+- **Present:** the `csrf-token` meta tag, `section.accounts-form`, the usual
+  `table.table-bordered` (`名称 / 種類 / 番号 / 残高`), one row per kind of
+  securities account, `section#portfolio_det_depo` with a cash row, and
+  `section#portfolio_det_eq` with `table.table-eq`: `銘柄コード / 銘柄名 /
+  保有数 / 平均取得単価 / 現在値 / 評価額 / 前日比 / 評価損益 / 評価損益率 /
+  取得日`. Domestic and foreign shares are in the same table. The acquisition
+  date was empty in every row, and there was no section for funds.
+- **Absent:** `section#in_out`, `table#cf-detail-table`, and the inputs
+  `account[id_hash]` and `service[id]`. The three bank details read at the same
+  time had each of them once.
+- **Collector:** the run of 14:40 UTC stopped at this page
+  (`missing-account-context`) and kept nothing. The collector now stores the
+  page and asks for no months
+  ([ADR 0027, amendment 2026-12-24](../adr/0027-moneyforward-collector-account-identity.md#amendment-2026-12-24-an-account-without-a-transaction-ledger)).
+  No parser reads the holdings.
 
 ## Runtime feasibility and recommendation
 

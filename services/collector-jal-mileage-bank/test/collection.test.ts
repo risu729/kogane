@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { capture, collect, JmbFailure, type MemberSession } from "../src/collection";
+import { usageCheckAnswers } from "../../../packages/collection/src/index";
 import { jalMileageBankRunPlan } from "../src/storage";
 import { jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
 
@@ -97,6 +98,28 @@ describe("one JAL Mileage Bank inquiry", () => {
     expect((await run({ read: async () => sample })).result).toMatchObject({
       expiryDisplay: "unread",
     });
+  });
+
+  test("each run says whether miles with an expiry date have appeared", async () => {
+    const answer = async (read: () => Promise<unknown>) => {
+      const { run: manifest } = await jalMileageBankRunPlan({ ...props, ...(await run({ read })) });
+      return usageCheckAnswers(manifest);
+    };
+    const withMonth = (amount: string) => async () => {
+      const sample = jmbFixture();
+      sample.expiry.buckets[1] = ["2096/04/30", amount];
+      return sample;
+    };
+    const unnamed = async () => ({ ...jmbFixture(), expiry: { lines: [], buckets: [] } });
+    for (const [read, result] of [
+      [session.read, "unused"],
+      [withMonth("300"), "in_use"],
+      [withMonth("1,300"), "in_use"],
+      [withMonth(""), "unreadable"],
+      [unnamed, "unreadable"],
+      [async () => null, "unreadable"],
+    ] as const)
+      expect(await answer(read)).toEqual([{ check: "expiring-miles", scope: "", result }]);
   });
 
   test("a rejected sign-in is not retried, and no exception text is kept", async () => {

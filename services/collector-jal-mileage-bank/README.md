@@ -24,7 +24,7 @@ requests to JAL's login API. A third one, or a repeated form post such as a page
 that reloads itself causes, is stopped before it leaves the browser, and the log
 then has `repeat-stopped` among its `loginAnswers`.
 
-The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0165 seeds a **disabled** daily job at
 08:10 JST (`10 23 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
 is limited to 30 seconds, and after 150 seconds neither the passkey is sent nor
@@ -45,6 +45,9 @@ The log line `jal-mileage-bank-scheduled-collection` and the observation carry
 `expiryDisplay`. `none-displayed` means that the page still says that no mile
 expires. `unread` means that it shows something else or no such block: the
 balance is stored, and the stored text is what a reader for dated miles needs.
+Each run also answers the
+[usage check](../../docs/collection.md#usage-checks-adr-0152) `expiring-miles`:
+`in_use` when a month has an amount above zero.
 
 ## What a failed run says
 

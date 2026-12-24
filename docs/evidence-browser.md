@@ -903,7 +903,9 @@ source) is `413 result_limit_exceeded`, never cut
   the newest 100 receipts, else `"100+"`), `failureCode`, a closed `state`
   (`ok`, `degraded`, `failing`, `needs-owner`, `disabled`) and `notPublishing`
   (datasets whose newest capture has no published parse, with the cells'
-  reasons). The page shows it as a table at its top. It is compact already, so
+  reasons), and `uncollectedUse` where the source has
+  [usage checks](collection.md#usage-checks-adr-0152). The page shows it as a
+  table at its top. It is compact already, so
   it has no summary detail
   ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)).
 - **Cells** (`/api/collection-quality/<sourceId>?offset=N&detail=full`): per

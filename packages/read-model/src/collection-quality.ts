@@ -822,6 +822,25 @@ export const STATUS_RUNS_SQL = `SELECT f.source_id, f.id,
                           LIMIT 1 OFFSET ${STATUS_RUN_WINDOW - 1}), 0)
  ORDER BY f.source_id, f.id DESC`;
 
+/** One usage check of a source, or of one scope of it (`usage_check_state`, ADR 0152). */
+export interface UsageCheckRow {
+  source_id: string;
+  check_name: string;
+  scope: string;
+  answer: "unused" | "in_use" | "unreadable";
+  answered_at: string;
+  /** The newest answer that is not `unreadable`, when there ever was one. */
+  conclusive_answer: "unused" | "in_use" | null;
+  conclusive_at: string | null;
+}
+
+/** The held answers of each CORE source in `?1` (a JSON array), a handful per source. */
+export const USAGE_CHECKS_SQL = `SELECT state.source_id, state.check_name, state.scope, state.answer,
+       state.answered_at, state.conclusive_answer, state.conclusive_at
+  FROM json_each(?1) wanted
+  CROSS JOIN usage_check_state state ON state.source_id = wanted.value
+ ORDER BY state.source_id, state.check_name, state.scope`;
+
 /** The parser whose rows are an aggregator's own view of its links (ADR 0132). */
 export const LINK_STATUS_PARSER = "moneyforward-link-status";
 

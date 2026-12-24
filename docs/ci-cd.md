@@ -274,7 +274,10 @@ To replace the mark, the `epos-worker` ledger entry is without `deployBackend`
 and `productionStrategy` for one release. It then goes through the retained
 Wrangler step (`wrangler-deploy-action` v1), whose `wrangler deploy` prints the
 same warning and continues in CI; Wrangler keeps the secrets the configuration
-does not name. The next PR puts both fields back.
+does not name. The build leaves a cf build beside every Worker, and Wrangler
+4.177.0 refuses to deploy next to one, so the job removes the EPOS one first
+([run 51620227703](https://github.com/risu729/kogane/actions/runs/51620227703)
+failed on it). A later PR puts both fields back.
 
 Until the Action can pass `--force`, set a secret with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source

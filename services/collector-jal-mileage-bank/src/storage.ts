@@ -3,8 +3,10 @@ import {
   sha256Hex,
   type PersistRunPlan,
   type R2BucketLike,
+  usageCheckReport,
+  type UsageCheckResult,
 } from "../../../packages/collection/src/index";
-import { capture, type Collection } from "./collection";
+import { capture, type Collection, type Result } from "./collection";
 
 export interface JalMileageBankRun extends Collection {
   runId: string;
@@ -17,6 +19,17 @@ export const JAL_MILEAGE_BANK_SOURCE = "jal-mileage-bank";
 export const JAL_MILEAGE_BANK_PRODUCER = "collector-jal-mileage-bank";
 const UNIT = "miles-balance";
 const ARTIFACT = "miles-balance.json";
+
+/** Whether the page shows miles with an expiry date, which nothing reads yet:
+ * a dated bucket above zero does, and only the observed sentence denies it. */
+function expiringMiles(result: Result): UsageCheckResult {
+  if ("error" in result) return "unreadable";
+  if (result.expiryDisplay === "none-displayed") return "unused";
+  const { expiry } = JSON.parse(result.body) as { expiry: { buckets: string[][] } };
+  return expiry.buckets.some(([, amount]) => /^[1-9][\d,]*$/u.test(amount!))
+    ? "in_use"
+    : "unreadable";
+}
 
 export async function jalMileageBankRunPlan(input: JalMileageBankRun): Promise<PersistRunPlan> {
   const { result } = input;
@@ -77,6 +90,7 @@ export async function jalMileageBankRunPlan(input: JalMileageBankRun): Promise<P
           outcome,
           ...failure,
         },
+        usageCheckReport("expiring-miles", expiringMiles(result)),
         ...(input.closeFailed
           ? [
               {

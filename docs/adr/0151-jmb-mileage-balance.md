@@ -83,7 +83,7 @@ by expiry. No run ever stored the older projection.
 **Decision.** The third option, in `kogane-jal-mileage-bank-collector`, with one
 submission, no retry and no password. Collector id `jal-mileage-bank` registers
 under CORE source `jal`, because JAL Pay belongs to the same source and would
-get its own collector. CORE 0164 seeds the daily job disabled and pins version
+get its own collector. CORE 0165 seeds the daily job disabled and pins version
 `2.0.0` of the reader, which takes the detail page in place of the mileage home.
 The balance now has the displayed day as its as-of day.
 
@@ -95,8 +95,10 @@ and the stored text is the evidence a reader for dated miles needs. The lifetime
 figures, the member number and the activity are not stored.
 
 **Consequences.** No expiry claim is made. When dated miles appear, the balance
-keeps updating and `unread` appears in the log and the observation. A usage
-check that reports it belongs to the change that enables the schedule. A zero
+keeps updating and `unread` appears in the log and the observation. Each run also
+answers the [usage check](0152-usage-checks.md) `expiring-miles`: `unused` for the
+observed display, `in_use` when a month has an amount above zero, and
+`unreadable` otherwise. A zero
 balance is still refused, because its display was never seen. If JAL refuses the
 passkey from Cloudflare or asks for another verification, the job stays
 disabled. The passkey answers with counter 0 on every run, as the owner's
