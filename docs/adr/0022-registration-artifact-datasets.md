@@ -370,10 +370,13 @@ balance after it, plus an occurrence number for rows equal in all of those. It
 was left out of the list's grouping because a page might cut a day and number
 equal rows differently. The collector now reads a history that does not fit on
 one page as shorter periods of whole days, so an uncut page always holds every
-row of each of its days, and a page cut at a row numbers the ones it lists from
-the start of the same order. `mizuho-ordinary-history` joins the parsers grouped
-by external id. The parser states which case a row is in
-(`crossPageDuplicateIdentity`: `whole-days` or `unproven`).
+row of each of its days, and a page that starts at the first row and is cut
+later numbers the ones it lists the same way. (A page that starts at a later row
+has never been seen. Two rows equal in every field, balance included, and split
+by its start would be listed once; its unit is `partial`.)
+`mizuho-ordinary-history` joins the parsers grouped by external id. The parser
+states which case a row is in (`crossPageDuplicateIdentity`: `whole-days` or
+`unproven`).
 
 Carry-over stays as it is: it still avoids a second parse of one capture.
 `services/processor/test/mizuho-pipeline.test.ts` lists a row once over three

@@ -541,14 +541,13 @@ a v2 row. Then, for a terminal v1 already registered:
   run in the same session over the same objects whose artifacts carry the
   dataset, and is parsed. Its v1 artifacts had no dataset, which no parser but
   Mizuho's reads (Mizuho is not in the table), so the capture is parsed once;
-- **its descriptors do not change** (Mizuho, St George, Vpass, every source
-  the table does not name): it is carried over — the v2 row is linked to the
-  existing fetch run with a completed `registered` stage naming it, and the
-  call answers `already_registered`. Registering it again would parse the
-  capture twice, and Mizuho history rows, which have no provider identity in
-  the transaction list, would be listed twice. Unchanged means every artifact
-  is catalogued in that run with the same sha256 and the descriptor digest v2
-  derives for it there, and nothing else is;
+- **its descriptors do not change** (Mizuho, St George, Vpass, every source the
+  table does not name): it is carried over — the v2 row is linked to the
+  existing fetch run with a completed `registered` stage naming it, and the call
+  answers `already_registered`. Registering it again would parse the capture
+  twice, and its balances would show twice in the balance history. Unchanged
+  means every artifact is catalogued in that run with the same sha256 and the
+  descriptor digest v2 derives for it there, and nothing else is;
 - **it was blocked, retryable or unfinished under v1**: it is attempted afresh
   under v2. A refusal about the terminal's own bytes blocks again;
 - **its terminal was overwritten after v1 registered it** (a different

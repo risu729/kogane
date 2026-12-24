@@ -1048,27 +1048,38 @@ export async function collectMizuho(options: {
       partial: false,
     });
     let readIndexes = accountReadIndexes(accountRawHtml);
+    /** Return to the account list and find the account again, by number, for its next read. */
+    const reopenAccountList = async (account: Account): Promise<void> => {
+      options.onPhase?.("account-list");
+      const currentHtml = await request(ACCOUNT_ROUTE);
+      const current = parseAccountPage(currentHtml).accounts;
+      readIndexes = accountReadIndexes(currentHtml);
+      const rediscovered = current.find(
+        (a) => a.branchCode === account.branchCode && a.accountNumber === account.accountNumber,
+      );
+      if (!rediscovered || rediscovered.branchName !== account.branchName)
+        fail("account-list-changed");
+      account.sourceIndex = rediscovered.sourceIndex;
+    };
+    const openHistory = async (account: Account): Promise<string> => {
+      const readIndex = readIndexes.get(account.sourceIndex);
+      if (readIndex === undefined) fail("invalid-account-read-event");
+      options.onPhase?.("history");
+      return await request(HISTORY_ROUTE, readIndex);
+    };
+    const cutHistories: {
+      account: Account;
+      page: MizuhoArtifact;
+      total: number;
+      retained: Record<string, string>;
+    }[] = [];
     if (accounts.length > maxAccounts) {
       issues.push("account-limit");
       failUnits(accounts.slice(maxAccounts).map(unit), "account-limit");
     }
     for (const account of accounts.slice(0, maxAccounts)) {
-      if (histories.length) {
-        options.onPhase?.("account-list");
-        const currentHtml = await request(ACCOUNT_ROUTE);
-        const current = parseAccountPage(currentHtml).accounts;
-        readIndexes = accountReadIndexes(currentHtml);
-        const rediscovered = current.find(
-          (a) => a.branchCode === account.branchCode && a.accountNumber === account.accountNumber,
-        );
-        if (!rediscovered || rediscovered.branchName !== account.branchName)
-          fail("account-list-changed");
-        account.sourceIndex = rediscovered.sourceIndex;
-      }
-      const readIndex = readIndexes.get(account.sourceIndex);
-      if (readIndex === undefined) fail("invalid-account-read-event");
-      options.onPhase?.("history");
-      let rawHistory = await request(HISTORY_ROUTE, readIndex);
+      if (histories.length) await reopenAccountList(account);
+      let rawHistory = await openHistory(account);
       const periodFields = retainedHistoryFields(state);
       // Reuse a page only when its echoed controls already cover the entire observed window.
       if (!matchesHistoryPeriod(state, periodFields))
@@ -1118,7 +1129,15 @@ export async function collectMizuho(options: {
         partial: partialPage,
       };
       artifacts.push(pageArtifact);
-      if (partialPage) unverifiedPages.add(pageArtifact.unitKey);
+      if (history.state === "listed" && partialPage) {
+        unverifiedPages.add(pageArtifact.unitKey);
+        cutHistories.push({
+          account,
+          page: pageArtifact,
+          total: history.displayedRange.total,
+          retained: periodFields,
+        });
+      }
       if (options.statements ?? true) {
         options.onPhase?.("statement");
         const from = yyyymmdd(
@@ -1131,10 +1150,9 @@ export async function collectMizuho(options: {
           periodFields.lstDateToMonth!,
           periodFields.lstDateToDay!,
         );
-        // The files are taken while the page still shows the whole period, and
-        // a history still to be read by period keeps its time like an account.
+        // A history still to be read by period keeps its time like an account.
         const laterReads =
-          Math.min(accounts.length, maxAccounts) - histories.length + (partialPage ? 1 : 0);
+          Math.min(accounts.length, maxAccounts) - histories.length + cutHistories.length;
         for (const kind of ["csv", "pdf"] as const) {
           if (statementsStopped) {
             statementIssues.push("statement-skipped-budget");
@@ -1159,21 +1177,29 @@ export async function collectMizuho(options: {
           }
         }
       }
-      if (partialPage) {
+    }
+    // Only now: a failed account keeps the whole run from publishing, so these
+    // extra reads must never cost an account its first page, by time or by a
+    // session the bank ends.
+    try {
+      for (const { account, page, total, retained } of cutHistories) {
+        // The last account's history page may still be the open one.
+        if (histories.length > 1) {
+          await reopenAccountList(account);
+          await openHistory(account);
+        }
         options.onPhase?.("history");
-        try {
-          if (await readByPeriod(account, periodFields, history.displayedRange!.total)) {
-            // The periods hold every row this page counted, so the cut page
-            // would only state part of the same rows again.
-            artifacts.splice(artifacts.indexOf(pageArtifact), 1);
-            unverifiedPages.delete(pageArtifact.unitKey);
-          }
-        } catch (error) {
-          // The cut page and the periods already read stay; the run is partial.
-          if (controller.signal.aborted) throw error;
-          issues.push(safeMizuhoErrorCode(error));
+        if (await readByPeriod(account, retained, total)) {
+          // The periods hold every row this page counted, so the cut page
+          // would only state part of the same rows again.
+          artifacts.splice(artifacts.indexOf(page), 1);
+          unverifiedPages.delete(page.unitKey);
         }
       }
+    } catch (error) {
+      // The cut pages and the periods already read stay; the run is partial.
+      if (controller.signal.aborted) throw error;
+      issues.push(safeMizuhoErrorCode(error));
     }
     return result();
   }

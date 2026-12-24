@@ -436,9 +436,8 @@ function artifactStepReserve(request: ArtifactRequest): number {
  * A terminal an earlier contract version already registered, whose
  * descriptors this version does not change, is not registered again
  * (ADR 0022). Registering it again would make a second fetch run over the
- * same objects, second artifacts and second parses of one capture, and a
- * source whose rows have no provider identity in the read model (Mizuho's
- * history) would list them twice. Instead this version's row is linked to the
+ * same objects, second artifacts and second parses of one capture, and its
+ * balances would show twice in the balance history. Instead this version's row is linked to the
  * fetch run the terminal already is, with a completed `registered` stage
  * naming it, and answers `already_registered`.
  *

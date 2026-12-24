@@ -153,8 +153,9 @@ The owner-session check for
 [#1229](https://github.com/risu729/kogane/issues/1229) was empty even for the
 whole available window, so the next-page request is unobserved and is never
 guessed. A history whose page counts more rows than it lists is read as shorter
-periods with the same control, halved until each fits on one page. The
-statement files are taken first, while the page still shows the whole period.
+periods with the same control, halved until each fits on one page. These
+reads come after every account's first page and statement files, so they never
+cost another account its history.
 When the periods add up to the first page's total they replace that page; if
 they don't, or a read fails, or the run's 40 such reads are used up, the page
 stays `partial` with `history-pagination-unverified`, next to the periods that

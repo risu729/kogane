@@ -232,16 +232,17 @@ and kept offering the whole three-month range in them.
 So the collector never needs the next page. When the whole period's page counts
 more rows than it lists, the collector asks for shorter periods and halves each
 one until its page lists everything (`readByPeriod`,
-`services/collector-mizuho/src/client.ts`). A period always starts and ends on a
-day, so no day is cut, and rows that are equal in every field share a day and
-keep their occurrence numbers. Each read is checked: the echoed controls must be
-the asked ones, and every row's date must lie in the period
-(`invalid-history-period`). The periods are complete only if their rows add up
-to the total the first page stated. Then they replace that page. Otherwise the
-page stays as `partial` with `history-pagination-unverified` beside the periods
-that were read: after a failed read, after the 40 reads one run may make over
-all accounts, or when a single day has more rows than a page. The statement CSV
-covers the whole period in each case.
+`services/collector-mizuho/src/client.ts`). This comes after every account's
+first page, because one failed account keeps the whole run from publishing. A
+period always starts and ends on a day, so no day is cut, and rows that are
+equal in every field share a day and keep their occurrence numbers. Each read is
+checked: the echoed controls must be the asked ones, and every row's date must
+lie in the period (`invalid-history-period`). The periods are complete only if
+their rows add up to the total the first page stated. Then they replace that
+page. Otherwise the page stays as `partial` with `history-pagination-unverified`
+beside the periods that were read: after a failed read, after the 40 reads one
+run may make over all accounts, or when a single day has more rows than a page.
+The statement CSV covers the whole period in each case.
 
 The page size and a real page with more rows than it lists are still unseen.
 

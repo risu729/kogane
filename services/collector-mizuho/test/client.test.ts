@@ -664,6 +664,47 @@ describe("a history longer than one page (issue 1229)", () => {
     ]);
   });
 
+  // A failed account would keep the whole run, balances included, from publishing.
+  test.each(["the bank ends the session", "a read hangs until the run's deadline"] as const)(
+    "reads every account first, so no account is lost when %s",
+    async (ending) => {
+      const cards = card("000") + card("001", "002-7654321");
+      const calls: string[] = [];
+      const answers = [
+        accountHtml(cards),
+        historyHtml(2),
+        accountHtml(cards),
+        historyHtml(1, "7654321"),
+        accountHtml(cards),
+        historyHtml(2),
+      ];
+      const result = await collectMizuho({
+        session: session(),
+        timeoutMs: 300,
+        fetcher: async (url) => {
+          calls.push(new URL(url).pathname);
+          const answer = answers.shift();
+          if (answer !== undefined) return html(answer);
+          if (ending === "the bank ends the session") return html("<html><p>login</p></html>");
+          return await new Promise<Response>(() => {});
+        },
+      });
+      expect(calls).toEqual([ACCOUNT, HISTORY, ACCOUNT, HISTORY, ACCOUNT, HISTORY, PERIOD]);
+      expect(result.histories.map((history) => history.accountNumber)).toEqual([
+        "1234567",
+        "7654321",
+      ]);
+      expect(result.failedUnits).toEqual([]);
+      expect(result.issues.at(-1)).toBe("history-pagination-unverified");
+      expect(result.issues).toHaveLength(2);
+      expect(result.artifacts.map((a) => [a.unitKey, a.partial])).toEqual([
+        ["account-list", false],
+        ["ordinary:001:1234567:page:1:1", true],
+        ["ordinary:002:7654321:page:1:1", false],
+      ]);
+    },
+  );
+
   test("stops at the read limit", async () => {
     const days = Array.from({ length: 71 }, (_, index) =>
       new Date(Date.UTC(2026, 8, 1 + index)).toISOString().slice(0, 10).replaceAll("-", ""),
