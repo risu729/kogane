@@ -253,7 +253,9 @@ Rules that hold for every collector below:
   `operationId` into the terminal on that path. Acceptance is not execution: a
   request is started by the Processor's dispatch lane, and it collects the job's
   daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement)),
+  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
+  for GLOBAL PASS every offered month,
+  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
 
@@ -589,6 +591,7 @@ was contacted and no production bucket was read or written.
 | `accounts.html`                 | `provider_response`  |
 | `account-detail-NN.html`        | `provider_response`  |
 | `account-NN-month-YYYY-MM.html` | `provider_response`  |
+| `account-NN-asset-history.js`   | `provider_response`  |
 | `manifest.json`                 | `collector_manifest` |
 
 Sanitizer: none is applied to the pages — the retired legacy path stored
@@ -603,7 +606,9 @@ artifact key, not stated by the collector. The collector's manifest is its own
 record and does not carry them.)
 
 Terminal fields: `producer: collector-moneyforward-me`; one unit per account
-(`unitKind: account`) holding its detail page and its monthly fragments — the
+(`unitKind: account`) holding its detail page, its monthly fragments and its
+[asset history](sources/moneyforward.md#daily-asset-history-observed-2026-12-24)
+(evidence only: no parser, and a run without it is still complete) — the
 run-wide `accounts.html` index belongs to no unit; `declared_coverage` month
 ranges cover only consecutive monthly fragments actually captured for each
 account. One contiguous interval retains `months-<unit>`; gaps split it into
@@ -832,7 +837,9 @@ G1-08, G1-09, G1-15, G1-16, G3-08, G3-11) and
 the collector's redacted pages unchanged and keeps the manifest facts). No
 provider was contacted and no production bucket was read or written.
 
-For a separate debit unit with `debit_other_unobserved`, check the
+A `:debit-other` unit that is complete with one artifact is a card the site says
+cannot use that service. For a separate debit unit with
+`debit_other_unobserved`, check the
 [menu and detail warnings](sources/myjcb.md#separate-debit-menu-refusals-2026-12-21).
 The `myjcb-debit-other-refused` event distinguishes failed reads from
 unrecognized menu and detail layouts. Refused menus report counts before
@@ -881,6 +888,83 @@ All are sanitized projections of the displayed data. The role, transformation
 and UTF-8 JSON media type are checked at registration. No browser state is
 stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
 independent unit policy and the limits on accounting use.
+
+### JAL Mileage Bank (`services/collector-jal-mileage-bank`, `kogane-jal-mileage-bank-collector`)
+
+The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
+with the owner's passkey in a fresh Browser Run session and reads the
+[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
+0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
+the run.
+
+Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
+`collector-jal-mileage-bank` publishes one unit, `miles-balance`, with one
+sanitized JSON projection, `miles-balance.json`. When the page no longer says
+that no mile expires, the balance is still stored and the run logs
+`expiryDisplay: "unread"`. The [usage check](#usage-checks-adr-0152)
+`expiring-miles` reports a month with an amount above zero
+([ADR 0151](adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)).
+
+### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
+
+The [Worker](../services/collector-recruit/README.md) reads two balance pages of
+`point.recruit.co.jp` with a fresh Browser Run session each. CORE 0170 seeds two
+disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
+submits the normal login form once and stops on any other page.
+
+| Source and connection | Producer                  | Unit       | Artifact        |
+| --------------------- | ------------------------- | ---------- | --------------- |
+| `recruit-point`       | `collector-recruit-point` | `balances` | `balances.json` |
+| `ponta`               | `collector-ponta`         | `balance`  | `balance.json`  |
+
+Both artifacts are sanitized projections with the UTF-8 JSON media type. A
+balance of an unknown site or kind on the Recruit page fails that run with
+`unlisted-balance`, so its job shows as failing when the owner starts to hold
+one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
+[ADR 0146](adr/0146-ponta-balance.md).
+
+### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
+
+The [Worker](../services/collector-wester-points/README.md) signs in once with a
+fresh Browser Run session and reads the
+[member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
+CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
+the run.
+
+Terminal source `wester-points` registers under CORE source `wester`. Producer
+`collector-wester-points` publishes one unit, `points-balance`, with one
+sanitized JSON projection, `points-balance.json`. When the page shows
+something the collector does not know, the run fails with `limited-points` or
+`unknown-section`, so a scheduled run reports it
+([ADR 0145](adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
+
+### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
+
+The [Worker](../services/collector-yodobashi/README.md) signs in once with a
+fresh Browser Run session and reads the
+[account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
+disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
+sign-in stops the run, and the form is never submitted a second time.
+
+Source `yodobashi` and producer `collector-yodobashi` publish one unit and
+artifact, `balance` and `balance.json`. The
+[usage check](#usage-checks-adr-0152) `point-history` says whether the history
+page still shows no activity. Its rows are not collected
+([ADR 0144](adr/0144-yodobashi-gold-point.md)).
+
+### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
+
+The [Worker](../services/collector-smart-ex/README.md) signs in once with a
+fresh Browser Run session, opens the travel site from the member menu and reads
+the two [EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
+CORE 0174 seeds a disabled daily job at 08:00 JST. A verification request stops
+the run, and the form is never submitted a second time.
+
+Source `smart-ex` and producer `collector-smart-ex` publish `points-balance`
+(`points-balance.json`) and one unit per month, `points-history:YYYY-MM`
+(`points-history/YYYY-MM.json`). A scheduled run reads three months and a
+requested run the 12 the page offers. A page in another form fails only its own
+unit ([ADR 0153](adr/0153-smart-ex-points.md#collection)).
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
@@ -1149,11 +1233,11 @@ which reads terminals (03 §4).
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
 
-| Artifact key            | Role                | Bytes                                                              |
-| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| Artifact key            | Role                | Bytes                                                                     |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
 ([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
@@ -1304,10 +1388,12 @@ refused
 | `account-assets-history-<year>.json`         | `collector_derived` | `weekly-assets`         |
 | `income-payments-summary-source.json`        | `provider_response` | `income-history-income` |
 | `income-payments-rows-source.json`           | `provider_response` | `income-history-income` |
+| `income-payments-rows-page-NNNN-source.json` | `provider_response` | `income-history-income` |
 | `income-payments.json`                       | `collector_derived` | `income-history-income` |
 | `realised-gains-all-summary-source.json`     | `provider_response` | `income-history-gains`  |
 | `realised-gains-summary-source.json`         | `provider_response` | `income-history-gains`  |
 | `realised-gains-rows-source.json`            | `provider_response` | `income-history-gains`  |
+| `realised-gains-rows-page-NNNN-source.json`  | `provider_response` | `income-history-gains`  |
 | `realised-gains.json`                        | `collector_derived` | `income-history-gains`  |
 | `yen-detail-history.json`                    | `collector_derived` | `cash-history-yen`      |
 | `yen-detail-history-page-NNNN-source.json`   | `provider_response` | `cash-history-yen`      |
@@ -1620,18 +1706,23 @@ Processor maps it to the CORE source `global-pass`), producer
   (ADR 0021 — it named the unit without being counted, which CORE refuses at
   the seal with `run_inventory_incomplete`). `ranges`: one `requested` range
   plus one `declared_coverage` month range per month with a stored page.
-- **The page walk** (`paginationStatus: pages_walked`). After selecting a
-  month, the container reads the top pager (`div.nablarch_paging`) and, while
-  its Next is an enabled `a.nablarch_nextSubmit`, clicks it, waits for the
-  POST to `/p/statementInquiry/RW1313010201`, and checks that the new page
-  states the next index, the same page count and the same total and shows a
-  statement block; a click that produced no POST is retried once, and a
-  failed check throws, which ends the run as a container error. It sends one
+- **The months.** The newest two offered months, and every offered month, up to
+  15 of them, on the scheduled runs of the 1st and 15th (JST) and on a requested
+  run
+  ([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
+- **The page walk** (`paginationStatus: pages_walked`). After selecting a month,
+  the container waits until the document is parsed to its end (and again after
+  each Next), reads the top pager (`div.nablarch_paging`) and, while its Next is
+  an enabled `a.nablarch_nextSubmit`, clicks it, waits for the POST to
+  `/p/statementInquiry/RW1313010201`, and checks that the new page states the
+  next index, the same page count and the same total and shows a statement
+  block; a click that produced no POST is retried once, and a failed check
+  throws, which ends the run as a container error. It sends one
   `{type: "artifact", month, page, pageCount, html}` line per page, page 1
   first, at most five pages a month (`ACTIVITY_PAGE_CAP`); a month without a
-  pager is one page with `pageCount: 1`. The Worker accepts the pages of a
-  month only as 1..min(`pageCount`, 5) in order, with one `pageCount`, before
-  the next month starts; anything else is `container_contract_invalid`.
+  pager is one page with `pageCount: 1`. The Worker accepts the pages of a month
+  only as 1..min(`pageCount`, 5) in order, with one `pageCount`, before the next
+  month starts; anything else is `container_contract_invalid`.
 - **Coverage.** The `account` unit is `complete` when the run is `success`,
   and the run is `success` only when every selected month is proven whole
   (`monthCoverageCode` in `src/pagination.ts`): either a page with no Found
@@ -1837,16 +1928,18 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
 - Report evidence adds independent year-index, annual-index, per-document and
   CSV-check units. Monthly and P&L indices cover 2018 through the capture's
-  Tokyo year; annual zero is explicit complete-empty index evidence. Unknown
-  annual downloads, daily reports and valuation history remain
-  partial/uncollected. `report-month-list-YYYY-page-NNNN`,
-  `report-pnl-list-YYYY`, `report-annual-list-page-0001` and the P&L comparison
-  JSON stay raw evidence. The document datasets are `monthly-report-pdf` and
-  `pnl-data-zip`, with eight-digit period and hash keys. Native bytes are an
-  `extracted` transformation, never a JSON object mislabeled as PDF/ZIP. Shared
-  CAS objects have MIME-neutral physical storage; terminal and CORE references
-  retain the document MIME. Reacquiring identical period/hash bytes adds no
-  physical object.
+  Tokyo year; annual zero is explicit complete-empty index evidence. Each listed
+  annual report is stored in its own unit under the key
+  `annual-report-YYYYMMDD-<sha256>.pdf`, registered without a dataset or parser.
+  Daily reports and valuation history remain uncollected.
+  `report-month-list-YYYY-page-NNNN`, `report-pnl-list-YYYY`,
+  `report-annual-list-page-0001` and the P&L comparison JSON stay raw evidence.
+  The document datasets are `monthly-report-pdf` and `pnl-data-zip`, with
+  eight-digit period and hash keys. Native bytes are an `extracted`
+  transformation, never a JSON object mislabeled as PDF/ZIP. Shared CAS objects
+  have MIME-neutral physical storage; terminal and CORE references retain the
+  document MIME. Reacquiring identical period/hash bytes adds no physical
+  object.
 - The
   [monthly P&L check](sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
   compares execution IDs and timestamps and counts every occurrence of each

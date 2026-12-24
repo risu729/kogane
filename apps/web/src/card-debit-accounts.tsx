@@ -274,6 +274,7 @@ function CardRow({
     <li className="debit-account-card">
       <p>
         <strong>{card.sourceId === "vpass" ? "Vpass" : "MyJCB"}</strong> ·{" "}
+        {card.label === null ? null : <>{card.label} · </>}
         <code>{card.sourceAccount}</code>
         {statement === null ? (
           <span className="dim"> · 現在の請求なし</span>

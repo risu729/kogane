@@ -350,6 +350,8 @@ describe.if(runnable)("collection quality browser", () => {
       await page.goto(`${origin}/collection-quality`);
       const uses = page
         .getByRole("region", { name: "収集の状況" })
+        .getByRole("row")
+        .filter({ has: page.getByRole("rowheader", { name: "sony-bank", exact: true }) })
         .getByRole("list", { name: "集めていないデータの確認" });
       await uses.waitFor();
       const items = await uses.getByRole("listitem").allTextContents();

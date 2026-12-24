@@ -258,8 +258,16 @@ async function selectMonth(page, index, value) {
  * (`[p/Ppage]` / `[p/Pページ]`); an enabled Next is `a.nablarch_nextSubmit`
  * inside `div.nablarch_nextSubmit`, a disabled one is text with no link. A
  * month with no statement shows no pager.
+ *
+ * The document must have been parsed to its end first. A page read while it is
+ * still arriving is cut off: its table would lack rows, and one cut before the
+ * pager would look like a month without statements. A page that never finishes
+ * throws, which ends the run as a container error.
  */
 async function readActivityPager(page) {
+  await page.waitForFunction(() => document.readyState !== "loading", undefined, {
+    timeout: PAGER_SETTLE_TIMEOUT_MS,
+  });
   return page.evaluate(() => {
     const text = (element) => (element?.textContent ?? "").replace(/\s+/gu, " ").trim();
     const pagers = [...document.querySelectorAll("div.nablarch_paging")];
@@ -867,6 +875,6 @@ const server = http
   .listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
 // Node is PID 1 here, and the kernel ignores a SIGTERM that PID 1 does not
 // handle: without this, a container whose run died never stops when idle.
-// A rollout or host maintenance sends it too, with minutes before the kill, so
-// a collection under way still finishes and answers.
+// A rollout or host maintenance sends it too. A rollout also ended a browser in
+// the middle of a collection, so it waits (activeGracePeriod in the config).
 process.once("SIGTERM", () => server.close(() => process.exit(0)));

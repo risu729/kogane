@@ -341,7 +341,9 @@ Confirmed facts from static analysis of public login pages/JavaScript on
 - The form has hidden fields including `_PageID`, `_ActionID`, `_DataStoreID`,
   `_SeqNo`, `_ControlID`, `_WBSessionID`, and `AppSessionID`. Values vary by
   session and are not recorded.
-- Login-page `_PageID` is `RSWP100P211`; login action is `RSWP100AIDP312`.
+- Login-page `_PageID` is `RSWP100P211`; login action is `RSWP100AIDP312`. On
+  2026-12-24 the button's action was `RSWP100AIDP008`
+  ([controls](#ex-point-pages-2026-12-24-utc)).
   WESTER login navigation uses the same form/action framework.
 - `cfEXPY_doAction(argsAid)` in `cfEXPY_common.js` sets `_ActionID` and submits
   the entire form. This is classic HTML POST exchanging server-side page state
@@ -758,13 +760,21 @@ that needs both must fall between 05:30 and 23:30 JST.
 tab that ends signed in on `ec.travel.jr-central.co.jp`. The two pages below
 then open directly on `ec2.travel.jr-central.co.jp`.
 
+**Controls the collector uses.** Each sets `_ActionID` and posts the form
+`main`:
+
+- The sign-in button ログイン is an `input[type=submit]` with `RSWP100AIDP008`
+  and posts to `/RSV_P/ClientService`.
+- EX旅先予約 has `RSWP120AIDP044`. It opens `new_window.html` in a new tab and
+  posts the menu's form there.
+
 **Balance**, `/reserve/mypage/expointbalance`:
 
 - `#crntRiyoPsblPntLbl` labels the total 現在の利用可能EXポイント, and
   `#riyoPsblPnt` holds its digits and the unit ポイント.
 - `ul.c-point-balance > li.c-point-balance_item` lists two parts in a fixed
-  order, EXポイント(基本) and EXポイント(限定), each with its own amount. They
-  add up to the total.
+  order, EXポイント(基本) and EXポイント(限定), each with its own amount in the
+  same title block. They add up to the total.
 - Each part has `li.c-point-balance_detail_item` rows: 有効期限, a day
   (`YYYY/MM/DD`) and the amount valid through it. The rows of a part add up to
   its amount. A part of zero is still shown and has no row.
@@ -772,7 +782,7 @@ then open directly on `ec2.travel.jr-central.co.jp`.
 **History**, `/reserve/mypage/expointrecord`:
 
 - A `select` offers 12 months, the current one first. Another month is a `GET`
-  of the same page with `pntHstDsplyYrMm=YYYYMM`.
+  of the same page with `page=0&tabIndex=3&size=0&pntHstDsplyYrMm=YYYYMM`.
 - A row is `li.c-point-history_body_item` with 反映日 (`YYYY/MM/DD`, a day of
   the selected month), 内容 (獲得 or 失効 in the months read), 種別 (the same
   two labels as on the balance page), an amount written with `+` on 獲得 and `-`
@@ -781,7 +791,8 @@ then open directly on `ec2.travel.jr-central.co.jp`.
   `乗車日：YYYY/MM/DD ／お預り番号：` and a number. The second is the journey,
   seat, number of passengers and product. Other reasons are one line without a
   ride day.
-- An empty month shows `参照可能なポイント情報はございません。` and no row. A
+- An empty month shows `参照可能なポイント情報はございません。` and no row. The
+  sentence is the `span` beside the month list in `#pntHstLbl`. A
   month with rows warns that points can take time to appear.
 - `ul.c-pager` has one `li.c-pager_item` below the rows, and an empty month has
   none. No month had a second page, so its form is unknown.
@@ -790,5 +801,9 @@ Never seen: a row that uses points (利用) and a month with more than one page 
 rows. The page head shows the member's name and number, which
 no projection may contain. The mypage also has a LINE link button and the
 booking pages, which a collector must not press.
+
+**Route.** The owner's instruction of 2026-12-24 14:01 UTC was to go ahead with
+the open sources, also those that are not urgent. The route is one form sign-in
+in Browser Run. The first production run shows whether the site accepts it.
 
 [ADR 0153](../adr/0153-smart-ex-points.md) defines how the two pages are read.

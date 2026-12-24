@@ -896,6 +896,6 @@ const server = http
   .listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
 process.once("SIGINT", exit);
 // The library stops an idle container with SIGTERM. A rollout or host
-// maintenance sends it too, with minutes before the kill, so a collection under
-// way still finishes and answers.
+// maintenance sends it too. A rollout also ended a browser in the middle of a
+// collection, so it waits (activeGracePeriod in the config).
 process.once("SIGTERM", () => server.close(exit));

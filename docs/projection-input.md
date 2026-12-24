@@ -159,7 +159,8 @@ stored object is gone, the next build of that input writes it back under the
 record's pin. A build whose input cannot be read refuses
 (`retryable(projection_input_unreadable)`); a `building` snapshot left over from
 before this migration has no input record, so it is retired and the next tick
-builds a new one from a fresh capture.
+builds a new one from a fresh capture. One started under another build digest is
+[retired too](read-model-d1.md#identity-and-the-limit-it-fixes).
 
 The stored object is an envelope — contract version, revision, epoch,
 `capturedAt`, and `content`. Only `content` is hashed: the digest is the

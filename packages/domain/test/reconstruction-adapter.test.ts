@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { CARD_PURCHASE_WRITER_RELEASE } from "../src/card-purchase.ts";
 import { canonicalDigest } from "../src/context.ts";
+import { OWN_TRANSFER_WRITER_RELEASE } from "../src/own-transfer-proposals.ts";
 import type { AdoptedSelection } from "../src/knowledge-selector.ts";
 import {
   adaptedKnowledge,
@@ -21,7 +22,7 @@ import {
   RECONSTRUCTION_ADAPTER_RELEASE,
 } from "../src/reconstruction-adapter.ts";
 import {
-  RECONSTRUCTION_FOLD_V1,
+  RECONSTRUCTION_FOLD_V2,
   reconstructState,
   type ReconstructedState,
   type ReconstructionReportedBalance,
@@ -39,6 +40,7 @@ function balance(amount: string, capturedAt: string, ref: string): Reconstructio
     ref,
     accountId: A,
     metricId: "bank.ledger-balance",
+    providerMetric: "ledger_balance",
     measurementKind: "stock",
     signMeaning: "asset-positive",
     quantity: q("JPY", amount),
@@ -75,7 +77,7 @@ async function fold(
       knowledgeAt: "2026-04-30T00:00:00.000Z",
       knowledgeCut: { coreEpoch: EPOCH, commitSeq: selection.cut.commitSeq },
     },
-    policy: RECONSTRUCTION_FOLD_V1,
+    policy: RECONSTRUCTION_FOLD_V2,
     start: side("2026-03-01", [balance("10000", START_CAPTURE, "start")]),
     end: side("2026-03-31", [balance(endAmount, END_CAPTURE, "end")]),
     selection: now.selection,
@@ -356,6 +358,34 @@ describe("dispositions carried through", () => {
     expect(cell.applied.refs).not.toContain("ev:posted@1#0");
   });
 
+  test("an own transfer sealed by its writer is folded; another kind under that release is not", async () => {
+    const at = { times: [posting("2026-03-15")], writerRelease: OWN_TRANSFER_WRITER_RELEASE };
+    const rows = new Rows()
+      .add({
+        eventId: "ev-1",
+        kind: "transfer",
+        state: "credited",
+        seq: 1,
+        ...at,
+        legs: [{ amount: "100" }, { amount: "100", subject: B, role: "increase" }],
+      })
+      .add({ eventId: "ev-2", seq: 2, ...at, legs: [{ amount: "1" }] });
+    const adapted = await adaptSelection(await rows.select(2));
+    expect(adapted.notes).toEqual([{ ref: "ev-2@1", code: "writer_unsupported" }]);
+    expect(adapted.set.writers).toEqual(["own-transfer-v1"]);
+    const alone = new Rows().add({
+      eventId: "ev-1",
+      kind: "transfer",
+      state: "credited",
+      seq: 1,
+      ...at,
+      legs: [{ amount: "100" }, { amount: "100", subject: B, role: "increase" }],
+    });
+    const cell = cellOf(await fold(await alone.select(1), "9900"));
+    expect(cell.applied.refs).toEqual(["ev-1@1#0"]);
+    expect(quantityText(cell.reconstructed)).toBe("9900");
+  });
+
   test("a kind no fold writer covers, or another writer release, is writer_unsupported", async () => {
     const rows = new Rows()
       .add({
@@ -487,7 +517,7 @@ describe("writer releases", () => {
     expect(selection.setVersion).toBe(legacy.setVersion);
     const state = await fold(selection, "9900");
     expect(state.manifest.writers).toEqual(["card-settlement-review"]);
-    expect(state.manifest.adapterRelease).toBe("reconstruction-adapter-b-v2");
+    expect(state.manifest.adapterRelease).toBe("reconstruction-adapter-b-v3");
     expect(quantityText(cellOf(state).reconstructed)).toBe("9900");
     expect(cellOf(state).applied.refs).toEqual(["ev-new@1#0"]);
     expect(cellOf(state).gaps).not.toContain("writer_unsupported");

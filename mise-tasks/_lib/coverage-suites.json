@@ -115,6 +115,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-jal-mileage-bank",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-jal-mileage-bank",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/collector-mizuho",
     "suite": "bun",
     "partition": "checks"
@@ -155,6 +165,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-recruit",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-recruit",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/collector-sbi-securities",
     "suite": "bun",
     "partition": "checks"
@@ -181,6 +201,16 @@
   },
   {
     "workspace": "services/collector-sbi-vc-trade",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-smart-ex",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-smart-ex",
     "suite": "vitest",
     "partition": "checks"
   },
@@ -221,6 +251,26 @@
   },
   {
     "workspace": "services/collector-vpoint",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-wester-points",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-wester-points",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-yodobashi",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-yodobashi",
     "suite": "vitest",
     "partition": "checks"
   },

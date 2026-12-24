@@ -36,6 +36,7 @@ const row = (id: number, account: string, amount: string): OwnTransferRowInput =
   amount,
   currency: "JPY",
   postingDate: "2030-01-10",
+  link: null,
 });
 
 async function proposals(rows: OwnTransferRowInput[]) {
@@ -51,6 +52,7 @@ async function proposals(rows: OwnTransferRowInput[]) {
       currencyRule: "same-currency",
       window: { minDaysAfterDebit: 0, maxDaysAfterDebit: 2 },
       difference: { rule: "exact" },
+      link: { rule: "none" },
     },
     identityEpoch: INITIAL_IDENTITY_EPOCH,
     held: { keys: [], aliasClasses: [] },
@@ -168,7 +170,7 @@ describe("own_transfer_proposals", () => {
       debit_observation_id: 1,
       credit_observation_id: 2,
       policy_version: "synthetic-own-transfer-policy-1",
-      engine_release: "own-transfer-proposals-v1",
+      engine_release: "own-transfer-proposals-v2",
       identity_epoch: INITIAL_IDENTITY_EPOCH,
     });
     expect(JSON.stringify(rows)).not.toContain("1000");

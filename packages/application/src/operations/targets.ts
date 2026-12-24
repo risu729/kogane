@@ -29,6 +29,7 @@ import {
 
 import { cardSettlementPlan } from "./card-settlement-target.ts";
 import { cardDebitAccountSettingPlan } from "./card-debit-account-target.ts";
+import { OWN_TRANSFER_PLANNERS } from "./own-transfer-plan.ts";
 import { withPairPins } from "./pair-references.ts";
 
 import { ownershipReviewRequested } from "../../../domain/src/ownership-review.ts";
@@ -150,16 +151,19 @@ export type EconomicEventPlanner = (
 ) => Promise<CommandResult<{ resolved: ResolvedPlan }>>;
 
 /**
- * The economic-event planners (ADR 0054, G2 vocabulary; CORE 0071). None is
- * registered: the own-transfer planners (`own-transfer-plan.ts`, ADR 0057)
- * exist but stay out of this map until ADR 0054's production gate is met. An unregistered kind is refused with
+ * The economic-event planners (ADR 0054, G2 vocabulary; CORE 0071). Only the
+ * own-transfer withdrawal is registered (ADR 0154): the other own-transfer
+ * planners (`own-transfer-plan.ts`, ADR 0057) have no writer, so they stay out
+ * of this map. An unregistered kind is refused with
  * `unsupported_semantics` at plan, simulate, approve and commit, for every
  * principal, so no plan, approval or receipt of these kinds is ever written
  * through the lifecycle.
  */
 export const ECONOMIC_EVENT_PLANNERS: Readonly<
   Partial<Record<EconomicEventCommandKind, EconomicEventPlanner>>
-> = {};
+> = {
+  "economic-event.withdraw": OWN_TRANSFER_PLANNERS["economic-event.withdraw"],
+};
 
 export async function resolveAndSimulate(
   store: CommandStore,
