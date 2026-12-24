@@ -8,11 +8,8 @@
 // *without* stopping the rest — which is exactly why every statement of an
 // atomic command carries its own guard (unified plan 09 §2).
 import { Database } from "bun:sqlite";
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { join } from "node:path";
-import { CORE_MIGRATIONS_URL } from "../src/migrations.ts";
 import type { D1Like, D1RunResultLike, D1StatementLike } from "../src/d1.ts";
+import { coreScripts, migratedImage, stubCoreScripts } from "./migrated-sqlite.ts";
 
 /** The Layer A tables the later migrations reference, as the pipeline harness
  * declares them. Synthetic only; no provider ever appears here. */
@@ -32,54 +29,32 @@ CREATE TABLE raw_objects(sha256 TEXT PRIMARY KEY,byte_size INTEGER,blob_key TEXT
 CREATE TABLE fetch_run_ranges(id INTEGER PRIMARY KEY,fetch_run_id INTEGER,range_kind TEXT,start_value TEXT,end_value TEXT);
 CREATE TABLE artifact_ranges(id INTEGER PRIMARY KEY,fetch_artifact_id INTEGER,range_kind TEXT,start_value TEXT,end_value TEXT);`;
 
+// The two schemas nearly every suite starts from. Read while the module loads:
+// the first worker on a machine still runs the migrations, which can take most
+// of a case's default 5 s (./migrated-sqlite.ts).
+const coreImage = migratedImage([LAYER_A, ...stubCoreScripts()], false);
+const fullCoreImage = migratedImage(coreScripts(), true);
+
 /** CORE from migration `from` onwards (up to, not including, `before`), applied in order over the Layer A stub. */
 export function coreDatabase(from = "0017", before = "9999"): Database {
-  const directory = fileURLToPath(CORE_MIGRATIONS_URL);
-  const db = new Database(":memory:");
-  db.exec(LAYER_A);
-  for (const name of readdirSync(directory)
-    // 0043 only cleans bootstrap rows in the full Layer A schema; this stub
-    // has neither those rows nor the registry/immutability tables it touches.
-    .filter(
-      (entry) =>
-        entry.endsWith(".sql") &&
-        entry >= from &&
-        entry < before &&
-        entry !== "0043_remove_synthetic_bootstrap.sql",
-    )
-    .sort())
-    db.exec(readFileSync(join(directory, name), "utf8"));
-  return db;
+  return Database.deserialize(
+    from === "0017" && before === "9999"
+      ? coreImage
+      : migratedImage([LAYER_A, ...stubCoreScripts(from, before)], false),
+  );
 }
 
 /**
  * The whole of CORE from 0001, on a database that enforces foreign keys the
  * way D1 does: for the commands whose guards restate Layer A columns (the
  * seal), the real registry, run and artifact tables with all their triggers.
+ * Never analyzed. Each call gets its own copy.
  */
 export function fullCoreDatabase(): Database {
-  // Every migration runs once per process; each call gets its own copy of the
-  // resulting file image. Replaying all of CORE per call took most of a
-  // test's default 5 s budget on a loaded CI runner when a test built two.
-  // The first call still migrates, so a suite that uses this builds it in
-  // `beforeAll` with its own timeout rather than inside its first test.
-  coreImage ??= migratedCoreImage();
-  const db = Database.deserialize(coreImage);
+  const db = Database.deserialize(fullCoreImage);
+  // A connection setting, not part of the copied bytes.
   db.exec("PRAGMA foreign_keys=ON");
   return db;
-}
-let coreImage: Uint8Array | undefined;
-function migratedCoreImage(): Uint8Array {
-  const directory = fileURLToPath(CORE_MIGRATIONS_URL);
-  const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys=ON");
-  for (const name of readdirSync(directory)
-    .filter((entry) => entry.endsWith(".sql"))
-    .sort())
-    db.exec(readFileSync(join(directory, name), "utf8"));
-  const image = db.serialize();
-  db.close();
-  return image;
 }
 
 class SqliteStatement implements D1StatementLike {

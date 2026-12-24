@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-} from "../../../packages/storage-d1/src/migrations.ts";
+import { Miniflare } from "miniflare";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { sbiRunPlan } from "../../collector-sbi-securities/src/shared-run.ts";
 import { collectIncomeHistory } from "../../collector-sbi-securities/src/income-history.ts";
@@ -21,21 +16,21 @@ import { snapshotCtes, CURRENT_SNAPSHOT } from "../../../packages/parsers/src/sn
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { parseJob } from "../src/worker.ts";
 import { applyTestSql } from "./migration-setup.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 let mf: Miniflare;
 let env: Env;
 beforeEach(async () => {
-  mf = new Miniflare(
-    convertV4MiniflareOptions({
+  mf = await startMigratedMiniflare(
+    {
       modules: true,
       script: "export default {};",
       compatibilityDate: "2026-09-07",
       d1Databases: ["DB"],
       r2Buckets: ["EVIDENCE"],
-    }),
+    },
+    { DB: coreScripts() },
   );
   const DB = await mf.getD1Database("DB");
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await applyTestSql(DB, migrationSql(CORE_MIGRATIONS_URL, file));
   await applyTestSql(
     DB,
     readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
