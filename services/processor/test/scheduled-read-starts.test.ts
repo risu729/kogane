@@ -23,7 +23,11 @@ import { retireReplacedJobsSql } from "../src/job-retirement-sql.ts";
 import { PARSE_MAX_ATTEMPTS } from "../src/lane-budgets.ts";
 import { READY_JOBS_SQL } from "../src/parse-jobs-sql.ts";
 import { upperBoundSql } from "../src/price-promotion-job.ts";
-import { REWARD_PROMOTION_RELEASE, rewardCandidateQuery } from "../src/reward-claims-job.ts";
+import {
+  PROMOTION_RULES,
+  REWARD_PROMOTION_RELEASE,
+  rewardCandidateQuery,
+} from "../src/reward-claims-job.ts";
 import { copyIntoD1 } from "./support/d1-copy.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -42,7 +46,7 @@ const LANES = ["incremental", "repair", "replay"] as const;
 const REGISTRY = JSON.stringify(
   PARSERS.map(({ name, version }) => ({ name, version, parts: version.split(".").map(Number) })),
 );
-/** Balance rows by parser: every rule family, and parsers no rule names under the same sources. */
+/** Balance rows by parser: three of the rule parsers, and parsers no rule names under the same sources. */
 const FAMILIES = [
   ["mobile-suica", "mobile-suica-sf-history", "history", "sf_balance_after_transaction", "JPY"],
   ["v-point", "v-point-balance-info", "balance-info", "available_point_bucket", "V_POINT"],
@@ -323,7 +327,7 @@ const mf = new Miniflare(
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
-    d1Databases: ["SMALL", "LARGE"],
+    d1Databases: ["SMALL", "LARGE", "CANDIDATES"],
   }),
 );
 await mf.ready;
@@ -396,8 +400,11 @@ test("each read starts from the rows that can match, without table statistics", 
   }
 });
 
-/** The same pending run, ready job, failed jobs and unclaimed balances over `days` of other history. */
-function historyStore(days: number): Database {
+/**
+ * The same pending run, ready job and failed jobs over `days` of history no
+ * read can match, with `candidates` captures of a rule parser.
+ */
+function historyStore(days: number, candidates: number): Database {
   const store = new QualityStore();
   const { db } = store;
   db.transaction(() => {
@@ -419,7 +426,7 @@ function historyStore(days: number): Database {
         insertPriced(db, parse, "position");
       }
     }
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < candidates; index += 1) {
       const artifact = capture("mobile-suica", "history", NOW + index);
       const parse = store.parse(artifact, "mobile-suica-sf-history", { kind: "published" })!;
       insertBalance(db, parse, ["mobile-suica:sf", "sf_balance_after_transaction", "1", "JPY"]);
@@ -448,6 +455,12 @@ function historyStore(days: number): Database {
   return db;
 }
 
+/** Captures of a rule parser in the stores the reads are measured on, and how many one store adds. */
+const CANDIDATES = 5;
+const MORE_CANDIDATES = 100;
+/** The most rows one more published capture of a rule parser may cost the candidate page. */
+const ROWS_PER_CANDIDATE = 20;
+
 test("rows read do not grow with history that cannot match, and fall below the text replaced", async () => {
   const { bindings } = rewardCandidateQuery(REWARD_PROMOTION_RELEASE, 500);
   const args: Record<keyof Reads, readonly (string | number | null)[]> = {
@@ -461,16 +474,17 @@ test("rows read do not grow with history that cannot match, and fall below the t
   await Promise.all(
     (
       [
-        ["SMALL", 30],
-        ["LARGE", 60],
+        ["SMALL", 30, CANDIDATES],
+        ["LARGE", 60, CANDIDATES],
+        ["CANDIDATES", 30, CANDIDATES + MORE_CANDIDATES],
       ] as const
-    ).map(async ([name, days]) => {
+    ).map(async ([name, days, candidates]) => {
       const db = await mf.getD1Database(name);
       for (const file of migrationFiles(CORE_MIGRATIONS_URL))
         await db.batch(
           splitSqlStatements(migrationSql(CORE_MIGRATIONS_URL, file)).map((sql) => db.prepare(sql)),
         );
-      const source = historyStore(days);
+      const source = historyStore(days, candidates);
       await copyIntoD1(source, db);
       source.close();
       const read = async (key: keyof Reads, sql: string) =>
@@ -490,7 +504,7 @@ test("rows read do not grow with history that cannot match, and fall below the t
       measured[name] = result;
     }),
   );
-  const { SMALL: small, LARGE: large } = measured;
+  const { SMALL: small, LARGE: large, CANDIDATES: more } = measured;
   console.table(
     (Object.keys(args) as (keyof Reads)[]).map((read) => ({
       read,
@@ -498,6 +512,7 @@ test("rows read do not grow with history that cannot match, and fall below the t
       "30 days, after": small![read].after,
       "60 days, before": large![read].before,
       "60 days, after": large![read].after,
+      [`30 days, ${MORE_CANDIDATES} more candidates, after`]: more![read].after,
     })),
   );
   for (const read of Object.keys(args) as (keyof Reads)[]) {
@@ -510,8 +525,29 @@ test("rows read do not grow with history that cannot match, and fall below the t
       cheaper: true,
     });
   }
+  const perCandidate = (more!.reward.after - small!.reward.after) / MORE_CANDIDATES;
+  expect({ perCandidate, bounded: perCandidate <= ROWS_PER_CANDIDATE }).toMatchObject({
+    bounded: true,
+  });
 }, 120_000);
 
 test.todo(
   "reward candidates: rows read at 2N of the rule parsers' own history within a small constant of N (issue #1491)",
 );
+// The candidate page is an exception of ADR 0129's decision 8 that the plan
+// lint no longer sees, because it searches instead of scanning
+// (docs/observation-lanes.md, Lanes). It expires with the lint's own entries.
+test("the reward candidate page's growth with the rule parsers' history is an exception that has not expired (issue #1491)", () => {
+  expect(Date.now()).toBeLessThan(Date.parse("2027-03-31T23:59:59Z"));
+});
+
+test("the candidate walk starts from every rule's parser, each once", () => {
+  const { sql, bindings } = rewardCandidateQuery(REWARD_PROMOTION_RELEASE, 1);
+  const walked = /pub\.parser_name IN \(([^)]*)\)/u
+    .exec(sql)![1]!
+    .split(",")
+    .map((placeholder) => String(bindings[Number(placeholder.slice(1)) - 1]));
+  expect(walked.sort()).toEqual(
+    [...new Set(PROMOTION_RULES.map((rule) => rule.parserName))].sort(),
+  );
+});

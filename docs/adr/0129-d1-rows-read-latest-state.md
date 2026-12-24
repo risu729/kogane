@@ -888,11 +888,12 @@ settlement facts and the J-POINT cohort. They are measured again after C.
 
 ### Consequences
 
-- The reward candidate page still grows with the rule parsers' own history, so
-  it stays an open limit. It no longer scans a table, so
-  `tick-query-plan.test.ts` has no entry for it; the limit is a `test.todo` in
-  `scheduled-read-starts.test.ts` and is recorded in
-  [observation lanes](../observation-lanes.md#lanes).
+- The reward candidate page still grows with the rule parsers' own history,
+  about 15 rows for each published capture with one balance in the D1 test. It
+  stays an exception of decision 8. The plan lint no longer sees it, because it
+  searches instead of scanning, so `scheduled-read-starts.test.ts` holds its
+  expiry date and its row ceiling.
+  [Observation lanes](../observation-lanes.md#lanes) records the limit.
 - That page sorts all remaining candidates before its `LIMIT`. A new promotion
   release, which makes every published balance of the rule parsers a candidate
   again, pays for that sort on each page until it has caught up.
@@ -906,13 +907,13 @@ settlement facts and the J-POINT cohort. They are measured again after C.
 ### Verification
 
 `services/processor/test/scheduled-read-starts.test.ts` compares each text of
-part A with the frozen text it replaced on 24 random stores: moved
-publications, pending and failed parses, hidden runs, claims of two releases,
-and jobs of every lane, status, clock, attempt count and plan state. Five
-deliberately wrong variants must each be told apart. It checks the plans without
-statistics and measures D1 rows read over 30 and 60 days of history that cannot
-match: all four stay constant. The reward read is also compared with two older
-frozen texts in `reward-claims-query-differential.test.ts`.
+part A with the frozen text it replaced on 24 random stores: moved publications,
+pending and failed parses, hidden runs, claims of two releases, and jobs of
+every lane, status, clock, attempt count and plan state. Five deliberately wrong
+variants must each be told apart. It checks the plans without statistics and
+measures D1 rows read over 30 and 60 days of history that cannot match: every
+read stays constant. The reward read is also compared with two older frozen
+texts in `reward-claims-query-differential.test.ts`.
 
 In production on 2026-12-24 UTC, before the change, the new valuation bound read
 2 rows, the new ready query 3, and the retirement's selection (without its

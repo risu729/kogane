@@ -1,6 +1,6 @@
 // The parse lanes' job reads (`runLane`, worker.ts). They live outside worker.ts
-// because a Worker's entry module may export handlers only, and the tests read
-// these texts.
+// because the test harness runs that module as a Worker, whose named exports may
+// only be handlers and functions, and the tests read these texts.
 
 /**
  * Whether a job of lane ?1 can still run: attempts left (?2), a deployed

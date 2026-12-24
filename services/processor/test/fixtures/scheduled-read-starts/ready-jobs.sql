@@ -1,4 +1,4 @@
--- The parse lanes' ready query (`runLane`, worker.ts) exactly as 565bda62 shipped it, before the change of
+-- The parse lanes' ready query (`runLane`, worker.ts) as 565bda62 shipped it, less trailing whitespace, before the change of
 -- ADR 0129's amendment of 2026-12-24. Frozen for the differential tests in
 -- test/scheduled-read-starts.test.ts: never edit it, never derive it from src/.
 SELECT * FROM observation_parse_jobs j WHERE j.lane=?1 AND j.attempts<?2

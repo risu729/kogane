@@ -1,4 +1,4 @@
--- The replaced-job retirement (`retireReplacedJobsSql(false)`) exactly as 565bda62 shipped it, before the change of
+-- The replaced-job retirement (`retireReplacedJobsSql(false)`) as 565bda62 shipped it, less trailing whitespace, before the change of
 -- ADR 0129's amendment of 2026-12-24. Frozen for the differential tests in
 -- test/scheduled-read-starts.test.ts: never edit it, never derive it from src/.
 WITH registry AS (
