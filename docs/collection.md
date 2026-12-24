@@ -624,7 +624,12 @@ The unit key is the account identity the parser requires,
 domain-separated SHA-256 of
 `["moneyforward-account-v2", account[id_hash], service[id]]`, read from each
 account-detail page with the retired importer's checks
-(`src/account-identity.ts`). No secret is involved. The artifact keys stay
+(`src/account-identity.ts`). A securities account's page has no transaction
+ledger and neither input: the run asks for none of its months, and its identity
+is the digest of `["moneyforward-account-v2", account id]` with the id from the
+index
+([ADR 0027, amendment 2026-12-24](adr/0027-moneyforward-collector-account-identity.md#amendment-2026-12-24-an-account-without-a-transaction-ledger)).
+No secret is involved. The artifact keys stay
 positional. When any account's tuple is absent or fails a check, the whole run
 keeps positional units (`account-NN`, from the filename grammar), which the
 parsers reject (`parser_rejected`); the persist diagnostic carries
