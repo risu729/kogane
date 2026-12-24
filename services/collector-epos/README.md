@@ -10,9 +10,10 @@ The `kogane-epos-collector` Worker opens a fresh desktop browser with the
 `BROWSER` binding. Browser Run handles both the normal sign-in and the
 inquiries. There is no Container, Durable Object, saved login, local session
 transfer or credential in R2. The owner supplies `EPOS_USER_ID` and
-`EPOS_PASSWORD` as Worker secrets. Missing configuration stops before
-launch. The live device used for the [route check](../../docs/sources/epos.md)
-had Pateat. This Worker has no dependency on that extension.
+`EPOS_PASSWORD` as Worker secrets. Missing configuration, or a value with a line
+break or another control character, stops before launch. The live device used
+for the [route check](../../docs/sources/epos.md) had Pateat. This Worker has no
+dependency on that extension.
 
 The Worker validates the EPOS Net origin, login page, named form, controls
 and POST destination before filling each field and again before one submit.
@@ -33,8 +34,9 @@ the run. The Worker inherits account limits. Logs contain counts, codes and a
 redacted trace of named operations. The trace has a line for each document, XHR
 and fetch response from `www.eposcard.co.jp`, the number of login submissions,
 stopped repeats and dismissed dialogs, and, when a login fails, the page it
-stopped on. Its title and first refusal line are added only when the page is not
-a member page.
+stopped on. If that is the login form, its title and first
+refusal line are added. Of any other page, only the word that reads as a
+refusal is.
 
 ## What gets stored
 

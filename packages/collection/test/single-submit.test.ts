@@ -7,11 +7,12 @@ async function guarded() {
   const seen: string[] = [];
   const counts = { sent: 0, blocked: 0 };
   let listener: (request: object) => void = () => {};
-  let on = false;
+  const on: string[] = [];
   await guardSingleSubmit(
     {
       on: (_event, handler) => (listener = handler),
-      setRequestInterception: async (value) => void (on = value),
+      setBypassServiceWorker: async (value) => void on.push("bypass " + value),
+      setRequestInterception: async (value) => void on.push("intercept " + value),
     },
     LOGIN,
     {
@@ -19,7 +20,7 @@ async function guarded() {
       onRepeat: (blocked) => (counts.blocked = blocked),
     },
   );
-  expect(on).toBe(true);
+  expect(on).toEqual(["bypass true", "intercept true"]);
   const hop = (method: string, url: string) => ({ url: () => url, method: () => method });
   return {
     counts,
@@ -76,10 +77,12 @@ test("a page that closed meanwhile rejects nothing into the run", async () => {
   await Bun.sleep(0);
 });
 
-test("it rejects when interception can't be turned on", async () => {
-  const page = {
-    on: () => {},
-    setRequestInterception: () => Promise.reject(new Error("synthetic")),
-  };
-  expect(guardSingleSubmit(page, LOGIN)).rejects.toThrow("synthetic");
+test("it rejects when either protection can't be turned on", async () => {
+  const works = async () => {};
+  const fails = () => Promise.reject(new Error("synthetic"));
+  for (const page of [
+    { on: () => {}, setBypassServiceWorker: works, setRequestInterception: fails },
+    { on: () => {}, setBypassServiceWorker: fails, setRequestInterception: works },
+  ])
+    await expect(guardSingleSubmit(page, LOGIN)).rejects.toThrow("synthetic");
 });

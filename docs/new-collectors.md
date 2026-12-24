@@ -81,7 +81,7 @@ Kogane runs three kinds of route today:
 | A file the owner downloads by hand (CSV, PDF) or a local run | **Not supported.** No route writes a file from the owner's PC to the shared `DATA` bucket; `kogane.ops.import.request` only registers a run whose terminal is already there | —                                                                      |
 
 A login form in Browser Run needs `guardSingleSubmit`
-(`packages/collection/src/single-submit.ts`) before the credentials are typed.
+(`packages/collection/src/single-submit.ts`) before the login page is opened.
 Without it, an answer that calls `location.reload()` makes Chromium send the
 login again, many times in one run, and the provider can lock the account.
 

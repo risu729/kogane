@@ -64,8 +64,7 @@ function step<T>(
   );
 }
 
-/** Where a failed sign-in stopped. The title and the notice are read only
- * outside a member page, whose text can name the member or a purchase. */
+/** Where a failed sign-in stopped, and what `loginNotice` may say of it. */
 async function loginContext(page: Page): Promise<PageContext | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const text = await Promise.race([
@@ -139,7 +138,9 @@ export async function openSession(
   credentials: Credentials,
   trace: Trace,
 ): Promise<MemberSession> {
-  if (!credentials.userId || !credentials.password) throw new EposFailure("not-configured");
+  // Puppeteer types a line break as Enter, which would submit a half-filled form.
+  if ([credentials.userId, credentials.password].some((value) => !value || /\p{Cc}/u.test(value)))
+    throw new EposFailure("not-configured");
   trace.secret(credentials.userId);
   trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
@@ -162,7 +163,9 @@ export async function openSession(
     // An open dialog stops every script in the page.
     page.on("dialog", (dialog) => {
       trace.count("dialogs", ++dialogs);
-      dialog.dismiss().catch(() => {});
+      // Dismissing this one would cancel the navigation it asks about.
+      const answer = dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss();
+      answer.catch(() => {});
     });
     return {
       signIn: () =>

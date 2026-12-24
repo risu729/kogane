@@ -18,6 +18,7 @@ interface PausedRequest {
 /** The structural slice of a Puppeteer page this needs. `on` has a generic
  * event map there, so the listener's argument is checked inside it. */
 interface InterceptedPage {
+  setBypassServiceWorker(bypass: boolean): Promise<void>;
   setRequestInterception(on: boolean): Promise<void>;
   on(event: "request", listener: (request: any) => void): unknown;
 }
@@ -32,15 +33,20 @@ export interface SingleSubmitOptions {
 const address = (url: string) => url.split(/[?#]/u, 1)[0]!;
 
 /**
- * Lets one POST to `loginPostUrl` leave the page and aborts every later one,
- * for as long as the page lives. Await it before the credentials are typed: if
- * interception can't be turned on, it rejects and nothing may be submitted.
+ * Lets one POST to `loginPostUrl` leave the page and aborts every later one.
+ * Await it before the login page is opened, and require that page's response:
+ * Puppeteer hides a browser that can't intercept, and then has no response to
+ * return. A rejection here means that nothing may be submitted.
  *
  * A 307 or 308 answer moves the same POST to another address. That hop is let
  * through once, and its address is then guarded as well.
  *
- * The page's other requests go on unchanged. Nothing else may intercept
- * requests on this page.
+ * The page's other requests go on unchanged, but no longer through a service
+ * worker, which would send the POST where the page can't stop it. Nothing else
+ * may intercept requests on this page.
+ *
+ * The guard ends with the connection to the browser. Close the browser, and do
+ * not only disconnect from it, when a sign-in fails.
  */
 export async function guardSingleSubmit(
   page: InterceptedPage,
@@ -70,5 +76,6 @@ export async function guardSingleSubmit(
     request.continue().catch(ignore);
     if (submits) options.onSubmit?.(sent.size);
   });
+  await page.setBypassServiceWorker(true);
   await page.setRequestInterception(true);
 }

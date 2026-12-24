@@ -129,6 +129,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
           return Object.assign(page, {
             on: (event: string, listener: (request: object) => void) =>
               event === "request" ? (decide = listener) : on(event, listener),
+            setBypassServiceWorker: async () => {},
             setRequestInterception: async (value: boolean) => {
               if (!interceptable) throw new Error("synthetic");
               intercepting = value;
@@ -159,15 +160,11 @@ beforeEach(() => {
   afterLogin = { path: HOME, html: MEMBER };
 });
 
-async function open(beforeLogin = async () => {}) {
+async function open(beforeLogin = async () => {}, password = "synthetic") {
   const trace = createTrace("epos", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
-  return openSession(
-    {} as BrowserRun,
-    { userId: "test-identity", password: "synthetic", beforeLogin },
-    trace,
-  );
+  return openSession({} as BrowserRun, { userId: "test-identity", password, beforeLogin }, trace);
 }
 
 const code = (task: Promise<unknown>) =>
@@ -276,10 +273,11 @@ test("a refused login leaves the answer, the page and the notice in the trace", 
   expect(lines.join("\n")).not.toMatch(/test-identity|または synthetic/u);
 });
 
-test("an unexpected member page leaves only its path in the trace", async () => {
+test("an unexpected member page leaves only its path and a fixed word in the trace", async () => {
   afterLogin = {
     path: base + "login/other.do",
-    html: MEMBER + "<title>SYNTHETIC NAME</title><p>SYNTHETIC STORE のご利用が制限されています</p>",
+    // The logout is an image here, so no text says that this is a member page.
+    html: "<title>SYNTHETIC NAME</title><p>SYNTHETIC STORE のご利用が制限されています</p>",
   };
   const session = await open();
   expect(await code(session.signIn())).toBe("login-unconfirmed");
@@ -290,7 +288,11 @@ test("an unexpected member page leaves only its path in the trace", async () => 
   expect(failed.map((r) => [r.op, r.page])).toEqual(
     ["login-submit", "member-login"].map((op) => [
       op,
-      { host: "www.eposcard.co.jp", path: "/memberservice/pc/login/other.do" },
+      {
+        host: "www.eposcard.co.jp",
+        path: "/memberservice/pc/login/other.do",
+        notice: "制限され",
+      },
     ]),
   );
 });
@@ -306,6 +308,11 @@ test("a dialog on the login page is dismissed and counted", async () => {
   expect(lines.map((line) => JSON.parse(line))).toContainEqual(
     expect.objectContaining({ kind: "count", name: "dialogs", value: 1 }),
   );
+});
+
+test("a secret with a line break is refused before a browser starts", async () => {
+  expect(await code(open(undefined, "synthetic\n"))).toBe("not-configured");
+  expect(lines).toEqual([]);
 });
 
 test("no login is posted when its attempt cannot be recorded", async () => {
