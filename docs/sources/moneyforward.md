@@ -11,9 +11,9 @@
 - Collector: `services/collector-moneyforward`
 - Scope: linked institution lists, account details, latest 12 months of monthly
   statement fragments in authenticated MoneyForward ME screens
-- Out of scope: requests to refresh financial institutions, adding/deleting
-  links, transfers/payments/transactions, MoneyForward settings changes, claims
-  of completeness equivalent to official provider statements
+- Out of scope: adding/deleting links, transfers/payments/transactions,
+  MoneyForward settings changes, claims of completeness equivalent to official
+  provider statements
 
 ## Conclusion
 
@@ -312,7 +312,8 @@ row id.
   `アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
 - The `更新` button posts `/faggregation_queue2/{id}` (a refresh request,
   [observed once below](#one-link-refreshed-on-2026-12-24)). The collector does
-  not send it, nor `金融機関からのデータ一括更新`.
+  not send it, nor `金融機関からのデータ一括更新`; it refreshes links through
+  [the list of every link](#every-link-listed-and-refreshed-on-2026-12-24).
 
 The 2026-11-20 and 2026-11-28 captures show one link in `設定エラー` since
 11-01 02:31 JST with its last fetch on 09-22 02:45 JST, and three `正常`.
@@ -352,8 +353,42 @@ bank link in the owner's signed-in Chrome, on 2026-12-24 at about 13:14 UTC
   second factor. An unclear outcome must not be sent again.
 
 The browser index listed the same four links as the collector's. The owner
-reports that MoneyForward opened from the SMBC app shows more; that view has not
-been examined.
+reports that MoneyForward opened from the SMBC app shows more; that view is the
+next section.
+
+## Every link listed and refreshed on 2026-12-24
+
+The free plan shows four links in full on `/accounts`. A second MoneyForward
+page lists all of them and can refresh each one. Only the structure was
+recorded, in the owner's signed-in Chrome.
+
+- **Page:** `https://moneyforward.com/vault?return_url=vpass://`, opened with a
+  MoneyForward ME session, redirects to
+  `https://account.moneyforward.com/yushan/accounts`. It needs no sign-in of its
+  own.
+- **List:** the page reads `GET https://api.account.moneyforward.com/accounts`,
+  an event stream that stays open. Its first `account-list-update` event holds
+  `{ account_list: [...] }`, 37 links in 16 KB. Each has `id`, `service_name`,
+  `service_category_name`, `last_succeeded_at`, `last_aggregated_at`,
+  `next_aggregated_at`, `is_suspended`, `status_code`, `status_message` and
+  `error_code`, besides display fields. The times are RFC 3339 with an offset;
+  `next_aggregated_at` is absent when no automatic update is planned.
+- **States:** `status_code` 0 is normal. A link that needs the owner to
+  authenticate again has code 2 and still a next time. Three links with code 0
+  had no update since August and are not updated automatically.
+- **Refresh:**
+  `POST https://api.account.moneyforward.com/accounts/aggregate/{id}` without a
+  body. `last_aggregated_at` moves when the update ends, also after a temporary
+  error; `last_succeeded_at` only after a success.
+- **Next automatic update:** a press recomputes `next_aggregated_at`. Pressing
+  one link a second time gave it another, earlier time, so it is counted from
+  the last update with a part that varies. After the presses
+  every normal link was next due 35 hours or more later; one with a temporary
+  error, 16 hours later.
+- **Result:** 28 links were pressed one after another. 26 ended normally and two
+  with a temporary error. No limit, confirmation or second factor appeared.
+- **Not observed:** a refused press, a limit on presses per day, and whether the
+  collector's passkey session is accepted there as the browser's is.
 
 ## Runtime feasibility and recommendation
 
@@ -383,8 +418,7 @@ central runs; replay under new fixed contract namespaces.
 
 - MoneyForward HTML revision/private route change frequency in long-term
   operation
-- Actual source refresh frequency/delays for free accounts, and any limit on
-  refreshing one link by request; the free plan has
+- Any limit on how often one link may be refreshed by request; the free plan has
   [no bulk refresh or increased frequency](smbc-bank.md)
 - Safe official export routes for off-screen data older than 12 months
 - Per-linked-source pending/posted semantics and reconciliation with official

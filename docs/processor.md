@@ -1225,7 +1225,10 @@ primary key.
 
 Manifest `1.2.0` also matches the exact EPOS Net login notice. It first
 looks for a recorded `epos-net` attempt in the stated minute through
-receipt. With no such attempt it checks the latest MoneyForward run and
+receipt, then an unclaimed press of MoneyForward's 更新 that its collector
+recorded from four minutes before that minute
+([ADR 0140](adr/0140-login-notice-correlation.md#amendment-2026-12-24--a-recorded-press-explains-the-notice)).
+With neither it checks the latest MoneyForward run and
 the published account index in the claim transaction. A single fresh
 successful institution minute must agree with the notice and a verified
 v2 provider on the same run's detail. Missing, late, contradictory and

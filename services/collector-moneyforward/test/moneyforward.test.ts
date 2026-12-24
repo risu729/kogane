@@ -147,6 +147,173 @@ describe("login record", () => {
   });
 });
 
+// The links are refreshed after the sign-in is proven and before any page that
+// is stored (ADR 0132, amendment 2026-12-24).
+describe("link refresh", () => {
+  const list = (fetchedAt: string) =>
+    `event: account-list-update\ndata: ${JSON.stringify({
+      account_list: [
+        {
+          id: "link-1",
+          service_name: "エポス合成",
+          last_aggregated_at: fetchedAt,
+          next_aggregated_at: "2040-01-01T00:00:00+09:00",
+          is_suspended: false,
+          status_code: 0,
+        },
+      ],
+    })}\n\n`;
+  async function run(
+    answer: (route: string, pressed: boolean) => Response | Promise<Response>,
+    options: { secondIndex?: () => Response } = {},
+  ) {
+    const flow = await syntheticProvider();
+    const steps: string[] = [];
+    let pressed = false;
+    let indexes = 0;
+    const collection = await collectMoneyForward({
+      credential: flow.credential,
+      fetcher: async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        const route = `${url.hostname}${url.pathname}`;
+        const cookie = new Headers(init?.headers).get("cookie") ?? "";
+        if (route === "moneyforward.com/vault") {
+          expect(init?.signal).toBeInstanceOf(AbortSignal);
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: "https://account.moneyforward.com/yushan/accounts",
+              "set-cookie": "renewed=by-vault; Domain=moneyforward.com; Path=/; Secure",
+            },
+          });
+        }
+        if (url.hostname.endsWith("account.moneyforward.com")) {
+          expect(init?.signal).toBeInstanceOf(AbortSignal);
+          const response = answer(route, pressed);
+          if (init?.method === "POST") {
+            pressed = true;
+            steps.push("press");
+          }
+          return response;
+        }
+        if (route === "moneyforward.com/accounts") {
+          indexes += 1;
+          steps.push("index");
+          if (indexes === 2 && options.secondIndex) return options.secondIndex();
+        }
+        if (url.pathname.startsWith("/accounts/show/"))
+          steps.push(cookie.includes("renewed") ? "detail renewed" : "detail");
+        return flow.fetcher(input, init);
+      },
+      linkRefresh: {
+        beforePress: async (institution) => {
+          steps.push(`record ${institution}`);
+        },
+        onResult: (result) => steps.push(`result ${result.pressed}/${result.finished}`),
+        onFailure: () => steps.push("failure"),
+        sleep: async () => {},
+      },
+    });
+    expect(collection.accountDetailCount).toBe(2);
+    expect(collection.monthlyFragmentCount).toBe(24);
+    return steps;
+  }
+  const healthy = (route: string, pressed: boolean) =>
+    route === "api.account.moneyforward.com/accounts"
+      ? new Response(list(pressed ? "2039-01-01T00:00:00+09:00" : "2020-01-01T00:00:00+09:00"))
+      : new Response(null, { status: 200 });
+
+  test("presses before the stored index is read, and goes on with the session it left", async () => {
+    expect(await run(healthy)).toEqual([
+      "index",
+      "record エポス合成",
+      "press",
+      "result 1/1",
+      "index",
+      "detail renewed",
+      "detail renewed",
+    ]);
+  });
+
+  test("a refresh that fails or gets no answer leaves the collection as it was", async () => {
+    for (const answer of [
+      () => new Response("denied", { status: 403 }),
+      () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+    ])
+      expect(await run(answer)).toEqual(["index", "failure", "detail", "detail"]);
+  });
+
+  test("an index that cannot be read again leaves the one already read", async () => {
+    for (const secondIndex of [
+      () => new Response("unavailable", { status: 503 }),
+      () => new Response(null, { status: 302, headers: { location: "https://evil.example/" } }),
+    ])
+      expect((await run(healthy, { secondIndex })).slice(-5)).toEqual([
+        "result 1/1",
+        "index",
+        "failure",
+        "detail",
+        "detail",
+      ]);
+  });
+
+  test("the Worker presses only when enabled, records an EPOS press and logs no link", async () => {
+    for (const enabled of ["1", "0"]) {
+      const lines: string[] = [];
+      for (const level of ["log", "warn", "error"] as const)
+        spyOn(console, level).mockImplementation((line: string) => {
+          lines.push(line);
+        });
+      const flow = await syntheticProvider();
+      const presses: string[] = [];
+      spyOn(globalThis, "fetch").mockImplementation((async (
+        input: string | URL | Request,
+        init?: RequestInit,
+      ) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        if (url.pathname === "/vault")
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://account.moneyforward.com/yushan/accounts" },
+          });
+        if (init?.method === "POST" && url.hostname === "api.account.moneyforward.com") {
+          presses.push(url.pathname);
+          return new Response(null, { status: 403 });
+        }
+        return url.hostname.endsWith("account.moneyforward.com")
+          ? new Response(list("2020-01-01T00:00:00+09:00"))
+          : flow.fetcher(input, init);
+      }) as typeof fetch);
+      const result = await runSharedCollection(
+        Object.assign({} as Env, {
+          MONEYFORWARD_CREDENTIAL_JSON: JSON.stringify(flow.credential),
+          COLLECTOR_SCHEMA_VERSION: "test",
+          LINK_REFRESH_ENABLED: enabled,
+          DATA: new FakeR2Bucket(),
+        }),
+      );
+      mock.restore();
+      expect(result.status).toBe("success");
+      expect(presses).toEqual(enabled === "1" ? ["/accounts/aggregate/link-1"] : []);
+      const records = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+      // This Env has no database, so the record that would be written is logged.
+      expect(
+        records.filter((record) => record["channel"] === "moneyforward-refresh"),
+      ).toMatchObject(
+        enabled === "1" ? [{ event: "provider-login-unrecorded", source: "epos" }] : [],
+      );
+      expect(
+        records.filter((record) => record["event"] === "moneyforward-link-refresh"),
+      ).toMatchObject(
+        enabled === "1"
+          ? [{ status: "completed", listed: 1, due: 1, pressed: 0, refused: 1, finished: 0 }]
+          : [],
+      );
+      expect(lines.join("\n")).not.toMatch(/link-1|エポス/u);
+    }
+  });
+});
+
 /**
  * A synthetic Money Forward that signs in with a generated passkey and lists
  * two accounts; it records the `from` month of every monthly request by
@@ -206,6 +373,18 @@ async function syntheticProvider(
 }
 
 describe("CookieJar", () => {
+  test("a clone's later cookies do not reach the original", () => {
+    const page = new URL("https://moneyforward.com/accounts");
+    const set = (value: string) =>
+      new Response("", { headers: { "set-cookie": `session=${value}; Path=/; Secure` } });
+    const jar = new CookieJar();
+    jar.absorb(page, set("first"));
+    const copy = jar.clone();
+    copy.absorb(page, set("second"));
+    expect(copy.header(page)).toBe("session=second");
+    expect(jar.header(page)).toBe("session=first");
+  });
+
   test("keeps same-name cookies isolated by host and path", () => {
     const jar = new CookieJar();
     jar.absorb(

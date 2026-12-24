@@ -19,6 +19,7 @@ export default defineConfig({
     },
     env: {
       COLLECTOR_SCHEMA_VERSION: bindings.text("moneyforward-worker-poc-v1"),
+      LINK_REFRESH_ENABLED: bindings.text("1"),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",
         id: "b335a887-250d-45c9-bd72-af83f35fdc60",
