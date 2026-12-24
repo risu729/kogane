@@ -151,11 +151,15 @@ evidence is retained in the partial run.
 
 The owner-session check for
 [#1229](https://github.com/risu729/kogane/issues/1229) was empty even for the
-whole available window. Next-page transport therefore remains unobserved and is
-not guessed: a multi-page result still carries `history-pagination-unverified`.
-No request window parameter, persistent cursor, parser version change or broader
-coverage claim is added. See the
-[dated source observation](../../docs/sources/mizuho-bank.md#retained-period-selection-checked-on-2026-11-09-utc).
+whole available window, so the next-page request is unobserved and is never
+guessed. A history whose page counts more rows than it lists is read as shorter
+periods with the same control, halved until each fits on one page. The
+statement files are taken first, while the page still shows the whole period.
+When the periods add up to the first page's total they replace that page; if
+they don't, or a read fails, or the run's 40 such reads are used up, the page
+stays `partial` with `history-pagination-unverified`, next to the periods that
+were read. See the
+[dated source observation](../../docs/sources/mizuho-bank.md#a-shorter-period-is-answered-as-asked-2026-12-24).
 
 ## Retained evidence and coverage
 
@@ -181,11 +185,12 @@ Processor gate conservatively withholds publication for that run.
 Successful first-page acquisition with additional history available has
 `providerOutcome: success` and `coverageStatus: partial`. This permits the
 observed facts to publish without asserting complete history. No date-range
-coverage is inferred. Unobserved pagination, empty-state layouts, other account
+coverage is inferred. Unobserved empty-state layouts, other account
 types and refresh challenges fail explicitly. Account numbers are validated
 against discovery; repeated responsive balances are deduplicated within rows.
 Page-local indices are not transaction identities. Repeated identical rows
-remain separate; identity across unobserved pagination is not established. The
+remain separate, numbered within their day, so a row keeps its identity in the
+next run and in a shorter period, and the transaction list shows it once. The
 latest published complete account list replaces current balance membership;
 accounts absent from that list retain their transaction history without
 retaining their old balances as current.

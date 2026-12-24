@@ -697,6 +697,7 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                            'sbi-shinsei-top-balances-and-activity',
                            'sbi-shinsei-savings-activity',
                            'epos-payment-history',
+                           'mizuho-ordinary-history',
                            'v-point-pay-notification-event',
                            'mercari-sales-history',
                            'prestia-bank-statement'

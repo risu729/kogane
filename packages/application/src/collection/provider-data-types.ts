@@ -67,7 +67,7 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // parsed, so `document` names no parser (ADR 0136).
   "mizuho-bank": [
     collected("balance", ["mizuho-account-list"]),
-    partial("cash_movement", ["mizuho-ordinary-history"], 1229),
+    collected("cash_movement", ["mizuho-ordinary-history"]),
     // 2026-11-09: registered account lists show no held deposit products; see source notes.
     missing("term_deposit", 1241),
     missing("document", 441),

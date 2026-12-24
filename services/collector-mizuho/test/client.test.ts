@@ -288,13 +288,18 @@ describe("direct Mizuho read transport", () => {
     );
     expect(controls.fields.lstDateFromMonth).toBe("9");
   });
-  test("flags unobserved pagination without inventing a next-page request", async () => {
+  test("keeps the cut page as partial when a shorter period can't be read", async () => {
     const q = queued([html(accountHtml()), html(historyHtml(2))]);
     const result = await collectMizuho({ session: session(), fetcher: q.fetcher });
-    expect(q.calls).toHaveLength(2);
+    // The first shorter read fails (nothing is scripted for it) and is not retried.
+    expect(q.calls.map((call) => new URL(call.url).pathname)).toEqual([ACCOUNT, HISTORY, PERIOD]);
     expect(result.partial).toBe(true);
-    expect(result.issues).toEqual(["history-pagination-unverified"]);
-    expect(result.artifacts[1]?.partial).toBe(true);
+    expect(result.issues).toEqual(["read-network-error", "history-pagination-unverified"]);
+    expect(result.failedUnits).toEqual([]);
+    expect(result.artifacts.map((a) => [a.unitKey, a.partial])).toEqual([
+      ["account-list", false],
+      ["ordinary:001:1234567:page:1:1", true],
+    ]);
   });
   test("retains account evidence when authentication expires before history", async () => {
     const q = queued([
@@ -500,6 +505,173 @@ describe("direct Mizuho read transport", () => {
           html(accountHtml(), { "set-cookie": "session=secret; Domain=example.com" }),
       }),
     ).rejects.toThrow("invalid-session-cookie-update");
+  });
+});
+
+/**
+ * A synthetic bank that answers the observed period selection: it lists the
+ * first `pageSize` rows of the asked period, states the period's own total and
+ * echoes the asked dates. `days` holds one `YYYYMMDD` per row, oldest first.
+ */
+function periodBank(
+  days: readonly string[],
+  pageSize: number,
+  alter: (page: string, asked: { from: string; to: string }) => string = (page) => page,
+) {
+  const reads: string[] = [];
+  let token = 0;
+  const page = (from: string, to: string) => {
+    const rows = days.filter((day) => day >= from && day <= to);
+    const listed = rows.slice(0, pageSize);
+    const part = (text: string, start: number, end: number) =>
+      String(Number(text.slice(start, end)));
+    const controls = periodControls({
+      lstDateFromYear: part(from, 0, 4),
+      lstDateFromMonth: part(from, 4, 6),
+      lstDateFromDay: part(from, 6, 8),
+      lstDateToYear: part(to, 0, 4),
+      lstDateToMonth: part(to, 4, 6),
+      lstDateToDay: part(to, 6, 8),
+    });
+    const body = listed.map((day, index) => {
+      const id = String(index).padStart(3, "0");
+      const position = String(days.indexOf(day) + index);
+      return `<div class="box-row-tx-ditails"><div class="t1-1">${span(`txtTransCntnt_${id}`, `row ${position}`)}
+        ${span(`txtDate_${id}`, `${part(day, 0, 4)}年${part(day, 4, 6)}月${part(day, 6, 8)}日`)}</div>
+        <div class="t1-2"><span class="amount">+ 1<small>円</small></span>${span(`txtEachBal_${id}`, "1")}</div></div>`;
+    });
+    const range =
+      rows.length === 0
+        ? ""
+        : `${span("txtDispDetails", `1&nbsp;-&nbsp;${String(listed.length)}&nbsp;件`)}${span("txtAllDispDetails", String(rows.length))}`;
+    token += 1;
+    return alter(
+      form(
+        "ACCHST_04110B",
+        `${controls}${span("txtBrnch", "テスト支店")}${span("txtTransType", "普通")}${span("txtAccNo", "1234567")}${body.join("")}${range}`,
+        `token-${String(token)}`,
+      ),
+      { from, to },
+    );
+  };
+  return {
+    reads,
+    fetcher: async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (path === ACCOUNT) return html(accountHtml());
+      if (path === HISTORY) return html(page("20260901", "20261110"));
+      if (path !== PERIOD) throw new Error("unexpected synthetic call");
+      const body = new URLSearchParams(String(init.body));
+      const day = (edge: string) =>
+        `${body.get(`lstDate${edge}Year`)}${body.get(`lstDate${edge}Month`)!.padStart(2, "0")}${body.get(`lstDate${edge}Day`)!.padStart(2, "0")}`;
+      expect(body.get("_TOKEN")).toBe(`token-${String(token)}`);
+      expect([body.get("rdoPopDate"), body.get("rdoPopDaw"), body.get("txbSearchWord")]).toEqual([
+        "4",
+        "0",
+        "",
+      ]);
+      reads.push(`${day("From")}-${day("To")}`);
+      return html(page(day("From"), day("To")));
+    },
+  };
+}
+
+describe("a history longer than one page (issue 1229)", () => {
+  const PREFIX = "ordinary:001:1234567";
+
+  test("is read as shorter periods that together hold every row", async () => {
+    const days = ["20260901", "20260902", "20260930", "20261001", "20261001", "20261110"];
+    const bank = periodBank(days, 2);
+    const result = await collectMizuho({ session: session(), fetcher: bank.fetcher });
+    expect(result.partial).toBe(false);
+    expect(result.issues).toEqual([]);
+    const pages = result.artifacts.slice(1);
+    // The periods are in date order, next to each other, from the first to the last day.
+    const periods = pages.map((page) => /:period:(\d{8}):(\d{8}):page:/u.exec(page.unitKey)!);
+    expect(periods[0]![1]).toBe("20260901");
+    expect(periods.at(-1)![2]).toBe("20261110");
+    const next = (day: string) => {
+      const date = new Date(`${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + 1);
+      return date.toISOString().slice(0, 10).replaceAll("-", "");
+    };
+    for (const [index, period] of periods.entries())
+      if (index > 0) expect(period[1]).toBe(next(periods[index - 1]![2]!));
+    const listed = pages.map((page) => (String(page.body).match(/id="txtDate_/gu) ?? []).length);
+    expect(listed.reduce((sum, rows) => sum + rows, 0)).toBe(days.length);
+    expect(Math.max(...listed)).toBe(2);
+    // The cut first page is not kept beside them, and an empty period is stored as empty.
+    expect(result.artifacts.some((a) => a.unitKey.startsWith(`${PREFIX}:page:`))).toBe(false);
+    for (const [index, page] of pages.entries()) {
+      const [, from, to] = periods[index]!;
+      const rows = listed[index]!;
+      expect(page.partial).toBe(false);
+      expect(page.unitKey.endsWith(rows === 0 ? ":page:empty" : `:page:1:${String(rows)}`)).toBe(
+        true,
+      );
+      expect(page.artifactKey).toBe(
+        `ordinary/001-1234567/history/${from!}-${to!}/${rows === 0 ? "empty" : `1-${String(rows)}`}.html`,
+      );
+    }
+    expect(bank.reads.length).toBeLessThan(20);
+  });
+
+  test("keeps the cut page and every period when one day alone does not fit", async () => {
+    const bank = periodBank(["20260901", "20261001", "20261001", "20261001", "20261110"], 2);
+    const result = await collectMizuho({ session: session(), fetcher: bank.fetcher });
+    expect(result.issues).toEqual(["history-pagination-unverified"]);
+    expect(result.partial).toBe(true);
+    const partial = result.artifacts.filter((a) => a.partial).map((a) => a.unitKey);
+    expect(partial).toEqual([`${PREFIX}:page:1:2`, `${PREFIX}:period:20261001:20261001:page:1:2`]);
+    const complete = result.artifacts.filter((a) => !a.partial && a.unitKey.includes(":period:"));
+    expect(complete.filter((a) => a.unitKey.endsWith(":page:1:1"))).toHaveLength(2);
+  });
+
+  test("does not call the periods complete when they do not add up to the first total", async () => {
+    const bank = periodBank(["20260901", "20261001", "20261110"], 2, (page, asked) =>
+      asked.from === "20260901" && asked.to === "20261110"
+        ? page.replace('<span id="txtAllDispDetails">3', '<span id="txtAllDispDetails">4')
+        : page,
+    );
+    const result = await collectMizuho({ session: session(), fetcher: bank.fetcher });
+    expect(result.issues).toEqual(["history-pagination-unverified"]);
+    expect(result.artifacts[1]).toMatchObject({ unitKey: `${PREFIX}:page:1:2`, partial: true });
+    expect(result.artifacts.length).toBeGreaterThan(2);
+  });
+
+  test.each([
+    [
+      "echoes other dates",
+      (page: string) => page.replace(/(name="lstDateToDay" value=")\d+/u, "$131"),
+      "invalid-history-period",
+    ],
+    [
+      "lists a row outside the period",
+      (page: string) => page.replace(/2026年\d+月\d+日/u, "2026年8月31日"),
+      "invalid-history-period",
+    ],
+  ] as const)("stops when a shorter period %s", async (_name, alter, code) => {
+    const bank = periodBank(["20260901", "20260902", "20260903"], 2, (page, asked) =>
+      asked.to === "20261110" ? page : alter(page),
+    );
+    const result = await collectMizuho({ session: session(), fetcher: bank.fetcher });
+    expect(bank.reads).toHaveLength(1);
+    expect(result.issues).toEqual([code, "history-pagination-unverified"]);
+    expect(result.failedUnits).toEqual([]);
+    expect(result.artifacts.map((a) => [a.unitKey, a.partial])).toEqual([
+      ["account-list", false],
+      [`${PREFIX}:page:1:2`, true],
+    ]);
+  });
+
+  test("stops at the read limit", async () => {
+    const days = Array.from({ length: 71 }, (_, index) =>
+      new Date(Date.UTC(2026, 8, 1 + index)).toISOString().slice(0, 10).replaceAll("-", ""),
+    );
+    const bank = periodBank(days, 1);
+    const result = await collectMizuho({ session: session(), fetcher: bank.fetcher });
+    expect(bank.reads).toHaveLength(40);
+    expect(result.issues).toEqual(["history-pagination-unverified"]);
   });
 });
 
@@ -940,6 +1112,38 @@ describe("statement files (ADR 0136)", () => {
     ]);
     for (const call of q.calls.slice(3))
       expect(new URLSearchParams(String(call.init.body)).get("_TOKEN")).toBe("period-token");
+  });
+
+  test("downloads the files of a cut history while its page still shows the whole period", async () => {
+    const { q, result: pending } = collect([
+      html(accountHtml()),
+      html(historyHtml(2)),
+      file(csvBytes(), "x.csv"),
+      file(pdfBytes(), "x.pdf"),
+    ]);
+    const result = await pending;
+    expect(result.statementIssues).toEqual([]);
+    expect(q.calls.map((call) => new URL(call.url).pathname)).toEqual([
+      ACCOUNT,
+      HISTORY,
+      CSV,
+      PDF,
+      PERIOD,
+    ]);
+    for (const call of q.calls.slice(2, 4))
+      expect(new URLSearchParams(String(call.init.body)).get("lstDateFromMonth")).toBe("9");
+  });
+
+  test("skips the files of a cut history when its shorter reads need the time", async () => {
+    const { q, result: pending } = collect([html(accountHtml()), html(historyHtml(2))], {
+      timeoutMs: 30_000,
+    });
+    const result = await pending;
+    expect(q.calls.map((call) => new URL(call.url).pathname)).toEqual([ACCOUNT, HISTORY, PERIOD]);
+    expect(result.statementIssues).toEqual([
+      "statement-skipped-budget",
+      "statement-skipped-budget",
+    ]);
   });
 
   test("skips downloads when the run budget is low, so HTML reads keep priority", async () => {

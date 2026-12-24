@@ -160,8 +160,8 @@ test("Mizuho terminal registers, publishes exact observations and projects balan
     "SELECT parser_name,parser_version FROM published_parse_runs ORDER BY parser_name",
   ).all<{ parser_name: string; parser_version: string }>();
   expect(publications.results).toEqual([
-    { parser_name: "mizuho-account-list", parser_version: "1.0.2" },
-    { parser_name: "mizuho-ordinary-history", parser_version: "1.1.0" },
+    { parser_name: "mizuho-account-list", parser_version: "1.0.3" },
+    { parser_name: "mizuho-ordinary-history", parser_version: "1.2.0" },
   ]);
   const balances = await env.DB.prepare(
     "SELECT source_account,metric,amount_minor,instrument FROM balance_observations ORDER BY metric",
@@ -362,3 +362,62 @@ test(
   accountRemovalRegression,
   60000,
 );
+
+test("a row seen by several daily captures is listed once, equal rows of one day each", async () => {
+  const account = "003-7654321";
+  const history = (rows: string, count: number) =>
+    mizuhoHistoryHtml(rows, `1 - ${String(count)} 件`, String(count)).replace("1234567", "7654321");
+  const row = mizuhoHistoryRow("000", "+ 5", "1,234");
+  const equalRow = mizuhoHistoryRow("001", "+ 5", "1,234");
+  const later = mizuhoHistoryRow("002", "- 2", "1,232").replace("9月1日", "9月9日");
+  // One day's page, the next day's page with one more row, then the same rows
+  // read as two shorter periods.
+  const captures = [
+    [{ key: "1-2", unit: "page:1:2", html: history(row + equalRow, 2) }],
+    [{ key: "1-3", unit: "page:1:3", html: history(row + equalRow + later, 3) }],
+    [
+      {
+        key: "20260901-20260905/1-2",
+        unit: "period:20260901:20260905:page:1:2",
+        html: history(row + equalRow, 2),
+      },
+      {
+        key: "20260906-20260910/1-1",
+        unit: "period:20260906:20260910:page:1:1",
+        html: history(later, 1),
+      },
+    ],
+  ];
+  const query = transactionsSql(
+    { source: "mizuho-bank", account: "mizuho-bank:ordinary:003:7654321" },
+    0,
+  );
+  const listed: number[] = [];
+  for (const [index, pages] of captures.entries()) {
+    const runId = `mizuho-overlap-${String(index)}`;
+    await persistPages(
+      runId,
+      pages.map((page) => ({
+        key: `ordinary/${account}/history/${page.key}.html`,
+        unit: `ordinary:003:7654321:${page.unit}`,
+        html: page.html,
+      })),
+      "collector-mizuho-bank",
+      "success",
+      `2026-09-1${String(index)}T00:01:00.000Z`,
+    );
+    expect(await registerCollectionRun(env, { source: "mizuho-bank", runId })).toMatchObject({
+      outcome: "registered",
+      artifacts: pages.length,
+    });
+    expect(await sweep(env)).toMatchObject({ parsed: pages.length, error: 0 });
+    listed.push(
+      (
+        await env.DB.prepare(query.sql)
+          .bind(...query.args)
+          .all()
+      ).results.length,
+    );
+  }
+  expect(listed).toEqual([2, 3, 3]);
+}, 60000);

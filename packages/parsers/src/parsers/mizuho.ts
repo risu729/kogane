@@ -14,9 +14,34 @@ const SOURCE = "mizuho-bank";
 const ACCOUNT_DATASET = "mizuho-account-list-html";
 const HISTORY_DATASET = "mizuho-ordinary-history-html";
 // `page:<from>:<to>` is a listed page; `page:empty` the observed empty page.
-const HISTORY_UNIT = /^ordinary:(\d{3}):(\d{7}):page:(?:([1-9]\d*):([1-9]\d*)|(empty))$/u;
-const historyPageKey = (unit: RegExpExecArray): string =>
-  unit[5] === "empty" ? "empty" : `${unit[3]}-${unit[4]}`;
+// `period:<from>:<to>` names the days (YYYYMMDD) of a page read for a shorter
+// period, when the whole window did not fit on one page.
+const HISTORY_UNIT =
+  /^ordinary:(?<branch>\d{3}):(?<number>\d{7}):(?:period:(?<start>\d{8}):(?<end>\d{8}):)?page:(?:(?<from>[1-9]\d*):(?<to>[1-9]\d*)|empty)$/u;
+interface HistoryUnit {
+  branch: string;
+  number: string;
+  period: { start: string; end: string } | null;
+  /** Null for the empty page. */
+  range: { from: string; to: string } | null;
+}
+function historyUnit(unitKey: string | null | undefined): HistoryUnit | null {
+  const groups = HISTORY_UNIT.exec(unitKey ?? "")?.groups;
+  if (!groups) return null;
+  const { branch, number, start, end, from, to } = groups;
+  return {
+    branch: branch!,
+    number: number!,
+    period: start === undefined ? null : { start, end: end! },
+    range: from === undefined ? null : { from, to: to! },
+  };
+}
+const historyArtifactKey = (unit: HistoryUnit): string =>
+  [
+    `ordinary/${unit.branch}-${unit.number}/history`,
+    ...(unit.period === null ? [] : [`${unit.period.start}-${unit.period.end}`]),
+    `${unit.range === null ? "empty" : `${unit.range.from}-${unit.range.to}`}.html`,
+  ].join("/");
 
 function requireRun(artifact: ArtifactMeta): void {
   if (
@@ -58,7 +83,7 @@ const sourceAccount = (branch: string, account: string): string =>
 
 export const mizuhoAccountList: Parser = {
   name: "mizuho-account-list",
-  version: "1.0.2",
+  version: "1.0.3",
   accepts(artifact: ArtifactMeta): boolean {
     return (
       artifact.sourceId === SOURCE &&
@@ -113,37 +138,46 @@ export const mizuhoAccountList: Parser = {
 
 export const mizuhoOrdinaryHistory: Parser = {
   name: "mizuho-ordinary-history",
-  version: "1.1.0",
+  version: "1.2.0",
   accepts(artifact: ArtifactMeta): boolean {
-    const unit = HISTORY_UNIT.exec(artifact.fetchUnitKey ?? "");
+    const unit = historyUnit(artifact.fetchUnitKey);
     return (
       artifact.sourceId === SOURCE &&
       (artifact.dataset === HISTORY_DATASET || artifact.dataset === null) &&
       artifact.mime === "text/html" &&
       unit !== null &&
-      artifact.artifactKey === `ordinary/${unit[1]}-${unit[2]}/history/${historyPageKey(unit)}.html`
+      artifact.artifactKey === historyArtifactKey(unit)
     );
   },
   parse(bytes: Uint8Array, artifact: ArtifactMeta): ParseResult {
     if (!this.accepts(artifact)) throw new MizuhoParseError("invalid-artifact-metadata");
     requireRun(artifact);
-    const unit = HISTORY_UNIT.exec(artifact.fetchUnitKey!)!;
+    const unit = historyUnit(artifact.fetchUnitKey)!;
     const result = parseHistoryPage(html(bytes), {
       source: "mizuho",
       accountType: "ordinary-deposit",
       currency: "JPY",
-      branchCode: unit[1]!,
-      accountNumber: unit[2]!,
+      branchCode: unit.branch,
+      accountNumber: unit.number,
     });
     if (
-      unit[5] === "empty"
+      unit.range === null
         ? result.state !== "empty"
         : result.state !== "listed" ||
-          String(result.displayedRange.from) !== unit[3] ||
-          String(result.displayedRange.to) !== unit[4]
+          String(result.displayedRange.from) !== unit.range.from ||
+          String(result.displayedRange.to) !== unit.range.to
     ) {
       throw new MizuhoParseError("artifact-page-range-mismatch");
     }
+    const { period } = unit;
+    if (
+      period !== null &&
+      result.transactions.some((transaction) => {
+        const day = transaction.date.replaceAll("-", "");
+        return day < period.start || day > period.end;
+      })
+    )
+      throw new MizuhoParseError("artifact-page-period-mismatch");
     const account = sourceAccount(result.branchCode, result.accountNumber);
     const occurrences = new Map<string, number>();
     const observations: TransactionObservation[] = result.transactions.map((transaction) => {
@@ -175,7 +209,13 @@ export const mizuhoOrdinaryHistory: Parser = {
             amountSignSource: "provider-signed",
             identityOrigin: "provider-fields-and-occurrence",
             duplicateOccurrenceScope: "observed-page",
-            crossPageDuplicateIdentity: "unproven",
+            // A page that lists its whole period holds every row of each of its
+            // days, and equal rows share a day, so their occurrence numbers are
+            // the same in every such page. A page cut at a row proves less.
+            crossPageDuplicateIdentity:
+              result.state === "listed" && (result.hasMore || result.displayedRange.from !== 1)
+                ? "unproven"
+                : "whole-days",
             coverageScope: "observed-page-only",
             hasMore: result.hasMore,
           },
