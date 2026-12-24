@@ -401,6 +401,39 @@ export const COMPLETED_DISPOSITIONS: readonly CompletedDisposition[] = [
     liveResourceCheck:
       "no wrangler config of its own; services/collector-sbi-vc-trade links it into the bundle of kogane-sbi-vc-session-poc, so it is promoted rather than retired",
   },
+  {
+    source: "experiments/cloudflare-browser-run",
+    proposedAction: "isolate-or-promote",
+    result: "docs/research/cloudflare-browser-run.md (code removed)",
+    lastCommit: "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-vpass-browser-run-20260825 absent from the live Workers; it, its secrets and its sessions were deleted on 2026-08-26",
+  },
+  {
+    source: "experiments/cloudflare-runtime-probe",
+    proposedAction: "isolate",
+    result: "docs/research/cloudflare-runtime.md (code removed)",
+    lastCommit: "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-vpass-runtime-probe-20260825 absent from the live Workers; it and its Durable Object namespace were deleted on 2026-08-26, and its container application was never created",
+  },
+  {
+    source: "experiments/tamia-tcp-bridge",
+    proposedAction: "promote-service-if-used",
+    result: "docs/research/tamia-tcp-bridge.md (code removed)",
+    lastCommit: "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-tamia-tcp-bridge-20260825 absent from the live Workers; it and its secret were deleted on 2026-08-26, and the shared tamia Tunnel is not the probe's and stays",
+  },
+  {
+    source: "services/collector-vpoint-pay",
+    proposedAction: "retire-legacy-service",
+    result:
+      "docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint)",
+    lastCommit: "9d3ef4fd6f75e17bca349eed6b2fc213f440e389",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-vpoint-pay-collector-poc still deployed but idle, with no route, schedule, queue or email rule; its deletion through risu729/infra is approved and pending",
+  },
 ];
 
 /** Config keys that carry no runtime resource identity. */

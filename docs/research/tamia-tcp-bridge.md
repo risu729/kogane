@@ -6,7 +6,7 @@
 | Ran                               | 2026-08-25, two login attempts in total                                                                                                                                                           |
 | Lived at                          | `experiments/tamia-tcp-bridge`                                                                                                                                                                    |
 | Last commit that carried the code | `0f1e5b1fe3371c203d33830ea11c284d6fceeeec`                                                                                                                                                        |
-| Live resources                    | None. The Worker `kogane-tamia-tcp-bridge-20260825` and its `BRIDGE_TOKEN` were deleted on 2026-08-26 ([`vpass-probe-cleanup-2026-08-26.md`](vpass-probe-cleanup-2026-08-26.md)). |
+| Live resources                    | None. The Worker `kogane-tamia-tcp-bridge-20260825` and its `BRIDGE_TOKEN` were deleted on 2026-08-26 ([resource inventory at that commit](https://github.com/risu729/kogane/blob/0f1e5b1fe3371c203d33830ea11c284d6fceeeec/experiments/tamia-tcp-bridge/RESOURCE_INVENTORY.md)). |
 
 ## Purpose
 

@@ -6,7 +6,7 @@
 | Ran                               | 2026-08-25, one login attempt with a definitive result                                                                                                                                                   |
 | Lived at                          | `experiments/cloudflare-browser-run`                                                                                                                                                                     |
 | Last commit that carried the code | `0f1e5b1fe3371c203d33830ea11c284d6fceeeec`                                                                                                                                                               |
-| Live resources                    | None. The Worker `kogane-vpass-browser-run-20260825`, its secrets and its sessions were deleted on 2026-08-26 ([`vpass-probe-cleanup-2026-08-26.md`](vpass-probe-cleanup-2026-08-26.md)). |
+| Live resources                    | None. The Worker `kogane-vpass-browser-run-20260825`, its secrets and its sessions were deleted on 2026-08-26 ([resource inventory at that commit](https://github.com/risu729/kogane/blob/0f1e5b1fe3371c203d33830ea11c284d6fceeeec/experiments/cloudflare-browser-run/RESOURCE_INVENTORY.md)). |
 
 ## Purpose
 

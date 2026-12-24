@@ -6,7 +6,7 @@
 | Ran                               | 2026-08-25                                                                                                                                                                                                                                                  |
 | Lived at                          | `experiments/cloudflare-runtime-probe`                                                                                                                                                                                                                      |
 | Last commit that carried the code | `0f1e5b1fe3371c203d33830ea11c284d6fceeeec`                                                                                                                                                                                                                  |
-| Live resources                    | None. The Worker `kogane-vpass-runtime-probe-20260825` and its Durable Object namespace were deleted on 2026-08-26; no Container application or registry image ever existed ([`vpass-probe-cleanup-2026-08-26.md`](vpass-probe-cleanup-2026-08-26.md)). |
+| Live resources                    | None. The Worker `kogane-vpass-runtime-probe-20260825` and its Durable Object namespace were deleted on 2026-08-26; no Container application or registry image ever existed ([resource inventory at that commit](https://github.com/risu729/kogane/blob/0f1e5b1fe3371c203d33830ea11c284d6fceeeec/experiments/cloudflare-runtime-probe/RESOURCE_INVENTORY.md)). |
 
 ## Purpose
 
