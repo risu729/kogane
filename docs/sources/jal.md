@@ -330,29 +330,34 @@ wallet into a zero amount.
 
 ### JMB balance projection
 
-[ADR 0151](../adr/0151-jmb-mileage-balance.md) accepts one UTF-8
-`application/json` projection up to 4 KiB. Require a successful run,
-a null artifact URL, dataset and unit `miles-balance` and artifact key
-`miles-balance.json`. Use the documented member route and the exact
-visible signed-in link label. Never include its destination or click it.
-Include all matching visible summary rows and require exactly one.
-Use the whole adjacent anchor text with whitespace around the unit
-removed. The following values are synthetic.
+[ADR 0151](../adr/0151-jmb-mileage-balance.md) first accepted a projection of
+the mileage home above. No run stored it. Since the
+[amendment of 2026-12-24](../adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)
+the reader takes the [detail page](#mileage-detail-page-2026-12-24-utc) instead:
+one UTF-8 `application/json` document up to 16 KiB from a successful run, with a
+null artifact URL, dataset and unit `miles-balance` and artifact key
+`miles-balance.json`. The following values are synthetic.
 
 ```json
 {
-  "page": "https://www.jal.co.jp/ja-jp/mileage.html",
-  "signedInLink": "ログアウト",
-  "rows": [["有効マイル", "1,200マイル"]]
+  "page": "https://www121.jal.co.jp/JmbWeb/JR/CnfMlg_ja.do",
+  "title": "JALマイレージバンク - マイル詳細",
+  "balance": ["現在の有効マイル残高", "（2096年03月01日現在）", "1,200マイル"],
+  "expiry": {
+    "lines": ["積算されたﾏｲﾙの有効期限はございません。"],
+    "buckets": [
+      ["2096/03/31", "0"],
+      ["2096/04/30", "0"]
+    ]
+  }
 }
 ```
 
-A bare count, a different unit, malformed grouping or extra fields
-invalidate the projection. Refuse the guest layout even if it shows
-a number. A zero balance was not observed, so `0マイル` is refused too. The
-check did not record whether the count was grouped. The reader accepts plain
-digits and digits grouped by three. Keep the
-capture time without inventing a provider as-of time or remaining days.
+`expiry.lines` holds the text of each row of `table.termmile`, and
+`expiry.buckets` the hidden month-end amounts. Any other page, label, unit or
+grouping and any extra field invalidates the projection. A zero balance was not
+observed, so `0マイル` is refused too. An expiry block that differs from the
+observed one is kept and marked `unread`.
 
 ## Mileage detail page, 2026-12-24 UTC
 
@@ -383,6 +388,40 @@ The select `strAcuSrchTrm` has five choices: the current period, three earlier
 ones and all of them together. More detail on expiry and lifetime figures is
 behind script links that were not opened.
 
-The [reader](#jmb-balance-projection) accepts the mileage home only. This page
-needs its own artifact and reader. Not checked: a cancelled award, the layout of
-an expiry row, and whether the passkey works from Cloudflare.
+The [reader](#jmb-balance-projection) takes the balance and the expiry block of
+this page. Not checked: a cancelled award, the layout of an expiry row, and
+whether the passkey works from Cloudflare.
+
+### Structure read at about 14:40 UTC
+
+A second visit read the page's structure with every value masked.
+
+- The page is Shift_JIS. The balance is the `dl.balancemile` whose `dt em` is
+  `現在の有効マイル残高`, followed by `（YYYY年MM月DD日現在）`; its `dd` is the
+  amount. The lifetime figure uses the same class with another label.
+- The hidden form `mlgDetails` has 37 pairs of `expMlgDate` (month ends,
+  `YYYY/MM/DD`) and `expMlg`. All 37 were `0` under the sentence that no mile
+  expires.
+- Activity rows are in ascending order. A flight row has 11 cells, with the
+  flight, route and class; any other row has 8, one of them spanning four
+  columns. In every row マイル and ボーナスマイル add up to 合計マイル, and
+  有効マイル is the running balance, which ends at the displayed balance.
+- The choice `まとめて表示` returned about 13 months from the start of a month
+  on one page, without pagination. Choosing it submits the form, which passes
+  through the sign-in host again.
+
+### Sign-in and access from Cloudflare, 2026-12-24 UTC
+
+Signed out, the detail page redirects to `jallogin.jal.co.jp`. Its password form
+has a separate panel for the passkey, which opens a form with one field for the
+JMB number (7 or 9 digits). The sign-in script can ask for a one-time password
+by email or SMS after a risk check. Both hosts load in Cloudflare's Browser
+Rendering, while `www.jal.co.jp` answers `Access Denied` there, so nothing is
+read from that host.
+
+JAL's [website policy](https://www.jal.co.jp/nl/ja/footer/websitepolicy.html)
+(regional page, read on 2026-12-24) names no rule on automated reading. It
+forbids hindering other users' access and commercial use of the information. The
+page for Japan refused the request and was not read.
+[JMB's terms](https://www.jal.co.jp/jalmile/kiyaku/kiyaku_content.html) require
+the member to keep the password from others. The collector uses no password.

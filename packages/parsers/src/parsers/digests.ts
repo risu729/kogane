@@ -19,7 +19,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
     "packages/domain/src/jmb.ts":
-      "91c84a9225ef099a639084bce0c95178311369bcc638966ce4da3e96a84a5766",
+      "5f7309469023e2ffffda79d8c1e57eccfb689cebee2939bbf913d36097b3ef6b",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/merpay.ts":
@@ -83,7 +83,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
     "poc/observation-pipeline/src/parsers/jmb.ts":
-      "fe908da82c4402fada856f0b4934a4b13d818ffe70b19611704eae2295315d1b",
+      "4e403a1398fff5c4f71138c17d84b2b51b62bc93b34b16fd2eba7e600e077214",
     "poc/observation-pipeline/src/parsers/mercari.ts":
       "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
     "poc/observation-pipeline/src/parsers/merpay.ts":
@@ -373,12 +373,13 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "jal-mileage-bank-miles-balance": {
-      version: "1.0.0",
-      codeDigest: "b284e4965c6482546b3c29a59e00c0af74e7740b40516e5c6704d4f0802705ee",
+      version: "2.0.0",
+      codeDigest: "becb7215450ea8e48912845d63cb75067133fc5a0c07767ffc3d78021e94c84f",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
         "packages/domain/src/jmb.ts",
+        "packages/domain/src/time.ts",
         "packages/domain/src/values.ts",
         "packages/observation-shared/src/normalized-decimal.ts",
         "poc/observation-pipeline/src/money.ts",

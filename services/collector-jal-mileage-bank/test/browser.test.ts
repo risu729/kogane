@@ -1,0 +1,267 @@
+// Drives the real browser module against synthetic pages in an offline
+// Chromium, whose own virtual authenticator answers with a test passkey. Only
+// the Browser Run launch and three Puppeteer names differ.
+import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+import { chromium } from "playwright";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
+import type { JmbFailure } from "../src/collection";
+import { readPasskey } from "../src/passkey";
+import { detailPage, LOGIN_PAGE, OTP_SCREEN } from "./markup";
+import { passkeySecret } from "./passkey-fixture";
+
+const DETAIL = "https://www121.jal.co.jp/JmbWeb/JR/CnfMlg_ja.do";
+const LOGIN = "https://jallogin.jal.co.jp/contents/login";
+const LOGIN_API = "https://jallogin.jal.co.jp/account/login";
+const RETURN = DETAIL + "?code=one-time-value";
+
+const chrome = await chromium.launch({
+  executablePath: process.env["CHROMIUM_PATH"] ?? chromium.executablePath(),
+});
+afterAll(() => chrome.close());
+
+interface Reply {
+  path?: string;
+  html?: string;
+  json?: unknown;
+  status?: number;
+}
+let posts: URLSearchParams[] = [];
+let closed = 0;
+/** Form POSTs that reached the detail host. */
+let relayed = 0;
+let tabFails = false;
+const lines: string[] = [];
+const answered: string[] = [];
+/** Each test replaces the answers it needs. */
+let answers: Record<string, Reply> = {};
+let second: unknown;
+
+function reply(url: string, method: string, body: string): Reply {
+  if (url !== LOGIN_API && method === "POST") relayed++;
+  if (url !== LOGIN_API || method !== "POST")
+    return answers[url] ?? answers[url.split("?")[0]!] ?? { status: 404 };
+  const fields = new URLSearchParams(body);
+  posts.push(fields);
+  if (fields.has("Fs2AuthenticationResponse")) return { json: second };
+  return answers[LOGIN_API] ?? { json: { resultCode: "CO-SC0002", challenge: btoa("synthetic") } };
+}
+
+await mock.module("@cloudflare/puppeteer", () => ({
+  default: {
+    launch: async () => {
+      const context = await chrome.newContext({ serviceWorkers: "block", offline: true });
+      return {
+        newPage: async () => {
+          if (tabFails) throw new Error("synthetic");
+          const page = await context.newPage();
+          // Fetch pauses each redirect hop again. A Playwright route does not.
+          const cdp = await context.newCDPSession(page);
+          cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
+            const answer = reply(request.url, request.method, request.postData ?? "");
+            const type = "json" in answer ? "application/json" : "text/html; charset=utf-8";
+            const text =
+              "json" in answer
+                ? JSON.stringify(answer.json)
+                : "<!doctype html><meta charset=utf-8>" + (answer.html ?? "");
+            cdp
+              .send("Fetch.fulfillRequest", {
+                requestId,
+                responseCode: answer.path === undefined ? (answer.status ?? 200) : 302,
+                responseHeaders: [
+                  answer.path === undefined
+                    ? { name: "content-type", value: type }
+                    : { name: "location", value: answer.path },
+                ],
+                body: Buffer.from(text).toString("base64"),
+              })
+              // Closing the session can overtake the reply to a favicon request.
+              .catch(() => {});
+          });
+          await cdp.send("Fetch.enable");
+          const waitForFunction = page.waitForFunction.bind(page);
+          return Object.assign(page, {
+            createCDPSession: () => context.newCDPSession(page),
+            setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
+            // Playwright takes the page function's argument before its options.
+            waitForFunction: (task: (value: unknown) => unknown, options: object, value: unknown) =>
+              waitForFunction(task, value, options),
+          });
+        },
+        close: async () => {
+          closed++;
+          await context.close();
+        },
+      };
+    },
+  },
+}));
+const { openSession } = await import("../src/browser");
+
+beforeEach(() => {
+  posts = [];
+  closed = 0;
+  tabFails = false;
+  lines.length = 0;
+  answered.length = 0;
+  second = { resultCode: "CO-SC0003", next: RETURN };
+  answers = {
+    [DETAIL]: { path: LOGIN + "?MESSAGE_AUTH=one-time-value" },
+    [LOGIN]: { html: LOGIN_PAGE },
+    [RETURN]: { html: detailPage() },
+  };
+});
+
+function open(beforeLogin = async () => {}) {
+  const trace = createTrace("jal-mileage-bank", "synthetic", {
+    sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
+  });
+  const passkey = readPasskey(passkeySecret());
+  if (!passkey) throw new Error("passkey");
+  return openSession(
+    {} as BrowserRun,
+    passkey,
+    beforeLogin,
+    trace,
+    (code) => void answered.push(code),
+  );
+}
+
+const code = (task: Promise<unknown>) =>
+  task.then(
+    () => "completed",
+    (error: JmbFailure) => error.code,
+  );
+
+test("one passkey sign-in reads the balance and nothing beside it", async () => {
+  let recorded = 0;
+  const session = await open(async () => {
+    expect(posts).toEqual([]);
+    recorded++;
+  });
+  await session.signIn();
+  const value = await session.read();
+  expect(value).toEqual(jmbFixture());
+  await session.close();
+  expect(recorded).toBe(1);
+  expect(posts).toHaveLength(2);
+  expect(posts[0]!.get("ID")).toBe("900000001");
+  expect(posts[1]!.get("user")).toBe("synthetic-member");
+  // The page leaves as soon as it has the last answer, often before the body is read.
+  expect(answered[0]).toBe("CO-SC0002");
+  expect(closed).toBe(1);
+  const log = lines.join("\n");
+  expect(log).toContain("CnfMlg_ja.do");
+  expect(log).not.toMatch(/900000001|one-time-value|架空|1,?200/u);
+});
+
+test("a sign-in that does not reach the page stops with its reason and is not repeated", async () => {
+  for (const [first, then, reason, count] of [
+    [{ json: { resultCode: "CO-AT5000" } }, null, "login-rejected", 1],
+    [null, { resultCode: "CO-AT5004" }, "login-rejected", 2],
+    [null, { resultCode: "CO-SC0002", html: OTP_SCREEN }, "verification-required", 2],
+    [null, { resultCode: "CS-AT1031", next: "/contents/deny_error" }, "login-unconfirmed", 2],
+  ] as [Reply | null, unknown, string, number][]) {
+    posts = [];
+    answers = {
+      ...answers,
+      "https://jallogin.jal.co.jp/contents/deny_error": { html: "<h1>x</h1>" },
+    };
+    if (first) answers[LOGIN_API] = first;
+    else delete answers[LOGIN_API];
+    second = then;
+    const session = await open();
+    expect(await code(session.signIn())).toBe(reason);
+    expect(posts).toHaveLength(count);
+    await session.close();
+  }
+});
+
+test("a page that repeats the sign-in is stopped before the repeat leaves", async () => {
+  const loop = LOGIN_PAGE.replace("const second = await send(", "for (;;) await send(").replace(
+    /if \(second\.html\)[\s\S]*?else fail\("認証に失敗しました。"\);/u,
+    "",
+  );
+  expect(loop).not.toBe(LOGIN_PAGE);
+  // The answer to a form POST that reloads itself makes the browser POST again.
+  const form = LOGIN_PAGE.replace(
+    "if (second.html) contents.innerHTML = second.html;",
+    `if (second.html) { contents.innerHTML = second.html; contents.querySelector("form").submit(); }`,
+  );
+  const RELAY = "https://www121.jal.co.jp/relay";
+  for (const [html, counts] of [
+    [loop, [2, 0]],
+    [form, [2, 1]],
+  ] as [string, [number, number]][]) {
+    posts = [];
+    relayed = 0;
+    answered.length = 0;
+    second = {
+      resultCode: "CO-SC0003",
+      html: `<form method="post" action="${RELAY}"><input name="code" value="x"></form>`,
+    };
+    answers = {
+      ...answers,
+      [LOGIN]: { html },
+      [RELAY]: { html: "<h1>x</h1><script>location.reload()</script>" },
+    };
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    expect([posts.length, relayed]).toEqual(counts);
+    expect(answered).toContain("repeat-stopped");
+    await session.close();
+  }
+});
+
+test("an unfamiliar form, a refused page or an unrecorded attempt sends nothing", async () => {
+  for (const [html, status, reason] of [
+    [LOGIN_PAGE, 403, "login-form-unsupported"],
+    [LOGIN_PAGE.replace("パスキーでログインする", "別の方法"), 200, "login-form-unsupported"],
+    [LOGIN_PAGE.replace('id="open"', 'id="open" disabled'), 200, "login-form-unsupported"],
+    [
+      LOGIN_PAGE.replace('name="id" maxlength', 'name="other" maxlength'),
+      200,
+      "login-form-unsupported",
+    ],
+    [
+      '<iframe title="reCAPTCHA" width="300" height="80"></iframe>' + LOGIN_PAGE,
+      200,
+      "verification-required",
+    ],
+  ] as [string, number, string][]) {
+    answers = { ...answers, [LOGIN]: { html, status } };
+    const session = await open();
+    expect(await code(session.signIn())).toBe(reason);
+    await session.close();
+  }
+  answers = { ...answers, [LOGIN]: { html: LOGIN_PAGE } };
+  const session = await open(async () => {
+    throw new Error("synthetic");
+  });
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(posts).toEqual([]);
+});
+
+test("a changed detail page gives no value", async () => {
+  const page = detailPage();
+  for (const html of [
+    page.replace("現在の有効マイル残高", "残高"),
+    page.replace("termmile", "other"),
+    page.replace('name="mlgDetails"', 'name="other"'),
+    page.replace('name="expMlg"', 'name="other"'),
+    page + page,
+  ]) {
+    answers = { ...answers, [RETURN]: { html } };
+    const session = await open();
+    await session.signIn();
+    expect(await session.read()).toBeNull();
+    await session.close();
+  }
+});
+
+test("a browser without a tab is closed again", async () => {
+  tabFails = true;
+  expect(await code(open())).toBe("browser-unavailable");
+  expect(closed).toBe(1);
+});

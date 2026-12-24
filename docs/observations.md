@@ -132,10 +132,11 @@ malformed labels and a disagreement after a valid historical row.
 ## JMB valid miles
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
-[member summary](sources/jal.md#jmb-balance-projection) from
+[mileage detail projection](sources/jal.md#jmb-balance-projection) from
 `miles-balance`. It yields one `displayed_jmb_valid_miles` in
-`JMB_MILE` and preserves the rendered count in
-`extra._kogane.displayed`. The observation time is the capture time.
+`JMB_MILE` as of the displayed day and preserves the rendered count in
+`extra._kogane.displayed`. `extra._kogane.expiryDisplay` is `none-displayed`
+while the page says that no mile expires and `unread` for any other display.
 No accrual, use, cancellation or expiry rows are established. Keep
 JAL Pay, status, bookings and credit balances separate.
 

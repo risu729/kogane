@@ -518,7 +518,7 @@ export const CONTRACT_PARSERS: ContractParser[] = [
     }),
     {
       "valid-miles": json(jmbFixture()),
-      "signed-out": json({ ...jmbFixture(), signedInLink: "ログイン" }),
+      "other-page": json({ ...jmbFixture(), title: "JAL | 会員ログイン" }),
     },
   ),
   cases(

@@ -228,6 +228,18 @@
       "productionStrategy": "deploy"
     },
     {
+      "name": "jal-mileage-bank-worker",
+      "path": "services/collector-jal-mileage-bank",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-jal-mileage-bank-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc",

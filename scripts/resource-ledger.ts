@@ -291,6 +291,15 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-jal-mileage-bank": {
+    source: "JAL Mileage Bank mileage detail page, ADR 0151",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-jal-mileage-bank",
+    requiredVerification:
+      "Verify the first passkey sign-in from Browser Run and the registered dataset before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
   "services/collector-prestia-bank": {
     source: "PRESTIA bank integration, ADR 0040",
     proposedAction: "promote-service",

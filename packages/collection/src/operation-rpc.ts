@@ -165,6 +165,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "45 22 * * *",
   },
   {
+    connectionId: "jal-mileage-bank",
+    workspace: "collector-jal-mileage-bank",
+    source: "jal-mileage-bank",
+    terminalSource: "jal-mileage-bank",
+    action: "collect",
+    cron: "10 23 * * *",
+  },
+  {
     connectionId: "st-george",
     workspace: "collector-st-george",
     source: "st-george",

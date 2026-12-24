@@ -60,6 +60,15 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
+  // JAL Mileage Bank: the valid miles of the mileage detail page. Whether any
+  // mile expires is kept beside the balance, but no dated mile was ever seen;
+  // the 13 months of activity on the same page are not read
+  // (docs/sources/jal.md, ADR 0151).
+  jal: [
+    collected("reward_balance", ["jal-mileage-bank-miles-balance"]),
+    missing("reward_activity", 497),
+    missing("reward_expiry", 497),
+  ],
   // みずほダイレクト: accounts and balances; ordinary-account history beyond the
   // first page, term/foreign/global-account contracts and みずほポイント are
   // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
