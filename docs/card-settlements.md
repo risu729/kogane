@@ -613,6 +613,21 @@ before the payable window nor the scheduled payments is read.
 - An account entity's balance comes from the newest capture among its
   references; two references captured together that disagree are
   `conflict` / `balances_disagree`, and references are never added.
+- Where only the balance keeps a line `unknown` (`balance_not_exact` or
+  `balance_before_previous_debit`, and no other reason) and its bills are an
+  exact yen sum, the line carries `institutionTotal` when there is one: the
+  total MoneyForward shows for the whole bank
+  ([`reported_account_value_jpy`](adr/0103-moneyforward-detail-measures.md)),
+  when MoneyForward last fetched it, and `atLeastBills`
+  ([2026-12-24 amendment](adr/0114-card-debit-account-answer.md#amendment-2026-12-24-beside-a-balance-too-old-to-compare-the-line-shows-the-banks-total-from-moneyforward)).
+  `false` means the account could not cover the bills at that fetch; `true` only
+  that it may, since the total includes the bank's other accounts; `null` that a
+  product had no amount, so they are not compared. It never changes `covers` or
+  `reasons`. The connection is the one whose current reviews all confirm it and
+  pin the account by number, read from the newest accounts index and that run's
+  own page; its link must be `ok`, and its fetch passes the balance's time test
+  (after the previous card debit's date, not on a counted bill's due date, not
+  after the date asked). Otherwise the field is absent.
 
 The page shows it as `次回の引落` above `カードの引落口座`, from
 `GET /api/v2/reconciliation/card-debit-accounts?view=upcoming` (operator-only;
@@ -659,6 +674,13 @@ Limits:
   date (`no_statement_due`). A bank that debits it later, for example on the
   next business day, is not modelled; `balance_before_previous_debit` only
   covers a balance captured on or before the due date itself.
+- `institutionTotal` is an upper bound for the account, never its balance, and
+  can include accounts Kogane does not know. The accounts index is captured just
+  before the pages of its run, so the total can be slightly newer than
+  `providerFetchedAt`, and a fetch more than a year old reads one year late
+  ([ADR 0132](adr/0132-moneyforward-link-status.md)). A bank with no confirmed
+  connection (only SBI Shinsei Bank, SMBC and PRESTIA can have one) never has
+  it.
 - A card's earlier statements are taken as debited from the account its
   answer names now. One the bank took from another account before the card
   moved counts for that account only through the debit date of the card's
@@ -1575,8 +1597,8 @@ draws none, so the two texts agree there. Not timed on the scale store or on D1.
 Upcoming bills cost that read, the reported state for the date without the count
 and the scheduled payments (four reads: positions, balances and statements, each
 bounded by `DATED_STATE_ROW_BOUND`, the snapshots, one row per perimeter
-container and chosen snapshot and not bounded, and its settlement read), and
-the account labels (`readAccountLabels`: `ACCOUNT_LABELS_SQL`, one primary-key
+container and chosen snapshot and not bounded, and its settlement read), and the
+account labels (`readAccountLabels`: `ACCOUNT_LABELS_SQL`, one primary-key
 lookup per account entity named, one pass over the current account mappings, the
 connection reviews and, with a Vpass card, its credit captures), and
 `EARLIER_STATEMENT_DUE_SQL` once per card with a statement whose debit account
@@ -1585,18 +1607,24 @@ card's source and source account are partition columns of
 `card_statement_facts`' ranking, so SQLite pushes them into it and ranks only
 that card's statement totals, found through
 `idx_bal_obs_account (source_account, metric)`, with every other table by key;
-it returns one row. `packages/application/test/card-upcoming-bills.test.ts`
-checks that the view issues only those reads, never
-`DATED_STATEMENTS_BEFORE_WINDOW_SQL` or `DATED_SCHEDULED_PAYMENTS_SQL`; that its
-answer is byte-identical to the one over the full state, on a synthetic store
-where both skipped reads find rows and on random stores; that scheduled payments
-past the row bound, which refused the full state and left every balance
-`missing`, no longer do; and, without table statistics, that labels are reached
-by `accounts`' key and, on the complete CORE schema, that a card's earlier
-statements are reached as above with no scan but of that card's own ranked rows
-and no automatic index. `services/processor/test/card-debit-accounts.test.ts`
-checks on D1's SQLite that the source account is pushed into the ranking there
-too. Not measured on the scale store or on D1.
+it returns one row. When the balance alone keeps a line `unknown`, one more read
+follows, `INSTITUTION_TOTALS_SQL`
+(`packages/read-model/src/institution-totals.ts`): the newest accounts index
+through `idx_fetch_artifacts_source_dataset_time`, its links (at most 64), each
+link's page by run and key, and the connection reviews, whose two small tables
+it reads whole for the links and again for the pinned accounts.
+`packages/application/test/card-upcoming-bills.test.ts` checks that the view
+issues only those reads, never `DATED_STATEMENTS_BEFORE_WINDOW_SQL` or
+`DATED_SCHEDULED_PAYMENTS_SQL`; that its answer is byte-identical to the one
+over the full state, on a synthetic store where both skipped reads find rows and
+on random stores; that scheduled payments past the row bound, which refused the
+full state and left every balance `missing`, no longer do; and, without table
+statistics, that labels are reached by `accounts`' key and, on the complete CORE
+schema, that a card's earlier statements are reached as above with no scan but
+of that card's own ranked rows and no automatic index.
+`services/processor/test/card-debit-accounts.test.ts` checks on D1's SQLite that
+the source account is pushed into the ranking there too. Not measured on the
+scale store or on D1.
 
 ### Readiness
 

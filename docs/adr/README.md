@@ -427,7 +427,10 @@ for current behavior.
   `balance_before_previous_debit` where it read `yes` or `no`; amendment
   2026-12-01 (accepted): a balance with no capture time or capture date is
   `balance_not_exact` instead of skipping the previous-debit check or failing
-  the read, and each line compares the account's balance in its own unit
+  the read, and each line compares the account's balance in its own unit;
+  amendment 2026-12-24 (accepted, #1414): beside a balance too old to compare,
+  the line shows the bank's total from MoneyForward (`institutionTotal`), which
+  never decides `covers`
 - [ADR 0115: V Point Pay notification provenance: the parser checks the sender, the collector checks the recipient](0115-v-point-pay-email-sender-and-recipient-checks.md)
   — accepted; recipient compared only by the collector at receipt, recorded as a
   mailbox by the parser; provenance v2 records the stored message's From so the

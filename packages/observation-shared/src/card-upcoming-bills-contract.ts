@@ -7,10 +7,13 @@
 import {
   COVERS,
   COVERS_UNKNOWN_REASONS,
+  INSTITUTION_TOTAL_UNIT,
   NOT_LISTED_REASONS,
   UPCOMING_BILL_NOTES,
   UPCOMING_DEBIT_ANSWERS,
+  wantsInstitutionTotal,
 } from "../../domain/src/card-upcoming-bills.ts";
+import { captureDate } from "../../domain/src/reported-state.ts";
 import { parseLocalDate } from "../../domain/src/time.ts";
 import { compareDecimals, decimalFromString, VALUE_STATUSES } from "../../domain/src/values.ts";
 
@@ -77,6 +80,43 @@ function validBill(value: unknown, asked: string): boolean {
   );
 }
 
+const INSTITUTION_TOTAL_KEYS = [
+  "atLeastBills",
+  "providerFetchedAt",
+  "source",
+  "status",
+  "unit",
+  "value",
+];
+
+/**
+ * An institution's total stands only beside a line its balance alone keeps
+ * unknown, is an exact yen amount of zero or more fetched by the date asked and
+ * not on the line's debit date, and says `atLeastBills` as its own figures do (null: not compared).
+ */
+function validInstitutionTotal(value: unknown, line: Record<string, any>, asked: string): boolean {
+  if (
+    !record(value) ||
+    Object.keys(value).sort().join() !== INSTITUTION_TOTAL_KEYS.join() ||
+    value.source !== "moneyforward-me" ||
+    value.unit !== INSTITUTION_TOTAL_UNIT ||
+    value.status !== "exact" ||
+    !text(value.value) ||
+    typeof value.providerFetchedAt !== "string" ||
+    !wantsInstitutionTotal(line as Parameters<typeof wantsInstitutionTotal>[0])
+  )
+    return false;
+  const fetched = captureDate(value.providerFetchedAt);
+  if (fetched === null || fetched > asked || fetched === line.debitDate) return false;
+  const total = decimalFromString(value.value);
+  const bills = decimalFromString(line.cardBills.value);
+  if (!total.ok || !bills.ok || BigInt(total.value.coefficient) < 0n) return false;
+  return (
+    value.atLeastBills === null ||
+    value.atLeastBills === compareDecimals(total.value, bills.value) >= 0
+  );
+}
+
 /** `covers` agrees with its reasons and figures: yes or no only on exact figures. */
 function validLine(value: unknown, asked: string): boolean {
   if (!record(value)) return false;
@@ -105,6 +145,8 @@ function validLine(value: unknown, asked: string): boolean {
     !nullableText(value.balance.capturedAt) ||
     (value.balance.status === "exact" && value.balance.capturedAt === null)
   )
+    return false;
+  if ("institutionTotal" in value && !validInstitutionTotal(value.institutionTotal, value, asked))
     return false;
   if (value.covers === "unknown") return value.reasons.length > 0;
   if (

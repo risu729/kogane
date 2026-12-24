@@ -132,6 +132,18 @@ function Line({ line }: { line: UpcomingDebitAccountLine }): ReactNode {
       <p>
         <Badge tone={tone}>{verdict}</Badge>
       </p>
+      {line.institutionTotal === undefined ? null : (
+        <p>
+          Money Forwardの合計（他の口座を含む） <Amount value={line.institutionTotal} />
+          <span className="dim"> （取得 {line.institutionTotal.providerFetchedAt}）</span>
+          {" · "}
+          {line.institutionTotal.atLeastBills === null
+            ? "金額のない商品があるため、請求額と比べていません"
+            : line.institutionTotal.atLeastBills
+              ? "合計は請求額以上ですが、この口座で足りるとは限りません"
+              : "合計でも請求額に足りません"}
+        </p>
+      )}
       {line.reasons.length > 0 ? (
         <ul>
           {line.reasons.map((reason) => (

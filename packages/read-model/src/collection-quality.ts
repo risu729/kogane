@@ -843,16 +843,14 @@ export interface ProviderLinkRow {
 }
 
 /**
- * All links in the newest accounts index of CORE source
- * `?1` with a published `moneyforward-link-status` parse (ADR 0132). A row
- * names its fetch unit only through the same fetch run's
- * `account-detail-NN.html`, NN its ordinal, and only when that unit is a
- * `moneyforward-account-v2-` identity: a run that kept positional units, a
- * missing detail page or two candidates leave it null, and no older run's
- * page is ever used. A source with no such parse has no rows; one whose
- * newest read index has no links has a single empty row with its capture time.
+ * The links of the newest accounts index with a published link-status parse,
+ * each with its v2 unit key and what its current connection reviews agree on
+ * (`review`: the provider named, and whether every chain confirms it):
+ * `PROVIDER_LINKS_SQL` below says what each part keeps out. Shared with
+ * `INSTITUTION_TOTALS_SQL` (./institution-totals.ts), so both reads attribute
+ * a link by one rule.
  */
-export const PROVIDER_LINKS_SQL = `WITH newest AS (
+export const PROVIDER_LINK_CTES = `newest AS (
   -- The source's accounts indexes only, through
   -- idx_fetch_artifacts_source_dataset_time (the index is a provider
   -- response, ARTIFACT_DATASETS), of visible runs, as the
@@ -893,7 +891,19 @@ SELECT l.*,
           FROM current_account_connection_reviews c
          WHERE c.connection_key = l.unit_key) AS review
   FROM links l
-)
+)`;
+
+/**
+ * All links in the newest accounts index of CORE source
+ * `?1` with a published `moneyforward-link-status` parse (ADR 0132). A row
+ * names its fetch unit only through the same fetch run's
+ * `account-detail-NN.html`, NN its ordinal, and only when that unit is a
+ * `moneyforward-account-v2-` identity: a run that kept positional units, a
+ * missing detail page or two candidates leave it null, and no older run's
+ * page is ever used. A source with no such parse has no rows; one whose
+ * newest read index has no links has a single empty row with its capture time.
+ */
+export const PROVIDER_LINKS_SQL = `WITH ${PROVIDER_LINK_CTES}
 SELECT ordinal, link_state, reason, provider_last_fetched_at, provider_failed_at,
        captured_at, unit_key, json_extract(review, '$[0]') AS related_source_id,
        json_extract(review, '$[1]') AS connection_confirmed

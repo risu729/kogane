@@ -340,7 +340,14 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
     expect(Object.keys(schema.properties)).toEqual(["view"]);
     expect(JSON.stringify(schema.properties["view"])).toContain('"upcoming"');
     const published = (await publishedDefinitions()).find((entry) => entry.name === tool)!;
-    for (const term of ["次回の引落", "?view=upcoming", "covers", "other_debits_not_modelled"])
+    for (const term of [
+      "次回の引落",
+      "?view=upcoming",
+      "covers",
+      "institutionTotal",
+      "atLeastBills",
+      "other_debits_not_modelled",
+    ])
       expect(published.description).toContain(term);
     // The condensed description still names every closed code of both views.
     for (const code of [

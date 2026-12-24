@@ -747,6 +747,48 @@ describe.if(runnable)("card settlement review", () => {
     await page.close();
   });
 
+  test("beside a balance too old to compare, the bank's Money Forward total shows with its time", async () => {
+    const first = upcomingBills.byDebitAccount[0]!;
+    const total = {
+      source: "moneyforward-me",
+      ...exact("200000"),
+      providerFetchedAt: "2098-03-18T07:44:00.000Z",
+      atLeastBills: true as boolean | null,
+    };
+    for (const [change, words] of [
+      [{}, "合計は請求額以上ですが、この口座で足りるとは限りません"],
+      [{ ...exact("20000"), atLeastBills: false }, "合計でも請求額に足りません"],
+      [{ atLeastBills: null }, "金額のない商品があるため、請求額と比べていません"],
+    ] as const) {
+      const institutionTotal = { ...total, ...change };
+      upcomingPage = {
+        ...upcomingBills,
+        byDebitAccount: [
+          {
+            ...first,
+            balance: { ...exact("50000"), capturedAt: "2098-02-26T01:00:00.000Z" },
+            covers: "unknown",
+            reasons: ["balance_before_previous_debit"],
+            institutionTotal,
+          },
+          upcomingBills.byDebitAccount[1]!,
+        ],
+      };
+      const page = await open();
+      const lines = page.getByRole("region", { name: "次回の引落" }).locator(".debit-account-card");
+      await lines.first().waitFor();
+      const text = await lines.nth(0).innerText();
+      // The answer stays the server's: the total never decides it.
+      expect(text).toContain("判定できません");
+      expect(text).toContain("Money Forwardの合計（他の口座を含む）");
+      expect(text).toContain("取得 2098-03-18T07:44:00.000Z");
+      expect(text).toContain(words);
+      expect(await lines.nth(1).innerText()).not.toContain("Money Forward");
+      expect(await auditView(page)).toEqual([]);
+      await page.close();
+    }
+  });
+
   test("a covers its figures do not carry is refused before it renders", async () => {
     upcomingPage = {
       ...upcomingBills,
