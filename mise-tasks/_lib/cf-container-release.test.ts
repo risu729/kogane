@@ -31,6 +31,12 @@ import {
   verifyRegistryImage,
   cloudflareApi,
   containerProgress,
+  managedSnapshot,
+  managedApplicationPending,
+  preparedImageTags,
+  samePreparedImages,
+  readApplication,
+  verifyManagedRegistryImage,
 } from "./ci/cf-container-release.mjs";
 
 const hash = (value: string | Uint8Array) =>
@@ -1376,4 +1382,295 @@ test("malformed inactive allocation entries fail immediately even beside a bound
     expect(waits).toBe(0);
     expect(proofs).toBe(0);
   }
+});
+
+// No released target has a managed application yet, so these cases add one to a
+// copy of a real target.
+describe("managed application beside the default one", () => {
+  const managedName = "kogane-globalpass-collector";
+  const moving = {
+    ...target,
+    managed: { className: "GlobalPassCollector", appName: managedName },
+  };
+  const managedNamespace = "9".repeat(32);
+  const repository = `cloudflare-build/${"d".repeat(12)}/${managedName}-collector`;
+  const managedImage = `registry.cloudflare.com/synthetic/${repository}@${imageId}`;
+  const managedBindings = () => [
+    ...bindings(),
+    {
+      type: "durable_object_namespace",
+      name: "COLLECTOR",
+      class_name: moving.managed.className,
+      namespace_id: managedNamespace,
+    },
+  ];
+  const resources = (images: unknown = { collector: managedImage }) => ({
+    bindings: managedBindings(),
+    script_runtime: {
+      containers: [
+        { name: target.appName, class_name: target.className },
+        { name: managedName, class_name: moving.managed.className, images },
+      ],
+    },
+  });
+  const managedApp = () => ({
+    id: managedNamespace,
+    name: managedName,
+    account_id: account,
+    scheduling_policy: "durable_object",
+    durable_objects: { namespace_id: managedNamespace },
+  });
+  const present = { namespaceId: managedNamespace, image: managedImage, application: true };
+
+  test("the class is absent, then has its version's image, then its application", () => {
+    const before = { bindings: bindings(), script_runtime: { containers: [] } };
+    expect(managedSnapshot(moving, before, null, account)).toBeNull();
+    expect(managedSnapshot(moving, resources(), null, account)).toEqual({
+      ...present,
+      application: false,
+    });
+    expect(managedSnapshot(moving, resources(), managedApp(), account)).toEqual(present);
+    expect(managedApplicationPending(moving, { managed: null })).toBe(true);
+    expect(managedApplicationPending(moving, { managed: { ...present, application: false } })).toBe(
+      true,
+    );
+    expect(managedApplicationPending(moving, { managed: present })).toBe(false);
+    expect(managedApplicationPending(target, {})).toBe(false);
+  });
+  test("a different application, namespace, class or image is refused", () => {
+    for (const patch of [
+      { id: "8".repeat(32) },
+      { name: target.appName },
+      { account_id: "8".repeat(32) },
+      { scheduling_policy: "default" },
+      { durable_objects: { namespace_id: namespace } },
+    ])
+      expect(() =>
+        managedSnapshot(moving, resources(), { ...managedApp(), ...patch }, account),
+      ).toThrow("managed_application_identity");
+    for (const images of [
+      undefined,
+      {},
+      { other: managedImage },
+      { collector: managedImage, other: managedImage },
+      { collector: managedImage.replace("@sha256:", ":") },
+      { collector: managedImage.replace(managedName, "foreign") },
+      { collector: managedImage.replace("registry.cloudflare.com", "example.invalid") },
+    ])
+      expect(() =>
+        managedSnapshot(
+          moving,
+          resources(images === undefined ? null : images),
+          managedApp(),
+          account,
+        ),
+      ).toThrow("managed_version");
+    // Declared by the version, but its class is not bound.
+    expect(() =>
+      managedSnapshot(moving, { ...resources(), bindings: bindings() }, null, account),
+    ).toThrow("managed_version");
+  });
+  test("the default application still has exactly its own bindings", () => {
+    expect(applicationSnapshot(moving, app(), managedBindings(), account)).toEqual(
+      applicationSnapshot(target, app(), bindings(), account),
+    );
+    expect(applicationSnapshot(moving, app(), bindings(), account)).toEqual(
+      applicationSnapshot(target, app(), bindings(), account),
+    );
+    // A target without a managed entry refuses the second class, as before.
+    expect(() => applicationSnapshot(target, app(), managedBindings(), account)).toThrow(
+      "namespace_binding_set",
+    );
+    expect(() =>
+      applicationSnapshot(
+        moving,
+        app(),
+        [...managedBindings(), { ...bindings()[0], class_name: "Unknown" }],
+        account,
+      ),
+    ).toThrow("namespace_binding_set");
+  });
+  test("a managed application may appear once, but never move or disappear", () => {
+    const base = applicationSnapshot(moving, app(), bindings(), account);
+    const absent = { ...base, managed: null };
+    const uploaded = { ...base, managed: { ...present, application: false } };
+    const live = { ...base, managed: present };
+    for (const [before, after] of [
+      [absent, absent],
+      [absent, live],
+      [uploaded, live],
+      [live, { ...base, managed: { ...present, image: "next" } }],
+    ])
+      verifyApplicationIdentity(before, after);
+    for (const [before, after] of [
+      [live, absent],
+      [live, base],
+      [live, uploaded],
+      [live, { ...base, managed: { ...present, namespaceId: "8".repeat(32) } }],
+    ])
+      expect(() => verifyApplicationIdentity(before, after)).toThrow("namespace_changed");
+  });
+  test("the live read follows the active version and accepts a missing application only as 404", async () => {
+    const version = "dddddddd-dddd-4ddd-addd-dddddddddddd";
+    const read = (managedStatus: number, versionResources: unknown) => {
+      const paths: string[] = [];
+      const api = cloudflareApi({
+        accountId: account,
+        token: "synthetic-token",
+        reportDiagnostic: () => {},
+        fetchImpl: async (url: string) => {
+          const path = url.split(`/accounts/${account}/`)[1]!;
+          paths.push(path);
+          if (path.endsWith("/deployments"))
+            return Response.json({
+              success: true,
+              result: {
+                deployments: [{ versions: [{ version_id: version, percentage: 100 }] }],
+              },
+            });
+          if (path.includes("/versions/"))
+            return Response.json({ success: true, result: { resources: versionResources } });
+          if (path === `containers/applications/${target.appId}`)
+            return Response.json({ success: true, result: app() });
+          return Response.json(
+            { success: managedStatus === 200, result: managedApp() },
+            { status: managedStatus },
+          );
+        },
+      });
+      return { paths, result: readApplication(moving, api, account) };
+    };
+    const live = read(200, resources());
+    expect((await live.result).managed).toEqual(present);
+    expect(live.paths).toContain(`containers/applications/${managedNamespace}`);
+    expect((await read(404, resources()).result).managed).toEqual({
+      ...present,
+      application: false,
+    });
+    await expect(read(403, resources()).result).rejects.toThrow("api_http");
+    const before = read(200, { bindings: bindings(), script_runtime: {} });
+    expect((await before.result).managed).toBeNull();
+    expect(before.paths).toHaveLength(3);
+  });
+  test("build output needs both applications, and older sources cannot be rolled back to", () => {
+    const root = mkdtempSync(resolve(tmpdir(), "container-managed-"));
+    try {
+      const directory = resolve(root, target.path, ".cloudflare/output/v1/containers");
+      const writeConfig = (name: string, config: unknown) => {
+        mkdirSync(resolve(directory, name), { recursive: true });
+        writeFileSync(resolve(directory, name, "container.config.json"), JSON.stringify(config));
+      };
+      const localTag = `cloudflare-build/${"d".repeat(12)}/${target.appName}:${"e".repeat(12)}`;
+      writeConfig("old", {
+        name: target.appName,
+        schedulingPolicy: "default",
+        maxInstances: 2,
+        instanceType: "basic",
+        constraints: { regions: ["APAC"] },
+        image: { localReference: localTag },
+      });
+      const inspected: string[] = [];
+      const inspect = (tag: string) => {
+        inspected.push(tag);
+        return { imageId, imageIdKind: "config" };
+      };
+      expect(() => localContainerImages(root, moving, inspect)).toThrow(
+        "rollback_predates_managed",
+      );
+      expect(() => normalizeContainerRollback(moving, {})).toThrow("rollback_predates_managed");
+      const config = {
+        name: managedName,
+        schedulingPolicy: "durable-object",
+        images: { collector: { localReference: `${repository}:${"e".repeat(12)}` } },
+      };
+      writeConfig("new", config);
+      const image = localContainerImages(root, moving, inspect);
+      expect(image).toMatchObject({
+        localTag,
+        managed: { localTag: `${repository}:${"e".repeat(12)}`, imageId },
+      });
+      expect(preparedImageTags(image)).toEqual([localTag, `${repository}:${"e".repeat(12)}`]);
+      expect(samePreparedImages(image, inspect)).toBe(true);
+      expect(
+        samePreparedImages(image, (tag: string) => ({
+          ...inspect(tag),
+          ...(tag === localTag ? {} : { imageId: hash("changed") }),
+        })),
+      ).toBe(false);
+      // Without a managed entry the second application is refused.
+      expect(() => localContainerImages(root, target, inspect)).toThrow("output_shape");
+      for (const patch of [
+        { schedulingPolicy: "default" },
+        { images: {} },
+        { images: { ...config.images, other: config.images.collector } },
+        { images: { collector: { reference: managedImage } } },
+      ]) {
+        writeConfig("new", { ...config, ...patch });
+        expect(() => localContainerImages(root, moving, inspect)).toThrow(
+          "managed_output_identity",
+        );
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  test("the published managed image must be the one this release built", async () => {
+    const manifest = JSON.stringify({
+      schemaVersion: 2,
+      mediaType: "application/vnd.oci.image.manifest.v1+json",
+      config: { digest: imageId },
+    });
+    const urls: string[] = [];
+    const verify = (image: string, localTag = `${repository}:${"e".repeat(12)}`) =>
+      verifyManagedRegistryImage({
+        target: moving,
+        image: { managed: { localTag, imageId, imageIdKind: "config" } },
+        snapshot: { managed: { ...present, image } },
+        registryNamespace: "synthetic",
+        username: "synthetic-user",
+        password: "synthetic-password",
+        fetchImpl: async (url: string) => {
+          urls.push(url);
+          return new Response(manifest);
+        },
+      });
+    const published = managedImage.replace(imageId, hash(manifest));
+    await verify(published);
+    expect(urls).toEqual([
+      `https://registry.cloudflare.com/v2/synthetic/${repository}/manifests/${hash(manifest)}`,
+    ]);
+    // Another build's repository, or content that does not match its digest.
+    await expect(
+      verify(published, `cloudflare-build/${"0".repeat(12)}/${managedName}-collector:tag`),
+    ).rejects.toThrow("registry_image_invalid");
+    await expect(verify(managedImage)).rejects.toThrow("cf_container_");
+    await expect(
+      verifyManagedRegistryImage({ target: moving, image: {}, snapshot: { managed: present } }),
+    ).rejects.toThrow("managed_version");
+    await verifyManagedRegistryImage({ target, image: {}, snapshot: {} });
+  });
+  test("the postcheck waits for the application within its one deadline", async () => {
+    const base = applicationSnapshot(moving, app(), managedBindings(), account);
+    const versions = [{ version: 3, percentage: 100, configuration: { image: base.image } }];
+    let clock = 0;
+    const run = (readyAt: number) => {
+      clock = 0;
+      return waitForApplicationRollout(
+        async () => ({
+          snapshot: { ...base, managed: { ...present, application: clock >= readyAt } },
+          versions,
+        }),
+        {
+          publication: { ...base, managed: present },
+          deadline: 20000,
+          now: () => clock,
+          wait: async (ms: number) => {
+            clock += ms;
+          },
+        },
+      );
+    };
+    expect((await run(10000)).managed.application).toBe(true);
+    await expect(run(30000)).rejects.toThrow("rollout_pending");
+  });
 });

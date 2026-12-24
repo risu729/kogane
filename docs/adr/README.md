@@ -110,7 +110,8 @@ for current behavior.
   — accepted; production verification pending; amendment 2026-12-10 (accepted,
   #1883): each savings account's last 180 days of activity, one unit per account
 - [ADR 0043: Deploy the remaining Container Workers through cf](0043-cf-container-deployment.md)
-  — accepted
+  — accepted; amendment 2026-12-24 (proposed, owner, #1977): each collector
+  moves to a Durable Object-managed application
 - [ADR 0044: SMBC backfill continuation publication](0044-smbc-resume-publication.md)
   — accepted
 - [ADR 0045: Collection quality is a per-request read of stored stage states, in closed codes](0045-collection-quality-read.md)
