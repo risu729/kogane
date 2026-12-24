@@ -1392,7 +1392,7 @@ jobs:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Remove the cf build of the EPOS collector
         # Every Worker is built for both CLIs. Wrangler refuses to deploy beside
-        # a cf build. The manifest check above has already read both.
+        # a cf build. Nothing after this step reads the one of EPOS.
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
           contains(fromJson(steps.select.outputs.selected),
