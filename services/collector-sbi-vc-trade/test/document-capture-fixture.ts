@@ -178,7 +178,7 @@ async function capture() {
     COLLECTOR_SCHEMA_VERSION: "synthetic-sbi-vc-document-test",
     DATA: bucket,
   } as unknown as Env);
-  const summary = await worker.runCollection();
+  const summary = await worker.runCollection(true);
   if (indexes.size !== (lastYear - 2018 + 1) * 2 + 1 || downloads.size !== 2)
     throw new Error("synthetic_document_capture_incomplete");
   const terminal = await readTerminal(bucket, "sbi-vc-trade", summary.runId);

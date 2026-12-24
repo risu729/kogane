@@ -1,0 +1,52 @@
+# ADR 0154 – Read recent months daily and everything twice a month
+
+- Status: proposed until the PR merges. The owner approved the proposal on
+  2026-12-24 14:45 UTC.
+- Date: 2026-12-24 UTC
+- Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade
+  first; Money Forward, SBI Securities and Sony Bank follow with their own
+  amendments here.
+
+## Context
+
+Scheduled runs download the same past months every day. Between 2026-11-28 and
+12-24 (stored counts and hashes only):
+
+| Source        | Read again by every run | Files a run | Files in the period | Distinct contents |
+| ------------- | ----------------------- | ----------- | ------------------- | ----------------- |
+| Sony Bank     | the whole ledger        | 91          | 2,356               | 128               |
+| SBI Sec.      | delivered PDFs          | 78          | 1,478               | 81                |
+| Money Forward | twelve months, 4 links  | 48          | 1,284               | 84                |
+| SBI VC Trade  | monthly report PDFs     | 11          | 283                 | 11                |
+| SBI VC Trade  | profit/loss ZIPs        | 11          | 283                 | 283               |
+
+The profit/loss ZIP changes its bytes on every download, so each run also
+stores a new object. For Money Forward, 4,068 comparisons of a month three to
+eleven months old between 08-31 and 12-23 found no change; the current month
+changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
+
+## Decision
+
+- A scheduled run reads the recent months. On the 1st and the 15th in Tokyo it
+  reads everything, and so does every requested run
+  (`packages/collection/src/read-range.ts`).
+- How many months are recent is each source's own number, taken from what was
+  seen to change: SBI VC Trade documents 2.
+- Balances, holdings, sign-in checks and the lists that name what the provider
+  offers are read whole every day.
+- A run records only what it read. It has no unit for a document or month it
+  skipped, and its terminal does not ask for a `full_snapshot`.
+
+## Consequences
+
+- A later correction of an old month is noticed about half a month late, or a
+  month if that day's full read fails.
+- A run needs no memory of earlier runs, so a lost state cannot hide a month.
+- After a change of what is linked or configured, request a run.
+
+## Alternatives
+
+- Skip what is already stored. The collector would have to read the store, and
+  a changed file under the same name would never be seen again.
+- Read everything weekly. Four to five full reads a month for changes that were
+  not seen once.

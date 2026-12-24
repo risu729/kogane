@@ -129,7 +129,10 @@ cron shape:
   TRADE_DATA indices for 2018 through the capture's Tokyo calendar year, and
   captures the unbounded YEAR index once. An empty annual index is explicit
   complete-empty evidence; offered annual files stay partial because their
-  download event is unobserved.
+  download event is unobserved. A scheduled run downloads the documents of the
+  current and previous basis month; the 1st and 15th in Tokyo and every
+  requested run download all of them
+  ([ADR 0154](../../docs/adr/0154-recent-months-daily.md)).
 - PDF/ZIP replies use JSON Buffer envelopes despite their MIME headers. Decode
   and validate native bytes before private content-addressed storage; keys carry
   the complete eight-digit report identity and SHA-256. Monthly PDF retrieval

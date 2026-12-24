@@ -1,5 +1,16 @@
-import { env, runInDurableObject, applyD1Migrations, type D1Migration } from "cloudflare:test";
+import {
+  applyD1Migrations,
+  createExecutionContext,
+  env,
+  runInDurableObject,
+  type D1Migration,
+} from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  COLLECTOR_OPERATION_VERSION,
+  OPERATION_CONNECTIONS,
+} from "../../../packages/collection/src/operation-rpc";
+import { ScheduledCollection } from "../src/schedule-entrypoint";
 import { alarmCollection } from "../src/worker";
 import type { HealthState } from "../src/types";
 
@@ -363,3 +374,42 @@ test.each(["state_failure", "terminal_persistence_failed", "collection_busy_or_u
     });
   },
 );
+
+test("a requested collection reads every document again; the alarm's does not ask for it", async () => {
+  const stub = env.SESSION_STATE.getByName("singleton");
+  const healthy: HealthState = {
+    ...health,
+    lastHttpStatus: 200,
+    lastErrorCode: null,
+    consecutiveFailures: 0,
+    lastReauthErrorCode: null,
+  };
+  const asked: boolean[] = [];
+  await runInDurableObject(stub, async (instance) => {
+    vi.spyOn(instance, "runKeepAlive").mockResolvedValue(healthy);
+    vi.spyOn(instance, "runCollection").mockImplementation(async (requested = false) => {
+      asked.push(requested);
+      return {
+        runId: "run",
+        status: "success",
+        artifactCount: 0,
+        failureCount: 0,
+        manifestKey: "",
+      };
+    });
+  });
+  const entrypoint = new ScheduledCollection(createExecutionContext(), env);
+  const connection = OPERATION_CONNECTIONS.find(
+    (entry) => entry.connectionId === "sbi-vc-trade" && entry.action === "collect",
+  )!;
+  await entrypoint.runScheduled(connection.cron, 0);
+  await entrypoint.runOperation({
+    version: COLLECTOR_OPERATION_VERSION,
+    operationId: `op_${"a".repeat(64)}`,
+    connectionId: connection.connectionId,
+    source: connection.source,
+    action: connection.action,
+    requestedAtMs: 0,
+  });
+  expect(asked).toEqual([false, true]);
+});
