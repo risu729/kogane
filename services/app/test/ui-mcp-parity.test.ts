@@ -562,8 +562,9 @@ describe("one paging contract across the published tools (ADR 0128)", () => {
 
 describe("change kinds the lifecycle plans are decided over MCP (ADR 0081, point 1)", () => {
   // A kind is plannable once its planner exists; the card purchase review and
-  // economic-event kinds are refused `unsupported_semantics` to every caller
-  // until theirs is registered, so they are not screen operations yet.
+  // the economic-event kinds but the withdrawal (ADR 0154) are refused
+  // `unsupported_semantics` to every caller until theirs is registered, so
+  // they are not screen operations yet.
   const plannable = CHANGE_KINDS.filter((kind) =>
     isCardReviewKind(kind)
       ? REVIEW_PLANNERS[kind] !== undefined

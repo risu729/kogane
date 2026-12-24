@@ -272,9 +272,9 @@ describe("acceptance", () => {
     expect(two.contextId).toBe(one.contextId);
     expect(one.manifest).toMatchObject({
       selectorRelease: "knowledge-selector-v1",
-      adapterRelease: "reconstruction-adapter-b-v2",
+      adapterRelease: "reconstruction-adapter-b-v3",
       coverageProducer: "coverage-producer-none-v1",
-      foldPolicy: "reconstruction-fold-v1",
+      foldPolicy: "reconstruction-fold-v2",
     });
   });
 
@@ -393,8 +393,8 @@ test("the query context pins the changed B interpretation in both manifest layer
   });
   const inner = result.reconstruction!.manifest;
   const outer = result.manifest!;
-  expect(inner.adapterRelease).toBe("reconstruction-adapter-b-v2");
-  expect(outer.adapterRelease).toBe("reconstruction-adapter-b-v2");
+  expect(inner.adapterRelease).toBe("reconstruction-adapter-b-v3");
+  expect(outer.adapterRelease).toBe("reconstruction-adapter-b-v3");
   expect(outer.innerManifestDigest).toBe(await canonicalDigest(inner));
   expect(result.contextId).toBe(await canonicalDigest(outer));
   // Both version pins contribute to identity. This is a contract-identity

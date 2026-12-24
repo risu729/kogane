@@ -233,7 +233,7 @@ fail until a step is done.
 - The schedule: an entry in `config/alarm-jobs.json` (`enabled: false`) and a
   disabled `collection_schedules` row in a migration. Guard:
   `scripts/alarm-config.test.ts`, which pins the job counts and applies
-  migrations `0065`, `0066`, `0134` and `0168`, so extend it to apply the new
+  migrations `0065`, `0066`, `0134` and `0169`, so extend it to apply the new
   migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
   snapshot that migration `0065` seeded, and neither it nor

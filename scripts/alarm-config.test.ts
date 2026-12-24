@@ -51,7 +51,7 @@ describe("alarm activation configuration", () => {
     );
     db.exec(readFileSync("packages/storage-d1/migrations/core/0134_epos_schedule.sql", "utf8"));
     db.exec(
-      readFileSync("packages/storage-d1/migrations/core/0168_wester_points_schedule.sql", "utf8"),
+      readFileSync("packages/storage-d1/migrations/core/0169_wester_points_schedule.sql", "utf8"),
     );
     const seeded = db
       .query(

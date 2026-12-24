@@ -889,7 +889,7 @@ independent unit policy and the limits on accounting use.
 The [Worker](../services/collector-wester-points/README.md) signs in once with a
 fresh Browser Run session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
-CORE 0168 seeds a disabled daily job at 07:50 JST. A verification request stops
+CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
 the run.
 
 Terminal source `wester-points` registers under CORE source `wester`. Producer
