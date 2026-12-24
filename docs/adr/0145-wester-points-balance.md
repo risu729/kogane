@@ -47,7 +47,9 @@ change in the number of dated rows, which the 31 March deadline can cause, a
 grouped amount or a positive limited balance requires new evidence. Until then
 such an inquiry is refused and the last accepted snapshot stays current with its
 older capture time. No expiry calculation, reward promotion, history, collector
-or scheduled account access follows from this registration.
+or scheduled account access follows from this registration. The
+[amendment of 2026-12-24](#amendment-2026-12-24-utc--collection) adds the
+collector.
 
 ## Verification
 
@@ -56,3 +58,50 @@ mismatched sums above the safe integer range, invalid dates and duplicate
 days. A sealed-run test verifies one resolved member, the three published
 amounts, stored through-day metadata and retention after an incomplete
 inquiry. No transaction or reward claim is promoted.
+
+## Amendment 2026-12-24 UTC — collection
+
+- Status: proposed
+- Scope: [WESTER Points](https://github.com/risu729/kogane/issues/498), after
+  the owner asked at about 14:00 UTC to move the open issues forward.
+
+**Context.** The reader has no collector. The
+[sign-in and redirects](../sources/wester.md#14-2026-12-24-utc--sign-in-form-and-redirects)
+were observed on 2026-12-24. The owner also asked at 14:02 UTC that what a
+collector leaves out because it is not used or was never seen is noticed by a
+scheduled run once that changes.
+
+**Options considered.**
+
+- Replay the sign-in over plain HTTP. The pages set a one-time token and move on
+  by script, and nothing shows that a session made that way is accepted.
+- Sign in at the portal and follow its link. The link asks for a second sign-in
+  on another host, so each run would submit the password twice.
+- Open the address behind that link directly in Browser Run. It leads through
+  one sign-in to the inquiry.
+
+**Decision.** The third option, in `kogane-wester-points-collector`, with one
+submission and no retry. Collector id `wester-points` registers under CORE
+source `wester`, because the
+[wallet](https://github.com/risu729/kogane/issues/499) shares that source and
+gets its own collector. CORE 0162 seeds the daily job disabled. Only the
+projection above is stored, after the page and the Worker have both checked it.
+
+A limited subtotal that is not the observed zero fails the run with
+`limited-points`, and a heading that is not one of the three known ones, or any
+`チャージ専用` text, with `unknown-section`. The two codes stand apart from
+`inquiry-unsupported`, which means that the known sections changed. The page is
+not stored in any of these cases, because the text of an unknown section may
+hold personal details.
+
+**Consequences.** The first campaign point stops the balance from updating until
+the reader learns that layout; the last accepted balance stays, with its older
+capture time. The same holds, under `inquiry-unsupported`, for the consequences
+listed above, such as a different number of dated basic rows after 31 March. No
+reward claim is promoted, so the through-days stay on the basic observation. The
+sign-in from a new browser remains unproven until the first production run.
+
+**Verification.** Offline Chromium tests drive the real browser module through
+the three hosts, the form guards, a rejected sign-in, a verification request and
+each unread layout. Worker tests check the terminal, its codes and the log. A
+Processor test registers and publishes a run of this collector.

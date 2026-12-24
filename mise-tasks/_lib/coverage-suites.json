@@ -180,6 +180,14 @@
     "suite": "vitest"
   },
   {
+    "workspace": "services/collector-wester-points",
+    "suite": "bun"
+  },
+  {
+    "workspace": "services/collector-wester-points",
+    "suite": "vitest"
+  },
+  {
     "workspace": "services/processor",
     "suite": "bun"
   }

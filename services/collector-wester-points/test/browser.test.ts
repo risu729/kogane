@@ -1,0 +1,206 @@
+// Drives the real browser module against synthetic pages in an offline
+// Chromium. Only the Browser Run launch and two Puppeteer names differ.
+import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+import { chromium } from "playwright";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import type { WesterFailure } from "../src/collection";
+import { ERROR_PAGE, FORM, inquiryPage, westerFixture } from "./markup";
+
+const ENTRY = "https://clubj.jr-odekake.net/shared/pc/login1.do";
+const AUTHORIZE = "https://auth.westjr.co.jp/oauth2/v1/authorization";
+const LOGIN = "https://auth.westjr.co.jp/web/v1/login";
+const LOGIN_POST = LOGIN + "/do_login";
+const ACCEPT = "https://clubj.jr-odekake.net/shared/pc/authacceptance.do";
+const INQUIRY = "https://icoca.jr-odekake.net/pc/pointref.do";
+/** The portal's own hop: the page's script opens the next address on load. */
+const hop = (to: string) =>
+  `<form name="f"><input type="hidden" name="u" value="${to}"></form>
+   <script>addEventListener("load", () => { location.href = document.f.u.value; });</script>`;
+
+const chrome = await chromium.launch({
+  executablePath: process.env["CHROMIUM_PATH"] ?? chromium.executablePath(),
+});
+afterAll(() => chrome.close());
+
+interface Reply {
+  path?: string;
+  html?: string;
+  status?: number;
+}
+let posts: { url: string; body: URLSearchParams }[] = [];
+let closed = 0;
+const lines: string[] = [];
+/** Each test replaces the answers it needs. */
+let answers: Record<string, Reply> = {};
+
+await mock.module("@cloudflare/puppeteer", () => ({
+  default: {
+    launch: async () => {
+      const context = await chrome.newContext({ serviceWorkers: "block", offline: true });
+      return {
+        newPage: async () => {
+          const page = await context.newPage();
+          // Fetch pauses each redirect hop again. A Playwright route does not.
+          const cdp = await context.newCDPSession(page);
+          cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
+            const url = request.url.split("?")[0]!;
+            if (request.method !== "GET")
+              posts.push({ url, body: new URLSearchParams(request.postData ?? "") });
+            const { path, html = "", status = 200 } = answers[url] ?? { status: 404 };
+            const reply = cdp.send("Fetch.fulfillRequest", {
+              requestId,
+              responseCode: path === undefined ? status : 302,
+              responseHeaders: [
+                path === undefined
+                  ? { name: "content-type", value: "text/html; charset=utf-8" }
+                  : { name: "location", value: path },
+              ],
+              body: Buffer.from("<!doctype html><meta charset=utf-8>" + html).toString("base64"),
+            });
+            // Closing the session can overtake the reply to a favicon request.
+            reply.catch(() => {});
+          });
+          await cdp.send("Fetch.enable");
+          const waitForFunction = page.waitForFunction.bind(page);
+          return Object.assign(page, {
+            setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
+            // Playwright takes the page function's argument before its options.
+            waitForFunction: (task: () => unknown, options: object) =>
+              waitForFunction(task, undefined, options),
+          });
+        },
+        close: async () => {
+          closed++;
+          await context.close();
+        },
+      };
+    },
+  },
+}));
+const { openSession } = await import("../src/browser");
+
+beforeEach(() => {
+  posts = [];
+  closed = 0;
+  lines.length = 0;
+  answers = {
+    [ENTRY]: { html: hop(AUTHORIZE + "?code_challenge=one-time-value") },
+    [AUTHORIZE]: { path: LOGIN },
+    [LOGIN]: { html: FORM },
+    [LOGIN_POST]: { path: ACCEPT + "?code=one-time-value" },
+    [ACCEPT]: { html: hop(INQUIRY) },
+    [INQUIRY]: { html: inquiryPage() },
+  };
+});
+
+function open(beforeLogin = async () => {}) {
+  const trace = createTrace("wester-points", "synthetic", {
+    sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
+  });
+  return openSession(
+    {} as BrowserRun,
+    { westerId: "900000000001", password: "synthetic", beforeLogin },
+    trace,
+  );
+}
+
+const code = (task: Promise<unknown>) =>
+  task.then(
+    () => "completed",
+    (error: WesterFailure) => error.code,
+  );
+
+test("one sign-in crosses the three hosts and reads the balances without the name", async () => {
+  let recorded = 0;
+  const session = await open(async () => {
+    expect(posts).toEqual([]);
+    recorded++;
+  });
+  await session.signIn();
+  expect(await session.read()).toEqual(westerFixture());
+  await session.close();
+  expect(recorded).toBe(1);
+  expect(posts.map((post) => post.url)).toEqual([LOGIN_POST]);
+  expect(posts[0]!.body.get("westerId")).toBe("900000000001");
+  expect(posts[0]!.body.get("password")).toBe("synthetic");
+  expect(closed).toBe(1);
+  const log = lines.join("\n");
+  expect(log).toContain("login1.do");
+  expect(log).not.toMatch(/900000000001|one-time-value|架空|1200/u);
+});
+
+test("a sign-in that does not reach the inquiry stops after one submit with its reason", async () => {
+  for (const [change, reason] of [
+    [{ [LOGIN_POST]: { html: FORM + "<p>IDまたはパスワードが違います</p>" } }, "login-unconfirmed"],
+    [{ [LOGIN_POST]: { html: "<p>認証コードを入力してください</p>" } }, "verification-required"],
+    [{ [LOGIN_POST]: { html: '<input autocomplete="one-time-code">' } }, "verification-required"],
+    [{ [ACCEPT]: { html: ERROR_PAGE } }, "navigation-failed"],
+    [{ [INQUIRY]: { html: ERROR_PAGE } }, "navigation-failed"],
+  ] as [Record<string, Reply>, string][]) {
+    posts = [];
+    const kept = answers;
+    answers = { ...answers, ...change };
+    const session = await open();
+    expect(await code(session.signIn())).toBe(reason);
+    expect(posts).toHaveLength(1);
+    await session.close();
+    answers = kept;
+  }
+});
+
+test("an unfamiliar form, a refused page or an unrecorded attempt posts nothing", async () => {
+  for (const [entry, form] of [
+    [{ html: hop(AUTHORIZE) }, FORM.replace('type="password"', 'type="text"')],
+    [{ html: hop(AUTHORIZE) }, FORM.replace('"loginAction()"', '"otherAction()"')],
+    [{ html: hop(AUTHORIZE) }, FORM.replace('action="/"', 'action="https://other.invalid/"')],
+    [{ html: "", status: 403 }, FORM],
+  ] as [Reply, string][]) {
+    answers = { ...answers, [ENTRY]: entry, [LOGIN]: { html: form } };
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-form-unsupported");
+    await session.close();
+  }
+  answers = { ...answers, [ENTRY]: { html: hop(AUTHORIZE) }, [LOGIN]: { html: FORM } };
+  const session = await open(async () => {
+    throw new Error("synthetic");
+  });
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(posts).toEqual([]);
+});
+
+test("what this collector does not read yet has a reason of its own", async () => {
+  const { sections } = westerFixture();
+  const [total, basic, limited] = sections as [
+    (typeof sections)[0],
+    (typeof sections)[0],
+    (typeof sections)[0],
+  ];
+  const positive = { ...limited, rows: [["現在のポイント合計", "30ポイント"]] };
+  const dated = {
+    ...limited,
+    rows: [...limited.rows, ["2096/03/31 までの有効ポイント", "30ポイント"]],
+  };
+  const charge = "<h3>チャージ専用ポイント</h3><table class='typeP'><tr><td>1</td></tr></table>";
+  for (const [html, reason] of [
+    [inquiryPage([total, basic, positive]), "limited-points"],
+    [inquiryPage([total, basic, dated]), "limited-points"],
+    [inquiryPage(sections, charge), "unknown-section"],
+    [inquiryPage(sections, "<p>チャージ専用 5 ポイント</p>"), "unknown-section"],
+    [inquiryPage(sections, "<h3>架空の別区分</h3>"), "unknown-section"],
+    [
+      inquiryPage([total, basic, limited]).replace(/<h3>基本ポイント<\/h3>/u, ""),
+      "inquiry-unsupported",
+    ],
+    [
+      inquiryPage().replace(/<h3>期間[\s\S]*?<\/h3>/u, "$&<table class='typeP'></table>"),
+      "inquiry-unsupported",
+    ],
+  ] as const) {
+    answers = { ...answers, [INQUIRY]: { html } };
+    const session = await open();
+    await session.signIn();
+    expect(await code(session.read())).toBe(reason);
+    await session.close();
+  }
+});

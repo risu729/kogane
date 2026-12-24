@@ -121,6 +121,7 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "v-point-pay": "v-point-pay",
   "v-point-pay-email": "v-point-pay",
   vpass: "vpass",
+  "wester-points": "wester",
 };
 
 /** The CORE source id a terminal's source registers under, or null when unknown. */
@@ -230,6 +231,7 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       "sanitized_provider_capture",
     ),
   ],
+  "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),
   "prestia-bank": [
     {
       key: "balance.html",

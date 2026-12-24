@@ -228,6 +228,18 @@
       "productionStrategy": "deploy"
     },
     {
+      "name": "wester-points-worker",
+      "path": "services/collector-wester-points",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-wester-points-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc",

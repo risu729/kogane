@@ -1,15 +1,24 @@
-// The parser boundary starts at the sealed run. No collector, dispatch,
-// credential, ingest client or provider connection is registered by this test.
+// The first test starts at a sealed run. The second registers a run written by
+// the collector under the real ingest bootstrap. No provider is contacted.
 import { afterAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
+import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { westerFixture } from "../../../packages/parsers/test/wester-fixture.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
-import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import {
+  coreDatabase,
+  fullCoreDatabase,
+  sqliteD1,
+} from "../../../packages/storage-d1/test/sqlite.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
 import { identitySweep } from "../src/identity-store.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { sweep } from "../src/worker.ts";
+import { capture } from "../../collector-wester-points/src/collection.ts";
+import { westerPointsRunPlan } from "../../collector-wester-points/src/storage.ts";
+import { registerCollectionRun } from "../src/collection/index.ts";
 import { seedUnitRun } from "./harness.ts";
 
 const db = coreDatabase();
@@ -84,3 +93,71 @@ test("WESTER publishes one member snapshot with exact dated parts and rejects a 
   expect(await reader.listTransactions({ source, offset: 0 })).toHaveLength(0);
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0 });
 });
+
+test("a collector run registers under wester and publishes, and a failed one keeps its code", async () => {
+  const db = fullCoreDatabase();
+  const read = createSqliteReadDatabase();
+  try {
+    db.exec(
+      readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
+    );
+    const bucket = new FakeR2Bucket();
+    const env = {
+      DB: sqliteD1(db),
+      READ: read.d1,
+      EVIDENCE: bucket,
+      DATA: bucket,
+      SHARED_R2_INGEST_ENABLED: "true",
+      COLLECTION_INGEST_CLIENT: "processor-shared-r2",
+    } as unknown as Env;
+    const register = async (
+      runId: string,
+      result: Parameters<typeof westerPointsRunPlan>[0]["result"],
+    ) => {
+      const plan = await westerPointsRunPlan({
+        runId,
+        version: "wester-points-collector-v1",
+        startedAt: "2023-12-31T15:00:00.000Z",
+        completedAt: "2023-12-31T15:00:20.000Z",
+        result,
+        closeFailed: false,
+      });
+      expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
+      return registerCollectionRun(env, { source: "wester-points", runId });
+    };
+    expect(await register("wester-first", { body: capture(westerFixture()) })).toMatchObject({
+      outcome: "registered",
+      artifacts: 1,
+    });
+    expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
+    expect(
+      db
+        .query(`SELECT p.parser_name,r.source_id FROM published_parse_runs p
+           JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id
+           JOIN fetch_runs r ON r.id=a.fetch_run_id`)
+        .all(),
+    ).toEqual([{ parser_name: "wester-points-balance", source_id: "wester" }]);
+    const reader = createD1ObservationReader(env.DB);
+    const latest = () =>
+      reader.listLatestBalances({ source: "wester", offset: 0, limit: PAGE_LIMIT });
+    const balances = await latest();
+    expect(balances).toHaveLength(3);
+    // A first campaign point: nothing is parsed, the last balance stays, and the
+    // run says why in the column the collection-quality read shows.
+    expect(await register("wester-limited", { error: "limited-points" })).toMatchObject({
+      outcome: "blocked",
+      code: "provider_run_failed",
+    });
+    expect(await latest()).toEqual(balances);
+    expect(
+      db
+        .query(
+          "SELECT provider_outcome,provider_failure_code FROM collection_runs WHERE run_id='wester-limited'",
+        )
+        .get(),
+    ).toEqual({ provider_outcome: "failed", provider_failure_code: "limited-points" });
+  } finally {
+    db.close();
+    read.sqlite.close();
+  }
+}, 60_000);

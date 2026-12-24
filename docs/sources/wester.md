@@ -439,3 +439,44 @@ These synthetic quantities reconcile at both levels. Unknown headings,
 a missing or repeated date, a changed table layout or a positive limited
 subtotal stop the read. Do not fill in an absent table, infer a third
 balance or persist the header as another observation.
+
+## 14. 2026-12-24 UTC — sign-in form and redirects
+
+The owner allowed read-only sign-ins to the providers at 14:05 UTC. The check
+ran between 14:10 and 14:14 UTC in the owner's desktop Chrome, and without a
+sign-in from a fresh browser in a cloud network. No control of the points page
+was used.
+
+- The `ポイント履歴` link of [My Page](https://wester.jr-odekake.net/mypage)
+  goes to `https://clubj.jr-odekake.net/shared/pc/login1.do` with three fixed
+  query values: `JRSSID=0401`, `RTURL=member_support_top.do` and `NTURL` naming
+  `https://icoca.jr-odekake.net/pc/pointref.do`. The signed-in portal did not
+  carry over: the link asked for a second sign-in, which Pateat completed
+  without a manual step.
+- Opened directly from the fresh browser, the same address reaches the same
+  form. `login1.do` answers a page whose script opens
+  `auth.westjr.co.jp/oauth2/v1/authorization`, which redirects to
+  `auth.westjr.co.jp/web/v1/login`.
+- The form `#loginForm` posts a hidden token, `westerId` (`#label-westerid`, 12
+  digits) and `password` (`#textPassword`). Its `ログイン` button calls
+  `loginAction()`, which sets the action to `/web/v1/login/do_login`. Two
+  buttons beside it take an EX or a JR Kyushu member number. A passkey offer is
+  made through the browser's autofill and blocks nothing.
+- After the sign-in the browser came back through `clubj.jr-odekake.net` to the
+  points page. No code, CAPTCHA, terms or notice page appeared.
+- The points page still had the three headings and tables of
+  [section 13](#balances-and-through-days), with two dated basic rows and a zero
+  limited subtotal. The number and `ポイント` are separated by one space there.
+  Opened without a session, it answers a page headed `エラー`.
+- JR West sends a `WESTERログイン通知` email. One arrived at the time of the
+  2026-12-21 sign-in and none for the two of this check, so it may depend on the
+  browser being new. The collector records its sign-in under the channel
+  `wester-web`; matching the notice to it
+  ([ADR 0140](../adr/0140-login-notice-correlation.md)) is not built.
+
+Unverified: a sign-in from Browser Run, a verification step for a new browser,
+the session's lifetime, and the provider's maintenance windows.
+
+The [collector](../../services/collector-wester-points/README.md) uses this
+route
+([ADR 0145, amendment](../adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
