@@ -924,8 +924,11 @@ export function parseDomesticTradeRecords(html: string): {
   )
     throw new SbiHistoryError("sbi_domestic_history_rows_unreadable");
   if (rows.length >= 200) throw new SbiHistoryError("sbi_domestic_history_truncated");
-  // 明細数 N件: the page's own number of executions in the window.
-  const stated = htmlText(html).match(/明細数 ?([\d,]+) ?件/u)?.[1];
+  // 明細数 N件: the page's own number of executions in the window. Read from the
+  // markup right after the label, so nothing elsewhere on the page can hide it.
+  const stated = [...html.matchAll(/明細数(?=([\s\S]{0,300}))/gu)]
+    .map((match) => htmlText(match[1] ?? "").match(/^[:：]? ?([\d,]+) ?件/u)?.[1])
+    .find((count) => count !== undefined);
   if (stated === undefined || Number(stated.replaceAll(",", "")) !== rows.length)
     throw new SbiHistoryError("sbi_domestic_history_rows_unreadable");
 

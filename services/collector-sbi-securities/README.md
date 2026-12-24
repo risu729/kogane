@@ -238,9 +238,11 @@ but no new live-mobile verification has been performed; a scheduled run still
 has to establish the current contract. The fresh web observations describe a
 different surface and do not set this mobile bound.
 
-A failed window preserves the other windows but makes its scope incomplete with
-a closed code. If foreign retention discovery fails, the foreign scope keeps the
-old 90-day request as partial evidence and names
+A failed window preserves the other windows as evidence but makes its scope
+incomplete with a closed code. Nothing of an incomplete `domestic` unit is
+published, its cash balances included, until a run reads every window. If
+foreign retention discovery fails, the foreign scope keeps the old 90-day
+request as partial evidence and names
 `sbi_foreign_history_retention_unavailable`. Missing foreign pagination flags,
 the 20-page bound and a domestic result reaching the unwalked 200-row cap also
 fail closed. So does a domestic result table with an unknown heading, a row that

@@ -30,7 +30,7 @@ const domesticPage = (
     "株価<br>アラート",
   ],
 ) =>
-  `<p>明細数&nbsp;<b>${stated}</b>件</p><table><tr><td><table><tr>${headings
+  `<!-- don't --><script>if (a<b) { /* 明細数 */ }</script><p>1～${stated}件</p><p>明細数&nbsp;<b>${stated}</b>件</p><p>1-${stated}件 /${stated}件中</p><table><tr><td><table><tr>${headings
     .map((heading) => `<td>${heading}</td>`)
     .join("")}</tr>${rows}</table></td></tr></table>`;
 
@@ -150,7 +150,7 @@ describe("scheduled SBI execution history windows", () => {
       domesticPage(`${good}<tr><td colspan="7">合成の注記</td></tr>`, 1),
       domesticPage(good, 2),
       domesticPage("", 1),
-      domesticPage(good, 1).replace("明細数", "件数"),
+      domesticPage(good, 1).replaceAll("明細数", "件数"),
       domesticPage(good, 1, headings),
     ])
       expect(() => parseDomesticTradeRecords(html)).toThrow("sbi_domestic_history_rows_unreadable");
