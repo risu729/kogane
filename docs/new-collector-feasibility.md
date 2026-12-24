@@ -125,16 +125,15 @@ provider offers. An end-to-end import still needs verification.
 
 ## Entry pages from cloud networks, 2026-12-24 UTC
 
-Between 14:00 and 14:04 UTC an agent opened public entry pages once per
-network without signing in: with headless Chromium in a cloud session, and
-through Cloudflare's Browser Rendering API. No form was submitted. A form that
-loads proves neither a fresh sign-in nor a later challenge-free visit, and one
-refusal does not prove a permanent block. The Browser Run binding a collector
-uses was not tested itself.
+Between 14:00 and 14:04 UTC an agent opened public entry pages without signing
+in: with headless Chromium in a cloud session, and through Cloudflare's Browser
+Rendering API. No form was submitted. A form that loads proves neither a fresh
+sign-in nor a later challenge-free visit, and one refusal does not prove a
+permanent block. The Browser Run binding a collector uses was not tested itself.
 
 | Source | Cloud session | Browser Rendering API |
 | --- | --- | --- |
-| My Digital Connect [#458](https://github.com/risu729/kogane/issues/458) | Entry page loaded | Brand selection page loaded; the login form was not opened |
+| My Digital Connect [#458](https://github.com/risu729/kogane/issues/458) | Member news page loaded; the login form was not opened | Brand selection page loaded; the login form was not opened |
 | WESTER Points [#498](https://github.com/risu729/kogane/issues/498) | ID and password form | ID and password form |
 | Recruit [#461](https://github.com/risu729/kogane/issues/461) | Email and password form | Email and password form |
 | Ponta [#501](https://github.com/risu729/kogane/issues/501) | Same form as Recruit | Not opened |
@@ -147,10 +146,23 @@ uses was not tested itself.
 | Q-move [#466](https://github.com/risu729/kogane/issues/466) | 403 | 403 |
 | Moppy [#506](https://github.com/risu729/kogane/issues/506) | 403 | Not opened |
 | APA Hotel [#462](https://github.com/risu729/kogane/issues/462) | 403 on the home page | Not opened |
-| SBI Sumishin [#456](https://github.com/risu729/kogane/issues/456) | 403 on the tried address | Not opened |
+| SBI Sumishin [#456](https://github.com/risu729/kogane/issues/456) | 403 on an old login address | Not opened |
 
-My Digital Connect, WESTER, Recruit with Ponta, and Yodobashi are the first
-collectors to build: each has a merged reader and an observed member page.
-Recruit and Ponta share one host and login form, so one collector is planned
-for both. The others wait for a member check, a route without a challenge, or
-the owner's answer.
+The cloud session also tried Yu-yu Point
+([#468](https://github.com/risu729/kogane/issues/468)), ANA
+([#495](https://github.com/risu729/kogane/issues/495)) and JP BANK Card
+([#481](https://github.com/risu729/kogane/issues/481)) without reaching a login
+form.
+
+After EPOS, work started on 2026-12-24 on My Digital Connect, WESTER, Recruit
+with Ponta, and Yodobashi, under the owner's 2026-12-21 14:27 UTC request for
+read-only web implementation. Each has a merged reader, a member check, and
+entry pages that loaded from Cloudflare without a refusal or CAPTCHA code. The
+owner also gave My Digital Connect
+[high priority](https://github.com/risu729/kogane/issues/458#issuecomment-7947343894).
+Recruit and Ponta share one host and login form, so an agent proposed one
+collector for both, with a separate run for each source. Earlier sign-ins at
+these sources met challenges, uncertain submits or a retry limit, so a fresh
+unattended sign-in is unverified for all of them and their schedules stay
+disabled until one works. JAL Mileage Bank also has a reader, but its
+balance link asked for a second sign-in that nobody has observed.
