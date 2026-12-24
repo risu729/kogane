@@ -3,6 +3,7 @@ import {
   sha256Hex,
   type PersistRunPlan,
   type R2BucketLike,
+  usageCheckReport,
 } from "../../../packages/collection/src/index";
 import { capture, type Collection } from "./collection";
 
@@ -38,6 +39,9 @@ export async function westerPointsRunPlan(input: WesterPointsRun): Promise<Persi
   // One unit is the whole run, so the run carries the unit's own reason.
   const failure = "error" in result ? { safeErrorCode: result.error } : {};
   const outcome = "error" in result ? "failed" : "success";
+  // The reader accepts only an explicit zero for limited points.
+  const limited =
+    "body" in result ? "unused" : result.error === "limited-points" ? "in_use" : "unreadable";
   const coverageStatus = "error" in result ? "unknown" : "complete";
   return {
     run: {
@@ -88,6 +92,7 @@ export async function westerPointsRunPlan(input: WesterPointsRun): Promise<Persi
               },
             ]
           : []),
+        usageCheckReport("limited-points", limited),
         { reportRef: "terminal", reportKind: "terminal", scope: "run", outcome },
       ],
       transformations: artifacts.map((artifact) => ({

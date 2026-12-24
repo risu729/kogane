@@ -1,0 +1,124 @@
+// The usage checks each source's scheduled run makes (ADR 0152): for data the
+// provider offers and Kogane does not collect, does the owner hold or use it
+// now? `PROVIDER_DATA_TYPE_CATALOGUE` says what is not collected; this table
+// says how a scheduled run would notice that it started to matter. Every
+// `partial` or `not_collected` entry there has a check here, a reason in
+// `WITHOUT_USAGE_CHECK`, or both when the checks watch only a part of it
+// (`test/usage-checks.test.ts`).
+//
+// A collector reports a check's answer with `usageCheckReport`
+// (packages/collection/src/usage-check.ts) under the same `check` name
+// (`tests/usage-checks.test.ts` holds the two together). The
+// status view reads the checks named here only, and one no run answers makes
+// the job `degraded`: name a check in the PR that reports it, and remove it in
+// the PR that starts collecting its data.
+import type { ProviderDataType } from "../../../observation-shared/src/collection-quality-contract.ts";
+
+export interface UsageCheck {
+  /** Lower-case name, unique in the source: `term-deposit`, `card-loan`. */
+  readonly check: string;
+  /** The catalogue entry it watches. */
+  readonly type: ProviderDataType;
+  /** The issue to take up when the answer is `in_use`. */
+  readonly issue: number;
+}
+
+/** CORE source id → its checks, by name. */
+export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  // The reader takes only a zero here, so a first point also fails the run.
+  wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
+};
+
+/**
+ * Why an uncollected data type, or a part of it, has no check. `to_build`: none is written yet.
+ * `in_use`: the owner already uses it, so the open issue is the work.
+ * `no_page`: no page or answer a scheduled run could read is known.
+ */
+export type NoUsageCheckReason = "to_build" | "in_use" | "no_page";
+
+/** CORE source id → uncollected data types not, or not wholly, watched. */
+export const WITHOUT_USAGE_CHECK: Readonly<
+  Record<string, Readonly<Partial<Record<ProviderDataType, NoUsageCheckReason>>>>
+> = {
+  epos: {
+    card_usage: "to_build",
+    card_statement: "to_build",
+    reward_balance: "to_build",
+    reward_activity: "to_build",
+    reward_expiry: "to_build",
+  },
+  "mizuho-bank": {
+    cash_movement: "to_build",
+    term_deposit: "to_build",
+    document: "to_build",
+    reward_balance: "to_build",
+    reward_activity: "to_build",
+    reward_expiry: "to_build",
+  },
+  "moneyforward-me": {
+    balance: "to_build",
+    cash_movement: "to_build",
+    position: "to_build",
+    reward_balance: "to_build",
+  },
+  myjcb: {
+    card_usage: "to_build",
+    card_statement: "to_build",
+    document: "to_build",
+    reward_expiry: "to_build",
+  },
+  prestia: {
+    term_deposit: "to_build",
+    document: "to_build",
+  },
+  "sbi-securities": {
+    position: "to_build",
+    settlement_cash: "to_build",
+    income: "to_build",
+    valuation_history: "to_build",
+  },
+  "sbi-shinsei-bank": {
+    term_deposit: "to_build",
+  },
+  "sbi-vc-trade": {
+    execution: "to_build",
+    asset_transfer: "to_build",
+    income: "to_build",
+    valuation_history: "to_build",
+    document: "to_build",
+  },
+  "smbc-bank": {
+    balance: "to_build",
+    cash_movement: "to_build",
+    term_deposit: "to_build",
+  },
+  "sony-bank": {
+    valuation_history: "to_build",
+    term_deposit: "to_build",
+    document: "to_build",
+  },
+  "st-george": {
+    cash_movement: "to_build",
+    term_deposit: "to_build",
+    document: "to_build",
+  },
+  "v-point-pay": {
+    balance: "to_build",
+    cash_movement: "to_build",
+  },
+  vpass: {
+    balance: "to_build",
+  },
+  // Uncollected parts: top-up-only points and the dates of limited points, of
+  // which no page was ever seen (either fails the run), and the history.
+  wester: {
+    reward_balance: "no_page",
+    reward_activity: "in_use",
+    reward_expiry: "no_page",
+  },
+};
+
+/** A source's checks, in name order; none for a source that declares none. */
+export function usageChecks(sourceId: string): readonly UsageCheck[] {
+  return Object.hasOwn(USAGE_CHECKS, sourceId) ? USAGE_CHECKS[sourceId]! : [];
+}

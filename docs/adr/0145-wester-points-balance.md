@@ -85,7 +85,7 @@ submission and no retry. Request interception stops the browser from repeating
 it, as it otherwise does when the answer to the sign-in reloads itself.
 Collector id `wester-points` registers under CORE source `wester`, because the
 [wallet](https://github.com/risu729/kogane/issues/499) shares that source and
-gets its own collector. CORE 0164 seeds the daily job disabled. Only the
+gets its own collector. CORE 0165 seeds the daily job disabled. Only the
 projection above is stored, after the page and the Worker have both checked it.
 
 An amount above zero in the limited section fails the run with `limited-points`.
@@ -98,6 +98,14 @@ unnoticed. The two codes stand apart from `inquiry-unsupported`, which means
 that the known sections changed, a limited section without an amount and without
 the observed zero included. The page is not stored in any of these cases,
 because the text of an unknown section may hold personal details.
+
+Each stored run also answers the [usage check](0152-usage-checks.md)
+`limited-points`: `unused` from the explicit zero, `in_use` with the failure of
+that name, and `unreadable` after any other failure. A usage check alone does
+not fail a run; here the run fails because no balance with a limited part can be
+stored yet. Top-up-only points and the dates of limited points have no check,
+because no page with them was ever seen; their first appearance fails the run.
+The history is in use already, and issue 498 is the work.
 
 **Consequences.** The first campaign point stops the balance from updating until
 the reader learns that layout; the last accepted balance stays, with its older

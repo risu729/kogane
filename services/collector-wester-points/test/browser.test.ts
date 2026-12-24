@@ -201,6 +201,8 @@ describe("the sign-in is sent once, whatever the answer does", () => {
     interceptable = false;
     const session = await open();
     expect(await code(session.signIn())).toBe("login-form-unsupported");
+    // The guard comes before the first page, so not even that one was opened.
+    expect(tab.url()).toBe("about:blank");
     expect(posts).toEqual([]);
     await session.close();
   });

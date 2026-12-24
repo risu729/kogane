@@ -25,9 +25,10 @@ is retried, and no control on the points page is pressed.
 A page that answers the sign-in with `location.reload()` would make the browser
 send it again. Every later POST to that address is stopped before it leaves
 ([guard](../../packages/collection/src/single-submit.ts)), and the run ends with
-`login-unconfirmed`. The guard covers this tab and this address only.
+`login-unconfirmed`. A 307 or 308 answer still carries the sign-in on to its
+next address, once. The guard covers this tab and this address only.
 
-The Processor owns the schedule. CORE 0164 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0165 seeds a **disabled** daily job at
 07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
 is limited to 20 seconds, and after 120 seconds neither the sign-in nor the
@@ -61,6 +62,11 @@ instead of storing a partial balance:
 | `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                                                        |
 | `navigation-failed`                                     | The sign-in host was left, but the points page did not open                                                                                                                                        |
 | `not-configured`, `browser-unavailable`, `run-deadline` | No secrets, no Browser Run session, or out of time                                                                                                                                                 |
+
+Every stored run also reports the usage check `limited-points`
+([ADR 0152](../../docs/adr/0152-usage-checks.md)): `unused` for the explicit
+zero, `in_use` with the failure of that name, `unreadable` after any other
+failure.
 
 ## First production check
 

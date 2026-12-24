@@ -1,6 +1,10 @@
 import { env } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
-import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import {
+  readTerminal,
+  usageCheckAnswers,
+  verifyReferencedObjects,
+} from "../../../packages/collection/src/index";
 import { westerFixture } from "../../../packages/parsers/test/wester-fixture";
 import { WesterFailure } from "../src/collection";
 import worker, { alarmCollection } from "../src/worker";
@@ -39,6 +43,9 @@ test("stores one verifiable balance and logs no value", async () => {
       providerOutcome: "success",
     });
     expect(manifest.artifacts).toHaveLength(1);
+    expect(usageCheckAnswers(manifest)).toEqual([
+      { check: "limited-points", scope: "", result: "unused" },
+    ]);
     await verifyReferencedObjects(env.DATA, manifest);
     expect(JSON.stringify(logs.mock.calls)).not.toMatch(
       /900000000001|syntheticpassword|1200|480|2096/u,
@@ -67,6 +74,9 @@ test("a first limited point fails the run under its own code", async () => {
     expect(manifest).toMatchObject({ providerOutcome: "failed", safeErrorCode: "limited-points" });
     expect(manifest.artifacts).toHaveLength(0);
     expect(manifest.reports.map((row) => row.safeErrorCode)).toContain("browser-close-failed");
+    expect(usageCheckAnswers(manifest)).toEqual([
+      { check: "limited-points", scope: "", result: "in_use" },
+    ]);
     expect(JSON.stringify(logs.mock.calls)).toContain("limited-points");
   } finally {
     logs.mockRestore();
@@ -78,7 +88,11 @@ test("an unconfigured Worker starts no browser", async () => {
   for (const key of ["WESTER_ID", "WESTER_PASSWORD"]) {
     const result = await alarmCollection({ ...env, [key]: "" }, "", 0, { launch });
     expect(result.status).toBe("failed");
-    expect((await terminalOf(result)).safeErrorCode).toBe("not-configured");
+    const manifest = await terminalOf(result);
+    expect(manifest.safeErrorCode).toBe("not-configured");
+    expect(usageCheckAnswers(manifest)).toEqual([
+      { check: "limited-points", scope: "", result: "unreadable" },
+    ]);
   }
   expect(launch).not.toHaveBeenCalled();
 });

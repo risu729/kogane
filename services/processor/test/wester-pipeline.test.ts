@@ -113,19 +113,22 @@ test("a collector run registers under wester and publishes, and a failed one kee
     const register = async (
       runId: string,
       result: Parameters<typeof westerPointsRunPlan>[0]["result"],
+      day: string,
     ) => {
       const plan = await westerPointsRunPlan({
         runId,
         version: "wester-points-collector-v1",
-        startedAt: "2023-12-31T15:00:00.000Z",
-        completedAt: "2023-12-31T15:00:20.000Z",
+        startedAt: `${day}T15:00:00.000Z`,
+        completedAt: `${day}T15:00:20.000Z`,
         result,
         closeFailed: false,
       });
       expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
       return registerCollectionRun(env, { source: "wester-points", runId });
     };
-    expect(await register("wester-first", { body: capture(westerFixture()) })).toMatchObject({
+    expect(
+      await register("wester-first", { body: capture(westerFixture()) }, "2023-12-30"),
+    ).toMatchObject({
       outcome: "registered",
       artifacts: 1,
     });
@@ -144,7 +147,9 @@ test("a collector run registers under wester and publishes, and a failed one kee
     expect(balances).toHaveLength(3);
     // A first campaign point: nothing is parsed, the last balance stays, and the
     // run says why in the column the collection-quality read shows.
-    expect(await register("wester-limited", { error: "limited-points" })).toMatchObject({
+    expect(
+      await register("wester-limited", { error: "limited-points" }, "2023-12-31"),
+    ).toMatchObject({
       outcome: "blocked",
       code: "provider_run_failed",
     });
@@ -156,6 +161,9 @@ test("a collector run registers under wester and publishes, and a failed one kee
         )
         .get(),
     ).toEqual({ provider_outcome: "failed", provider_failure_code: "limited-points" });
+    expect(
+      db.query("SELECT source_id,check_name,scope,answer FROM usage_check_state").all(),
+    ).toEqual([{ source_id: "wester", check_name: "limited-points", scope: "", answer: "in_use" }]);
   } finally {
     db.close();
     read.sqlite.close();
