@@ -111,6 +111,7 @@ const NOT_IN_REGISTRY = [
   "merpay-points-balance",
   "moppy-balance",
   "ponta-balance",
+  "smart-ex-points-balance",
   "wester-points-balance",
   "yodobashi-balance",
   "prestia-bank-balances",
@@ -303,6 +304,7 @@ const CASES: Case[] = [
   ),
   ...contractCases([
     "d-point-history",
+    "smart-ex-points-history",
     "mercari-sales-history",
     "epos-monthly-usage",
     "mufg-card-confirmed-usage",
@@ -725,6 +727,7 @@ const LINK_FIELDS: Record<
   },
   "sbi-vc-trade/sbi-vc-cashflows": { value_date: [["valueYmdDate"]] },
   "v-point/v-point-history-page": { value_date: [["date_reflect"], ["_kogane", "reflectedDate"]] },
+  "smart-ex/smart-ex-points-history": { value_date: [["_kogane", "reflectedDate"]] },
   "d-point/d-point-history": { value_date: [["_kogane", "reflectedDate"]] },
   "mercari-family/mercari-sales-history": { commission_stated: [["_kogane", "salesFeeYen"]] },
   "sbi-vc-trade/sbi-vc-executions": {

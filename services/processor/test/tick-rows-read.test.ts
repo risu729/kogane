@@ -36,7 +36,6 @@
 // synthetic.
 import type { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect } from "bun:test";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { beforePublishedCaptureIndex } from "../../../packages/read-model/test/captures-before-index.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
@@ -68,12 +67,6 @@ import {
   identitySweep,
   VPASS_BINDING_INSERT_SQL,
 } from "../../../packages/storage-d1/src/core/identity-store.ts";
-import {
-  CORE_MIGRATIONS_URL,
-  migrationFiles,
-  migrationSql,
-  splitSqlStatements,
-} from "../../../packages/storage-d1/src/migrations.ts";
 import { planOf } from "../../../packages/storage-d1/test/plan-check.ts";
 import { fullCoreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
 import { BALANCE_COVERAGE_SQL, captureFixedInput } from "../src/balance-projection-job.ts";
@@ -83,6 +76,7 @@ import { captureRewardInput } from "../src/reward-read-projection.ts";
 import { runReportJob } from "../src/report-job.ts";
 import { ensureSnapshotMemo } from "../src/snapshot-memo-step.ts";
 import { copyIntoD1 } from "./support/d1-copy.ts";
+import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 import { settledTest } from "./support/settle.ts";
 import { VPASS_BINDING_INSERT_LEGACY_SQL } from "./vpass-binding-insert-legacy-sql.ts";
 
@@ -316,15 +310,6 @@ async function seedOtherSources(db: Database, days: number): Promise<void> {
     const promoted = await promoteRewardClaims(d1, { now: `${TODAY}T04:00:00.000Z` });
     if (promoted.scanned === 0) break;
   }
-}
-
-async function migrated(name: string): Promise<D1Database> {
-  const db = await mf.getD1Database(name);
-  for (const file of migrationFiles(CORE_MIGRATIONS_URL))
-    await db.batch(
-      splitSqlStatements(migrationSql(CORE_MIGRATIONS_URL, file)).map((sql) => db.prepare(sql)),
-    );
-  return db;
 }
 
 interface Measured {
@@ -629,7 +614,7 @@ async function quietAccountRead(name: string, days: number): Promise<QuietRead> 
     const parse = store.parse(artifacts[0]!, "mobile-suica-sf-history", { kind: "published" })!;
     newest = Number(balance.run(parse).lastInsertRowid);
   }
-  const db = await migrated(name);
+  const db = await mf.getD1Database(name);
   await copyIntoD1(store.db, db);
   store.db.close();
   await ensureSnapshotMemo(db, 1);
@@ -638,14 +623,20 @@ async function quietAccountRead(name: string, days: number): Promise<QuietRead> 
 }
 
 // Started while the module loads, never in a hook (test/support/settle.ts).
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
+const mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
     d1Databases: ["SMALL", "LARGE", "QUIET_SMALL", "QUIET_LARGE"],
     r2Buckets: ["EVIDENCE"],
-  }),
+  },
+  {
+    SMALL: coreScripts(),
+    LARGE: coreScripts(),
+    QUIET_SMALL: coreScripts(),
+    QUIET_LARGE: coreScripts(),
+  },
 );
 const test = settledTest();
 afterAll(async () => {
@@ -668,7 +659,7 @@ beforeAll(async () => {
   for (const [name, days] of sizes) {
     const built = await scaledStore({ ...STATEMENT_CI_SCALE, dailyDays: days });
     await seedOtherSources(built.store.db, days);
-    const db = await migrated(name);
+    const db = await mf.getD1Database(name);
     await copyIntoD1(built.store.db, db);
     built.store.db.close();
     results.push(await measure(db, evidence));

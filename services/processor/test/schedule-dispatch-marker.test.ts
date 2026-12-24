@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { LAYER_A_SQL, layerBMigrations, applyMigration } from "./harness.ts";
+import { Miniflare } from "miniflare";
+import { layerBMigrations, applyMigration, harnessScripts } from "./harness.ts";
 import { loadBundleFixture } from "./bundle-module-fixture.ts";
 import { markAbandonedOccurrences, retryableOccurrence } from "../src/schedule-store.ts";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease.ts";
 import { settledTest } from "./support/settle.ts";
+import { startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 interface State {
   storage: {
@@ -25,35 +26,32 @@ let mf: Miniflare, db: D1Database;
 let AlarmClass: new (state: State, env: Env) => Alarm;
 let fixture: { dispose(): Promise<void> };
 // Started while the module loads, never in a hook (test/support/settle.ts).
-mf = new Miniflare(
-  convertV4MiniflareOptions({
+mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {fetch(){return new Response('synthetic')}}",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB", "UPGRADE"],
-  }),
+  },
+  // UPGRADE stops one migration short; the last one runs over a stored row below.
+  { DB: harnessScripts(), UPGRADE: harnessScripts(layerBMigrations().slice(0, -1)) },
 );
 await mf.ready;
 const test = settledTest();
 beforeAll(async () => {
   db = (await mf.getD1Database("DB")) as unknown as D1Database;
-  await db.exec(LAYER_A_SQL);
-  for (const name of layerBMigrations()) await applyMigration(db, name);
   await db
     .prepare(
       "INSERT INTO provider_maintenance_rules(id,revision,source,timezone,pattern_json,enabled,reference_url,verified_at,scope,actor,created_at) SELECT id,revision+1,source,timezone,pattern_json,0,reference_url,verified_at,scope,'synthetic','2026-01-01T00:00:00.000Z' FROM provider_maintenance_rules",
     )
     .run();
   const upgrade = (await mf.getD1Database("UPGRADE")) as unknown as D1Database;
-  await upgrade.exec(LAYER_A_SQL);
-  const migrations = layerBMigrations();
-  for (const name of migrations.slice(0, -1)) await applyMigration(upgrade, name);
   await upgrade
     .prepare(
       "INSERT INTO collection_schedule_occurrences(id,schedule_id,nominal_at,started_at,status,run_ids_json,failure_code) VALUES('before-upgrade','mizuho-bank','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z','started','[]',NULL)",
     )
     .run();
-  await applyMigration(upgrade, migrations.at(-1)!);
+  await applyMigration(upgrade, layerBMigrations().at(-1)!);
   const built = await Bun.build({
     entrypoints: [fileURLToPath(new URL("../src/schedule-alarm.ts", import.meta.url))],
     target: "bun",

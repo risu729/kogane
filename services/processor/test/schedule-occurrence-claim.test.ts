@@ -8,10 +8,10 @@
 // synthetic.
 import { afterAll, beforeAll, beforeEach, expect, spyOn } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { LAYER_A_SQL, applyMigration, layerBMigrations } from "./harness.ts";
+import { harnessScripts } from "./harness.ts";
 import { loadBundleFixture } from "./bundle-module-fixture.ts";
 import { settledTest } from "./support/settle.ts";
+import { startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 interface State {
   storage: {
@@ -29,13 +29,14 @@ interface Alarm {
 
 // Started while the module loads, so a timed-out case cannot take its
 // workerd with it; every case shares it.
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
+const mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {fetch(){return new Response('synthetic')}}",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB"],
-  }),
+  },
+  { DB: harnessScripts() },
 );
 await mf.ready;
 const db = (await mf.getD1Database("DB")) as unknown as D1Database;
@@ -43,8 +44,6 @@ const test = settledTest();
 let AlarmClass: new (state: State, env: Env) => Alarm;
 let fixture: { dispose(): Promise<void> } | undefined;
 beforeAll(async () => {
-  await db.exec(LAYER_A_SQL);
-  for (const name of layerBMigrations()) await applyMigration(db, name);
   // No maintenance window defers the claim: every rule's newest revision is off.
   await db
     .prepare(

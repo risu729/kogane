@@ -358,6 +358,38 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       },
     }),
   ),
+  // Both parts are inside the one displayed total of the member (ADR 0153).
+  ...(["total", "basic", "limited"] as const).map((slot) =>
+    entry([balance("smart-ex", "smart-ex-points-balance", ["displayed_ex_point_" + slot])], {
+      metricId: "smart-ex.displayed-points-" + slot,
+      measurementKind: "stock",
+      subjectKind: "program",
+      unitDimension: "reward",
+      signMeaning: "unsigned",
+      timeBasis: "point-in-time",
+      aggregationRule: "non-additive",
+      overlapGroup: "smart-ex:member:points",
+      sourceAuthority: "provider-reported",
+      legacyBalance: {
+        kind: "asset",
+        measurementKind: "balance",
+        assetClass: "reward",
+        timeBasis: "reported_snapshot",
+      },
+    }),
+  ),
+  entry([transaction("smart-ex", "smart-ex-points-history")], {
+    metricId: "smart-ex.points-activity",
+    measurementKind: "flow",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "smart-ex:member:points",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
   // The online membership can include store activity after linkage.
   entry([balance("yodobashi", "yodobashi-balance", ["displayed_yodobashi_gold_points"])], {
     metricId: "yodobashi.displayed-gold-points",

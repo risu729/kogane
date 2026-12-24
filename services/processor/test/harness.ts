@@ -2,11 +2,12 @@
 // migration (0017 onward) applied in order through D1, so tests exercise the
 // production schema including triggers. No real provider data is seeded.
 import { readdirSync, readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import type { Miniflare } from "miniflare";
 // Reads Miniflare's synchronous proxy replies only once they are queued; also
 // preloaded for every test file by bunfig.toml.
 import "./miniflare-sync-proxy.ts";
-import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
+import { readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
+import { applyTestSql } from "./migration-setup.ts";
 
 export const migrationDir = new URL(
   "../../../packages/storage-d1/migrations/core/",
@@ -64,6 +65,14 @@ export function layerBMigrations(): string[] {
   );
 }
 
+/** The scripts of a harness store: Layer A, then `migrations` in order. */
+export function harnessScripts(migrations: readonly string[] = layerBMigrations()): string[] {
+  return [
+    LAYER_A_SQL,
+    ...migrations.map((name) => readFileSync(new URL(name, migrationDir), "utf8")),
+  ];
+}
+
 /** Apply one migration file as a D1 batch; upgrade tests keep file boundaries. */
 export async function applyMigration(db: D1Database, name: string): Promise<void> {
   await applyTestSql(db, readFileSync(new URL(name, migrationDir), "utf8"));
@@ -83,8 +92,8 @@ export async function startPipeline(
     format: "esm",
   });
   if (!bundle.success) throw new Error("Worker test bundle failed");
-  const mf = new Miniflare(
-    convertV4MiniflareOptions({
+  const mf = await startMigratedMiniflare(
+    {
       modules: true,
       script: await bundle.outputs[0]!.text(),
       compatibilityDate: "2026-09-07",
@@ -97,15 +106,13 @@ export async function startPipeline(
       // inputs of migration 0038 are written through it.
       r2Buckets: ["EVIDENCE", "DATA"],
       bindings: vars,
-    }),
+    },
+    { DB: harnessScripts(migrations), READ: readScripts() },
   );
   const db = await mf.getD1Database("DB");
   const read = await mf.getD1Database("READ");
   const bucket = await mf.getR2Bucket("EVIDENCE");
   const data = await mf.getR2Bucket("DATA");
-  await db.exec(LAYER_A_SQL);
-  for (const name of migrations) await applyMigration(db, name);
-  await applyTestReadMigrations(read);
   // Miniflare and generated Workers types use distinct platform declarations;
   // validate the runtime proxy at this test boundary instead of double casts.
   const bindings: unknown = { DB: db, READ: read, EVIDENCE: bucket, DATA: data, ...vars };

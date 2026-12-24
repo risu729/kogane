@@ -4,7 +4,6 @@
 // for values so the test can prove no value reaches a category.
 import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { readFileSync } from "node:fs";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { sbiShinseiExchangeRate } from "../../../packages/parsers/src/parsers/sbi-shinsei-exchange-rate.ts";
 import { sbiShinseiTopBalancesAndActivity } from "../../../packages/parsers/src/parsers/sbi-shinsei-top-balances-and-activity.ts";
 import { sbiShinseiYenDepositAccount } from "../../../packages/parsers/src/parsers/sbi-shinsei-yen-deposit-account.ts";
@@ -32,18 +31,20 @@ import {
   topActivityShape,
   type RejectionCategory,
 } from "../scripts/parser-rejection.ts";
-import { LAYER_A_SQL, applyMigration, layerBMigrations, publishParse } from "./harness.ts";
+import { publishParse, harnessScripts } from "./harness.ts";
 import { settledTest } from "./support/settle.ts";
+import { startMigratedMiniflare } from "./migrated-miniflare.ts";
 
 // Started while the module loads, never in a hook (test/support/settle.ts);
 // the cases of "replay selection against the migrated CORE schema" read it.
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
+const mf = await startMigratedMiniflare(
+  {
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
     d1Databases: ["DB"],
-  }),
+  },
+  { DB: harnessScripts() },
 );
 await mf.ready;
 const test = settledTest();
@@ -299,7 +300,9 @@ describe("SBI Securities closed replay categories", () => {
                 currencyCashBalances: [
                   {
                     currencyCode: "USD",
-                    foreignScheduleCashBalances: [{ [field]: "SENTINEL amount" }],
+                    foreignScheduleCashBalances: [
+                      { daysLater: 0, keepCash: "1.00", [field]: "SENTINEL amount" },
+                    ],
                   },
                 ],
               },
@@ -335,6 +338,12 @@ describe("SBI Securities closed replay categories", () => {
     });
     // A stated schedule date that is not a calendar date (parser 0.2.2) is
     // named by its field, never by the value the issue message leaves out.
+    // So is a row whose day cannot be told (0.2.3).
+    expect(classifySbiCashIssue({ code: "row_unreadable", locator: `${row}.daysLater` })).toEqual({
+      reason: "row_unreadable",
+      label: `${root}[].currencyCashBalances[].foreignScheduleCashBalances[]`,
+      field: "daysLater",
+    });
     const dated = sbiForeignCashBalances.parse(
       encode({
         listForeignScheduleCashBalances: {
@@ -343,7 +352,9 @@ describe("SBI Securities closed replay categories", () => {
               currencyCashBalances: [
                 {
                   currencyCode: "USD",
-                  foreignScheduleCashBalances: [{ businessDate: "SENTINEL", keepCash: "1.00" }],
+                  foreignScheduleCashBalances: [
+                    { businessDate: "SENTINEL", daysLater: 0, keepCash: "1.00" },
+                  ],
                 },
               ],
             },
@@ -1156,8 +1167,6 @@ describe("replay selection against the migrated CORE schema", () => {
     if (!binding || typeof binding !== "object" || !("prepare" in binding))
       throw new Error("missing DB");
     db = binding as D1Database;
-    await db.exec(LAYER_A_SQL);
-    for (const name of layerBMigrations()) await applyMigration(db, name);
     // id, source, dataset, sha (and a key other than `k<id>`): a sealed
     // successful run with one artifact each.
     const artifacts: [number, string, string, string, string?][] = [

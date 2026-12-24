@@ -16,19 +16,20 @@ const ci = readFileSync(`${REPO_ROOT}/.github/workflows/ci.yml`, "utf8");
 // it under load. Other mise processes keep ten seconds.
 const PLAN_PROCESS_TIMEOUT = 60_000;
 
-describe("the required CI status fails closed", () => {
-  const guard = ci.split("\n  processor-guard:\n")[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
+const job = (id: string): string => ci.split(`\n  ${id}:\n`)[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
 
-  test("the independent Checks job runs the complete hk check", () => {
-    const checks = ci.split("\n  checks:\n")[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
-    expect(checks).toContain("name: Checks");
+describe("the required CI status fails closed", () => {
+  const guard = job("processor-guard");
+
+  test("the Repository job runs the complete hk check and the native remainder", () => {
+    const checks = job("repository");
     expect(checks.split("    steps:")[0]).not.toMatch(/^    (?:if|continue-on-error):/mu);
     expect(checks.replace(/\\\n +/gu, "")).toContain(
       "mise exec -- hk check --all --profile ci --skip-step repository --no-fail-fast --github-annotations || lint_result=$?",
     );
     expect(checks).toContain("mise run --continue-on-error ci:remainder");
     expect(ci).toContain("fail-fast: false");
-    expect(ci).toContain("shard:\n          - 1\n          - 2\n");
+    expect(ci).toContain("shard:\n          - 1\n          - 2\n          - 3\n");
   });
 
   test("the Processor guard rejects all results except success without running on success", () => {
@@ -37,12 +38,42 @@ describe("the required CI status fails closed", () => {
     expect(guard).toContain("- run: exit 1");
     expect(guard).not.toContain("continue-on-error");
   });
+
+  test("the Checks guard rejects a repository or suite result other than success", () => {
+    const checks = job("checks-guard");
+    expect(checks).toContain(
+      "name: Checks\n    needs:\n      - repository\n      - suites\n    if: >-",
+    );
+    expect(checks.replaceAll(/\n +/gu, " ")).toContain(
+      "${{ !cancelled() && (needs.repository.result != 'success' || needs.suites.result != 'success') }}",
+    );
+    expect(checks).toContain("- run: exit 1");
+    expect(checks).not.toContain("continue-on-error");
+  });
+
+  test("every suite of the matrix runs its own task, and only the coverage steps always run", () => {
+    const suites = job("suites");
+    expect(suites).toContain("      fail-fast: false\n      matrix:\n        suite:\n");
+    expect(suites.split("    steps:")[0]).not.toMatch(
+      /^\s*(?:include|exclude|if|continue-on-error):/mu,
+    );
+    const steps = workflowSteps(suites);
+    const run = steps.find((step) => step.name === "Run the complete native test suites");
+    const [parsed] = Bun.YAML.parse(run?.body ?? "") as { run: string }[];
+    expect(parsed?.run).toBe('mise run --continue-on-error "ci:suite:${SUITE}"');
+    expect(run?.body).toContain("SUITE: ${{ matrix.suite }}");
+    expect(steps.filter((step) => /^\s*(?:if|continue-on-error):/mu.test(step.body))).toHaveLength(
+      2,
+    );
+    expect(suites).not.toContain("continue-on-error:");
+    expect(suites).toContain('mise-tasks/_lib/coverage-summary.mjs\n          "${SUITE}"');
+  });
 });
 
-test("the processor matrix dispatches both distinct native shard tasks", () => {
-  const processor = ci.split("\n  processor:\n")[1]?.split(/\n  [\w-]+:\n/u)[0] ?? "";
+test("the processor matrix dispatches every distinct native shard task", () => {
+  const processor = job("processor");
   expect(processor).toContain(
-    "    strategy:\n      fail-fast: false\n      matrix:\n        shard:\n          - 1\n          - 2\n    steps:",
+    "    strategy:\n      fail-fast: false\n      matrix:\n        shard:\n          - 1\n          - 2\n          - 3\n    steps:",
   );
   expect(processor.split("    steps:")[0]).not.toMatch(
     /^\s*(?:include|exclude|if|continue-on-error):/mu,

@@ -2,10 +2,7 @@
 // only where the stored rules allow it (ADR 0049). The rules and programmes
 // are read from the CORE migrations exactly as seeded; every bucket, quantity,
 // date and reference below is synthetic.
-import { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { COMPUTED_EXPIRY_REASONS, validBucketExpiryBasis } from "../../domain/src/rewards.ts";
 import type { TemporalValue } from "../../domain/src/time.ts";
 import {
@@ -25,20 +22,7 @@ import {
   type ExpiryRuleSqlRow,
   type RewardBucketSqlRow,
 } from "../src/rewards.ts";
-import { fromTemplate } from "./schema-template";
-
-const MIGRATIONS = join(import.meta.dir, "../../../packages/storage-d1/migrations/core");
-
-function migratedDatabase(): Database {
-  return fromTemplate("core", () => {
-    const db = new Database(":memory:");
-    for (const name of readdirSync(MIGRATIONS)
-      .filter((entry) => entry.endsWith(".sql"))
-      .sort())
-      db.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
-    return db;
-  });
-}
+import { migratedDatabase } from "./schema-template";
 
 interface ProgramRow {
   program_id: string;
@@ -192,6 +176,7 @@ describe("the stored buckets against the seeded rules", () => {
       ["rule:d-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:epos-prepaid:validity", "v1", "unsupported", "needs-rule-verification"],
+      ["rule:ex-point:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:jal-mileage-bank:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:merpay-points:validity", "v1", "unsupported", "needs-rule-verification"],
       ["rule:mobile-suica-sf:validity", "v1", "unsupported", "needs-rule-verification"],
