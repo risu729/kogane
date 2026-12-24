@@ -158,6 +158,18 @@ export function currencyIdentity(
       reason: "explicit-reward-program",
       details: {},
     };
+  if (code === "EX_POINT")
+    return {
+      role,
+      kind: "reward",
+      namespace: "reward-program",
+      scope: "ex-point",
+      value: code,
+      label: "EXポイント",
+      status: "identified",
+      reason: "explicit-reward-program",
+      details: {},
+    };
   if (code === "MDC_EXCHANGEABLE_POINT")
     return {
       role,

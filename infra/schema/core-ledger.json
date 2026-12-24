@@ -1917,7 +1917,26 @@
       "sha256": "c11478408bbbe35797d721b7a2e4414fda1ba8c275c8f0d7c107df0b3f22de90"
     },
     {
-      "file": "0162_mufg_card_policy_1_0_1.sql",
+      "file": "0163_smart_ex_points.sql",
+      "statementCount": 3,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "reward_programs",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "expiry_rules",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "e56cd46c06541226b17a4e3b36f4c68a8342c61c41da1cefe225f9a68ba40528"
+    },
+    {
+      "file": "0164_mufg_card_policy_1_0_1.sql",
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "8bc3e6234f4e76f1c2441f90135892fe742412378dd639b976e213d0aa3de119"
@@ -25754,7 +25773,8 @@
       "0158_merpay_points_balance.sql",
       "0159_jmb_mileage_balance.sql",
       "0160_vpass_statement_slots.sql",
-      "0161_balance_history_slots.sql"
+      "0161_balance_history_slots.sql",
+      "0163_smart_ex_points.sql"
     ],
     "schemaSha256": "6604d8435b2ff1dce8457e70d54d2903273893e46056d3a0e2f90fb8d7e05ee5"
   }

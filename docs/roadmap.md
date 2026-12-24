@@ -441,7 +441,7 @@ tracked under the per-source issues
 The [existing-collector gaps plan](plans/2026-11-existing-collector-gaps.md)
 (accepted 2026-11-09, 20:21 UTC) orders that work P0 → P3 and names one issue
 per item. Each new-source issue holds its target data, the questions to answer
-with the owner before any code, and its acceptance criteria;
+before any code, and its acceptance criteria;
 [adding a new collector](new-collectors.md) holds the order of work, the files a
 new source touches and the checks common to all of them.
 

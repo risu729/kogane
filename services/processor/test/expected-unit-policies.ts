@@ -33,7 +33,7 @@ const policy = (
 });
 
 // The closed default opt-ins of migrations 0080, 0088, 0090, 0092, 0094, 0095, 0096,
-// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133 and 0146, plus Sony 0089 and the SBI income
+// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146 and 0163, plus Sony 0089 and the SBI income
 // parser pin moved by 0104.
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
@@ -45,7 +45,7 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
     updated_at_ms: 1797811200000,
   }),
   ...["billing-overview", "confirmed-usage"].map((dataset) =>
-    // Pinned by migration 0162.
+    // Pinned by migration 0164.
     policy("mufg-card", dataset, "mufg-card-" + dataset, {
       policy_id: "coverage-v1",
       required_parser_version: "1.0.1",
@@ -61,6 +61,15 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
       replaces_previous_on_complete_empty: 0,
       snapshot_selection: dataset === "history" ? 0 : 1,
       updated_at_ms: 1797811200000,
+    }),
+  ),
+  ...["points-balance", "points-history"].map((dataset) =>
+    policy("smart-ex", dataset, "smart-ex-" + dataset, {
+      policy_id: "coverage-v1",
+      required_parser_version: dataset === "points-history" ? null : "1.0.0",
+      replaces_previous_on_complete_empty: 0,
+      snapshot_selection: dataset === "points-history" ? 0 : 1,
+      updated_at_ms: 1798070400000,
     }),
   ),
   ...["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"].map((dataset) =>
