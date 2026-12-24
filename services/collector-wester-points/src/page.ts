@@ -5,8 +5,15 @@
 /** Checks the sign-in form of one phase; `submit` then presses its button. */
 export function loginForm(
   phase: "empty" | "identified" | "filled" | "submit",
-): "ready" | "unsupported" {
+): "ready" | "challenge" | "unsupported" {
   if (location.href !== "https://auth.westjr.co.jp/web/v1/login") return "unsupported";
+  // A challenge can load after the form did, so every phase looks again.
+  if (
+    Array.from(
+      document.querySelectorAll('iframe[title*="captcha" i], input[autocomplete="one-time-code"]'),
+    ).some((element) => element.getClientRects().length)
+  )
+    return "challenge";
   const ids = document.querySelectorAll("#label-westerid");
   const passwords = document.querySelectorAll("#textPassword");
   const id = ids[0],
@@ -65,7 +72,7 @@ export function arrival(): "login" | "challenge" | "inquiry" | "error" | false {
       document.querySelectorAll('iframe[title*="captcha" i], input[autocomplete="one-time-code"]'),
     ).some((element) => element.getClientRects().length) ||
     (location.origin === "https://auth.westjr.co.jp" &&
-      document.querySelector("#loginForm") === null &&
+      document.querySelector("#loginForm #label-westerid") === null &&
       /認証コード|認証番号|ワンタイムパスワード|セキュリティコード|本人確認/u.test(
         document.body.innerText,
       ))
@@ -84,60 +91,83 @@ export function arrival(): "login" | "challenge" | "inquiry" | "error" | false {
     : false;
 }
 
-/** The three balance tables, or why they are not the observed ones. The first
- * heading starts with the member's name, which never leaves the page. */
+/** The three balance tables, or why the page is not the observed one. Every
+ * heading, table and mention of points in the main content has to be known:
+ * what is only skipped here would be missing from a run that succeeds. The
+ * total's heading starts with the member's name, which never leaves the page. */
 export function readInquiry(): unknown {
   const TOTAL = "様の現在のWESTERポイント";
   const LIMITED = "期間・用途限定ポイント";
-  const main = document.querySelectorAll("main#contents");
-  const boxes = Array.from(document.querySelectorAll("main#contents div.content")).filter(
-    (element) => element.querySelector("table.typeP"),
-  );
-  const box = boxes[0];
+  const HISTORY = "WESTERポイント履歴";
+  const KNOWN = ["WESTERポイント照会", HISTORY, TOTAL, "基本ポイント", LIMITED];
+  const mains = document.querySelectorAll("main#contents");
+  const main = mains[0];
   if (
     location.href !== "https://icoca.jr-odekake.net/pc/pointref.do" ||
-    main.length !== 1 ||
-    boxes.length !== 1 ||
-    !box
+    mains.length !== 1 ||
+    !main
   )
     return "inquiry-unsupported";
-  const titles = Array.from(box.querySelectorAll("h3"));
-  const sections = titles.map((title) => {
+  const titles = Array.from(main.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"));
+  const headings = titles.map((title) => {
     const text = title.innerText.replace(/\s+/gu, " ").trim();
-    // A table belongs to the last heading before it.
-    const tables = Array.from(box.querySelectorAll("table.typeP")).filter(
-      (table) =>
-        titles.findLast(
-          (other) => other.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ) === title,
-    );
-    return { heading: text.endsWith(TOTAL) ? TOTAL : text, tables };
+    if (text.endsWith(TOTAL)) return TOTAL;
+    return text.startsWith(HISTORY + "（") ? HISTORY : text;
   });
-  const headings = sections.map((section) => section.heading);
-  // Another point type is new use of the service, not a broken page. The
-  // word also covers a notice outside the known headings.
+  // The month search has a table of its own, without an amount.
+  const tables = Array.from(main.querySelectorAll("table")).filter(
+    (table) => !table.matches(".typeB") || !table.querySelector("select#ymref"),
+  );
+  // A table belongs to the last heading before it.
+  const owners = tables.map(
+    (table) =>
+      headings[
+        titles.findLastIndex(
+          (title) => title.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+      ],
+  );
+  let rest = "";
+  const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const parent = texts.currentNode.parentElement!;
+    const row = parent.closest("tr");
+    if (
+      !titles.some((title) => title.contains(parent)) &&
+      !(row && tables.includes(row.closest("table")!)) &&
+      !parent.closest("script, style")
+    )
+      rest += texts.currentNode.nodeValue!.replace(/\s+/gu, "");
+  }
+  // Another point type is new use of the service, not a broken page.
   if (
-    headings.some((heading) => ![TOTAL, "基本ポイント", LIMITED].includes(heading)) ||
-    (box as HTMLElement).innerText.includes("チャージ専用")
+    headings.some((heading) => !KNOWN.includes(heading)) ||
+    owners.some((owner) => !owner || !KNOWN.slice(2).includes(owner)) ||
+    main.textContent!.includes("チャージ専用") ||
+    rest.includes("ポイント")
   )
     return "unknown-section";
-  if (headings.join() !== [TOTAL, "基本ポイント", LIMITED].join()) return "inquiry-unsupported";
-  const read = sections.map((section) => {
-    const table = section.tables[0];
-    if (section.tables.length !== 1 || !table?.getClientRects().length) return null;
-    const rows = Array.from(table.querySelectorAll("tr")).map((row) =>
-      Array.from(row.children).map((cell) =>
-        (cell as HTMLElement).innerText
-          .replace(/\s+/gu, " ")
-          .trim()
-          .replace(/^(\d+) ポイント$/u, "$1ポイント"),
+  if (headings.join() !== KNOWN.join()) return "inquiry-unsupported";
+  const sections = KNOWN.slice(2).map((heading) => {
+    const own = tables.filter((_, index) => owners[index] === heading);
+    const rows = own.flatMap((table) =>
+      Array.from(table.querySelectorAll("tr")).map((row) =>
+        Array.from(row.children).map((cell) =>
+          (cell as HTMLElement).innerText
+            .replace(/\s+/gu, " ")
+            .trim()
+            .replace(/^(\d+) ポイント$/u, "$1ポイント"),
+        ),
       ),
     );
-    return { heading: section.heading, rows };
+    return { heading, rows, observed: own.length === 1 && own[0]!.getClientRects().length > 0 };
   });
-  if (read.some((section) => section === null)) return "inquiry-unsupported";
-  const limited = read[2]!.rows;
-  if (limited.length !== 1 || (limited[0]?.[1] && limited[0][1] !== "0ポイント"))
+  const limited = sections[2]!.rows;
+  if (limited.length > 1 || (limited[0]?.[1] && limited[0][1] !== "0ポイント"))
     return "limited-points";
-  return { heading: "WESTERポイント照会", sections: read };
+  if (sections.some((section) => !section.observed)) return "inquiry-unsupported";
+  return {
+    heading: KNOWN[0],
+    sections: sections.map(({ heading, rows }) => ({ heading, rows })),
+  };
 }

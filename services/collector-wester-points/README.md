@@ -6,7 +6,7 @@
 
 ## Runtime profile
 
-The `kogane-wester-points-collector` Worker opens a fresh desktop browser with
+The `kogane-wester-collector` Worker opens a fresh desktop browser with
 the `BROWSER` binding for the whole collection: one sign-in and one read-only
 page. There is no Container, Durable Object, saved login or stored browser
 state. The owner supplies `WESTER_ID` and `WESTER_PASSWORD` as Worker secrets;
@@ -16,15 +16,16 @@ The run opens the address behind the `ポイント履歴` link of
 [My Page](https://wester.jr-odekake.net/mypage). Its redirects end at the
 sign-in form on `auth.westjr.co.jp`, and after the sign-in at the points page
 `https://icoca.jr-odekake.net/pc/pointref.do`. The Worker checks the form, its
-fields and its one `ログイン` button before each step, records the `wester-web`
-sign-in attempt and presses the button once. A verification request, a rejected
-sign-in or any other page ends the run. Nothing is retried, and no control on
-the points page is pressed.
+fields, its one `ログイン` button and the absence of a challenge before each
+step, records the `wester-web` sign-in attempt and presses the button once. A
+verification request, a rejected sign-in or any other page ends the run. Nothing
+is retried, and no control on the points page is pressed.
 
 The Processor owns the schedule. CORE 0162 seeds a **disabled** daily job at
 07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 20 seconds, and no step starts after 120 seconds. Logs contain
+is limited to 20 seconds, and after 120 seconds neither the sign-in nor the
+reading starts. Logs contain
 closed codes and a redacted trace; the member's name never leaves the page.
 
 ## What gets stored
@@ -45,12 +46,12 @@ scheduled run reports the change instead of storing a partial balance:
 
 | Code                                                    | Meaning                                                                                                                                                    |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `limited-points`                                        | `期間・用途限定ポイント` is no longer an explicit zero without dated rows                                                                                  |
-| `unknown-section`                                       | A heading other than the three known ones, or `チャージ専用`, appeared                                                                                     |
+| `limited-points`                                        | `期間・用途限定ポイント` is no longer one explicit zero: another amount, another row or another table                                                                                  |
+| `unknown-section`                                       | The main content has a heading, a table or a mention of `ポイント` outside the known headings and tables, or `チャージ専用` anywhere                                                                                     |
 | `inquiry-unsupported`                                   | The known sections changed: for example one or three dated basic rows, a zero, or a grouped amount such as `1,200ポイント`, none of which was observed yet |
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                          |
 | `login-form-unsupported`                                | The form did not open or is not the observed one; nothing was sent                                                                                         |
-| `login-unconfirmed`                                     | The sign-in was sent and the browser is still on the sign-in host                                                                                          |
+| `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                          |
 | `navigation-failed`                                     | The sign-in host was left, but the points page did not open                                                                                                |
 | `not-configured`, `browser-unavailable`, `run-deadline` | No secrets, no Browser Run session, or out of time                                                                                                         |
 

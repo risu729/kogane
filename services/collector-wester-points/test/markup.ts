@@ -12,22 +12,19 @@ const table = (rows: string[][]) =>
     .join("")}</tbody></table>`;
 
 /** The member inquiry as observed on 2026-12-24, with synthetic amounts. */
-export function inquiryPage(
-  sections = westerFixture().sections,
-  extra = "",
-  name = "架空 会員",
-): string {
+export function inquiryPage(sections = westerFixture().sections, extra = "", kigen = ""): string {
   const [total, basic, limited] = sections;
   return `<main id="contents"><h2>WESTERポイント照会<span class="fs3"></span></h2>
     <div class="contentMain"><h3>WESTERポイント履歴（当月を含め過去13ヶ月）</h3>
-      <p>履歴を確認したい年月を選択してボタンをクリックしてください。</p></div>
-    <div class="content">${heading(name + total!.heading)}${table(total!.rows)}
+      <p>履歴を確認したい年月を選択して<span>【検索】</span>ボタンをクリックしてください。</p></div>
+    <div class="content">${heading("架空 会員" + total!.heading)}${table(total!.rows)}
       ${heading(basic!.heading)}${table(basic!.rows)}
       ${heading(limited!.heading)}
-      <div id="kigenDiv" class="tableWrap js-accordionWrap last">${table(limited!.rows)}</div>${extra}
+      <div id="kigenDiv" class="tableWrap js-accordionWrap last">${table(limited!.rows)}${kigen}</div>${extra}
       <table class="typeB bgGray mb50"><tbody><tr><td class="itemName">年/月
         <select id="ymref" name="ymref"><option value="209603">2096/03</option></select>
-        <input class="btn_submit01" type="button" value="検索"></td></tr></tbody></table>
+        <input class="btn_submit01" type="button" value="検索"></td><td>
+        <span>※</span>1ページにつき最大100件まで表示できます。</td></tr></tbody></table>
       <div id="submitBtn"><p><a href="#"><img alt="戻る"></a></p></div></div></main>`;
 }
 

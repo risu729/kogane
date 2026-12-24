@@ -231,7 +231,7 @@
       "name": "wester-points-worker",
       "path": "services/collector-wester-points",
       "config": "wrangler.jsonc",
-      "worker": "kogane-wester-points-collector",
+      "worker": "kogane-wester-collector",
       "role": "producer",
       "deploy": false,
       "healthPath": "/health",

@@ -1,6 +1,6 @@
 // Drives the real browser module against synthetic pages in an offline
 // Chromium. Only the Browser Run launch and two Puppeteer names differ.
-import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { chromium } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import type { WesterFailure } from "../src/collection";
@@ -29,6 +29,7 @@ interface Reply {
 }
 let posts: { url: string; body: URLSearchParams }[] = [];
 let closed = 0;
+let tabFails = false;
 const lines: string[] = [];
 /** Each test replaces the answers it needs. */
 let answers: Record<string, Reply> = {};
@@ -39,6 +40,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
       const context = await chrome.newContext({ serviceWorkers: "block", offline: true });
       return {
         newPage: async () => {
+          if (tabFails) throw new Error("synthetic");
           const page = await context.newPage();
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
@@ -82,6 +84,7 @@ const { openSession } = await import("../src/browser");
 beforeEach(() => {
   posts = [];
   closed = 0;
+  tabFails = false;
   lines.length = 0;
   answers = {
     [ENTRY]: { html: hop(AUTHORIZE + "?code_challenge=one-time-value") },
@@ -134,6 +137,10 @@ test("a sign-in that does not reach the inquiry stops after one submit with its 
     [{ [LOGIN_POST]: { html: FORM + "<p>IDまたはパスワードが違います</p>" } }, "login-unconfirmed"],
     [{ [LOGIN_POST]: { html: "<p>認証コードを入力してください</p>" } }, "verification-required"],
     [{ [LOGIN_POST]: { html: '<input autocomplete="one-time-code">' } }, "verification-required"],
+    [
+      { [LOGIN_POST]: { html: '<form id="loginForm"><p>本人確認</p><input name="code"></form>' } },
+      "verification-required",
+    ],
     [{ [ACCEPT]: { html: ERROR_PAGE } }, "navigation-failed"],
     [{ [INQUIRY]: { html: ERROR_PAGE } }, "navigation-failed"],
   ] as [Record<string, Reply>, string][]) {
@@ -160,6 +167,20 @@ test("an unfamiliar form, a refused page or an unrecorded attempt posts nothing"
     expect(await code(session.signIn())).toBe("login-form-unsupported");
     await session.close();
   }
+  const captcha = '<iframe title="reCAPTCHA" width="300" height="80"></iframe>';
+  // A challenge that loads late is seen by the check before the button.
+  for (const html of [
+    captcha + FORM,
+    FORM +
+      `<script>document.getElementById("textPassword").addEventListener("input", () => {
+        if (!document.querySelector("iframe")) document.body.insertAdjacentHTML("beforeend", '${captcha}');
+      });</script>`,
+  ]) {
+    answers = { ...answers, [ENTRY]: { html: hop(AUTHORIZE) }, [LOGIN]: { html } };
+    const session = await open();
+    expect(await code(session.signIn())).toBe("verification-required");
+    await session.close();
+  }
   answers = { ...answers, [ENTRY]: { html: hop(AUTHORIZE) }, [LOGIN]: { html: FORM } };
   const session = await open(async () => {
     throw new Error("synthetic");
@@ -169,7 +190,7 @@ test("an unfamiliar form, a refused page or an unrecorded attempt posts nothing"
   expect(posts).toEqual([]);
 });
 
-test("what this collector does not read yet has a reason of its own", async () => {
+describe("what this collector does not read yet has a reason of its own", () => {
   const { sections } = westerFixture();
   const [total, basic, limited] = sections as [
     (typeof sections)[0],
@@ -181,26 +202,43 @@ test("what this collector does not read yet has a reason of its own", async () =
     ...limited,
     rows: [...limited.rows, ["2096/03/31 までの有効ポイント", "30ポイント"]],
   };
-  const charge = "<h3>チャージ専用ポイント</h3><table class='typeP'><tr><td>1</td></tr></table>";
-  for (const [html, reason] of [
+  const amount = "<table><tr><td>2096/03/31</td><td>30 ポイント</td></tr></table>";
+  const charge = `<h3>チャージ専用ポイント</h3>${amount}`;
+  const page = inquiryPage();
+  const before = (mark: string, html: string) => page.replace(mark, html + mark);
+  test.each([
     [inquiryPage([total, basic, positive]), "limited-points"],
     [inquiryPage([total, basic, dated]), "limited-points"],
+    [inquiryPage(sections, "", amount), "limited-points"],
+    [inquiryPage([total, basic, positive], "", amount), "limited-points"],
+    [inquiryPage(sections, "", "<p>2096/03/31 30 ポイント</p>"), "unknown-section"],
     [inquiryPage(sections, charge), "unknown-section"],
-    [inquiryPage(sections, "<p>チャージ専用 5 ポイント</p>"), "unknown-section"],
+    [inquiryPage(sections, "<p>チャージ専用 5 P</p>"), "unknown-section"],
+    [inquiryPage(sections, "<p>失効予定ポイント 5</p>"), "unknown-section"],
     [inquiryPage(sections, "<h3>架空の別区分</h3>"), "unknown-section"],
+    [inquiryPage(sections, "<h4>架空の別区分</h4>"), "unknown-section"],
+    [before("</main>", `<div class="content">${charge}</div>`), "unknown-section"],
+    [before('<div class="content">', "<h3>架空の別区分</h3>"), "unknown-section"],
+    [before('<div class="content">', amount), "unknown-section"],
+    [before("<h2>", amount), "unknown-section"],
+    [page.replace("<h3>基本ポイント</h3>", ""), "inquiry-unsupported"],
+    [before("<h3>基本ポイント</h3>", amount), "inquiry-unsupported"],
+    [page.replace(/<div id="kigenDiv"[\s\S]*?<\/div>/u, ""), "inquiry-unsupported"],
     [
-      inquiryPage([total, basic, limited]).replace(/<h3>基本ポイント<\/h3>/u, ""),
+      page.replace(/<h3>期間[\s\S]*?<\/h3>/u, "$&<table class='typeP'></table>"),
       "inquiry-unsupported",
     ],
-    [
-      inquiryPage().replace(/<h3>期間[\s\S]*?<\/h3>/u, "$&<table class='typeP'></table>"),
-      "inquiry-unsupported",
-    ],
-  ] as const) {
+  ] as [string, string][])("layout %#", async (html, reason) => {
     answers = { ...answers, [INQUIRY]: { html } };
     const session = await open();
     await session.signIn();
     expect(await code(session.read())).toBe(reason);
     await session.close();
-  }
+  });
+});
+
+test("a browser without a tab is closed again", async () => {
+  tabFails = true;
+  expect(await code(open())).toBe("browser-unavailable");
+  expect(closed).toBe(1);
 });

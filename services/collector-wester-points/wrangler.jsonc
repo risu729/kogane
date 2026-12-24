@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "kogane-wester-points-collector",
+  "name": "kogane-wester-collector",
   "main": "src/schedule-entrypoint.ts",
   "compatibility_date": "2026-09-07",
   "compatibility_flags": ["nodejs_compat"],

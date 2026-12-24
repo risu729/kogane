@@ -840,7 +840,7 @@ and UTF-8 JSON media type are checked at registration. No browser state is
 stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
 independent unit policy and the limits on accounting use.
 
-### WESTER Points (`services/collector-wester-points`, `kogane-wester-points-collector`)
+### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
 
 The [Worker](../services/collector-wester-points/README.md) signs in once with a
 fresh Browser Run session and reads the

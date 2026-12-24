@@ -1489,7 +1489,7 @@
       "workers": [
         {
           "config": "services/collector-wester-points/wrangler.jsonc",
-          "name": "kogane-wester-points-collector",
+          "name": "kogane-wester-collector",
           "main": "src/schedule-entrypoint.ts",
           "role": "not-deployed",
           "liveWorker": false,
@@ -1874,7 +1874,7 @@
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
-          "kogane-wester-points-collector"
+          "kogane-wester-collector"
         ]
       },
       {
@@ -1942,7 +1942,7 @@
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
-          "kogane-wester-points-collector"
+          "kogane-wester-collector"
         ]
       }
     ],

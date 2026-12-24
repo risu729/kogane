@@ -211,7 +211,7 @@
     "id": "wester-points",
     "source": "wester-points",
     "workspace": "collector-wester-points",
-    "worker": "kogane-wester-points-collector",
+    "worker": "kogane-wester-collector",
     "cron": "50 22 * * *",
     "kind": "collection",
     "enabled": false,

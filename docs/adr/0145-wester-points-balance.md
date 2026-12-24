@@ -80,16 +80,19 @@ scheduled run once that changes.
 - Open the address behind that link directly in Browser Run. It leads through
   one sign-in to the inquiry.
 
-**Decision.** The third option, in `kogane-wester-points-collector`, with one
+**Decision.** The third option, in `kogane-wester-collector`, with one
 submission and no retry. Collector id `wester-points` registers under CORE
 source `wester`, because the
 [wallet](https://github.com/risu729/kogane/issues/499) shares that source and
 gets its own collector. CORE 0162 seeds the daily job disabled. Only the
 projection above is stored, after the page and the Worker have both checked it.
 
-A limited subtotal that is not the observed zero fails the run with
-`limited-points`, and a heading that is not one of the three known ones, or any
-`チャージ専用` text, with `unknown-section`. The two codes stand apart from
+A limited section that is not the one observed zero fails the run with
+`limited-points`. Every heading, table and mention of `ポイント` in the main
+content has to be a known one; anything else, or any `チャージ専用` text, fails
+it with `unknown-section`. A new notice that mentions points therefore also
+fails the run, which is preferred to a balance that silently lacks a part.
+The two codes stand apart from
 `inquiry-unsupported`, which means that the known sections changed. The page is
 not stored in any of these cases, because the text of an unknown section may
 hold personal details.
@@ -103,5 +106,6 @@ sign-in from a new browser remains unproven until the first production run.
 
 **Verification.** Offline Chromium tests drive the real browser module through
 the three hosts, the form guards, a rejected sign-in, a verification request and
-each unread layout. Worker tests check the terminal, its codes and the log. A
-Processor test registers and publishes a run of this collector.
+the layouts listed in the test as unread. Worker tests check the terminal, its
+codes and the log. A Processor test registers and publishes a run of this
+collector.

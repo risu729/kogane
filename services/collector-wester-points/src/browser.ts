@@ -48,8 +48,11 @@ async function openForm(page: Page) {
 
 async function submitLogin(page: Page, credentials: Credentials) {
   const check = async (phase: Parameters<typeof loginForm>[0]) => {
-    if ((await page.evaluate(loginForm, phase)) !== "ready")
-      throw new WesterFailure("login-form-unsupported");
+    const state = await page.evaluate(loginForm, phase);
+    if (state !== "ready")
+      throw new WesterFailure(
+        state === "challenge" ? "verification-required" : "login-form-unsupported",
+      );
   };
   await check("empty");
   await page.type("#label-westerid", credentials.westerId);

@@ -11,7 +11,7 @@ const legacyConfig = parseJsonc(
 export default defineConfig({
   accountId: "59ea63cc00914b30ca410b062ae2bb7f",
   worker: {
-    name: "kogane-wester-points-collector",
+    name: "kogane-wester-collector",
     compatibilityDate: "2026-09-07",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "src/schedule-entrypoint.ts",

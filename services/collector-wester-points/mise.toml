@@ -46,7 +46,7 @@ description = "Build and validate the prebuilt cf production artifact without cr
 depends = ["//services/collector-wester-points:types"]
 run = [
   "./node_modules/.bin/cf build --mode production",
-  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-wester-points-collector --dry-run",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-wester-collector --dry-run",
 ]
 
 [tasks."cf-typecheck"]
