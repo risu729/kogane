@@ -306,6 +306,45 @@ test("the other-statement empty page is admitted with the site header's logo hea
     expect(page(changed)).toBe(false);
 });
 
+test("a card without the other-statement service is a complete unit with only its menu", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    // The shape of the 2026-12-23 page.
+    const page =
+      '<html><body><div class="header"><h1 class="logo"><span>MyJCB</span></h1></div><div class="content group"><div class="main"><div class="main-header"><h1 class="heading01-01">エラーが発生しました</h1><div class="lead-area"><p class="lead-text">\n申し訳ございませんがお客様のカードではこのサービスを利用できません。\n</p></div></div></div></div></body></html>';
+    const read = (html: string) => {
+      const calls: string[] = [];
+      const answer = collectDebitOther({
+        async get(operation) {
+          calls.push(operation);
+          return {
+            url: new URL("https://my.jcb.co.jp/"),
+            status: 200,
+            contentType: "text/html; charset=utf-8",
+            body: new TextEncoder().encode(html).buffer,
+          };
+        },
+      });
+      return answer.then((result) => ({ ...result, calls }));
+    };
+    const result = await read(page);
+    expect(result.code).toBe("not_offered");
+    expect(result.calls).toEqual(["debit-other-menu"]);
+    expect(result.artifacts.map((a) => a.dataset)).toEqual(["debit-other-menu"]);
+    expect(warn).not.toHaveBeenCalled();
+    // Any other error page is still a refusal.
+    for (const changed of [
+      page.replace("お客様のカードでは", "ただいま"),
+      page.replace("エラーが発生しました", "お知らせ"),
+      page.replace("</p>", '</p><p class="lead-text">synthetic</p>'),
+      page.replace("</p>", '</p><select name="other"></select>'),
+    ])
+      expect((await read(changed)).code).toBe("partial");
+  } finally {
+    warn.mockRestore();
+  }
+});
+
 test("other-statement refusals distinguish menu shape from failed reads and unobserved detail pages", async () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   try {

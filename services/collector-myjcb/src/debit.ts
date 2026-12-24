@@ -14,7 +14,12 @@ import { decodeMyJcbHtml, type MyJcbReadClient } from "./client";
 import { documentBudget, type DocumentBudget } from "./documents";
 import { redactedStatementHtml } from "./parsers";
 import { assertAllowedRequest, MYJCB_ORIGIN } from "./policy";
-import { StopConditionError, type RawArtifact, type UnreadMonth } from "./types";
+import {
+  StopConditionError,
+  type DebitOtherCode,
+  type RawArtifact,
+  type UnreadMonth,
+} from "./types";
 
 const DEBIT_DETAIL_URL = `${MYJCB_ORIGIN}/iss-pc/member/debit/details/debitDetail.html`;
 const DEBIT_EXPORT_PATHS: Readonly<Record<MyJcbDebitExportKind, string>> = {
@@ -253,13 +258,46 @@ function refusedMenuShape(document: DefaultTreeAdapterMap["document"]) {
   return shape;
 }
 
+/**
+ * The menu's answer for a card without the service (2026-12-24): the site's
+ * error page, whose heading and only lead text say so. Every other error page
+ * stays a refusal. The menu is asked for again on every run, so a card that
+ * gains the service is read from then on.
+ */
+function saysOtherStatementsAreNotOffered(document: DefaultTreeAdapterMap["document"]): boolean {
+  const headings: string[] = [];
+  const leads: string[] = [];
+  let selects = 0;
+  const text = (node: DefaultTreeAdapterMap["node"]): string =>
+    "value" in node ? node.value : "childNodes" in node ? node.childNodes.map(text).join("") : "";
+  const visit = (node: DefaultTreeAdapterMap["node"]): void => {
+    if ("tagName" in node) {
+      const classes = (node.attrs.find((attr) => attr.name === "class")?.value ?? "").split(/\s+/u);
+      if (node.tagName === "h1" && classes.includes("heading01-01"))
+        headings.push(text(node).replace(/\s+/gu, ""));
+      if (node.tagName === "p" && classes.includes("lead-text"))
+        leads.push(text(node).replace(/\s+/gu, ""));
+      if (node.tagName === "select") selects++;
+    }
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child);
+  };
+  visit(document);
+  return (
+    selects === 0 &&
+    headings.length === 1 &&
+    headings[0] === "エラーが発生しました" &&
+    leads.length === 1 &&
+    leads[0] === "申し訳ございませんがお客様のカードではこのサービスを利用できません。"
+  );
+}
+
 /** The separately offered other-statement periods never replace ordinary differences. */
 export async function collectDebitOther(client: Pick<MyJcbReadClient, "get">): Promise<{
   readonly artifacts: RawArtifact[];
-  readonly code: "complete" | "partial";
+  readonly code: DebitOtherCode;
 }> {
   const artifacts: RawArtifact[] = [];
-  let code: "complete" | "partial" = "complete";
+  let code: DebitOtherCode = "complete";
   const event = "myjcb-debit-other-refused";
   let menuPage: DefaultTreeAdapterMap["document"] | undefined;
   try {
@@ -272,6 +310,7 @@ export async function collectDebitOther(client: Pick<MyJcbReadClient, "get">): P
       mediaType: "text/html; charset=utf-8",
     });
     menuPage = parse(html);
+    if (saysOtherStatementsAreNotOffered(menuPage)) return { artifacts, code: "not_offered" };
     const sequences = readMyJcbDebitMenu(menuPage, "other");
     for (const sequence of sequences) {
       try {

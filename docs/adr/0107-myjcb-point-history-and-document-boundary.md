@@ -258,3 +258,28 @@ actually offered, not a promise that all fifteen calendar months or debit files
 were obtained. Unobserved debit formats, J-POINT row statuses, full production
 archival and live reader validation keep issue 1251 open. Deployment is outside
 this change.
+
+## Amendment 2026-12-24: admit the page's own markup and statuses, and any CSV line break
+
+The refusal reasons added on 2026-12-21 named three causes in the runs of
+2026-12-22 and 2026-12-23
+([source observation](../sources/myjcb.md#what-the-first-named-refusals-showed-2026-12-24)).
+
+- **Point history** (`header_unsupported`): the header labels break across lines
+  and a SPAN, quantities of 1,000 or more carry commas, a row with preferential
+  or bonus points ends in a link list, and one row had status `集計中`. Labels
+  are now compared without white space, grouped digits are read, and the link
+  list is allowed beside the quantities.
+- **Row status**: the page's legend is a closed list of `集計中`, `有効`,
+  `期限迫る` and `当月失効`. All four are admitted, although only the first two
+  have been seen on rows. The status is stored as displayed and decides no
+  quantity. The remaining quantities, `集計中` included, must still add up to
+  the same run's total, which held on the observed page. Waiting for each status
+  to appear would lose the history in the very month points expire. Any other
+  text, and `-` on a row that still has points, is refused as before.
+- **Credit CSV** (`csv_line_ending`): a file is kept as it came and no row is
+  read from it, so a line break other than CRLF no longer refuses it. Encoding,
+  one exact header and a preamble are still required.
+
+`myjcb-jpoint-history` and `myjcb-statement-document-metadata` become 1.0.2, and
+migration 0162 moves their two exact pins.
