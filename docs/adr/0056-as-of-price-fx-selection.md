@@ -23,7 +23,9 @@
   [asset value on a date](#amendment-2026-12-24-asset-value-on-a-date)
   (`packages/domain/src/portfolio-value.ts`,
   `packages/application/src/query/portfolio-value.ts`; the policies are the
-  owner's decision, the implementation is proposed)
+  owner's decision; accepted, merged 2026-12-25 in
+  [#2268](https://github.com/risu729/kogane/pull/2268) and
+  [#2287](https://github.com/risu729/kogane/pull/2287))
 - Related: [ADR 0019](0019-dated-reported-state.md) (the exclusive bound of a
   date), [ADR 0004](0004-payment-type-shapes-from-evidence.md) (unobserved
   semantics stay unsupported),
