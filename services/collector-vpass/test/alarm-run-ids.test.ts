@@ -7,7 +7,6 @@ import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { collectorOperationResult } from "../../../packages/collection/src/operation-rpc";
 import { MAX_RUN_IDS, RUN_IDS_OVER_LIMIT } from "../../../packages/collection/src/schedule-result";
 import { afterEach, expect, spyOn, test } from "bun:test";
-import type worker from "../src/worker";
 import { alarmCollection } from "../src/worker";
 import * as mobileAuth from "../src/mobile-auth";
 
@@ -109,7 +108,7 @@ async function alarmOver(cards: number, withMonths: boolean, creditRefused = fal
     VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
     VPASS_ID: "synthetic-user",
     VPASS_PASSWORD: "synthetic-password",
-  } as unknown as Parameters<typeof worker.scheduled>[1];
+  } as unknown as Parameters<typeof alarmCollection>[0];
   const result = await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
   expect(responses).toHaveLength(0);
   const terminals = [...data.entries.keys()].filter((key) => key.endsWith("/terminal.json"));

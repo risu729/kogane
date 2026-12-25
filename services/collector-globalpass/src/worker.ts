@@ -144,12 +144,6 @@ export default {
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
-  async scheduled(controller, env): Promise<void> {
-    const result = await runCollection(env, collectionModeFor(controller.scheduledTime, false));
-    if (result.status !== "success") {
-      throw new Error(`GLOBAL PASS collection incomplete; manifest=${result.manifestKey}`);
-    }
-  },
 } satisfies ExportedHandler<Env>;
 type CollectionResult = CollectionManifest & {
   manifestKey: string;

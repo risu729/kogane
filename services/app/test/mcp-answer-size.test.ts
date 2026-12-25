@@ -704,7 +704,6 @@ const instant = (minutes: number) =>
 const PARSE_FAILURE_CODES = [
   "artifact_not_eligible",
   "artifact_too_large",
-  "metadata_release_unknown",
   "observation_limit_exceeded",
   "observation_payload_too_large",
   "observation_row_too_large",
@@ -717,7 +716,6 @@ const PARSE_FAILURE_CODES = [
   "raw_checksum_mismatch",
   "raw_object_missing",
   "raw_size_mismatch",
-  "release_manifest_mismatch",
   "manifest_artifact_ambiguous",
   "manifest_artifact_mismatch",
   "manifest_dataset_mismatch",

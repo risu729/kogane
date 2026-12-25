@@ -33,6 +33,7 @@ import {
   MAX_QUERY_LIMIT,
   PURCHASES_EXPLAIN_MAX_OFFSET,
   PURCHASES_EXPLAIN_VIEWS,
+  RECONSTRUCTED_STATE_BASES,
   RECONSTRUCTION_ACCOUNTS_MAX,
   RECONSTRUCTED_STATE_ACCOUNT,
   RECONSTRUCTED_STATE_DATE,
@@ -244,8 +245,8 @@ export const PURCHASES_MCP_TOOLS = [
 export const RECONSTRUCTED_STATE_MCP_TOOLS = [
   {
     name: "kogane.reconstructed-state.read",
-    title: "Reconstructed balances of one or several accounts beside the reported ones",
-    description: `The balances of one account (\`account\`) or of a scope of up to ${String(RECONSTRUCTION_ACCOUNTS_MAX)} distinct accounts (\`accounts\`; give exactly one of the two) reconstructed from adopted events over a range (at most 366 days, not after today in Tokyo, cash basis), beside what their providers reported at both ends, at one cut of the economic commit log (default: the latest commit). Returns the status and closed reason codes of the whole scope, each (account, unit) cell's reported and reconstructed figures and their difference with its explanation, the knowledge used (cut, standing, set version, identity epoch) and the manifest. Nothing is added across accounts. Read-only: it adopts nothing, and an unexplained difference stays unexplained.`,
+    title: "Reconstructed balances or holdings of one or several accounts beside the reported ones",
+    description: `The balances or the holdings of one account (\`account\`) or of a scope of up to ${String(RECONSTRUCTION_ACCOUNTS_MAX)} distinct accounts (\`accounts\`; give exactly one of the two) reconstructed from adopted events over a range (at most 366 days, not after today in Tokyo), beside what their providers reported at both ends, at one cut of the economic commit log (default: the latest commit). \`basis\` \`cash\` (default) gives the balances by posting date; \`trade-date\` gives the quantity of each held instrument by trade date, which no balance answer holds. Returns the status and closed reason codes of the whole scope, each (account, unit) cell's reported and reconstructed figures and their difference with its explanation, the knowledge used (cut, standing, set version, identity epoch) and the manifest. Nothing is added across accounts. Read-only: it adopts nothing, and an unexplained difference stays unexplained.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -261,7 +262,7 @@ export const RECONSTRUCTED_STATE_MCP_TOOLS = [
         },
         from: { type: "string", pattern: RECONSTRUCTED_STATE_DATE.source },
         to: { type: "string", pattern: RECONSTRUCTED_STATE_DATE.source },
-        basis: { type: "string", enum: ["cash"] },
+        basis: { type: "string", enum: [...RECONSTRUCTED_STATE_BASES] },
         cut: {
           oneOf: [
             {
@@ -560,8 +561,41 @@ export async function handleMcp(
   return response;
 }
 
+/** The MCP revisions the request log names; any other header value is `other`. */
+const LOGGED_REVISIONS = [
+  "2024-10-07",
+  "2024-11-05",
+  "2025-03-26",
+  "2025-06-18",
+  "2025-11-25",
+  "2026-07-28",
+] as const;
+
+/** What the request log says of one `/mcp` request's protocol: closed values only. */
+interface McpLogFields {
+  /** Which of the two paths of `serve` answered it. */
+  mcpEra: "legacy" | "stateless";
+  /** Its `MCP-Protocol-Version` header; `none` without one, as an `initialize` usually is. */
+  mcpVersion: (typeof LOGGED_REVISIONS)[number] | "none" | "other";
+}
+const logged = new WeakMap<Request, McpLogFields>();
+
+/** The protocol fields of a `/mcp` request that reached the SDK; nothing on any other request. */
+export function mcpLogFields(request: Request): McpLogFields | Record<string, never> {
+  return logged.get(request) ?? {};
+}
+
 async function serve(request: Request, factory: () => Server): Promise<Response> {
-  if (await isLegacyRequest(request, undefined, { maxRequestBodySize: MAX_REQUEST_BYTES })) {
+  const legacy = await isLegacyRequest(request, undefined, {
+    maxRequestBodySize: MAX_REQUEST_BYTES,
+  });
+  const header = request.headers.get("mcp-protocol-version");
+  logged.set(request, {
+    mcpEra: legacy ? "legacy" : "stateless",
+    mcpVersion:
+      header === null ? "none" : (LOGGED_REVISIONS.find((known) => known === header) ?? "other"),
+  });
+  if (legacy) {
     const server = factory();
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

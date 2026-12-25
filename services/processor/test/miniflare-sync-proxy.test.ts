@@ -71,6 +71,70 @@ test("a reply queued after the caller wakes: missed and cascading without the gu
   expect(call(5, 50, workerThreads.receiveMessageOnPort)).toEqual({ id: 5 });
 }, 30_000);
 
+test("a synchronous call asks for its own connection; other messages pass unchanged", async () => {
+  const { callsOnOwnConnection } = await import("./miniflare-sync-proxy.ts");
+  const { receiveMessageOnPort } = workerThreads;
+  const { port1, port2 } = new workerThreads.MessageChannel();
+  try {
+    const call = { id: 0, method: "PUT", url: "http://localhost/", headers: { a: "b" } };
+    port1.postMessage({ ...call, body: "x" });
+    expect(receiveMessageOnPort(port2)?.message).toEqual({
+      ...call,
+      headers: { a: "b", connection: "close" },
+      body: "x",
+    });
+    port1.postMessage({ id: 1 });
+    expect(receiveMessageOnPort(port2)?.message).toEqual({ id: 1 });
+  } finally {
+    port1.close();
+  }
+
+  // Miniflare's own calls take that path: a Miniflare that opens its channel or
+  // names its fields in another way fails here.
+  const { Miniflare, convertV4MiniflareOptions } = await import("miniflare");
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: "export default {}",
+      compatibilityDate: "2026-09-07",
+      d1Databases: ["DB"],
+    }),
+  );
+  try {
+    const db = await mf.getD1Database("DB");
+    const before = callsOnOwnConnection();
+    expect(await db.prepare("SELECT 1 AS one").first("one")).toBe(1);
+    expect(callsOnOwnConnection()).toBeGreaterThan(before);
+  } finally {
+    await mf.dispose();
+  }
+}, 30_000);
+
+test("Bun's fetch keeps a connection for the next call unless the call asks it to close", async () => {
+  const ports: number[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, self) {
+      ports.push(self.requestIP(request)!.port);
+      return new Response("ok");
+    },
+  });
+  try {
+    const send = async (headers: Record<string, string>) =>
+      await (await fetch(server.url, { headers })).text();
+    for (let call = 0; call < 3; call++) await send({});
+    // The connection an idle runtime would close under a late call.
+    expect(new Set(ports).size).toBe(1);
+    ports.length = 0;
+    // The first call may still find the kept connection; none is kept after it.
+    for (let call = 0; call < 4; call++) await send({ connection: "close" });
+    expect(new Set(ports.slice(1)).size).toBe(3);
+  } finally {
+    await server.stop(true);
+  }
+});
+
 test("a port that stays empty is an error naming the cause, not a hang", async () => {
   const { receiveQueuedMessage, unguardedReceiveMessageOnPort } =
     await import("./miniflare-sync-proxy.ts");

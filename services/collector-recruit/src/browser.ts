@@ -1,5 +1,6 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
-import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
+import { answerOfferedPasskey } from "../../../packages/collection/src/offered-passkey";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { observePage } from "../../../packages/collector-diagnostics/src/page";
 import {
   readPageContext,
@@ -13,15 +14,15 @@ import { loginForm, memberState } from "./page-controls";
 import { pageShape, readPontaPoints, readRecruitPoints, type ReadCells } from "./page-reader";
 
 const LOGIN = ORIGIN + "/member/OIDCLogin/index/";
-const LOGIN_POST = ORIGIN + "/member/OIDCLogin/doAuth";
 const NAV = { timeout: 20_000 };
-/** How long a shown page may take to forward itself or to fill its cells. */
+/** How long a shown page may take to fill its cells. */
 const SETTLE = { attempts: 8, everyMs: 500 };
 type Trace = ReturnType<typeof createTrace>;
 
 export interface Credentials {
-  email: string;
-  password: string;
+  /** Rejects with a `RecruitFailure` that says why there is no signature. */
+  sign: SignPasskey;
+  /** Called with a signature in hand, right before the page can send it. */
   beforeLogin: () => Promise<void>;
 }
 
@@ -65,67 +66,43 @@ function step<T>(
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, SETTLE.everyMs));
 
-/** The state after the submit. A page that forwards itself gets a few
- * seconds. Nothing is clicked or requested meanwhile. */
-async function landed(page: Page, inquiry: string) {
-  for (let attempt = 1; ; attempt++) {
+/** Waits until the page has left the login form. Nothing is clicked or
+ * requested meanwhile. A rejected passkey, a notice to accept or any other page
+ * stays until the time is over and ends the run here, like a second check. */
+async function landed(page: Page, inquiry: string, limitMs: number) {
+  const deadline = Date.now() + limitMs;
+  for (;;) {
     // A navigation can end the script. The next attempt reads the new page.
     const state = await page.evaluate(memberState, inquiry).catch(() => "elsewhere" as const);
-    if (state !== "elsewhere" || attempt === SETTLE.attempts) return state;
+    if (state === "member") return;
+    if (state === "challenge") throw new RecruitFailure("verification-required");
+    if (Date.now() > deadline) throw new RecruitFailure("login-unconfirmed");
     await pause();
   }
 }
 
-/** One login POST per run, and only while `armed`: the page can submit its form
- * by itself, before the run does or after the run has ended. */
-async function guardLogin(page: Page, trace: Trace) {
-  const login = { armed: false, stopped: 0 };
-  await guardSingleSubmit(page, LOGIN_POST, {
-    allowed: () => login.armed,
-    onSubmit: (sent) => trace.count("login-posts", sent),
-    onRepeat: (stopped) => trace.count("login-posts-stopped", (login.stopped = stopped)),
-  });
-  return login;
-}
-type LoginGuard = Awaited<ReturnType<typeof guardLogin>>;
-
-/** Everything before the submit. A failure here has used no sign-in. */
-async function fillLogin(page: Page, inquiry: string, credentials: Credentials, login: LoginGuard) {
-  // The member page sends a signed-out browser to the login form, with the
-  // request that brings it back.
-  const response = await page.goto(inquiry, { ...NAV, waitUntil: "load" });
-  if (!response?.ok() || page.url().split("?", 1)[0] !== LOGIN)
-    throw new RecruitFailure("login-form-unsupported");
-  await checkLogin(page, "empty");
-  await page.type("#mainEmail", credentials.email);
-  await checkLogin(page, "identified");
-  await page.type("#passwordText", credentials.password);
-  await checkLogin(page, "filled");
-  // A page that tried to submit by itself is not the checked form. Its request
-  // can be reported a moment after the page has answered.
-  await pause();
-  if (login.stopped) throw new RecruitFailure("login-form-unsupported");
-  await credentials.beforeLogin();
-}
-
-async function checkLogin(page: Page, phase: Parameters<typeof loginForm>[0]) {
-  const state = await page.evaluate(loginForm, phase);
+async function checkForm(page: Page) {
+  const state = await page.evaluate(loginForm);
   if (state !== "ready")
     throw new RecruitFailure(
       state === "challenge" ? "verification-required" : "login-form-unsupported",
     );
 }
 
-async function submitLogin(page: Page, inquiry: string) {
-  await Promise.all([
-    page.waitForNavigation({ ...NAV, waitUntil: "domcontentloaded" }),
-    checkLogin(page, "submit"),
-  ]);
-  const state = await landed(page, inquiry);
-  // A rejected password, a second check, a notice to accept or any other page
-  // ends the run here.
-  if (state !== "member")
-    throw new RecruitFailure(state === "challenge" ? "verification-required" : "login-unconfirmed");
+/** Opens the login form and waits for its passkey request. A failure here has
+ * used no sign-in. */
+async function openLogin(
+  page: Page,
+  inquiry: string,
+  asked: (timeoutMs: number) => Promise<boolean>,
+) {
+  // The member page sends a signed-out browser to the login form, with the
+  // request that brings it back.
+  const response = await page.goto(inquiry, { ...NAV, waitUntil: "load" });
+  if (!response?.ok() || page.url().split("?", 1)[0] !== LOGIN)
+    throw new RecruitFailure("login-form-unsupported");
+  if (!(await asked(NAV.timeout))) throw new RecruitFailure("login-form-unsupported");
+  await checkForm(page);
 }
 
 function admitted(source: Source, cells: ReadCells): boolean {
@@ -165,18 +142,13 @@ export async function openSession(
   source: Source,
   credentials: Credentials,
   trace: Trace,
+  /** How long the page may take from the signature to the member page. */
+  signInMs = 30_000,
 ): Promise<MemberSession> {
-  // The vault item can be edited, and another kind of ID would be a wrong sign-in.
-  // The browser types a line break as Enter, which submits the form unchecked.
-  if (
-    !/^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+$/u.test(credentials.email) ||
-    !/^\P{Cc}+$/u.test(credentials.password)
-  )
-    throw new RecruitFailure("login-unsupported");
-  trace.secret(credentials.email);
-  trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
-    puppeteer.launch(binding as unknown as BrowserWorker),
+    // The wait for the signature sends the browser no command, and a session
+    // without one ends after 60 seconds by default.
+    puppeteer.launch(binding as unknown as BrowserWorker, { keep_alive: 120_000 }),
   );
   const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
   try {
@@ -190,8 +162,18 @@ export async function openSession(
       const answer = dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss();
       answer.catch(() => {});
     });
-    const login = await guardLogin(page, trace);
-    let closing = false;
+    const passkey = await answerOfferedPasskey(page, {
+      origin: ORIGIN,
+      sign: credentials.sign,
+      beforeLogin: async () => {
+        // The signature can take a minute, and the page can change meanwhile.
+        await checkForm(page);
+        await credentials.beforeLogin();
+      },
+      onSubmit: (sent) => trace.count("login-posts", sent),
+      onRepeat: (stopped) => trace.count("login-posts-stopped", stopped),
+      onNote: (label) => trace.count("passkey-" + label, 1),
+    });
     const where = () => readPageContext(page);
     return {
       signIn: async () => {
@@ -200,17 +182,17 @@ export async function openSession(
           trace,
           "login-form",
           "login-not-submitted",
-          () => fillLogin(page, inquiry, credentials, login),
+          () => openLogin(page, inquiry, passkey.asked),
           where,
         );
-        // The run can have ended while the form was being filled.
-        if (closing) throw new RecruitFailure("login-not-submitted");
-        login.armed = true;
+        passkey.checked();
+        // Until this ends, nothing was sent.
+        await step(trace, "passkey", "login-not-submitted", () => passkey.answered);
         await step(
           trace,
           "member-login",
           "login-unconfirmed",
-          () => submitLogin(page, inquiry),
+          () => landed(page, inquiry, signInMs),
           where,
         );
       },
@@ -233,9 +215,8 @@ export async function openSession(
           where,
         ),
       close: () => {
-        // From here on, a sign-in that is still going cannot submit.
-        closing = true;
-        login.armed = false;
+        // From here on, a sign-in that is still going cannot send anything.
+        passkey.stop();
         return close();
       },
     };

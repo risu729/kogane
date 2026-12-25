@@ -1,7 +1,7 @@
 // Publication gate guard (docs/publication-gate.md). Since migration 0026
 // "current" is membership in published_parse_runs. A reader that tests
 // `superseded_by_parse_run_id IS NULL` instead would show unadopted results
-// (future candidates) the moment they exist, and a reader that tests
+// the moment they exist, and a reader that tests
 // `status = 'ok'` would show them too: success and adoption are two facts.
 //
 // The guard is an allow-list of individual occurrences, not of whole files.
@@ -38,12 +38,9 @@ const PREDICATE_ALLOW_LIST: Record<string, number> = {
   // share). The projection writer's two statements and the module note, plus
   // the supersession batch the writer still maintains during compatibility,
   // which moved here out of the pipeline Worker. Since migration 0028 the
-  // repair selection reads publication_gate_gaps, which already excludes
-  // candidate results, so it states the rule no more.
+  // repair selection reads publication_gate_gaps, so it states the rule no
+  // more.
   "packages/storage-d1/src/atomic/publication.ts": 6,
-  // The candidate writer: a candidate is recorded only if the same batch left
-  // its run ok and unsuperseded. A writer decision, never a read.
-  "services/processor/src/release-adoption.ts": 1,
   // The local store experiment's writer, its one-time backfill and the
   // backfill's note (unified plan U04 moved it out of poc/).
   "experiments/observation-pipeline-local/src/store.ts": 4,
@@ -66,10 +63,6 @@ const OK_STATUS_ALLOW_LIST: Record<string, number> = {
   // Writer: the publish batch, the two projection statements and the module
   // note, all now in the shared CORE package.
   "packages/storage-d1/src/atomic/publication.ts": 9,
-  // Candidate writer: the run is marked ok, the candidate row is recorded only
-  // for an ok unsuperseded run, and the job is closed only for an ok run.
-  // Everything the comparison calls "published" comes from the projection.
-  "services/processor/src/release-adoption.ts": 3,
   // Identity writer: interprets every successful run, published or not.
   // Moved to the shared CORE package by U05; the SQL is unchanged.
   "packages/storage-d1/src/core/identity-store.ts": 4,
@@ -112,6 +105,9 @@ const OK_STATUS_ALLOW_LIST: Record<string, number> = {
 
 /** Migrations that may state the legacy rule: those up to the gate itself. */
 const LAST_LEGACY_MIGRATION = 26;
+/** Writers after it. 0188 publishes the results the removed candidate lane left
+ * unpublished, as the publish batch would have (ADR 0162). */
+const LATER_WRITER_MIGRATIONS = ["0188_publish_candidate_parses.sql"];
 
 const PREDICATE = /superseded_by_parse_run_id\s+IS\s+NULL/giu;
 const OK_STATUS = /status\s*=\s*'ok'/gu;
@@ -191,9 +187,11 @@ describe("publication gate predicate guard", () => {
       if (count(read(path), PREDICATE) === 0) continue;
       const number = Number.parseInt(basename(path).slice(0, 4), 10);
       legacy.push(basename(path));
+      if (LATER_WRITER_MIGRATIONS.includes(basename(path))) continue;
       if (!Number.isInteger(number) || number > LAST_LEGACY_MIGRATION) offenders.push(path);
     }
     expect(offenders).toEqual([]);
+    expect(legacy).toEqual(expect.arrayContaining(LATER_WRITER_MIGRATIONS));
     // The projection and the view that compares it with the legacy rule.
     expect(legacy).toContain("0026_publication_gate.sql");
   });

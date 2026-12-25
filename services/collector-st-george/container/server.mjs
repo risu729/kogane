@@ -2,7 +2,8 @@ import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { publicFailure, runBrowserCollection, validateRequest } from "./browser.mjs";
 
-const MAX_REQUEST_BYTES = 16 * 1024;
+// Most of it is the list of the stored eStatements, 80 bytes each.
+const MAX_REQUEST_BYTES = 256 * 1024;
 export function createServer(collect = runBrowserCollection) {
   let active = false;
   return http.createServer(async (request, response) => {

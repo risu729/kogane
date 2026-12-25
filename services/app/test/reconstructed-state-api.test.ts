@@ -150,7 +150,7 @@ describe("reconstructed state over HTTP", () => {
     // status with its reasons, never a figure of zero.
     expect(body).toMatchObject({
       apiVersion: 2,
-      schemaVersion: "reconstructed-state-query-v3",
+      schemaVersion: "reconstructed-state-query-v4",
       status: "unavailable",
       accounts: [ACCOUNT],
       range: { from: "2026-03-01", to: "2026-03-31" },
@@ -193,7 +193,7 @@ describe("reconstructed state over HTTP", () => {
       [`account=${ACCOUNT}&from=2026-03-31&to=2026-03-01`, 400, "invalid_range"],
       [`account=${ACCOUNT}&from=2025-01-01&to=2026-03-31`, 400, "range_too_long"],
       [`account=${ACCOUNT}&from=${tokyo(0)}&to=${tokyo(1)}`, 400, "range_in_future"],
-      [`${RANGE}&basis=trade-date`, 400, "basis_unsupported"],
+      [`${RANGE}&basis=settlement-date`, 400, "basis_unsupported"],
       [`${RANGE}&commitSeq=1`, 400, "invalid_cut"],
       [`${RANGE}&coreEpoch=e&commitSeq=x`, 400, "invalid_cut"],
       [`${RANGE}&coreEpoch=e&commitSeq=0`, 400, "invalid_cut"],

@@ -140,7 +140,7 @@ describe("the deployment ledger describes every Worker CI validates", () => {
     const checked = order.workers.filter(
       (worker) => worker.role === "producer" && worker.deploy && worker.healthPath !== "",
     );
-    expect(checked).toHaveLength(20);
+    expect(checked).toHaveLength(21);
     expect(checked.every((worker) => worker.healthAuth === "none")).toBe(true);
   });
 
@@ -227,6 +227,7 @@ describe("consumers deploy before producers (G5-14)", () => {
       "recruit-worker",
       "wester-points-worker",
       "yodobashi-worker",
+      "sumishin-sbi-bank-worker",
       "smart-ex-worker",
       "mufg-card-worker",
       "vpass-json",
@@ -253,9 +254,7 @@ describe("consumers deploy before producers (G5-14)", () => {
     expect(producers.length).toBe(22);
     // A new Worker waits here until the release token may edit it
     // (docs/new-collectors.md, step 4).
-    expect(producers.filter((worker) => !worker.deploy).map((worker) => worker.name)).toEqual([
-      "sumishin-sbi-bank-worker",
-    ]);
+    expect(producers.filter((worker) => !worker.deploy).map((worker) => worker.name)).toEqual([]);
     expect(producers.every((worker) => worker.path.startsWith("services/collector-"))).toBe(true);
     expect(order.workers.filter((worker) => worker.role === "probe").length).toBeGreaterThan(0);
     expect(order.workers.some((worker) => worker.role === "probe" && worker.deploy)).toBe(false);
@@ -463,6 +462,7 @@ describe("the deploy workflow follows the ledger", () => {
       "Deploy the Recruit and Ponta collector",
       "Deploy the WESTER Points collector",
       "Deploy the Yodobashi collector",
+      "Deploy the Sumishin SBI Net Bank collector",
       "Deploy the Smart EX collector",
       "Deploy the My Digital Connect collector",
       "Deploy the Vpass collector",

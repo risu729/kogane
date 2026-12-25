@@ -90,6 +90,7 @@ const PUBLISHED = [
   "kogane.portfolio-valuations.read",
   "kogane.investment-income.read",
   "kogane.bitcoin-gains.read",
+  "kogane.holding-gains.read",
   "kogane.events.read",
   "kogane.reports.read",
   "kogane.collection-quality.read",
@@ -766,6 +767,7 @@ describe("a token minted for MCP reaches no other route, and /mcp takes no other
       ["GET", "/api/v2/asset-value?date=2026-03-01", undefined],
       ["GET", "/api/v2/portfolio-valuations", undefined],
       ["GET", "/api/v2/bitcoin-gains?view=summary", undefined],
+      ["GET", "/api/v2/holding-gains?view=latest", undefined],
       ["GET", "/api/v2/investment-income?view=sales", undefined],
       ["GET", "/api/collection-quality", undefined],
       ["GET", "/api/collection-quality/sony-bank/accounts", undefined],
@@ -1091,6 +1093,14 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
       ["mcp", 503, "catalogue_read_failed"],
       ["agent_reconcile_propose", 500, "internal_error"],
     ]);
+    // The protocol fields (#2142) stay on the line of a request that failed.
+    expect(lines.map((line) => [line["mcpEra"], line["mcpVersion"]])).toEqual([
+      ["legacy", "2025-11-25"],
+      ["stateless", "2026-07-28"],
+      ["legacy", "2025-11-25"],
+      ["stateless", "2026-07-28"],
+      [undefined, undefined],
+    ]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(DETAIL);
   });
 
@@ -1109,6 +1119,44 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
         structuredContent: { error: "catalogue_read_failed" },
       });
     }
+  });
+
+  it("logs which revision each request used, from a closed list (#2142)", async () => {
+    const environment = {};
+    const log = vi.spyOn(console, "log");
+    await rpc("tools/list", {}, { environment });
+    await modern("tools/list", {}, { environment });
+    await send(
+      "/mcp",
+      {
+        jsonrpc: "2.0",
+        id: ++rpcId,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-11-25",
+          capabilities: {},
+          clientInfo: { name: "synthetic-client", version: "0" },
+        },
+      },
+      { environment, headers: MCP_CLIENT_HEADERS },
+    );
+    await rpc("tools/list", {}, { environment, headers: { "mcp-protocol-version": "synthetic" } });
+    // Refused before the SDK, and another route: no protocol fields.
+    await rpc("tools/list", {}, { environment, identity: null });
+    await send("/api/meta", undefined, {
+      environment,
+      identity: { via: "app", subject: OWNER },
+    });
+    const lines = log.mock.calls.map(([line]) => JSON.parse(String(line)));
+    expect(lines.map((line) => [line.route, line.mcpEra, line.mcpVersion])).toEqual([
+      ["mcp", "legacy", "2025-11-25"],
+      ["mcp", "stateless", "2026-07-28"],
+      ["mcp", "legacy", "none"],
+      ["mcp", "stateless", "other"],
+      ["mcp", undefined, undefined],
+      ["unknown_api", undefined, undefined],
+    ]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic");
   });
 
   it("writes nothing to the log but the request line, in either era", async () => {

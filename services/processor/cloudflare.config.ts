@@ -30,7 +30,6 @@ export default defineConfig({
       REWARD_READ_PROJECTION_ENABLED: bindings.text("true"),
       REPORTS_ENABLED: bindings.text("true"),
       BALANCE_PROJECTION_ENABLED: bindings.text("1"),
-      RELEASE_CANDIDATES_ENABLED: bindings.text("true"),
       SHARED_R2_INGEST_ENABLED: bindings.text("true"),
       OPS_DISPATCH_ENABLED: bindings.text("true"),
       COLLECTION_DATA_BUCKET: bindings.text("kogane-raw-evidence"),
@@ -111,6 +110,10 @@ export default defineConfig({
       }),
       SCHEDULE_YODOBASHI: bindings.worker({
         worker: "kogane-yodobashi-collector",
+        exportName: "ScheduledCollection",
+      }),
+      SCHEDULE_SUMISHIN_SBI_BANK: bindings.worker({
+        worker: "kogane-sumishin-sbi-bank-collector",
         exportName: "ScheduledCollection",
       }),
       SCHEDULE_SMART_EX: bindings.worker({

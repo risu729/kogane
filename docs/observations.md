@@ -402,24 +402,19 @@ table was retired with it. The 1.0.2 observations stay readable as superseded
 history. The mapping between the two forms is reproducible from the evidence
 alone: both versions read the same stored raw object, and the same row's
 1.0.2 and 1.1.0 observations share the artifact and the raw locator
-(`json:$.pages[P].listTradeRecords.tradeRecords[R]`). The release comparison
-keys on these plus the external id, so it reports such a pair as one
-`baseOnly` and one `candidateOnly` key at the same locator. Nothing else keys
-on these ids:
+(`json:$.pages[P].listTradeRecords.tradeRecords[R]`). What keys on these ids:
 
 | Consumer                                       | Keys on                                               | Effect of 1.1.0                                                                                                                                                                               |
 | ---------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Transactions page (`listTransactions`)         | `(source, source account, parser, external id)`       | After the drain, one row per trade as before, under its `v2` id; a later rename, RIC change or delisting no longer adds a row. During the drain, see below.                                   |
-| Release comparison (`POST /release/compare`)   | Artifact, raw locator and external id                 | A 1.1.0 candidate against a published 1.0.2 run differs in every row: one `baseOnly` and one `candidateOnly` key at the same raw locator, which is the expected difference, not a regression. |
 | Economic events, reconciliation, card purchase | Not read: the parser's families are `unsupported`     | None. `securities-execution` stays unsupported (`identity_fingerprint_only`, `direction_code_unmapped`), and no reconciliation slice reads SBI Securities.                                    |
 | Identity sweep                                 | Source account (`sbi-securities:foreign`), not the id | None.                                                                                                                                                                                         |
 
 **Deploying rewrites nothing**, and needs no migration and no adoption decision:
 the dataset's only snapshot policy row (migration 0100) has
-`snapshot_selection = 0` and no `required_parser_version`, and no migration
-creates an `active_releases` row for it. Maintenance registers 1.1.0, the
-incremental lane parses new captures under it, and the repair lane re-parses
-every stored `foreign-trade-records` artifact
+`snapshot_selection = 0` and no `required_parser_version`. Maintenance registers
+1.1.0, the incremental lane parses new captures under it, and the repair lane
+re-parses every stored `foreign-trade-records` artifact
 ([observation lanes](observation-lanes.md#repair-budget-and-drain-rate)); each
 successful 1.1.0 run supersedes the artifact's 1.0.2 run.
 
@@ -429,8 +424,7 @@ still publish 1.0.2 and others already publish 1.1.0, the Transactions read
 sees the trade under both its 1.0.x id and its `v2` id and lists it once per
 id; this ends when every artifact that holds it has published 1.1.0. Nothing
 sums these rows into an event or a total (`trade.execution-amount` is
-`non-additive`). To shorten the window, run a bounded replay through the
-internal helper, without `targetRelease`
+`non-additive`). To shorten the window, run a bounded replay
 ([observation lanes](observation-lanes.md#bounded-operator-replay)), as for
 [Vpass 1.2.0](#vpass-page-qualified-external-ids-statement-parser-120):
 
@@ -685,8 +679,9 @@ metric, amount, `asOf` and locator is unchanged.
 
 Migration `0104_vpass_credit_card_name_policy.sql` advances the shipped
 credit-snapshot policy's exact `required_parser_version` to `1.1.0`, as 0102
-did, retaining every operator choice. Until a card's newest capture has a
-1.1.0 parse the card has no current credit snapshot: the next daily run is
+did, retaining every operator choice (CORE 0187 later removed the pin). Until a
+card's newest capture has a 1.1.0 parse the card has no current credit snapshot:
+the next daily run is
 parsed under 1.1.0 by the incremental lane, and the repair lane re-parses the
 stored captures; old parse runs and observations stay append-only. Production
 was not read for this release beyond the counts in the ADR. Tests:
@@ -1317,18 +1312,17 @@ refused the page (`table cardinality drift`: it needs one activity table).
   output to 1.1.0 (the fixture and 24 variants compared against `origin/main`).
 
 Deploying rewrites nothing. The processor registers 1.2.0 at runtime (no
-migration; no `active_releases` row names the dataset) and the repair lane
-adds a 1.2.0 job for every eligible artifact, so the stored pages, including
-the two pages of fetch_run 989 that 1.1.0 refused for a reason not stored,
-are re-read; an `ok` 1.2.0 run supersedes the 1.1.0 one. Importer-era
-zero-table pages that show no pager now parse `ok` with no row; the 22
-importer-era artifacts 1.1.0 refuses fall in 7 months none of which has an
-`ok` capture with rows (read-only count, 2026-10-04), so no stored row is
+migration) and the repair lane adds a 1.2.0 job for every eligible artifact, so
+the stored pages, including the two pages of fetch_run 989 that 1.1.0 refused
+for a reason not stored, are re-read; an `ok` 1.2.0 run supersedes the 1.1.0
+one. Importer-era zero-table pages that show no pager now parse `ok` with no
+row; the 22 importer-era artifacts 1.1.0 refuses fall in 7 months none of which
+has an `ok` capture with rows (read-only count, 2026-10-04), so no stored row is
 hidden. Limits: the empty month was seen in English only; a page whose list
-failed to load would look the same as the empty month, which the parser
-cannot tell apart (a later capture with rows supersedes it); the read model's
-per-month rule does not look at row counts, so a newer empty reading also hides
-an older run's rows for the same month (pinned in
+failed to load would look the same as the empty month, which the parser cannot
+tell apart (a later capture with rows supersedes it); the read model's per-month
+rule does not look at row counts, so a newer empty reading also hides an older
+run's rows for the same month (pinned in
 `packages/read-model/test/global-pass-snapshots.test.ts`); since 2026-10-08
 `/api/meta` names such months (`globalPassEmptyMonths`) and the web app shows
 them as a notice, without changing what is current
@@ -1483,7 +1477,7 @@ creation adds 1.1.0 jobs for every eligible artifact the parser accepts: the
 importer-era artifacts 1.0.0 already read are re-read with the same output (all
 page-1 keys; a page whose pager names another page than 1 would now fail), and
 no shared GLOBAL PASS run is eligible until the first `success` run after
-deploy. No migration is needed: no `active_releases` row names this dataset.
+deploy. No migration is needed.
 Limits: no walked page has been stored or parsed; the parser reads only the
 English table labels (the Japanese labels are recorded in the source note), so a
 Japanese page would fail its parse; and whether the parser's table model fits
@@ -2095,10 +2089,10 @@ What the releases do, and what they leave unknown:
 Deploying the parsers is enough to re-parse: the repair lane's cyclic scan
 creates a job per stored artifact for the new (parser, version) pair and drains
 them at its budget, and a replay plan per dataset does the same at once. The
-board's policy row pins its parser version exactly, so migration 0056 moves it
-to 1.0.1; the activity dataset's row pins none. The earlier frozen
-coverage-contract outputs are unchanged, and new cases freeze the observed
-shapes on synthetic fixtures
+board's policy row pinned its parser version exactly until CORE 0187, so
+migration 0056 moves it to 1.0.1; the activity dataset's row pins none. The
+earlier frozen coverage-contract outputs are unchanged, and new cases freeze the
+observed shapes on synthetic fixtures
 (`sbi-shinsei-parser-boundaries/top-accounts-balance-and-activity-window-end-not-stated.json`,
 `sbi-shinsei-parser-boundaries/exchange-rate-observed-board.json`). Whether
 every stored capture passes the checks after the first one is known only once
@@ -2191,7 +2185,6 @@ Effect on what keys on the id:
 | Card purchase recognition (migration 0047, `packages/domain/src/card-purchase.ts`) | Event id and key holder, from the recognition key                                                         | The lane has been on in production since 2026-09-24. An event recognised from a later-page row of a 1.1.0 parse loses its row when the re-parse publishes, is retired like any row no longer displayed, and the 1.2.0 key is recognised as a new event; that purchase is not counted twice. First-page keys stay with their events. |
 | Reconciliation stage A (`services/processor/src/reconciliation-job.ts`, live)      | Equal external id inside one source account and statement period                                          | Identical rows on different pages of one capture are no longer proposed as `provider_same`. The same row in two captures is still proposed when it is on the first page in both, or on the same later page in both.                                                                                                                 |
 | Reconciliation stage B                                                             | Status, account, statement period, date and amount; not the external id                                   | No change in what is proposed.                                                                                                                                                                                                                                                                                                      |
-| Release comparison (`POST /release/compare`)                                       | Artifact, raw locator and external id                                                                     | A 1.2.0 candidate against a published 1.1.0 run matches every first-page row. Each later-page row is one `baseOnly` and one `candidateOnly` key at the same raw locator, which is the expected difference, not a regression.                                                                                                        |
 
 Existing proposals are untouched. A `reconciliation_proposals` row names the
 observations and the parse runs they were read in
@@ -2215,12 +2208,9 @@ release shipped with would have needed about 65 hours
 ([observation lanes](observation-lanes.md#repair-budget-and-drain-rate)). The
 identity sweep takes a re-parse on the tick that publishes it unless its
 200-observation cap or an older backlog defers it a tick. A 1.2.0 job
-is a normal run, not a candidate: its successful parse
-supersedes the artifact's 1.1.0 run and moves the publication pointer in the
-same transaction ([publication gate](publication-gate.md)). An
-`active_releases` pointer, if the dataset has one, only narrows job creation to
-a deployed version, and 1.1.0 no longer is one. To drain sooner, run a bounded
-replay through the internal helper, without `targetRelease`
+is a normal run: its successful parse supersedes the artifact's 1.1.0 run and
+moves the publication pointer in the same transaction
+([publication gate](publication-gate.md)). To drain sooner, run a bounded replay
 ([observation lanes](observation-lanes.md#bounded-operator-replay)); its
 re-parses are identified from the identity slots the incremental lane leaves
 unused, so they can reach the account views a few ticks after they publish:
@@ -2231,11 +2221,8 @@ mise run //services/processor:ops replay start '{"planId":<id>}'
 mise run //services/processor:ops sweep replay 20
 ```
 
-Do not use the public `POST /api/ops/v1/replays` for it: that route always pins
-a `target_release`, and with `RELEASE_CANDIDATES_ENABLED` on (as
-`services/processor/wrangler.jsonc` sets it) the results of a release that is
-not the dataset's active one stay unpublished candidates until an explicit
-comparison and activation ([release adoption](release-adoption.md)).
+The public `POST /api/ops/v1/replays` with the deployed parser's release does
+the same.
 
 During the drain a snapshot may mix versions, because currentness needs an
 active parse of every page of any version: a later page still at 1.1.0 keeps its
@@ -2529,9 +2516,7 @@ The backlog is small: at the time of writing production held 132 credit-detail
 pages, 72 ledgers, 12 past-month responses and 24 menu and discovery artifacts
 for MyJCB, about 240 jobs, which the repair lane (at most 4 jobs per sweep,
 shared by every source) drains over some 60 sweeps. To drain the statement pages
-sooner, run a bounded replay without `targetRelease`, through the internal
-helper and not the public `POST /api/ops/v1/replays`, for the reason given under
-Vpass 1.2.0:
+sooner, run a bounded replay:
 
 ```sh
 mise run //services/processor:ops replay plan '{"source":"myjcb","dataset":"credit-detail","parser":"myjcb-credit-statement-total","version":"1.1.0","reason":"MyJCB statement state from the page"}'
@@ -3171,7 +3156,9 @@ the artifact is read and parsed again, a new parse run is inserted, and
 new observation rows are written alongside the old ones. The run and all
 of its observations commit in one transaction, so a partially written
 observation set can never sit under a run marked `ok` — which would be
-indistinguishable from a source that really said less.
+indistinguishable from a source that really said less. Until a capture is read
+again its older result stays in use, unless the release
+[pins its version](parser-coverage.md#when-a-release-pins-its-parser-version).
 
 **Supersession is decided by comparing versions, not by insertion order.**
 `compareVersions` in `src/store.ts` compares dotted version strings

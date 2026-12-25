@@ -489,11 +489,14 @@ carried over unchanged, so no capture is parsed twice.
 | `delivered-document-NNNN.pdf` (documents run)                                             | `provider_export`            |
 | `manifest.json`                                                                           | `collector_manifest`         |
 
-Every run requests two ranges per currency: the month window `defaultWindow`
-names (stored under the `monthly-` keys) and all retained history through the
-same end date, with no start date (stored under the unprefixed keys, which are
-the ones registration maps;
-[ADR 0099](adr/0099-sony-retained-history.md)). Both must pass the checks below.
+A daily run requests one range per currency, from the first day of the previous
+JST month through yesterday, stored under the unprefixed keys, which are the
+ones registration maps. A run on the 1st or the 15th in Tokyo, or a requested
+one, requests two ([ADR 0158](adr/0158-recent-months-daily.md)): the month
+window `defaultWindow` names (stored under the `monthly-` keys) and all retained
+history through the same end date, with no start date (stored under the
+unprefixed keys; [ADR 0099](adr/0099-sony-retained-history.md)). Every range
+must pass the checks below.
 
 For each currency/window, the first JSON history page's `countCnt` is the
 expected total, already checked against every walked JSON page. A zero total
@@ -513,15 +516,17 @@ The core steps run in order: `login`, `gross-balance`, `monthly-history`,
 `retained-history`, `wallet` (`CORE_STEPS`, `src/sony-bank.ts`). Each step is
 all-or-nothing across the eleven currencies. When one throws, the run keeps the
 artifacts of the steps that finished, under the names a complete run gives them
-(the month window stays `monthly-*`; a canonical history name appears only once
-the retained step finished), and keeps nothing of the step that threw. It is
-then `partial` (`failed` with no artifact when nothing finished that stores one,
-which is a stop at `login` or `gross-balance`). A stopped run writes no
-`collection-summary.json` and, WALLET being last, no WALLET page or
-`wallet-months` range. Its `manifest.json` adds `coreSteps` (`completed`,
-`failed`, `notAttempted`), names the stopped step as the failure's `operation`,
-and has a null `transactionCount` unless the retained step finished. The
-terminal's code is the allowlisted history reason above when there is one, else
+(beside a full history the month window stays `monthly-*`, and a canonical
+history name appears only once the retained step finished; a daily run has no
+retained step and its one window has the canonical names), and keeps nothing of
+the step that threw. It is then `partial` (`failed` with no artifact when
+nothing finished that stores one, which is a stop at `login` or
+`gross-balance`). A stopped run writes no `collection-summary.json` and, WALLET
+being last, no WALLET page or `wallet-months` range. Its `manifest.json` adds
+`coreSteps` (`completed`, `failed`, `notAttempted`), names the stopped step as
+the failure's `operation`, and has a null `transactionCount` unless the step
+that writes the canonical history finished. The terminal's code is the
+allowlisted history reason above when there is one, else
 `core_monthly_history_failed`, `core_retained_history_failed` or
 `core_wallet_failed`; the account unit's `coverageStatus` is `partial` and it
 carries that code (so its registered unit report is `failed`). `sonyBankRunPlan`
@@ -549,23 +554,21 @@ writes no terminal instead of publishing the value (G3-08).
 Terminal fields of the core run: `producer: collector-sony-bank`; one unit
 `account` (`unitKind: account`) whose `artifactCount` counts every artifact but
 `manifest.json`, which belongs to the run and names no unit (ADR 0021; until
-then the manifest named the unit and was counted in it); ranges
-`request-window` and, when wallet statements were collected, `wallet-months`;
-one `terminal` report carrying the outcome. Every core run, from the alarm or
-from an operations-API `collect`, neither of which carries a window, requests
-the month window from the first of yesterday's JST month through yesterday
-(`defaultWindow`) and also the provider's whole retained history through
-yesterday, whose files are the parser input (`runSharedCollection`,
-`src/worker.ts`). The terminal states the retained request: `request-window`
-has a null start and yesterday as its end, and `requestedScope.scopeKind` is
-`full_snapshot` over the same bounds, so a later successful run recovers a day
-an earlier missed run did not read, as long as the provider still retains it
-and each currency's retained history fits the 1,000-page walk (beyond it the
-retained step stops the core run, `partial`, with
+then the manifest named the unit and was counted in it); ranges `request-window`
+and, when wallet statements were collected, `wallet-months`; one `terminal`
+report carrying the outcome. The terminal states the range of the files that are
+the parser input (`readWindow`, `src/worker.ts`). For a daily run that is a
+closed window: `request-window` and `requestedScope` (`date_range`) start on the
+first of the previous JST month and end yesterday. For a run that reads
+everything, `request-window` has a null start and yesterday as its end, and
+`requestedScope.scopeKind` is `full_snapshot` over the same bounds, so it
+recovers a day an earlier missed run did not read, as long as the provider still
+retains it and each currency's retained history fits the 1,000-page walk (beyond
+it the retained step stops the core run, `partial`, with
 `history_page_limit_exceeded`). `coverageStatus` is `complete` for a successful
-run, `partial` for a core run that stopped after a step that stores an
-artifact, and `unknown` for a failure. The null start names the
-provider's retention, not proved account-opening coverage.
+run, `partial` for a core run that stopped after a step that stores an artifact,
+and `unknown` for a failure. The null start names the provider's retention, not
+proved account-opening coverage.
 
 The realised-gains and documents runs, read only after the core steps succeed,
 share the core run's ID as `acquisitionSessionRef` and as `attemptId`, since
@@ -629,11 +632,15 @@ aggregator's underlying provider data is fresh or its full history is retained;
 one `terminal` report carries the outcome, and a successful run adds, per bank,
 the [usage check](#usage-checks-adr-0152) `bank-product`
 ([source notes](sources/moneyforward.md#a-banks-new-product-is-noticed-by-its-kind-2026-12-24));
-`requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
-aggregator currently shows) listing the accounts as `unitKeys`. Every account is
-asked for the same 12 JST calendar months, computed once from the run's
-`startedAt`
-([source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`requestedScope` lists the accounts as `unitKeys`, and its `scopeKind` is
+`full_snapshot` (the run asks for whatever the aggregator currently shows) or
+`unspecified` for a run that skipped older months. Every account is asked for
+the same JST calendar months, computed once from the run's `startedAt`: a
+scheduled run asks for the current month and the two before it, and on the 1st
+and the 15th in Tokyo, and when it is requested, for 12
+([ADR 0158](adr/0158-recent-months-daily.md),
+[source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`range` (`recent` or `all`) is in the `moneyforward-shared-collection` log line.
 
 The unit key is the account identity the parser requires,
 `moneyforward-account-v2-<64 hex>`
@@ -905,7 +912,8 @@ independent unit policy and the limits on accounting use.
 ### JAL Mileage Bank (`services/collector-jal-mileage-bank`, `kogane-jal-mileage-bank-collector`)
 
 The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
-with the owner's passkey in a fresh Browser Run session and reads the
+in a fresh Browser Run session, where Recludat signs the page's passkey request
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)), and reads the
 [mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
 0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
 the run.
@@ -924,10 +932,11 @@ says that no mile expires, the balance is still stored and the run logs
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
-`point.recruit.co.jp` with a fresh Browser Run session each and the login from
-Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170
-seeds two disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05
-JST. Each run submits the normal login form once and stops on any other page.
+`point.recruit.co.jp` with a fresh Browser Run session each
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170 seeds two
+disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
+signs in once with a passkey signature from Recludat and stops on any other
+page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |
@@ -994,11 +1003,11 @@ unit, except that the points need the usage history's way back to the menu
 ### Sumishin SBI Net Bank (`services/collector-sumishin-sbi-bank`, `kogane-sumishin-sbi-bank-collector`)
 
 The [Worker](../services/collector-sumishin-sbi-bank/README.md) signs in once
-with a passkey signature in a fresh Browser Run session, opens the balance,
+in a fresh Browser Run session, where Recludat signs the page's passkey request
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)), opens the balance,
 statement and point pages and keeps the JSON
 [the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
 without the customer number. CORE 0186 seeds a disabled daily job at 07:40 JST.
-Nothing supplies the signature yet, so a run ends as `not-configured`.
 
 Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
 `balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`
@@ -1452,14 +1461,18 @@ existing financial terminal's publication eligibility. Registration v11 maps
 `delivered-document-pdf` only, freezing v1–v10 mappings; the metadata parser
 emits evidence-only coverage with independent unit eligibility on partial runs.
 A bounded round-robin hash cursor commits only after durable terminal
-persistence. The 2026-12-02 21:00 UTC scheduled run was the first to archive the
-whole current list (75 documents, 75 `delivered-document-pdf` units current
-under the metadata parser, no failures). The legacy archive for documents on or
-before 2022-04-22 (a separate link beside the mailbox) is out of scope by the
-owner's decision (2026-12-04 15:26 UTC), so the catalogue lists `document` as
-collected. Multi-file, non-PDF, unknown-kind and multi-group details are still
-refused per document (that unit stays partial), and lists over 999 rows are
-refused
+persistence. A scheduled run downloads the documents dated in the current or
+previous month; the 1st and the 15th in Tokyo, a requested run and a run that
+finds an unfinished walk's cursor download all of them
+([ADR 0158](adr/0158-recent-months-daily.md)). The list itself is stored whole
+every time, and a document left out has no unit. The 2026-12-02 21:00 UTC
+scheduled run was the first to archive the whole current list (75 documents, 75
+`delivered-document-pdf` units current under the metadata parser, no failures).
+The legacy archive for documents on or before 2022-04-22 (a separate link beside
+the mailbox) is out of scope by the owner's decision (2026-12-04 15:26 UTC), so
+the catalogue lists `document` as collected. Multi-file, non-PDF, unknown-kind
+and multi-group details are still refused per document (that unit stays
+partial), and lists over 999 rows are refused
 ([ADR 0108](adr/0108-sbi-delivered-documents.md)).
 
 | Artifact key                                 | Role                | Unit                    |

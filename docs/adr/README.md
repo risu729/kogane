@@ -176,7 +176,7 @@ for current behavior.
 - [ADR 0063: The AI is a delegated operation path: a verified MCP principal the owner names may apply operations within capability, scope, confirmation and audit](0063-delegated-ai-operation-path.md)
   — accepted; delegated execution implemented (#660); the `MCP_DELEGATIONS`
   declaration, roles, the delegation-status page and `AGENT_API_GRANTS`
-  superseded by ADR 0084
+  superseded by ADR 0084; a requested replay publishes (amendment 2026-12-25)
 - [ADR 0064: One append-only audit record per operation, for the human UI and the AI alike, referencing the existing logs](0064-common-audit-log.md)
   — accepted; CORE 0075; `alarm` and `lane` writers (S7) and the operator's
   `監査ログ` page (S8) amended 2026-11-06
@@ -713,7 +713,7 @@ for current behavior.
   — accepted. Migration 0180 adds the kind by rebuilding the event table under
   its own name; 0185 admits its writer, rule `securities-trade-auto-v1`.
 - [ADR 0158 – Read recent months daily and everything twice a month](0158-recent-months-daily.md)
-  — proposed until the PR merges. Scheduled runs read recent months, and
+  — accepted. Scheduled runs read recent months, and
   everything on the 1st, the 15th and on request.
 - [ADR 0159 – Show a card use from the issuer's mail before the statement lists it](0159-card-use-notice-mails.md)
   — accepted. A notice is stored apart from transactions, so
@@ -727,3 +727,7 @@ for current behavior.
 - [ADR 0161 – Read the main yen deposit of ドコモSMTBネット銀行 from the JSON of its own pages](0161-sumishin-sbi-bank-deposit.md)
   — proposed until the PR merges. One deposit balance and its rows by month with
   the bank's own row number; other products are named by place, not guessed.
+- [ADR 0162 – Remove the unpublished parse results kept for comparison](0162-remove-release-candidates.md)
+  — accepted. Every successful parse is published; the comparison, activation
+  and rollback of a parser release go, and their four tables in a later
+  migration

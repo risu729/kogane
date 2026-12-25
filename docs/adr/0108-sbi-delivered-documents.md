@@ -188,3 +188,13 @@ unit partial, and lists over 999 rows stay refused (amendment 2026-11-18).
 None of these shapes has been seen on the current list, so they are unobserved
 semantics rather than known gaps (ADR 0004); `collected` does not claim
 completeness for shapes that never appeared (ADR 0087).
+
+## Amendment 2026-12-24: a daily run downloads recent documents
+
+Status: accepted (merged 2026-12-25 in
+[#2306](https://github.com/risu729/kogane/pull/2306)). See
+[ADR 0158](0158-recent-months-daily.md). "Completed cycles refetch earlier
+PDFs" above now holds for the 1st and the 15th in Tokyo and for requested runs.
+Other runs download the documents dated in the current or previous month. A
+stored cursor means that a walk stopped at its bound, so the next run walks the
+whole list from there, whatever its day.

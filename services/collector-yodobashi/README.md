@@ -23,11 +23,18 @@ sent to the provider:
 | --- | --- |
 | `login-none` | No active vault item matches the sign-in page and carries this Worker's ID in its `kogane` field |
 | `login-several` | More than one item does. This collector is written for one account, so it does not take the first of several |
-| `login-missing` | The item has no username or no password |
-| `login-unsupported` | The vault can't evaluate the item, the `kogane` field of a matching item is hidden, occurs twice or holds anything but Worker IDs, a value has a line break or another control character, or the answer has an unknown form |
+| `login-missing` | The item has no username or password, or does not release both to this Worker |
+| `login-unsupported` | The vault can't evaluate the item, the `kogane` field of a matching item is hidden, occurs twice or [has another form](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane), a value has a line break or another control character, or the answer has an unknown form |
 | `login-refused` | The vault does not accept this Worker or its binding |
 | `login-disconnected` | Recludat has no usable connection to Bitwarden |
 | `login-unavailable` | Both attempts failed: no identity token, no answer within 60 seconds, a failed call or a temporary failure that the vault reported |
+
+The browser names itself `Chrome` instead of `HeadlessChrome` in its user agent,
+because the provider does not answer the second name. The owner decided this
+([ADR 0144](../../docs/adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
+With a name set this way the browser also stops sending its `sec-ch-ua` client
+hints and `navigator.userAgentData` is empty. `navigator.webdriver` stays
+`true`.
 
 1. Open the account page. The provider redirects a signed-out visitor to its
    sign-in page and is expected to return there afterwards.
@@ -98,21 +105,24 @@ outcome of the balance.
 ## First production check
 
 1. [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   lists the ID of this Worker, and the vault item carries it in its `kogane`
-   field. A Worker that is deleted and created again has a new ID and needs both
-   again. Kogane's release applies the
+   has to list the ID of this Worker, and the vault item has to release the
+   login to it: `<Worker ID>+username+password` in the field `kogane`. A Worker
+   that is deleted and created again has a new ID and needs both again. Kogane's
+   release applies the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one collection. Two on 2026-12-25 read the login, but
-   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc);
-   the owner decides whether there is a further one. A `login-` code from the
-   table above is about the vault; the provider was not contacted. On
+   and request one collection, but only after a new decision of the owner. Three
+   on 2026-12-25 read the login, and
+   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc):
+   two got no page, and the third, with the changed browser name, sent the form
+   once and got no response. A `login-` code
+   from the table above is about the vault; the provider was not contacted. On
    `verification-required`, `access-refused` or `login-unconfirmed`, read the
    `collector-trace` lines of the run before any second attempt.
 3. Check the published balance and its reward holding. Then enable the
-   schedule. If
-   the history asked for the password again, replace the check with the reason
+   schedule. If the history
+   asked for the password again, replace the check with the reason
    `no_page` in `WITHOUT_USAGE_CHECK`, or it reads overdue after 35 days.
 
 ## Local verification

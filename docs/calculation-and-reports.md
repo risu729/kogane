@@ -84,6 +84,22 @@ equals value minus cost; for Japanese stock it differs by a small amount in
 some weeks. The page shows the three stated amounts and derives none. Funds,
 foreign currency and sales of US stock are not included yet.
 
+For each stock held, SBI Securities states the acquisition price, the value and
+the gain in every capture. The page lists them for the newest capture and draws
+one chosen stock by day (`GET /api/v2/holding-gains`,
+`kogane.holding-gains.read`: `view=latest`, or `view=history` with a `code`):
+
+- a day is represented by its last complete capture in Tokyo time, and a day on
+  which the stock was not held or not captured is not listed;
+- a stock held in two account classes, under two deposit types
+  (`sourceAccount`) or on two markets (`market`) is two items and is not added
+  up;
+- the cost is the value minus the gain. In every stored row (checked on
+  2026-12-25) that equals quantity × acquisition price, and for Japanese stocks
+  the provider's own purchase amount (`kaitsuke_price`);
+- a US stock has the amounts in yen and in dollars as stated. Its gain in yen
+  includes the change of the exchange rate since the purchase.
+
 For the BTC at SBI VC Trade Kogane computes the gain itself, because the
 exchange states none
 ([ADR 0051, amendment of 2026-12-25](adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade),

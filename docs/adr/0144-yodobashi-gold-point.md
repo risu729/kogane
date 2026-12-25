@@ -109,3 +109,41 @@ through the form checks, the single submit, answers that repeat it, refusals,
 other widgets and every history state. The sealed run test covers registration,
 the reward holding with its date and a refused sign-in. Deployment, a fresh
 sign-in, the first provider read and production READ need separate verification.
+
+## Amendment 2026-12-25 UTC — the browser's name
+
+- Status: accepted (owner, 2026-12-25 12:06 UTC)
+
+**Context.** Two production runs got no answer from the account page. The
+provider
+[answers an ordinary Chrome user agent and not `HeadlessChrome`](../sources/yodobashi.md#browser-run-visits-2026-12-25-utc),
+which Browser Run sends. Another name hides that the browser is automated, so
+[the collector guide](../new-collectors.md#1-order-of-work) asks the owner
+first.
+
+**Options considered.**
+
+- Put this collector on hold and keep its schedule disabled. Recommended to the
+  owner, because the missing answer looks like a limit the provider set.
+- Use the ordinary name and try one sign-in. Chosen by the owner.
+
+**Decision.** The collector replaces `HeadlessChrome` with `Chrome` in the user
+agent of its page and keeps the version and system in it. A name set this way
+also makes the browser leave out its `sec-ch-ua` client hints and empties
+`navigator.userAgentData`; the collector fills in nothing for them, and
+`navigator.webdriver` stays `true`. A refused page, a CAPTCHA or a code request
+still ends the run unanswered. The owner allowed one sign-in attempt; its result
+decides, with the owner, about the schedule or a hold. The decision covers this
+collector only.
+
+**Verification.** The browser test checks that every request of a whole visit to
+the provider's member site carries one Chrome name without `Headless`.
+
+**Consequences.** The provider can no longer tell from the name that the visit
+is automated, and may close this way at any time. The run then ends as
+`login-not-sent`, as before.
+
+**Result.** The one attempt, on 2026-12-25 at 13:42 UTC, opened the sign-in form
+and sent it once.
+[The provider did not answer](../sources/yodobashi.md#browser-run-visits-2026-12-25-utc),
+so no further sign-in is made without a new decision of the owner.

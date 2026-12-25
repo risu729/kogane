@@ -20,6 +20,7 @@ import {
 } from "../../../../packages/observation-shared/src/investment-income-contract.ts";
 import { useFeatures } from "../api.ts";
 import { BitcoinGainsPanels } from "./bitcoin-gains.tsx";
+import { HoldingGainsPanel } from "./holding-gains.tsx";
 import type { ChartPoint } from "../chart-scale.ts";
 import { LineChart, type ChartSeries } from "../line-chart.tsx";
 import { formatDecimalText } from "../money.ts";
@@ -388,6 +389,7 @@ export function ProfitLossPage(): ReactNode {
           <QueryBoundary query={weekly} label="週ごとの含み損益">
             {(data) => <Weekly weekly={data} />}
           </QueryBoundary>
+          <HoldingGainsPanel />
           <Panel
             id="profit-loss-sales"
             title="売って確定した損益"

@@ -19,6 +19,13 @@ export interface MailboxUnit {
   readonly safeErrorCode?: MailboxFailureCode;
 }
 export const MAILBOX_INDEX_UNIT = "mailbox-index";
+/** Which listed documents one run downloads, and where it starts. */
+export interface MailboxWalk {
+  /** The oldest month, `YYYY-MM`; null for every listed document (ADR 0158). */
+  readonly since: string | null;
+  /** Where an earlier walk stopped at its bound. */
+  readonly startIdentity: string | null;
+}
 const PDF_LIMIT = 4 * 1024 * 1024;
 const RUN_BYTES_LIMIT = 48 * 1024 * 1024;
 
@@ -32,7 +39,7 @@ export async function collectMailbox(options: {
   readonly onError: (error: MailboxError) => void;
   readonly deadline: number;
   readonly signal: AbortSignal;
-  readonly startIdentity: string | null;
+  readonly walk: MailboxWalk;
   readonly onProgress: (nextIdentity: string | null) => void;
   /** Synthetic tests can exercise continuation without allocating the production ceiling. */
   readonly byteBudget?: number;
@@ -98,14 +105,18 @@ export async function collectMailbox(options: {
       },
     });
     options.onUnit({ unitKey: MAILBOX_INDEX_UNIT, coverageStatus: "complete" });
+    // A listed document this run leaves out has no unit: the run says nothing of it.
+    const { startIdentity } = options.walk;
+    const since = options.walk.since?.replace("-", "");
+    const rows = inventory.rows.filter(
+      (row) => since === undefined || row.sBaseDate.slice(0, 6) >= since,
+    );
     const ordered = await Promise.all(
-      inventory.rows.map(async (row) => ({ row, ...(await mailboxDocumentIdentity(row)) })),
+      rows.map(async (row) => ({ row, ...(await mailboxDocumentIdentity(row)) })),
     );
     ordered.sort((a, b) => a.identity.localeCompare(b.identity));
     const located =
-      options.startIdentity === null
-        ? 0
-        : ordered.findIndex((entry) => entry.identity >= options.startIdentity!);
+      startIdentity === null ? 0 : ordered.findIndex((entry) => entry.identity >= startIdentity);
     const start = located < 0 ? 0 : located;
     const walk = [...ordered.slice(start), ...ordered.slice(0, start)];
     for (const { row, kind, identity } of walk) {

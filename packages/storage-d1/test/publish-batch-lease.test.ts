@@ -43,7 +43,6 @@ interface RunSeed {
   version: string;
   status: RunStatus;
   supersededBy: number | null;
-  candidate: boolean;
 }
 interface JobSeed {
   artifact: number;
@@ -70,11 +69,6 @@ function store(seed: StoreSeed): Database {
   // Pointers are set once every run exists: a run may point at a later id.
   const supersede = db.query("UPDATE parse_runs SET superseded_by_parse_run_id=?2 WHERE id=?1");
   for (const r of seed.runs) if (r.supersededBy !== null) supersede.run(r.id, r.supersededBy);
-  const candidate = db.query(
-    `INSERT INTO parse_run_candidates(parse_run_id,release_id,fingerprint,state,created_at)
-     VALUES(?1,'release-synthetic','fingerprint-synthetic','candidate','2000-01-01T00:00:00.000Z')`,
-  );
-  for (const r of seed.runs) if (r.candidate) candidate.run(r.id);
   const pointer = db.query(
     `INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind)
      SELECT fetch_artifact_id,parser_name,id,parser_version,'2000-01-01T00:00:00.000Z','normal' FROM parse_runs WHERE id=?1`,
@@ -165,7 +159,6 @@ function displacedStore(job: Partial<JobSeed>): { seed: StoreSeed; target: RunSe
     version: "1.0.0",
     status: "ok",
     supersededBy: null,
-    candidate: false,
   };
   const target: RunSeed = { ...older, id: 11, version: "1.1.0" };
   return {
@@ -233,7 +226,7 @@ function random(seed: number): () => number {
 const VERSIONS = ["0.9.5", "1.0.0", "1.2.0", "1.10.0", "2.0.0", "2.0.1"];
 
 /** A random store: up to `artifacts` × 2 keys of up to five runs each, random
- * statuses, supersession, candidates and pointers, and one target run with a
+ * statuses, supersession and pointers, and one target run with a
  * job whose lease may or may not be held. */
 function randomStore(
   next: () => number,
@@ -253,7 +246,6 @@ function randomStore(
         version,
         status: pick(["pending", "ok", "ok", "error"] as const),
         supersededBy: null,
-        candidate: next() < 0.2,
       }));
       for (const r of key)
         if (r.status === "ok" && key.length > 1 && next() < 0.4)
@@ -272,7 +264,6 @@ function randomStore(
       version: "9.9.9",
       status: "pending",
       supersededBy: null,
-      candidate: false,
     };
     runs.push(target);
   } else target = pick(open);
@@ -356,7 +347,6 @@ test("without table statistics the fence adds only the lease lookup the first st
     version: "1.0.0",
     status: "pending",
     supersededBy: null,
-    candidate: false,
   });
   const shipped = preparedStatements();
   publishBatch(shipped.db, input);

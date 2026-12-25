@@ -36,7 +36,9 @@ async function debuggerAddress(stderr: ReadableStream<Uint8Array>): Promise<stri
   throw new Error("Chromium ended before it listened");
 }
 
-export function browserRun(answer: (method: string, url: string, body: string) => Answer) {
+export function browserRun(
+  answer: (method: string, url: string, body: string, userAgent: string) => Answer,
+) {
   const directory = mkdtempSync(join(tmpdir(), "yodobashi-browser-"));
   const server = Bun.serve({
     port: 0,
@@ -47,6 +49,7 @@ export function browserRun(answer: (method: string, url: string, body: string) =
         request.method,
         request.url.replace(`:${server.port}/`, "/"),
         await request.text(),
+        request.headers.get("user-agent") ?? "",
       );
       if (silent) return new Promise<Response>(() => {});
       const headers = { "cache-control": "no-store", "content-type": "text/html; charset=utf-8" };

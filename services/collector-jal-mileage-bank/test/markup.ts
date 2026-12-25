@@ -63,6 +63,8 @@ export const LOGIN_PAGE = `<title>JAL | 会員ログイン</title><div id="conte
     const send = (fields) => fetch("/account/login", { method: "POST", body: new URLSearchParams(fields) }).then((r) => r.json());
     const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     const fail = (text) => { document.getElementById("JS_error").innerHTML = ${JSON.stringify(note("TEXT"))}.replace("TEXT", text); };
+    // The page sends one request by itself when it opens. What it holds was not recorded.
+    send({ opened: "1" });
     async function login() {
       const first = await send({ ID: document.getElementById("LB_input-jmbnumber").value });
       if (first.resultCode !== "CO-SC0002") return fail("認証に失敗しました。");
@@ -72,6 +74,7 @@ export const LOGIN_PAGE = `<title>JAL | 会員ログイン</title><div id="conte
           challenge: bytes(first.challenge), allowCredentials: [] } });
       } catch { return fail("パスキー認証が中断されました。"); }
       const second = await send({ Fs2AuthenticationResponse: credential.id, user: new TextDecoder().decode(credential.response.userHandle),
+        signature: btoa(String.fromCharCode(...new Uint8Array(credential.response.signature))),
         counter: new DataView(credential.response.authenticatorData).getUint32(33) });
       if (second.html) contents.innerHTML = second.html;
       else if (second.next) location.href = second.next;

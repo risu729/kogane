@@ -152,7 +152,8 @@ event and of no other kind, and adds the lane's one-row cursor.
 `reconstruction-adapter-b-v4` and `lot-adapter-c-v2` read the trades. The lot
 adapter holds a real trade: no instrument class is recorded, and no amount is
 stated. For an account without a trade it answers an empty book, `limited` by
-`no_trade_recorded`. The reconstruction page does not fold holdings yet.
+`no_trade_recorded`. The reconstruction page folds the trades into
+[holdings](#holdings-by-trade-date).
 
 **Limits.** A listing older than the newest 300 of its market is not read, so
 its dates are then not decided. The event of a row no deciding run lists is not
@@ -162,7 +163,66 @@ also moves to another trade date would leave both events; none is known. An
 execution the provider lists under two ids in one run would be two events; none
 is known. There is no command to withdraw a trade by hand.
 
+## Holdings by trade date
+
+`queryReconstructedState` (schema `reconstructed-state-query-v4`, engine
+`reconstruction-engine-v4`) takes a second basis. `cash`, the default, answers
+the balances as before. `trade-date` answers the quantity of each held
+instrument: the reported holdings of the start date plus the trades up to the
+end date, beside the holdings reported on the end date. One answer has one
+basis; the two are never added or shown in one table. `settlement-date` stays
+refused, because no container shows holdings that way.
+
+**Which day a holding moves was read from production** (2026-12-24, counts
+only, every pair of consecutive captures since 2026-08-27):
+
+| Holdings | Changes | Equal to the trades listed for                                                    |
+| -------- | ------- | --------------------------------------------------------------------------------- |
+| Domestic | 9       | the trade date: 8; the settlement date: 0; neither: 1 (most likely a share split) |
+| Foreign  | 8       | a trade date up to three days after the capture that first shows it: 8            |
+
+So the domestic holdings are compared as they are. The foreign holdings show an
+execution before the date it is listed under, because that date is a later
+business day in Japan. A foreign trade dated up to seven days after a capture is
+therefore not placed on either side of it: it is counted apart
+(`boundary_same_day`), and the difference is
+`consistent_with_boundary_inclusion` or `_exclusion` when the whole of those
+trades explains it. Three days is what was seen; seven is an allowance for
+ordinary Japanese holidays, not for a closure as long as the ten days of 2019.
+The manifest pins the days used per container (`tradeDateLeads`).
+
+These statuses need a complete cell. Until a producer states which families and
+which history of an account are covered, every cell carries `family_not_evented`
+and `history_coverage_unknown`, so an answer today shows the plain difference
+and `not_comparable`, never a match. The trades of such days are also tried only
+all in or all out: one already in the start and another already in the end leave
+a difference.
+
+**What a trade-date answer leaves out is counted.** It folds rows reported as
+positions only. A quantity its container reports as a balance (every SBI VC
+asset, and any cash) is not folded: `balancesNotFolded` counts it and the answer
+says `balances_not_folded`, as a cash answer says `positions_not_folded`.
+
+**One unit per instrument.** A trade stores the identifier its row carried and a
+holding is listed under the instrument, so the trades are restated in their
+instrument before the fold, by the current mapping. The manifest pins the pairs
+(`instrumentUnits`). A mapping that changed since the trade was written already
+leaves the trade `identity_changed`: the answer needs review, and the gap is on
+the cell of the instrument the identifier maps to now. The cell of the
+instrument it mapped to before shows only its difference.
+
+Rejected: **one answer with both balances and holdings** (one status and one set
+of reasons for two different questions), and **treating a security that is not
+listed on the start date as zero** (a holding first bought inside the range has
+no start and shows no figure, `no_start_snapshot`; the capture does not say that
+a missing security means none is held).
+
 ## Verification
+
+The holdings: `packages/domain/test/reconstruction.test.ts` ("instruments and
+bases"), `packages/application/test/reconstructed-state-query.test.ts`
+("holdings on the trade-date basis") and
+`apps/web/test/reconstructed-state.browser.test.ts`.
 
 The writer: `packages/domain/test/securities-trade.test.ts` (rows, deciding run,
 digest) and `services/processor/test/securities-trade-auto.test.ts` (the lane on

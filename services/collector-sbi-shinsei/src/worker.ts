@@ -104,12 +104,6 @@ export default {
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
-  async scheduled(_controller, env): Promise<void> {
-    const result = await runCollection(env);
-    if (result.status === "failed") {
-      throw new Error(`SBI Shinsei collection failed; manifest=${result.manifestKey}`);
-    }
-  },
 } satisfies ExportedHandler<Env>;
 /** Module-only executor; the entrypoint exposes it solely through validated private RPC. */
 export async function runCollection(

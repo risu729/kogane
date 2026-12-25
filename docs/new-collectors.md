@@ -144,7 +144,8 @@ fail until a step is done.
   `package.json`, `mise.toml` (tasks `types`, `typecheck`, `test`, `ci`,
   `cf-build`, `cf-typecheck`, `dry-run`, `bundle`), `wrangler.jsonc` (the `DATA`
   R2 binding to `kogane-raw-evidence`, `SCHEDULE_DB`, required secret **names**
-  only and only once they are set, an empty `crons` list),
+  only and only once they are set, an empty `crons` list, and no `scheduled()`
+  handler in `src/worker.ts`),
   `cloudflare.config.ts`, `wrangler.config.ts`, `tsconfig*.json`,
   `vitest.config.ts`, `src/`, `test/` (bun), `worker-test/` (vitest), and a
   README (PRESTIA bank has none; follow V Point's). Run `bun install` so the
@@ -175,6 +176,8 @@ fail until a step is done.
 - A snapshot dataset needs its row in `dataset_snapshot_policies` (a
   migration, as PRESTIA's `0066_prestia_bank_snapshot_schedule.sql` does) and
   its pair in `SNAPSHOT_DATASETS` (`packages/parsers/src/snapshot-query.ts`).
+  Leave `required_parser_version` NULL unless
+  [older results must not be shown](parser-coverage.md#when-a-release-pins-its-parser-version).
 - A parser that emits transaction or position rows needs its entry in the
   transaction-family registry (`packages/domain/src/event-families.ts`,
   [ADR 0053](adr/0053-transaction-family-registry.md); guard:

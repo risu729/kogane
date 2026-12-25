@@ -369,7 +369,7 @@ that and the code:
    The new Worker code of the same deployment still resets a Durable Object that
    runs for minutes after it.) SBI Shinsei's server used to exit at once.
 4. St George keeps one container per run. If its object stops, the container
-   ends the browser after 180 seconds by itself, before the operator (5 minutes)
+   ends the browser after 230 seconds by itself, before the operator (5 minutes)
    or the tick (10) can free the lease.
 
 **How it was checked.** `tests/container-run-interleavings.test.ts` runs
@@ -482,9 +482,9 @@ seconds
 A rollout then leaves a container alone until it has been connected to its
 Durable Object for that long. Each run starts its own container and destroys it
 at the end, so the time counts from the start of the run. Collections took 25 to
-151 seconds in December 2026, and St George's container stops itself after 180.
-The release's check of a rollout allows 600 seconds in all, which leaves about
-300 for the replacement; the rollout above took 92.
+151 seconds in December 2026, and St George's container stops itself after 230
+(180 until 2026-12-25). The release's check of a rollout allows 600 seconds in
+all, which leaves about 300 for the replacement; the rollout above took 92.
 
 **Options not chosen.** Holding a release while a collection runs needs a lock
 between GitHub Actions and the lease, and a release takes long enough to meet a

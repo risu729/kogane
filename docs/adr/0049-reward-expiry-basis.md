@@ -1195,7 +1195,8 @@ refuses 201.
 
 ## Amendment: the V Point bucket is regular and its listed history is the basis
 
-- Status: proposed (accepted when its pull request merges)
+- Status: accepted (merged 2026-12-25 in
+  [#2257](https://github.com/risu729/kogane/pull/2257))
 - Date: 2026-12-24
 - Issue: #554
 

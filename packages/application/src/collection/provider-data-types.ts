@@ -203,9 +203,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       ["sbi-account-assets-current", "sbi-account-assets-history", "sbi-realised-gains"],
       1236,
     ),
-    // Scheduled runs archive every row of the current e-delivery mailbox since
-    // 2026-12-02 (#1248, ADR 0108). The legacy archive for documents on or
-    // before 2022-04-22 is out of scope (owner, 2026-12-04 15:26 UTC).
+    // Scheduled runs archive the current e-delivery mailbox since 2026-12-02
+    // (#1248, ADR 0108): recent rows daily, every row twice a month (ADR 0158).
+    // The legacy archive for documents on or before 2022-04-22 is out of scope
+    // (owner, 2026-12-04 15:26 UTC).
     // Multi-file, non-PDF, unknown-kind and multi-group details, never seen on
     // the current list, are refused per document and leave that unit partial,
     // and lists over 999 rows are refused; these are unobserved shapes, not
@@ -293,11 +294,13 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("document", ["sony-bank-document-metadata"], 1250),
   ],
   // St.George: account balances and the seven years of posted history the bank
-  // keeps; pending rows, term deposits, eStatements and other account kinds are not
-  // collected (docs/sources/st-george.md, #450). The portfolio of 2026-12-25
-  // held no term deposit (#1244). This catalogue describes offered types, not
-  // live holdings, so term_deposit stays not_collected; a usage check watches
-  // for the first account of another kind (usage-checks.ts).
+  // keeps; pending rows, term deposits and other account kinds are not collected
+  // (docs/sources/st-george.md, #450). The eStatement PDFs are kept unchanged but
+  // not parsed, so `document` names no parser (#1254, as in ADR 0136). The
+  // portfolio of 2026-12-25 held no term deposit (#1244). This catalogue
+  // describes offered types, not live holdings, so term_deposit stays
+  // not_collected; a usage check watches for the first account of another kind
+  // (usage-checks.ts).
   "st-george": [
     collected("balance", ["st-george-balances"]),
     collected("cash_movement", ["st-george-transactions"]),

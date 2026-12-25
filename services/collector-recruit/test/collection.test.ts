@@ -150,7 +150,7 @@ describe("one Recruit ID inquiry per run", () => {
           closed++;
         },
       }),
-      () => clock() + 149_950,
+      () => clock() + 239_950,
     );
     expect(data).toEqual({ error: "run-deadline", closeFailed: false });
     expect(closed).toBe(1);
@@ -169,7 +169,7 @@ describe("one Recruit ID inquiry per run", () => {
           calls.push("close");
         },
       }),
-      () => clock() + 150_000,
+      () => clock() + 240_000,
     );
     expect(data).toEqual({ error: "run-deadline", closeFailed: false });
     expect(calls).toEqual(["close"]);

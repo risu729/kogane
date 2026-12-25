@@ -1,32 +1,15 @@
-// Selection and persistence of metadata projections (D02, A04).
+// Extraction and persistence of parser metadata (D02).
 //
-// Two releases exist in this build.
+// One release exists, `legacy-metadata-v1`: the rules `hydrateMeta` applied
+// before A04, plus the MyJCB shared-manifest lookup for inputs those rules
+// refused (ADR 0025). A stored `observation_artifact_metadata` row wins over
+// the manifest for MyJCB; the Sony Bank media type is read every time. Its
+// `input_digest` is `unknown`, because the inputs of the historical extraction
+// are not recorded, and today's code digest is never substituted for them.
 //
-//   legacy-metadata-v1  The compatibility extractor: the rules `hydrateMeta`
-//                       applied before A04 (plus the MyJCB shared-manifest
-//                       lookup for inputs they refused, ADR 0025), including
-//                       reusing an existing `observation_artifact_metadata`
-//                       row for MyJCB and re-reading the Sony Bank media type every
-//                       time. It keeps writing that table, so the
-//                       `observation_fetch_artifacts` view and every reader
-//                       are unchanged. Its `input_digest` is `unknown`: the
-//                       inputs of the historical extraction are not recorded,
-//                       and today's code digest is never substituted for them.
-//
-//   manifest-metadata-v2  Re-reads the collector manifest every time and
-//                       records the exact input evidence and its digest. It
-//                       never writes `observation_artifact_metadata`, so
-//                       running it changes nothing a reader sees until a
-//                       parse of a release that names it is adopted.
-//
-// An explicit re-extraction never skips because a value already exists; that
-// is the acceptance condition of D02.
-import {
-  canonicalDigest,
-  canonicalJson,
-  sha256Hex,
-} from "../../../../packages/domain/src/context.ts";
-import { extractDefault } from "./default.ts";
+// To correct a value, write a new extractor release here and bump the version
+// of the parsers that read it (docs/release-adoption.md).
+import { canonicalJson, sha256Hex } from "../../../../packages/domain/src/context.ts";
 import { acceptsMyJcb, extractMyJcb } from "./myjcb.ts";
 import { acceptsSonyBank, extractSonyBank } from "./sony-bank.ts";
 import {
@@ -36,57 +19,20 @@ import {
   type ExtractorContext,
   type MetadataArtifact,
   type MetadataExtraction,
-  type MetadataExtractorRelease,
   type MetadataOutput,
 } from "./types.ts";
 
 export * from "./types.ts";
 
-/** Digest of the evidence an extraction read: the subject artifact's identity
- * plus every input in a canonical order. Two extractions with the same digest
- * and the same release are the same extraction, which is what makes the
- * `metadata_projections` unique key meaningful. */
-async function metadataInputDigest(
-  row: MetadataArtifact,
-  extraction: MetadataExtraction,
-): Promise<string> {
-  return canonicalDigest({
-    artifact: {
-      artifactKey: row.artifact_key,
-      dataset: row.dataset,
-      sha256: row.sha256,
-      sourceId: row.source_id,
-    },
-    inputs: [...extraction.inputs]
-      .map((input) => ({ ...input }))
-      .sort((a, b) =>
-        a.artifactId === b.artifactId ? (a.role < b.role ? -1 : 1) : a.artifactId - b.artifactId,
-      ),
-    scheme: "metadata-input-v1",
-  });
-}
-
-/** The versioned extractor for one artifact: manifest rules per source, and
- * an explicit "this source carries no metadata" result otherwise. */
-async function extractVersioned(
-  context: ExtractorContext,
-  row: MetadataArtifact,
-): Promise<MetadataExtraction> {
-  if (acceptsMyJcb(row)) return extractMyJcb(context, row);
-  if (acceptsSonyBank(row)) return extractSonyBank(context, row);
-  return extractDefault(context, row);
-}
-
 /**
- * The compatibility extractor. Behaviour is byte-for-byte the pre-A04
- * `hydrateMeta`: a stored MyJCB value wins over the manifest, the Sony Bank
- * media type is verified on every run, and `observation_artifact_metadata`
- * receives the same row, kept only the first time: a later run skips the
- * existing artifact key (`ON CONFLICT(fetch_artifact_id) DO NOTHING`). The
+ * The metadata of one artifact, by the rules of the pre-A04 `hydrateMeta`: a
+ * stored MyJCB value wins over the manifest, the Sony Bank media type is
+ * verified on every run, and `observation_artifact_metadata` receives the same
+ * row, kept only the first time: a later run skips the existing artifact key (`ON CONFLICT(fetch_artifact_id) DO NOTHING`). The
  * table has no CHECK or NOT NULL, so that is the pre-A04 `INSERT OR IGNORE`'s
  * behaviour for every row the table accepts; a constraint added later raises.
  */
-async function extractLegacy(
+export async function extractMetadata(
   context: ExtractorContext,
   row: MetadataArtifact,
 ): Promise<MetadataExtraction> {
@@ -129,60 +75,12 @@ async function extractLegacy(
     status: output.period === null && output.statementState === null ? "absent" : "ok",
     output,
     inputs,
-    // Never a digest of today's code standing in as evidence of a past run.
-    inputDigest: "unknown",
     manifestArtifactId,
   };
 }
 
-/** Runs `release` over one artifact. Errors are returned, not thrown, when
- * `captureErrors` is set, so a bounded re-extraction can record which
- * artifacts fail without aborting the batch. */
-export async function extractMetadata(
-  context: ExtractorContext,
-  row: MetadataArtifact,
-  release: MetadataExtractorRelease,
-  captureErrors = false,
-): Promise<MetadataExtraction> {
-  try {
-    const extraction =
-      release === LEGACY_METADATA_RELEASE
-        ? await extractLegacy(context, row)
-        : await extractVersioned(context, row);
-    return {
-      ...extraction,
-      inputDigest:
-        extraction.inputDigest === "unknown"
-          ? "unknown"
-          : await metadataInputDigest(row, extraction),
-    };
-  } catch (error) {
-    const code = error instanceof MetadataError ? error.message : "metadata_extraction_failed";
-    if (!captureErrors) throw error;
-    return {
-      status: "error",
-      output: EMPTY_METADATA_OUTPUT,
-      inputs: [{ artifactId: row.id, role: "subject", rawSha256: row.sha256 }],
-      inputDigest: `error:${code}`,
-      manifestArtifactId: null,
-      errorCode: code,
-    };
-  }
-}
-
-/** `legacy-metadata-v1` records exactly the two fields
- * `observation_artifact_metadata` holds, which is what migration 0027
- * backfills; later releases record the whole output. */
-function outputJson(release: MetadataExtractorRelease, extraction: MetadataExtraction): string {
-  if (extraction.errorCode !== undefined)
-    return canonicalJson({ errorCode: extraction.errorCode, ...extraction.output });
-  if (release === LEGACY_METADATA_RELEASE)
-    return canonicalJson({
-      period: extraction.output.period,
-      statementState: extraction.output.statementState,
-    });
-  return canonicalJson(extraction.output);
-}
+/** Never a digest of today's code standing in as evidence of a past run. */
+const UNKNOWN_INPUT_DIGEST = "unknown";
 
 /** One input of the projection the same batch wrote or skipped, found by its
  * unique key. The `WHERE` also keeps SQLite from reading `ON CONFLICT` as a
@@ -212,11 +110,15 @@ const PROJECTION_INPUT_INSERT_SQL = `INSERT INTO metadata_projection_inputs
 export async function persistProjection(
   db: D1Database,
   row: MetadataArtifact,
-  release: MetadataExtractorRelease,
   extraction: MetadataExtraction,
   now: string,
 ): Promise<number> {
-  const json = outputJson(release, extraction);
+  // Exactly the two fields `observation_artifact_metadata` holds, which is what
+  // migration 0027 backfilled.
+  const json = canonicalJson({
+    period: extraction.output.period,
+    statementState: extraction.output.statementState,
+  });
   const outputDigest = await sha256Hex(json);
   await db.batch([
     db
@@ -226,14 +128,22 @@ export async function persistProjection(
           VALUES(?1,?2,?3,?4,?5,?6,?7)
           ON CONFLICT(fetch_artifact_id,extractor_release,input_digest) DO NOTHING`,
       )
-      .bind(row.id, release, extraction.inputDigest, json, outputDigest, extraction.status, now),
+      .bind(
+        row.id,
+        LEGACY_METADATA_RELEASE,
+        UNKNOWN_INPUT_DIGEST,
+        json,
+        outputDigest,
+        extraction.status,
+        now,
+      ),
     ...extraction.inputs.map((input) =>
       db
         .prepare(PROJECTION_INPUT_INSERT_SQL)
         .bind(
           row.id,
-          release,
-          extraction.inputDigest,
+          LEGACY_METADATA_RELEASE,
+          UNKNOWN_INPUT_DIGEST,
           input.artifactId,
           input.role,
           input.rawSha256,
@@ -244,7 +154,7 @@ export async function persistProjection(
     .prepare(
       "SELECT id FROM metadata_projections WHERE fetch_artifact_id=? AND extractor_release=? AND input_digest=?",
     )
-    .bind(row.id, release, extraction.inputDigest)
+    .bind(row.id, LEGACY_METADATA_RELEASE, UNKNOWN_INPUT_DIGEST)
     .first<number>("id");
   if (id === null || id === undefined) throw new MetadataError("metadata_projection_missing");
   return id;

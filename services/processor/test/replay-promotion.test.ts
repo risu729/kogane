@@ -4,7 +4,7 @@ import { seedArtifact, startPipeline } from "./harness.ts";
 import { settledTest } from "./support/settle.ts";
 let mf: Miniflare, env: Env;
 // Started while the module loads, never in a hook (test/support/settle.ts).
-({ mf, env } = await startPipeline(undefined, { RELEASE_CANDIDATES_ENABLED: "true" }));
+({ mf, env } = await startPipeline());
 const test = settledTest();
 afterAll(async () => {
   await mf?.dispose();
@@ -23,7 +23,6 @@ async function post(action: string, input: Record<string, unknown>) {
       lane: string;
       status: string;
       attached: number;
-      same_target: number;
       attempted: number;
       jobs: number;
     }[];
@@ -41,32 +40,22 @@ async function job(id: number) {
     .bind(id)
     .first<Record<string, unknown>>();
 }
-test("explicit replay attaches only untouched same-target repair work and cancellation preserves facts", async () => {
-  for (let id = 101; id <= 109; id++) await seed(id);
+test("explicit replay attaches only untouched repair work and cancellation preserves facts", async () => {
+  for (const id of [101, 102, 103, 104, 105, 107, 108, 109]) await seed(id);
   const cases = [
-    [101, "repair", "pending", 0, null, 0, null, null],
-    [102, "repair", "failed", 5, null, 0, null, null],
-    [103, "repair", "running", 1, "held-lease", Date.now() + 600_000, null, null],
-    [104, "repair", "pending", 1, null, 0, null, null],
-    [105, "incremental", "pending", 0, null, 0, null, null],
-    [106, "repair", "pending", 0, null, 0, "other-release", null],
-    [107, "replay", "pending", 0, null, 0, null, 999],
-    [108, "repair", "pending", 0, null, 0, null, null],
+    [101, "repair", "pending", 0, null, 0, null],
+    [102, "repair", "failed", 5, null, 0, null],
+    [103, "repair", "running", 1, "held-lease", Date.now() + 600_000, null],
+    [104, "repair", "pending", 1, null, 0, null],
+    [105, "incremental", "pending", 0, null, 0, null],
+    [107, "replay", "pending", 0, null, 0, 999],
+    [108, "repair", "pending", 0, null, 0, null],
   ];
-  for (const [
-    id,
-    lane,
-    status,
-    attempts,
-    leaseToken,
-    leaseUntil,
-    targetRelease,
-    replayPlanId,
-  ] of cases) {
+  for (const [id, lane, status, attempts, leaseToken, leaseUntil, replayPlanId] of cases) {
     await env.DB.prepare(`INSERT INTO observation_parse_jobs(fetch_artifact_id,parser_name,parser_version,
-      lane,status,attempts,lease_token,lease_until_ms,target_release,replay_plan_id,available_at_ms,priority,created_at_ms)
-      VALUES(?,'smbc-direct-balance','1.1.1',?,?,?,?,?,?,?,7777777777777,7,123)`)
-      .bind(id, lane, status, attempts, leaseToken, leaseUntil, targetRelease, replayPlanId)
+      lane,status,attempts,lease_token,lease_until_ms,replay_plan_id,available_at_ms,priority,created_at_ms)
+      VALUES(?,'smbc-direct-balance','1.1.1',?,?,?,?,?,?,7777777777777,7,123)`)
+      .bind(id, lane, status, attempts, leaseToken, leaseUntil, replayPlanId)
       .run();
   }
   await env.DB.prepare(`INSERT INTO parse_runs(fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
@@ -92,7 +81,6 @@ test("explicit replay attaches only untouched same-target repair work and cancel
     lane: "replay",
     status: "pending",
     replay_plan_id: plan.plan.id,
-    target_release: null,
   });
   for (let i = 1; i < cases.length; i++)
     expect(await job(cases[i]![0] as number)).toEqual(originals[i]!);
@@ -102,7 +90,6 @@ test("explicit replay attaches only untouched same-target repair work and cancel
     lane: "repair",
     status: "failed",
     attached: 0,
-    same_target: 1,
     attempted: 1,
     jobs: 1,
   });
@@ -110,7 +97,6 @@ test("explicit replay attaches only untouched same-target repair work and cancel
     lane: "repair",
     status: "pending",
     attached: 0,
-    same_target: 0,
     attempted: 0,
     jobs: 1,
   });
@@ -127,37 +113,11 @@ test("explicit replay attaches only untouched same-target repair work and cancel
   expect(await facts()).toEqual(beforeFacts);
 }, 60_000);
 
-test("a candidate replay never retargets untouched normal repair work", async () => {
-  await seed(201);
-  await env.DB.prepare(`INSERT INTO observation_parse_jobs(fetch_artifact_id,parser_name,parser_version,lane,status)
-    VALUES(201,'smbc-direct-balance','1.1.1','repair','pending')`).run();
-  const before = await job(201);
-  const plan = await post("plan", {
-    source: "smbc-bank",
-    dataset: "balance-normalized",
-    parser: "smbc-direct-balance",
-    version: "1.1.1",
-    reason: "candidate target isolation",
-    artifactIdFrom: 200,
-    targetRelease: "registered-candidate-placeholder",
-  });
-  const started = await post("start", { planId: plan.plan.id });
-  expect(started.plan.jobs_created).toBe(0);
-  expect(await job(201)).toEqual(before);
-  expect(started.scopeJobs).toContainEqual({
-    lane: "repair",
-    status: "pending",
-    attached: 0,
-    same_target: 0,
-    attempted: 0,
-    jobs: 1,
-  });
-}, 60_000);
-
-test("normal replay publishes attached repair work even with candidate mode enabled", async () => {
+test("a replay publishes attached repair work", async () => {
   await seed(301);
-  await env.DB.prepare(`INSERT INTO observation_parse_jobs(fetch_artifact_id,parser_name,parser_version,lane,status)
-    VALUES(301,'smbc-direct-balance','1.1.1','repair','pending')`).run();
+  // A target an older build stored on the job no longer keeps its result back.
+  await env.DB.prepare(`INSERT INTO observation_parse_jobs(fetch_artifact_id,parser_name,parser_version,lane,status,target_release)
+    VALUES(301,'smbc-direct-balance','1.1.1','repair','pending','synthetic-target')`).run();
   const plan = await post("plan", {
     source: "smbc-bank",
     dataset: "balance-normalized",
@@ -175,7 +135,6 @@ test("normal replay publishes attached repair work even with candidate mode enab
   expect(await job(301)).toMatchObject({
     status: "done",
     attempts: 1,
-    target_release: null,
     replay_plan_id: plan.plan.id,
   });
   expect(
@@ -183,11 +142,6 @@ test("normal replay publishes attached repair work even with candidate mode enab
       "SELECT count(*) AS n FROM published_parse_runs WHERE fetch_artifact_id=301 AND parser_name='smbc-direct-balance'",
     ).first<{ n: number }>(),
   ).toEqual({ n: 1 });
-  expect(
-    await env.DB.prepare(
-      "SELECT count(*) AS n FROM parse_run_candidates c JOIN parse_runs p ON p.id=c.parse_run_id WHERE p.fetch_artifact_id=301",
-    ).first<{ n: number }>(),
-  ).toEqual({ n: 0 });
 }, 60_000);
 
 test("replay commands read at most 4096 bytes of strict UTF-8 and refuse the rest as request_invalid", async () => {
