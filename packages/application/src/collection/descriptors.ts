@@ -110,6 +110,7 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "jal-mileage-bank": "jal",
   "mobile-suica": "mobile-suica",
   "moneyforward-me": "moneyforward-me",
+  "mufg-card": "mufg-card",
   myjcb: "myjcb",
   "prestia-globalpass": "global-pass",
   epos: "epos",
@@ -258,6 +259,20 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       role: "sanitized_provider_capture",
       mediaTypes: JSON_TYPE,
       dataset: "points-history",
+    },
+  ],
+  "mufg-card": [
+    {
+      key: /^overview\/card-[a-z]{16}\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "billing-overview",
+    },
+    {
+      key: /^confirmed\/card-[a-z]{16}\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "confirmed-usage",
     },
   ],
   "prestia-bank": [

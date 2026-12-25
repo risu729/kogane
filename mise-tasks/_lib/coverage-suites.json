@@ -150,6 +150,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-mufg-card",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-mufg-card",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/collector-myjcb",
     "suite": "bun",
     "partition": "checks"

@@ -47,6 +47,13 @@ SELECT 'processor-shared-r2', 'collector-moneyforward-me'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-moneyforward-me');
 INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-mufg-card', 'collector', 'Shared-R2 collector collector-mufg-card'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-mufg-card');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-mufg-card'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-mufg-card');
+INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-myjcb', 'collector', 'Shared-R2 collector collector-myjcb'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-myjcb');
 INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
@@ -217,6 +224,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-moneyforward-me' AND source_id = 'moneyforward-me');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-moneyforward-me' AND source_id = 'moneyforward-me' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-mufg-card', 'mufg-card'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-mufg-card' AND source_id = 'mufg-card');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-mufg-card', 'mufg-card', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-mufg-card' AND source_id = 'mufg-card');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-mufg-card' AND source_id = 'mufg-card' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-myjcb', 'myjcb'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-myjcb' AND source_id = 'myjcb');

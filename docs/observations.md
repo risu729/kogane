@@ -1046,6 +1046,28 @@ this release, so whether any stored capture carries such a value is not
 established. Tests: `packages/parsers/test/sony-bank-refusals.test.ts`,
 `packages/parsers/test/parser-digests.test.ts`.
 
+## SBI Shinsei yen deposits: a deposit contract is left unread (yen deposit parser 0.1.3)
+
+2026-12-24, issue [#1242](https://github.com/risu729/kogane/issues/1242).
+`sbi-shinsei-yen-deposit-account` 0.1.2 refused a `yen-deposit-account` response
+with a row in `tdDetails` or `sdDetails`. No such row has been observed. The
+last snapshot from before the contract would then have stayed current, and once
+the savings balance changed, that old amount and the top page's new one would
+both have been in conflict, leaving the account with no adopted balance. 0.1.3
+reads the savings rows as before and records one `row_unreadable` issue of
+impact `none` for each list that has rows, so the snapshot stays complete. The
+rows are not copied into `extra`; the stored response keeps them.
+
+| Parser                          | Previous | Release |
+| ------------------------------- | -------- | ------- |
+| sbi-shinsei-yen-deposit-account | 0.1.2    | 0.1.3   |
+
+A response without such a row reads exactly as in 0.1.2, and no other parser's
+digest changed. No migration and no operator step: the repair lane re-parses
+stored captures under 0.1.3, and no policy row pins this parser's version.
+Tests: `packages/parsers/test/sbi-shinsei-parsers.test.ts` and
+`services/processor/test/sbi-shinsei-term-deposit.test.ts`.
+
 ## SBI Shinsei activity rows record the provider-id origin (activity parser 0.1.3)
 
 2026-10-09,

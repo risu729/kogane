@@ -580,7 +580,7 @@ const statusRow = z
     /**
      * Only on a job whose sources have usage checks: those that do not read
      * `unused`, by name. Empty when every check does. A disabled job keeps its
-     * list and its state.
+     * list, without checks no run ever answered, and its state.
      */
     uncollectedUse: z.optional(
       z.array(uncollectedUse).check(

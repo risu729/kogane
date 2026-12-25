@@ -117,6 +117,10 @@ export default defineConfig({
         worker: "kogane-smart-ex-collector",
         exportName: "ScheduledCollection",
       }),
+      SCHEDULE_MUFG_CARD: bindings.worker({
+        worker: "kogane-mufg-card-collector",
+        exportName: "ScheduledCollection",
+      }),
       SCHEDULE_ALARMS: bindings.durableObject({
         worker: "kogane-observation-pipeline",
         exportName: "ScheduleAlarm",

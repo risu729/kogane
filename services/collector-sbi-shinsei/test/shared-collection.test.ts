@@ -1,4 +1,5 @@
 import { FakeContainer } from "../../../packages/collection/test/fake-container";
+import { foreignHoldings, NO_CONTRACT, yenHoldings } from "./holdings-fixture";
 import { emptyReportHandoff, inventoryDatabase } from "./monthly-report-fixtures";
 // U09 (G1-01, G1-02, G1-08, G1-09, G1-15, G3-07, G3-08, G3-11): the shared
 // DATA-bucket write path of the SBI Shinsei collector.
@@ -300,6 +301,10 @@ async function trigger(target: string | undefined) {
       exchangeRate: JSON.stringify(fixtures.exchangeRate),
       yenDeposit: JSON.stringify(fixtures.yenDeposit),
     },
+    termDeposits: {
+      yen: JSON.stringify(yenHoldings({ ...NO_CONTRACT, tdDetails: [{ synthetic: "1" }] })),
+      foreign: JSON.stringify(foreignHoldings(NO_CONTRACT)),
+    },
   });
   const data = new FakeR2Bucket();
   const importerCalls: string[] = [];
@@ -383,6 +388,21 @@ describe("G1-15 the collector writes the run where COLLECTION_TARGET says", () =
     expect(read.outcome).toBe("found");
     if (read.outcome !== "found") throw new Error("unreachable");
     expect(read.manifest.providerOutcome).toBe("success");
+    // The usage checks' answers (ADR 0152), and nothing of the lists they read.
+    expect(read.manifest.reports).toEqual([
+      {
+        reportRef: "usage-check.foreign-term-deposit",
+        reportKind: "usage-check",
+        scope: "run",
+        outcome: "success",
+      },
+      {
+        reportRef: "usage-check.yen-term-deposit",
+        reportKind: "usage-check",
+        scope: "run",
+        outcome: "partial",
+      },
+    ]);
     expect(read.manifest.attemptId.startsWith("attempt-")).toBe(true);
     expect(data.putKeys.at(-1)).toBe(terminalKey("sbi-shinsei", result.runId));
     // The manifest key the caller sees is the collector manifest's own

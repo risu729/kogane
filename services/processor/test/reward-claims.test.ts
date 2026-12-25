@@ -296,13 +296,13 @@ test("reference and claim tables are append-only; retired CORE projections are a
   ).toBe(0);
 });
 
-test("V Point common buckets stay unclassified with or without expiry; structural restrictions and qualification remain", async () => {
+test("a V Point common bucket is regular under point_type 0 and unclassified under any other number", async () => {
   const parse = await seedParse(900, "v-point", "v-point-balance-info", "balance-info");
   await seedBalance(parse, "v-point:common:bucket-0", "available_point_bucket", 300, "V_POINT", {
-    _kogane: { asset: "v_point", expiration: "", pointTypeMeaning: "unmapped-provider-enum" },
+    _kogane: { asset: "v_point", expiration: "", pointType: 2 },
   });
   await seedBalance(parse, "v-point:common:bucket-1", "available_point_bucket", 500, "V_POINT", {
-    _kogane: { asset: "v_point", expiration: "20261231" },
+    _kogane: { asset: "v_point", expiration: "20261231", pointType: 0 },
   });
   await seedBalance(
     parse,
@@ -334,7 +334,7 @@ test("V Point common buckets stay unclassified with or without expiry; structura
   ).toEqual([
     ["unclassified", "300", "points:v-point", [], null],
     [
-      "unclassified",
+      "regular",
       "500",
       "points:v-point",
       [],
@@ -402,7 +402,7 @@ test("promotion is idempotent: re-running adds nothing and a release bump promot
     now: "2026-09-09T00:00:00.000Z",
   });
   expect(bumped.promoted).toBe(before);
-  expect(REWARD_PROMOTION_RELEASE).toBe("reward-promotion-v2");
+  expect(REWARD_PROMOTION_RELEASE).toBe("reward-promotion-v3");
 });
 
 test("an unpublished parse run is never promoted, at the job and at the trigger", async () => {
@@ -562,7 +562,7 @@ test("migration 0033 applies on the earlier Layer B schema with rows already pre
   }
 }, 60000);
 
-test("migration 0077 preserves legacy claims and re-promotes their original evidence under v2", async () => {
+test("migration 0077 preserves legacy claims and re-promotes their original evidence under the current release", async () => {
   // 0145 indexes the table 0077 creates, so it is applied after it below.
   const upgrade = await startPipeline(
     layerBMigrations().filter((name) => !name.startsWith("0077_") && !name.startsWith("0145_")),
@@ -615,7 +615,7 @@ test("migration 0077 preserves legacy claims and re-promotes their original evid
     ).toBe(0);
     expect(await promoteRewardClaims(upgrade.env.DB)).toMatchObject({
       promoted: 1,
-      release: "reward-promotion-v2",
+      release: "reward-promotion-v3",
     });
     const promoted = await upgrade.env.DB.prepare(
       `SELECT c.source_fact_kind,c.source_fact_id,c.bucket_kind,c.quantity_coefficient,c.quantity_scale,
@@ -634,7 +634,7 @@ test("migration 0077 preserves legacy claims and re-promotes their original evid
         zone: "Asia/Tokyo",
         basis: "provider",
       }),
-      promotion_release: "reward-promotion-v2",
+      promotion_release: "reward-promotion-v3",
       raw_locator: "$.result.common[0]",
       extra_json: originalExtra,
     });
@@ -999,4 +999,38 @@ test("a claim the schema refuses at the write fails the tick under a closed code
   ).toEqual({ outcome: "failed", error_code: "RewardClaimWriteRefused", counts_json: "{}" });
   expect(await claimCount(REWARD_PROMOTION_RELEASE, observation)).toBe(0);
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 1, promoted: 1 });
+});
+
+test("a partly promoted release has claimed the newest amount of a slot, never an older one alone", async () => {
+  for (const [artifact, day, amount] of [
+    [985, "2026-09-03", 30],
+    [986, "2026-09-01", 10],
+    [987, "2026-09-02", 20],
+  ] as const) {
+    const parse = await seedParse(artifact, "v-point", "v-point-balance-info", "balance-info");
+    await env.DB.prepare(
+      `INSERT INTO balance_observations
+       (parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,
+        observed_at,raw_locator,extra_json)
+       VALUES(?,'v-point:common:bucket-7','available_point_bucket',?,?,0,'V_POINT',?,?,'$',
+        '{"_kogane":{"expiration":"","pointType":0}}')`,
+    )
+      .bind(parse, amount, String(amount), day, `${day}T00:00:00.000Z`)
+      .run();
+    await publishParse(env.DB, parse);
+  }
+  const claimed = async () =>
+    (
+      await env.DB.prepare(
+        `SELECT quantity_coefficient FROM reward_bucket_claims_v2
+         WHERE bucket_ref='program:v-point:v-point:common:bucket-7'
+           AND promotion_release='reward-promotion-order-test' ORDER BY id`,
+      ).all<{ quantity_coefficient: string }>()
+    ).results.map((row) => row.quantity_coefficient);
+  const seen: string[] = [];
+  for (let sweep = 0; sweep < 40 && (await claimed()).length < 3; sweep += 1) {
+    await promoteRewardClaims(env.DB, { release: "reward-promotion-order-test", limit: 1 });
+    seen.push((await claimed()).join(","));
+  }
+  expect([...new Set(seen)].filter((state) => state !== "")).toEqual(["30", "30,20", "30,20,10"]);
 });

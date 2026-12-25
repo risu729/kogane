@@ -50,13 +50,15 @@ The other two logins, and any J-WEST or JAL card, are still unchecked.
 ### Inquiry
 
 - `ご請求額・利用明細照会` opens a new tab through
-  `/newsplus/seamless_login.html` and ends at
+  `/newsplus/seamless_login.html?siteCd=0002` (other codes lead to the point,
+  payment method and revolving pages) and ends at
   `https://www2.mufgcard.com/inet/dy/meisaisyokai/index.html`. Opened again in
   the same session, that address loads directly.
 - The two hosts have separate sessions. Signing out of NEWS+PLUS leaves the
   inquiry signed in; its own `ログアウト` leads to `/inet/dy/logout.html`.
 - The overview has one card table (`カード名称`, `カード番号`), no card
-  selector, and a table row each for `未確定分` and `確定分`.
+  selector, and a table row each for `未確定分` and `確定分`. A one-row table
+  says whether `登録型リボ「楽Ｐａｙ」` is registered (`未登録` here).
 - A confirmed month opens from the link in its row, or from the month selector
   `selectdt` (values like `209602`) with the button `照会`, which posts a form
   with a hidden `tag`. A request with a `tag` of our own got the page
@@ -81,6 +83,9 @@ other eleven had a bill. In those eleven:
 
 No line with a foreign currency, an instalment, a refund or a negative amount
 was seen, and no populated unconfirmed detail.
+
+The [collector](../../services/collector-mufg-card/README.md) uses this route
+([ADR 0148, amendment](../adr/0148-mufg-card.md#amendment-2026-12-24-collection)).
 
 ## 2026-12-21 UTC — My Digital Connect member inquiry
 

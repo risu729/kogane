@@ -147,7 +147,7 @@ beforeAll(async () => {
         quantity_coefficient,quantity_scale,quantity_status,observed_expiry_json,observed_at,
         promotion_release,recorded_at)
        VALUES(?1,?2,'balance',?3,'program:v-point','program:v-point:member',?4,?5,'[]',
-         'points:v-point',?6,0,'exact',?7,'2026-09-08T00:00:00.000Z','reward-promotion-v2',
+         'points:v-point',?6,0,'exact',?7,'2026-09-08T00:00:00.000Z','reward-promotion-v3',
          '2026-09-09T00:00:00.000Z')`,
     ).bind(digest, parse!.id, fact, bucket, kind, amount, expiry);
   };
@@ -468,7 +468,7 @@ describe("corrected bucket interpretation", () => {
         program_id,holding_ref,bucket_ref,bucket_kind,restriction_refs_json,unit_ref,
         quantity_coefficient,quantity_scale,quantity_status,observed_expiry_json,observed_at,promotion_release,recorded_at)
         VALUES(?,?,'balance',?,'program:v-point','program:v-point:member',?,'unclassified','[]','points:v-point',
-          ?,0,'exact',?,'2026-09-08T00:00:00.000Z','reward-promotion-v2','2026-09-09T00:00:00.000Z')`)
+          ?,0,'exact',?,'2026-09-08T00:00:00.000Z','reward-promotion-v3','2026-09-09T00:00:00.000Z')`)
         .bind(
           `synthetic-${slot}`,
           parse!.parse_run_id,
@@ -520,7 +520,7 @@ describe("corrected bucket interpretation", () => {
       snapshot_id: id,
       content_key: "8".repeat(64),
       contract_version: "reward-projection-input-v2",
-      claims_release: "reward-promotion-v2",
+      claims_release: "reward-promotion-v3",
       policy_release: "reward-projection-v5",
     };
     await env.READ.prepare(
@@ -589,7 +589,7 @@ describe("provider-only expiry companion on the READ route", () => {
     });
     const admitted = await env.DB.prepare(
       `SELECT parse_run_id,source_fact_id,program_id,holding_ref,bucket_kind,quantity_status,observed_expiry_json
-       FROM reward_bucket_claims_v2 WHERE source_fact_kind='balance' AND source_fact_id=? AND promotion_release='reward-promotion-v2'`,
+       FROM reward_bucket_claims_v2 WHERE source_fact_kind='balance' AND source_fact_id=? AND promotion_release='reward-promotion-v3'`,
     )
       .bind(fact)
       .all();

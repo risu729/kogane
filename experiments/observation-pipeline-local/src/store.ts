@@ -439,7 +439,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     readFileSync(
       join(
         EXPERIMENT_ROOT,
-        "../../packages/storage-d1/migrations/core/0178_jmb_miles_activity.sql",
+        "../../packages/storage-d1/migrations/core/0179_jmb_miles_activity.sql",
       ),
       "utf8",
     ),

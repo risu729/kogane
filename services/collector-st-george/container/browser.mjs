@@ -8,7 +8,8 @@ import { startConnectRelay } from "./connect-relay.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { guardSingleSubmit } from "./single-submit.mjs";
-import { createStructureReader } from "./structure.mjs";
+import { openFurtherPages } from "./further-pages.mjs";
+import { createStructureReader, stepLine } from "./structure.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
@@ -17,6 +18,9 @@ const PORTFOLIO = ORIGIN + "/ibank/viewAccountPortfolio.html";
 const MAX_ACCOUNTS = 20;
 const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
 const RUN_TIMEOUT_MS = 180_000;
+// Further pages end this long after the run's start, well before its deadline,
+// so that looking at them can never cost the accounts already read.
+const FURTHER_PAGES_UNTIL_MS = 140_000;
 const PROXY_HOSTS = new Set([
   "ibanking.stgeorge.com.au",
   "www.stgeorge.com.au",
@@ -411,6 +415,7 @@ export async function collectFromPage(
   onNotices = () => {},
   trace = undefined,
   onStructure = async () => {},
+  onCollected = async () => {},
 ) {
   // Named waits write `collector-trace` lines with the page they ended on
   // (ADR 0135); without a trace they run as before.
@@ -538,6 +543,7 @@ export async function collectFromPage(
     if (portfolio.length > MAX_ACCOUNTS) fail("account-limit");
     const accounts = [];
     const seen = new Set();
+    const opened = [];
     for (const account of portfolio) {
       stage("account-state");
       await check();
@@ -567,6 +573,7 @@ export async function collectFromPage(
       if (projectedState.login) fail("session-expired");
       if (projectedState.route !== "transactions") fail("unexpected-route");
       if (!projected || projected.accountKey !== account.accountKey) fail("snapshot-shape");
+      opened.push(details.href);
       accounts.push({
         accountKey: account.accountKey,
         label: account.label,
@@ -588,6 +595,8 @@ export async function collectFromPage(
       accounts,
     };
     if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) fail("snapshot-limit");
+    // Whatever happens on a further page, the accounts above are the result.
+    await onCollected(page, opened).catch(() => {});
     return { status: "success", snapshot };
   } catch (error) {
     await keepNotices(page, onNotices, loginSubmitted);
@@ -678,6 +687,7 @@ export async function runBrowserCollection(input) {
   };
   let browser, page, chromeChild, chromeLifecycle, xvfbChild, xvfbLifecycle, relay, profile;
   let expired = false;
+  const startedAt = Date.now();
   const timer = setTimeout(() => {
     expired = true;
     void browser?.close().catch(() => {});
@@ -746,6 +756,7 @@ export async function runBrowserCollection(input) {
     if (!page) fail("runtime-unavailable");
     stage("extractor-load");
     const extractors = await import("./extract.mjs");
+    const run = { runId: options.runId, invocation: trace.invocation };
     const result = await collectFromPage(
       page,
       options.credential,
@@ -755,7 +766,15 @@ export async function runBrowserCollection(input) {
       diagnostic.refusal,
       diagnostic.notices,
       trace,
-      createStructureReader({ runId: options.runId, invocation: trace.invocation }),
+      createStructureReader(run),
+      (current, opened) =>
+        openFurtherPages(current, opened, {
+          inspect: (opening) => opening.evaluate(readState),
+          // A reader each: one slow page must not hide the next.
+          read: (opening, where) => createStructureReader(run)(opening, where),
+          report: (step) => console.log(stepLine(run, step)),
+          deadlineAt: startedAt + FURTHER_PAGES_UNTIL_MS,
+        }),
     );
     if (expired) fail("deadline-exceeded");
     return result;

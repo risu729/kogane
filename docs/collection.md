@@ -384,8 +384,8 @@ the code applies them:
   [usage checks](#usage-checks-adr-0152), lists those that do not read unused:
   `in_use` (until a run reads it as unused), `unreadable` (the newest run could
   not tell), or `overdue` (none could tell for more than 35 Asia/Tokyo days, or
-  ever), with `checkedAt` and the issue to take up. A disabled job lists them
-  and stays `disabled`.
+  ever), with `checkedAt` and the issue to take up. A disabled job stays
+  `disabled` and leaves out a check that no run ever answered.
 - `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` on
   an enabled job that collects `moneyforward-me`, read the newest accounts index
   with a published `moneyforward-link-status` parse
@@ -973,6 +973,25 @@ Source `smart-ex` and producer `collector-smart-ex` publish `usage-history`
 requested run the 12 the page offers. A page in another form fails only its own
 unit, except that the points need the usage history's way back to the menu
 ([ADR 0153](adr/0153-smart-ex-points.md#collection)).
+
+### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
+
+The [Worker](../services/collector-mufg-card/README.md) signs in once per login
+ID, each with a fresh Browser Run session, and reads the
+[member inquiry](sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months).
+One login ID is one card. CORE 0178 seeds a disabled daily job at 08:15 JST. A
+challenge or an unclear sign-in stops the run before the next login.
+
+Source `mufg-card` and producer `collector-mufg-card` publish, per card alias,
+`overview/{alias}.json` (`billing-overview`) and one
+`confirmed/{alias}/YYYY-MM.json` (`confirmed-usage`) per month with a bill. A
+scheduled run reads the two newest confirmed months, a requested run every month
+the provider offers. A month the page states has no bill has no unit. When the
+list of months cannot be read, the unit `confirmed:{alias}` says why.
+
+The [usage checks](#usage-checks-adr-0152) `other-payment-method`,
+`revolving-plan` and `unconfirmed-usage` carry the card alias as their scope
+([ADR 0148](adr/0148-mufg-card.md#amendment-2026-12-24-collection)).
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
@@ -1658,7 +1677,11 @@ the collector's own record, so it is `collector_manifest` now.
     `partial` unit report carrying the same code;
   - each stored monthly report is a `document` unit `monthly-report-YYYY-MM`
     (`artifactCount: 1`, `complete`) with a `declared_coverage` `month` range
-    over that month and a unit `terminal` report `success`.
+    over that month and a unit `terminal` report `success`;
+  - each run that got a core response adds the run reports
+    `usage-check.yen-term-deposit` and `usage-check.foreign-term-deposit`
+    ([ADR 0152](adr/0152-usage-checks.md),
+    [what they read](sources/sbi-shinsei-bank.md#daily-usage-checks-2026-12-24)).
 - `transformations`: one `redacted` step per provider capture
   (`sbi-shinsei-token-sanitizer` v3: the rotating CSRF token stripped, the
   balance summary's name fields kept as sent; v2 runs replaced those with

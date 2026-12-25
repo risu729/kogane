@@ -285,6 +285,7 @@ function uncollectedUse(
   checks: readonly UsageCheck[],
   rows: readonly UsageCheckRow[],
   asOfDate: string,
+  enabled: boolean,
 ): CollectionStatusUncollectedUse[] {
   return checks.flatMap(({ check, type, issue }) => {
     const entry = (state: CollectionStatusUncollectedUse["state"], checkedAt: string | null) => [
@@ -292,7 +293,8 @@ function uncollectedUse(
     ];
     const scopes = rows.filter((row) => row.check_name === check);
     const newest = newestOf(scopes.map((row) => row.answered_at));
-    if (newest === undefined) return entry("overdue", null);
+    // Nothing runs a disabled job on a schedule, so there it is not late.
+    if (newest === undefined) return enabled ? entry("overdue", null) : [];
     const current = scopes.filter(
       (row) =>
         ageDays(row.answered_at, asOfDate) - ageDays(newest, asOfDate) <= USAGE_CHECK_GONE_DAYS,
@@ -477,7 +479,10 @@ export async function queryCollectionQualityStatus(
     checkedSources.length === 0
       ? []
       : await executor.all<UsageCheckRow>(USAGE_CHECKS_SQL, [JSON.stringify(checkedSources)]);
-  const usesOf = (own: readonly string[]): CollectionStatusUncollectedUse[] | null => {
+  const usesOf = (
+    own: readonly string[],
+    enabled: boolean,
+  ): CollectionStatusUncollectedUse[] | null => {
     const watched = own.filter((source) => checkedSources.includes(source));
     if (watched.length === 0) return null;
     return watched
@@ -486,6 +491,7 @@ export async function queryCollectionQualityStatus(
           checksOf(source),
           answers.filter((row) => row.source_id === source),
           asOfDate,
+          enabled,
         ),
       )
       .sort((a, b) => (a.check < b.check ? -1 : a.check > b.check ? 1 : 0));
@@ -509,7 +515,7 @@ export async function queryCollectionQualityStatus(
         own.length === 0 ? null : own.flatMap((source) => cells.get(source) ?? []),
         asOfDate,
         job.enabled === 1 ? (own.map((source) => links.get(source)).find(Boolean) ?? null) : null,
-        usesOf(own),
+        usesOf(own, job.enabled === 1),
       );
     }),
   };

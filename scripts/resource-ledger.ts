@@ -336,6 +336,15 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-mufg-card": {
+    source: "My Digital Connect card inquiry, ADR 0148",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-mufg-card",
+    requiredVerification:
+      "Verify the first Browser Run collection, challenge stop and registered datasets before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
   "services/collector-prestia-bank": {
     source: "PRESTIA bank integration, ADR 0040",
     proposedAction: "promote-service",
