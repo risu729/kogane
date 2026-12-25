@@ -61,12 +61,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   dated miles.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is
   part of the release, with a disabled schedule until its first production
-  check. It reads its login from
-  [Recludat](adr/0160-collector-logins-from-recludat.md). A synthetic run covers
-  registration and publication of the balance. The first sign-in from Browser
-  Run, on 2026-12-25, was
-  [asked for a one-time password](sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run),
-  which the collector does not answer.
+  check. A synthetic run covers registration and publication of the balance. The
+  first sign-in from Browser Run, on 2026-12-25 with the password, was
+  [asked for a one-time password](sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run).
+  The Worker now signs in with a passkey signature from
+  [Recludat](adr/0160-collector-logins-from-recludat.md), which is untried.
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes
   the 13 months of point history and a positive limited balance.
 - The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of

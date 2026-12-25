@@ -82,7 +82,9 @@ scheduled run once that changes.
 
 **Decision.** The third option, in `kogane-wester-collector`, with one
 submission and no retry. Request interception stops the browser from repeating
-it, as it otherwise does when the answer to the sign-in reloads itself.
+it, as it otherwise does when the answer to the sign-in reloads itself. Since
+2026-12-25 the submission is a passkey signature instead of the form
+([ADR 0160](0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets)).
 Collector id `wester-points` registers under CORE source `wester`, because the
 [wallet](https://github.com/risu729/kogane/issues/499) shares that source and
 gets its own collector. CORE 0169 seeds the daily job disabled. Only the
