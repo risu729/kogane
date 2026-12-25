@@ -1,8 +1,18 @@
 import { displayLabel } from "../labels.ts";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
+  MAX_EXTRA_RUNS,
   TIME,
+  type DailyRun,
   type MaintenanceRule,
   type SchedulePattern,
   type ScheduleSnapshot,
@@ -458,20 +468,41 @@ function decidedAfterReadBack(
     ? "accepted"
     : "decided";
 }
+/** A daily pattern's runs, its first time first, as `patternOf` takes them back. */
+function dailyRuns(pattern: Extract<SchedulePattern, { kind: "daily" }>): DailyRun[] {
+  return [{ time: pattern.time, weekdays: pattern.weekdays }, ...(pattern.extraRuns ?? [])];
+}
+function patternOf([first, ...extraRuns]: DailyRun[]): SchedulePattern {
+  return { kind: "daily", ...first!, ...(extraRuns.length === 0 ? {} : { extraRuns }) };
+}
 /**
  * The field of a job's pattern the Processor refuses (`validPattern`) and what
- * to say beside it, or null when the pattern may be saved.
+ * to say beside it, or null when the pattern may be saved. `run` is the index
+ * of a daily pattern's run (`dailyRuns`).
  */
 function jobPatternProblem(
   pattern: SchedulePattern,
-): { field: "time" | "weekdays" | "minutes"; text: string } | null {
+): { field: "time" | "weekdays" | "minutes"; run: number; text: string } | null {
   if (pattern.kind === "interval")
     return Number.isInteger(pattern.minutes) && pattern.minutes >= 5 && pattern.minutes <= 1440
       ? null
-      : { field: "minutes", text: "実行間隔は5から1440までの整数（分）で入力してください。" };
-  if (!TIME.test(pattern.time)) return { field: "time", text: "実行時刻を入力してください。" };
-  if (pattern.weekdays.length === 0)
-    return { field: "weekdays", text: "実行する曜日を1つ以上選んでください。" };
+      : {
+          field: "minutes",
+          run: 0,
+          text: "実行間隔は5から1440までの整数（分）で入力してください。",
+        };
+  const runs = dailyRuns(pattern);
+  for (const [run, { time, weekdays }] of runs.entries()) {
+    if (!TIME.test(time)) return { field: "time", run, text: "実行時刻を入力してください。" };
+    if (runs.findIndex((other) => other.time === time) < run)
+      return {
+        field: "time",
+        run,
+        text: "同じ実行時刻が2つあります。別の時刻にするか、1つにまとめてください。",
+      };
+    if (weekdays.length === 0)
+      return { field: "weekdays", run, text: "実行する曜日を1つ以上選んでください。" };
+  }
   return null;
 }
 function ScheduleCard({
@@ -499,10 +530,24 @@ function ScheduleCard({
   // What the Processor's `validPattern` refuses, said beside the field; the
   // save stays unavailable until it is fixed.
   const patternProblem = jobPatternProblem(pattern);
-  const described = (field: "time" | "minutes") =>
-    patternProblem?.field === field
+  const described = (field: "time" | "minutes", run = 0) =>
+    patternProblem?.field === field && patternProblem.run === run
       ? { "aria-invalid": true as const, "aria-describedby": problemId }
       : {};
+  const runs = pattern.kind === "daily" ? dailyRuns(pattern) : [];
+  // Adding or removing a run takes its own button away, so focus moves to a
+  // run's time: the new one, or the one before the removed one.
+  const timeInputs = useRef<(HTMLInputElement | null)[]>([]);
+  const [focus, setFocus] = useState<{ run: number } | null>(null);
+  useEffect(() => {
+    if (focus !== null) timeInputs.current[focus.run]?.focus();
+  }, [focus]);
+  const setRuns = (next: DailyRun[], run: number) => {
+    setPattern(patternOf(next));
+    setFocus({ run });
+  };
+  const setRun = (index: number, run: DailyRun) =>
+    setPattern(patternOf(runs.map((current, i) => (i === index ? run : current))));
   async function save(event: FormEvent) {
     event.preventDefault();
     // A save in flight ignores another submission, Enter in a field included.
@@ -584,41 +629,78 @@ function ScheduleCard({
           </label>
           {pattern.kind === "daily" ? (
             <>
-              <label>
-                実行時刻
-                <input
-                  {...described("time")}
-                  aria-label={`${name(value.id)}の実行時刻`}
-                  type="time"
-                  required
-                  value={pattern.time}
-                  onChange={(e) => setPattern({ ...pattern, time: e.target.value })}
-                />
-              </label>
-              <fieldset
-                aria-describedby={patternProblem?.field === "weekdays" ? problemId : undefined}
-              >
-                <legend>実行する曜日</legend>
-                <div className="schedule-days">
-                  {DAYS.map((day, index) => (
-                    <label key={day}>
+              {runs.map((run, index) => {
+                const ordinal = index === 0 ? "" : `（${index + 1}つ目）`;
+                return (
+                  <Fragment key={index}>
+                    <label>
+                      実行時刻{ordinal}
                       <input
-                        type="checkbox"
-                        checked={pattern.weekdays.includes(index)}
-                        onChange={(e) =>
-                          setPattern({
-                            ...pattern,
-                            weekdays: e.target.checked
-                              ? [...pattern.weekdays, index].sort()
-                              : pattern.weekdays.filter((d) => d !== index),
-                          })
-                        }
+                        {...described("time", index)}
+                        ref={(input) => {
+                          timeInputs.current[index] = input;
+                        }}
+                        aria-label={`${name(value.id)}の実行時刻${ordinal}`}
+                        type="time"
+                        required
+                        value={run.time}
+                        onChange={(e) => setRun(index, { ...run, time: e.target.value })}
                       />
-                      {day}
                     </label>
-                  ))}
-                </div>
-              </fieldset>
+                    <fieldset
+                      aria-describedby={
+                        patternProblem?.field === "weekdays" && patternProblem.run === index
+                          ? problemId
+                          : undefined
+                      }
+                    >
+                      <legend>実行する曜日{ordinal}</legend>
+                      <div className="schedule-days">
+                        {DAYS.map((day, weekday) => (
+                          <label key={day}>
+                            <input
+                              type="checkbox"
+                              checked={run.weekdays.includes(weekday)}
+                              onChange={(e) =>
+                                setRun(index, {
+                                  ...run,
+                                  weekdays: e.target.checked
+                                    ? [...run.weekdays, weekday].sort()
+                                    : run.weekdays.filter((d) => d !== weekday),
+                                })
+                              }
+                            />
+                            {day}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    {index === 0 ? null : (
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={() =>
+                          setRuns(
+                            runs.filter((_, i) => i !== index),
+                            index - 1,
+                          )
+                        }
+                      >
+                        {index + 1}つ目の実行時刻を削除
+                      </button>
+                    )}
+                  </Fragment>
+                );
+              })}
+              {runs.length <= MAX_EXTRA_RUNS ? (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setRuns([...runs, { time: "", weekdays: [] }], runs.length)}
+                >
+                  実行時刻を追加
+                </button>
+              ) : null}
             </>
           ) : (
             <label>
@@ -644,6 +726,7 @@ function ScheduleCard({
           </label>
           {patternProblem ? (
             <p className="field-problem" id={problemId}>
+              {patternProblem.run === 0 ? "" : `${patternProblem.run + 1}つ目の実行時刻: `}
               {patternProblem.text}
             </p>
           ) : null}

@@ -6,8 +6,86 @@
 > [schedules](../schedules.md) before using these notes as operational
 > instructions.
 
-Initial research used public information on 2026-08-26. The member check
-below supersedes its unverified sign-in and statement display assumptions.
+Initial research used public information on 2026-08-26. The member checks
+below supersede its unverified sign-in and statement display assumptions.
+
+## 2026-12-24 UTC — sign-in form and 16 months
+
+The owner allowed looking at every provider sign-in at 14:05 UTC
+(`すべてログインしてみていいよ`, "you may try signing in to all of them"). One
+of the three logins was checked in the owner's Chrome, where Pateat signs in;
+the public login page was then read again in a fresh browser without signing in.
+The other two logins, and any J-WEST or JAL card, are still unchecked.
+
+### Sign-in
+
+- `https://www2.cr.mufg.jp/newsplus/` asks for the service logo first in a
+  fresh browser. `https://www2.cr.mufg.jp/newsplus/?cardBrand=0011` (My Digital
+  Connect) shows the form at once: `#loginFormNavi`, `POST` to
+  `/newsplus/loginaction.html`, with `webId`, `webPassword` and the button
+  `#submit1`.
+- The button first sends the ID and password to the same address in a
+  background request (`webAddAuthVFlg=1`). If the answer has an error, the page
+  shows it in `#errMsgText`, clears both fields and opens nothing. Otherwise it
+  opens the dialog `追加確認項目の入力` (`#addAuthPU`).
+- The dialog asks for one more fact: the birth year and month as six digits
+  (`webBirthDay`) or the last four digits of the registered phone number
+  (`webPhoneNum`). Its button `#submit` checks that value in a second background
+  request (`webAddAuthVFlg=2`), shows an error in `#errorText2`, and otherwise
+  posts the dialog's own form `#loginFormNaviPU`, which signs in. Where a value
+  that does not match the member is refused was not seen.
+- These facts do not change per sign-in, so a stored value can answer them. No
+  one-time code and no CAPTCHA appeared. How Pateat filled the dialog was not
+  seen. The page also carries a large obfuscated inline script that looks like
+  bot detection; its product was not identified.
+- The issuer
+  [announced changes](https://www.cr.mufg.jp/landing/mufgcard/passkey/index.html)
+  for spring 2027, without a day. The birth fact becomes the full date in eight
+  digits, and the phone digits stay valid, so a collector uses the phone digits.
+  Passkeys are optional on the web, but once one is registered for a login, its
+  ID and password stop working, and so would a collector that signs in with
+  them. For some members the identity check at sign-in changes; the page does
+  not say for whom.
+
+### Inquiry
+
+- `ご請求額・利用明細照会` opens a new tab through
+  `/newsplus/seamless_login.html?siteCd=0002` (other codes lead to the point,
+  payment method and revolving pages) and ends at
+  `https://www2.mufgcard.com/inet/dy/meisaisyokai/index.html`. Opened again in
+  the same session, that address loads directly.
+- The two hosts have separate sessions. Signing out of NEWS+PLUS leaves the
+  inquiry signed in; its own `ログアウト` leads to `/inet/dy/logout.html`.
+- The overview has one card table (`カード名称`, `カード番号`), no card
+  selector, and a table row each for `未確定分` and `確定分`. A one-row table
+  says whether `登録型リボ「楽Ｐａｙ」` is registered (`未登録` here).
+- A confirmed month opens from the link in its row, or from the month selector
+  `selectdt` (values like `209602`) with the button `照会`, which posts a form
+  with a hidden `tag`. A request with a `tag` of our own got the page
+  `通信エラーが発生いたしました`, so months have to be opened with the page's
+  own controls. Responses are Shift_JIS.
+
+### Confirmed detail
+
+All 16 choices of the month selector were opened. The first is the unconfirmed
+month. It and the four oldest showed `YYYY年M月のご請求はございません。` in a
+red box, under the heading `請求額・利用明細照会`, without a usage table. The
+other eleven had a bill. In those eleven:
+
+- `お支払日` has its own one-row table with the date.
+- The usage table had one line each, after a separator row that has only the
+  cardholder name. The line's amount was the month's `当月お支払合計額`.
+- The payment count is the full-width `１`; `何回目` is blank.
+- `摘要` spans the last three columns and held a month in full-width digits on
+  every line, such as `１月分`. The page does not say what it dates.
+- A second table, `ご請求明細`, splits the bill by payment method. Only its
+  first row had a name, `通常払い`, and an amount; the other rows were blank.
+
+No line with a foreign currency, an instalment, a refund or a negative amount
+was seen, and no populated unconfirmed detail.
+
+The [collector](../../services/collector-mufg-card/README.md) uses this route
+([ADR 0148, amendment](../adr/0148-mufg-card.md#amendment-2026-12-24-collection)).
 
 ## 2026-12-21 UTC — My Digital Connect member inquiry
 
@@ -108,13 +186,14 @@ number, name or URL. The values below are invented.
     ["ご利用日", "ご利用店名", "支払回数", "何回目", "ご利用金額（円）", "摘要"],
     ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"]
   ],
-  "rows": [["2096/01/04", "架空ショップ", "1", "", "1,200", "", "", "", "", ""]]
+  "rows": [["2096/01/04", "架空ショップ", "１", "", "1,200", "１月分", "", "", "", ""]]
 }
 ```
 
 Each row holds the ten cells of the two header rows in order. Copy a cell's
 trimmed text and use `""` for a cell the row does not show. Never drop text
-from the notes or overseas cells: the reader refuses a month that has any.
+from the notes or overseas cells: the reader refuses a month with any overseas
+text, or with anything but a month label such as `１月分` as its note.
 Leave out only the cardholder separator.
 
 ## 2026-08-26 UTC — public research

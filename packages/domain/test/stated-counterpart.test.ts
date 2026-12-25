@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { INITIAL_IDENTITY_EPOCH } from "../src/economic-contract.ts";
 import {
   OWN_TRANSFER_AUTO_POLICY,
+  OWN_TRANSFER_HOLDER_POLICY,
   proposeOwnTransfers,
   validOwnTransferPolicy,
   type OwnTransferRowInput,
@@ -11,6 +12,7 @@ import {
 import {
   SBI_SHINSEI_TRANSFER_PREFIX,
   statedCounterpart,
+  statedHolder,
   type StatedCounterpartRow,
 } from "../src/stated-counterpart.ts";
 
@@ -92,20 +94,115 @@ const row = (
   ...changed,
 });
 
-async function pair(rows: OwnTransferRowInput[]) {
+async function pair(rows: OwnTransferRowInput[], policy = OWN_TRANSFER_AUTO_POLICY) {
   const run = await proposeOwnTransfers({
     rows,
     ownership: {
       version: "synthetic",
       ownershipOf: (_source, account) => ({ state: "self", accountId: `acct-${account}` }),
     },
-    policy: OWN_TRANSFER_AUTO_POLICY,
+    policy,
     identityEpoch: INITIAL_IDENTITY_EPOCH,
     held: { keys: [], aliasClasses: [] },
   });
   if (!run.ok) throw new Error(run.refusal);
   return run;
 }
+
+const HOLDER = "\uff83\uff7d\uff84 \uff80\uff9b\uff73";
+const SMBC_ROW = { sourceId: "smbc-bank", parserName: "smbc-direct-transactions", extra: {} };
+const SHINSEI_ROW = {
+  sourceId: "sbi-shinsei-bank",
+  parserName: "sbi-shinsei-savings-activity",
+};
+
+describe("statedHolder", () => {
+  const smbc = (description: string, amount = "-1") =>
+    statedHolder({ ...SMBC_ROW, description, amount });
+  const shinsei = (tradeTypeCode: string, description: string, amount = "1") =>
+    statedHolder({ ...SHINSEI_ROW, extra: { tradeTypeCode }, description, amount });
+  const states = (side: "debit" | "credit", route: "transfer" | "kotora") => ({
+    side,
+    link: { counterpartHolder: HOLDER, route },
+  });
+
+  test("reads the holder after each known text, as printed", () => {
+    expect(smbc(`\u30d1\u30bd\u30b3\u30f3\u632f\u8fbc ${HOLDER}`)).toEqual(
+      states("debit", "transfer"),
+    );
+    expect(smbc(`CT ${HOLDER}`)).toEqual(states("debit", "kotora"));
+    expect(smbc(`CT ${HOLDER}`, "1")).toEqual(states("credit", "kotora"));
+    expect(shinsei("REB", `\u632f\u8fbc\u30fb\u632f\u66ff:${HOLDER}`)).toEqual(
+      states("credit", "transfer"),
+    );
+    expect(smbc(`\u632f\u8fbc\u3000${HOLDER}`, "1")).toEqual(states("credit", "transfer"));
+    expect(shinsei("RCE", `\u3053\u3068\u3089 ${HOLDER}`)).toEqual(states("credit", "kotora"));
+    expect(shinsei("RAH", `\u3053\u3068\u3089 ${HOLDER}`, "-1")).toEqual(states("debit", "kotora"));
+  });
+
+  test("reads nothing from another text, side, code, bank or shape of name", () => {
+    expect(smbc(`\u632f\u8fbc\u3000${HOLDER}`)).toBeNull();
+    expect(smbc(`\u30d1\u30bd\u30b3\u30f3\u632f\u8fbc ${HOLDER}`, "1")).toBeNull();
+    expect(smbc("CT \uff83\uff7d\uff84")).toBeNull();
+    expect(smbc("CT \u30c6\u30b9\u30c8 \u30bf\u30ed\u30a6")).toBeNull();
+    expect(shinsei("REB", `\u3053\u3068\u3089 ${HOLDER}`)).toBeNull();
+    expect(shinsei("RAH", `\u3053\u3068\u3089 ${HOLDER}`)).toBeNull();
+    expect(
+      statedHolder({ ...SHINSEI_ROW, extra: {}, description: `CT ${HOLDER}`, amount: "-1" }),
+    ).toBeNull();
+    expect(smbc("")).toBeNull();
+  });
+
+  test("the policy pairs two banks' rows of one holder, and never two of one bank", async () => {
+    const side = (
+      id: number,
+      source: "smbc" | "shinsei",
+      amount: string,
+      holder = HOLDER,
+      route: "transfer" | "kotora" = "kotora",
+    ) =>
+      ({
+        observationId: id,
+        parseRunId: id,
+        key:
+          source === "smbc"
+            ? ["smbc-bank", "synthetic", null, `smbc-bank:${id}`, `r${id}`]
+            : ["sbi-shinsei-bank", "synthetic", null, `sbi-shinsei:${id}`, `r${id}`],
+        parserName: source === "smbc" ? SMBC_ROW.parserName : SHINSEI_ROW.parserName,
+        extra: {
+          ...(source === "smbc" ? { id: `r${id}` } : { txnReferenceNo: `r${id}` }),
+          _kogane: { identityOrigin: "provider-id" },
+        },
+        amount,
+        currency: "JPY",
+        postingDate: "2098-01-10",
+        link: { counterpartHolder: holder, route },
+      }) satisfies OwnTransferRowInput;
+    const run = (rows: OwnTransferRowInput[]) => pair(rows, OWN_TRANSFER_HOLDER_POLICY);
+    const found = await run([side(1, "smbc", "-5"), side(2, "shinsei", "5")]);
+    expect(found.proposals.map((proposal) => [proposal.status, proposal.codes])).toEqual([
+      [
+        "proposed",
+        [
+          "both_accounts_self",
+          "same_currency",
+          "date_within_window",
+          "amount_equal",
+          "counterpart_holder_equal",
+        ],
+      ],
+    ]);
+    for (const rows of [
+      [side(1, "smbc", "-5"), side(2, "smbc", "5")],
+      [side(1, "smbc", "-5"), side(2, "shinsei", "5", `${HOLDER}A`)],
+      [side(1, "smbc", "-5"), side(2, "shinsei", "5", HOLDER, "transfer")],
+      [side(1, "smbc", "-5"), { ...side(2, "shinsei", "5"), link: null }],
+    ])
+      expect((await run(rows)).pairRefusals.map((entry) => entry.code)).toEqual([
+        "counterpart_not_stated",
+      ]);
+  });
+});
 
 describe("the rule's policy", () => {
   test("is a valid policy", () => {

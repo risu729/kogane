@@ -6,6 +6,7 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { canonicalDigest } from "../../domain/src/context.ts";
+import { KNOWN_NET_POLICY } from "../../domain/src/known-net.ts";
 import { METRIC_REGISTRY_RELEASE } from "../../domain/src/metrics.ts";
 import {
   payableStatus,
@@ -169,8 +170,10 @@ describe("accounts and their snapshots", () => {
     ]);
   });
 
-  test("nothing is added: no total, subtotal or net worth anywhere in the answer", async () => {
-    const state = await queryDatedState(executor(holdings()), { date: "2026-09-10" });
+  test("nothing is added but the known net: no other total, subtotal or net worth", async () => {
+    const { knownNet: _net, ...state } = await queryDatedState(executor(holdings()), {
+      date: "2026-09-10",
+    });
     const keys = new Set<string>();
     const walk = (value: unknown): void => {
       if (Array.isArray(value)) value.forEach(walk);
@@ -512,6 +515,7 @@ describe("coverage", () => {
     expect(first.manifest.policies).toEqual([
       "dated-state-freshness-v1",
       "dated-state-perimeter-v1",
+      "known-net-jpy-v1",
     ]);
     expect(first.manifest.snapshotRefs).toHaveLength(3);
     expect(first.contextId).toBe(await canonicalDigest(first.manifest));
@@ -914,7 +918,12 @@ describe("card payables on the date", () => {
       scheduledPaymentRefs: _refs,
       ...countedManifest
     } = counted.manifest;
-    expect(uncounted.manifest).toEqual(countedManifest);
+    expect(countedManifest.policies).toContain(KNOWN_NET_POLICY);
+    expect(uncounted.manifest).toEqual({
+      ...countedManifest,
+      policies: countedManifest.policies.filter((policy) => policy !== KNOWN_NET_POLICY),
+    });
+    expect("knownNet" in uncounted).toBe(false);
     expect("scheduledPayments" in uncounted).toBe(false);
     expect("scheduledPayments" in uncounted.coverage).toBe(false);
     expect(uncounted.payables).toEqual(counted.payables);
@@ -1021,9 +1030,13 @@ describe("card payables on the date", () => {
             scheduledPaymentRefs: _refs,
             ...rest
           } = state.manifest;
-          expect(uncounted.manifest).toEqual(rest);
+          const manifest = {
+            ...rest,
+            policies: rest.policies.filter((policy) => policy !== KNOWN_NET_POLICY),
+          };
+          expect(uncounted.manifest).toEqual(manifest);
           expect(uncounted.payables).toEqual(state.payables);
-          expect(uncounted.contextId).toBe(await canonicalDigest(rest));
+          expect(uncounted.contextId).toBe(await canonicalDigest(manifest));
         }
     }
     // The random worlds reach answers with counts, and counts split across accounts.

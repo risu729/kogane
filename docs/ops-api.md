@@ -1137,7 +1137,7 @@ made, is a request (owner, 2026-11-09 19:52 UTC;
 That first request (accepted the same day) collected with provider outcome
 `success` a minute later, but registration was refused `inactive_ingest_route`:
 production CORE had none of the `collector-prestia-bank` rows of
-`infra/bootstrap/ingest-clients.sql`, which an operator applies by hand
+`infra/bootstrap/ingest-clients.sql`, which an operator had to apply by hand
 ([#1270](https://github.com/risu729/kogane/issues/1270)). With the owner's
 approval those rows were applied on 2026-11-11 (11:10 UTC). The collection scan
 registered the stored run on 2026-11-12 (07:50 UTC) as fetch run 1673, and its

@@ -91,12 +91,13 @@ describe("the summary's lines", () => {
     // A page that asked for the full summary does not take the lines for it.
     expect(validCollectionQualityResponse("/api/collection-quality", summary, "full")).toBe(false);
     expect(validCollectionQualityResponse("/api/collection-quality", full, "summary")).toBe(false);
-    // Every source is on exactly one line, and that line says what its full entry says.
-    expect(summary.sources.flatMap((line) => line.sourceIds).sort()).toEqual(
+    // Every source is on exactly one line of the pages, and that line says what its full entry says.
+    const lines = sourcePages(full).flatMap((page) => page.sources);
+    expect(lines.flatMap((line) => line.sourceIds).sort()).toEqual(
       full.sources.map((source) => source.sourceId).sort(),
     );
     for (const source of full.sources) {
-      const line = summary.sources.find((entry) => entry.sourceIds.includes(source.sourceId))!;
+      const line = lines.find((entry) => entry.sourceIds.includes(source.sourceId))!;
       expect(line.reasons, source.sourceId).toEqual(source.reasons);
       expect(line.unregistered).toBe(source.unregistered.length);
       for (const entry of source.unregistered)
@@ -122,7 +123,7 @@ describe("the summary's lines", () => {
           line.dataTypes!.collected + line.dataTypes!.partial + line.dataTypes!.notCollected,
         ).toBe(source.dataTypes.length);
     }
-    const vpass = summary.sources.find((line) => line.sourceIds.includes("vpass"))!;
+    const vpass = lines.find((line) => line.sourceIds.includes("vpass"))!;
     expect(vpass.sourceIds).toEqual(["vpass"]);
     expect(vpass.schedules[0]!.latest).toEqual({
       nominalAt: "2099-01-02T21:00:00.000Z",
@@ -131,7 +132,7 @@ describe("the summary's lines", () => {
       terminalCodes: ["registration_refused", "login_rejected"],
     });
     expect(vpass.unregisteredCodes).toEqual(["registration_refused", "login_rejected"]);
-    const vpoint = summary.sources.find((line) => line.sourceIds.includes("v-point"))!;
+    const vpoint = lines.find((line) => line.sourceIds.includes("v-point"))!;
     expect(vpoint.schedules[0]!.latest!.terminalCodes).toEqual(["operation_budget"]);
   });
 
@@ -722,20 +723,26 @@ describe("the summary's source lines, paged under 8 KB", () => {
     }
   });
 
-  test("keep today's synthetic summary on one page, and share equal lines as before", async () => {
+  test("fill each page of today's synthetic summary to the line limit, and share equal lines as before", async () => {
     const full = await failingSummary();
-    const [page, ...rest] = sourcePages(full);
-    expect(rest).toEqual([]);
-    expect(page!.coverage).toEqual({
+    const pages = sourcePages(full);
+    const lines = pages.flatMap((page) => page.sources);
+    // One failing source leaves the lines short: the line limit, not the bytes, ends a page.
+    for (const page of pages.slice(0, -1))
+      expect(page.sources).toHaveLength(COLLECTION_QUALITY_LINE_PAGE);
+    expect(pages.at(-1)!.coverage).toEqual({
       sources: full.sources.length,
-      lines: page!.sources.length,
+      lines: lines.length,
       limit: COLLECTION_QUALITY_LINE_PAGE,
-      offset: 0,
+      offset: (pages.length - 1) * COLLECTION_QUALITY_LINE_PAGE,
       truncated: false,
       nextOffset: null,
     });
+    expect(lines.flatMap((line) => line.sourceIds).sort()).toEqual(
+      full.sources.map((source) => source.sourceId).sort(),
+    );
     // Sources no collector serves still share one line.
-    expect(page!.sources.length).toBeLessThan(full.sources.length);
+    expect(lines.length).toBeLessThan(full.sources.length);
   });
 
   test("answer an offset past the last line as an empty last page", async () => {

@@ -19,7 +19,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
     "packages/domain/src/jmb.ts":
-      "91c84a9225ef099a639084bce0c95178311369bcc638966ce4da3e96a84a5766",
+      "dea67642d4d68d1afde1cd22165c8e197f044dc07378de181ef8438c38a2ab7d",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/merpay.ts":
@@ -29,7 +29,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/moppy.ts":
       "08a52e90c11a9199d665eea2104282dab2c027d4286321858640e2f5699b4f0a",
     "packages/domain/src/mufg-card.ts":
-      "0cb6f820034123e5fc3b41aff7aecd482d984155a9bd4612a09e77303765bd21",
+      "ee830b709465abe39fdb10b8afb610182c38e84a29ef3b62bf45d51882597845",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
@@ -54,6 +54,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3b1ae56533fb54ddd35f1d8f9f11ab66203896ea331e8fe371532b34e240a04f",
     "packages/domain/src/reward-expiry-observations.ts":
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
+    "packages/domain/src/smart-ex-usage.ts":
+      "650e7c2bc466d308151a4a472ff707bddab38b5017873ff4749a2da04584861b",
     "packages/domain/src/smart-ex.ts":
       "a06926c44bcf2c2d6c4286d7543084a2f7cdf5bf55403214528287394ac97747",
     "packages/domain/src/smbc-account-context.ts":
@@ -85,7 +87,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
     "poc/observation-pipeline/src/parsers/jmb.ts":
-      "fe908da82c4402fada856f0b4934a4b13d818ffe70b19611704eae2295315d1b",
+      "323ec6df2b482b63b949d9a56a5dd9b7ff850541b4dfe5d7fee3fb2a764eb252",
     "poc/observation-pipeline/src/parsers/mercari.ts":
       "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
     "poc/observation-pipeline/src/parsers/merpay.ts":
@@ -109,7 +111,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/moppy.ts":
       "a1f0025217b1e055f8f4829509b65fb24f1f8eb85ccde079fb1e4ac6417d12f5",
     "poc/observation-pipeline/src/parsers/mufg-card.ts":
-      "127a55c327abe1e56543e205ea1087cbb52f5b13f25f62d041856de2520f3f8a",
+      "3988b6c5dc86ed7a573a5f482576343a0122839ed458a7a0d9cdea60e087dfe5",
     "poc/observation-pipeline/src/parsers/myjcb-debit.ts":
       "c55431525a42a27280dbf5c0d907118a0e673fdde627f60d144c1794c1cbca91",
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
@@ -181,7 +183,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-shinsei-top-balances-and-activity.ts":
       "09be9df1bab1d5ed7aec8576dec0948ae92cebf95c088a1ac01db4d91e6f5f34",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-yen-deposit-account.ts":
-      "68419f2a531e4a854397033fd10496c74380e6f86019d16918a69686a6065c61",
+      "dc80d5dc434756111608e3b767e8551657d3d7ea1f7416daefeaf388c43e46fa",
     "poc/observation-pipeline/src/parsers/sbi-strict.ts":
       "4e9d1d18fb245ec195703c709fa5e380303f639aeb00fc6df05db09f44985abb",
     "poc/observation-pipeline/src/parsers/sbi-vc-account-margin.ts":
@@ -200,6 +202,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
       "2797b36e7faa49be78d187df5bbc52209d24d3cf2583ba0609f39dd409c86992",
+    "poc/observation-pipeline/src/parsers/smart-ex-usage.ts":
+      "a756781e011c756d3b34b09269952ca8b9863922c9b9062faefd84a035247d84",
     "poc/observation-pipeline/src/parsers/smart-ex.ts":
       "8c1da8735e3db4d75dfe84845895edb559bd00946f47f3d4913ab6b8366e1a35",
     "poc/observation-pipeline/src/parsers/smbc-direct.ts":
@@ -381,12 +385,13 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "jal-mileage-bank-miles-balance": {
-      version: "1.0.0",
-      codeDigest: "b284e4965c6482546b3c29a59e00c0af74e7740b40516e5c6704d4f0802705ee",
+      version: "2.0.0",
+      codeDigest: "55cd709c228523a195b4ed3ee3fba131ba4730ec6e95000e7ad7a2871002b49d",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
         "packages/domain/src/jmb.ts",
+        "packages/domain/src/time.ts",
         "packages/domain/src/values.ts",
         "packages/observation-shared/src/normalized-decimal.ts",
         "poc/observation-pipeline/src/money.ts",
@@ -552,8 +557,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-billing-overview": {
-      version: "1.0.0",
-      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      version: "1.0.1",
+      codeDigest: "85376379483c3e5b6548049b50552093dbfcd74b230884ee0c4d787033845698",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -570,8 +575,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-confirmed-usage": {
-      version: "1.0.0",
-      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      version: "1.0.1",
+      codeDigest: "85376379483c3e5b6548049b50552093dbfcd74b230884ee0c4d787033845698",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1099,8 +1104,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-shinsei-yen-deposit-account": {
-      version: "0.1.2",
-      codeDigest: "00522bf999525b170645c1578688a880d85ec554440d4b772ba9530b772d83e9",
+      version: "0.1.3",
+      codeDigest: "8728d5fb98626edffb12f37dbf0b131723686312284bbb027e39453220a47496",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1243,6 +1248,24 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/smart-ex.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "smart-ex-usage-history": {
+      version: "1.0.0",
+      codeDigest: "eb35f87abc677b56e51247759ee7fdc8e3d366e47ff5f8a0346097d1795f5de6",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/smart-ex-usage.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/smart-ex-usage.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],

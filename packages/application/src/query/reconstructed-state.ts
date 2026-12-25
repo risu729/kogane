@@ -315,6 +315,7 @@ function reportedSide(
         ref: balance.ref,
         accountId: account,
         metricId: balance.metric.metricId,
+        providerMetric: balance.providerMetric,
         measurementKind: balance.metric.measurementKind,
         signMeaning: balance.metric.signMeaning,
         quantity: balance.amount,

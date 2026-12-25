@@ -8,6 +8,11 @@ import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
+import { exchangeCandidate } from "../../../packages/domain/src/reward-exchange";
+import { exactQuantity, validConversionOffer } from "../../../packages/domain/src/index";
+import type { RewardExchange } from "../../../packages/observation-shared/src/reward-contract";
+import { d1Executor } from "../../../packages/read-model/src/d1";
+import { createRewardReader } from "../../../packages/read-model/src/index";
 import { publishParse, seedRegistry } from "./fixtures";
 
 let keys: Awaited<ReturnType<typeof generateKeyPair>>;
@@ -98,7 +103,7 @@ beforeAll(async () => {
        quantity_coefficient,quantity_scale,quantity_status,observed_expiry_json,observed_at,
        promotion_release,recorded_at)
        VALUES(?1,?2,'balance',?3,'program:v-point','program:v-point:member',?4,?5,?6,'points:v-point',
-       ?7,0,'exact',?8,'2026-09-08T00:00:00.000Z','reward-promotion-v2','2026-09-09T00:00:00.000Z')`,
+       ?7,0,'exact',?8,'2026-09-08T00:00:00.000Z','reward-promotion-v3','2026-09-09T00:00:00.000Z')`,
     ).bind(
       digest,
       parse!.id,
@@ -373,6 +378,88 @@ describe("reward reads", () => {
     ).toBe(0);
   });
 
+  it("answers what a holding would become under each stored offer of its programme", async () => {
+    const body = (await (await get("/api/v2/rewards/holdings?program=program:v-point")).json()) as {
+      rows: { exchange: RewardExchange }[];
+    };
+    const { exchange } = body.rows[0]!;
+    expect(exchange).toMatchObject({ zone: "Asia/Tokyo", reasonCode: null });
+    const byOffer = new Map(exchange.candidates.map((row) => [row.offerId, row]));
+    // 5,000 regular points; the 3,000 store-limited ones are never offered.
+    expect(byOffer.get("offer:v-point:ana-mileage-club")).toMatchObject({
+      state: "conditional",
+      ratio: { from: "2", to: "1" },
+      use: "5000",
+      receive: "2500",
+      remainder: "0",
+    });
+    const paypay = byOffer.get("offer:v-point:paypay-points")!;
+    expect(paypay).toMatchObject({
+      use: "5000",
+      receive: "5000",
+      maximumPerRequest: "30000",
+      creditExpectedBy: exchange.appliedOn,
+      conditions: ["account_link_required", "once_a_day", "cannot_be_cancelled"],
+    });
+    expect(paypay.reasonCodes).toEqual(
+      expect.arrayContaining(["quota_use_unknown", "some_buckets_excluded"]),
+    );
+    expect(paypay.excluded).toHaveLength(1);
+    expect(byOffer.get("offer:synthetic-a-to-b")).toMatchObject({
+      use: "3000",
+      receive: "1500",
+      remainder: "2000",
+      conditions: ["conditions_not_recorded"],
+    });
+  });
+
+  it("stores readable, verified standing offers with recorded conditions and evidence", async () => {
+    const offers = await createRewardReader(d1Executor(env.DB)).offers({ offset: 0 });
+    const seeded = offers.rows.filter((offer) => /^offer:(?:j|v)-point:/u.test(offer.offerId));
+    expect(offers.withheld).toEqual([]);
+    expect(seeded).toHaveLength(12);
+    for (const offer of seeded) {
+      expect(validConversionOffer(offer), offer.offerId).toBe(true);
+      expect(offer).toMatchObject({
+        version: "2026-12-24",
+        verification: "verified",
+        applicationDeadline: null,
+        validTime: { kind: "open-ended", start: "2026-12-24", zone: "Asia/Tokyo" },
+      });
+      expect(offer.evidenceRefs[0]).toMatch(/^docs\/sources\/[a-z-]+\.md#[a-z-]+$/u);
+      expect(offer.evidenceRefs[1]).toMatch(/^https:\/\//u);
+      // The minimum in one bucket: the terms give a whole amount from it.
+      const candidate = exchangeCandidate(
+        {
+          holdingRef: "holding:synthetic",
+          programId: offer.sourceProgramRef,
+          unitRef: offer.fromUnitRef,
+          buckets: [
+            {
+              bucketRef: "bucket:synthetic",
+              programId: offer.sourceProgramRef,
+              holdingRef: "holding:synthetic",
+              kind: "unclassified",
+              restrictionRefs: [],
+              quantity: exactQuantity(offer.fromUnitRef, offer.minimum),
+              observedExpiry: null,
+              observedAt: { kind: "unknown", reasonCode: "synthetic" },
+              sourceFactRefs: [],
+            },
+          ],
+        },
+        offer,
+        [],
+        "2027-01-16",
+        "Asia/Tokyo",
+      );
+      expect(candidate.state, offer.offerId).toBe("conditional");
+      expect(candidate.conditions).not.toContain("conditions_not_recorded");
+    }
+    const days = Object.fromEntries(seeded.map((offer) => [offer.offerId, offer.processingDays]));
+    expect(days).toMatchObject({ "offer:j-point:d-point": 43, "offer:j-point:ponta": 50 });
+  });
+
   it("returns a bounded route search that never claims to be optimal", async () => {
     const body = (await (
       await get("/api/v2/rewards/offers/simulate?goal=JPY&quantity=2500&unit=points:v-point")
@@ -385,9 +472,14 @@ describe("reward reads", () => {
       basis: string;
     };
     expect(body.searchCoverage).toBe("bounded");
-    // One stored offer, examined at the start and again from JPY: no cap ended
-    // the search, so the single path is all the stored offers give.
-    expect(body.expansions).toBe(2);
+    // Every stored offer is examined at the start and again from each of the
+    // three units one hop reaches (JPY and the two seeded V Point
+    // destinations): no cap ended the search, so the single path is all the
+    // stored offers give.
+    const stored = await env.DB.prepare(
+      "SELECT count(*) AS n FROM conversion_offers",
+    ).first<number>("n");
+    expect(body.expansions).toBe(4 * stored!);
     expect(body.budget.maxExpansions).toBe(500);
     expect(body.stoppedBy).toEqual([]);
     expect(body.basis).toBe("policy-estimated");

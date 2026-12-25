@@ -1184,6 +1184,18 @@ describe("usage checks (ADR 0152)", () => {
     });
   });
 
+  test("a disabled job lists a check only once a run has answered it", async () => {
+    const store = await storeWith();
+    store.db.query("UPDATE collection_schedules SET enabled = 0 WHERE id = 'myjcb'").run();
+    expect(await line(store)).toMatchObject({ state: "disabled", uncollectedUse: [] });
+    // A requested run that could not tell.
+    await answered(store, at(11), { "card-loan": "unreadable" });
+    expect(await line(store)).toMatchObject({
+      state: "disabled",
+      uncollectedUse: [{ check: "card-loan", state: "overdue", checkedAt: null }],
+    });
+  });
+
   test("the read searches the held answers by source", () => {
     const plan = new QualityStore().db
       .query(`EXPLAIN QUERY PLAN ${USAGE_CHECKS_SQL}`)
