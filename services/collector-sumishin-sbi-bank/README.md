@@ -11,14 +11,14 @@ with the `BROWSER` binding for the whole collection: one passkey sign-in and
 three pages. There is no Container, Durable Object, saved login or stored
 browser state.
 
-**The way to sign in is not decided.** A passkey session at this bank can also
-make transactions without a further check
-([what each sign-in may do](../../docs/sources/sumishin-sbi-bank.md#what-each-sign-in-may-do)),
-which is more than a reader needs. The owner decides. Until then the Worker
-stays out of the release and nothing supplies a passkey signature: a run ends as
-`not-configured` before a browser starts. The rest of this page describes the
-passkey sign-in as it is written. `sign` in `src/worker.ts` is the place that
-would connect it.
+**Nothing supplies the passkey yet.** No private key is to reach Kogane, only a
+signature, and the Worker has no secret. Until that exists, a run ends as
+`not-configured` before a browser starts. `sign` in `src/worker.ts` is the place
+to connect it.
+
+**The sign-in can do more than read.** At this bank a passkey session also makes
+transactions without a further check. The owner chose it knowing that
+([what each sign-in may do](../../docs/sources/sumishin-sbi-bank.md#what-each-sign-in-may-do)).
 
 The run opens the login page and presses `パスキーでログイン` ("sign in with a
 passkey"). `src/passkey.ts` puts a script into the page that takes the place of
@@ -94,10 +94,8 @@ first of them. A run is `partial` when only some units failed:
 
 ## First production check
 
-1. Only after the owner has decided on
-   [the sign-in](../../docs/sources/sumishin-sbi-bank.md#what-each-sign-in-may-do):
-   connect it, put the Worker into the release (`infra/deploy-order.json`) and
-   bind it in the Processor.
+1. Connect the passkey signature, put the Worker into the release
+   (`infra/deploy-order.json`) and bind it in the Processor.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `sumishin-sbi-bank`. Whether the bank accepts

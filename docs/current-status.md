@@ -76,11 +76,9 @@ coverage are separate claims. Historical acceptance records are linked from the
 - The
   [Sumishin SBI Net Bank Worker](../services/collector-sumishin-sbi-bank/README.md)
   is written and tested against synthetic pages, with a disabled schedule. It is
-  not in the release: the
-  [way to sign in](sources/sumishin-sbi-bank.md#what-each-sign-in-may-do) is not
-  decided, and whether the bank accepts a sign-in from Browser Run is unknown.
-  The points are stored without a reader
-  ([issue 456](https://github.com/risu729/kogane/issues/456)).
+  not in the release: nothing supplies its passkey signature yet, and whether
+  the bank accepts a sign-in from Browser Run is unknown. The points are stored
+  without a reader ([issue 456](https://github.com/risu729/kogane/issues/456)).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point
   balance, its through-days and the monthly point history. It is part of the

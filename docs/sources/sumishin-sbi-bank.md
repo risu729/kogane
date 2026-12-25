@@ -365,9 +365,10 @@ statement rows and a row number. The two were not compared.
 This replaces the CSV-first, local-browser-first order recommended elsewhere on
 this page. On 2026-12-25 at 06:59 UTC (15:59 JST) the owner chose an own
 collector Worker that signs in with the passkey. What a passkey session may do
-beyond reading was not known then, so the way to sign in is open again, see
-below. The [Worker](../../services/collector-sumishin-sbi-bank/README.md) is
-written for the passkey and is not in the release.
+beyond reading was found later the same day; the owner then chose the passkey
+again, see below. The
+[Worker](../../services/collector-sumishin-sbi-bank/README.md) is written and is
+not in the release: nothing supplies the signature yet.
 
 ### What each sign-in may do
 
@@ -390,9 +391,11 @@ Read on the bank's public pages on 2026-12-25, without signing in.
 - The QR sign-in listed under [Authentication](#authentication) needs the phone
   each time.
 
-The owner decides between a passkey session, reading only when somebody approves
-the sign-in, and no direct collection. Until then no run is started and
-the Worker stays out of the release.
+**Decision (owner, 2026-12-25 13:00 UTC, 22:00 JST): collect daily with the
+passkey**, knowing that the same sign-in can also make transfers without a
+further check. The other two options were reading only when somebody approves
+the sign-in, and no direct collection. The Worker therefore has to limit itself
+to reading; the bank does not.
 
 [ADR 0161](../adr/0161-sumishin-sbi-bank-deposit.md) defines the readers of the
 main account's yen deposit and its statement.

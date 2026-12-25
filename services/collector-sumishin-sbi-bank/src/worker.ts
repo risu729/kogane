@@ -12,8 +12,8 @@ import type { SignPasskey } from "./passkey";
 import { persistSumishinSbiBankRun } from "./storage";
 
 interface Dependencies {
-  /** Signs with the owner's passkey. Nothing supplies it: the way to sign in is
-   * not decided (README), and until then a run ends as `not-configured`. */
+  /** Signs with the owner's passkey. Nothing supplies it yet (README), and until
+   * then a run ends as `not-configured`. */
   sign: SignPasskey | null;
   launch: typeof openSession;
   persist: typeof persistSumishinSbiBankRun;
