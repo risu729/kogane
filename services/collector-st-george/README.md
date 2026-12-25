@@ -195,13 +195,15 @@ the [source notes](../../docs/sources/st-george.md#page-structure-2026-12-25).
 
 Once every account is read, the run opens the pages those issues need
 (`container/further-pages.mjs`, 2026-12-25) and writes the same lines for them:
-per account the date-range search of the last year and of the last seven years
-and the list of its eStatements, then interest by financial year and the
-transaction-history page. It follows the bank's own view links and presses its
-history search; the browser refuses any other main-page address, any whose name
-says it requests, confirms or changes something, any write by a script or an
+per account the date-range search of the last year and of the last seven years,
+the eStatement page, and the eStatements of the last 23 months. It follows the
+bank's own view link and presses its history search and its "View eStatement";
+the browser refuses any other main-page address, any whose name says it
+requests, orders, confirms or changes something, any write by a script or an
 inner frame other than that search, and everything another tab would send. A
-`part: "step"` line says how each ended and names a refused route. A login page,
+`part: "step"` line says how each ended and names a refused route. A
+`part: "answer"` line names the keys that a search sent and got back, each with
+the kinds of its values and their counts (`list[].date: date 30`). A login page,
 an HTTP 401, 403 or 429 or a request for a code ends the look. It stops 140 s
 after the run's start (the run may take 180 s) and cannot change the result:
 nothing it sees is stored. It goes away with the pull requests that collect

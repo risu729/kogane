@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { readState } from "./browser.mjs";
 import { mayLoad, openFurtherPages } from "./further-pages.mjs";
-import { createStructureReader, stepLine } from "./structure.mjs";
+import { answerLines, createStructureReader, stepLine } from "./structure.mjs";
 
 const origin = "https://ibanking.stgeorge.com.au";
 const run = { runId: "11111111-1111-4111-8111-111111111111", invocation: "abc123" };
@@ -30,9 +30,22 @@ const details = ({ rows = "", search = "<button>Search</button>", links = "" } =
       <input id="acctDetDateFrom" name="dateFrom"><input id="acctDetDateTo" name="dateTo">${search}</form>
     <p>You can see up to 500 transactions from the last 7 years. Showing 1 to 25 of 60</p>
     <table id="txnHistoryTable"><tbody>${rows}</tbody></table></div>${links}`;
-const LINKS = `<a id="acctDetEStatement" href="/ibank/viewStmt_processSelectedAcct.action?newPage=true&index=0">View</a>
-  <a href="/ibank/financialYearInterest_getFYInterest.action">Interest</a>
-  <a href="/ibank/transactionHistory.action?transHist=true">History</a>`;
+const LINKS = `<a id="acctDetEStatement" href="/ibank/viewStmt_processSelectedAcct.action?newPage=true&index=0">View</a>`;
+/** The eStatement form as observed: two choices, two dates, and a link that submits it. */
+const statementForm = (view = "View eStatement") => `
+  <form id="viewStmt_processSelectedAcct" method="post" action="/ibank/viewStmt_processSelectedAcct.action">
+    <input type="radio" name="stmtType" id="t0" value="0" checked><label for="t0">Last eStatement</label>
+    <input type="radio" name="stmtType" id="t1" value="1"><label for="t1">Select a date range</label>
+    <input id="stmtFromDate" name="dateFrom"><input id="stmtToDate" name="dateTo">
+    <a href="javascript:void 0" onclick="const f=document.getElementById('viewStmt_processSelectedAcct');f.action='/ibank/viewStmt_processSubmit.action';f.submit()">${view}</a>
+    <a href="/ibank/orderAccountStatement.do">Order a statement</a></form>`;
+/** A search that asks in the background and writes the rows into the page, as the bank's does. */
+const backgroundSearch = `<a href="#" onclick="
+  fetch('/ibank/showTransactionHistory.action', { method: 'POST', body: new URLSearchParams(new FormData(this.closest('form'))) })
+    .then((answer) => answer.json())
+    .then(({ list }) => { document.querySelector('#txnHistoryTable tbody').innerHTML =
+      list.map((item) => '<tr><td>' + item.date + '</td><td>' + item.desc + '</td><td>' + item.debit + '</td></tr>').join(''); });
+  return false">Search</a>`;
 
 /** Opens the further pages of a synthetic bank whose pages `answer` writes. */
 async function open(answer, { accounts = 1, until = 30_000, onRead } = {}) {
@@ -65,6 +78,7 @@ async function open(answer, { accounts = 1, until = 30_000, onRead } = {}) {
           await onRead?.(current, where);
         },
         report: (step) => lines.push(stepLine(run, step)),
+        answer: (given) => lines.push(...answerLines(run, given)),
         deadlineAt: at + until,
         now: () => at,
       },
@@ -103,16 +117,13 @@ test("each view page is opened once and a date range is searched as a person wou
     from(2025),
     from(2019),
     "GET /ibank/viewStmt_processSelectedAcct.action",
-    "GET /ibank/financialYearInterest_getFYInterest.action",
-    "GET /ibank/transactionHistory.action",
   ]);
   assert.deepEqual(steps, [
     ["account-details-again", "opened"],
     ["date-range-1y", "opened"],
     ["date-range-7y", "opened"],
     ["statements", "opened"],
-    ["interest-by-year", "opened"],
-    ["transaction-history", "opened"],
+    ["statement-list", "choice-missing"],
   ]);
   const found = parsed.find(({ page, part }) => page === "date-range-1y" && part === "tables");
   assert.deepEqual(found.items[0].shapes, [
@@ -148,25 +159,124 @@ test("an order, another site and an unknown address are never loaded", () => {
     ["GET", "/ibank/openTermDeposit.action", false],
     ["GET", "/ibank/processLogoff.html", false],
     ["POST", "/ibank/disputeCCTransaction.html", false],
+    ["POST", "/ibank/viewStmt_processSubmit.action?token=pay", true],
+    ["GET", "/ibank/viewStmt_processSubmit.action", false],
+    ["POST", "/ibank/viewStmt_processSubmit.action?confirm=1", false],
+    ["POST", "/ibank/orderAccountStatement.do", false],
+    ["GET", "/ibank/orderAccountStatement.do", false],
+    // The search itself, but only from within the page.
+    ["POST", "/ibank/showTransactionHistory.action", false],
   ])
     assert.equal(mayLoad(method, origin + path), allowed, `${method} ${path}`);
   assert.equal(mayLoad("GET", "https://www.stgeorge.com.au/ibank/viewStmt_list.action"), false);
   assert.equal(mayLoad("GET", "not an address"), false);
 });
 
-test("a redirect to an unknown page is stopped and named, and later pages still open", async () => {
-  const { requests, parsed, steps } = await open((_method, url) =>
-    url.pathname.includes("viewStmt")
+test("a search that answers inside the page is described by its keys and its rows", async () => {
+  const list = Array.from({ length: 30 }, (_, index) => ({
+    date: "01/06/2024",
+    desc: "Shop A",
+    debit: index % 2 ? "$4.00" : "",
+    id: 9_876_543 + index,
+  }));
+  const { requests, steps, parsed, text } = await open((_method, url) =>
+    url.pathname.endsWith("showTransactionHistory.action")
       ? {
-          status: 302,
-          headers: { location: "/ibank/acceptTerms.action?token=Qx7LkpTzRwvBnM2sYhUd" },
+          contentType: "application/json;charset=UTF-8",
+          body: JSON.stringify({ list, total: 31, holder: { name: "J Smith", 12345678: true } }),
         }
-      : { body: details({ links: LINKS }) },
+      : { body: details({ search: backgroundSearch }) },
+  );
+  assert.equal(requests.filter((request) => request.includes("showTransactionHistory")).length, 2);
+  assert.deepEqual(steps.slice(1, 3), [
+    ["date-range-1y", "stayed"],
+    ["date-range-7y", "stayed"],
+  ]);
+  const answers = parsed.filter(({ page, part }) => page === "date-range-7y" && part === "answer");
+  assert.deepEqual(
+    answers.map(({ path, status, type, of, items }) => [path, status, type, of, items]),
+    [
+      [
+        ...["/ibank/showTransactionHistory.action", 200, "json", "request"],
+        ["dateFrom: date 1", "dateTo: date 1"],
+      ],
+      [
+        ...["/ibank/showTransactionHistory.action", 200, "json", "answer"],
+        [
+          "list[]: row 30",
+          "list[].date: date 30",
+          "list[].desc: text 30",
+          "list[].debit: empty 15, money 15",
+          "list[].id: integer 30",
+          "total: integer 1",
+          "holder.other: boolean 1",
+          "holder.name: text 1",
+        ],
+      ],
+    ],
+  );
+  const table = parsed.find(({ page, part }) => page === "date-range-7y" && part === "tables");
+  assert.equal(table.items[0].rows, 30);
+  for (const value of ["Shop", "4.00", "2024", "98765", "Smith", "12345678", "31"])
+    assert.ok(!text.replaceAll("31557600", "").includes(value), value);
+});
+
+test("the eStatements of the last two years are asked for with the form's own button", async () => {
+  const { requests, steps, parsed } = await open((method, url) => ({
+    body: url.pathname.endsWith("accountDetails.action")
+      ? details({ links: LINKS })
+      : method === "POST"
+        ? '<table><tr><td>01/06/2024</td></tr></table><a href="/ibank/viewStmt_open.action?id=1">PDF</a>'
+        : statementForm(),
+  }));
+  assert.equal(
+    requests.at(-1),
+    "POST /ibank/viewStmt_processSubmit.action stmtType=1&dateFrom=25%2F01%2F2025&dateTo=25%2F12%2F2026",
+  );
+  assert.deepEqual(steps.slice(-2), [
+    ["statements", "opened"],
+    ["statement-list", "opened"],
+  ]);
+  const described = parsed.filter(({ page }) => page === "statement-list");
+  assert.deepEqual(described.find(({ part }) => part === "answer").items, [
+    "stmtType: digits 1",
+    "dateFrom: date 1",
+    "dateTo: date 1",
+  ]);
+  assert.deepEqual(described.find(({ part }) => part === "links").items[0].routes, [
+    { path: "/ibank/viewStmt_open.action", query: ["id"] },
+  ]);
+});
+
+test("a statement form that is not the observed one is left alone", async () => {
+  for (const [form, outcome] of [
+    [statementForm().replace("Select a date range", "Order for a period"), "choice-missing"],
+    [statementForm().replace("viewStmt_processSubmit", "viewStmt_order"), "view-missing"],
+    [statementForm().replace('id="stmtToDate"', "disabled"), "date-failed"],
+  ]) {
+    const { requests, steps } = await open((_method, url) => ({
+      body: url.pathname.endsWith("accountDetails.action") ? details({ links: LINKS }) : form,
+    }));
+    assert.deepEqual(steps.at(-1), ["statement-list", outcome]);
+    assert.match(requests.at(-1), /^GET .*viewStmt_processSelectedAcct/u);
+  }
+});
+
+test("a redirect to an unknown page is stopped and named, and later pages still open", async () => {
+  const { requests, parsed, steps } = await open(
+    (_method, url) =>
+      url.pathname.includes("viewStmt")
+        ? {
+            status: 302,
+            headers: { location: "/ibank/acceptTerms.action?token=Qx7LkpTzRwvBnM2sYhUd" },
+          }
+        : { body: details({ links: LINKS }) },
+    { accounts: 2 },
   );
   assert.ok(!requests.some((request) => request.includes("acceptTerms")));
   assert.deepEqual(steps.slice(3, 5), [
     ["statements", "route-refused"],
-    ["interest-by-year", "opened"],
+    ["account-details-again", "opened"],
   ]);
   assert.deepEqual(
     parsed.find(({ page, part }) => page === "statements" && part === "step").refused,
@@ -197,7 +307,6 @@ test("a search button that is missing, disabled or not the only one sends nothin
       ...["opened", "search-ambiguous", "search-ambiguous", "link-missing"],
       ...["opened", "search-failed", "search-failed", "link-missing"],
       ...["opened", "search-missing", "search-missing", "link-missing"],
-      ...["link-missing", "link-missing"],
     ],
   );
 });

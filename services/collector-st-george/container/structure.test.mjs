@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { createStructureReader, stepLine, structureLines } from "./structure.mjs";
+import { answerLines, createStructureReader, stepLine, structureLines } from "./structure.mjs";
 
 const origin = "https://ibanking.stgeorge.com.au";
 const run = { runId: "11111111-1111-4111-8111-111111111111", invocation: "abc123" };
@@ -357,4 +357,57 @@ test("lines are bounded in size and number, and a bad run id is unknown", () => 
     parsed.filter(({ part }) => part === "links").flatMap(({ items }) => items).length,
     600,
   );
+});
+
+test("an answer is described by its keys and kinds, never a value", () => {
+  const describe = (given) =>
+    answerLines(
+      { ...run },
+      { page: "date-range-1y", ordinal: 0, path: "/ibank/x.action", ...given },
+    );
+  const secret = { Qx7LkpTzRwvBnM2sYhUd: "J Smith", 12345678: "$5.00", when: "3 Jun 2024" };
+  const [request, answer] = describe({
+    status: 200,
+    type: "application/json",
+    sent: "refTk=Qx7LkpTzRwvBnM2sYhUd&index=0&selectedAmountFrom=",
+    body: JSON.stringify({ rows: [secret], markup: "<b>Smith</b>", none: null, rate: 1.25 }),
+  }).map((line) => JSON.parse(line));
+  assert.deepEqual(request.items, [
+    "refTk: text 1",
+    "index: digits 1",
+    "selectedAmountFrom: empty 1",
+  ]);
+  assert.deepEqual(answer.items, [
+    "rows[]: row 1",
+    "rows[].other: money 1, text 1",
+    "rows[].when: date 1",
+    "markup: html 1",
+    "none: null 1",
+    "rate: decimal 1",
+  ]);
+  // A page, a file or a broken answer is only named.
+  const [file] = describe({ status: 200, type: "application/pdf", sent: null, body: "Smith" });
+  assert.deepEqual(
+    [JSON.parse(file).status, JSON.parse(file).type, JSON.parse(file).items],
+    [200, "pdf", undefined],
+  );
+  // Deep, wide and long answers stay within Workers Logs' line.
+  const wide = Object.fromEntries(
+    Array.from({ length: 5_000 }, (_, index) => [
+      "key".repeat(20) + "abcdefghij"[index % 10] + (index % 97),
+      { a: [index] },
+    ]),
+  );
+  let deep = {};
+  for (let level = 0; level < 500; level++) deep = { deep: [deep] };
+  for (const body of [wide, deep]) {
+    const lines = describe({
+      status: 200,
+      type: "json",
+      sent: "",
+      body: JSON.stringify({ body }).slice(0, 5e6),
+    });
+    assert.ok(lines.length <= 12);
+    assert.ok(lines.every((line) => Buffer.byteLength(line) < 4_096));
+  }
 });

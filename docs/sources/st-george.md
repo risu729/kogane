@@ -138,7 +138,26 @@ accounts:
 - `#transHistExport` stands beside `#export-date-format` and
   `#export-file-format` (CSV and another format).
 
-What these further pages hold is not observed yet.
+**Further pages**, read from the lines of a second requested run (03:28 UTC,
+`runId` `52b8f8d3-b7f4-4bd4-b69f-5419660e5433`):
+
+- Search on the date-range tab does not post its form. The page sends its own
+  POST to `/ibank/showTransactionHistory.action`, which that run refused, so its
+  answer is unobserved. Once it is asked, the tab's table has the columns date,
+  description, debit and credit.
+- The eStatement page has the form `#viewStmt_processSelectedAcct` with
+  `acctIndex` (select `#stmtAcct`), the radio `stmtType` (two choices, the
+  second a date range), `dateFrom` (`#stmtFromDate`) and `dateTo`
+  (`#stmtToDate`), both `dd/mm/yyyy`. It states limits of 7 years and of 2
+  years. "View eStatement" submits it to `/ibank/viewStmt_processSubmit.action`.
+  Ordering a statement is a different page, `/ibank/orderAccountStatement.do`.
+- Interest by financial year is one table with amounts for each year and no
+  dated rows, so it is not a source of transactions.
+- `transactionHistory.action?transHist` is the same search as the account page,
+  with an account select (`#otherAccount`), and a category page.
+
+The daily run now sends that search and "View eStatement" and logs the keys of
+the answers.
 
 ## Automation PoC (2026-09-13)
 
