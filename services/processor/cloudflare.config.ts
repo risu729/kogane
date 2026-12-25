@@ -113,6 +113,10 @@ export default defineConfig({
         worker: "kogane-yodobashi-collector",
         exportName: "ScheduledCollection",
       }),
+      SCHEDULE_SUMISHIN_SBI_BANK: bindings.worker({
+        worker: "kogane-sumishin-sbi-bank-collector",
+        exportName: "ScheduledCollection",
+      }),
       SCHEDULE_SMART_EX: bindings.worker({
         worker: "kogane-smart-ex-collector",
         exportName: "ScheduledCollection",

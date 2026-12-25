@@ -21,6 +21,16 @@ export default defineConfig({
       RELEASE_SHA: bindings.text(legacyConfig.vars.RELEASE_SHA),
       COLLECTOR_SCHEMA_VERSION: bindings.text("sumishin-sbi-bank-collector-v1"),
       BROWSER: bindings.browser({}),
+      // The vault finds the owner's passkey by the sign-in page's address (ADR 0160).
+      LOGIN: bindings.worker({
+        worker: "recludat-vault",
+        exportName: "KoganeLogin",
+        props: {
+          consumer: "kogane",
+          url: "https://www.netbk.co.jp/contents/pages/wpl010101E/i010101CT/DI01010240",
+        },
+      }),
+      IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
       DATA: bindings.r2({ name: "kogane-raw-evidence" }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",

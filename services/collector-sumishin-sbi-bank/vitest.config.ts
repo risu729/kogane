@@ -1,5 +1,38 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { parseJsonc } from "../../scripts/jsonc.ts";
+
+const { services } = parseJsonc(
+  readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"),
+  "wrangler.jsonc",
+) as {
+  services: { service: string; entrypoint: string; props: Record<string, string> }[];
+};
+const recludat = services[0]!;
+
+/** Answers only the token of the test and the properties a real vault would accept. */
+const VAULT = `
+import { WorkerEntrypoint } from "cloudflare:workers";
+export class KoganeLogin extends WorkerEntrypoint {
+  check(token) {
+    const { consumer, url } = this.ctx.props;
+    if (token !== "synthetic-token" || consumer !== "kogane") return { status: "refused" };
+    if (url !== "https://www.netbk.co.jp/contents/pages/wpl010101E/i010101CT/DI01010240") return { status: "none" };
+    return null;
+  }
+  // The item releases its passkey only.
+  async login() {
+    return { status: "none" };
+  }
+  async assertion(token, request) {
+    if (request.rpId !== "netbk.co.jp") return { status: "refused" };
+    return this.check(token) ?? { status: "ok", assertion: { credentialId: "aWQ", clientDataJSON: request.challenge,
+      authenticatorData: "ZGF0YQ", signature: "c2ln", userHandle: "dXNlcg" } };
+  }
+}
+export default {};
+`;
 
 export default defineConfig({
   plugins: [
@@ -12,6 +45,22 @@ export default defineConfig({
           RELEASE_SHA: "0000000000000000000000000000000000000000",
           COLLECTOR_SCHEMA_VERSION: "sumishin-sbi-bank-collector-v1",
         },
+        // The binding of wrangler.jsonc, answered by a synthetic vault over real RPC.
+        serviceBindings: {
+          LOGIN: {
+            name: recludat.service,
+            entrypoint: recludat.entrypoint,
+            props: recludat.props,
+          },
+        },
+        workers: [
+          {
+            name: recludat.service,
+            compatibilityDate: "2026-09-07",
+            modules: true,
+            script: VAULT,
+          },
+        ],
       },
     }),
   ],

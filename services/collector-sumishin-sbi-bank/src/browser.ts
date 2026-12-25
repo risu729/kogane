@@ -217,8 +217,8 @@ export async function openSession(
             await press(page, "パスキーでログイン");
           });
           await step(trace, "member-login", "login-unconfirmed", async () => {
-            // The signature is made within this time too.
-            const settled = page.waitForFunction(arrival, { timeout: 60_000, polling: 250 });
+            // The signature, which can take a minute, is made within this time too.
+            const settled = page.waitForFunction(arrival, { timeout: 90_000, polling: 250 });
             settled.catch(() => {});
             const handle = await Promise.race([settled, refused]);
             if ((await handle.jsonValue()) === "challenge")
