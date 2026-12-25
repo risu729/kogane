@@ -73,7 +73,15 @@ beforeAll(async () => {
 
 afterAll(async () => await mf?.dispose());
 
-async function capture(index: number, total: string, history?: JPointHistory) {
+async function capture(
+  index: number,
+  total: string,
+  history?: JPointHistory,
+  card: { connectionId: string; product: string } = {
+    connectionId: "synthetic",
+    product: "JCBカードW",
+  },
+) {
   const balance = JSON.parse(
     readFileSync(
       new URL(
@@ -116,7 +124,7 @@ async function capture(index: number, total: string, history?: JPointHistory) {
         };
       },
     },
-    '<p class="user-stage"><span class="txt">JCBカードW</span></p>',
+    `<p class="user-stage"><span class="txt">${card.product}</span></p>`,
     [point],
   );
   expect(calls).toEqual(["jpoint-inquiry", "jpoint-history"]);
@@ -135,7 +143,7 @@ async function capture(index: number, total: string, history?: JPointHistory) {
     connections: [
       {
         summary: {
-          connectionId: "synthetic",
+          connectionId: card.connectionId,
           bootstrapMode: "session",
           status: "success",
           cardCount: 1,
@@ -288,6 +296,28 @@ test("real registration selects same-capture history once, falls back on a faile
     ).first(),
   ).toEqual({ n: 3 });
 }, 60000);
+
+test("the J-POINT account of a debit card is a holding of its own beside the root card's", async () => {
+  await capture(
+    6,
+    "100",
+    { ...syntheticJPointHistory(), paymentTextBasis: "granted" },
+    { connectionId: "synthetic--kyoto-jcb-debit", product: "京銀JCBデビット" },
+  );
+  const { rows } = await jPointHoldings(createRewardReader(d1Executor(env.DB)));
+  expect(
+    rows
+      .map((row) => [
+        row.holding.holdingRef,
+        row.holding.buckets.length,
+        row.pointHistoryCoverage?.state,
+      ])
+      .sort(),
+  ).toEqual([
+    ["program:j-point:myjcb:synthetic--kyoto-jcb-debit:j-point:total", 3, "current"],
+    ["program:j-point:myjcb:synthetic:j-point:total", 1, "current"],
+  ]);
+});
 
 const readResponse = (body: string, contentType = "text/html; charset=utf-8"): ReadResponse => ({
   url: new URL("https://my.jcb.co.jp/"),

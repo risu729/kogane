@@ -4,7 +4,7 @@ import {
   type StGeorgeSnapshot,
 } from "../../../packages/parsers/src/st-george-contract";
 import { sharedRunPersisted, type SharedRunInput } from "./shared-collection";
-import type { PersistRunResult } from "../../../packages/collection/src/index";
+import type { PersistRunResult, UsageCheckResult } from "../../../packages/collection/src/index";
 
 import { safeFailureCode, thrownFailureCode, type FailureCode } from "./result";
 import { parseRunDiagnostic, type RunDiagnostic } from "./run-diagnostic";
@@ -53,7 +53,7 @@ export function parseCredential(value: string | undefined): Credential {
 }
 
 export type CollectionOutput =
-  | { status: "success"; snapshot: StGeorgeSnapshot }
+  | { status: "success"; snapshot: StGeorgeSnapshot; termDeposit?: UsageCheckResult }
   | { status: "failed"; reason: FailureCode; diagnostic?: RunDiagnostic };
 export function parseCollectionOutput(value: unknown): CollectionOutput {
   if (typeof value !== "object" || value === null || Array.isArray(value))
@@ -67,7 +67,12 @@ export function parseCollectionOutput(value: unknown): CollectionOutput {
       ...(diagnostic ? { diagnostic } : {}),
     };
   }
-  if (input.status !== "success" || Object.keys(input).sort().join(",") !== "snapshot,status")
+  const keys = Object.keys(input).sort().join(",");
+  if (
+    input.status !== "success" ||
+    // A container image from before the usage check sends no answer to it.
+    (keys !== "snapshot,status" && keys !== "snapshot,status,termDeposit")
+  )
     throw new Error("invalid-snapshot");
   // A rejected payload is an invalid snapshot, including when only a
   // history field is malformed. Never salvage part of a refused account.
@@ -80,7 +85,11 @@ export function parseCollectionOutput(value: unknown): CollectionOutput {
   // Bound the complete projection; durable storage splits it into 64 KiB chunks.
   if (new TextEncoder().encode(JSON.stringify(snapshot)).byteLength > 2 * 1024 * 1024)
     throw new Error("invalid-snapshot");
-  return { status: "success", snapshot };
+  const termDeposit =
+    input.termDeposit === "unused" || input.termDeposit === "in_use"
+      ? input.termDeposit
+      : "unreadable";
+  return { status: "success", snapshot, termDeposit };
 }
 
 export interface StateStorage {
@@ -288,7 +297,7 @@ export class CollectionCoordinator {
           startedAt,
           completedAt: new Date(this.now()).toISOString(),
           ...(output.status === "success"
-            ? { snapshot: output.snapshot }
+            ? { snapshot: output.snapshot, termDeposit: output.termDeposit ?? "unreadable" }
             : {
                 reason: output.reason,
                 ...(output.diagnostic ? { diagnostic: output.diagnostic } : {}),

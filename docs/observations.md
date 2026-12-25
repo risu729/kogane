@@ -729,6 +729,17 @@ evidence. Synthetic read-model tests freeze shipped SQL and verify the intended
 delta on scaled/random CORE stores and plans; collector tests verify the actual
 failed and successful terminal paths.
 
+## Mizuho: read pages of shorter periods (ordinary-history 1.2.0)
+
+2026-12-24. When a history does not fit on one page the collector reads it as
+shorter periods. `mizuho-ordinary-history@1.2.0` reads such a page from the unit
+`ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` and refuses a row
+whose day lies outside it (`artifact-page-period-mismatch`). Rows, amounts and
+external ids are unchanged. The transaction list now shows a Mizuho row once
+over all captures
+([ADR 0022, amendment 2026-12-24](adr/0022-registration-artifact-datasets.md#amendment-2026-12-24-mizuho-history-rows-have-an-identity-in-the-list)).
+`mizuho-account-list@1.0.3` changes only its code digest (the shared module).
+
 ## Mizuho: read the empty ordinary history page (ordinary-history 1.1.0)
 
 2026-11-09. The history page Mizuho has returned since 2026-11-01 lists no
@@ -1087,7 +1098,8 @@ function `sbi-shinsei-txn-reference-no-v1`; a row a 0.1.2 run stored records
 none and stays refused (`identity_origin_unrecorded`).
 
 **Deploying is the re-parse.** The release is deployed by the CD release of the
-commit that merges it (`deploy.yml` releases every green CI run on main), so the
+commit that merges it or of a later one
+([joined releases](ci-cd.md#continuous-deployment)), so the
 owner's merge is the deploy decision. Rows of 0.1.2 runs stay refused; once the
 repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible
 instead. The repair lane's cyclic scan creates a 0.1.3 job for every stored

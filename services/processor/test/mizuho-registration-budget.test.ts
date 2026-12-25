@@ -3,7 +3,8 @@
 // registers in one invocation of the per-invocation operation budget (#250).
 // The largest run, which adds each account's statement CSV and PDF (31
 // artifacts, ADR 0136), registers by resuming in a further invocation, never
-// failing. A partial run, with a failed unit for each account past that limit,
+// failing. So does that run with 40 more pages, the most a run reads for
+// histories that do not fit on one page (71 artifacts). A partial run, with a failed unit for each account past that limit,
 // persists and registers too. Synthetic HTML and file bytes only.
 import { beforeAll, expect, test } from "bun:test";
 import {
@@ -16,6 +17,7 @@ import { sanitizeMizuhoPage } from "../../../packages/parsers/src/parsers/mizuho
 import {
   mizuhoAccountCard,
   mizuhoAccountHtml,
+  mizuhoEmptyHistoryHtml,
   mizuhoHistoryHtml,
 } from "../../../packages/parsers/test/mizuho-fixture.ts";
 import type { MizuhoArtifact } from "../../collector-mizuho/src/client.ts";
@@ -33,7 +35,7 @@ beforeAll(() => {
 const ACCOUNTS = 10;
 const account = (index: number) => String(1_234_560 + index);
 
-async function persistedRun(pastLimit: number, statements = false) {
+async function persistedRun(pastLimit: number, statements = false, periodPages = 0) {
   const harness = collectionHarness();
   harness.db.exec(`
     INSERT OR IGNORE INTO producers (id, kind, display_name)
@@ -65,6 +67,20 @@ async function persistedRun(pastLimit: number, statements = false) {
       mediaType: "text/html" as const,
       partial: false,
     })),
+    ...Array.from({ length: periodPages }, (_, index): MizuhoArtifact => {
+      const day = new Date(Date.UTC(2026, 6, 1 + index))
+        .toISOString()
+        .slice(0, 10)
+        .replaceAll("-", "");
+      return {
+        artifactKey: `ordinary/001-${account(0)}/history/${day}-${day}/empty.html`,
+        unitKey: `ordinary:001:${account(0)}:period:${day}:${day}:page:empty`,
+        dataset: "mizuho-ordinary-history-html",
+        body: sanitizeMizuhoPage(mizuhoEmptyHistoryHtml().replace("1234567", account(0))),
+        mediaType: "text/html",
+        partial: false,
+      };
+    }),
     ...(statements
       ? Array.from({ length: ACCOUNTS }, (_, index) =>
           (["csv", "pdf"] as const).map((kind): MizuhoArtifact => ({
@@ -94,7 +110,7 @@ async function persistedRun(pastLimit: number, statements = false) {
     partial: pastLimit > 0,
     failed: false,
   });
-  const artifactCount = ACCOUNTS * (statements ? 3 : 1) + 1;
+  const artifactCount = ACCOUNTS * (statements ? 3 : 1) + 1 + periodPages;
   expect(plan.artifacts).toHaveLength(artifactCount);
   expect(plan.run.units).toHaveLength(artifactCount + pastLimit);
   expect((await persistRun(harness.bucket, plan)).outcome).toBe("persisted");
@@ -159,4 +175,15 @@ test("the largest Mizuho run, with every account's statement files, registers by
       "SELECT count(*) AS n FROM fetch_artifacts WHERE source_id='mizuho-bank' AND artifact_role='provider_export'",
     ),
   ).toBe(ACCOUNTS * 2);
+});
+
+test("the largest Mizuho run with the most shorter periods registers by resuming", async () => {
+  const { register, count, artifactCount } = await persistedRun(0, true, 40);
+  expect(artifactCount).toBe(71);
+  let outcome = await register();
+  let invocations = 1;
+  for (; outcome.outcome === "pending" && invocations < 8; invocations++)
+    outcome = await register();
+  expect(outcome).toMatchObject({ outcome: "registered", artifacts: artifactCount });
+  expect(count("SELECT count(*) AS n FROM fetch_run_seals")).toBe(1);
 });

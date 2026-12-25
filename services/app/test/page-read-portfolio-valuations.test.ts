@@ -6,6 +6,7 @@
 // and amount is invented.
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
+import { validPortfolioValuationsPage } from "../../../packages/observation-shared/src/portfolio-valuations-contract";
 import { walkPages } from "../../../packages/observation-shared/test-support/paging-walk";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness } from "./page-read-harness";
@@ -124,6 +125,8 @@ describe(TOOL, () => {
       call: async (args) => {
         const answer = await page.mcp(TOOL, args);
         expect(answer.isError).toBe(false);
+        // The web client refuses a page this validator refuses.
+        expect(validPortfolioValuationsPage(answer.body.data)).toBe(true);
         return answer.body.data as Record<string, unknown>;
       },
       items: (answer) => answer["items"] as { observationId: string; asOf: string }[],

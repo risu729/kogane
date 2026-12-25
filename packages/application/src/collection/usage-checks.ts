@@ -47,6 +47,8 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   // A month with a kind of row or a further page the parser does not read.
   "smart-ex": [{ check: "unread-points-history", type: "reward_activity", issue: 460 }],
   jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
+  // An account of another kind; how the bank shows a term deposit was never seen.
+  "st-george": [{ check: "term-deposit", type: "term_deposit", issue: 1244 }],
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
   yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
@@ -76,7 +78,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_expiry: "to_build",
   },
   "mizuho-bank": {
-    cash_movement: "to_build",
     term_deposit: "to_build",
     document: "to_build",
     reward_balance: "to_build",
@@ -99,8 +100,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   myjcb: {
     card_usage: "to_build",
     card_statement: "to_build",
-    document: "to_build",
-    reward_expiry: "to_build",
   },
   ponta: {
     reward_activity: "in_use",
@@ -142,7 +141,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   },
   "st-george": {
     cash_movement: "to_build",
-    term_deposit: "to_build",
     document: "to_build",
   },
   "v-point-pay": {
