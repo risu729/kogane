@@ -22,22 +22,26 @@ export async function extractPortfolio() {
   // snapshot. Require the whole source list to be present and inspectable.
   if (cards.some((card) => !visible(card))) fail();
   if (cards.length < 1 || cards.length > 20) fail();
-  // The labels of a transaction or savings account's card. A card without all of
-  // them is an account of another kind, such as a term deposit: it is left out
-  // of the balances and reported, so that it costs the others nothing (#1244).
+  // The labels of a transaction or savings account's card.
   const labels = ["bsb-number", "account-number", "account-balance", "available-balance"];
-  let otherKind = false;
+  const term = /term deposit|matur/i;
+  // The term deposit usage check (#1244): does the owner hold an account of
+  // another kind? How the bank shows one was never seen.
+  let termDeposit = "unused";
   const accounts = [];
   for (const card of cards) {
     const terms = Array.from(card.querySelectorAll("dt"));
-    const known = labels.every((label) => terms.some((term) => term.classList.contains(label)));
-    if (
-      !known ||
-      terms.length !== labels.length ||
-      /term deposit/i.test(clean(card.querySelector("h2")))
-    )
-      otherKind = true;
-    if (!known) continue;
+    const has = (label) => terms.some((item) => item.classList.contains(label));
+    const named = [card.querySelector("h2"), ...terms].some((item) => term.test(clean(item)));
+    if (named || terms.length !== labels.length || !labels.every(has)) termDeposit = "in_use";
+    if (!labels.every(has)) {
+      // Left out, so that it costs the other accounts nothing. A card that may
+      // be one of those, half loaded or changed, fails the run: a snapshot
+      // without it would end that account's balance.
+      if (terms.length === 0 || terms.some((item) => !clean(item.nextElementSibling))) fail();
+      if (!named && labels.some(has)) fail();
+      continue;
+    }
     const bsbText = clean(card.querySelector("dt.bsb-number + dd"));
     const numberText = clean(card.querySelector("dt.account-number + dd"));
     if (!/^[\d\s-]+$/.test(bsbText) || !/^[\d\s-]+$/.test(numberText)) fail();
@@ -81,8 +85,27 @@ export async function extractPortfolio() {
     });
   }
   if (accounts.length < 1) fail();
+  // An account shown elsewhere on the page. The observed page had no table and
+  // no such label outside the cards, and named term deposits only in links.
+  const outside = (selector) =>
+    Array.from(document.querySelectorAll(selector)).filter(
+      (item) => visible(item) && !item.closest("#acctSummaryList"),
+    );
+  if (outside(labels.map((label) => "dt." + label).join()).length > 0) termDeposit = "in_use";
+  else if (
+    termDeposit === "unused" &&
+    (outside("table").length > 0 ||
+      outside("h1,h2,h3,h4,h5,h6,p,li,dt,dd,span,div").some(
+        (item) =>
+          !item.closest("a,button,nav") &&
+          Array.from(item.childNodes).some(
+            (node) => node.nodeType === Node.TEXT_NODE && /term deposit/i.test(node.data),
+          ),
+      ))
+  )
+    termDeposit = "unreadable";
   if (new Set(accounts.map((account) => account.accountKey)).size !== accounts.length) fail();
-  return { accounts, otherKind };
+  return { accounts, termDeposit };
 }
 
 export async function extractAccountDetails() {
@@ -200,7 +223,7 @@ export async function extractAccountDetails() {
   }
   return {
     accountKey,
-    // Both observed accounts had the history tabs; a term deposit need not.
+    // Both observed accounts had the history tabs; a term deposit may not.
     historyTabs: document.querySelector("#transhisttabs") !== null,
     historyState,
     pendingState,

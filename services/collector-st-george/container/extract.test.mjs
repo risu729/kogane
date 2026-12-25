@@ -46,7 +46,7 @@ async function withPage(path, html, action) {
 }
 
 test("hashes provider account identity consistently and parses only the canonical history table", async () => {
-  const { accounts, otherKind } = await withPage(
+  const { accounts, termDeposit } = await withPage(
     "/ibank/viewAccountPortfolio.html",
     '<ul id="acctSummaryList">' + card + "</ul>",
     (page) => page.evaluate(extractPortfolio),
@@ -56,7 +56,7 @@ test("hashes provider account identity consistently and parses only the canonica
     details,
     (page) => page.evaluate(extractAccountDetails),
   );
-  assert.equal(otherKind, false);
+  assert.equal(termDeposit, "unused");
   assert.equal(historyTabs, false);
   const expectedKey = createHash("sha256")
     .update(["st-george", "123456", "12345678"].join("\0"))
@@ -145,18 +145,20 @@ test("masked account identity and arbitrary scripted anchor are refused", async 
   }
 });
 
+const readPortfolio = (cards, rest = "") =>
+  withPage(
+    "/ibank/viewAccountPortfolio.html",
+    '<ul id="acctSummaryList">' + cards + "</ul>" + rest,
+    (page) => page.evaluate(extractPortfolio),
+  );
+const deposit = (label) =>
+  `<li><h2><a href="term.action?index=3">Synthetic deposit</a></h2><dl><dt class="bsb-number">BSB</dt><dd>123-456</dd><dt class="maturity">${label}</dt><dd>01/02/2030</dd></dl></li>`;
+
 test("an account of another kind is reported and costs the others nothing", async () => {
-  const read = (cards) =>
-    withPage(
-      "/ibank/viewAccountPortfolio.html",
-      '<ul id="acctSummaryList">' + cards + "</ul>",
-      (page) => page.evaluate(extractPortfolio),
-    );
-  const term =
-    '<li><h2><a href="term.action?index=3">Synthetic deposit</a></h2><dl><dt class="maturity-date">Matures</dt><dd>01/02/2030</dd></dl></li>';
-  for (const cards of [card + term, term + card, card + "<li>Something new</li>"]) {
-    const { accounts, otherKind } = await read(cards);
-    assert.equal(otherKind, true);
+  const other = '<li><dl><dt class="amount">Owing</dt><dd>$1.00</dd></dl></li>';
+  for (const cards of [card + deposit("Maturity"), deposit("Matures") + card, card + other]) {
+    const { accounts, termDeposit } = await readPortfolio(cards);
+    assert.equal(termDeposit, "in_use");
     assert.deepEqual(
       accounts.map(({ label }) => label),
       ["Synthetic account"],
@@ -164,14 +166,41 @@ test("an account of another kind is reported and costs the others nothing", asyn
   }
   // One that has every known label is read as before, and still reported.
   for (const odd of [
-    card.replace("</dl></li>", '<dt class="maturity-date">Matures</dt><dd>x</dd></dl></li>'),
+    card.replace("</dl></li>", '<dt class="rate">Rate</dt><dd>x</dd></dl></li>'),
     card.replace("Synthetic account", "Term Deposit"),
   ]) {
-    const { accounts, otherKind } = await read(odd);
-    assert.equal(otherKind, true);
+    const { accounts, termDeposit } = await readPortfolio(odd);
+    assert.equal(termDeposit, "in_use");
     assert.equal(accounts.length, 1);
   }
-  await assert.rejects(read(term), /st-george-portfolio-unrecognized/);
+  await assert.rejects(readPortfolio(deposit("Matures")), /st-george-portfolio-unrecognized/);
+});
+
+test("a known account's half-loaded or changed card fails the run", async () => {
+  const second = card.replace("12345678", "87654321");
+  for (const broken of [
+    "<li>Loading</li>",
+    "<li>" + identity + "</li>",
+    second.replace('<dt class="available-balance">Available</dt><dd>$100.00</dd>', ""),
+    second.replace("available-balance", "available-funds"),
+    deposit("Something new"),
+    deposit("Maturity").replace("01/02/2030", ""),
+  ])
+    await assert.rejects(readPortfolio(card + broken), /st-george-portfolio-unrecognized/, broken);
+});
+
+test("an account shown outside the cards is not taken for none", async () => {
+  for (const [rest, expected] of [
+    ['<p><a href="open.action">Open a term deposit</a></p>', "unused"],
+    [
+      '<h2>More</h2><ul id="tdSummaryList"><li><dl><dt class="account-number">Account</dt><dd>1</dd></dl></li></ul>',
+      "in_use",
+    ],
+    ["<h2>Term deposits</h2>", "unreadable"],
+    ["<table><tr><td>Something</td></tr></table>", "unreadable"],
+    ["<div hidden><table><tr><td>Term deposit</td></tr></table></div>", "unused"],
+  ])
+    assert.equal((await readPortfolio(card, rest)).termDeposit, expected, rest);
 });
 
 test("a hidden account card cannot turn a partial portfolio into complete membership", async () => {

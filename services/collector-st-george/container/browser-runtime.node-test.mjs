@@ -45,7 +45,7 @@ const extractors = {
           detailsUrl: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
         },
       ],
-      otherKind: false,
+      termDeposit: "unused",
     };
   },
   extractAccountDetails() {
@@ -260,6 +260,58 @@ test("normal form handlers run once and only schema projection leaves the browse
     assert.equal(JSON.stringify(result).includes("devicePrint"), false);
   } finally {
     await context.close();
+  }
+});
+
+test("the usage check's answer leaves the browser with the accounts", async () => {
+  const both = (termDeposit, tabs) => ({
+    extractPortfolio: `() => ({ termDeposit: "${termDeposit}", accounts: ["a", "b"].map((key, index) => ({
+      accountKey: key.repeat(64),
+      label: "Synthetic account",
+      currentBalanceText: "$1.00",
+      availableBalanceText: "$1.00",
+      detailsUrl: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=" + index,
+    })) })`,
+    extractAccountDetails: `() => {
+      const index = Number(new URL(location.href).searchParams.get("index"));
+      return {
+        accountKey: "ab"[index].repeat(64),
+        historyTabs: ${JSON.stringify(tabs)}[index],
+        transactions: [],
+        historyState: "unknown",
+        pendingState: "unknown",
+        openingBalanceText: null,
+        closingBalanceText: null,
+      };
+    }`,
+  });
+  for (const [answer, tabs, expected] of [
+    ["unused", [true, true], "unused"],
+    ["in_use", [true, true], "in_use"],
+    ["unreadable", [true, true], "unreadable"],
+    // An account page unlike the others: which kind it is, is not known.
+    ["unused", [false, true], "unreadable"],
+    ["in_use", [false, true], "in_use"],
+  ]) {
+    const context = await offlineContext();
+    try {
+      await routeFixture(context, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: route.request().url().endsWith("/ibank/loginPage.action") ? login : portfolio,
+        }),
+      );
+      const scripts = both(answer, tabs);
+      const result = await collectFromPage(await context.newPage(), credential, {
+        extractPortfolio: `(${scripts.extractPortfolio})()`,
+        extractAccountDetails: `(${scripts.extractAccountDetails})()`,
+      });
+      assert.equal(result.termDeposit, expected);
+      assert.equal(result.snapshot.accounts.length, 2);
+      assert.equal("termDeposit" in result.snapshot, false);
+    } finally {
+      await context.close();
+    }
   }
 });
 

@@ -115,9 +115,11 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
       units: [],
       ranges: [],
       reports:
-        input.snapshot === undefined
+        // A pending run stored before the check had none in its terminal, which may
+        // already be written.
+        input.snapshot === undefined || input.termDeposit === undefined
           ? []
-          : [usageCheckReport("term-deposit", input.termDeposit ?? "unreadable")],
+          : [usageCheckReport("term-deposit", input.termDeposit)],
       transformations:
         input.snapshot === undefined
           ? []

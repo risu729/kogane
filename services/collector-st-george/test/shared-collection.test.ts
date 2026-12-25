@@ -76,8 +76,9 @@ describe("St.George shared evidence", () => {
       expect(await answers({ termDeposit: result })).toEqual([
         { check: "term-deposit", scope: "", result },
       ]);
-    // A pending run stored by an older version has no answer.
-    expect(await answers({})).toEqual([{ check: "term-deposit", scope: "", result: "unreadable" }]);
+    // A pending run stored before the check: its terminal, if already written,
+    // must stay the same.
+    expect((await buildSharedRunPlan(input())).run.reports).toEqual([]);
   });
   test("a failed run's manifest keeps what the browser saw, re-redacted", async () => {
     const { snapshot: _snapshot, ...base } = input();
