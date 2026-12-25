@@ -531,7 +531,7 @@ collector's connection, another source or an action the connection lacks is
 refused before anything runs) and then runs the connection's job as
 its alarm would, through `runScheduled` and the same execution lease. It
 collects the job's daily scope, and for some sources the whole history as well
-([ADR 0155](adr/0155-recent-months-daily.md#what-a-requested-run-reads)):
+([ADR 0158](adr/0158-recent-months-daily.md#what-a-requested-run-reads)):
 **the requested window is stored and not applied**
 (`execution.scope: "collector_default"`).
 
@@ -1135,7 +1135,7 @@ made, is a request (owner, 2026-11-09 19:52 UTC;
 That first request (accepted the same day) collected with provider outcome
 `success` a minute later, but registration was refused `inactive_ingest_route`:
 production CORE had none of the `collector-prestia-bank` rows of
-`infra/bootstrap/ingest-clients.sql`, which an operator applies by hand
+`infra/bootstrap/ingest-clients.sql`, which an operator had to apply by hand
 ([#1270](https://github.com/risu729/kogane/issues/1270)). With the owner's
 approval those rows were applied on 2026-11-11 (11:10 UTC). The collection scan
 registered the stored run on 2026-11-12 (07:50 UTC) as fetch run 1673, and its

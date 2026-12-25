@@ -33,6 +33,7 @@ import {
   validBucketExpiryBasis,
   type BucketExpiryBasis,
 } from "../../../packages/domain/src/rewards.ts";
+import { V_POINT_ACTIVITY_WINDOW } from "../../../packages/read-model/src/v-point-activity.ts";
 import { publishParse, seedArtifact, startPipeline } from "./harness.ts";
 import { settledTest } from "./support/settle.ts";
 
@@ -79,9 +80,9 @@ const readCount = async (sql: string, ...args: unknown[]): Promise<number> =>
 ({ mf, env } = await startPipeline());
 const test = settledTest();
 beforeAll(async () => {
-  // One published V Point parse with two unclassified buckets: one the
-  // provider dated and one it did not. All three datasets are
-  // published in the same capture; zero history rows are still a parse.
+  // One published V Point parse with a regular bucket the provider dated and
+  // an unclassified one it did not. All three datasets are published in the
+  // same capture, the history with a listed use and a later cancellation.
   await seedArtifact(
     env,
     830,
@@ -106,6 +107,30 @@ beforeAll(async () => {
       VALUES(?,?,'1.0.0','2026-09-08T00:00:00.000Z','ok','[]') RETURNING id`)
         .bind(id, parser)
         .first<{ id: number }>();
+    if (parser === "v-point-history-page")
+      for (const [division, date] of [
+        [2, "2026-08-20"],
+        [5, "2026-08-25"],
+      ] as const)
+        await env.DB.prepare(
+          `INSERT INTO transaction_observations
+           (parse_run_id,source_account,amount_minor,amount_text,amount_scale,currency,as_of,
+            observed_at,raw_locator,extra_json)
+           VALUES(?,'v-point:member',-10,'-10',0,'V_POINT',?,'2026-09-08T00:00:00.000Z','$',?)`,
+        )
+          .bind(
+            result!.id,
+            date,
+            JSON.stringify({
+              _kogane: {
+                pointDivision: division,
+                pointType: 0,
+                reflectedDate: date,
+                usedDate: date,
+              },
+            }),
+          )
+          .run();
     await publishParse(env.DB, result!.id);
   }
   await env.DB.prepare("INSERT INTO fetch_run_seals(fetch_run_id,sealed_at_ms) VALUES(830,?)")
@@ -116,9 +141,9 @@ beforeAll(async () => {
      VALUES(830,'v-point-balance-info','1.0.0','2026-09-08T00:00:00.000Z','ok','[]') RETURNING id`,
   ).first<{ id: number }>();
   await publishParse(env.DB, parse!.id);
-  for (const [account, amount, expiration] of [
-    ["v-point:common:bucket-0", 5000, "2026-12-31"],
-    ["v-point:common:bucket-1", 3000, ""],
+  for (const [account, amount, expiration, pointType] of [
+    ["v-point:common:bucket-0", 5000, "2026-12-31", 0],
+    ["v-point:common:bucket-1", 3000, "", 9],
   ] as const)
     await env.DB.prepare(
       `INSERT INTO balance_observations
@@ -131,7 +156,7 @@ beforeAll(async () => {
         account,
         amount,
         String(amount),
-        JSON.stringify({ _kogane: { asset: "v_point", expiration } }),
+        JSON.stringify({ _kogane: { asset: "v_point", expiration, pointType } }),
       )
       .run();
   await promoteRewardClaims(env.DB, { now: "2026-09-08T00:00:00.000Z" });
@@ -225,7 +250,7 @@ test("G2-19: a build fixes its evaluation instant, publishes it, and writes noth
     evaluated_at: EVALUATED_AT,
     calendar_rule_id: "Asia/Tokyo:start-of-day:assumed",
     status: "complete",
-    claims_release: "reward-promotion-v2",
+    claims_release: "reward-promotion-v3",
   });
   // The deadline the provider displayed is carried across as a date, not an
   // instant, and the bucket it did not date keeps its row.
@@ -238,9 +263,9 @@ test("G2-19: a build fixes its evaluation instant, publishes it, and writes noth
   expect(rows.map((row) => row.expires_on)).toEqual(["2026-12-31", null]);
 
   // ADR 0049: every row stores the displayed and the computed expiry apart.
-  // Under the seeded fixed-lot rule the dated bucket's date is only the
-  // provider's display and nothing is computed beside it; the undated bucket
-  // is regular, a kind that rule does not cover. Each reason says so.
+  // Under the seeded fixed-lot rule the dated bucket is regular, a kind that
+  // rule does not cover, and the undated bucket is unclassified. Each reason
+  // says so.
   const bases = await readAll<{ rule_id: string; expiry_basis_json: string | null }>(
     `SELECT rule_id,expiry_basis_json FROM reward_expiry_estimates_v2
      WHERE snapshot_id=?1 ORDER BY row_seq`,
@@ -255,10 +280,27 @@ test("G2-19: a build fixes its evaluation instant, publishes it, and writes noth
     .filter((row) => row.rule_id === "rule:v-point:fixed-expiry-lot")
     .map((row) => JSON.parse(row.expiry_basis_json!) as BucketExpiryBasis);
   expect(lots.map((basis) => basis.computed.reasonCode)).toEqual([
-    "bucket_kind_unclassified",
+    "rule_bucket_kind_not_covered",
     "bucket_kind_unclassified",
   ]);
   expect(lots.map((basis) => basis.displayed?.value.kind ?? null)).toEqual(["local-date", null]);
+
+  // The regular rule names the newest movement the same capture lists. It
+  // computes no date from it: the provider also counts movements it does not
+  // list. The later cancellation is no movement of the terms.
+  const [regular] = bases
+    .filter((row) => row.rule_id === "rule:v-point:regular-inactivity")
+    .map((row) => JSON.parse(row.expiry_basis_json!) as BucketExpiryBasis);
+  expect(regular!.computed).toMatchObject({
+    status: "unavailable",
+    reasonCode: "history_completeness_unknown",
+    activity: {
+      windowRef: V_POINT_ACTIVITY_WINDOW,
+      earliestObserved: { value: "2026-08-20" },
+      anchorDate: { value: "2026-08-20", zone: "Asia/Tokyo" },
+    },
+  });
+  expect(regular!.displayed?.value).toMatchObject({ value: "2026-12-31" });
 
   // CORE's own reward projections are untouched: the flag moves where the rows
   // are written, never what CORE holds.
@@ -759,5 +801,5 @@ test("bounded re-promotion cannot publish an empty or incomplete current claim s
       "SELECT count(*) AS n FROM reward_expiry_estimates_v2 WHERE snapshot_id=? AND bucket_kind='unclassified'",
       ready.snapshotId,
     ),
-  ).toBe(6);
+  ).toBe(4);
 });

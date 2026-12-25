@@ -1,4 +1,4 @@
-// How far back one collection reads (ADR 0155): the recent months every day,
+// How far back one collection reads (ADR 0158): the recent months every day,
 // everything on two days a month and on request.
 
 export type ReadRange = "recent" | "all";

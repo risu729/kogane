@@ -37,11 +37,11 @@ export const EVENTS_PAGE_SIZE = 200;
 const ACTIVITY_FILTER_KEYS = ["since", "before", "account", "source"] as const;
 /**
  * The arguments a filtered activity cursor is bound to, by
- * `kogane.events.read`'s names (the route's path is `collection`): a cursor
+ * `kogane.events.read`'s names (the route's path is `view`): a cursor
  * read with any of them changed is `400 cursor_mismatch` naming these
  * (ADR 0123's `mustMatch`).
  */
-export const ACTIVITY_CURSOR_INPUTS = ["collection", "basis", ...ACTIVITY_FILTER_KEYS] as const;
+const ACTIVITY_CURSOR_INPUTS = ["view", "basis", ...ACTIVITY_FILTER_KEYS] as const;
 /** What a filtered activity cursor names as its snapshot: the live projection, not a snapshot. */
 const ACTIVITY_CURSOR_SCOPE = "economic-events:activity";
 /** The longest value each query parameter takes; any other is at most 64 characters. */

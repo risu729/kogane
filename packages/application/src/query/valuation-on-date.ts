@@ -31,6 +31,7 @@ import {
   validKnownAtInstant,
   validSelectionBound,
   type KnowledgeMode,
+  type PriceSelection,
   type SelectionBound,
 } from "../../../domain/src/market-data.ts";
 import { instrumentRef } from "../../../domain/src/price-sources.ts";
@@ -214,6 +215,34 @@ export async function queryValuationOnDate(
     if (error instanceof DatedStateLimitError) refuse("dated_state_limit_exceeded");
     throw error;
   }
+  return (await valueStateOnDate(sql, state, request, bound, policies)).result;
+}
+
+/** What a caller that values more than the positions needs beside the valuation. */
+export interface ValuedState {
+  result: ValuationOnDateResult;
+  /** The price selections the valuation was given. */
+  prices: PriceSelection[];
+  /** One rate per currency of the positions and of `extraCurrencies`. */
+  fx: PriceSelection[];
+  /** The exact quantity each position was valued at, by its ref. */
+  quantities: ReadonlyMap<string, Quantity>;
+}
+
+/**
+ * Value the positions of a reported state that was already read, for `bound`
+ * and under policies the caller has checked. `extraCurrencies` are selected in
+ * the same read, so every rate a caller shows comes from one selection; the
+ * valuation is handed only those its own positions cross.
+ */
+export async function valueStateOnDate(
+  sql: SqlExecutor,
+  state: UncountedReportedState,
+  request: Pick<ValuationOnDateRequest, "baseUnit">,
+  bound: SelectionBound,
+  policies: MarketDataPolicies,
+  extraCurrencies: readonly string[] = [],
+): Promise<ValuedState> {
   const positions = state.accounts.flatMap((account) =>
     account.positions.map((position) => ({ account, position })),
   );
@@ -259,9 +288,9 @@ export async function queryValuationOnDate(
       currencies.add(code);
   }
   // The candidate read's own bound on keys.
-  if (wants.size + currencies.size > PRICE_SELECTION_BOUND) refuse("selection_limit_exceeded");
+  const fxCurrencies = [...new Set([...currencies, ...extraCurrencies])].sort();
+  if (wants.size + fxCurrencies.length > PRICE_SELECTION_BOUND) refuse("selection_limit_exceeded");
   const prices = [...wants.values()];
-  const fxCurrencies = [...currencies].sort();
 
   let selection: Awaited<ReturnType<typeof selectMarketData>>;
   try {
@@ -314,18 +343,23 @@ export async function queryValuationOnDate(
       snapshotParseRunId: want.snapshotParseRunId,
       selection: selection.prices[index]!,
     })),
-    fx: selection.fx,
+    fx: selection.fx.filter((rate) => currencies.has(rate.key.baseInstrumentRef)),
   });
   // Validated above, so the gate cannot answer needs-policy here.
   if (valuation.status !== "computed") throw new Error("valuation_not_computed");
   return {
-    ...valuation,
-    reportedState: {
-      contextId: state.contextId,
-      coverage: {
-        containersWithoutSnapshot: state.coverage.containersWithoutSnapshot,
-        staleSnapshots: state.coverage.staleSnapshots,
+    result: {
+      ...valuation,
+      reportedState: {
+        contextId: state.contextId,
+        coverage: {
+          containersWithoutSnapshot: state.coverage.containersWithoutSnapshot,
+          staleSnapshots: state.coverage.staleSnapshots,
+        },
       },
     },
+    prices: selection.prices,
+    fx: selection.fx,
+    quantities: new Map(holdings.map((holding) => [holding.ref, holding.quantity])),
   };
 }

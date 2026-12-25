@@ -82,7 +82,7 @@ const PIPELINE = {
     if (path === "/internal/health")
       return Response.json({ ok: true, worker: "kogane-observation-pipeline", releaseSha: SHA });
     if (path === "/internal/schedules" && request.method === "GET")
-      return Response.json({ schedules: [], maintenance: [], leases: [], survey: [] });
+      return Response.json({ schedules: [], maintenance: [], leases: [] });
     return Response.json({ error: "not_found" }, { status: 404 });
   },
 };
@@ -346,7 +346,7 @@ describe("HEAD is GET without its body", () => {
 
   it("cancels a relayed body it does not send", async () => {
     let cancelled = false;
-    const snapshot = JSON.stringify({ schedules: [], maintenance: [], leases: [], survey: [] });
+    const snapshot = JSON.stringify({ schedules: [], maintenance: [], leases: [] });
     const relay = {
       fetch: async (request: Request) => {
         if (new URL(request.url).pathname !== "/internal/schedules") return PIPELINE.fetch(request);

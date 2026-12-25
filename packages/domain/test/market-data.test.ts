@@ -178,7 +178,89 @@ describe("filter and counts", () => {
       date_only_excluded: 1,
       effective_at_or_after_bound: 1,
       invalid_effective_time: 3,
+      outside_capture_window: 0,
     });
+  });
+
+  test("a price captured outside its rule's window is not a candidate, by the policy zone's clock", () => {
+    // 2026-09-10 is a Thursday, 2026-09-06 a Sunday.
+    const windowed = policy({
+      captureWindows: [
+        { ruleId: "fx-sbi-shinsei-board-v1", weekdays: [4], from: "00:00", to: "09:00" },
+        { ruleId: "fx-sbi-shinsei-board-v1", weekdays: [4], from: "15:30", to: "24:00" },
+        { ruleId: "fx-sbi-shinsei-board-v1", weekdays: [7], from: "00:00", to: "24:00" },
+      ],
+    });
+    expect(validPriceSelectionPolicy(windowed)).toBe(true);
+    const outcome = (at: string) => {
+      const result = selectPrice(USD, [candidate({ amount: "146", at })], BOUND, windowed, null);
+      return result.excluded.outside_capture_window === 1 ? "outside" : result.status;
+    };
+    expect(outcome("2026-09-10T08:59:59+09:00")).toBe("selected");
+    expect(outcome("2026-09-10T09:00:00+09:00")).toBe("outside");
+    expect(outcome("2026-09-10T15:29:59+09:00")).toBe("outside");
+    expect(outcome("2026-09-10T15:30:00+09:00")).toBe("selected");
+    // The same instants written in UTC: the clock is the zone's, not the text's.
+    expect(outcome("2026-09-10T06:29:59Z")).toBe("outside");
+    expect(outcome("2026-09-10T06:30:00Z")).toBe("selected");
+    expect(outcome("2026-09-09T23:59:59+09:00")).toBe("outside");
+    expect(outcome("2026-09-06T12:00:00+09:00")).toBe("selected");
+    // An older price inside the window is used when the newest is outside it.
+    const both = selected(
+      selectPrice(
+        USD,
+        [
+          candidate({ id: "close", amount: "146", at: "2026-09-10T08:00:00+09:00" }),
+          candidate({ id: "session", amount: "150", at: "2026-09-10T10:00:00+09:00" }),
+        ],
+        BOUND,
+        windowed,
+        null,
+      ),
+    );
+    expect(both.candidate.price.id).toBe("close");
+    // A date has no time of day.
+    const dated = selectPrice(
+      USD,
+      [candidate({ amount: "146", time: date("2026-09-10") })],
+      BOUND,
+      { ...windowed, dateOnly: "civil-date-in-zone" },
+      null,
+    );
+    expect(dated.excluded.outside_capture_window).toBe(1);
+  });
+
+  test("capture windows name every admitted rule, a real clock and real weekdays", () => {
+    const window = {
+      ruleId: "fx-sbi-shinsei-board-v1" as const,
+      weekdays: [1],
+      from: "09:00",
+      to: "15:30",
+    };
+    const valid = (captureWindows: unknown) =>
+      validPriceSelectionPolicy({ ...POLICY, captureWindows });
+    expect(valid([window])).toBe(true);
+    for (const broken of [
+      undefined,
+      null,
+      [],
+      [{ ...window, ruleId: "sbi-domestic-current-price-v1" }],
+      [{ ...window, weekdays: [] }],
+      [{ ...window, weekdays: [0] }],
+      [{ ...window, weekdays: [1, 1] }],
+      [{ ...window, from: "24:00" }],
+      [{ ...window, to: "24:01" }],
+      [{ ...window, from: "15:30" }],
+      [{ ...window, note: "extra" }],
+    ])
+      expect(valid(broken)).toBe(false);
+    expect(
+      validPriceSelectionPolicy({
+        ...POLICY,
+        admittedRules: ["fx-sbi-shinsei-board-v1", "sbi-domestic-current-price-v1"],
+        captureWindows: [window],
+      }),
+    ).toBe(false);
   });
 
   test("known-at re-checks every candidate's recorded time exactly", () => {

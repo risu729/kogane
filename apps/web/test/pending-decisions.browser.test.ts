@@ -41,7 +41,7 @@ const lines: PendingDecisionLine[] = PENDING_DECISION_KINDS.map((kind) => {
     handler: PENDING_DECISION_HANDLERS[kind],
     timeBasis: kind.includes("candidate") ? ("not_recorded" as const) : ("created" as const),
   };
-  if (kind === "maintenance-survey.proposal")
+  if (kind === "change-plan.open")
     return {
       ...base,
       state: "unavailable",
@@ -255,9 +255,6 @@ describe.if(runnable)("the 判断待ち panel on ホーム", () => {
       for (const [changes, total] of cases) {
         const kinds = lines.map((line) => ({
           ...line,
-          ...(line.kind === "maintenance-survey.proposal"
-            ? { state: "counted", reason: null, count: 0, complete: true }
-            : {}),
           ...(line.kind === "pending-posted.link" ? { count: 5, complete: true } : {}),
           ...(line.kind === "change-plan.open"
             ? { ...unavailable, reason: "not_served", oldestAt: null }

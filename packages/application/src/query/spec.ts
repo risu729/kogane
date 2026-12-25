@@ -37,14 +37,14 @@ export const QUERY_FILTER_KEYS = [
   "from",
   "to",
   "q",
-  "view",
+  "measure",
 ] as const;
 export type QueryFilterKey = (typeof QUERY_FILTER_KEYS)[number];
 
 /** Filters each intent accepts; a key outside its list is refused. */
 export const INTENT_FILTERS: Record<SupportedQueryIntent, readonly QueryFilterKey[]> = {
   holdings: ["source", "account"],
-  "reported-state": ["source", "account", "instrument", "metric", "view"],
+  "reported-state": ["source", "account", "instrument", "metric", "measure"],
   activity: ["source", "account", "from", "to", "q"],
   coverage: ["source"],
 };
@@ -116,8 +116,8 @@ export function parseQueryRequest(value: unknown): SpecOutcome<QueryRequest> {
     // A calendar day, as the v1 activity route reads one: `2026-02-30` is not.
     if ((key === "from" || key === "to") && !validLocalDateText(item))
       return reject("invalid_query", [`filter:${key}`]);
-    if (key === "view" && !(MEASURE_VIEWS as readonly string[]).includes(item))
-      return reject("invalid_query", ["filter:view"]);
+    if (key === "measure" && !(MEASURE_VIEWS as readonly string[]).includes(item))
+      return reject("invalid_query", ["filter:measure"]);
     filters[key] = item;
   }
   // A range that ends before it starts is a malformed range, not an empty one.

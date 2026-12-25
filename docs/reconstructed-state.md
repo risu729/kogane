@@ -285,6 +285,15 @@ identified position. Otherwise the cell names why: `no_start_snapshot`,
 `start_ambiguous_positions`, `start_value_not_exact`,
 `instrument_not_identified`.
 
+Several stock balances of one account and unit are one start only when they
+restate one figure: the same metric and sign meaning, read at the same capture
+instant, with equal exact amounts, each from another provider list. The first
+by reference is shown, and the start or end context id covers them all. SBI
+Shinsei needs this: one collection run reads each deposit from up to three
+lists, all `deposit.balance`. Any difference, and two rows of one list, keep
+`start_ambiguous_metrics`: which figure is right is not decided here, and
+nothing is added (INV06). The reported end follows the same rule.
+
 Each cell returns the start, the reconstructed figure (start plus applied
 movements, exact, or absent with the first blocking reason), applied, pending
 and boundary counts with exact totals kept apart, ignored counts by

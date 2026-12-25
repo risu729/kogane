@@ -100,6 +100,43 @@ Explicit login refusals and challenges always pause; an existing stored pause
 has no diagnostic and keeps its conservative handling
 ([operations](../../services/collector-st-george/README.md)).
 
+## Page structure (2026-12-25)
+
+Read from the `kind: "structure"` log lines of one requested production run
+(00:54 UTC, `runId` `163cd6c7-6493-4057-b520-e0a35dbad133`): names, routes and
+counts only.
+
+**Portfolio** (`GET /ibank/viewAccountPortfolio.html`): two cards in
+`#acctSummaryList`, with the same class and the same four labels (`bsb-number`,
+`account-number`, `account-balance`, `available-balance`), each linking to
+`accountDetails.action?index`. No card is a term deposit; the only term deposit
+links on the pages open a new one.
+
+**Account page** (`GET /ibank/accountDetails.action?index`), the same for both
+accounts:
+
+- The history tabs in `#transhisttabs` switch between panels that are all in the
+  page: two of the last days (`#transaction-…days`), `#transaction-all` and
+  `#transaction-date-range`. Each panel has its own `table#txnHistoryTable` with
+  the columns date, description, category, debit, credit and balance. In this
+  run every one of them had a single row for both accounts. What that row says
+  was not logged; one row in every panel suggests a notice that nothing is
+  shown, not a transaction.
+- Each panel has a form that posts to `/ibank/accountDetails.action?index` with
+  `refTk` (hidden), `selectedAmountFrom` and `selectedAmountTo`; the date-range
+  panel's form also has `dateFrom` (`#acctDetDateFrom`) and `dateTo`
+  (`#acctDetDateTo`). A select `#selectedDrCrOption` (all, debit, credit) has no
+  name.
+- `a#acctDetEStatement` opens
+  `GET /ibank/viewStmt_processSelectedAcct.action?newPage&index`.
+- Another link opens `GET /ibank/transactionHistory.action?transHist`.
+- The savings account's page, not the other's, links
+  `GET /ibank/financialYearInterest_getFYInterest.action`.
+- `#transHistExport` stands beside `#export-date-format` and
+  `#export-file-format` (CSV and another format).
+
+What these further pages hold is not observed yet.
+
 ## Automation PoC (2026-09-13)
 
 An isolated runnable browser experiment now lives in

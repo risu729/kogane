@@ -129,7 +129,7 @@ export interface CollectionManifest {
   failures: CollectionFailure[];
   /** Absent on legacy manifests, whose whole run was one account unit. */
   units?: CollectionUnit[];
-  /** Which documents the run read (ADR 0155); absent before 2026-12-24. */
+  /** Which documents the run read (ADR 0158); absent before 2026-12-24. */
   range?: ReadRange;
 }
 

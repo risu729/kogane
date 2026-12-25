@@ -79,6 +79,7 @@ function project(buckets: RewardBucketSqlRow[]): RewardExpiryProjectionRow[] {
     },
     rules: [rule],
     buckets,
+    vPointActivity: [],
     membership: [],
     offers: [],
     simulations: [],

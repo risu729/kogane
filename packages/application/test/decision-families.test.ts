@@ -49,7 +49,6 @@ const LEGACY_DELEGATION_CAPABILITIES = [
   "commands.decide.card-debit-account",
   "commands.decide.economic-event",
   "schedules.maintenance.update",
-  "schedules.survey.decide",
   "schedules.job.update",
   "operations.import.request",
   "operations.replay.request",

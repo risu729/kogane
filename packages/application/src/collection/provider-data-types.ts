@@ -73,9 +73,24 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("reward_activity", 501),
     partial("reward_expiry", ["ponta-balance"], 501),
   ],
+  // One online membership's displayed total and its through-day. The history
+  // page is opened only to notice activity; its rows were never observed.
+  yodobashi: [
+    collected("reward_balance", ["yodobashi-balance"]),
+    missing("reward_activity", 508),
+    collected("reward_expiry", ["yodobashi-balance"]),
+  ],
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
+  // JAL Mileage Bank: the valid miles and the 13 months of activity on the
+  // mileage detail page. Whether any mile expires is kept beside the balance,
+  // but no dated mile was ever seen (docs/sources/jal.md, ADR 0151 and 0156).
+  jal: [
+    collected("reward_balance", ["jal-mileage-bank-miles-balance"]),
+    collected("reward_activity", ["jal-mileage-bank-miles-activity"]),
+    missing("reward_expiry", 497),
+  ],
   // みずほダイレクト: accounts and balances; ordinary-account history beyond the
   // first page, term/foreign/global-account contracts and みずほポイント are
   // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
@@ -107,6 +122,18 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("cash_movement", ["moneyforward-monthly-transactions"], 452),
     partial("position", ["moneyforward-detail-balances"], 452),
     partial("reward_balance", ["moneyforward-detail-balances"], 452),
+  ],
+  // My Digital Connect: the two current bills, confirmed one-payment domestic
+  // usage and the exchangeable points. The unconfirmed month's lines, the
+  // breakdown by payment method, the PDF and CSV files and the point pages are
+  // not read (docs/sources/mufg-card.md, ADR 0148).
+  "mufg-card": [
+    partial("card_usage", ["mufg-card-confirmed-usage"], 458),
+    partial("card_statement", ["mufg-card-billing-overview"], 458),
+    missing("document", 458),
+    partial("reward_balance", ["mufg-card-billing-overview"], 458),
+    missing("reward_activity", 458),
+    missing("reward_expiry", 458),
   ],
   // MyJCB: credit statements and their ledger, J-POINT balance with its
   // nearest expiry, and observed debit ordinary/difference statements; the
@@ -188,7 +215,8 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // (docs/sources/sbi-shinsei-bank.md; #447 was closed without them).
   // On 2026-11-09 the inspected account held no time or structured-deposit
   // contracts in the yen/FX holdings views (#1242). This catalogue describes
-  // offered types, not live holdings, so term_deposit stays not_collected.
+  // offered types, not live holdings, so term_deposit stays not_collected; two
+  // usage checks watch for the first contract (usage-checks.ts).
   "sbi-shinsei-bank": [
     collected("balance", [
       "sbi-shinsei-top-balances-and-activity",
@@ -226,6 +254,17 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("income", 1227),
     missing("valuation_history", 1249),
     partial("document", ["sbi-vc-document-metadata"], 1249),
+  ],
+  // Smart EX: the purchases, cancellations and refund fees of the 15 months the
+  // usage history offers, the EX point balance by last valid day and the earned
+  // and expired points of the last 12 months. No month with used points was
+  // seen, and no receipt is issued (docs/sources/smart-ex.md).
+  "smart-ex": [
+    collected("cash_movement", ["smart-ex-usage-history"]),
+    missing("document", 460),
+    collected("reward_balance", ["smart-ex-points-balance"]),
+    partial("reward_activity", ["smart-ex-points-history"], 460),
+    collected("reward_expiry", ["smart-ex-points-balance"]),
   ],
   // SMBC Direct: yen ordinary deposits plus the observed AUD balance and
   // explicit-empty retained history. Nonempty AUD history is unreviewed;

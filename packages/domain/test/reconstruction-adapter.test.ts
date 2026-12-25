@@ -40,6 +40,7 @@ function balance(amount: string, capturedAt: string, ref: string): Reconstructio
     ref,
     accountId: A,
     metricId: "bank.ledger-balance",
+    providerMetric: "ledger_balance",
     measurementKind: "stock",
     signMeaning: "asset-positive",
     quantity: q("JPY", amount),
