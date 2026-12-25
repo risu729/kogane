@@ -581,7 +581,8 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   with its code and page, and a run past its deadline one `deadline-exceeded`
   line. The login ID, security number, password and relay token are registered
   before the first line. `kind: "structure"` lines name the forms, links, tables
-  and account cards of the pages it opened
+  and account cards of the pages it opened, and of the pages it does not collect
+  yet, which it opens last
   ([collector README](../services/collector-st-george/README.md));
 - PRESTIA GLOBAL PASS: in the container, through its bundled copy, with the
   run's id from the relay URL: each `globalpass-browser-diagnostic` step
