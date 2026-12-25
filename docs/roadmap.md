@@ -358,6 +358,13 @@ when both rows name each other, and the reconstructed state applies each side
 Shinsei are adopted when both rows name one holder, seen in both directions, and
 nothing else of that day fits. Transfers between currencies are not adopted yet.
 
+Another slice of the same phase is the
+[known net](reported-state.md#known-net) on the reported state: the yen deposits
+of the three banks whose accounts no other source restates, minus the card bills
+still to be debited, with every row it leaves out counted by a reason. It is not
+a net worth
+([ADR 0019 amendment](adr/0019-dated-reported-state.md#known-net-amendment--2026-12-24)).
+
 Issues: [#549](https://github.com/risu729/kogane/issues/549),
 [#550](https://github.com/risu729/kogane/issues/550),
 [#551](https://github.com/risu729/kogane/issues/551).
@@ -663,12 +670,12 @@ result rather than a whole-portfolio net worth.
 
 **First slice (P2-1, [ADR 0019](adr/0019-dated-reported-state.md)):**
 [reported state on a date](reported-state.md) lists, per account, the latest
-complete capture before the end of the date (positions with provider
-valuations, balances with their registry metric, freshness), and the
-Vpass/MyJCB statements due around it with their settlement status, naming
-containers without a capture and the liabilities it does not cover. Nothing is
-added or converted. Not yet: adoption across sources, identity as of the date,
-unbilled usage, installments and loans, and reconstruction from events.
+complete capture before the end of the date (positions with provider valuations,
+balances with their registry metric, freshness), and the Vpass/MyJCB statements
+due around it with their settlement status, naming containers without a capture
+and the liabilities it does not cover. Nothing was added or converted in this
+slice. Not yet: adoption across sources, identity as of the date, unbilled
+usage, installments and loans, and reconstruction from events.
 
 **Since then:** [reconstructed state](reconstructed-state.md)
 ([ADR 0052](adr/0052-reconstructed-state-fold.md),
@@ -686,7 +693,8 @@ where both dates list a holding and a reason where a capture is missing or
 ambiguous; nothing is totalled, and it is served by a route, the agent read
 `kogane.reported-holdings-change.read` and a panel of the `/state` page, each
 optionally narrowed to one source and one account. Still open: positions folded
-from events (no securities writer) and the scoped net worth of #551.
+from events (no securities writer), and widening the
+[known net](reported-state.md#known-net) beyond yen deposits and card bills.
 
 **Done when:** for a requested date, quantities and liabilities in the supported
 scope are available, with discrepancies traced to transactions, timing or

@@ -72,7 +72,9 @@ for current behavior.
   filters, row identities and review decisions); scheduled payments amendment
   2026-11-21 accepted (#1495; `reported-state-v4`: the newest published MyJCB
   skip-payment page before the cutoff is listed beside the payables, never
-  added)
+  added); known net amendment 2026-12-24 (`reported-state-v5`: yen deposits
+  minus the card bills still to be debited, with what it leaves out by reason;
+  not a net worth)
 - [ADR 0020: Prices are provider observations promoted by a closed rule list](0020-price-promotion-by-rule.md)
 - [ADR 0021: Collectors state the registration contract; the Processor's refusals stay](0021-collector-registration-contract.md)
 - [ADR 0022: Give registered shared-R2 artifacts their parser dataset](0022-registration-artifact-datasets.md)
