@@ -5,7 +5,9 @@ import { createTrace } from "../../collector-diagnostics/src/trace";
 import {
   LoginReadFailure,
   RETRY_DELAY_MS,
+  readAssertion,
   readLogins,
+  readPasskeyUsername,
   readPasswordLogin,
   type LoginReadOptions,
 } from "../src/recludat-login";
@@ -19,6 +21,7 @@ const ok = (...logins: unknown[]) => ({ status: "ok", logins });
 /** A vault that gives these answers in turn; a function is called, so it can throw. */
 function setup(answers: unknown[], overrides: Partial<LoginReadOptions> = {}) {
   const tokens: string[] = [];
+  const requests: unknown[] = [];
   const lines: string[] = [];
   const trace = createTrace("yodobashi", "00000000-0000-4000-8000-000000000000", {
     sink: { log: (line) => lines.push(line), warn: (line) => lines.push(line) },
@@ -31,6 +34,12 @@ function setup(answers: unknown[], overrides: Partial<LoginReadOptions> = {}) {
         const answer = answers.shift();
         return typeof answer === "function" ? answer() : answer;
       },
+      assertion: async (token, request) => {
+        tokens.push(token);
+        requests.push(request);
+        const answer = answers.shift();
+        return typeof answer === "function" ? answer() : answer;
+      },
     },
     identity: { getToken: async () => `synthetic-token-${++issued}` },
     trace,
@@ -38,7 +47,7 @@ function setup(answers: unknown[], overrides: Partial<LoginReadOptions> = {}) {
     retryDelayMs: 1,
     ...overrides,
   };
-  return { options, tokens, lines, trace };
+  return { options, tokens, requests, lines, trace };
 }
 
 async function code(work: Promise<unknown>): Promise<unknown> {
@@ -160,7 +169,6 @@ test.each<[string, unknown]>([
   ["no logins", { status: "ok" }],
   ["an empty list", ok()],
   ["a login that is text", ok("synthetic")],
-  ["an absent password", ok({ username: "synthetic" })],
   ["a username that is a number", ok({ ...LOGIN, username: 1 })],
   ["a field that is not text", ok({ ...LOGIN, fields: { phoneLast4: 1 } })],
   ["fields that are a list", ok({ ...LOGIN, fields: ["synthetic"] })],
@@ -174,6 +182,7 @@ test.each<[string, unknown[], string]>([
   ["no username", [{ ...LOGIN, username: null }], "login-missing"],
   ["no password", [{ ...LOGIN, password: null }], "login-missing"],
   ["an empty password", [{ ...LOGIN, password: "" }], "login-missing"],
+  ["a password that is not released", [{ username: LOGIN.username }], "login-missing"],
   ["two accounts", [LOGIN, { ...LOGIN, username: "synthetic-b" }], "login-several"],
 ])("a password sign-in refuses %s", async (_name, logins, expected) => {
   const { options } = setup([ok(...logins)]);
@@ -219,4 +228,58 @@ test("no line of the run holds the token or a released value", async () => {
   expect(lines.length).toBeGreaterThan(2);
   expect(printed).toContain("recludat-login");
   expect(printed).not.toMatch(/syntheticuser|syntheticpassword|syntheticfield|synthetic-token/u);
+});
+
+const REQUEST = {
+  challenge: "c3ludGhldGlj",
+  rpId: "login.example.invalid",
+  allowCredentials: [],
+  userVerification: "required",
+};
+const ASSERTION = {
+  credentialId: "Y3JlZGVudGlhbA",
+  clientDataJSON: "Y2xpZW50LWRhdGE",
+  authenticatorData: "YXV0aGVudGljYXRvcg",
+  signature: "c2lnbmF0dXJl-_",
+  userHandle: "dXNlcg",
+};
+const signed = (change: object = {}) => ({ status: "ok", assertion: { ...ASSERTION, ...change } });
+
+test("a signature is made for the page's request and never logged", async () => {
+  const { options, tokens, requests, lines, trace } = setup([
+    signed(),
+    signed({ userHandle: null }),
+  ]);
+  expect(await readAssertion(options, REQUEST)).toEqual(ASSERTION);
+  expect((await readAssertion(options, REQUEST)).userHandle).toBeNull();
+  expect(requests).toEqual([REQUEST, REQUEST]);
+  expect(tokens).toEqual(["synthetic-token-1", "synthetic-token-2"]);
+  trace.page({ notice: Object.values(ASSERTION).join(" ") });
+  for (const value of Object.values(ASSERTION)) expect(lines.join("\n")).not.toContain(value);
+});
+
+test.each<[string, unknown, string]>([
+  ["a temporary failure", { status: "unavailable" }, "login-unavailable"],
+  ["an item without a passkey", { status: "missing", field: "passkey" }, "login-missing"],
+  ["a request that fits no passkey", { status: "refused" }, "login-refused"],
+  ["an answer without a signature", signed({ signature: "" }), "login-unsupported"],
+  ["a value in another encoding", signed({ signature: "a+/=" }), "login-unsupported"],
+  ["a login instead of a signature", ok(LOGIN), "login-unsupported"],
+])("%s ends the signature without a second call", async (_name, answer, expected) => {
+  const { options, tokens } = setup([answer, signed()]);
+  expect(await code(readAssertion(options, REQUEST))).toBe(expected);
+  expect(tokens).toHaveLength(1);
+});
+
+test("a passkey sign-in reads one username, and once only", async () => {
+  const username = LOGIN.username;
+  expect(await readPasskeyUsername(setup([ok({ username })]).options)).toBe(username);
+  const outage = setup([{ status: "unavailable" }, ok({ username })]);
+  expect(await code(readPasskeyUsername(outage.options))).toBe("login-unavailable");
+  expect(outage.tokens).toHaveLength(1);
+  for (const [logins, expected] of [
+    [[{ username }, { username: "synthetic-b" }], "login-several"],
+    [[{ username: null }], "login-missing"],
+  ] as const)
+    expect(await code(readPasskeyUsername(setup([ok(...logins)]).options))).toBe(expected);
 });

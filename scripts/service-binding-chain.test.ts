@@ -43,6 +43,7 @@ for (const worker of workers) {
 
 /** The collectors that read their login from Recludat instead of a Worker secret. */
 const READ_FROM_RECLUDAT = new Set([
+  "kogane-jal-mileage-bank-collector",
   "kogane-recruit-collector",
   "kogane-smart-ex-collector",
   "kogane-wester-collector",
@@ -133,7 +134,7 @@ test("each login binding names one sign-in page and the audience that the vault 
     const { entrypoint, props } = services[0]!;
     expect([entrypoint, props.consumer]).toEqual(["KoganeLogin", "kogane"]);
     // The vault refuses a property that it doesn't know.
-    const known = ["consumer", "url", "fields"];
+    const known = ["consumer", "url"];
     expect(Object.keys(props).filter((name) => !known.includes(name))).toEqual([]);
     // The vault compares some saved addresses as plain text, so it refuses any
     // other spelling, such as a missing slash after the host.

@@ -1,10 +1,15 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
+import type { openSession } from "../src/browser";
 import { JmbFailure } from "../src/collection";
-import { passkeySecret } from "../test/passkey-fixture";
 import worker, { alarmCollection } from "../src/worker";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 
 const launched = async () => ({
   signIn: async () => {},
@@ -46,12 +51,8 @@ test("stores a verifiable balance and the months asked for, and logs no value", 
     expect(JSON.stringify(logs.mock.calls)).toContain('\\"activityCount\\":3');
     const whole = await terminalOf(await alarmCollection(env, true, { launch: launched }));
     expect(whole.artifacts).toHaveLength(14);
-    // The run ids are random hexadecimal, so they can hold any short amount by chance.
-    const log = JSON.stringify(logs.mock.calls)
-      .replaceAll(manifest.runId, "")
-      .replaceAll(whole.runId, "");
-    expect(log).not.toMatch(
-      /900000001|privateKey|1,?200|架空|AA0001|96\/0|2096-02|miles-activity:/u,
+    expect(traceText([JSON.stringify(logs.mock.calls)])).not.toMatch(
+      /900.?000.?001|1,?200|架空|AA0001|96\/0|2096-02|miles-activity:/u,
     );
   } finally {
     vi.useRealTimers();
@@ -107,20 +108,36 @@ test("a sign-in that needs a code fails the run under its own reason", async () 
   }
 });
 
-test("a missing or unusable passkey starts no browser and is not described", async () => {
+test("the vault gives the member number and signs what the page asks", async () => {
   const launch = vi.fn(launched);
-  const logs = vi.spyOn(console, "log").mockImplementation(() => {});
-  try {
-    for (const secret of ["", "synthetic-private", passkeySecret({ rpId: "example.invalid" })]) {
-      const result = await alarmCollection({ ...env, JMB_PASSKEY_JSON: secret }, false, { launch });
-      expect(result.status).toBe("failed");
-      expect((await terminalOf(result)).safeErrorCode).toBe("not-configured");
-    }
-    expect(launch).not.toHaveBeenCalled();
-    expect(JSON.stringify(logs.mock.calls)).not.toMatch(/synthetic-private|900000001/u);
-  } finally {
-    logs.mockRestore();
-  }
+  expect((await alarmCollection(env, false, { launch })).status).toBe("completed");
+  expect(launch).toHaveBeenCalledOnce();
+  const [browser, { memberNumber, sign }] = launch.mock.calls[0] as unknown as Parameters<
+    typeof openSession
+  >;
+  expect([browser, memberNumber]).toEqual([env.BROWSER, "900-000 001"]);
+  const origin = "https://jallogin.jal.co.jp";
+  const ask = (rpId: string) =>
+    sign({ origin, request: { challenge: "c3ludGhldGlj", rpId, allowCredentials: [] } });
+  expect(await ask("jallogin.jal.co.jp")).toEqual({
+    credentialId: "aWQ",
+    clientDataJSON: "c3ludGhldGlj",
+    authenticatorData: "ZGF0YQ",
+    signature: "c2ln",
+    userHandle: "dXNlcg",
+  });
+  await expect(ask("example.invalid")).rejects.toEqual(new JmbFailure("login-refused"));
+});
+
+test("a member number that is not given starts no browser and leaves a failed run", async () => {
+  const launch = vi.fn(launched);
+  const refused = { ...env, IDENTITY: identity("another-token") };
+  const result = await alarmCollection(refused, false, { launch });
+  expect(result.status).toBe("failed");
+  expect(launch).not.toHaveBeenCalled();
+  const manifest = await terminalOf(result);
+  expect(manifest.safeErrorCode).toBe("login-refused");
+  expect(manifest.artifacts).toHaveLength(0);
 });
 
 test("a write failure yields no reference to an unwritten terminal", async () => {

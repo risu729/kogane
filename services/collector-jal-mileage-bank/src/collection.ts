@@ -1,9 +1,10 @@
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import { splitActivity } from "./activity";
 import { JMB_MILEAGE_MAX_BYTES, readJmbMileageBalance } from "../../../packages/domain/src/jmb";
 
 /** The codes a run can fail with (README.md). */
 export type Failure =
-  | "not-configured"
+  | LoginReadCode
   | "browser-unavailable"
   | "login-form-unsupported"
   | "login-rejected"

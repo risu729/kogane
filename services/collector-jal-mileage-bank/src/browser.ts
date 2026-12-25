@@ -1,4 +1,8 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
+import {
+  installPasskeyBridge,
+  type SignPasskey,
+} from "../../../packages/collection/src/passkey-bridge";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { JmbFailure, type Failure, type MemberSession } from "./collection";
 import {
@@ -9,14 +13,24 @@ import {
   readActivity,
   readDetail,
 } from "./page";
-import { installPasskey, type Passkey } from "./passkey";
 
 /** The mileage detail page. Signed out, it leads to the sign-in and back. */
 const DETAIL = "https://www121.jal.co.jp/JmbWeb/JR/CnfMlg_ja.do";
 const LOGIN_API = "https://jallogin.jal.co.jp/account/login";
+const LOGIN_ORIGIN = "https://jallogin.jal.co.jp";
 const HOSTS = new Set(["jallogin.jal.co.jp", "www121.jal.co.jp"]);
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 30_000 };
+const SIGN_IN_TIMEOUT_MS = 90_000;
 type Trace = ReturnType<typeof createTrace>;
+
+export interface Credentials {
+  /** The JMB number that the page asks for before it asks for the passkey. */
+  memberNumber: string;
+  /** Rejects with a `JmbFailure` that says why there is no signature. */
+  sign: SignPasskey;
+  /** Called right before the number is sent, which starts the sign-in at JAL. */
+  beforeLogin: () => Promise<void>;
+}
 
 /** Page and browser exceptions can carry provider text. Replace them with a
  * closed code before they reach the trace. */
@@ -31,8 +45,13 @@ function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<
 }
 
 /** Waits for the next settled page; anything but the wanted one is a failure. */
-async function settle(page: Page, wanted: "login" | "passkey" | "detail", other: Failure) {
-  const options = { timeout: NAV.timeout, polling: 250 };
+async function settle(
+  page: Page,
+  wanted: "login" | "passkey" | "detail",
+  other: Failure,
+  timeout = NAV.timeout,
+) {
+  const options = { timeout, polling: 250 };
   const handle = await page.waitForFunction(arrival, options, wanted === "detail");
   const state = await handle.jsonValue();
   if (state === wanted) return;
@@ -90,38 +109,37 @@ async function openWholePeriod(page: Page) {
   await settle(page, "detail", "activity-unavailable");
 }
 
-async function submitPasskey(
+/** Sends the JMB number. The page then asks for the passkey by itself. */
+async function submitNumber(
   page: Page,
-  passkey: Passkey,
+  memberNumber: string,
   beforeLogin: () => Promise<void>,
   repeatStopped: () => boolean,
 ) {
-  const unrepeated = () => {
-    if (repeatStopped()) throw new JmbFailure("login-form-unsupported");
-  };
   const check = async (phase: Parameters<typeof passkeyForm>[0]) => {
     if (!(await page.evaluate(passkeyForm, phase))) throw new JmbFailure("login-form-unsupported");
   };
   await check("empty");
-  await page.type("#LB_input-jmbnumber", passkey.memberNumber);
+  await page.type("#LB_input-jmbnumber", memberNumber);
   await check("filled");
-  unrepeated();
   await beforeLogin();
-  unrepeated();
+  if (repeatStopped()) throw new JmbFailure("login-form-unsupported");
   await check("submit");
 }
 
 export async function openSession(
   binding: BrowserRun,
-  passkey: Passkey,
-  beforeLogin: () => Promise<void>,
+  { memberNumber: entered, sign, beforeLogin }: Credentials,
   trace: Trace,
   /** The provider's own answer codes, such as `CO-SC0001`, in order. */
   onAnswer: (code: string) => void = () => {},
 ): Promise<MemberSession> {
-  const { credentialId, privateKey, userHandle } = passkey.credential;
-  for (const value of [passkey.memberNumber, credentialId, privateKey, userHandle])
-    trace.secret(value);
+  // A password manager can save the number as it is printed on the card.
+  const memberNumber = entered.replace(/[ -]/gu, "");
+  // Another kind of ID would be a wrong sign-in.
+  if (!/^(?:\d{7}|\d{9})$/u.test(memberNumber)) throw new JmbFailure("login-unsupported");
+  trace.secret(entered);
+  trace.secret(memberNumber);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
     puppeteer.launch(binding as unknown as BrowserWorker),
   );
@@ -137,11 +155,32 @@ export async function openSession(
     };
   });
   repeated.catch(() => {});
+  // Why no signature was given. The page only sees that none came.
+  let onRefusal: (reason: JmbFailure) => void = () => {};
+  const refused = new Promise<never>((_, reject) => (onRefusal = reject));
+  refused.catch(() => {});
+  // A signature that comes after the sign-in was given up is not used.
+  let waiting = true;
+  const proceed = () => {
+    if (!waiting || stopped) throw new JmbFailure("login-unconfirmed");
+  };
+  const answer: SignPasskey = async (request) => {
+    try {
+      proceed();
+      const assertion = await sign(request);
+      proceed();
+      return assertion;
+    } catch (error) {
+      const reason = error instanceof JmbFailure ? error : new JmbFailure("login-unconfirmed");
+      onRefusal(reason);
+      throw reason;
+    }
+  };
   try {
     const page = await step(trace, "member-tab", "browser-unavailable", async () => {
       const tab = await browser.newPage();
       await tab.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-      await installPasskey(tab, passkey);
+      await installPasskeyBridge(tab, LOGIN_ORIGIN, answer);
       await limitLogin(tab, onRepeat);
       return tab;
     });
@@ -170,12 +209,21 @@ export async function openSession(
         await step(trace, "login-page", "login-form-unsupported", () =>
           Promise.race([openForm(page), repeated]),
         );
-        await step(trace, "member-login", "login-unconfirmed", () =>
-          submitPasskey(page, passkey, beforeLogin, () => stopped),
-        );
-        await step(trace, "login-return", "login-unconfirmed", () =>
-          Promise.race([settle(page, "detail", "login-unconfirmed"), repeated]),
-        );
+        try {
+          await step(trace, "member-login", "login-unconfirmed", () =>
+            submitNumber(page, memberNumber, beforeLogin, () => stopped),
+          );
+          await step(trace, "login-return", "login-unconfirmed", () =>
+            Promise.race([
+              refused,
+              // The signature is made within this time too.
+              settle(page, "detail", "login-unconfirmed", SIGN_IN_TIMEOUT_MS),
+              repeated,
+            ]),
+          );
+        } finally {
+          waiting = false;
+        }
       },
       read: () => step(trace, "read-detail", "detail-unsupported", () => page.evaluate(readDetail)),
       async readActivity(whole) {
