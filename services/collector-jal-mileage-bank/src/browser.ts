@@ -1,8 +1,6 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
-import {
-  installPasskeyBridge,
-  type SignPasskey,
-} from "../../../packages/collection/src/passkey-bridge";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
+import { installPasskeyBridge } from "../../../packages/collection/src/passkey-bridge";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { JmbFailure, type Failure, type MemberSession } from "./collection";
 import {

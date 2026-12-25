@@ -15,7 +15,7 @@ import type {
   Assertion,
   PasskeyRequest,
   SignPasskey,
-} from "../../../packages/collection/src/passkey-bridge";
+} from "../../../packages/collection/src/passkey";
 import {
   apiHost,
   balanceAnswer,

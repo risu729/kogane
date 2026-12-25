@@ -3,7 +3,7 @@
 // Puppeteer names differ.
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { chromium } from "playwright";
-import type { SignPasskey } from "../../../packages/collection/src/passkey-bridge";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";

@@ -1,6 +1,8 @@
 // Answers a page's passkey request with a signature made elsewhere (ADR 0160).
 // The browser never gets a private key.
 
+import type { PasskeyRequest, SignPasskey } from "./passkey";
+
 /** The structural slice of Puppeteer this needs, whose event maps are generic. */
 interface CdpClient {
   send(method: string, params?: object): Promise<any>;
@@ -13,29 +15,6 @@ interface BridgedPage {
     ...names: Parameters<typeof passkeyBridge>
   ): Promise<unknown>;
 }
-
-/** What the page asks its passkey for, and the origin that asked. */
-export interface PasskeyRequest {
-  origin: string;
-  request: {
-    challenge: string;
-    rpId?: string;
-    allowCredentials: { type: string; id: string }[];
-    userVerification?: string;
-  };
-}
-
-/** A signature over that request. Every value but the type is base64url. */
-export interface Assertion {
-  credentialId: string;
-  clientDataJSON: string;
-  authenticatorData: string;
-  signature: string;
-  userHandle: string | null;
-}
-
-/** Signs one request. The private key stays with whoever implements this. */
-export type SignPasskey = (input: PasskeyRequest) => Promise<Assertion>;
 
 const BINDING = "__koganePasskey";
 const ANSWER = "__koganePasskeyAnswer";

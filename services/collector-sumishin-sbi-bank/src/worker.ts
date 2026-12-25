@@ -8,7 +8,7 @@ import {
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
 import { collect, requestedMonths, SbiBankFailure } from "./collection";
-import type { SignPasskey } from "../../../packages/collection/src/passkey-bridge";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { persistSumishinSbiBankRun } from "./storage";
 
 interface Dependencies {

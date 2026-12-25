@@ -7,7 +7,7 @@
 // read is asked again; every other answer ends the run with its closed code, so
 // no sign-in follows it. Values never leave in an error or a log line.
 
-import type { Assertion, PasskeyRequest } from "./passkey-bridge";
+import type { Assertion, PasskeyRequest } from "./passkey";
 
 /** Recludat accepts a token for this audience only. */
 export const RECLUDAT_LOGIN_AUDIENCE = "recludat-vault/kogane-login-v1";

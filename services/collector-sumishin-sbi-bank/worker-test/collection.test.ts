@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { SbiBankFailure, type MemberSession } from "../src/collection";
-import type { Assertion } from "../../../packages/collection/src/passkey-bridge";
+import type { Assertion } from "../../../packages/collection/src/passkey";
 import worker, { alarmCollection } from "../src/worker";
 import { balanceAnswer, monthAnswer, pointsAnswer } from "../test/bank";
 
