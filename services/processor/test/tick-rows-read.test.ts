@@ -44,6 +44,7 @@ import {
 } from "../../../packages/read-model/test/card-usage-scale-fixture.ts";
 import { QualityStore } from "../../../packages/read-model/test/collection-quality-fixture.ts";
 import { STALE_CARD_PURCHASE_KEYS_SQL } from "../../../packages/read-model/src/card-purchase-keys.ts";
+import { CURRENT_CARD_USAGE_SQL } from "../../../packages/read-model/src/card-usage.ts";
 import { completeSnapshotCandidates } from "../../../packages/read-model/src/concepts.ts";
 import {
   CANDIDATE_LIMIT,
@@ -161,7 +162,7 @@ const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   snapshotMemo: 1_750,
   // The Vpass ranking starts from each card-month's newest capture; reading
   // every published statement page again costs 24,089 and 23,137.
-  staleKeys: 10_600,
+  staleKeys: 10_200,
   cardUsage: 9_500,
 };
 
@@ -623,9 +624,39 @@ async function quietAccountRead(name: string, days: number): Promise<QuietRead> 
   return { newest, ids: results.map((row) => row["id"]), rowsRead: meta.rows_read };
 }
 
+/**
+ * `STALE_CARD_PURCHASE_KEYS_SQL` until 2026-12-25, frozen, over today's current
+ * usage text: only the check against `held_current` differs.
+ */
+const NOT_IN_STALE_KEYS_SQL = `WITH current_keys AS MATERIALIZED (
+         SELECT recognition_key FROM (${CURRENT_CARD_USAGE_SQL})
+         WHERE recognition_key IS NOT NULL
+       ), held_current AS MATERIALIZED (
+         SELECT held.event_id, held.revision
+         FROM current_keys
+         CROSS JOIN card_purchase_recognition_keys held
+           ON held.recognition_key = current_keys.recognition_key
+         WHERE held.role = 'posted'
+            OR NOT EXISTS (SELECT 1 FROM card_purchase_recognition_keys posted
+                            WHERE posted.event_id = held.event_id
+                              AND posted.revision = held.revision
+                              AND posted.role = 'posted')
+       )
+       SELECT k.event_id, k.revision, k.recognition_key, k.role, k.observation_id,
+              k.parse_run_id, c.kind, c.state,
+              (SELECT count(*) FROM card_purchase_recognition_keys all_keys
+                WHERE all_keys.event_id = k.event_id AND all_keys.revision = k.revision) AS key_count
+       FROM current_card_purchase_keys k
+       JOIN current_card_purchase_recognitions c
+         ON c.event_id = k.event_id AND c.revision = k.revision
+       WHERE c.state IN ('authorized', 'captured')
+         AND (k.event_id, k.revision) NOT IN (SELECT event_id, revision FROM held_current)
+       ORDER BY k.event_id, k.recognition_key
+       LIMIT ?3`;
+
 interface SupersededKeysRead {
-  /** Keys of the live revisions, and keys added under superseded ones. */
-  live: number;
+  /** Keys in the store, and keys added under superseded copies of their revisions. */
+  held: number;
   added: number;
   before: number;
   after: number;
@@ -657,7 +688,7 @@ async function supersededKeysRead(db: D1Database): Promise<SupersededKeysRead> {
     (await all<{ n: number }>("SELECT count(*) AS n FROM card_purchase_recognition_keys"))
       .results[0]!.n;
   const stale = (sql: string) => all(sql, 0, -1, 1000);
-  const live = await keys();
+  const held = await keys();
   const before = await stale(STALE_CARD_PURCHASE_KEYS_SQL);
   const statements: string[] = [];
   for (const table of Object.keys(tables))
@@ -681,24 +712,10 @@ async function supersededKeysRead(db: D1Database): Promise<SupersededKeysRead> {
   }
   await db.batch(statements.map((sql) => db.prepare(sql)));
   const after = await stale(STALE_CARD_PURCHASE_KEYS_SQL);
-  let notInText = STALE_CARD_PURCHASE_KEYS_SQL;
-  for (const [from, to] of [
-    [
-      /LEFT JOIN held_current holder\s+ON holder.event_id = k.event_id AND holder.revision = k.revision/u,
-      "",
-    ],
-    [
-      "holder.event_id IS NULL",
-      "(k.event_id, k.revision) NOT IN (SELECT event_id, revision FROM held_current)",
-    ],
-  ] as const) {
-    expect(notInText.split(from)).toHaveLength(2);
-    notInText = notInText.replace(from, to);
-  }
-  const notIn = await stale(notInText);
+  const notIn = await stale(NOT_IN_STALE_KEYS_SQL);
   return {
-    live,
-    added: (await keys()) - live,
+    held,
+    added: (await keys()) - held,
     before: before.rowsRead,
     after: after.rowsRead,
     notIn: notIn.rowsRead,
@@ -902,7 +919,7 @@ test("the balances of an account without new transactions cost the same after tw
 
 test("the stale-key read costs a constant per superseded key, not one pass over the held keys", () => {
   console.info("stale keys after superseded revisions", superseded);
-  expect(superseded.added).toBe(10 * superseded.live);
+  expect(superseded.added).toBe(10 * superseded.held);
   const added = superseded.after - superseded.before;
   expect(added).toBeGreaterThan(0);
   expect(added).toBeLessThanOrEqual(6 * superseded.added);

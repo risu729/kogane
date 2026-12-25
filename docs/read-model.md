@@ -456,9 +456,10 @@ stale-key read and the unrecognised count use the same two selections.
 The stale-key read still checks every live recognition key, by an anti-join on
 the revisions that hold a current key. Until 2026-12-25 it used a row-value
 `NOT IN`, for which SQLite reads the whole held set again for each key without a
-match, that is for every key of a superseded or retired revision.
-`tick-rows-read.test.ts` adds 550 such keys to a store with 55 live ones: the
-read grows by about 4 rows a key, the `NOT IN` text by about 100. See
+match: every key of a revision whose deciding rows are gone, superseded and
+retired revisions included. `tick-rows-read.test.ts` adds 550 keys of superseded
+revisions, 100 of them without a match, to a store with 55 keys: the read grows
+by about 4 rows a key, the `NOT IN` text by about 100. See
 [ADR 0129](adr/0129-d1-rows-read-latest-state.md#parser-specific-capture-lookups-2026-12-21).
 `card-usage-scale.test.ts` compares every read with the shipped text
 (`card-usage-legacy-sql.ts`) on a smaller store and fails on a plan that scans

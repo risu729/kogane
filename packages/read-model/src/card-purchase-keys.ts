@@ -71,8 +71,9 @@ const ALL_PAGES = [0, -1] as const;
  * thousand events (docs/read-model.md, "Cost").
  *
  * That check is an anti-join, not a row-value `NOT IN`: for every key without a
- * match, `NOT IN` reads all of `held_current` again to look for a NULL, and
- * every key of a superseded or retired revision is without one.
+ * match, `NOT IN` reads all of `held_current` again to look for a NULL. Every
+ * key of a revision whose deciding rows are gone is without one, and those of
+ * superseded and retired revisions stay in the table for good.
  */
 export const STALE_CARD_PURCHASE_KEYS_SQL = `WITH current_keys AS MATERIALIZED (
          SELECT recognition_key FROM ${ALL_CURRENT_USAGE}

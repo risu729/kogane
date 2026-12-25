@@ -988,11 +988,12 @@ runs fell from 2.4M to between 0.8M and 1.1M. Rows per call in the hours from
 | Stale purchase keys | 1,546,613 | 1,177,590 |
 
 The stale-key read was then the largest one, 41M rows in 35 calls. Its Vpass
-part is cheap now (about 31,000 rows). The rest was the row-value `NOT IN` that
-compared the 2,251 recognition keys with the revisions holding a current key:
-SQLite reads that whole set again for each key without a match. An equivalent
-`NOT IN` over the production keys read 758,010 rows, and an anti-join 5,910. The
-read uses an anti-join since 2026-12-25; the rows it returns are the same.
+part is cheap now (about 31,000 rows). Most of the rest was the row-value
+`NOT IN` that compared the 2,251 recognition keys with the revisions holding a
+current key: SQLite reads that whole set again for each key without a match. An
+equivalent `NOT IN` over the production keys read 758,010 rows, and an anti-join
+5,910. The read uses an anti-join since 2026-12-25; the rows it returns are the
+same.
 
 The amendment is done when, over 7 days after C, the guard's 24-hour sum stays
 below 300M and `d1_read_budget_exceeded` is never logged. Otherwise the next
