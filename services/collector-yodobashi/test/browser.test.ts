@@ -215,11 +215,18 @@ test("a provider that does not answer is told apart from an unconfirmed sign-in"
 });
 
 test("a page that submits its form by itself sends nothing", async () => {
-  const early = `document.querySelector("#password").addEventListener("input", (event) =>
-    event.target.form.submit(), { once: true })`;
+  // On the last character, so that no further typing hides a late report.
+  const early = `document.querySelector("#password").addEventListener("input", ({ target }) => {
+    if (target.value.length === ${MEMBER.password.length}) target.form.submit();
+  })`;
   form = `${FORM}<script>${early}</script>`;
   let recorded = 0;
-  const session = await open({ beforeLogin: async () => void recorded++ });
+  const session = await open({
+    beforeLogin: async () => {
+      recorded++;
+      await Bun.sleep(20);
+    },
+  });
   expect(await code(session.signIn())).toBe("login-form-unsupported");
   await session.close();
   await run.closed();

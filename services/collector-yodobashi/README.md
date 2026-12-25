@@ -47,6 +47,9 @@ reloads itself would make the browser post the form again, so
 later POST to that address before it leaves; the trace counts them as
 `login-repeats-blocked`. Only a 307 or 308 answer that names another address is
 followed there once with the same form.
+The guard also stops a form that the page submits by itself before the run
+clicks, counts it under the same name, and the run ends as
+`login-form-unsupported`.
 It stops at a refused page (403 or 429), a CAPTCHA or code request, another form
 or an unconfirmed sign-in. It answers none of them and never retries.
 `login-not-sent` means that a step before the click failed, such as an account

@@ -101,9 +101,15 @@ async function fillLogin(
   await checkForm(page, memberId, "", false);
   await page.type("#password", password);
   await checkForm(page, memberId, password, false);
-  // A page that tried to submit by itself is not the checked form.
-  if (guard.stopped) throw new YodobashiFailure("login-form-unsupported");
+  // A page that tried to submit by itself is not the checked form. Its request
+  // can be reported a moment after the page has answered.
+  const unsent = () => {
+    if (guard.stopped) throw new YodobashiFailure("login-form-unsupported");
+  };
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  unsent();
   await beforeLogin();
+  unsent();
 }
 
 async function submitLogin(
