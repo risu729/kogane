@@ -28,7 +28,7 @@ coverage are separate claims. Historical acceptance records are linked from the
 
 - The [Recruit ID Worker](../services/collector-recruit/README.md) reads the
   Recruit and Ponta balance pages as two connections. It is part of the release,
-  with both schedules disabled. The first sign-in from Browser Run, on
+  and both run daily since 2026-12-25. The first sign-in from Browser Run, on
   2026-12-25 with the password, was
   [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run).
   The Worker now signs in with a passkey signature from
@@ -61,9 +61,9 @@ coverage are separate claims. Historical acceptance records are linked from the
   [The outstanding scope](https://github.com/risu729/kogane/issues/497) includes
   dated miles.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is
-  part of the release, with a disabled schedule until its first production
-  check. A synthetic run covers registration and publication of the balance. The
-  first sign-in from Browser Run, on 2026-12-25 with the password, was
+  part of the release and runs daily since 2026-12-25. A synthetic run covers
+  registration and publication of the balance. The first sign-in from Browser
+  Run, on 2026-12-25 with the password, was
   [asked for a one-time password](sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run).
   The Worker now signs in with a passkey signature from
   [Recludat](adr/0160-collector-logins-from-recludat.md). A requested run that
