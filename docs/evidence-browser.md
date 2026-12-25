@@ -766,10 +766,10 @@ violation here:
   (phase 6, via `observation_links`).
 - No net worth, no totals, no aggregation across accounts or currencies
   (phases 11 to 13).
-- No charts. A chart is a claim about a trend, and every claim here should
-  be a row someone can trace. No charting library is a dependency either,
-  so drawing one would mean adding a package rather than calling something
-  already installed.
+- No chart library. The page 損益の推移 is the only one with charts (the owner
+  asked for them on 2026-12-25): a small SVG component,
+  `apps/web/src/line-chart.tsx`, draws amounts of one unit over dates, and every
+  amount it draws is also in a table on the page, where it can be traced.
 - No cross-source identity. `source_account` is shown as the provider
   wrote it, under its own source. Canonical accounts are phase 4.
 
@@ -862,22 +862,22 @@ each collection stage last did
 behind the same Access gate and reader authority as the other evidence routes,
 write nothing, and answer 404 where the store has no CORE 0065 scheduling
 tables. Every answer is checked by `validApiResponse` against
-`packages/observation-shared/src/collection-quality-contract.ts`. All three
-are answered by one reader, `readCollectionQuality`
+`packages/observation-shared/src/collection-quality-contract.ts`. All three are
+answered by one reader, `readCollectionQuality`
 (`services/app/src/collection-quality-api.ts`), which
 `kogane.collection-quality.read` also calls
-([agent API](agent-api.md#ui-read-pages)). The summary, the cells and the
-accounts take `detail`: absent or `summary` answers them as short lines
+([agent API](agent-api.md#ui-read-pages)). The summary, the status, the cells
+and the accounts take `detail`: absent or `summary` answers them as short lines
 derived from the answers below, and `detail=full` answers them as described
 here, which the collection quality page asks for
 ([ADR 0123](adr/0123-summary-detail-for-large-reads.md),
 [agent API](agent-api.md#ui-read-pages)). Each summary pages its lines by
-`offset`: up to 20 a page, fewer when the next would carry the tool's answer
-past 8,192 bytes, with `coverage.nextOffset` where the next page starts; a page
-whose first line alone passes that (on the summary, with its jobs under no
-source) is `413 result_limit_exceeded`, never cut
+`offset`: up to 20 a page (50 on the status), fewer when the next would carry
+the tool's answer past 8,192 bytes, with `coverage.nextOffset` where the next
+page starts; a page whose first line alone passes that (on the summary, with its
+jobs under no source) is `413 result_limit_exceeded`, never cut
 ([ADR 0123, amendment of 2026-11-21](adr/0123-summary-detail-for-large-reads.md#amendment-every-collection-quality-summary-page-is-held-to-8-kb-2026-11-21)).
-`offset` with `detail=full` on the summary or the accounts is
+`offset` with `detail=full` on the summary, the status or the accounts is
 `400 invalid_query`.
 
 - **Summary** (`/api/collection-quality?detail=full`, no other parameter): every
@@ -894,8 +894,7 @@ source) is `413 result_limit_exceeded`, never cut
   `lease_held`, `dataset_withheld`, ...). Jobs whose source registers under no
   CORE source (the Processor tick) are listed apart. More than 200 jobs or
   sources is `413 result_limit_exceeded`, never cut.
-- **Status** (`/api/collection-quality?view=status`, that query exactly, no
-  `detail`;
+- **Status** (`/api/collection-quality?view=status&detail=full`;
   [ADR 0045, amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job)):
   one line per configured job saying whether it is stuck: `lastRun` (with
   `recovered` when a successful fetch run of its source followed a failed
@@ -905,9 +904,10 @@ source) is `413 result_limit_exceeded`, never cut
   (datasets whose newest capture has no published parse, with the cells'
   reasons), and `uncollectedUse` where the source has
   [usage checks](collection.md#usage-checks-adr-0152). The page shows it as a
-  table at its top. It is compact already, so
-  it has no summary detail
-  ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)).
+  table at its top. Without `detail=full` the
+  route answers the summary: the same jobs without empty fields, the urgent ones
+  first, in pages of at most 8 KB by `offset`
+  ([amendment of 2026-12-25](adr/0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)).
 - **Cells** (`/api/collection-quality/<sourceId>?offset=N&detail=full`): per
   dataset, parser, fetch unit and period, the newest capture (run success, unit
   outcome, artifacts, raw objects stored, parse states, failure codes,

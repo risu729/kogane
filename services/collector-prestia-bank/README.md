@@ -47,13 +47,14 @@ their movements. The decision and its limits are in
   `activityAccountCount`, `activityRowCount`, `activitySkippedCount` (time
   deposits), `activityErrors` (one closed code of `PRESTIA_ACTIVITY_ERROR_CODES`
   per failed account, no account number), `statementCount`,
-  `statementListedCount` (menu rows on a daily run, every year's rows on a
-  full walk), `statementFullWalk`, `statementError` (one of
+  `statementListedCount` (menu rows on a daily run, every year's rows on a full
+  walk), `statementFullWalk`, `statementError` (one of
   `PRESTIA_STATEMENT_ERROR_CODES` in `src/statements.ts`, when a list or a PDF
   could not be read), `statementMessageCodes` (one entry per year whose list was
-  refused: the codes in brackets in the bank's message, or `none`)
-  and `signoffFailed` after a successful read, and the closed `error` code when
-  the run failed (one of `PRESTIA_ERROR_CODES` in `src/client.ts`, or
+  refused: the codes in brackets in the bank's message, or `none`; an accepted
+  empty year adds none, so `ACESLST01` here is a refused year) and
+  `signoffFailed` after a successful read, and the closed `error` code when the
+  run failed (one of `PRESTIA_ERROR_CODES` in `src/client.ts`, or
   `persistence-failed`, which replaces the read's code when the save threw). No
   provider text is logged. The alarm's result carries only `collection_failed`
   and the terminal only `collection-failed`, so this line is the only place the

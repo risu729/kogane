@@ -2,13 +2,12 @@
 // for tools on `/mcp`"). Every set that is off is left out of `tools/list`.
 // The schedule reads, the lease release, the maintenance revision (with the
 // flag off) and the operations set are also not dispatched, so a call to one
-// of their names is `unknown_tool`. The delegated command, decision,
-// schedule-job and survey-decision tools are dispatched whatever the switches
-// say, so a call reaches the adapter, answers its own refusal with `isError`
-// and is recorded once: `refused` for a 4xx, `failed` for the 5xx
-// `command_executor_unavailable` (ADR 0064); the Processor is never reached. This file
-// pins answers; it does not decide them. Synthetic identities and
-// configuration only.
+// of their names is `unknown_tool`. The delegated command, decision and
+// schedule-job tools are dispatched whatever the switches say, so a call
+// reaches the adapter, answers its own refusal with `isError` and is recorded
+// once: `refused` for a 4xx, `failed` for the 5xx `command_executor_unavailable`
+// (ADR 0064); the Processor is never reached. This file pins answers; it does
+// not decide them. Synthetic identities and configuration only.
 import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,11 +37,10 @@ const SCHEDULE_GATED_TOOLS = [
   "kogane.schedules.maintenance.read",
   "kogane.schedules.maintenance.update",
   "kogane.schedules.lease.release",
-  "kogane.schedules.survey.read",
   "kogane.schedules.read",
 ];
 /** Dispatched whatever the switches say; the adapter refuses. */
-const SCHEDULE_ADAPTER_TOOLS = ["kogane.schedules.job.update", "kogane.schedules.survey.decide"];
+const SCHEDULE_ADAPTER_TOOLS = ["kogane.schedules.job.update"];
 
 let keys: Awaited<ReturnType<typeof generateKeyPair>>;
 let jwks: { keys: unknown[] };
@@ -173,7 +171,7 @@ describe("a tool set that is off on /mcp", () => {
     expect(await recorded()).toHaveLength(COMMAND_TOOLS.length);
   });
 
-  it("SCHEDULES_ENABLED off: no schedule tool is listed; the job and survey decisions answer schedules_disabled, the others unknown_tool", async () => {
+  it("SCHEDULES_ENABLED off: no schedule tool is listed; the job update answers schedules_disabled, the others unknown_tool", async () => {
     const pipeline = untouchedPipeline();
     const configuration = { PIPELINE: pipeline };
     const names = await listed(configuration);
@@ -187,7 +185,7 @@ describe("a tool set that is off on /mcp", () => {
     expect(await recorded()).toHaveLength(SCHEDULE_ADAPTER_TOOLS.length);
   });
 
-  it("no Processor binding with SCHEDULES_ENABLED on: the three schedule writes are not listed and answer schedules_disabled; the reads and the lease release are listed", async () => {
+  it("no Processor binding with SCHEDULES_ENABLED on: the two schedule writes are not listed and answer schedules_disabled; the reads and the lease release are listed", async () => {
     const configuration = { SCHEDULES_ENABLED: "true" };
     const names = await listed(configuration);
     const writes = [...SCHEDULE_ADAPTER_TOOLS, "kogane.schedules.maintenance.update"];

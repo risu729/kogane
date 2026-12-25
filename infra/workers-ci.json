@@ -47,6 +47,31 @@
       "config": "wrangler.jsonc"
     },
     {
+      "name": "jal-mileage-bank-worker",
+      "path": "services/collector-jal-mileage-bank",
+      "config": "wrangler.jsonc"
+    },
+    {
+      "name": "recruit-worker",
+      "path": "services/collector-recruit",
+      "config": "wrangler.jsonc"
+    },
+    {
+      "name": "wester-points-worker",
+      "path": "services/collector-wester-points",
+      "config": "wrangler.jsonc"
+    },
+    {
+      "name": "yodobashi-worker",
+      "path": "services/collector-yodobashi",
+      "config": "wrangler.jsonc"
+    },
+    {
+      "name": "smart-ex-worker",
+      "path": "services/collector-smart-ex",
+      "config": "wrangler.jsonc"
+    },
+    {
       "name": "processor",
       "path": "services/processor",
       "config": "wrangler.jsonc"
@@ -79,6 +104,11 @@
     {
       "name": "st-george-worker",
       "path": "services/collector-st-george",
+      "config": "wrangler.jsonc"
+    },
+    {
+      "name": "mufg-card-worker",
+      "path": "services/collector-mufg-card",
       "config": "wrangler.jsonc"
     },
     {

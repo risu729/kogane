@@ -55,6 +55,70 @@ const html = "text/html";
 /** Artifacts as the collectors write them. */
 const SAMPLES: readonly Sample[] = [
   {
+    source: "smart-ex",
+    artifactKey: "points-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-balance",
+    unitKey: "points-balance",
+  },
+  {
+    source: "smart-ex",
+    artifactKey: "points-history/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-history",
+    unitKey: "points-history:2099-01",
+  },
+  {
+    source: "smart-ex",
+    artifactKey: "usage-history.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "usage-history",
+    unitKey: "usage-history",
+  },
+  {
+    source: "jal-mileage-bank",
+    artifactKey: "miles-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "miles-balance",
+    unitKey: "miles-balance",
+  },
+  {
+    source: "jal-mileage-bank",
+    artifactKey: "miles-activity/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "miles-activity",
+    unitKey: "miles-activity:2099-01",
+  },
+  {
+    source: "wester-points",
+    artifactKey: "points-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-balance",
+    unitKey: "points-balance",
+  },
+  {
+    source: "mufg-card",
+    artifactKey: "overview/card-syntheticfixture.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "billing-overview",
+    unitKey: "overview:card-syntheticfixture",
+  },
+  {
+    source: "mufg-card",
+    artifactKey: "confirmed/card-syntheticfixture/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "confirmed-usage",
+    unitKey: "confirmed:card-syntheticfixture:2099-01",
+  },
+  {
     source: "epos",
     artifactKey: "usage/2099-01.json",
     role: "sanitized_provider_capture",
@@ -70,6 +134,24 @@ const SAMPLES: readonly Sample[] = [
     dataset,
     unitKey: dataset,
   })),
+  ...[["recruit-point", "balances"] as const, ["ponta", "balance"] as const].map(
+    ([source, dataset]) => ({
+      source,
+      artifactKey: dataset + ".json",
+      role: "sanitized_provider_capture" as const,
+      mediaType: json,
+      dataset,
+      unitKey: dataset,
+    }),
+  ),
+  {
+    source: "yodobashi",
+    artifactKey: "balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "balance",
+    unitKey: "balance",
+  },
   {
     source: "myjcb",
     artifactKey: "conn-a/jpoint-history.json",
@@ -186,6 +268,28 @@ const SAMPLES: readonly Sample[] = [
     mediaType: html,
     dataset: "monthly-transactions",
     unitKey: "account-01",
+  },
+  {
+    source: "moneyforward-me",
+    artifactKey: "account-01-asset-history.js",
+    role: "provider_response",
+    mediaType: "text/javascript",
+    dataset: null,
+    unitKey: "account-01",
+  },
+  {
+    source: "moneyforward-me",
+    artifactKey: "link-list-before.json",
+    role: "provider_response",
+    mediaType: "application/json",
+    dataset: null,
+  },
+  {
+    source: "moneyforward-me",
+    artifactKey: "link-list-after.json",
+    role: "provider_response",
+    mediaType: "application/json",
+    dataset: null,
   },
   {
     source: "moneyforward-me",
@@ -428,6 +532,14 @@ const SAMPLES: readonly Sample[] = [
     mediaType: "application/zip",
     dataset: "pnl-data-zip",
     unitKey: "pnl-data-20260930",
+  },
+  {
+    source: "sbi-vc-trade",
+    artifactKey: `annual-report-20251231-${"c".repeat(64)}.pdf`,
+    role: "provider_document",
+    mediaType: "application/pdf",
+    dataset: null,
+    unitKey: "annual-report-20251231",
   },
   ...[
     "cash-balances",
@@ -805,9 +917,14 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  jal: ["miles-activity", "miles-balance"],
+  yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
+  "recruit-point": ["balances"],
+  ponta: ["balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
+  "mufg-card": ["billing-overview", "confirmed-usage"],
   "moneyforward-me": ["accounts-index", "account-detail", "monthly-transactions"],
   myjcb: [
     "jpoint-history",
@@ -864,10 +981,12 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
     "foreign-history-usd-csv",
     "wallet-history-202601",
   ],
+  "smart-ex": ["points-balance", "points-history", "usage-history"],
   "st-george": ["account-snapshot"],
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
   vpass: ["statement-page", "credit-snapshot"],
+  wester: ["points-balance"],
 };
 
 /** Parsers of sources no shared-R2 collector writes. */
@@ -878,17 +997,8 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["d-point-history", "d-point"],
   ["mercari-sales-history", ["mercari-family", "sales-history"]],
   ["paypay-csv", "paypay"],
-  ["mufg-card-billing-overview", "mufg-card"],
-  ["mufg-card-confirmed-usage", "mufg-card"],
-  ["recruit-point-balances", "recruit-point"],
-  ["jal-mileage-bank-miles-balance", ["jal", "miles-balance"]],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
-  ["ponta-balance", "ponta"],
-  ["smart-ex-points-balance", "smart-ex"],
-  ["smart-ex-points-history", "smart-ex"],
-  ["wester-points-balance", "wester"],
-  ["yodobashi-balance", "yodobashi"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

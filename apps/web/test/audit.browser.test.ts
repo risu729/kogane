@@ -149,7 +149,7 @@ describe.if(runnable)("the operator's audit log page", () => {
           "照合の提案（未確定の明細と確定の明細）: 3件",
           "照合の提案（取得元が示す同一の取引）: 1件",
           "判断の改訂 0件 · 確定の記録 0件",
-          "定例停止の再調査の提案（案内の変更）: 1件",
+          "カード請求と銀行引落の照合候補: 1件",
           "lane_failed",
         ])
           expect(text).toContain(expected);

@@ -3,6 +3,9 @@
 - Status: accepted (merged 2026-12-23 in
   [#2169](https://github.com/risu729/kogane/pull/2169))
 - Date: 2026-12-21 UTC
+- Amended: 2026-12-24 UTC,
+  [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines)
+  and [collection](#amendment-2026-12-24-collection)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -42,18 +45,21 @@ require exact agreement. No capture URL is admitted.
   than the confirmed one, otherwise the two rows may be swapped. All three are
   non-additive. Each capture is indivisible.
 - `confirmed-usage` binds `confirmed:{alias}:YYYY-MM` to
-  `confirmed/{alias}/YYYY-MM.json`. The payment day states the month.
-  A line carries its own usage day. Project the ten cells of both header
-  rows, with `""` for a cell the line does not show. Admit only a
-  populated single-payment line with a date, place, payment count, blank
-  instalment number and unsigned yen magnitude. Any notes or overseas
-  cell with text refuses the whole month, because it can mark a refund, a
-  foreign purchase or a changed payment. Omit holder separators. A detail
-  with no bill does not imply zero purchases.
+  `confirmed/{alias}/YYYY-MM.json`. The payment day states the month. A line
+  carries its own usage day. Project the ten cells of both header rows, with
+  `""` for a cell the line does not show. Admit only a populated single-payment
+  line with a date, place, payment count, blank instalment number and unsigned
+  yen magnitude. Any overseas cell with text, or a note other than the month
+  label of the [amendment](#amendment-2026-12-24-the-observed-usage-lines),
+  refuses the whole month, because it can mark a refund, a foreign purchase or a
+  changed payment. Omit holder separators. A detail with no bill does not imply
+  zero purchases.
 
-Three details of `confirmed-usage` are assumptions, not observations: the
+Three details of `confirmed-usage` were assumptions, not observations: the
 detail page states its payment day under `お支払日`, a single payment
-shows the count `1`, and its instalment cell is blank. A page that
+shows the count `1`, and its instalment cell is blank. The first and the
+last hold; the count does not
+([amendment](#amendment-2026-12-24-the-observed-usage-lines)). A page that
 differs is refused. One instalment line therefore refuses its whole month
 until that layout is checked.
 
@@ -82,7 +88,84 @@ on challenges or uncertain submission. The Chrome check used Pateat.
 ## Verification
 
 Synthetic tests bind card, period and labels, refuse other layouts and
-filled notes or overseas cells, and retain equal purchases. A migrated
+unknown notes or filled overseas cells, and retain equal purchases. A migrated
 store tests publication, identity, a month captured again, prior snapshot
 retention and the lack of reward promotion.
 Review card binding and collection access separately before deployment.
+
+## Amendment 2026-12-24: the observed usage lines
+
+The
+[second member check](../sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months)
+read every confirmed month one login offers. Version 1.0.0 would have refused
+each month that has a line:
+
+- The payment count is the full-width `１`, not `1`.
+- Every line has a month in `摘要`, such as `１月分`.
+
+Version 1.0.1 of both parsers accepts exactly that count and one month label
+from `１月分` to `１２月分` in `摘要`. The label is kept as shown in
+`extra._kogane.note`; the page does not say what the month dates, so nothing is
+derived from it. Any other note still refuses the month, because it can mark a
+refund or a changed payment, and so does a blank one, which was never seen. The
+overseas cells must still be blank.
+
+CORE 0177 moves the snapshot policy to 1.0.1. No capture was stored under
+1.0.0, so nothing is parsed again.
+
+## Amendment 2026-12-24: collection
+
+- Status: proposed
+- Scope: [My Digital Connect](https://github.com/risu729/kogane/issues/458),
+  after the owner asked at about 14:00 UTC to move the open issues forward.
+
+**Context.** The reader has no collector. The owner has three login IDs, each
+with one card. The
+[sign-in and the month pages](../sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months)
+were observed on 2026-12-24 for one of them. The owner also asked at 14:02 UTC
+that a scheduled run notices when something left out comes into use
+([ADR 0152](0152-usage-checks.md)).
+
+**Options considered.**
+
+- Post the sign-in and the month forms over plain HTTP. A month request with a
+  hidden value of our own was refused, and the sign-in page carries a script
+  that looks like bot detection. Imitating it is ruled out.
+- Answer the dialog with the birth month. The issuer changes that fact in spring
+  2027; the phone digits stay.
+- One Worker or one job per login. The logins share the pages, the parsers and
+  the release, and separate runs would sign in at the same time.
+- One Browser Run Worker that takes the logins in turn.
+
+**Decision.** The last option, in `kogane-mufg-card-collector`. One secret lists
+the logins with the operator's alias for each card. Every login gets a browser
+of its own, so no session carries over. Each signs in once. The page itself
+sends the password twice for that, in a background check and in the form post; a
+guard on its requests refuses any further one, and holds the form post back
+unless the page's checks were answered without an error. A refusal the page
+states concerns that login only, unless it speaks of a code or an identity
+check. A challenge on any page, an unfamiliar form or
+an outcome the page does not state stops the run before the next login.
+
+A scheduled run reads the overview and the two newest confirmed months, because
+a confirmed bill does not change; a requested run reads every month offered. A
+month is stored only when its lines add up to the billed total. CORE 0178 seeds
+the daily job disabled.
+
+What is left out is watched per card by three usage checks: payment methods
+other than `通常払い`, the registered revolving plan, and the unconfirmed month.
+Points have no check: the owner already holds some, so
+[the issue](https://github.com/risu729/kogane/issues/458) tracks their expiry
+and history.
+
+**Consequences.** The unconfirmed month is reported as in use from the first
+purchase until its bill is confirmed, which is when its lines are stored. A
+foreign purchase, an instalment, a refund or a second cardholder refuses that
+month and the run says so. The other two cards may show a layout that was never
+seen. The sign-in from Browser Run remains unproven until the first production
+run.
+
+**Verification.** Offline Chromium tests drive the real browser module through
+the sign-in, its refusals, a page that repeats its post, both hosts and the
+month pages. Worker tests check the terminal, its codes, the secret's shape and
+the log. A Processor test registers and publishes a run of this collector.

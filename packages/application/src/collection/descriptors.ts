@@ -64,7 +64,7 @@ import { ID } from "../../../evidence-contract/src/validate.ts";
  * the current version does not change is not registered again: the new
  * version's row is linked to the run it already is (`carryOver` in
  * `register-terminal.ts`, ADR 0022). Registering it again would parse the same
- * capture twice, and a Mizuho capture's transactions would be listed twice.
+ * capture twice, and its balances would show twice in the balance history.
  */
 export const REGISTRATION_CONTRACT_VERSION = "terminal-registration-v13";
 
@@ -107,15 +107,21 @@ const EXTERNAL_ID_NAMESPACE = "shared-r2";
 export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "kogane-synthetic": "kogane-synthetic",
   "mizuho-bank": "mizuho-bank",
+  "jal-mileage-bank": "jal",
   "mobile-suica": "mobile-suica",
   "moneyforward-me": "moneyforward-me",
+  "mufg-card": "mufg-card",
   myjcb: "myjcb",
   "prestia-globalpass": "global-pass",
   epos: "epos",
+  "recruit-point": "recruit-point",
+  ponta: "ponta",
+  yodobashi: "yodobashi",
   "prestia-bank": "prestia",
   "sbi-securities": "sbi-securities",
   "sbi-shinsei": "sbi-shinsei-bank",
   "sbi-vc-trade": "sbi-vc-trade",
+  "smart-ex": "smart-ex",
   "smbc-direct": "smbc-bank",
   "sony-bank": "sony-bank",
   "st-george": "st-george",
@@ -123,6 +129,7 @@ export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "v-point-pay": "v-point-pay",
   "v-point-pay-email": "v-point-pay",
   vpass: "vpass",
+  "wester-points": "wester",
 };
 
 /** The CORE source id a terminal's source registers under, or null when unknown. */
@@ -231,6 +238,42 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       ["payments", "payment-history", "points", "prepaid-balance"],
       "sanitized_provider_capture",
     ),
+  ],
+  "jal-mileage-bank": [
+    ...jsonByName(["miles-balance"], "sanitized_provider_capture"),
+    {
+      key: /^miles-activity\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "miles-activity",
+    },
+  ],
+  "recruit-point": jsonByName(["balances"], "sanitized_provider_capture"),
+  ponta: jsonByName(["balance"], "sanitized_provider_capture"),
+  "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),
+  yodobashi: jsonByName(["balance"], "sanitized_provider_capture"),
+  "smart-ex": [
+    ...jsonByName(["points-balance", "usage-history"], "sanitized_provider_capture"),
+    {
+      key: /^points-history\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "points-history",
+    },
+  ],
+  "mufg-card": [
+    {
+      key: /^overview\/card-[a-z]{16}\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "billing-overview",
+    },
+    {
+      key: /^confirmed\/card-[a-z]{16}\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "confirmed-usage",
+    },
   ],
   "prestia-bank": [
     {

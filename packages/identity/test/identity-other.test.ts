@@ -45,6 +45,9 @@ describe("non-SBI account identification", () => {
     expect(
       otherIdentity(input("jal", slot, { ...scope, kind: "transaction" })).account.status,
     ).toBe("unresolved");
+    // The activity rows name their unit as the currency of the same account.
+    const activity = { kind: "transaction", currency: "JMB_MILE", instrument: null } as const;
+    expect(otherIdentity(input("jal", slot, activity)).account).toEqual(reward.account);
     for (const instrument of ["JPY", "JAL_PAY_POINT", "FLY_ON"])
       expect(otherIdentity(input("jal", slot, { ...scope, instrument })).account.status).toBe(
         "unresolved",
@@ -348,6 +351,14 @@ describe("non-SBI account identification", () => {
     expect(otherIdentity(input("smart-ex", member, { currency: "JPY" })).account.status).toBe(
       "unresolved",
     );
+    const purchases = { kind: "transaction", currency: "JPY" } as const;
+    expect(
+      otherIdentity(input("smart-ex", "smart-ex:member:usage", purchases)).account,
+    ).toMatchObject({
+      status: "provider-local",
+      role: "merchant-purchases",
+      label: "スマートEX 利用履歴",
+    });
   });
   test("EPOS card, points and prepaid balances resolve only their own member reference", () => {
     const reward = otherIdentity(

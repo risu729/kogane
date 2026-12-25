@@ -687,7 +687,7 @@ export interface BalanceHistorySummaryPage extends Omit<
 
 // ── cash per account (ADR 0123, amendment 2026-11-20) ───────────────────
 //
-// `/api/v2/balances/cash` and `kogane.balances.read` `collection: cash`: the
+// `/api/v2/balances/cash` and `kogane.balances.read` `view: cash`: the
 // latest cash measurements of the published snapshot, one line per account,
 // with exact subtotals per unit and per source. No unit is added to another,
 // nothing is valued, and there is no net worth.
@@ -1040,7 +1040,7 @@ export interface OverviewOmitted<Status extends string> {
 
 /**
  * The summary detail of `GET /api/overview` and `kogane.store.read`
- * `{page: overview}` (ADR 0123, amendment 2026-11-19): the counts and the
+ * `{view: overview}` (ADR 0123, amendment 2026-11-19): the counts and the
  * coverage as the full answer has them, the sources as their artifact counts
  * (sources with the same count share one line), and the fetch and parse run
  * windows collapsed by status, each parse status with every failure code of

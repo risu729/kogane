@@ -40,6 +40,7 @@ export const READ_BUDGET_THROTTLED_LANES: ReadonlySet<string> = new Set([
   "card_debit_account_sweep",
   "card_settlement_sweep",
   "card_settlement_auto",
+  "own_transfer_auto",
   "purchase_recognition",
   "reward_claims_sweep",
   "reward_read_projection",

@@ -7,6 +7,7 @@ async function run(options = {}) {
   const records = [],
     logs = [],
     closed = [],
+    selectedValues = [],
     listeners = { response: [], requestfailed: [], framenavigated: [] };
   let attempts = 0,
     credentialFills = 0,
@@ -144,9 +145,14 @@ async function run(options = {}) {
         failure("activity-open");
       },
       async findMonthSelect() {
-        return { index: 0, months: [{ month: "2099-01", value: "synthetic" }] };
+        return {
+          index: 0,
+          months: options.months ?? [{ month: "2099-01", value: "synthetic" }],
+        };
       },
-      async selectMonth() {},
+      async selectMonth(_page, _index, value) {
+        selectedValues.push(value);
+      },
       async walkActivityPages(_page, stream, month) {
         failure("statement-read");
         await writeLine(stream, { type: "artifact", month, page: 1, pageCount: 1, html: "" });
@@ -166,7 +172,7 @@ async function run(options = {}) {
   try {
     await collect(
       {
-        mode: "daily",
+        mode: options.mode ?? "daily",
         user: "private-user",
         password: "private-password",
         relayToken: "private-token",
@@ -191,6 +197,7 @@ async function run(options = {}) {
     ])
       expect(traceLines.join("\n")).not.toContain(value);
     return {
+      selectedValues,
       records,
       logs,
       closed,
@@ -205,6 +212,28 @@ async function run(options = {}) {
 }
 
 describe("GLOBAL PASS container orchestration", () => {
+  test("backfill walks every offered month and daily the newest two, newest first", async () => {
+    const months = ["2099-01", "2099-03", "2099-02"].map((month) => ({
+      month,
+      value: `v-${month}`,
+    }));
+    for (const [mode, expected] of [
+      ["backfill", ["2099-03", "2099-02", "2099-01"]],
+      ["daily", ["2099-03", "2099-02"]],
+    ]) {
+      const { records, selectedValues } = await run({ mode, months });
+      expect(records[0]).toMatchObject({
+        type: "metadata",
+        availableMonths: ["2099-03", "2099-02", "2099-01"],
+        selectedMonths: expected,
+      });
+      expect(selectedValues).toEqual(expected.map((month) => `v-${month}`));
+      expect(
+        records.filter((record) => record.type === "artifact").map((record) => record.month),
+      ).toEqual(expected);
+    }
+  });
+
   test("a failed step writes a trace line with its stage and first line, never a credential", async () => {
     const result = await run({ failureStage: "activity-open" });
     const lines = result.traceLines.map((line) => JSON.parse(line));

@@ -9,7 +9,7 @@
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CHANGES_SINCE_HANDLERS } from "../../../packages/domain/src/changes-since";
-import { ACTIVITY_CURSOR_INPUTS, filteredPaging } from "../src/events-api";
+import { filteredPaging } from "../src/events-api";
 import { pageReadMcpTools, pageReadStore } from "../src/page-read-tools";
 import { seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
@@ -138,7 +138,7 @@ describe("the filtered activity list", () => {
       ["source=wise", { source: "wise" }, []],
     ] as [string, Record<string, unknown>, string[]][]) {
       const served = await page.expectSameAnswer(`/api/v2/activity?${query}`, EVENTS, {
-        collection: "activity",
+        view: "activity",
         ...args,
       });
       expect(served.status, query).toBe(200);
@@ -184,7 +184,7 @@ describe("the filtered activity list", () => {
   });
 
   it("pages by a cursor bound to its filters, and joins its pages with nothing repeated or skipped", async () => {
-    const args = { collection: "activity", account: "account_bulk" };
+    const args = { view: "activity", account: "account_bulk" };
     const first = await page.expectSameAnswer(
       "/api/v2/activity?account=account_bulk",
       EVENTS,
@@ -238,14 +238,14 @@ describe("the filtered activity list", () => {
       [`cursor=${cursor}`, {}],
     ] as [string, Record<string, unknown>][]) {
       const refused = await page.expectSameAnswer(`/api/v2/activity?${query}`, EVENTS, {
-        collection: "activity",
+        view: "activity",
         ...other,
         cursor: body.nextCursor,
       });
       expect(refused.status, query).toBe(400);
       expect(refused.body, query).toMatchObject({
         error: "cursor_mismatch",
-        mustMatch: [...ACTIVITY_CURSOR_INPUTS],
+        mustMatch: ["view", "basis", "since", "before", "account", "source"],
       });
     }
     // The same filters spelled another way are the same filters.
@@ -303,7 +303,7 @@ describe("the filtered activity list", () => {
       ],
     ] as [string, Record<string, unknown>, Record<string, unknown>, string[]][]) {
       const answer = await page.expectSameAnswer(`/api/v2/activity?${query}`, EVENTS, {
-        collection: "activity",
+        view: "activity",
         ...args,
       });
       expect(answer.status, query).toBe(200);
@@ -382,7 +382,7 @@ describe("the filtered activity list", () => {
       ],
     ] as [string, Record<string, unknown>, string, string[] | undefined][]) {
       const refused = await page.expectSameAnswer(`/api/v2/activity?${query}`, EVENTS, {
-        collection: "activity",
+        view: "activity",
         ...args,
       });
       expect(refused.status, query).toBe(400);
@@ -393,7 +393,7 @@ describe("the filtered activity list", () => {
     const obligations = await page.expectSameAnswer(
       "/api/v2/obligations?since=2099-02-01T00:00:00Z",
       EVENTS,
-      { collection: "obligations", since: "2099-02-01T00:00:00Z" },
+      { view: "obligations", since: "2099-02-01T00:00:00Z" },
     );
     expect(obligations.status).toBe(400);
     expect(obligations.body).toMatchObject({ error: "invalid_query" });
@@ -409,7 +409,7 @@ describe("the filtered activity list", () => {
     ] as const) {
       const answer = await page.direct(
         EVENTS,
-        { collection: "activity", since: "not-a-time", cursor: "c_1" },
+        { view: "activity", since: "not-a-time", cursor: "c_1" },
         grant,
       );
       expect(answer.status).toBe(403);
@@ -441,7 +441,7 @@ describe("the unfiltered activity list", () => {
     const next = await page.expectSameAnswer(
       `/api/v2/activity?offset=${first.body.nextCursor}`,
       EVENTS,
-      { collection: "activity", offset: 200 },
+      { view: "activity", offset: 200 },
     );
     expect((next.body as { items: unknown[] }).items).toHaveLength(BULK + 3 - 200);
   });

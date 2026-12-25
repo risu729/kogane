@@ -1,5 +1,5 @@
 // Cash per account (ADR 0123, amendment 2026-11-20): `GET /api/v2/balances/cash`
-// and `kogane.balances.read` `collection: cash` on a synthetic store at the
+// and `kogane.balances.read` `view: cash` on a synthetic store at the
 // scale the owner's question meets (`cash-store.ts`): every page is the same
 // answer on the route, the agent HTTP path and `/mcp`, stays under the 8 KB
 // a client shows, and the pages together list every account once with the
@@ -48,7 +48,7 @@ async function allPages(
     const args: Record<string, string> = { ...query, ...(cursor === null ? {} : { cursor }) };
     const search = new URLSearchParams(args).toString();
     const answer = await page.expectSameAnswer(`${PATH}${search ? `?${search}` : ""}`, TOOL, {
-      collection: "cash",
+      view: "cash",
       ...args,
       // The tool takes the page size as a number.
       ...(args["limit"] === undefined ? {} : { limit: Number(args["limit"]) }),
@@ -141,9 +141,9 @@ describe("cash per account", () => {
     }
   });
 
-  it("filters by source and unit, and refuses a metric, a view and a detail", async () => {
+  it("filters by source and unit, and refuses a metric, a measure and a detail", async () => {
     const broker = await page.expectSameAnswer(`${PATH}?source=sbi-securities`, TOOL, {
-      collection: "cash",
+      view: "cash",
       source: "sbi-securities",
     });
     const body = broker.body as CashPerAccountPage;
@@ -158,11 +158,11 @@ describe("cash per account", () => {
     expect(usd.subtotals.byUnit.map((entry) => entry.unit)).toEqual(["USD"]);
     for (const [query, args] of [
       ["metric=deposit.balance", { metric: "deposit.balance" }],
-      ["view=balances", { view: "balances" }],
+      ["view=balances", { measure: "balances" }],
       ["detail=summary", { detail: "summary" }],
     ] as const) {
       const refused = await page.expectSameAnswer(`${PATH}?${query}`, TOOL, {
-        collection: "cash",
+        view: "cash",
         ...args,
       });
       expect(refused.status).toBe(400);
@@ -192,7 +192,7 @@ describe("cash per account", () => {
     const mismatch = await page.expectSameAnswer(
       `${PATH}?source=smbc-bank&cursor=${encodeURIComponent(cursor)}`,
       TOOL,
-      { collection: "cash", source: "smbc-bank", cursor },
+      { view: "cash", source: "smbc-bank", cursor },
     );
     expect(mismatch.status).toBe(400);
     expect(mismatch.body).toMatchObject({ error: "cursor_mismatch" });
@@ -272,7 +272,7 @@ describe("cash per account", () => {
     const next = await page.expectSameAnswer(
       `${PATH}?cursor=${encodeURIComponent(first.page.nextCursor!)}`,
       TOOL,
-      { collection: "cash", cursor: first.page.nextCursor! },
+      { view: "cash", cursor: first.page.nextCursor! },
     );
     expect(next.status).toBe(410);
     expect(next.body).toMatchObject({ error: "context_expired" });
@@ -285,7 +285,7 @@ describe("cash per account", () => {
     // The bytes the page is held to are the text `/mcp` answers.
     const answer = await page.mcpMessage({
       method: "tools/call",
-      params: { name: TOOL, arguments: { collection: "cash", limit: 500 } },
+      params: { name: TOOL, arguments: { view: "cash", limit: 500 } },
     });
     const text = answer["result"].content[0].text as string;
     const body = answer["result"].structuredContent.data as CashPerAccountPage;
@@ -319,7 +319,7 @@ describe("cash per account", () => {
     ]);
     const source = line.references[0]!.source;
     const refused = await page.expectSameAnswer(`${PATH}?source=${source}`, TOOL, {
-      collection: "cash",
+      view: "cash",
       source,
     });
     expect(refused.status).toBe(413);
@@ -356,13 +356,13 @@ describe("the measure read on D1", () => {
 });
 
 describe("the published tool", () => {
-  it("names the cash collection within the description bound a client accepts", async () => {
+  it("names the cash view within the description bound a client accepts", async () => {
     const listed = await page.mcpMessage({ method: "tools/list" });
     const tool = (
       listed["result"].tools as { name: string; description: string; inputSchema: any }[]
     ).find((entry) => entry.name === TOOL)!;
     expect(tool.description.length).toBeLessThanOrEqual(2048);
-    expect(tool.inputSchema.properties.collection.enum).toEqual(["latest", "history", "cash"]);
+    expect(tool.inputSchema.properties.view.enum).toEqual(["latest", "history", "cash"]);
     for (const term of [
       "`cash`",
       "deposit.balance",

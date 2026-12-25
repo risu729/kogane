@@ -242,7 +242,7 @@ describe("one account entity reached through two references", () => {
     });
     // `kogane.balances.read` reads the same snapshot through the same service.
     const overMcp = await page.mcp("kogane.balances.read", {
-      collection: "latest",
+      view: "latest",
       source: "smbc-bank",
       limit: 50,
     });

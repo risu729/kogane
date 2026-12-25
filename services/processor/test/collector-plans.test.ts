@@ -1014,12 +1014,25 @@ test("moneyforward-me: an account without a ledger registers beside one with mon
         "account-detail-02.html",
         `<html><body><section class="accounts-form">synthetic</section></body></html>`,
       ),
+      {
+        dataset: "asset-history",
+        filename: "account-02-asset-history.js",
+        mediaType: "text/javascript; charset=utf-8",
+        body: "var categoriesData = ['2099-01-01']",
+      },
+      {
+        dataset: "link-list",
+        filename: "link-list-before.json",
+        mediaType: "application/json",
+        body: `{"account_list":[]}`,
+      },
     ],
     failures: [],
   });
-  const registered = await registerPlan(plan, 5);
+  const registered = await registerPlan(plan, 7);
   expect(registered.runStatus).toBe("success");
-  expect(registered.units.map((unit) => unit.artifacts).sort()).toEqual([1, 2]);
+  // The asset history counts in its account's unit, the list of links in none.
+  expect(registered.units.map((unit) => unit.artifacts).sort()).toEqual([2, 2]);
   for (const unit of registered.units)
     expect(unit.unit_key).toMatch(/^moneyforward-account-v2-[0-9a-f]{64}$/u);
 });

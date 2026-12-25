@@ -3,6 +3,7 @@ import { parseCredential } from "./credential";
 import { UnknownResponseShapeError } from "./errors";
 import { parseCollectionResult } from "./local/windows-chrome-collector";
 import { assertReadAllowed, getReadRoute } from "./read-allowlist";
+import type { TerminalReport } from "../../../packages/collection/src/index";
 import type { CollectionFailure, RawArtifact, ReadOperationId } from "./types";
 
 const REQUIRED_OPERATIONS = [
@@ -12,6 +13,8 @@ const REQUIRED_OPERATIONS = [
   "top.balance-summary-and-stage",
   "common.exchange-rate",
   "yen-deposit.account",
+  "yen-deposit.product-details",
+  "foreign-deposit.product-details",
   "account.casa-activity-specific-period",
   "reports.list",
   "reports.download",
@@ -20,6 +23,8 @@ const REQUIRED_OPERATIONS = [
 export interface CollectorOutput {
   artifacts: RawArtifact[];
   failures: CollectionFailure[];
+  /** This run's usage check answers (ADR 0152). */
+  usageChecks: TerminalReport[];
 }
 
 export async function collectSbiShinsei(options: {
@@ -42,7 +47,11 @@ export async function collectSbiShinsei(options: {
       options.now?.() ?? new Date(),
       options.storedReportPeriods,
     );
-    return { artifacts: result.artifacts, failures: result.failures };
+    return {
+      artifacts: result.artifacts,
+      failures: result.failures,
+      usageChecks: result.usageChecks,
+    };
   } finally {
     credential.powerDirectPassword = "";
   }

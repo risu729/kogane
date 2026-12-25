@@ -99,6 +99,13 @@ the source's execution lease in D1 (`SCHEDULE_DB`). Runs are stored in the
 shared `DATA` bucket, not a private one
 ([below](#addendum-switch-to-shared-data-r2-u09)).
 
+Domestic holdings state no current price (`--`) in the weekday 06:00 JST run and
+state one after the Tokyo close; US prices are present at 06:00 and were absent
+in the one weekday-evening capture before the US market opened. The job can
+therefore hold a second, weekday-evening run beside the morning one
+([ADR 0039 amendment](../adr/0039-alarm-schedule-management.md#amendment-a-daily-job-may-have-further-runs-2026-12-24));
+its times are settings, shown on `/schedules`.
+
 For the initial backfill, 2024-08-28–2026-05-29 was split into eight
 non-overlapping intervals of at most 90 days. All runs succeeded, domestic 8/8
 and foreign 8/8, with failure 0, and were saved to private R2. The recent
@@ -123,6 +130,13 @@ were retained.
   form, no result table, and the fixed message
   `指定された条件での約定履歴は見つかりませんでした。` (no executions matched
   the selected conditions).
+- Domestic result table, checked again on 2026-12-24 in the owner's browser with
+  eight 90-day windows: one heading row (約定日, 銘柄 コード 市場, 取引
+  預り/課税, 約定数量 約定単価, 手数料/諸経費等 税額, 受渡日 受渡金額/決済損益,
+  株価 アラート) and one row of seven cells per execution, with no other row.
+  The page states the window's number of executions as `明細数 N件`. The
+  collector's reading rules, run on these raw responses, accepted every window
+  that had executions and read the others as empty.
 - Foreign: the observed read navigation reaches
   `member.c.sbisec.co.jp/foreign/account/trade-history`.
   `GET /foreign/api/account/trade-history` returns exactly
@@ -1810,3 +1824,85 @@ filters as above; counts, order and equalities only, no values copied) found:
 
 The collector reads the next pages by this offset
 ([ADR 0106](../adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-24-a-history-over-30-rows-is-read-page-by-page)).
+
+## 2026-12-24: the hybrid deposit line is the SBI Shinsei Hyper deposit
+
+The `SBI_HYBRID_DEPOSIT` category of the current account assets kept its name
+from the deposit at Sumishin SBI Net Bank. An aggregate over the stored parses
+(counts of equalities, no values) compared it with SBI Shinsei Bank's own
+balance of product 603 (SBIハイパー預金) in the nearest capture within 6 hours:
+
+- both stated a balance in 42 pairs and were equal in all 42;
+- in the other 5 pairs the line was absent and the bank's balance was zero.
+
+The bank describes the deposit as one whose balance is reflected in SBI
+Securities' buying power and moves to SBI Securities on the settlement date
+([transfer flow](https://www.sbishinseibank.co.jp/retail/yen/sbihyper/transfer_flow/)).
+So the line restates a balance another source states directly, and the asset
+value of a date does not read it
+([ADR 0056](../adr/0056-as-of-price-fx-selection.md#amendment-2026-12-24-asset-value-on-a-date)).
+
+`DOMESTIC_DEPOSIT`, the broker's own yen cash, is a separate line: it was
+present beside the hybrid line in 29 captures and absent in 104, and in every
+capture the `summaryDetails` lines stated added up to `summary`. An absent line
+is therefore one the provider does not count, but it is not recorded as zero.
+
+## 2026-12-24: where a new product would show
+
+Read-only looks in the owner's signed-in browser, for the usage checks of
+[ADR 0152](../adr/0152-usage-checks.md). Labels, codes and field names only; no
+order, transfer or setting was touched.
+
+**My資産.** `GET /account/api/assets/valuations/current` lists fewer categories
+in `summaryDetails` than the page's public script names, so a category appears
+to be listed only once the account has something in it. Whether one stays listed
+after everything in it is sold was not observed. The script names
+`DOMESTIC_STOCK_SPOT`, `DOMESTIC_STOCK_MARGIN`, `FOREIGN_STOCK_US`, `FUND`,
+`FOREIGN_MMF`, `DOMESTIC_BOND`, `FOREIGN_BOND`, `DOMESTIC_DEPOSIT`,
+`DEPOSIT_CHILD_NISA`, `FOREIGN_DEPOSIT`, `SBI_HYBRID_DEPOSIT`, `SBI_WRAP` and
+`IDECO`. The one element of `summaryDetailItems` seen since November has the
+category `DOMESTIC_DEPOSIT` and the detail `DEPOSIT_GENERAL`.
+
+**Product accounts.** お取引関連・口座情報 shows for 国内株式信用, 米国株式信用,
+FX, 店頭CFD, 取引所CFD, 先物・オプション, 商品先物, 金・銀・プラチナ and ST
+whether the account is open. An account can be open for years before it is used,
+so this list says nothing about use.
+
+**Money moves there by transfer.** The yen statement
+(`/banking/yen/detail-history`) offers the filters 各商品取引口座からの振替入金
+and 各商品取引口座への振替出金, and its script labels `totalTransDepositCount`
+振替入金額合計（N件）. A count above 0 means that such an account was funded or
+emptied in the two years the statement covers. Money that has been there for
+longer does not show, and no transfer row has been observed that would prove
+which accounts it covers. The filters also offer kinds that the parser does not
+read: クレカ・引落, 償還金, 貸株, ポイント and 有料情報.
+
+**Metals** have a site of their own, `gold.sbisec.co.jp`, reached from
+口座管理. Its account page reads `POST /midas/get-account-information` with an
+empty body and gets the cash and each metal's quantity. The collector does not
+read it, because a transfer must come first.
+
+The collector's checks
+(`services/collector-sbi-securities/src/usage-checks.ts`):
+
+| Check                                            | Read from                                                                                                |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `fund`, `foreign-mmf`, `bond`, `margin-position` | the categories of those names in My資産                                                                  |
+| `other-holding`                                  | any other category than those and the collected ones, or a `categoryDetail` other than `DEPOSIT_GENERAL` |
+| `product-account-transfer`                       | the two transfer counts of the yen statement                                                             |
+| `other-yen-cash`                                 | a `detailKbn` label the parser does not read, on every page                                              |
+| `other-foreign-cash`                             | page 1 of the foreign statement with `currencyCode=` empty, against the USD statement                    |
+| `other-income`, `other-realised-gain`            | the categories of the dividend summary and of the summary of all gains                                   |
+
+The checks on a cash statement say `unused` only when the collector accepted the
+whole statement. My資産 states no number of rows, so a row missing without an
+error marker would not be noticed.
+
+Only `other-foreign-cash` makes a request of its own. Its answer is not stored.
+
+**Not watched.** My資産 covers US stocks held in cash, bonds in yen or US
+dollars and an iDeCo that is linked to it. Stocks of other countries, bonds in
+other currencies, US margin and security tokens show in none of the checks,
+unless they bring another currency into the foreign statement or a new category
+into My資産. For security tokens the menu opens only a list of offers
+(`/marble/trade/st/newIssueSt.do`).

@@ -19,7 +19,11 @@
   2026-10-09 in #590); 2026-11-22,
   [a known-at offset no zone uses is refused](#amendment-2026-11-22-a-known-at-offset-no-zone-uses-is-refused)
   (`packages/domain/src/zone-offset.ts`; accepted, merged 2026-11-22 in
-  [#1578](https://github.com/risu729/kogane/pull/1578))
+  [#1578](https://github.com/risu729/kogane/pull/1578)); 2026-12-24,
+  [asset value on a date](#amendment-2026-12-24-asset-value-on-a-date)
+  (`packages/domain/src/portfolio-value.ts`,
+  `packages/application/src/query/portfolio-value.ts`; the policies are the
+  owner's decision, the implementation is proposed)
 - Related: [ADR 0019](0019-dated-reported-state.md) (the exclusive bound of a
   date), [ADR 0004](0004-payment-type-shapes-from-evidence.md) (unobserved
   semantics stay unsupported),
@@ -282,7 +286,9 @@ With synthetic data only:
 ## Open policy questions
 
 None of these is decided here. Each recommendation is a **recommendation**,
-held only in a `PROPOSED_*` constant where it is a value.
+held only in a `PROPOSED_*` constant where it is a value. The owner has since
+decided them for the asset value of a date
+([amendment of 2026-12-24](#amendment-2026-12-24-asset-value-on-a-date)).
 
 1. **FX freshness for `fx-sbi-shinsei-mid-v1`.** Recommendation: 4 calendar
    days (the plan's figure; covers a weekend and a holiday).
@@ -626,3 +632,109 @@ With synthetic instants only:
   `+15:00`, `+18:00`, `-13:00` and `-14:00` read `offset_zone_unsupported`.
 - `mise run //packages/domain:ci`, `//packages/read-model:ci`,
   `//packages/application:ci` and `mise run ci:root`.
+
+## Amendment (2026-12-24): asset value on a date
+
+### Context
+
+The selection and the valuation above existed without a policy anyone had
+chosen, so nothing used them. The owner was shown one proposal with the prices,
+their periods, what the total contains and one exception, and approved it as
+written on 2026-12-24. The owner also asked for three deposits the proposal had
+left out: Sony Bank, St.George and SMBC's foreign ordinary deposit.
+
+### Decision
+
+- **Prices** (`ASSET_PRICE_POLICY`, `ASSET_FX_POLICY`; an id never starts with
+  `proposal:`). A price is found by when it was captured:
+
+  | Held                   | Worth                                                                                               | Used for         |
+  | ---------------------- | --------------------------------------------------------------------------------------------------- | ---------------- |
+  | domestic stock         | quantity × SBI Securities' current price captured outside the Tokyo session (weekdays 09:00–15:30) | 3 days           |
+  | US stock               | quantity × SBI Securities' price in dollars captured in the morning (06:00–12:00)                   | 3 days           |
+  | foreign currency       | SBI Shinsei's mid rate into yen, for a balance at any institution                                   | 4 days           |
+  | deposit, cash          | the balance the institution stated                                                                  | 3 days           |
+  | BTC at SBI VC Trade    | the yen amount SBI VC Trade states beside the balance                                               | 3 days           |
+
+  Days are calendar days from the capture to the date. A closed market needs no
+  rule of its own: the last close stays in use while captures repeat it.
+
+- **BTC is the one exception** to "a provider's own valuation of a holding is
+  never its value". No other unit has it: another coin is
+  `unit_not_supported`.
+
+- **Capture windows.** `PriceSelectionPolicy` gains an optional
+  `captureWindows`: per rule, the weekdays and hours, by the clock of the
+  policy's zone, in which a capture counts. A capture outside them is excluded
+  as `outside_capture_window` and an earlier one inside them is used. SBI
+  Securities' field is a current price, so this is what makes it a close. A
+  policy without the field behaves as before.
+
+- **One direct reading per account** (`BALANCE_VALUE_RULES`). The table names,
+  per source, the balance that counts. A second view of the same account
+  (an available balance beside a ledger balance, SBI Shinsei's own yen page) is
+  not used. PRESTIA states only an available amount for its
+  accounts, so that is the balance there. Two rows of one account and unit are
+  both left unvalued (`balance_repeated`).
+
+- **Two readings the dated state leaves out.** Sony Bank's ordinary deposits
+  come from the last row of the newest official CSV of each currency, because
+  the CSV states the balance after each transaction, up to the day before its
+  capture. SBI Securities' own yen cash comes from the `DOMESTIC_DEPOSIT` line
+  of its asset summary. A capture that does not state such a balance is named in
+  `balancesNotStated`; an older capture's figure is not carried over.
+
+- **The total is stated and always called partial.** It adds the valued items
+  across sources, whatever is not valued. Money Forward balances (they restate
+  accounts read directly), debts (#551), points, prepaid balances and products
+  without a reading here are never in it, and every answer says so. An item
+  without a value carries one closed reason and is never zero. This settles, for
+  this answer only, the open item on a cross-source total: each balance is read
+  from the institution that holds it.
+
+- **SBI Securities' `SBI_HYBRID_DEPOSIT` line is not read.** It is the SBI Hyper
+  deposit at SBI Shinsei Bank, which that bank states itself
+  ([the check](../sources/sbi-securities.md#2026-12-24-the-hybrid-deposit-line-is-the-sbi-shinsei-hyper-deposit));
+  adding both would count it twice.
+
+- **One reader behind the route, the page and the agent read**
+  (`GET /api/v2/asset-value`, 資産評価額, `kogane.asset-value.read`), served
+  where the reported state is and under the same authority. The default answer
+  is a summary held to 8 KB (ADR 0123): the total, the sources and the coverage
+  are always whole, and only items are left out, smallest value first, and
+  counted.
+
+- **Unchanged.** `queryValuationOnDate`, its total and its refusals, the report
+  job and existing fixed reports.
+
+### Consequences
+
+- Between a trade and its settlement the cash and the shares can overlap. SBI
+  Shinsei debits the Hyper deposit on the settlement date, while SBI Securities
+  lists a bought share at once: until settlement a purchase is in the total as
+  shares and as cash, and a sale as neither. Nothing corrects this yet; it needs
+  the trade events of Phase 4.
+- The knowledge mode is `current`: a price corrected later changes the answer
+  for a past date, and its context id.
+- A date before a source's first capture has no value for it; the container is
+  listed as missing.
+- The questions on a non-yen base, on another broker's price, on market
+  calendars and on external sources stay as recommended above: yen only, none,
+  none, none.
+
+### Verification
+
+- `packages/domain/test/market-data.test.ts`: the window's edges in the
+  policy's zone, an earlier capture used instead, a date without a time of day,
+  malformed windows.
+- `packages/domain/test/portfolio-value.test.ts`: the approved numbers and the
+  balance table written out, the yen text, the period of a balance.
+- `packages/application/test/portfolio-value-query.test.ts`: each kind of item
+  over the migrated schema, one balance per account, every reason a store can
+  produce, the total beside unvalued items, missing captures, balances a capture
+  does not state and the context id.
+- `packages/application/test/asset-value-summary.test.ts`: the summary's order,
+  bytes and counts, and what the wire contract refuses.
+- `services/app/test/page-read-asset-value.test.ts` and
+  `apps/web/test/asset-value.browser.test.ts`: the route, the agent read and the
+  page over synthetic captures.

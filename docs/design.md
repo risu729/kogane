@@ -1,9 +1,10 @@
 # Design
 
-Kogane is a personal finance data platform. It collects information from
-banks, card issuers, brokers, crypto exchanges, and reward programs, and
-preserves it in a form that allows balances, valuations, profit and loss, and
-tax figures to be recomputed later under different rules.
+Kogane is a personal finance data platform. It collects information from banks,
+card issuers, brokers, crypto exchanges, and reward programs, and preserves it
+in a form that allows balances, valuations, and profit and loss to be
+recomputed later under different rules. It does not calculate tax ([no tax
+calculation](calculation-and-reports.md#no-tax-calculation)).
 
 It is not a budgeting app. The UI and the AI/MCP interface are thin layers on
 top of the data platform.
@@ -30,16 +31,17 @@ alongside the main account/event/valuation/P&L sequence.
 
 Financial data models are almost always wrong on the first attempt: providers
 change amounts after the fact, external IDs are unstable, FX and fees are
-ambiguous, and tax rules differ per jurisdiction and change over time. Instead
-of trying to design the correct model up front, Kogane optimizes for the
-ability to re-derive everything from raw evidence when the model turns out to
-be wrong.
+ambiguous, and lot methods and price policies differ and change over time.
+Instead of trying to design the correct model up front, Kogane optimizes for
+the ability to re-derive everything from raw evidence when the model turns out
+to be wrong.
 
 ## Requirements That Drive the Design
 
 - Many accounts and cards across multiple institutions.
 - Multiple jurisdictions and currencies (initially Japan and Australia, JPY
-  and AUD), including income tracking for tax purposes in both.
+  and AUD), with the income of both readable as facts for an agent that works
+  out tax.
 - Assets beyond fiat money: securities, crypto, reward points, and airline
   miles.
 - Serverless hosting on Cloudflare.
@@ -70,8 +72,7 @@ C. Interpretation
 
 D. Derived analysis
    What a versioned calculation produced.
-   Positions, lots, valuations, net worth, P&L, tax views, expiry
-   forecasts.
+   Positions, lots, valuations, net worth, P&L, expiry forecasts.
 ```
 
 Layer transitions have different rules:
@@ -91,7 +92,7 @@ Layer transitions have different rules:
 | ---------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | Immutable              | raw objects, fetch history, source observations, historical price observations | Append-only. Never updated or deleted, except by the two migrations and the digest repair below. |
 | Versioned / corrigible | identity mappings, observation links, event interpretation, classification     | May be corrected; corrections are tracked.                                                       |
-| Derived / disposable   | current balances, positions, P&L, net worth, tax calculations, dashboards      | Freely regenerated from the layers above.                                                        |
+| Derived / disposable   | current balances, positions, P&L, net worth, dashboards                        | Freely regenerated from the layers above.                                                        |
 
 What a collector may write in the first place is narrower than what it
 reads: credentials and full payment-instrument numbers are removed before an
@@ -224,7 +225,7 @@ corporate action
              ┌──────────────────┐
              │  DERIVED MODELS  │  positions, lots, valuations,
              │  (regenerable)   │  net worth, P&L, FX attribution,
-             └──────────────────┘  tax views, expiry forecasts
+             └──────────────────┘  expiry forecasts
 ```
 
 ## Data Model Decisions
@@ -323,13 +324,11 @@ confidence: 0.0 – 1.0
 
 The canonical facts are acquisition and disposal events (plus corporate
 actions and fees). Which lots a sale consumed depends on methodology (FIFO,
-average cost, specific identification, jurisdiction-specific tax rules), so
-lots are generated per methodology and per jurisdiction:
+average cost, specific identification), so lots are generated per methodology:
 
 ```text
-tax_lots(jurisdiction=JP, methodology=...)
-tax_lots(jurisdiction=AU, methodology=...)
 investment_lots(methodology=FIFO)
+investment_lots(methodology=average_cost)
 ```
 
 Broker-reported cost basis is kept as a provider-reported measurement, not
@@ -337,12 +336,11 @@ adopted as truth.
 
 ### P&L is a calculation, not a column
 
-P&L depends on base currency, price policy, FX policy, lot method, fee
-treatment, and tax context. It is computed as
-`analysis(as_of, base_instrument, methodology, …)` and decomposable into
-market movement, FX movement, dividends, fees, and realized/unrealized parts.
-Snapshots of results may be cached with a `calculation_version`, as read
-models only.
+P&L depends on base currency, price policy, FX policy, lot method, and fee
+treatment. It is computed as `analysis(as_of, base_instrument, methodology, …)`
+and decomposable into market movement, FX movement, dividends, fees, and
+realized/unrealized parts. Snapshots of results may be cached with a
+`calculation_version`, as read models only.
 
 ### Market data is a separate domain, but used prices are archived
 
