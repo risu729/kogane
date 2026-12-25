@@ -180,9 +180,11 @@ export function describePage() {
       .filter((node) => !cards.some((card) => card.contains(node)))
       .map(label),
     limits: limits(),
-    // What held the page up: whole seconds for each request of three or more.
-    slow: performance
-      .getEntriesByType("resource")
+    // What held the page up: whole seconds for each ended request of three or
+    // more, the page's own included.
+    slow: ["navigation", "resource"]
+      .flatMap((type) => performance.getEntriesByType(type))
+      .map((entry) => ({ name: entry.name, duration: entry.responseEnd - entry.startTime }))
       .filter(({ duration }) => duration >= 3_000)
       .slice(0, 20)
       .flatMap(({ name, duration }) =>

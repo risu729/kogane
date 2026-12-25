@@ -191,6 +191,37 @@ test("a request that held the page up is named by its route", () => {
   ]);
 });
 
+test("the page's own slow answer and a slow script are measured", async () => {
+  const context = await browser.newContext();
+  try {
+    await context.route("**/*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3_100));
+      const script = route.request().url().endsWith("slow.js");
+      await route.fulfill(
+        script
+          ? { contentType: "text/javascript", body: "" }
+          : { contentType: "text/html", body: '<script src="/ibank/slow.js"></script>' },
+      );
+    });
+    const page = await context.newPage();
+    await page.goto(origin + "/ibank/accountDetails.action?index=0");
+    const lines = [];
+    await createStructureReader(run, (line) => lines.push(JSON.parse(line)))(page, {
+      page: "portfolio",
+    });
+    const slow = lines.find(({ part }) => part === "slow").items;
+    assert.deepEqual(
+      slow.map(({ route, seconds }) => [route.path, seconds]),
+      [
+        ["/ibank/accountDetails.action", 3],
+        ["/ibank/slow.js", 3],
+      ],
+    );
+  } finally {
+    await context.close();
+  }
+});
+
 test("a history of 500 rows does not hide a later link, and row ids repeat as one", async () => {
   const row = (index) => `<tr><td><a id="txn_${index}" href="/ibank/row.action">x</a></td></tr>`;
   const rows = Array.from({ length: 500 }, (_, index) => row(index)).join("");

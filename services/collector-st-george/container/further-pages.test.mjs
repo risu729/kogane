@@ -1,5 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 import { readState } from "./browser.mjs";
 import { extractAccountDetails } from "./extract.mjs";
@@ -497,6 +498,8 @@ test("the first listed statement is asked for once and only its kind is told", a
     [{ contentType: "application/json", body: "{}" }, "file-other"],
     [{ status: 500, body: "<html>Shop A" }, "file-refused"],
     [undefined, "route-refused", "action=order"],
+    [{ status: 403, body: "" }, "http-denied"],
+    [{ status: 429, body: "" }, "http-denied"],
   ]) {
     const { requests, steps, text } = await open((method, url) =>
       url.pathname.endsWith("viewStmt_processStatement.action")
@@ -517,10 +520,28 @@ test("the first listed statement is asked for once and only its kind is told", a
   }
 });
 
+test("a statement sent on to an order is not followed", async () => {
+  const { requests, steps } = await open((method, url) => ({
+    ...(url.pathname.endsWith("viewStmt_processStatement.action")
+      ? { status: 302, headers: { location: "/ibank/viewStmt_confirm.action" } }
+      : {
+          body: url.pathname.endsWith("accountDetails.action")
+            ? details({ links: LINKS })
+            : method === "POST"
+              ? '<a href="/ibank/viewStmt_processStatement.action?newPage=true&index=0">View</a>'
+              : statementForm(),
+        }),
+  }));
+  assert.deepEqual(steps.at(-1), ["statement-file", "route-refused"]);
+  assert.ok(!requests.some((request) => request.includes("confirm")));
+});
+
 test("the account page the run left open is not loaded again", async () => {
   const { requests, histories } = await open(
-    (method) => ({
-      body: details({ rows: method === "POST" ? answered(ROWS) : "" }),
+    (method, url) => ({
+      body: details({ rows: method === "POST" ? answered(ROWS) : "" })
+        .replace("12345678", `1234567${url.searchParams.get("index")}`)
+        .replace("index=0", `index=${url.searchParams.get("index")}`),
     }),
     { accounts: 2, startOn: 1 },
   );
@@ -528,7 +549,13 @@ test("the account page the run left open is not loaded again", async () => {
     requests.map((request) => request.split(" ")[0]),
     ["GET", "POST", "GET", "POST"],
   );
-  assert.equal(histories.filter(Boolean).length, 2);
+  const keys = ["12345670", "12345671"].map((number) =>
+    createHash("sha256").update(["st-george", "123456", number].join("\0")).digest("hex"),
+  );
+  assert.deepEqual(
+    histories.map(({ accountKey }) => accountKey),
+    keys,
+  );
 });
 
 test("a statement form that is not the observed one is left alone", async () => {

@@ -10,6 +10,7 @@ const DETAILS = "/ibank/accountDetails.action";
 // statement is another page (`orderAccountStatement.do`), never opened here.
 const HISTORY = "/ibank/showTransactionHistory.action";
 const STATEMENTS = "/ibank/viewStmt_processSubmit.action";
+const STATEMENT = "/ibank/viewStmt_processStatement.action";
 const VIEW_PAGE = /^\/ibank\/viewStmt\w*\.(?:action|html)$/u;
 // A statement request is an order to the bank, not a page to look at.
 const ORDER =
@@ -88,9 +89,13 @@ const statementFiles = () =>
   [...document.querySelectorAll('a[href*="viewStmt_processStatement.action"]')].map(
     ({ href }) => href,
   );
-/** Runs in the page: what the address of a statement gives, by its first bytes. */
-const fileKind = async (href) => {
-  const answer = await fetch(href);
+/**
+ * Runs in the page: what the address of a statement gives, by its first bytes.
+ * Where it is sent on to is only for the page itself, whose addresses are checked.
+ */
+const fileKind = async ({ href, timeout }) => {
+  const answer = await fetch(href, { redirect: "manual", signal: AbortSignal.timeout(timeout) });
+  if (answer.type === "opaqueredirect") return "moved";
   if (!answer.ok) return "refused";
   const start = new TextDecoder("latin1").decode((await answer.arrayBuffer()).slice(0, 512));
   if (start.startsWith("%PDF-")) return "pdf";
@@ -125,6 +130,7 @@ export async function openFurtherPages(
     if (
       [401, 403, 429].includes(response.status()) &&
       (fromSearch(request) ||
+        new URL(request.url()).pathname.startsWith(STATEMENT) ||
         (request.isNavigationRequest() && response.frame() === page.mainFrame()))
     )
       denied = true;
@@ -254,12 +260,15 @@ export async function openFurtherPages(
               refused.push(file);
               return;
             }
-            const kind = await named("file-failed", page.evaluate(fileKind, file));
+            const kind = await named(
+              "file-failed",
+              page.evaluate(fileKind, { href: file, timeout: STEP_TIMEOUT_MS }),
+            );
             if (kind === "pdf") return;
-            if (kind === "html") await open(file);
+            if (kind === "html" || kind === "moved") await open(file);
             throw new StepEnd(`file-${kind}`);
           },
-          (outcome) => outcome === "file-html",
+          (outcome) => outcome === "file-html" || outcome === "file-moved",
         );
   };
   try {
