@@ -74,3 +74,13 @@ test("every status the page's own legend lists is read as displayed", () => {
     expect(normalize(syntheticJPointHistoryHtml(input), "100").rows[1]?.status).toBe(status);
   }
 });
+test("a debit card's page names the month of granting in all three tables, or none", () => {
+  const input = { ...syntheticJPointHistory(), paymentTextBasis: "granted" as const };
+  const html = syntheticJPointHistoryHtml(input);
+  expect(html.match(/獲得月（付与月）/gu)).toHaveLength(3);
+  expect(html).not.toContain("支払月");
+  expect(normalize(html, input.reportedTotal)).toEqual(input);
+  expect(normalize(syntheticJPointHistoryHtml(), "100")).not.toHaveProperty("paymentTextBasis");
+  expect(() => normalize(html.replace("付与月", "支払月"), "100")).toThrow("header_unsupported");
+  expect(() => normalize(html.replaceAll("付与月", "利用月"), "100")).toThrow("header_unsupported");
+});

@@ -710,3 +710,10 @@ for current behavior.
 - [ADR 0158 – Read recent months daily and everything twice a month](0158-recent-months-daily.md)
   — proposed until the PR merges. Scheduled runs read recent months, and
   everything on the 1st, the 15th and on request.
+- [ADR 0159 – Show a card use from the issuer's mail before the statement lists it](0159-card-use-notice-mails.md)
+  — accepted. A notice is stored apart from transactions, so
+  the statement row stays the only one that counts.
+- [ADR 0160 – Collectors read their login from Recludat at sign-in](0160-collector-logins-from-recludat.md)
+  — accepted; the owner chose the connection form on 2026-12-25. A Worker
+  binding carries the sign-in address, and Recludat checks which Worker calls;
+  Kogane will keep no password and no passkey key. Yodobashi moves first.

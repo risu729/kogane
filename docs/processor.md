@@ -314,10 +314,9 @@ catalogued every page group and five artifacts through Service Binding calls
 in one invocation, against Cloudflare's limit of 32 Worker invocations per
 request. That importer, its signed continuations and its queue are gone
 (§8, [legacy-retirement.md](legacy-retirement.md)). Registration now runs in
-process here, and the Processor declares no Service Binding, so it makes no
-such call at all; `scripts/service-binding-chain.test.ts` fails if a
-collector or the Processor ever gains one, and pins the longest chain in the
-account at two Workers (App → Processor).
+process here and makes no such call at all. The Processor's bindings only start
+collectors. `scripts/service-binding-chain.test.ts` checks both and
+[counts the longest chain](operations.md#11-invocation-budget-probe-issue-87).
 
 The question the issue asked still applied to the successor: registration was
 bounded by artifact count (500 per call) and nothing else. Every call added
@@ -1239,3 +1238,27 @@ result and a closed reason code (`unknown_notice`, `domain_unverified`,
 `body_unsupported`, `no_recorded_login`, `claimed_elsewhere`,
 `report_outside_window`, `attempt_expired`, `store_unavailable`,
 `manifest_mismatch`), never the mail text.
+
+## 16. Card-use notice receiver (ADR 0159)
+
+The Worker also exports `FumiCardUseNotice`, to which Fumi hands a copy of each
+card-use notice of SMBC Card and JCB
+([ADR 0159](adr/0159-card-use-notice-mails.md)). Only Fumi's service binding
+reaches it. `src/card-use-notice.ts` builds the manifest, `offer()` writes one
+[`card-use-notice` run](collection.md#card-use-notice-fumicardusenotice-of-servicesprocessor)
+to the shared bucket, and `receipt()` answers from that run's terminal:
+`handled` when it is stored, `not_found` when it is not, `rejected` when the
+operation was stored with another request. Section 2 registers the run like any
+other.
+
+A storage failure is `retryable_error`, because every write can be repeated.
+Each valid offer writes one `card-use-notice-offer` log line with the issuer,
+the result and a closed reason code (`unknown_notice`, `domain_unverified`,
+`operation_conflict`, `store_unavailable`, `manifest_mismatch`), never the mail
+text.
+
+An offer that is not a valid `fumi-offer-v1` request throws.
+
+Nothing arrives until Fumi adopts this manifest. The purchases page shows the
+Vpass rows
+([uses only a mail reports](economic-events.md#uses-only-a-mail-reports)).

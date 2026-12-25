@@ -98,6 +98,28 @@ Deploy with its sha instead releases a commit whose own CI never ran: the
 dispatch is checked against `main` through the compare API, not against a CI
 result.
 
+Waiting releases are joined the same way (owner decision, 2026-12-25 05:51 UTC).
+The job in `deploy.yml` that calls the release job is in the concurrency group
+`newest-release` with GitHub's single pending slot, so while one release runs, a
+newer one replaces the one that waits. The replaced run ends as _cancelled_;
+that is not a failure. The newer run releases its commit too, because a release
+compares each Worker with its recorded commit and applies every pending
+migration in order. Two can wait while a rollback, a dispatch or a re-run holds
+`production-deploy`: one inside the group and one outside. On 2026-12-25, with
+about 14 minutes per release, 22 commits took 49 minutes on average from green
+CI to live, and 67 at most.
+
+- To see whether a commit is live, look for a successful Deploy run of that
+  commit or a later one, not for its own run.
+- A change that needs an earlier one to be live first, such as dropping a table
+  that the old code still reads, is merged only after a release with the earlier
+  change has succeeded. Migrations run before the Workers are replaced.
+- If the newer release fails, neither commit is fully live until a later release
+  succeeds. A replaced run can be run again: a re-run, like a dispatch, has a
+  group of its own and is never replaced.
+- CI runs that are run again don't share the group either, so an old commit
+  can't replace a newer one.
+
 The called release job holds the concurrency group `production-deploy` with
 `cancel-in-progress: false` and `queue: max`, so one production change runs at a
 time and queued requests wait instead of interrupting a migration or replacing
@@ -255,6 +277,42 @@ rechecked before the first upload. Every cf Worker publishes it with
 No preview lane, route/domain addition or bank-secret synchronization
 is introduced.
 
+### Worker secrets
+
+The GitHub `production` environment is the source of the Worker secrets below,
+as in the
+[handbook](https://github.com/risu729/handbook/blob/main/development/worker-settings.md)
+(owner, 2026-12-25 03:16 UTC, for every repository at 06:20 UTC). Each release
+overwrites the Worker's value with the one set there.
+
+| Environment secret | Worker | Worker secret |
+| --- | --- | --- |
+| `GLOBALPASS_RELAY_TOKEN` | `kogane-globalpass-collector-poc` | `RELAY_TOKEN` |
+| `SBI_SHINSEI_RELAY_TOKEN` | `kogane-sbi-shinsei-collector-poc` | `RELAY_TOKEN` |
+| `ST_GEORGE_RELAY_TOKEN` | `kogane-st-george-collector` | `RELAY_TOKEN` |
+| `VPOINT_EMAIL_FORWARD_TO` | `kogane-vpoint-collector-poc` | `VPOINT_EMAIL_FORWARD_TO` |
+
+- **Unset:** the release sends nothing and the Worker keeps its value. No value
+  was copied when this started (owner, 2026-12-25 05:25 UTC).
+- **Change:** `gh secret set <name> --repo risu729/kogane --env production`. The
+  next merge sends it. Running `Deploy` again for a commit that is already
+  recorded deploys nothing, so it sends nothing either. A relay token needs at
+  least 32 characters, and the forwarding address must be a verified Email
+  Routing destination.
+- **Remove:** delete it in GitHub, then on the Worker with
+  `wrangler secret delete NAME --name WORKER`. Leaving it out of a release never
+  deletes it.
+- **Other ways to set one,** such as `wrangler secret put`, last only until the
+  next release while GitHub has the value. A rollback sends the current value
+  too, except through the retained Wrangler steps.
+
+Everything else stays out of GitHub: the logins of banks, cards and other
+providers, including passkeys, saved sessions, member numbers and the address
+that receives a login code, and the keys that encrypt stored sessions, because
+replacing one makes the stored sessions unreadable. `RELEASE_SECRETS` in
+`mise-tasks/_lib/deploy-order.ts` is the list, and a test refuses any other
+`secrets-json` (G5-17).
+
 ### A Worker last edited in the dashboard
 
 Saving a secret or a variable in the Cloudflare dashboard uploads a new version
@@ -270,16 +328,18 @@ and a rollback leaves a Worker already at its recorded commit alone. Only
 This happened on 2026-12-24 at 14:36 UTC, after both EPOS secrets were saved in
 the dashboard
 ([run 51603940622](https://github.com/risu729/kogane/actions/runs/51603940622)).
-To replace the mark, the `epos-worker` ledger entry is without `deployBackend`
-and `productionStrategy` for one release. It then goes through the retained
-Wrangler step (`wrangler-deploy-action` v1), whose `wrangler deploy` prints the
-same warning and continues in CI; Wrangler keeps the secrets the configuration
-does not name. The build leaves a cf build beside every Worker, and Wrangler
-4.177.0 refuses to deploy next to one, so the job removes the EPOS one first
-([run 51620227703](https://github.com/risu729/kogane/actions/runs/51620227703)
-failed on it). A later PR puts both fields back.
+To replace the mark, `deployBackend` and `productionStrategy` were taken out of
+the Worker's entry in `infra/deploy-order.json` for one release
+([#2206](https://github.com/risu729/kogane/pull/2206)). The Worker then went
+through the retained Wrangler step (`wrangler-deploy-action` v1). Its
+`wrangler deploy` prints the same warning and continues in CI, and keeps the
+secrets the configuration does not name. Wrangler 4.177.0 also refuses to deploy
+beside a cf build, which the job makes for every Worker, so the job had to
+remove that Worker's `.cloudflare/output` first
+([#2219](https://github.com/risu729/kogane/pull/2219)). All of it is undone.
 
-Until the Action can pass `--force`, set a secret with
+Until the Action can pass `--force`, set a secret that is not one of the four
+[Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
 `wrangler`, not `dash` (read from the versions API on 2026-12-24), and
 `cf deploy` checks only a Worker marked `dash` or `api`.
@@ -729,6 +789,12 @@ already at it is left alone, and one recorded behind it or never recorded at
 all refuses the run, because that would be a roll forward and a roll forward
 goes through `deploy.yml`.
 
+A release that comes after a rollback moves the Workers forward again, bad code
+included. So before dispatching a rollback, stop merging and cancel the Deploy
+run that waits; it does not run first, even when it is older, because it waits
+outside `production-deploy`. Merge the fix or the revert, and only then
+anything else.
+
 Before any target code is checked out, the current trusted workflow also
 requires that the target equal or descend from
 `87da571c7aa35dd76f9b00737a886ac41e6d3491`
@@ -829,8 +895,8 @@ The integrator cannot create any of these. The repository owner must, once:
    2026-12-23 the EPOS Worker was merged without the first two steps and every
    release stopped at it until it was taken out.
    No Workers Previews, KV, Tail, zone, R2 object or account-settings permission
-   is granted by this setup. A Worker's runtime secrets remain out of band;
-   workflows never synchronize them.
+   is granted by this setup. A Worker's runtime secrets remain out of band,
+   except the four in [Worker secrets](#worker-secrets).
 
 3. **Environment (or repository) variable** `CLOUDFLARE_ACCOUNT_ID` — the
    account id, already recorded in `infra/resources.json`.
@@ -866,11 +932,11 @@ that stopped inheriting, looks like from inside the job.
    operation or any evidence route.
 
 Bank credentials stay where they are, per source, and are never placed in
-GitHub. The deploy Action's `secrets-json` input is not used anywhere in this
-repository and a test fails if it appears (G5-17). Note what this does _not_
-remove: whoever can deploy a collector can deploy code that reads that
-collector's secrets at runtime (plan 12 §5). These changes remain subject to CI
-and the existing branch rules.
+GitHub. The deploy Action's `secrets-json` input sends only the four values in
+[Worker secrets](#worker-secrets), and a test fails on any other (G5-17). Note
+what this does _not_ remove: whoever can deploy a collector can deploy code that
+reads that collector's secrets at runtime (plan 12 §5). These changes remain
+subject to CI and the existing branch rules.
 
 ### Enabling it the first time, under supervision
 
@@ -926,7 +992,8 @@ Verified in CI on every commit, with synthetic data only:
   input on the release path, that every caller inherits the environment secrets,
   that the credentials are checked before anything is applied, the absence of a
   preview lane or a second environment, and the absence of any collector secret
-  name in an Actions file (`mise-tasks/_lib/deploy-order.test.ts`);
+  name in an Actions file outside `RELEASE_SECRETS`
+  (`mise-tasks/_lib/deploy-order.test.ts`);
 - that every collector directory is a CD target with a bundle task that
   exists, that exactly one health route is authenticated and the Access token
   reaches exactly one step (`mise-tasks/_lib/deploy-order.test.ts`);
@@ -967,7 +1034,7 @@ contracts remain in the release and workflow tests.
 | G5-14      | Tests: explicit RPC dependencies are ordered and the workflow deploy steps follow them (ADR 0039).                                                                                                                                                                                      |
 | G5-15      | Tests: every ledger entry still carries the Wrangler `name` its configuration declares, so a directory move cannot create a new resource.                                                                                                                                               |
 | G5-16      | Tests: the trusted pre-checkout floor rejects pre-retirement targets and API failures; rollback also refuses a target that is not an ancestor or whose migration list is not a prefix; its record keeps the deployed migration list and is per target. No workflow restores a database. |
-| G5-17      | Tests: only the credential preflight, the migration steps, the ingest client step and the deploy steps reference the Cloudflare token, `secrets-json` is never used, and no collector secret name appears in an Actions file.                                                                                   |
+| G5-17      | Tests: only the credential preflight, the migration steps, the ingest client step and the deploy steps reference the Cloudflare token, `secrets-json` sends only `RELEASE_SECRETS`, and no other collector secret name appears in an Actions file.                                                                                   |
 | G5-18      | Completed: legacy Workers and notification paths were retired after archival and empty-backlog verification; see legacy-retirement.md.                                                                                                                                                  |
 
 ## Issue labels

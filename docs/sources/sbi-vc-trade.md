@@ -1944,6 +1944,31 @@ with one.
 queried with both `historical` values, and each answer was an empty list.
 `lendingRequest` and `cancelLendingRequest` on the same path are writes.
 
+The history on each page is this request:
+`{secureKey, pageSize: "15", pageNumber: "0", status: [], dalType: ["LENDING"], historical: "false", sortKey: "recruitingToDate", sortAsc: "false"}`.
+The page sends the empty `status` for its history (貸出履歴), which its script
+labels with every status from 申込中 to 取引完了, and `["APPLYING"]` for the
+applications still open, so an empty one should mean every status. The collector
+sends it once per kind and `historical` value, last in the run, and only reports
+whether the lists are still empty.
+
+**What a scheduled run watches**
+([ADR 0152](../adr/0152-usage-checks.md),
+`services/collector-sbi-vc-trade/src/usage-checks.ts`):
+
+| Check | In use when |
+| ----- | ----------- |
+| `lending`, `wrap` | one of the lists above has a row or a positive total |
+| `staking-reward` | an all-type cash-flow view (section 17) has a `STAKING` row |
+| `other-cash-flow` | such a view has another type than those of section 17, or a deposit, withdrawal or its fee in another currency than `JPY` |
+| `leverage-execution` | one of the four leverage views (section 20) has a row, or the position summary is not empty |
+
+An empty leverage view alone does not prove that the gateway applied its filters
+(section 20); the position summary, which the simple mode reads itself, covers
+an open position. A read that the gateway refuses stops the reads after it, so a
+refused report leaves the leverage and lending checks without an answer. The SBI
+Web3 wallet is a separate service and is not watched.
+
 ## 2026-12-25: yen of a spot trade
 
 The stored spot executions were joined to the JPY cash flows of the same trades,

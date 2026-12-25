@@ -10,6 +10,8 @@ import type { ParserDigests } from "../../scripts/parser-digests.ts";
 
 export const PARSER_DIGESTS: ParserDigests = {
   sourceDigests: {
+    "packages/domain/src/card-use-notice.ts":
+      "2654ad12d2829928ee5a0663f4ba956f1241caad157594a76a07c38bafb68e22",
     "packages/domain/src/coverage.ts":
       "d3444ac617de5c63c31f6ee2fd9e8eda19daa3a7a28880566c2d97ed34bf8c57",
     "packages/domain/src/d-point.ts":
@@ -37,7 +39,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/myjcb-debit-page.ts":
       "335ad22619bfe347fe927e331279eae8dea5e06a54d2b18a3b89fdbe6acb751f",
     "packages/domain/src/myjcb-jpoint-history.ts":
-      "a383c0942ccf64ed0d57b30a65c6454a452f6d93895393e948f327bb04f97635",
+      "17dfbb38f1cdf80823264bd2bbca7c79d9e16d3dda1573e5bcbb5e260ced16d0",
     "packages/domain/src/myjcb-jpoint-response.ts":
       "2ab195e078255201c9a9d4ce9d44100f505b10cdca430e9801623841bf472c5e",
     "packages/domain/src/myjcb-schedule-page-kind.ts":
@@ -76,8 +78,12 @@ export const PARSER_DIGESTS: ParserDigests = {
       "2c2ffee7636e5c0be5957db53c57c439e6b125fa5428cc29c9d1814cc284cbcd",
     "poc/observation-pipeline/src/aggregator-link-status.ts":
       "12e3d48acf85b6dc34a830e6ca529dc0816aeb50ea1105530a1358ca6ce5bbbf",
+    "poc/observation-pipeline/src/card-use-notice.ts":
+      "54a3981adcc9ff84a62cf3b971c6d8cfa2e93c5f81af1c219ac6b8e6c6835052",
     "poc/observation-pipeline/src/money.ts":
       "abdc4ec01a822393810025e3fd2476e47d469f9ad3add42829237b2fecc1ef84",
+    "poc/observation-pipeline/src/parsers/card-use-notice.ts":
+      "8aa5df2ccd7138dffb9867825b0859949fa7dbf06e37c072d92b8be51f3f478b",
     "poc/observation-pipeline/src/parsers/coverage.ts":
       "eb7d778cc33f2b0ce41ddcf1352dfdc1be2940b04bcbe61125fdacf911b30742",
     "poc/observation-pipeline/src/parsers/d-point.ts":
@@ -121,9 +127,9 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
       "39e4905f6c1d5ea2ac7637381e832c111d249a103e3fb6383c343fc69e11555a",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history-html.ts":
-      "813b2d40f4d0d93db29ab291040463a36a33c6bd25c4b03cb1d453d3cd51c6fc",
+      "7b77d39e2f5fdf3ccd0939b9206ae00d88cc04c7712407af120bd23af9fee146",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history.ts":
-      "8ecc35ba684218e3c6b545789aa7241b6a0a88ca23fe61ae3ee5e80ff300acab",
+      "8eb883b9af78cfead8adc97a9de6de68bc20ad4e4d6ce5190e33171893200f9c",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint.ts":
       "f53f9d187aab2027151a01be3d4aae1f3792006583ffb40045b4cfa2020c1bf8",
     "poc/observation-pipeline/src/parsers/myjcb-skip-payment-schedule.ts":
@@ -223,7 +229,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sony-realised-gains.ts":
       "b1d9b8d794174e144f919376aa88bb56d4720434aec384141c5f15dc0c00b9a1",
     "poc/observation-pipeline/src/parsers/st-george.ts":
-      "278eeb68604bfd69d6a81fb0ed314a8559ffb90d4da023bc4918321c8cd013b3",
+      "0d59360ff19ae3c1f76f9f5f1f032cba37b35a312c131b778bfdca4f5d0b5cd1",
     "poc/observation-pipeline/src/parsers/util.ts":
       "15ecd270250b82e4009b0b0b05469f5030849a555a9b671f7062941c90cf49dd",
     "poc/observation-pipeline/src/parsers/v-point-pay.ts":
@@ -245,11 +251,26 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/scheduled-payment.ts":
       "c5780464419276cdaac1f49fa3610011872a1d17320e62718e83cc5acf897c68",
     "poc/observation-pipeline/src/st-george-contract.ts":
-      "768d352de3b50e4b4eebecf7c3eedba95d480fc3f877767cf54219dcede5091f",
+      "4e6d39954bea612b2d82cfb0be07e807618b795e05a543522fb89a9353c0a880",
     "poc/observation-pipeline/src/types.ts":
       "788f30258f5b92a28cd4f806d167d4bb816173e58b6103f277c9787d197e7bf7",
   },
   releases: {
+    "card-use-notice": {
+      version: "1.0.0",
+      codeDigest: "3f25df62fa2abf29b7631cb6dc90cd818208e0744fd2ea74ba39c975fb6d0335",
+      sources: [
+        "packages/domain/src/card-use-notice.ts",
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/card-use-notice.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/card-use-notice.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "d-point-balance": {
       version: "1.0.0",
       codeDigest: "2fcd0517bceb2259ea4d3f90409afb8ea9fa46350428504003cacc5eeec150b7",
@@ -751,8 +772,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-jpoint-history": {
-      version: "1.0.2",
-      codeDigest: "935a69a0472f2c6430079849191b66b70afde54221dfe27f1081cc2a8f5ecc53",
+      version: "1.0.3",
+      codeDigest: "23e23b34884d68c3ab0f58e04f78c5d5be4ecc978cec8f42a082d908701f8b30",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1437,8 +1458,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "st-george-balances": {
-      version: "1.0.1",
-      codeDigest: "28dd8aebdc2f9151ec9f3c739bef68e52a96fac86abd37f0ccd355bf35c6f608",
+      version: "1.1.0",
+      codeDigest: "639c7ce43e38c6dcf5341752586298551bf4eb22c5e2ce3bef1b0d3902ffcffe",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1452,8 +1473,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "st-george-transactions": {
-      version: "1.0.1",
-      codeDigest: "28dd8aebdc2f9151ec9f3c739bef68e52a96fac86abd37f0ccd355bf35c6f608",
+      version: "1.1.0",
+      codeDigest: "639c7ce43e38c6dcf5341752586298551bf4eb22c5e2ce3bef1b0d3902ffcffe",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

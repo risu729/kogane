@@ -251,15 +251,15 @@ that is off is not listed; most are not callable either, but the delegated
 command, decision and schedule-job tools answer a refusal
 ([contract](#contract-for-tools-on-mcp)). `kogane.purchases.explain` follows the
 operator route it shares a query with: while `/api/meta` reports
-`cardPurchaseRecognition: true` (CORE 0047 applied) it is appended to the six
-above, and otherwise its name is `unknown_tool` and its HTTP path answers
-`404 not_found`, after the Access and grant checks every agent path makes.
-`kogane.reconstructed-state.read` follows `GET /api/v2/reconstructed-state` the
-same way: listed after them while `/api/meta` reports
-`reconstructedStateOnDate: true` (the store has the reported state's views),
-otherwise `unknown_tool` and `404 not_found`. `kogane.reported-state.read`
-follows `GET /api/v2/reported-state` on the same condition
-(`reportedStateOnDate`, the same views); it is listed after
+`cardPurchaseRecognition: true` (CORE 0047 and 0182 applied) it is appended to
+the six above, and otherwise its name is `unknown_tool` and its HTTP path
+answers `404 not_found`, after the Access and grant checks every agent path
+makes. `kogane.reconstructed-state.read` follows
+`GET /api/v2/reconstructed-state` the same way: listed after them while
+`/api/meta` reports `reconstructedStateOnDate: true` (the store has the reported
+state's views), otherwise `unknown_tool` and `404 not_found`.
+`kogane.reported-state.read` follows `GET /api/v2/reported-state` on the same
+condition (`reportedStateOnDate`, the same views); it is listed after
 `kogane.instruments.history`, and only to a grant that holds `records.read` over
 every source and account. The seven `kogane.ops.*` tools of
 [ops-api.md](ops-api.md) are published on `/mcp`, whose callers are all
@@ -490,7 +490,11 @@ refund); and per event its state and amount (or last known amount), its provider
 rows and whether the provider still shows them, the statement it was posted to
 or the reason there is none, the settlement review of that statement with the
 bank debit an accepted one cites, its newest revisions, its candidates and its
-`explanationRefs`. `validAgentCardPurchasePage`
+`explanationRefs`. The first page of the whole list also has `notices`, the uses
+that SMBC Card mailed and no statement row shows yet, with a subtotal that no
+other figure or view includes
+([economic events](economic-events.md#uses-only-a-mail-reports)).
+`validAgentCardPurchasePage`
 (`packages/observation-shared/src/card-purchase-contract.ts`) is its contract.
 
 **Proposals are shown, decisions stay with the operator.** Each candidate

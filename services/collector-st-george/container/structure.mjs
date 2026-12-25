@@ -333,7 +333,7 @@ const PARTS = {
   limits: limitOf,
 };
 
-const lineOf = ({ runId, invocation, page, ordinal }, fields) =>
+export const lineOf = ({ runId, invocation, page, ordinal }, fields) =>
   JSON.stringify({
     event: "collector-trace",
     source: "st-george",

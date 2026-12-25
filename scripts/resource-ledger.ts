@@ -121,24 +121,6 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "EXECUTED_U04",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
-  "experiments/cloudflare-browser-run": {
-    source: "poc_disposition.csv (was poc/cloudflare-browser-run)",
-    proposedAction: "isolate-or-promote",
-    proposedTarget:
-      "experiments/cloudflare-browser-run (isolated; promote only on a real consumer)",
-    requiredVerification:
-      "classified as isolate: no services/, packages/, wrangler config, task or asset outside the directory references it",
-    executionStatus: "EXECUTED_U04",
-    planLiveResourceStatus: "NOT_VERIFIED",
-  },
-  "experiments/cloudflare-runtime-probe": {
-    source: "poc_disposition.csv (was poc/cloudflare-runtime-probe)",
-    proposedAction: "isolate",
-    proposedTarget: "experiments/cloudflare-runtime-probe",
-    requiredVerification: "purpose and stop condition recorded in EXPERIMENT.md",
-    executionStatus: "EXECUTED_U04",
-    planLiveResourceStatus: "NOT_VERIFIED",
-  },
   "experiments/d1-conformance": {
     source: "docs/plans/2026-10-d1-conformance.md; ADR 0054 remote gate",
     proposedAction: "isolated-synthetic-preparation",
@@ -183,16 +165,6 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     requiredVerification:
       "Local browser automation and synthetic checks only; authenticated routes require Kuebiko evidence before promotion",
     executionStatus: "LOCAL_POC",
-    planLiveResourceStatus: "NOT_VERIFIED",
-  },
-  "experiments/tamia-tcp-bridge": {
-    source: "poc_disposition.csv (was poc/tamia-tcp-bridge)",
-    proposedAction: "promote-service-if-used",
-    proposedTarget:
-      "experiments/tamia-tcp-bridge (not used by any collector; promote to services/tamia-tcp-bridge only when one routes through it)",
-    requiredVerification:
-      "checked: GLOBAL PASS binds the tamia Tunnel directly by tunnel_id and relays through its own /tcp, no config, binding, var, secret or task names kogane-tamia-tcp-bridge-20260825, and that Worker is not in the account inventory",
-    executionStatus: "EXECUTED_U04",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
   "services/app": {
@@ -483,6 +455,39 @@ export const COMPLETED_DISPOSITIONS: readonly CompletedDisposition[] = [
     liveResourceCheck:
       "no wrangler config of its own; services/collector-sbi-vc-trade links it into the bundle of kogane-sbi-vc-session-poc, so it is promoted rather than retired",
   },
+  {
+    source: "experiments/cloudflare-browser-run",
+    proposedAction: "isolate-or-promote",
+    result: "docs/research/cloudflare-browser-run.md (code removed)",
+    lastCommit: "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-vpass-browser-run-20260825 absent from the live Workers; it, its secrets and its sessions were deleted on 2026-08-26",
+  },
+  {
+    source: "experiments/cloudflare-runtime-probe",
+    proposedAction: "isolate",
+    result: "docs/research/cloudflare-runtime.md (code removed)",
+    lastCommit: "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-vpass-runtime-probe-20260825 absent from the live Workers; it and its Durable Object namespace were deleted on 2026-08-26, and its container application was never created",
+  },
+  {
+    source: "experiments/tamia-tcp-bridge",
+    proposedAction: "promote-service-if-used",
+    result: "docs/research/tamia-tcp-bridge.md (code removed)",
+    lastCommit: "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-tamia-tcp-bridge-20260825 absent from the live Workers; it and its secret were deleted on 2026-08-26, and the shared tamia Tunnel is not the probe's and stays",
+  },
+  {
+    source: "services/collector-vpoint-pay",
+    proposedAction: "retire-legacy-service",
+    result:
+      "docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint)",
+    lastCommit: "9d3ef4fd6f75e17bca349eed6b2fc213f440e389",
+    liveResourceCheck:
+      "2026-12-24: Worker kogane-vpoint-pay-collector-poc and its empty Durable Object namespace deleted through risu729/infra PR 748, absence verified at 18:36 UTC; objects in the shared DATA bucket stay",
+  },
 ];
 
 /** Config keys that carry no runtime resource identity. */
@@ -511,6 +516,7 @@ const EXTRACTED_KEYS = new Set([
   "exports",
   "kv_namespaces",
   "migrations",
+  "oidc_tokens",
   "queues",
   "r2_buckets",
   "secrets",
@@ -601,6 +607,8 @@ export interface WorkerResources {
   browserBinding?: string;
   vpcNetworks: { binding: string; tunnelId?: string; networkId?: string }[];
   serviceBindings: { binding: string; service: string }[];
+  /** Tokens that name this Worker to another service; absent where none is bound. */
+  identityTokens?: { binding: string; audience: string }[];
   assets?: { directory: string; binding?: string };
   varNames: string[];
   requiredSecretNames: string[];
@@ -744,6 +752,14 @@ function readWorker(root: string, configPath: string): WorkerResources {
       binding: text(entry["binding"]) ?? "",
       service: text(entry["service"]) ?? "",
     })),
+    ...(array(config["oidc_tokens"]).length === 0
+      ? {}
+      : {
+          identityTokens: array(config["oidc_tokens"]).map((entry) => ({
+            binding: text(entry["binding"]) ?? "",
+            audience: text(entry["audience"]) ?? "",
+          })),
+        }),
     ...(text(object(config["assets"])["directory"]) === undefined
       ? {}
       : {
@@ -1147,6 +1163,10 @@ export function renderResourceMarkdown(ledger: ResourceLedger): string {
       lines.push(
         `- Service bindings: ${list(worker.serviceBindings.map((entry) => `${entry.binding} → ${entry.service}`))}`,
       );
+      if (worker.identityTokens !== undefined)
+        lines.push(
+          `- Identity tokens: ${list(worker.identityTokens.map((entry) => `${entry.binding} → ${entry.audience}`))}`,
+        );
       lines.push(`- Crons: ${list(worker.crons.map((cron) => `\`${cron}\``))}`);
       if (worker.customDomains !== undefined)
         lines.push(
@@ -1250,6 +1270,11 @@ export function resourceIdentityLines(ledger: ResourceLedger, root = REPO_ROOT):
           ),
         )}`,
         `services=${list(worker.serviceBindings.map((item) => `${item.binding}>${item.service}`))}`,
+        ...(worker.identityTokens === undefined
+          ? []
+          : [
+              `identity-tokens=${list(worker.identityTokens.map((item) => `${item.binding}>${item.audience}`))}`,
+            ]),
         `assets=${worker.assets === undefined ? "-" : `${worker.assets.directory}>${worker.assets.binding ?? "-"}`}`,
         ...(worker.customDomains === undefined
           ? []

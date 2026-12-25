@@ -2124,18 +2124,20 @@ displays the subset separately under ADR 0068. No remainder, history, lot
 identity, calendar expiry rule, or policy-calculated deadline is inferred.
 
 This is a supported response contract for one confirmed current connection, not
-proof that all MyJCB cards share the programme. Root-card switching, unsupported
-card programmes and J-POINT activity/history remain outside the contract. Public
+proof that all MyJCB cards share the programme. Unsupported card programmes
+remain outside the contract; the history has its own contract (ADR 0107). Public
 programme terms are not a calculation rule for an unobserved holding.
 Missing/unreadable values remain typed missing/unknown. The synthetic point
 fixtures mirror the observed structure with unrelated values.
 
-Acquisition is limited to the active card whose public `JCBカードW` (JCB Card W)
-token appears in one `SPAN.txt` immediately under `P.user-stage`. Private label
-adornments are excluded from the gate. Browser inspection verified the token/tag
-structure and adornment lengths; a separate boundary-category inspection timed
-out. Changed or unsupported boundaries therefore fail closed and can remain
-unsupported. No card switch is attempted.
+Acquisition is limited to the cards with an account of their own: JCB Card W,
+and since 2026-12-25 the Kyoto JCB debit card, read after the card switch of ADR
+0137 (["Which cards have J-POINT"](#which-cards-have-j-point-2026-12-25)). For
+the root card, the public `JCBカードW` (JCB Card W) token must appear in one
+`SPAN.txt` immediately under `P.user-stage`. Private label adornments are
+excluded from the gate. Browser inspection verified the token/tag structure and
+adornment lengths; a separate boundary-category inspection timed out. Changed or
+unsupported boundaries therefore fail closed and can remain unsupported.
 
 The collector reads points only after statement-history collection finishes
 without a stop outcome. It makes one fixed POST to the observed pointJson route,
@@ -2413,9 +2415,10 @@ reported no details and offered no file controls. This does not establish
 absence across all retained periods. Debit export response bytes remain
 unverified; credit envelope contracts are not applied to debit. Durable
 root-card switching, scheduled production capture, a complete fifteen-month
-archive and live parser validation remain unproved. The document catalogue
-therefore stays partial and
-[issue 1251](https://github.com/risu729/kogane/issues/1251) remains open.
+archive and live parser validation were unproved on 2026-11-12. The run of
+2026-12-24 21:00 UTC kept and published every file the site offered for both
+credit cards, 27 files for nine card-months. A month without a statement offers
+none.
 
 ## Past-month refusals from 2026-11-15 (diagnostic)
 
@@ -2690,3 +2693,39 @@ yes-or-no result of adding up the rows, never a quantity.
   `myjcb-debit-other-not-offered`, keeps the page, and asks
   again on every run, so the statements are read once the card gains them. Every
   other error page stays a refusal.
+
+## Card-use notice mail (2026-12-25)
+
+JCB mails each use within minutes, from `mail@qa.jcb.co.jp` with the subject
+`JCBカード／ショッピングご利用のお知らせ`. Two have arrived so far, and both
+pass DKIM and DMARC for `qa.jcb.co.jp`. The text has one line each for
+`カード名称　：　`, `【ご利用日時(日本時間)】　YYYY/MM/DD HH:MM`,
+`【ご利用金額】　N円` and `【ご利用先】　`, the shop in katakana. The mail says
+that the shop can differ from the statement, and that fees and subscriptions can
+be notified at another time than the use. No cancellation mail has been seen.
+Neither use has appeared on MyJCB yet, so no pair is confirmed.
+[ADR 0159](../adr/0159-card-use-notice-mails.md) decides what Kogane does with
+the mails.
+
+## Which cards have J-POINT (2026-12-25)
+
+Observed signed in, by switching the display to each card and reading the same
+routes the collector uses. Only product keys, headers, counts and yes-or-no
+answers were taken.
+
+| Card             | `pointJson.json`                               | Point pages                          |
+| ---------------- | ---------------------------------------------- | ------------------------------------ |
+| JCB Card W       | A total                                        | Inquiry and 27 months of history     |
+| Kyoto JCB debit  | A total of its own, not the root card's answer | Inquiry and 27 months of history     |
+| Recruit Card JCB | An error identifier, `pointJsonInfo` null      | The site's error page                |
+| MUFG JCB debit   | An error identifier, `pointJsonInfo` null      | The site's error page, no point menu |
+| Mizuho JCB debit | An error identifier, `pointJsonInfo` null      | The site's error page, no point menu |
+
+- The Kyoto card's pages name the programme
+  `Ｊ－ＰＯＩＮＴ＿Ｄオリジナルシリーズ`.
+- Its history has the root card's three tables, classes and statuses. The first
+  header of each is `獲得月（付与月）` instead of `獲得月（支払月）`.
+- The remaining points of its rows add up to its total, and its normal and
+  bonus parts add up to it too.
+- Points of the Recruit card are Recruit points, read from Recruit's own site.
+  Neither the MUFG nor the Mizuho debit card shows points or cashback here.

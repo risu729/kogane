@@ -16,7 +16,7 @@ regenerate them and compare.
 
 | file                                                           | what it records                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | kept honest by                                                   |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `infra/resources.json`                                         | Machine ledger of every `wrangler*.jsonc` under `apps/`, `experiments/` and `services/`: Worker name, config path, D1/R2/KV bindings, Queue producers and consumers, Durable Object classes and migration tags, containers, browser and VPC bindings, service bindings, crons, `email()` handlers, asset directories, var and required-secret **names**, plus each directory's plan disposition and its live status, and the plan rows already executed (what a retired or moved directory became, and the commit that last carried it) | `scripts/resource-ledger.test.ts`                                |
+| `infra/resources.json`                                         | Machine ledger of every `wrangler*.jsonc` under `apps/`, `experiments/` and `services/`: Worker name, config path, D1/R2/KV bindings, Queue producers and consumers, Durable Object classes and migration tags, containers, browser and VPC bindings, service bindings, identity tokens (binding and audience), crons, `email()` handlers, asset directories, var and required-secret **names**, plus each directory's plan disposition and its live status, and the plan rows already executed (what a retired or moved directory became, and the commit that last carried it) | `scripts/resource-ledger.test.ts`                                |
 | `infra/resources.md`                                           | The same content, readable: summary tables for D1, R2, Queues, DO classes and crons, then a section per directory                                                                                                                                                                                                                                                                                                                                                                                                                       | same test (exact text comparison)                                |
 | `infra/schema/core-ledger.json`                                | Machine ledger of the CORE schema produced by applying every migration in `packages/storage-d1/migrations/core` to `bun:sqlite`: tables with columns, primary keys, foreign keys, indexes, triggers, `STRICT` and `WITHOUT ROWID` flags; views; triggers; indexes; per-migration statement counts and the tables each top-level `INSERT` or `REPLACE` writes, including one behind a `WITH`                                                                                                                                             | `scripts/core-schema-ledger.test.ts`                             |
 | `infra/schema/core-ledger.md`                                  | The same content, readable: the 04 §2 classification per table with its `*_no_update` / `*_no_delete` guards, and the list of migrations that write rows                                                                                                                                                                                                                                                                                                                                                                                | same test (exact text comparison)                                |
@@ -76,10 +76,10 @@ chapter 11 §4 asks of a directory move: did the move rename infrastructure?
 `resourceIdentityLines` renders each Wrangler config as one line that contains
 no directory at all — Worker name, the config's file name, crons, Queues, R2
 buckets, D1 ids, Durable Object bindings, migration tags and storage,
-containers, the browser/VPC/service bindings, var and secret **names**, and the
-SHA-256 of the config file itself. The digest is what closes the gap the
-name-only fields leave: a change to a `vars` value or to any key the generator
-does not extract yet still moves the line.
+containers, the browser/VPC/service bindings, identity tokens, var and secret
+**names**, and the SHA-256 of the config file itself. The digest is what closes
+the gap the name-only fields leave: a change to a `vars` value or to any key the
+generator does not extract yet still moves the line.
 
 `scripts/resource-ledger.test.ts` holds the twelve collector lines exactly as
 they read on `origin/main` at `d096178`, the commit before U04 promoted
@@ -175,7 +175,7 @@ and every open cursor, and nothing else (`docs/read-rebuild-runbook.md`, G0-09).
   listable through that API. The ledger proves what the repository declares; it
   does not prove what the account runs.
 - `infra/dependency-resolution.md` is a snapshot with no CI guard, last
-  regenerated on 2026-11-23. `mise run ledger:deps` reads the root `bun.lock`
+  regenerated on 2026-12-24. `mise run ledger:deps` reads the root `bun.lock`
   for every workspace member and the `package-lock.json` of each npm-managed
   `container/` image, so a change to either leaves the file stale until someone
   regenerates it. U03, the merge of the per-package lockfiles into the root

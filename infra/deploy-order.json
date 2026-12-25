@@ -223,7 +223,9 @@
       "healthIdentity": "releaseSha",
       "bundleTask": "//services/collector-epos:bundle",
       "bundleDir": "dist/epos-worker",
-      "after": []
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "jal-mileage-bank-worker",
@@ -414,56 +416,6 @@
       "config": "wrangler.test.jsonc",
       "worker": "kogane-evidence-browser-test",
       "role": "consumer",
-      "deploy": false,
-      "healthPath": "",
-      "healthAuth": "none"
-    },
-    {
-      "name": "cloudflare-browser-run",
-      "path": "experiments/cloudflare-browser-run",
-      "config": "wrangler.jsonc",
-      "worker": "kogane-vpass-browser-run-20260825",
-      "role": "probe",
-      "deploy": false,
-      "healthPath": "",
-      "healthAuth": "none"
-    },
-    {
-      "name": "cloudflare-browser-run-bootstrap",
-      "path": "experiments/cloudflare-browser-run",
-      "config": "wrangler.bootstrap.jsonc",
-      "worker": "kogane-vpass-browser-run-20260825",
-      "role": "probe",
-      "deploy": false,
-      "healthPath": "",
-      "healthAuth": "none"
-    },
-    {
-      "name": "cloudflare-runtime-probe",
-      "path": "experiments/cloudflare-runtime-probe",
-      "config": "wrangler.jsonc",
-      "worker": "kogane-vpass-runtime-probe-20260825",
-      "role": "probe",
-      "deploy": false,
-      "healthPath": "",
-      "healthAuth": "none"
-    },
-    {
-      "name": "tamia-tcp-bridge",
-      "path": "experiments/tamia-tcp-bridge",
-      "config": "wrangler.jsonc",
-      "worker": "kogane-tamia-tcp-bridge-20260825",
-      "role": "probe",
-      "deploy": false,
-      "healthPath": "",
-      "healthAuth": "none"
-    },
-    {
-      "name": "tamia-tcp-bridge-bootstrap",
-      "path": "experiments/tamia-tcp-bridge",
-      "config": "wrangler.bootstrap.jsonc",
-      "worker": "kogane-tamia-tcp-bridge-20260825",
-      "role": "probe",
       "deploy": false,
       "healthPath": "",
       "healthAuth": "none"

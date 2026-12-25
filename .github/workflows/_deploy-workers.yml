@@ -9,8 +9,10 @@ name: Deploy Workers
 # why both callers pass `secrets: inherit`: an environment secret is not
 # reachable from a called workflow any other way. The Cloudflare credentials are
 # read by the preflight, migration, ingest client and deploy steps only (unified
-# plan 12 §5, acceptance G5-17); no bank secret is ever synchronised from CD,
-# and the Action's `secrets-json` input is not used anywhere in this repository.
+# plan 12 §5, acceptance G5-17). No bank or card login is ever synchronised from
+# CD. The Action's `secrets-json` input sends only the names in
+# `RELEASE_SECRETS` (`mise-tasks/_lib/deploy-order.ts`). It is empty while the
+# environment lacks the secret, and the Worker then keeps its value.
 #
 # What this job deploys is decided per Worker, never by an input: a release
 # always covers every Worker the deployment ledger marks `deploy`, and the
@@ -842,6 +844,10 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          secrets-json: >-
+            ${{ secrets.GLOBALPASS_RELAY_TOKEN &&
+            format('{{"RELAY_TOKEN":{0}}}',
+            toJSON(secrets.GLOBALPASS_RELAY_TOKEN)) }}
       - name: Capture the exact GlobalPass publication before waiting
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
@@ -1084,6 +1090,10 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          secrets-json: >-
+            ${{ secrets.SBI_SHINSEI_RELAY_TOKEN &&
+            format('{{"RELAY_TOKEN":{0}}}',
+            toJSON(secrets.SBI_SHINSEI_RELAY_TOKEN)) }}
       - name: Capture the exact SBI Shinsei publication before waiting
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
@@ -1324,6 +1334,10 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          secrets-json: >-
+            ${{ secrets.ST_GEORGE_RELAY_TOKEN &&
+            format('{{"RELAY_TOKEN":{0}}}',
+            toJSON(secrets.ST_GEORGE_RELAY_TOKEN)) }}
       - name: Capture the exact St.George publication before waiting
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
@@ -1416,16 +1430,6 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Remove the cf build of the EPOS collector
-        # Every Worker is built for both CLIs. Wrangler refuses to deploy beside
-        # a cf build. Nothing after this step reads the one of EPOS.
-        if: >-
-          ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected),
-          'epos-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected),
-          'epos-worker') }}
-        run: rm -rf services/collector-epos/.cloudflare/output
       - name: Deploy the EPOS collector
         id: deploy-epos-worker
         if: >-
@@ -1717,6 +1721,10 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          secrets-json: >-
+            ${{ secrets.VPOINT_EMAIL_FORWARD_TO &&
+            format('{{"VPOINT_EMAIL_FORWARD_TO":{0}}}',
+            toJSON(secrets.VPOINT_EMAIL_FORWARD_TO)) }}
       - name: Deploy the Processor
         id: deploy-processor
         # `deploy-<ledger name>`: `release-ledger.mjs progress` reads this id

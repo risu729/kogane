@@ -40,6 +40,17 @@ const LABELS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * One MyJCB login can hold two J-POINT accounts: the root card's, and the one
+ * of the Kyoto JCB debit card its display switches to (ADR 0137). The second
+ * says so in its label; the root's label is unchanged.
+ */
+function myJcbJPointLabel(sourceAccount: string): string {
+  return /^myjcb:[a-z0-9-]+--kyoto-jcb-debit:j-point:/u.test(sourceAccount)
+    ? "MyJCB J-POINT（京銀JCBデビット）"
+    : "MyJCB J-POINT";
+}
+
+/**
  * The SBI Shinsei identity policy version that classifies the parser's two
  * references that name no account (ADR 0076). Under policy 1 every
  * `sbi-shinsei:` reference was mapped as a provider-local deposit; a run
@@ -238,11 +249,11 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       // account, so it takes neither the root's role nor its label.
       else if (/^myjcb:[a-z0-9][a-z0-9-]{0,63}:j-point:total$/u.test(a)) {
         account("reward-account", "provider-connection-jpoint-total");
-        plan.account.label = "MyJCB J-POINT";
+        plan.account.label = myJcbJPointLabel(a);
       } else if (/^myjcb:[a-z0-9][a-z0-9-]{0,63}:j-point:acquired:\d{4}-\d{2}-\d{2}$/u.test(a)) {
         account("reward-account", "provider-jpoint-acquisition-bucket");
         plan.account.key = [a.replace(/:acquired:\d{4}-\d{2}-\d{2}$/u, ":total")];
-        plan.account.label = "MyJCB J-POINT";
+        plan.account.label = myJcbJPointLabel(a);
       }
       break;
     case "smbc-bank":
