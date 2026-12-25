@@ -344,6 +344,8 @@ async function assetHistory(
 
 /** One request of the refresh, its body included. */
 const REFRESH_REQUEST_TIMEOUT_MS = 20_000;
+/** The whole refresh, its sign-in and the second index included; the waits end at five minutes. */
+const REFRESH_TIMEOUT_MS = 6 * 60 * 1000;
 
 /**
  * The index read again after the refresh, with the session as the refresh left
@@ -355,11 +357,16 @@ async function runLinkRefresh(
   cookies: CookieJar,
   fetcher: Fetcher,
 ): Promise<{ cookies: CookieJar; accountsHtml: string } | null> {
+  const whole = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
   const bounded: Fetcher = (input, init) =>
-    fetcher(input, { ...init, signal: AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS) });
+    fetcher(input, {
+      ...init,
+      signal: AbortSignal.any([whole, AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS)]),
+    });
   try {
     const result = await refreshLinks({
-      open: (url) => followGetRedirects(url, cookies, bounded),
+      open: async (url) =>
+        selectActiveAccount(await followGetRedirects(url, cookies, bounded), cookies, bounded),
       send: (url, init) => {
         const headers = new Headers({ ...BROWSER_HEADERS, origin: ACCOUNT_ORIGIN });
         new Headers(init.headers).forEach((value, name) => headers.set(name, value));

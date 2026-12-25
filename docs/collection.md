@@ -241,7 +241,7 @@ Rules that hold for every collector below:
 
   `services/processor/test/collector-plans.test.ts` runs every collector's
   real `*RunPlan` function through registration against the whole CORE schema
-  and the operator bootstrap, and fails when any of these is broken.
+  and the ingest bootstrap, and fails when any of these is broken.
 
 - The terminal contract has optional `operationId`/`attemptId` fields. An
   operations-API collection reaches a collector through the same private named
