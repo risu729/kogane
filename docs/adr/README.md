@@ -121,7 +121,8 @@ for current behavior.
   `evidence.read`; the per-account view is ADR 0088; amendment 2026-11-08:
   `collection-freshness-v1` ages and states per source and cell; amendment
   2026-11-19 (accepted, #1451): `view: status`, one line per configured job with
-  the recovered rule
+  the recovered rule; amendment 2026-12-25 (proposed): its default answer is a
+  summary in pages of at most 8 KB, `detail: full` the whole
 - [ADR 0046: Maintenance windows as a separately granted agent capability](0046-agent-maintenance-windows.md)
   — accepted; amended 2026-10-09 by ADR 0063 (the revision is a delegated
   operation, executable since #660; since ADR 0084 by any MCP client Access

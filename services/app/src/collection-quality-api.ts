@@ -7,8 +7,8 @@
 // observations name (ADR 0088), as a paged summary by default (ADR 0123,
 // amendment 2026-11-20; every summary page is held to 8 KB, amendment
 // 2026-11-21); and `GET /api/collection-quality?view=status`,
-// one line per configured job saying whether it is stuck (ADR 0045, amendment
-// 2026-11-19). Read-only, GET-only, and served under the reader
+// one line per configured job saying whether it is stuck (ADR 0045, amendments
+// 2026-11-19 and 2026-12-25). Read-only, GET-only, and served under the reader
 // authority every signed-in subject already has over the evidence routes: it
 // shows identifiers, capture times, counts and codes the evidence pages and
 // the schedule page already hold, and no amount. A store without the
@@ -24,6 +24,7 @@ import {
   accountCoverageSummary,
   collectionQualityCellSummary,
   collectionQualitySummaryLines,
+  collectionStatusSummary,
 } from "../../../packages/application/src/query/collection-quality-detail.ts";
 import {
   ACCOUNT_COVERAGE_SUFFIX,
@@ -43,10 +44,8 @@ import { readerGrant } from "./agent-api";
 import { assertMethod, HttpError, json, READ_METHODS } from "./http";
 
 const SOURCE = /^[a-z0-9][a-z0-9-]{0,99}$/u;
-/** The largest `offset` a summary, cell or account page takes; above it is `invalid_offset`. */
+/** The largest `offset` a summary, status, cell or account page takes; above it is `invalid_offset`. */
 export const COLLECTION_QUALITY_MAX_OFFSET = 9_999_999;
-/** The status view's query (ADR 0045, amendment 2026-11-19), exactly. */
-const STATUS_SEARCH = "?view=status";
 
 /** Served only where the store has what the read joins: the scheduling and collection tables. */
 export async function collectionQualityAvailable(env: Env): Promise<boolean> {
@@ -70,15 +69,6 @@ export async function collectionQualityApi(
   if (grant.scopes.sources !== "*" || grant.scopes.accounts !== "*")
     throw new HttpError(403, "scope_restricted");
   if (!(await collectionQualityAvailable(env))) throw new HttpError(404, "not_found");
-  // The summary, the cells and the account view take their `detail` (and
-  // `offset`) (ADR 0123), checked by the reader; the summary's path is else
-  // its status view, `?view=status` exactly, which takes no `detail`.
-  if (
-    path === COLLECTION_QUALITY_PATH &&
-    url.searchParams.has("view") &&
-    url.search !== STATUS_SEARCH
-  )
-    throw new HttpError(400, "invalid_query");
   return json(await readCollectionQuality(env, url));
 }
 
@@ -99,15 +89,27 @@ export async function readCollectionQuality(
   try {
     if (path === COLLECTION_QUALITY_PATH) {
       if (url.searchParams.has("view")) {
-        // The status view is compact already: it takes no `detail` (ADR 0123).
-        const keys = [...url.searchParams.keys()];
+        // The status view's full answer is unpaged; its summary pages its
+        // lines (ADR 0045, amendment 2026-12-25).
+        const detail = detailOf(url.searchParams, ["view", "offset"]);
         if (
-          keys.length !== 1 ||
-          keys[0] !== "view" ||
-          url.searchParams.get("view") !== COLLECTION_STATUS_VIEW
+          url.searchParams.get("view") !== COLLECTION_STATUS_VIEW ||
+          (detail === "full" && url.searchParams.has("offset"))
         )
           throw new HttpError(400, "invalid_query");
-        return await queryCollectionQualityStatus(d1Executor(env.DB), { asOf });
+        const offset = offsetOf(url.searchParams);
+        const status = await queryCollectionQualityStatus(d1Executor(env.DB), { asOf });
+        if (detail === "full") return status;
+        try {
+          return collectionStatusSummary(status, offset);
+        } catch (error) {
+          // The page's first line alone passes the bytes; the full answer has it.
+          if (error instanceof CollectionQualityLimitError)
+            throw new HttpError(413, "result_limit_exceeded", [], {
+              retryWith: { detail: "full" },
+            });
+          throw error;
+        }
       }
       // The full summary is unpaged; its summary lines are paged by `offset`
       // and held to 8 KB a page (ADR 0123, amendment 2026-11-21).
@@ -174,7 +176,7 @@ export async function readCollectionQuality(
 }
 
 /**
- * The `detail` a summary or cell request names (ADR 0123): absent is
+ * The `detail` a summary, status or cell request names (ADR 0123): absent is
  * `summary`. Each parameter, `detail` and those `others` the route takes,
  * appears at most once with a value; anything else is `invalid_query`.
  */
@@ -188,7 +190,7 @@ function detailOf(params: URLSearchParams, others: readonly string[]): Collectio
   return detail as CollectionQualityDetail;
 }
 
-/** The `offset` a summary, cell or account request names; absent is 0. */
+/** The `offset` a summary, status, cell or account request names; absent is 0. */
 function offsetOf(params: URLSearchParams): number {
   const text = params.get("offset") ?? "0";
   const offset = Number(text);
