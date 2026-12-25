@@ -719,3 +719,5 @@ for current behavior.
   — accepted; the owner chose the connection form on 2026-12-25. A Worker
   binding carries the sign-in address, and Recludat checks which Worker calls;
   Kogane will keep no password and no passkey key. Yodobashi moves first.
+  Amendment 2026-12-25 (accepted): the vault item names the collector, and
+  several accounts of one site are all returned

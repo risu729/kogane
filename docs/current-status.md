@@ -63,10 +63,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes
   the 13 months of point history and a positive limited balance.
 - The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of
-  the release, with a disabled schedule until its first production check. It
-  reads its login from
-  [Recludat](adr/0160-collector-logins-from-recludat.md), which is not tried in
-  production. Synthetic cases cover one dated point balance and its reward
+  the release, with a disabled schedule. It reads its login from
+  [Recludat](adr/0160-collector-logins-from-recludat.md), which worked in two
+  production runs on 2026-12-25. Both ended before a sign-in, because
+  [the provider does not answer Browser Run](sources/yodobashi.md#browser-run-visits-2026-12-25-utc).
+  Synthetic cases cover one dated point balance and its reward
   holding. A fresh unattended sign-in, production ingestion and READ are
   unverified, and point history rows have
   [no reader](https://github.com/risu729/kogane/issues/508).
