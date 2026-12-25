@@ -129,9 +129,8 @@ bank access.
   client and parser refusals retain their existing closed codes.
 
 The configured Processor route is `mizuho-bank` / `collector-mizuho-bank` in
-`config/ingest-clients.json`. The existing idempotent bootstrap must be applied
-to CORE as part of operational activation. No database migration is needed:
-Mizuho already exists in the source catalog.
+`config/ingest-clients.json`, which every release applies to CORE. No database
+migration is needed: Mizuho already exists in the source catalog.
 
 ## History period selection
 
