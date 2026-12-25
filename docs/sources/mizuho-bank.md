@@ -214,13 +214,37 @@ query-day values, clipping, a remaining keyword/direction filter, or a changed
 query day refuse that account with `invalid-history-period`. There is no new
 collection-request window, cursor, login retry or guessed pagination action.
 
-This implements the observed period-selection part only. A nonempty next-page
-request remains unobserved for this account, so additional pages still produce
-`history-pagination-unverified`; catalogue `cash_movement` remains `partial`,
-linked to issue 1229. No all-pages or period-complete publication claim is
-introduced. The parser, identity rule, dataset/status set and catalogue version
-are unchanged. Existing page-local identity remains unproved across pages;
-observe pagination before implementing the remaining part of the issue.
+A history longer than one page is read through this same control
+([below](#a-shorter-period-is-answered-as-asked-2026-12-24)).
+
+## A shorter period is answered as asked (2026-12-24)
+
+Checked in the owner's signed-in Chrome, read routes only, for
+[issue 1229](https://github.com/risu729/kogane/issues/1229). The ordinary
+account's window still has no rows, so a next-page control can't be seen, and
+neither the page's markup nor its scripts name a paging function.
+
+`表示条件設定` was set to the first 15 days of the preceding month and sent with
+`この条件で表示` (POST `/servlet/ACCHST0411009B.do`, as above). The page came
+back with those exact dates in all six `lstDate*` selectors and `rdoPopDate` 4,
+and kept offering the whole three-month range in them.
+
+So the collector never needs the next page. When the whole period's page counts
+more rows than it lists, the collector asks for shorter periods and halves each
+one until its page lists everything (`readByPeriod`,
+`services/collector-mizuho/src/client.ts`). This comes after every account's
+first page, because one failed account keeps the whole run from publishing. A
+period always starts and ends on a day, so no day is cut, and rows that are
+equal in every field share a day and keep their occurrence numbers. Each read is
+checked: the echoed controls must be the asked ones, and every row's date must
+lie in the period (`invalid-history-period`). The periods are complete only if
+their rows add up to the total the first page stated. Then they replace that
+page. Otherwise the page stays as `partial` with `history-pagination-unverified`
+beside the periods that were read: after a failed read, after the 40 reads one
+run may make over all accounts, or when a single day has more rows than a page.
+The statement CSV covers the whole period in each case.
+
+The page size and a real page with more rows than it lists are still unseen.
 
 ## Statement file downloads observed on 2026-12-10 UTC
 

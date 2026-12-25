@@ -117,10 +117,8 @@ with seconds, a space and two ASCII letters; 1.0.2) is an `info`
 `unknown_fields_preserved` issue of impact `field` (any other unrecognised form,
 the two-digit suffix 1.0.1 assumed included, still fails); an empty board (or
 one with no quote row), an unknown field or a pair listed twice fails the
-artifact. Its policy row sets `replaces_previous_on_complete_empty = 0` and pins
-`required_parser_version`, which the selection matches exactly, so each release
-of this parser moves the row in a migration (0056: 1.0.1; 0059: 1.0.2; 0084:
-1.0.3, with the shared CSV reader release). Its frozen expectations live in
+artifact. Its policy row sets `replaces_previous_on_complete_empty = 0`. Its
+frozen expectations live in
 `coverage-contract/sbi-shinsei-exchange-rate-expected.json` and, for the
 observed shapes of 2026-09-27,
 `coverage-contract/sbi-shinsei-observed-shapes-expected.json`, beside the
@@ -212,7 +210,8 @@ explicitly opted-in dataset's complete independent unit. The parse must be named
 by the publication projection `published_parse_runs` (migration 0026,
 `docs/publication-gate.md`; before that gate the rule was `ok` and not
 superseded), every artifact of the run's dataset/unit must have such a parse,
-`required_parser_version` applies (`0.3.0` for foreign positions), and the
+`required_parser_version` applies (foreign positions only,
+[below](#when-a-release-pins-its-parser-version)), and the
 newest complete run wins by `fetched_at`, then artifact id. Snapshot-selection
 membership remains unchanged. The original snapshot policies default to
 `unit_scope=run`, except the three SBI VC classic snapshots whose exact shipped
@@ -225,6 +224,40 @@ SMBC yen transactions and AUD history, and CORE 0097's two SBI VC document
 metadata datasets are eligibility-only rows with `unit_scope=unit`,
 `snapshot_selection=0`; they add no container snapshot. `unit` names
 `unit-independent-v1`, described below.
+
+### When a release pins its parser version
+
+A capture has one published result per parser, and a newer version replaces it
+when it has read the capture. Until then the older result is used: a policy row
+leaves `required_parser_version` NULL (decided 2026-12-25 12:03 UTC, CORE 0187).
+
+A pin admits results of exactly that version, so it hides every older result
+from the moment of the release. The repair lane reaches a capture within about
+two days ([drain rate](observation-lanes.md#repair-budget-and-drain-rate)), and
+until then the date's balance and total lack it. The release of
+`st-george-balances` 1.1.0 hid 53 captures this way although 1.0.1 had read
+them correctly.
+
+Every release of a parser with a row that sets `snapshot_selection = 1` says in
+its pull request whether results of the older versions may stay in use:
+
+- **They may**, which is the usual case: the release admits another page shape,
+  adds a field no reader needs, or only moves shared code. Leave the pin out.
+- **They may not**: the older version read a value wrongly, could take part of
+  a container for the whole, or lacks a field a reader needs. Pin the new
+  version in a migration, add the parser with its reason to the list in
+  `services/processor/test/coverage.test.ts`, and start a
+  [bounded replay](observation-lanes.md#bounded-operator-replay) of the
+  dataset. The next release reviews the pin: it drops it when no published
+  result of a wrong version is left, and otherwise moves it.
+
+`sbi-foreign-cash-positions` has the only pin. Before 0.3.0 it did not check
+whether the list had a further page, and its legacy policy has no claim that
+would show an incomplete one.
+
+Two consequences follow. A wrong older result stays in use until its capture is
+read again if a release forgets the pin, and a capture the new version refuses
+keeps its older result.
 
 ### D13 predicates (`packages/read-model/src/concepts.ts`)
 
@@ -336,15 +369,19 @@ One definition, `unitScopedEligibilitySql` in
   current snapshot of _its own_ partition.
 
 The local experiment mirrors snapshot membership policies, not all production
-eligibility defaults (scope decision recorded 2026-11-10, 16:53 UTC). Its AUD
+eligibility defaults (scope decision recorded 2026-11-10, 16:53 UTC). It keeps
+the version pins of the migrations it applies and does not apply CORE 0187, so a
+release without a migration hides that parser's local snapshot until
+`src/store.ts` moves the pin. Its AUD
 balance subset of CORE 0096 uses `coverage-v1`, exact version `0.2.0` (CORE
-0112), `snapshot_selection=1` and no empty replacement, while retaining
-`unit_scope=run`. Reopening uses `INSERT OR IGNORE` and preserves every existing
-operator field. It does not import 0096's transaction/history eligibility rows
-or the production unit-default changes. Local `runParsers` still refuses every
-partial parent; its manual unit-policy test controls do not constitute
-production partial publication support. CORE 0080/0088/0095 eligibility opt-ins
-are likewise not bootstrapped by this local snapshot mirror.
+0112), `snapshot_selection=1` and no
+empty replacement, while retaining `unit_scope=run`. Reopening uses
+`INSERT OR IGNORE` and preserves every existing operator field. It does not
+import 0096's transaction/history eligibility rows or the production
+unit-default changes. Local `runParsers` still refuses every partial parent; its
+manual unit-policy test controls do not constitute production partial
+publication support. CORE 0080/0088/0095 eligibility opt-ins are likewise not
+bootstrapped by this local snapshot mirror.
 
 ```sql
 f.status = 'success' AND f.failure_count = 0            -- run scope, unchanged

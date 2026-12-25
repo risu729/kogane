@@ -78,7 +78,8 @@ test("activity page distinguishes positive withdrawals, card payments, and quant
           source: { kind: "central-store", classification: "financial" },
           capabilities: CENTRAL_STORE_CAPABILITIES,
         });
-      if (path === "/api/filter-options") return Response.json({ sources: [], accounts: [] });
+      if (path === "/api/filter-options")
+        return Response.json({ sources: [], accounts: [], instruments: [], metrics: [] });
       if (path === "/api/transactions") return Response.json({ transactions: rows });
       return new Response(
         Bun.file(path.startsWith("/assets/") ? join(client, path) : join(client, "index.html")),
@@ -94,6 +95,9 @@ test("activity page distinguishes positive withdrawals, card payments, and quant
       await page.goto(`http://127.0.0.1:${server.port}/transactions`);
       const table = page.locator(".transaction-table");
       await table.locator("tbody tr").first().waitFor();
+      // The filters load apart from the rows. Tab stops that appear during the
+      // walk would change its order.
+      await page.getByLabel("全記録の取得元").waitFor();
       const body = await table.innerText();
       for (const label of [
         "出金",

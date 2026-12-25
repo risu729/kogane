@@ -5,9 +5,14 @@ import {
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
+import {
+  LoginReadFailure,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
-import { collect, YodobashiFailure } from "./collection";
+import { collect, type Collection } from "./collection";
 import { persistYodobashiRun } from "./storage";
 
 interface Dependencies {
@@ -17,34 +22,45 @@ interface Dependencies {
 
 function createExecutor(overrides: Partial<Dependencies>) {
   const { launch, persist } = { launch: openSession, persist: persistYodobashiRun, ...overrides };
+  /** Reads the login before anything contacts the provider (ADR 0160). */
+  async function signInAndCollect(
+    env: Env,
+    signal: AbortSignal,
+    trace: ReturnType<typeof createTrace>,
+  ): Promise<Collection> {
+    let login: Awaited<ReturnType<typeof readPasswordLogin>>;
+    try {
+      login = await readPasswordLogin({
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: env.LOGIN as unknown as RecludatVault,
+        identity: env.IDENTITY,
+        trace,
+        signal,
+      });
+    } catch (error) {
+      if (!(error instanceof LoginReadFailure)) throw error;
+      return { balance: { error: error.code }, history: "not-attempted", closeFailed: false };
+    }
+    const { username: memberId, password } = login;
+    const beforeLogin = async () => {
+      signal.throwIfAborted();
+      await recordProviderLogin(env.SCHEDULE_DB, "yodobashi", "yodobashi-com");
+      signal.throwIfAborted();
+    };
+    // The time limit of the collection starts here: waiting for the vault uses none of it.
+    return collect(
+      new Date().toISOString(),
+      () => launch(env.BROWSER, { memberId, password, beforeLogin }, trace),
+      Date.now,
+      signal,
+    );
+  }
   return async function execute(env: Env): Promise<ScheduledResult> {
     const body = await withCollectionLease(env, "yodobashi", async (signal) => {
       const runId = crypto.randomUUID();
       const trace = createTrace("yodobashi", runId);
       const startedAt = new Date().toISOString();
-      const data = await collect(
-        startedAt,
-        () => {
-          // A new Worker is deployed disabled before the owner provisions either secret.
-          const { YODOBASHI_MEMBER_ID: memberId, YODOBASHI_PASSWORD: password } = env;
-          if (!memberId || !password) throw new YodobashiFailure("not-configured");
-          return launch(
-            env.BROWSER,
-            {
-              memberId,
-              password,
-              beforeLogin: async () => {
-                signal.throwIfAborted();
-                await recordProviderLogin(env.SCHEDULE_DB, "yodobashi", "yodobashi-com");
-                signal.throwIfAborted();
-              },
-            },
-            trace,
-          );
-        },
-        Date.now,
-        signal,
-      );
+      const data = await signInAndCollect(env, signal, trace);
       const summary = {
         runId,
         status: "body" in data.balance ? "success" : "failed",

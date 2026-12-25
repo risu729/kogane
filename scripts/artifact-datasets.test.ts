@@ -79,6 +79,22 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "usage-history",
   },
   {
+    source: "sumishin-sbi-bank",
+    artifactKey: "balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "balance",
+    unitKey: "balance",
+  },
+  {
+    source: "sumishin-sbi-bank",
+    artifactKey: "activity/JPY/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "activity",
+    unitKey: "activity:JPY:2099-01",
+  },
+  {
     source: "jal-mileage-bank",
     artifactKey: "miles-balance.json",
     role: "sanitized_provider_capture",
@@ -279,14 +295,7 @@ const SAMPLES: readonly Sample[] = [
   },
   {
     source: "moneyforward-me",
-    artifactKey: "link-list-before.json",
-    role: "provider_response",
-    mediaType: "application/json",
-    dataset: null,
-  },
-  {
-    source: "moneyforward-me",
-    artifactKey: "link-list-after.json",
+    artifactKey: "link-list.json",
     role: "provider_response",
     mediaType: "application/json",
     dataset: null,
@@ -762,6 +771,15 @@ const SAMPLES: readonly Sample[] = [
     dataset: "notification-event",
     unitKey: "notification",
   },
+  // services/processor/src/card-use-notice.ts
+  {
+    source: "card-use-notice",
+    artifactKey: "fumi-offer-input.json",
+    role: "collector_derived",
+    mediaType: json,
+    dataset: "card-use-notice",
+    unitKey: "vpass",
+  },
   // The app API collector retired on 2026-12-23; nothing it wrote has a parser.
   {
     source: "v-point-pay",
@@ -917,6 +935,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  "card-use-notice": ["card-use-notice"],
   jal: ["miles-activity", "miles-balance"],
   yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
@@ -983,6 +1002,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   ],
   "smart-ex": ["points-balance", "points-history", "usage-history"],
   "st-george": ["account-snapshot"],
+  "sumishin-sbi-bank": ["activity", "balance"],
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
   vpass: ["statement-page", "credit-snapshot"],

@@ -44,8 +44,9 @@ read-only login above did not need them.
 ## Captured data
 
 - `gross-balance.json`: raw gross-balance BFF JSON.
-- `yen-history-page-NNNN.json`: raw yen ordinary-deposit history JSON for all
-  retained dates through yesterday; exhausts the 3-record pager.
+- `yen-history-page-NNNN.json`: raw yen ordinary-deposit history JSON through
+  yesterday, from the previous month or, twice a month and on request, for all
+  retained dates; exhausts the 3-record pager.
 - `yen-history.csv`: official CSV bytes for the same period.
 - `foreign-history-<ccy>-page-NNNN.json`: raw JSON per currency:
   USD/EUR/GBP/AUD/NZD/CAD/CHF/HKD/ZAR/SEK.
@@ -53,9 +54,9 @@ read-only login above did not need them.
   does not call the generation API for 0 transactions.
 - `wallet-history-YYYY-MM.html`: monthly Sony Bank WALLET usage details,
   scanning the latest 15 months at 10-second intervals.
-- `monthly-*`: unchanged current-month JSON/CSV requests retained as evidence,
-  without a parser dataset; full-history files above are the current transaction
-  input.
+- `monthly-*`: only beside a full history, the current-month JSON/CSV requests
+  retained as evidence, without a parser dataset; the files above are the
+  transaction input.
 - `collection-summary.json`: non-secret summary containing only period,
   page/record counts and cookie names.
 - `manifest.json`: R2 key, SHA-256, bytes and success/failure per artifact.
@@ -99,14 +100,17 @@ The Worker has no Cron Trigger (`triggers.crons` is empty in `wrangler.jsonc`).
 The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 (`src/schedule-entrypoint.ts`) for the `sony-bank` job in
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json), daily at 06:00 JST
-(21:00 UTC). Each run collects from the first day of the JST month that contains
-yesterday through yesterday (JST): the run on the 1st requests the whole
-previous month (`defaultWindow`, `src/worker.ts`). In the same authenticated
+(21:00 UTC). A daily run reads the ledger from the first day of the previous JST
+month through yesterday (`readWindow`, `src/worker.ts`), stores it under the
+canonical names and states `date_range`. On the 1st and the 15th in Tokyo and
+when requested ([ADR 0158](../../docs/adr/0158-recent-months-daily.md)) a run
+reads everything: it collects from the first day of the JST month that contains
+yesterday through yesterday (`defaultWindow`) and, in the same authenticated
 session, it also requests all retained history for JPY and all ten foreign
 currencies, omitting `inquiryStrtdtCat` and ending yesterday, with observed
-`sortSelect=00002`. Every later successful run recovers a missed month-end. It
-exhausts the three-row pager (at most 1,000 pages per currency/range), checks
-any declared returned count and the stable total against every page, then
+`sortSelect=00002`. Every later successful run recovers a missed month-end. A
+run exhausts the three-row pager (at most 1,000 pages per currency/range),
+checks any declared returned count and the stable total against every page, then
 requires CSV rows to equal that total. It keeps no cursor and adds no
 request-window input. The full-history terminal carries `full_snapshot` with a
 null lower bound and yesterday as the upper bound; it claims the provider's
@@ -270,26 +274,26 @@ Log emission is best effort and cannot replace a collection result or failure.
 
 ### A core failure keeps the finished steps
 
-The core run's steps are, in order, `login`, `gross-balance`,
-`monthly-history`, `retained-history` and `wallet` (`CORE_STEPS`,
-`src/sony-bank.ts`); each one is all-or-nothing across the eleven currencies.
-When a step throws, `runSharedCollection` (`src/worker.ts`) keeps the
-artifacts of the steps that finished before it and nothing of the failing step.
-With at least one kept artifact the core run is `partial`; a stop at `login`
-or `gross-balance` keeps nothing and stays `failed` with no artifact. The
-month window keeps its `monthly-*` names, so canonical history files (the
-parser input) appear only when the retained step finished. A stopped run
-writes no `collection-summary.json` and no WALLET page. Its `manifest.json`
-names the stopped step as the failure's `operation` and lists
-`coreSteps.completed`, `coreSteps.failed` and `coreSteps.notAttempted`; its
-terminal carries the allowlisted history reason or else
-`core_monthly_history_failed`, `core_retained_history_failed` or
-`core_wallet_failed`. `transactionCount` (manifest and returned result) is
-null, not 0, unless the retained step finished; use the validated progress
-count for an earlier stop. The kept artifacts are evidence only: every Sony
-core dataset has run-scoped parse eligibility, so a `partial` core run is
-never parsed. The two supplementary runs still start only after a complete
-core
+The core run's steps are, in order, `login`, `gross-balance`, `monthly-history`,
+`retained-history` and `wallet` (`CORE_STEPS`, `src/sony-bank.ts`); each one is
+all-or-nothing across the eleven currencies. When a step throws,
+`runSharedCollection` (`src/worker.ts`) keeps the artifacts of the steps that
+finished before it and nothing of the failing step. With at least one kept
+artifact the core run is `partial`; a stop at `login` or `gross-balance` keeps
+nothing and stays `failed` with no artifact. The month window beside a full
+history keeps its `monthly-*` names, so canonical history files (the parser
+input) appear there only when the retained step finished; a daily run has no
+retained step and its one window has the canonical names. A stopped run writes
+no `collection-summary.json` and no WALLET page. Its `manifest.json` names the
+stopped step as the failure's `operation` and lists `coreSteps.completed`,
+`coreSteps.failed` and `coreSteps.notAttempted`; its terminal carries the
+allowlisted history reason or else `core_monthly_history_failed`,
+`core_retained_history_failed` or `core_wallet_failed`. `transactionCount`
+(manifest and returned result) is null, not 0, unless the step that writes the
+canonical history finished; use the validated progress count for an earlier
+stop. The kept artifacts are evidence only: every Sony core dataset has
+run-scoped parse eligibility, so a `partial` core run is never parsed. The two
+supplementary runs still start only after a complete core
 ([ADR 0099, amendment 2026-11-18](../../docs/adr/0099-sony-retained-history.md#amendment-2026-11-18-a-mid-core-failure-keeps-the-finished-steps-as-a-partial-run)).
 
 The two supplementary runs differ from the core run: each keeps the

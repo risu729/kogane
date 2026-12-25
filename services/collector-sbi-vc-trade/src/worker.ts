@@ -16,7 +16,8 @@ import { readRange, type ReadRange } from "../../../packages/collection/src/read
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { collectSbiVcTrade, isLocalSbiVcCashflowFailure } from "./collector";
 import { collectSbiVcDocuments, isLocalSbiVcReportFailure } from "./documents";
-import { collectSbiVcLeverageExecutions } from "./leverage-executions";
+import { collectSbiVcLeverageExecutions, isLocalSbiVcLeverageFailure } from "./leverage-executions";
+import { readLendingUse, type LendingUse } from "./usage-checks";
 import { decryptSession, encryptSession } from "./crypto";
 import { classifyCryptoError, classifyError } from "./error-code";
 import { createPasskeySession, parsePasskeyCredential } from "./passkey";
@@ -262,6 +263,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
       const failures: CollectionFailure[] = [];
       let classicComplete = false;
       let liveSession: SessionMaterial | undefined;
+      let lendingUse: LendingUse | undefined;
       let operation = "load_session";
       const onSession = async (updated: SessionMaterial) => {
         operation = "persist_session";
@@ -367,6 +369,16 @@ export class SbiVcSessionState extends DurableObject<Env> {
         });
         units.push(...leverage.units);
         failures.push(...leverage.failures);
+        // Last, and only on a session nothing has refused: its own refusal must
+        // not cost a read that is collected. The step says whether it was asked;
+        // the terminal's usage-check reports hold the answers.
+        if (
+          !sessionStopped &&
+          !leverage.failures.some(({ errorCode }) => !isLocalSbiVcLeverageFailure(errorCode))
+        )
+          lendingUse = await diagnostic.step("gateway-lending-use", () =>
+            readLendingUse({ session: liveSession!, onSession, fetcher }),
+          );
       }
       const completedAt = new Date().toISOString();
       const status: CollectionManifest["status"] =
@@ -397,6 +409,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
             manifestJson: JSON.stringify(manifest),
             captures,
             identity,
+            ...(lendingUse === undefined ? {} : { lendingUse }),
           }),
         );
         // The collector manifest lives in DATA, content-addressed, like every

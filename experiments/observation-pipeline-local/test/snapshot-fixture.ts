@@ -41,7 +41,7 @@ import { openTestStore } from "./test-store.ts";
  * claimed snapshot never replaces the previous one.
  */
 export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
-  ["myjcb-jpoint-history", "1.0.2"],
+  ["myjcb-jpoint-history", "1.0.3"],
   ["d-point-balance", "1.0.0"],
   ["epos-monthly-usage", "1.0.0"],
   ["epos-payments", "1.0.0"],
@@ -57,9 +57,10 @@ export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["moppy-balance", "1.0.0"],
   ["ponta-balance", "1.0.0"],
   ["smart-ex-points-balance", "1.0.0"],
+  ["sumishin-sbi-bank-balance", "1.0.0"],
   ["wester-points-balance", "1.0.0"],
   ["yodobashi-balance", "1.0.0"],
-  ["st-george-balances", "1.0.1"],
+  ["st-george-balances", "1.1.0"],
   ["prestia-bank-balances", "1.0.1"],
   ["sbi-shinsei-exchange-rate", "1.0.3"],
   ["smbc-foreign-ordinary-balance", "0.2.0"],

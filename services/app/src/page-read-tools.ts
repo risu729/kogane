@@ -43,6 +43,32 @@ import {
   PORTFOLIO_VALUATIONS_PATH,
   readPortfolioValuations,
 } from "./portfolio-valuations-api";
+import { BITCOIN_GAINS_VIEWS } from "../../../packages/observation-shared/src/bitcoin-gains-contract.ts";
+import {
+  HOLDING_CODE,
+  HOLDING_GAINS_VIEWS,
+} from "../../../packages/observation-shared/src/holding-gains-contract.ts";
+import {
+  INVESTMENT_INCOME_DETAILS,
+  INVESTMENT_INCOME_VIEWS,
+} from "../../../packages/observation-shared/src/investment-income-contract.ts";
+import {
+  BITCOIN_GAINS_MAX_OFFSET,
+  BITCOIN_GAINS_PATH,
+  readBitcoinGains,
+} from "./bitcoin-gains-api";
+import {
+  HOLDING_GAINS_MAX_OFFSET,
+  HOLDING_GAINS_PATH,
+  readHoldingGains,
+} from "./holding-gains-api";
+import {
+  INVESTMENT_INCOME_MAX_OFFSET,
+  INVESTMENT_INCOME_PATH,
+  readInvestmentIncome,
+} from "./investment-income-api";
+import { ASSET_VALUE_DETAILS } from "../../../packages/observation-shared/src/asset-value-contract.ts";
+import { ASSET_VALUE_PATH, readAssetValue } from "./asset-value-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
 import { readRewardRoute, REWARD_HOLDINGS_MAX_OFFSET } from "./rewards-api";
 import { EVENTS_MAX_OFFSET, eventsV2Available, readEventsRoute } from "./events-api";
@@ -249,6 +275,19 @@ const TOOLS = {
     needs: "reportedState",
     read: (env, params) => readHoldingsChange(env, query(params)),
   }),
+  "kogane.asset-value.read": tool({
+    title: "Yen value of the assets on a date",
+    description:
+      "Yen value of what the direct sources listed on `date` (YYYY-MM-DD, Asia/Tokyo, not after today): securities at SBI Securities' price, foreign currency at SBI Shinsei Bank's mid rate, deposits and broker cash as stated, BTC at SBI VC Trade's yen amount. `total` is the exact sum of the valued items and always `partial`: not the whole of the assets, never a net worth. `coverage.excluded` names what is never in it (aggregator balances, liabilities, points, prepaid balances, products without a reading). An item without a usable price, rate or balance has `value: null` with `reason` and `reasonDetail` (snapshot_stale, quantity_unknown, instrument_unresolved, price_unavailable, rate_unavailable, policy_mismatch, provider_value_missing, balance_negative, balance_repeated, unit_not_supported), never a zero; say so when you quote the total. `counts.zeroBalances` counts exact zero balances, which are not listed. `detail: summary` (default) is held to 8 KB: total, value per source, the `rates` used, the items without a value first and then the largest, each with amount, value, capture time and, for a security, price; `itemsOmitted` counts those that did not fit; `coverage` names the containers without a capture, the captures too old to use, the balances a capture did not state and, in `balancesNotUsed`, the balances no rule reads (another view of an account, prepaid money, a debt, a limit), which are not in the total. A source whose capture is missing has no item and no `bySource` line, so check `coverage.withoutCapture` first. `detail: full` lists every item with each price and rate leg and its account and capture refs. Between a trade and its settlement a purchase can be in the total as shares and as cash, and a sale as neither. A past date uses the prices stored now. The same answer as GET /api/v2/asset-value, under records.read and a whole-store read grant. 400 invalid_date or date_in_future; 413 result_limit_exceeded past 500 items. SBI Securities' own weekly totals are kogane.portfolio-valuations.read. Read-only.",
+    schema: z.strictObject({
+      date: ROUTE_TEXT,
+      detail: z.enum(ASSET_VALUE_DETAILS).optional(),
+    }),
+    capability: "records.read",
+    routes: [ASSET_VALUE_PATH],
+    needs: "reportedState",
+    read: (env, params) => readAssetValue(env, query(params)),
+  }),
   "kogane.portfolio-valuations.read": tool({
     title: "Weekly portfolio valuation history",
     description:
@@ -265,6 +304,46 @@ const TOOLS = {
     capability: "records.read",
     routes: [PORTFOLIO_VALUATIONS_PATH],
     read: (env, params) => readPortfolioValuations(env, query(params)),
+  }),
+  "kogane.investment-income.read": tool({
+    title: "Dividends and sales reported by SBI Securities",
+    description:
+      "SBI証券's own record of `view: dividends` (one item per payment: `date` (the provider's `dispositionDate`), `gross`, `tax` in all, its `incomeTax` and `residentTax`, `net`) or `view: sales` (one item per sale: contract `date`, `settledOn`, `proceeds`, `gainBeforeTax`, `unitPrice`, `averageAcquisitionUnitCost`), from the latest complete history captured at `capturedAt`. Use it for a gain, dividend or tax question instead of adding up trades or cash movements: the same payment is also a cash movement, so never add the two. Each item has `code`, `name`, `accountType` (the provider's code, `NISA_GROWTH` or `SPECIFIC_NORMAL`; whether the latter also covers the general account is not known, so ask before a tax use), `quantity` and `currency`; amounts are the provider's exact text in that currency (US dividends in USD, never converted). An amount it does not state is null, never zero. `from` and `to` (YYYY-MM-DD, inclusive) bound `date`; nothing before `since` is recorded. `detail: summary` (default, unpaged) answers `count`, `first`, `last` and `byYear`: the exact sums per calendar year and currency, null when a row lacks the amount. `detail: full` lists the items newest first, 100 a page. Covers Japanese and US stock dividends and Japanese stock sales, up to `capturedAt` only. Any other sale, any other payment or an account code other than these two is not read and stops its view from updating: compare `capturedAt` with today. `count: 0` with `capturedAt: null` does not say there was none. A gain is before tax and is not a tax result. The same answer as GET /api/v2/investment-income, under records.read and a whole-store read grant. 400 invalid_date, invalid_date_range, invalid_offset or invalid_query. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(INVESTMENT_INCOME_VIEWS),
+      from: ROUTE_TEXT.optional(),
+      to: ROUTE_TEXT.optional(),
+      detail: z.enum(INVESTMENT_INCOME_DETAILS).optional(),
+      offset: offsetUpTo(INVESTMENT_INCOME_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [INVESTMENT_INCOME_PATH],
+    read: (env, params) => readInvestmentIncome(env, query(params)),
+  }),
+  "kogane.bitcoin-gains.read": tool({
+    title: "Cost and gains of the BTC at SBI VC Trade",
+    description:
+      "What the BTC at SBI VC Trade cost and gained in yen, computed from every stored spot trade under the moving average (移動平均), so it need not be added up again. `view: summary` (unpaged) answers the trade counts, `realisedGain` of all sales and the `latest` day, whose `quantity` and `cost` are what is held now. `view: days` lists the last balance captured on each Tokyo day: `quantity`, `value` (the exchange's own yen amount beside the balance), `cost`, and `gain` = value minus cost, not yet taken. `view: trades` lists the trades, those of one direction in one second as one item with its `fills`: `yen` paid or received (whole yen as the exchange books it, with the commission it pays on a sale), `soldCost` (the part of the cost a sale took), `gain`, and `heldQuantity`, `heldCost` and `realisedGain` after it. The `gain` of a day is not yet taken and `realisedGain` is: name them apart, never as one sum. An unknown amount is null, never zero, with a `reasonCode`: `balance_not_explained_by_trades` (BTC came or went another way: costs and gains are unknown from the last explained balance until an explained zero), `trade_yen_unknown`, `cost_unknown` or `provider_value_missing`. `realisedGain` is null once one sale's gain is. Not a tax result: another cost method gives other gains, and the trades with their fills are here to apply one. BTC against yen only; days before collection began are not listed. Newest first, 100 a page. The same answer as GET /api/v2/bitcoin-gains, under records.read and a whole-store read grant. 400 invalid_query or invalid_offset, 409 several_accounts or bitcoin_record_unreadable, 413 result_limit_exceeded. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(BITCOIN_GAINS_VIEWS),
+      offset: offsetUpTo(BITCOIN_GAINS_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [BITCOIN_GAINS_PATH],
+    read: (env, params) => readBitcoinGains(env, query(params)),
+  }),
+  "kogane.holding-gains.read": tool({
+    title: "Cost and gain of each stock at SBI証券",
+    description:
+      "What SBI証券 itself states for each stock it holds: `quantity`, `unitCost` (its acquisition price for one share), `value` and `gain` not yet taken; `cost` is `value` minus `gain`. `view: latest` lists every holding of the newest complete capture of each list (`captures.domestic`, `captures.foreign`): Japanese stocks, then US stocks. `view: history` needs `code` (a code or ticker of `latest`, or of a stock held before) and lists that stock at the last complete capture of each Tokyo day, newest first; a day without a capture, or on which it was not held, is not listed. One item per stock, `account` class, `sourceAccount` and `market`, so add up the items of one code before comparing. The amounts are in yen; a US stock has the same in dollars in `own`, and its gain in yen includes the change of the exchange rate. An amount the provider does not state is null, never zero. Sales, dividends and funds are not in it: `kogane.investment-income.read` has sales and dividends, `kogane.portfolio-valuations.read` the weekly total since before daily captures began. Not a tax result. 100 a page. The same answer as GET /api/v2/holding-gains, under records.read and a whole-store read grant. 400 invalid_query or invalid_offset. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(HOLDING_GAINS_VIEWS),
+      code: z.string().regex(HOLDING_CODE).optional(),
+      offset: offsetUpTo(HOLDING_GAINS_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [HOLDING_GAINS_PATH],
+    read: (env, params) => readHoldingGains(env, query(params)),
   }),
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",

@@ -1,9 +1,10 @@
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import { readPontaBalance } from "../../../packages/domain/src/ponta";
 import { readRecruitPointBalances } from "../../../packages/domain/src/recruit-point";
 import type { Source } from "./inquiry";
 
 export type Failure =
-  | "not-configured"
+  | LoginReadCode
   | "browser-unavailable"
   | "login-form-unsupported"
   | "login-not-submitted"

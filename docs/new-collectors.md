@@ -50,10 +50,14 @@ repository and the issue alone.
    [infra's procedure](ci-cd.md#required-github-and-cloudflare-settings) has
    created the Worker and given the deploy token Editor on it; a second PR,
    the _release PR_, then adds those three.
-5. **Production check.** The owner sets the Worker's secrets after the first
-   deploy (the pinned CLI refuses a new Worker whose required secrets were never
-   set, so that deploy declares none and the Worker reports a missing secret
-   itself; a later PR declares them; a secret saved in the dashboard
+5. **Production check.** A username and password come from Recludat, not from a
+   Worker secret ([ADR 0160](adr/0160-collector-logins-from-recludat.md); copy
+   [Yodobashi](../services/collector-yodobashi/README.md#runtime-profile)), once
+   Recludat lists the new Worker's ID and the vault item carries it in one text
+   field named `kogane`. The owner sets any other secret after the
+   first deploy (the pinned CLI refuses a new Worker whose required secrets were
+   never set, so that deploy declares none and the Worker reports a missing
+   secret itself; a later PR declares them; a secret saved in the dashboard
    [stops the next release](ci-cd.md#a-worker-last-edited-in-the-dashboard)),
    one collection is requested (every connection dispatches,
    [section 3.3](#33-collection-schedule-and-dispatch)), and the result is read
@@ -171,6 +175,8 @@ fail until a step is done.
 - A snapshot dataset needs its row in `dataset_snapshot_policies` (a
   migration, as PRESTIA's `0066_prestia_bank_snapshot_schedule.sql` does) and
   its pair in `SNAPSHOT_DATASETS` (`packages/parsers/src/snapshot-query.ts`).
+  Leave `required_parser_version` NULL unless
+  [older results must not be shown](parser-coverage.md#when-a-release-pins-its-parser-version).
 - A parser that emits transaction or position rows needs its entry in the
   transaction-family registry (`packages/domain/src/event-families.ts`,
   [ADR 0053](adr/0053-transaction-family-registry.md); guard:
@@ -237,8 +243,8 @@ fail until a step is done.
 - The schedule: an entry in `config/alarm-jobs.json` (`enabled: false`) and a
   disabled `collection_schedules` row in a migration. Guard:
   `scripts/alarm-config.test.ts`, which pins the job counts and applies
-  migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173`, `0174`
-  and `0178`, so extend it to apply the new migration.
+  migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173`, `0174`,
+  `0178` and `0186`, so extend it to apply the new migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
   snapshot that migration `0065` seeded, and it has no PRESTIA bank entry.
   Record what the

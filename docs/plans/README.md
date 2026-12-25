@@ -79,9 +79,9 @@ and limits are in [roadmap](../roadmap.md) and
   implemented, merged in #658.
 
 - [2026-10 collector admin bearer retirement](2026-10-collector-admin-retirement.md):
-  done in code; the first slice (13 of 15 registrations) merged in #665 and the
-  last two on 2026-11-08. Removing the two remaining secret registrations from
-  the deployed Workers is the only open step.
+  complete; the first slice (13 of 15 registrations) merged in #665 and the last
+  two on 2026-11-08. The secrets were gone from every deployed Worker on
+  2026-12-25.
 
 - [2026-10 SBI Shinsei first history acquisition slice](2026-10-sbi-shinsei-history-first-slice.md):
   in progress; offline validation and evidence adapters merged, acquisition

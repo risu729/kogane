@@ -711,7 +711,9 @@ by `card-settlement-auto-v1`
 [ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)),
 through the writer `card-settlement.accept` and `card-settlement.withdraw`
 commit with; own transfers are adopted by `own-transfer-auto-v1`
-([ADR 0154](adr/0154-own-transfer-auto-rule.md)); card purchases by the purchase
+([ADR 0154](adr/0154-own-transfer-auto-rule.md)); SBI Securities' trades by
+`securities-trade-auto-v1` ([ADR 0157](adr/0157-trade-events.md#the-writer));
+card purchases by the purchase
 recognition rules ([economic events](economic-events.md)).
 
 ## HTTP contract

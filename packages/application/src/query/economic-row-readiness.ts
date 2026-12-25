@@ -86,13 +86,7 @@ export async function queryEconomicRowReadiness(sql: SqlExecutor, input: unknown
     historyCoverage: "unknown",
     generationGates:
       input.family === "securities-execution"
-        ? [
-            "security_book_unsupported",
-            "security_selector_unsupported",
-            "security_event_vocabulary_missing",
-            "security_class_unknown",
-            "wrapper_unknown",
-          ]
+        ? ["security_class_unknown", "wrapper_unknown"]
         : ["ownership_principal_contract_missing", "writer_not_registered"],
   } as const;
 }

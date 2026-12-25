@@ -1,8 +1,7 @@
 // `queryLotsOnSelection` (src/query/lots-on-selection.ts) on a synthetic CORE
 // store migrated through every migration, with an economic history written
 // through CORE 0070's triggers (economic-history-fixture.ts): what it answers
-// today (`unsupported`, `security_quantity_writer_missing`, with the manifest
-// still produced), why (0070 refuses a security-quantity claim), without CORE
+// for an empty log and for one trade, both with the manifest, without CORE
 // 0070, an instrument leg no writer claims, B12 (a later commit gives a new
 // cut and context; the earlier cut's is unchanged), B13 (equal inputs give
 // one manifest), refused queries, and the mapping read's plan without table
@@ -129,16 +128,12 @@ describe("what it answers today", () => {
     });
   });
 
-  test("an empty log: unsupported, the engine run on no input, the manifest produced", async () => {
+  test("an empty log: indeterminate, the engine run on no input, the manifest produced", async () => {
     const h = world();
     const result = await queryLotsOnSelection(storeExecutor(h.db), input());
-    expect(result.status).toBe("unsupported");
+    expect(result.status).toBe("indeterminate");
     // An empty log is asked at the caller's instant, which a commit may still reach.
-    expect(result.reasons).toEqual([
-      "security_quantity_writer_missing",
-      "log_empty",
-      "cut_provisional",
-    ]);
+    expect(result.reasons).toEqual(["log_empty", "cut_provisional", "no_trade_recorded"]);
     expect(result.manifest!.lots.cutStanding).toBe("provisional");
     expect(result.cutStanding).toBe("provisional");
     expect(result.lots).toMatchObject({ status: "computed", books: [] });
@@ -172,13 +167,15 @@ describe("what it answers today", () => {
     expect(result.contextId).toMatch(/^[0-9a-f]{64}$/u);
   });
 
-  test("CORE 0070 refuses a security-quantity claim, so no store holds one", () => {
+  test("CORE 0185 takes a security-quantity claim of a trade and of nothing else; the trade is held", async () => {
     const h = world();
     const row = h.bankRow("sec-row-1");
-    expect(() =>
+    const trade = (kind: "card_settlement" | "trade", state: "debited" | "executed") => () =>
       h.adopt({
         eventId: "ev-sec",
         revision: 1,
+        kind,
+        state,
         legs: [
           {
             subject: `account:${SEC}`,
@@ -188,18 +185,31 @@ describe("what it answers today", () => {
             basis: "trade-date",
           },
         ],
+        times: [["trade", day("2026-03-02")]],
         claims: [{ book: "security-quantity", observationId: row }],
-      }),
-    ).toThrow("economic_claim_book_unsupported");
+        pins: { [`instrument_mapping:${SHARE}`]: 1 },
+      });
+    expect(trade("card_settlement", "debited")).toThrow("economic_claim_book_unsupported");
     expect(h.db.query("SELECT count(*) AS n FROM economic_commit_log").get()).toEqual({ n: 0 });
+    trade("trade", "executed")();
+    const result = await queryLotsOnSelection(storeExecutor(h.db), input());
+    // No instrument class is recorded anywhere, and the trade states no amount.
+    expect(result.adaptation).toMatchObject({
+      securityClaims: 1,
+      inputs: [],
+      entries: [
+        { outcome: "held", codes: expect.arrayContaining(["instrument_unresolved"]) as string[] },
+      ],
+    });
+    expect(result.status).toBe("needs_review");
   });
 
-  test("an instrument leg no writer claims is held, and the answer stays unsupported", async () => {
+  test("an instrument leg no writer claims is held, and the answer needs review", async () => {
     const h = world();
     moveShares(h, "ev-move", "2026-04-01T00:00:00.000Z");
     const result = await queryLotsOnSelection(storeExecutor(h.db), input());
-    expect(result.status).toBe("unsupported");
-    expect(result.reasons).toEqual(["security_quantity_writer_missing", "writer_unsupported"]);
+    expect(result.status).toBe("needs_review");
+    expect(result.reasons).toEqual(["writer_unsupported", "no_trade_recorded"]);
     expect(result.knowledge!.revisions).toBe(1);
     expect(result.adaptation!.entries).toEqual([
       {
@@ -235,7 +245,7 @@ describe("what it answers today", () => {
     });
     const result = await queryLotsOnSelection(storeExecutor(h.db), input());
     expect(result.knowledge!.revisions).toBe(0);
-    expect(result.reasons).toEqual(["security_quantity_writer_missing"]);
+    expect(result.reasons).toEqual(["no_trade_recorded"]);
   });
 });
 
@@ -319,10 +329,10 @@ describe("refused queries", () => {
     const h = world();
     const result = await queryLotsOnSelection(storeExecutor(h.db), input({ policy: null }));
     expect(result.reasons).toEqual([
-      "security_quantity_writer_missing",
       "policy_missing",
       "log_empty",
       "cut_provisional",
+      "no_trade_recorded",
     ]);
     expect(result.manifest!.lots.lotsManifestDigest).toBeNull();
     expect(result.contextId).toMatch(/^[0-9a-f]{64}$/u);
@@ -416,13 +426,12 @@ describe("a book is the instrument's, whatever identifiers are asked", () => {
     ]);
     expect(result.adaptation!.books).toHaveLength(1);
     // The identifier remapped away stays out of the scope, but is named: its
-    // revisions under the share are not read, so the answer needs review (the
-    // status is unsupported today only because that comes first).
+    // revisions under the share are not read, so the answer needs review.
     expect(result.manifest!.lots.remappedIdentifiers).toEqual(["ii-share-old"]);
     expect(result.reasons).toEqual([
-      "security_quantity_writer_missing",
       "writer_unsupported",
       "instrument_identifier_remapped",
+      "no_trade_recorded",
     ]);
     // Asking for the other identifier gives the same book and the same scope.
     const other = await queryLotsOnSelection(

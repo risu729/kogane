@@ -41,6 +41,8 @@ import { myJcbDebitLedger, myJcbDebitOtherStatement } from "../src/parsers/myjcb
 import { myJcbSkipPaymentSchedule } from "../src/parsers/myjcb-skip-payment-schedule.ts";
 import { paypayCsv } from "../src/parsers/paypay-csv.ts";
 import { moneyForwardLinkStatus } from "../src/parsers/moneyforward-link-status.ts";
+import { cardUseNotice } from "../src/parsers/card-use-notice.ts";
+import { cardUseNoticeMeta, offeredNotice } from "./card-use-notice-fixture.ts";
 import { linkStatusMeta, standard as linkStatusPage } from "./moneyforward-link-status-fixture.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import { sbiDomesticTradeRecords } from "../src/parsers/sbi-domestic-trade-records.ts";
@@ -96,6 +98,7 @@ const NOT_IN_REGISTRY = [
   "moneyforward-canonical-evidence-boundary",
   "moneyforward-detail-balances",
   "moneyforward-link-status",
+  "card-use-notice",
   "myjcb-canonical-evidence-boundary",
   "myjcb-credit-past-month-balances",
   "myjcb-credit-statement-total",
@@ -114,6 +117,7 @@ const NOT_IN_REGISTRY = [
   "moppy-balance",
   "ponta-balance",
   "smart-ex-points-balance",
+  "sumishin-sbi-bank-balance",
   "wester-points-balance",
   "yodobashi-balance",
   "prestia-bank-balances",
@@ -309,6 +313,7 @@ const CASES: Case[] = [
     "jal-mileage-bank-miles-activity",
     "smart-ex-points-history",
     "smart-ex-usage-history",
+    "sumishin-sbi-bank-activity",
     "mercari-sales-history",
     "epos-monthly-usage",
     "mufg-card-confirmed-usage",
@@ -628,6 +633,7 @@ const OUTSIDE_CASES: Case[] = [
     encode(mizuhoAccountHtml()),
   ),
   one(moneyForwardLinkStatus, "accounts-index-link-status", linkStatusMeta, encode(linkStatusPage)),
+  one(cardUseNotice, "card-use-notice", cardUseNoticeMeta, encode(offeredNotice())),
   one(
     moneyForwardEvidenceOnly,
     "accounts-index",

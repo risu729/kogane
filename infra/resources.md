@@ -14,7 +14,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 ## Summary
 
-- Wrangler configs: 33
+- Wrangler configs: 29
 - Distinct Workers that exist in the account: 13
 - Live Workers with no config in this repository: —
 - Live R2 buckets no config references: —
@@ -28,13 +28,13 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | test-read | `00000000-0000-0000-0000-000000000002` | no | kogane-evidence-browser-test |
 | kogane-d1-conformance-20261009 | `00000000-0000-4000-8000-000000000000` | no | kogane-d1-conformance-20261009 |
 | kogane-read | `320ebe31-a031-48a1-985f-0e6fabbd517a` | yes | kogane-evidence-browser<br>kogane-observation-pipeline<br>kogane-read-migrations |
-| kogane-raw-evidence | `b335a887-250d-45c9-bd72-af83f35fdc60` | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-jal-mileage-bank-collector<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-mufg-card-collector<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smart-ex-collector<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector<br>kogane-yodobashi-collector |
+| kogane-raw-evidence | `b335a887-250d-45c9-bd72-af83f35fdc60` | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-jal-mileage-bank-collector<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-mufg-card-collector<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smart-ex-collector<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-sumishin-sbi-bank-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector<br>kogane-yodobashi-collector |
 
 ## R2 buckets
 
 | bucket | live | bound by |
 | --- | --- | --- |
-| kogane-raw-evidence | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-jal-mileage-bank-collector<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-mufg-card-collector<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smart-ex-collector<br>kogane-smbc-direct-backfill-poc<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector<br>kogane-yodobashi-collector |
+| kogane-raw-evidence | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-jal-mileage-bank-collector<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-mufg-card-collector<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smart-ex-collector<br>kogane-smbc-direct-backfill-poc<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-sumishin-sbi-bank-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector<br>kogane-yodobashi-collector |
 | test | no | kogane-evidence-browser-test |
 
 ## Queues
@@ -54,7 +54,6 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | kogane-smbc-direct-backfill-poc | SmbcBackfillSession | v1 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectionState | v1 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectorContainer | v1 | sqlite |
-| kogane-vpass-runtime-probe-20260825 | RuntimeProbeContainer | v1 | sqlite |
 | kogane-vpoint-collector-poc | VPointSession | (declared via exports) | sqlite |
 
 ## Cron triggers
@@ -80,6 +79,10 @@ scanned workspaces keeps its row below with `EXECUTED_U04`.
 | `poc/oci-browser-probe` | `isolate-or-retire` | docs/research/oci-browser.md (code removed; conclusions in docs/authenticated-collectors.md) | `5fb143e0f77a` | retire branch: no wrangler config, no Worker and no OCI relay — the only collector relay is the pre-existing tamia Tunnel (GLOBAL PASS, exit JP/KIX ASN 18144); the probe's own install on host bots was purged and verified on 2026-08-26 |
 | `poc/sbi-securities` | `classify-before-delete` | docs/research/sbi-securities.md (code removed; no operational CLI added to the collector) | `5fb143e0f77a` | no wrangler config, Worker, bucket or cron; a local overlay on an external checkout, superseded by services/collector-sbi-securities (kogane-sbi-collector-poc), which reimplements the same read-only paths without mnie |
 | `poc/sbi-vc-trade-client` | `promote-shared-if-used` | packages/sbi-vc-trade-client | `5fb143e0f77a` | no wrangler config of its own; services/collector-sbi-vc-trade links it into the bundle of kogane-sbi-vc-session-poc, so it is promoted rather than retired |
+| `experiments/cloudflare-browser-run` | `isolate-or-promote` | docs/research/cloudflare-browser-run.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-vpass-browser-run-20260825 absent from the live Workers; it, its secrets and its sessions were deleted on 2026-08-26 |
+| `experiments/cloudflare-runtime-probe` | `isolate` | docs/research/cloudflare-runtime.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-vpass-runtime-probe-20260825 absent from the live Workers; it and its Durable Object namespace were deleted on 2026-08-26, and its container application was never created |
+| `experiments/tamia-tcp-bridge` | `promote-service-if-used` | docs/research/tamia-tcp-bridge.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-tamia-tcp-bridge-20260825 absent from the live Workers; it and its secret were deleted on 2026-08-26, and the shared tamia Tunnel is not the probe's and stays |
+| `services/collector-vpoint-pay` | `retire-legacy-service` | docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint) | `9d3ef4fd6f75` | 2026-12-24: Worker kogane-vpoint-pay-collector-poc and its empty Durable Object namespace deleted through risu729/infra PR 748, absence verified at 18:36 UTC; objects in the shared DATA bucket stay |
 
 ## Directories
 
@@ -91,77 +94,6 @@ scanned workspaces keeps its row below with `EXECUTED_U04`.
 - Live resources: NO_LIVE_RESOURCE
 
 No wrangler config.
-
-### `experiments/cloudflare-browser-run`
-
-- Disposition (poc_disposition.csv (was poc/cloudflare-browser-run)): `isolate-or-promote` → experiments/cloudflare-browser-run (isolated; promote only on a real consumer)
-- Required verification: classified as isolate: no services/, packages/, wrangler config, task or asset outside the directory references it
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-vpass-browser-run-20260825` — `experiments/cloudflare-browser-run/wrangler.bootstrap.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/bootstrap.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
-
-#### `kogane-vpass-browser-run-20260825` — `experiments/cloudflare-browser-run/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: BROWSER
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): PROBE_TOKEN<br>VPASS_ID<br>VPASS_PASSWORD
-
-### `experiments/cloudflare-runtime-probe`
-
-- Disposition (poc_disposition.csv (was poc/cloudflare-runtime-probe)): `isolate` → experiments/cloudflare-runtime-probe
-- Required verification: purpose and stop condition recorded in EXPERIMENT.md
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-vpass-runtime-probe-20260825` — `experiments/cloudflare-runtime-probe/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: PROBE_CONTAINER → RuntimeProbeContainer
-- DO migration tags: v1: RuntimeProbeContainer
-- Containers: RuntimeProbeContainer (./Dockerfile, lite, max 1)
-- Browser binding: —
-- VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
 
 ### `experiments/d1-conformance`
 
@@ -216,51 +148,6 @@ No wrangler config.
 
 No wrangler config.
 
-### `experiments/tamia-tcp-bridge`
-
-- Disposition (poc_disposition.csv (was poc/tamia-tcp-bridge)): `promote-service-if-used` → experiments/tamia-tcp-bridge (not used by any collector; promote to services/tamia-tcp-bridge only when one routes through it)
-- Required verification: checked: GLOBAL PASS binds the tamia Tunnel directly by tunnel_id and relays through its own /tcp, no config, binding, var, secret or task names kogane-tamia-tcp-bridge-20260825, and that Worker is not in the account inventory
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-tamia-tcp-bridge-20260825` — `experiments/tamia-tcp-bridge/wrangler.bootstrap.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/bootstrap.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
-
-#### `kogane-tamia-tcp-bridge-20260825` — `experiments/tamia-tcp-bridge/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): BRIDGE_TOKEN
-
 ### `services/app`
 
 - Disposition (plan 07 §1 + decision D1): `rename-directory` → services/app
@@ -283,7 +170,6 @@ No wrangler config.
 - VPC networks: —
 - Service bindings: PIPELINE → kogane-observation-pipeline
 - Crons: —
-- Declared custom domains (attachment not verified): kogane-mcp.takuk.me
 - Assets: `../../apps/web/dist-production` → ASSETS
 - Vars (names only): ACCESS_AUDIENCE<br>ACCESS_ISSUER<br>ACCESS_MCP_AUDIENCE<br>AGENT_GRANTS<br>COMMANDS_ENABLED<br>DEPLOYMENT_SCHEDULE_TOKENS<br>EVIDENCE_SOURCE_ID<br>HEALTH_PROBE_TOKENS<br>OPERATOR_SUBJECTS<br>OPS_API_ENABLED<br>RELEASE_SHA<br>SCHEDULES_ENABLED<br>SESSION_REFRESH_POLICY
 - Required secrets (names only): —
@@ -331,7 +217,7 @@ No wrangler config.
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
-- Required secrets (names only): —
+- Required secrets (names only): EPOS_PASSWORD<br>EPOS_USER_ID
 
 ### `services/collector-globalpass`
 
@@ -460,7 +346,7 @@ No wrangler config.
 - Service bindings: —
 - Crons: —
 - Assets: —
-- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>LINK_REFRESH_ENABLED
+- Vars (names only): COLLECTOR_SCHEMA_VERSION
 - Required secrets (names only): —
 
 ### `services/collector-mufg-card`
@@ -561,7 +447,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
@@ -665,7 +552,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
@@ -749,6 +637,32 @@ No wrangler config.
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>EGRESS_MODE<br>RELAY_PUBLIC_URL
 - Required secrets (names only): —
 
+### `services/collector-sumishin-sbi-bank`
+
+- Disposition (Sumishin SBI Net Bank deposit, ADR 0161): `promote-service` → services/collector-sumishin-sbi-bank
+- Required verification: Verify the first passkey sign-in from Browser Run and the registered datasets before enabling the schedule
+- Execution status: INTEGRATED_UNDEPLOYED (plan recorded `NOT_VERIFIED`)
+- Live resources: LIVE(buckets=kogane-raw-evidence)
+
+#### `kogane-sumishin-sbi-bank-collector` — `services/collector-sumishin-sbi-bank/wrangler.jsonc`
+
+- Role: not-deployed; exists in the account: no
+- Entry point: src/schedule-entrypoint.ts
+- D1: SCHEDULE_DB → kogane-raw-evidence `b335a887-250d-45c9-bd72-af83f35fdc60`
+- R2: DATA → kogane-raw-evidence
+- KV: —
+- Queues: —
+- Durable Objects: —
+- DO migration tags: —
+- Containers: —
+- Browser binding: BROWSER
+- VPC networks: —
+- Service bindings: —
+- Crons: —
+- Assets: —
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
+- Required secrets (names only): —
+
 ### `services/collector-vpass`
 
 - Disposition (poc_disposition.csv): `promote-service` → services/collector-vpass
@@ -821,7 +735,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
@@ -847,7 +762,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA

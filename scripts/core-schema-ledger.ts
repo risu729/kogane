@@ -177,6 +177,10 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "core-keep",
     planRow: "parse runs and observations",
   },
+  card_use_notice_observations: {
+    classification: "core-keep",
+    planRow: "parse runs and observations",
+  },
   // metadata_projections/inputs, parse_input_references → CORE
   metadata_projection_inputs: { classification: "core-keep", planRow: "metadata projections" },
   metadata_projections: { classification: "core-keep", planRow: "metadata projections" },
@@ -341,6 +345,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   own_transfer_auto_cursor: {
     classification: "operational-mutable",
     planRow: "bounded own-transfer scan progress",
+  },
+  // ADR 0157 (0185): what securities-trade-auto-v1 has judged by, one row of
+  // rowid marks; its events move the revision on their own.
+  securities_trade_cursor: {
+    classification: "operational-mutable",
+    planRow: "bounded securities trade scan progress",
   },
   // 0060 (ADR 0032): the card provider's own statement of the debit account,
   // read from stored MyJCB pages, and what it says about each settlement

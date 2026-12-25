@@ -106,7 +106,7 @@ const amountText = (
       : `unknown:${amount.reasonCode}`;
 
 describe("what it answers today", () => {
-  test("a selection with no security-quantity claim is unsupported, and the manifest is still produced", async () => {
+  test("a selection with no security-quantity claim is an empty book, limited, and the manifest is still produced", async () => {
     const result = await run([
       {
         eventId: "ev-settle",
@@ -116,8 +116,8 @@ describe("what it answers today", () => {
         claims: [{ row: "bank-1", book: "cash-movement" }],
       },
     ]);
-    expect(result.status).toBe("unsupported");
-    expect(result.reasons).toEqual(["security_quantity_writer_missing"]);
+    expect(result.status).toBe("limited");
+    expect(result.reasons).toEqual(["no_trade_recorded"]);
     expect(result.adaptation).toMatchObject({
       securityClaims: 0,
       otherRevisions: 1,
@@ -130,66 +130,44 @@ describe("what it answers today", () => {
     expect(result.contextId).toMatch(/^[0-9a-f]{64}$/u);
   });
 
-  test("today's selector reports a security-quantity claim as a book no writer admits: unsupported", async () => {
-    const rows = new Rows().add({
-      eventId: "ev-sec",
-      seq: 1,
-      times: [["trade", day("2030-01-06")]],
-      legs: [
-        {
-          subject: `account:${A}`,
-          unit: ALPHA_UNIT,
-          amount: "10",
-          role: "increase",
-          effect: "movement",
-        },
-      ],
-      claims: [{ key: rowKey("sec-1"), book: "security-quantity" }],
-    });
-    const chosen = await rows.select(1);
-    expect(chosen.unsupported).toContainEqual({
-      eventId: "ev-sec",
-      revision: 1,
-      reasonCode: "book_unsupported",
-    });
-    const result = await runOn(
-      chosen,
-      request({ holders: [{ accountId: A, wrapperKey: WRAPPER }] }),
-    );
-    expect(result.status).toBe("unsupported");
-    expect(entryOf(result, "ev-sec")).toMatchObject({
-      outcome: "held",
-      codes: ["security_quantity_writer_missing", "writer_unsupported"],
-    });
-    expect(result.reasons[0]).toBe("security_quantity_writer_missing");
-    expect(result.adaptation.inputs).toEqual([]);
-  });
-
-  test("a trade through today's selector is read, and held until its book has a writer", async () => {
+  test("a trade as its writer states it is read, and held while nothing records its instrument's class", async () => {
+    const pins = { [`instrument_mapping:${ALPHA_UNIT}`]: 1 };
     const rows = new Rows().add({
       eventId: "ev-trade",
       kind: "trade",
       state: "executed",
       seq: 1,
-      legs: [
-        {
-          subject: `account:${A}`,
-          unit: ALPHA_UNIT,
-          amount: "10",
-          role: "increase",
-          effect: "movement",
-        },
+      pins,
+      times: [
+        ["trade", day("2030-01-06")],
+        ["settlement", day("2030-01-08")],
       ],
-      claims: [{ key: rowKey("sec-2"), book: "security-quantity" }],
+      legs: [{ subject: `account:${A}`, unit: ALPHA_UNIT, amount: "10", role: "increase" }],
+      claims: [{ key: rowKey("sec-1"), book: "security-quantity" }],
     });
-    const chosen = await rows.select(1);
-    expect(chosen.revisions[0]!.kind).toBe("trade");
-    const result = await runOn(
-      chosen,
-      request({ holders: [{ accountId: A, wrapperKey: WRAPPER }] }),
-    );
-    expect(entryOf(result, "ev-trade").outcome).toBe("held");
-    expect(result.status).toBe("unsupported");
+    const chosen = await rows.select(1, {
+      pins: [{ subject: `instrument_mapping:${ALPHA_UNIT}`, currentRevision: 1 }],
+    });
+    expect(chosen.unsupported).toEqual([]);
+    const holders = [{ accountId: A, wrapperKey: WRAPPER }];
+    const base = request({ holders });
+    const unclassed = await runOn(chosen, {
+      ...base,
+      instruments: base.instruments.map((row) => ({ ...row, instrumentClass: null })),
+    });
+    expect(entryOf(unclassed, "ev-trade")).toMatchObject({
+      outcome: "held",
+      codes: ["instrument_unresolved", "consideration_missing", "fee_unknown"],
+    });
+    expect(unclassed.status).toBe("needs_review");
+    expect(unclassed.adaptation.inputs).toEqual([]);
+    // With a class it is an input whose cost stays unknown, never zero.
+    const classed = await runOn(chosen, base);
+    expect(entryOf(classed, "ev-trade")).toMatchObject({
+      outcome: "mapped",
+      codes: ["consideration_missing", "fee_unknown"],
+    });
+    expect(classed.adaptation.inputs[0]!.consideration).toBeNull();
   });
 
   test("the kinds read are a closed list", () => {
@@ -603,7 +581,7 @@ describe("B12 and B13: the manifest", () => {
     const atTwo = await runOn(await rows.select(2), req);
     expect(atOne.contextId).toBe(first.contextId);
     expect(atTwo.contextId).not.toBe(first.contextId);
-    expect(atTwo.status).toBe("unsupported");
+    expect(atTwo.status).toBe("limited");
   });
 
   test("B13: any order of the revisions, holders and mappings gives the same answer and manifest", async () => {
@@ -948,7 +926,7 @@ describe("the engine's gates and the manifest pins", () => {
     const result = await runOn(chosen);
     expect(result.manifest).toMatchObject({
       schemaVersion: "lots-on-selection-manifest-v1",
-      selectorRelease: "knowledge-selector-v1",
+      selectorRelease: "knowledge-selector-v2",
       adapterRelease: LOT_ADAPTER_RELEASE,
       contract: "provisional-lot-input-v0",
       engineVersion: LOT_ENGINE_VERSION,
