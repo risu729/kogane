@@ -198,10 +198,11 @@ Once every account is read, the run opens the pages those issues need
 per account the date-range search of the last year and of the last seven years
 and the list of its eStatements, then interest by financial year and the
 transaction-history page. It follows the bank's own view links and presses its
-history search; the browser refuses any other main-page address, and any whose
-name says it requests, confirms or changes something. A `part: "step"` line says
-how each ended and names a refused route. A login page, an access refusal or a
-request for a code ends the look. It stops 140 s after the run's start (the run
+history search; the browser refuses any other main-page address, any whose name
+says it requests, confirms or changes something, and any write by a script or an
+inner frame other than that search. A `part: "step"` line says how each ended
+and names a refused route. A login page, an HTTP 401, 403 or 429 or a request
+for a code ends the look. It stops 140 s after the run's start (the run
 may take 180 s) and cannot change the result: nothing it sees is stored. It goes
 away with the pull requests that collect these pages.
 

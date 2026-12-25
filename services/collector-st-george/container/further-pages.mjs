@@ -2,34 +2,45 @@
 // read, so that their structure lines say how to collect them: a date-range
 // search and the eStatement list of each account, interest by financial year and
 // the transaction-history page (#1246, #450, #1254). It only follows the bank's
-// own view links and its history search, and never changes the run's result.
+// own view links and presses its history search, and never changes the run's
+// result. While it looks, the browser sends no other write to the bank.
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const DETAILS = "/ibank/accountDetails.action";
 const VIEW_PAGE =
   /^\/ibank\/(?:viewStmt|transactionHistory|financialYearInterest)\w*\.(?:action|html)$/u;
 // A statement request is an order to the bank, not a page to look at.
-const ORDER = /request|confirm|submit|order|accept|agree|update|save|register|change/iu;
+const ORDER =
+  /request|confirm|submit|order|accept|agree|update|save|register|change|cancel|delete|remove|optout|send|apply|close/iu;
+const SIGNED_OUT = /\/(?:loginPage|logon\w*|processLogoff)\./iu;
 const STEP_TIMEOUT_MS = 15_000;
 const YEARS_BACK = [1, 7];
 const ENDING = new Set(["authentication-challenge", "http-denied", "session-expired"]);
 
-/** Whether the main frame may load this: a view page, or the history search. */
-export function mayLoad(method, raw) {
+/** `details`, `view` or nothing: what this module knows an address as. */
+function kindOf(raw) {
   let url;
   try {
     url = new URL(raw);
   } catch {
-    return false;
+    return undefined;
   }
-  if (url.origin !== ORIGIN || url.username || url.password) return false;
-  // A path parameter (`;jsessionid=…`) is not part of the route.
-  const path = url.pathname.split(";")[0];
+  if (url.origin !== ORIGIN || url.username || url.password) return undefined;
+  // A path parameter (`;jsessionid=…`) ends the address and is not its route.
+  const [, path] = /^([^;]*)(?:;[^/]*)?$/u.exec(url.pathname) ?? [];
   if (path === DETAILS)
-    return (
-      (method === "GET" || method === "POST") && [...url.searchParams.keys()].join() === "index"
-    );
-  return method === "GET" && VIEW_PAGE.test(path) && !ORDER.test(path);
+    return [...url.searchParams.keys()].join() === "index" ? "details" : undefined;
+  return VIEW_PAGE.test(path) && !ORDER.test(path + url.search) ? "view" : undefined;
 }
+/** Whether the main frame may load this: a view page, or the history search. */
+export function mayLoad(method, raw) {
+  const kind = kindOf(raw);
+  return kind === "details"
+    ? method === "GET" || method === "POST"
+    : kind === "view" && method === "GET";
+}
+/** Whether a script or an inner frame may send this: a read, or the history search. */
+const maySend = (method, raw) =>
+  ["GET", "HEAD", "OPTIONS"].includes(method) || (method === "POST" && kindOf(raw) === "details");
 
 const day = (date) =>
   [
@@ -53,7 +64,7 @@ function viewLinks() {
  * the collector's own page check, `read` writes the structure of the open page
  * and `report` one step's outcome. A login page, a refusal or a request for a
  * code ends every later step. Never throws, and returns by `deadlineAt`; a step
- * still running then ends with the browser.
+ * still running then ends with the browser, and its requests are refused.
  */
 export async function openFurtherPages(
   page,
@@ -63,13 +74,29 @@ export async function openFurtherPages(
   let stopped = false;
   let timer;
   let session;
+  let denied = false;
+  // Pages refused to the main frame, and requests refused to anything else.
   const refused = [];
+  const held = [];
+  const onResponse = (response) => {
+    if (
+      [401, 403, 429].includes(response.status()) &&
+      response.request().isNavigationRequest() &&
+      response.frame() === page.mainFrame()
+    )
+      denied = true;
+  };
+  // Nothing here opens a tab; one that opens anyway is closed.
+  const onPopup = (popup) => void popup.close().catch(() => {});
   const steps = async () => {
     session = await page.context().newCDPSession(page);
     const { frameTree } = await session.send("Page.getFrameTree");
-    session.on("Fetch.requestPaused", ({ requestId, frameId, request }) => {
-      const allowed = frameId !== frameTree.frame.id || mayLoad(request.method, request.url);
-      if (!allowed) refused.push(request.url);
+    page.on("response", onResponse);
+    page.on("popup", onPopup);
+    session.on("Fetch.requestPaused", ({ requestId, frameId, resourceType, request }) => {
+      const main = resourceType === "Document" && frameId === frameTree.frame.id;
+      const allowed = (main ? mayLoad : maySend)(request.method, request.url);
+      if (!allowed) (main ? refused : held).push(request.url);
       void session
         .send(
           allowed && !stopped ? "Fetch.continueRequest" : "Fetch.failRequest",
@@ -77,12 +104,11 @@ export async function openFurtherPages(
         )
         .catch(() => {});
     });
-    await session.send("Fetch.enable", {
-      patterns: [{ resourceType: "Document", requestStage: "Request" }],
-    });
+    await session.send("Fetch.enable", { patterns: [{ requestStage: "Request" }] });
     const step = async (where, action) => {
       if (stopped) return false;
       refused.length = 0;
+      held.length = 0;
       let outcome;
       try {
         outcome = (await action()) ?? "opened";
@@ -90,7 +116,10 @@ export async function openFurtherPages(
         outcome = error instanceof StepEnd ? error.outcome : "failed";
       }
       if (stopped) return false;
-      if (refused.length > 0) {
+      if (denied || refused.some((raw) => SIGNED_OUT.test(raw))) {
+        outcome = denied ? "http-denied" : "session-expired";
+        stopped = true;
+      } else if (refused.length > 0) {
         outcome = "route-refused";
         // The browser's own error page would interrupt the next address.
         await page.waitForURL("chrome-error://**", { timeout: 2_000 }).catch(() => {});
@@ -101,13 +130,15 @@ export async function openFurtherPages(
           stopped = true;
         }
       }
-      report({ ...where, outcome, routes: refused.slice(0, 3) });
-      if (outcome !== "opened" && outcome !== "stayed") return false;
+      report({ ...where, outcome, routes: [...refused, ...held] });
+      if (stopped || refused.length > 0) return false;
+      // Also after a search that could not be made: the page says why.
       await read(page, where);
-      return true;
+      return outcome === "opened" || outcome === "stayed";
     };
-    const open = async (href) => {
+    const open = async (href, kind = "view") => {
       if (!href) throw new StepEnd("link-missing");
+      if (kindOf(href) === "details" && kind !== "details") throw new StepEnd("link-unexpected");
       if (!mayLoad("GET", href)) {
         refused.push(href);
         return;
@@ -119,7 +150,7 @@ export async function openFurtherPages(
       let links;
       // The page was read before; only its links and its search are needed.
       const opened = await step({ page: "account-details-again", ordinal }, async () => {
-        await open(details);
+        await open(details, "details");
         links = await page.evaluate(viewLinks);
       });
       if (!opened) continue;
@@ -142,6 +173,8 @@ export async function openFurtherPages(
   } finally {
     stopped = true;
     clearTimeout(timer);
+    page.off?.("response", onResponse);
+    page.off?.("popup", onPopup);
   }
 }
 
@@ -186,21 +219,16 @@ async function search(page, years, at) {
   const searches = [];
   for (const button of await buttons.all()) {
     const label = await button.evaluate((node) => node.textContent?.trim() || node.value || "");
-    if (/\bsearch\b/iu.test(label)) searches.push(button);
+    if (/^search(?: now)?$/iu.test(label.trim())) searches.push(button);
   }
   if (searches.length !== 1)
     throw new StepEnd(searches.length === 0 ? "search-missing" : "search-ambiguous");
-  const navigated = page
-    .waitForEvent("framenavigated", {
-      predicate: (frame) => frame === page.mainFrame(),
-      timeout: STEP_TIMEOUT_MS,
-    })
-    .then(
-      () => true,
-      () => false,
-    );
+  // A new document, not a changed fragment: `href="#"` only moves within the page.
+  const answered = page.waitForEvent("domcontentloaded", { timeout: STEP_TIMEOUT_MS }).then(
+    () => true,
+    () => false,
+  );
   await named("search-failed", searches[0].click({ ...options, noWaitAfter: true }));
   // A search that answers inside the page leaves its rows there to be read.
-  if (!(await navigated)) return "stayed";
-  await page.waitForLoadState("domcontentloaded", { timeout: STEP_TIMEOUT_MS });
+  return (await answered) ? "opened" : "stayed";
 }

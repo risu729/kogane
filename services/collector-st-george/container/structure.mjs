@@ -100,19 +100,28 @@ export function describePage() {
     });
     return times.length ? Math.floor((Date.now() - Math.min(...times)) / 31_557_600_000) : -1;
   };
-  // `last 7 years`, `500 transactions`, `1 to 25 of 60`: the limits a page
-  // states about itself, outside its tables.
+  // `last 7 years`, `up to 500 transactions`, `1 to 25 of 60`: the limits a page
+  // states about itself, not a number a customer or a payment brought there.
   const limits = () => {
     const found = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node && found.length < 40; node = walker.nextNode()) {
       const parent = node.parentElement;
-      if (!parent || parent.closest("table,script,style,option") || !visible(parent)) continue;
-      const value = node.data.slice(0, 400);
-      for (const match of value.matchAll(
-        /\b\d{1,3}\s(?:day|month|year|transaction|statement|result)s?\b|\b\d{1,4}\s?(?:to|-)\s?\d{1,4}\sof\s\d{1,4}\b/giu,
+      if (
+        !parent ||
+        parent.closest("table,script,style,option,a,h1,h2,h3,dl,#acctSummaryList") ||
+        !visible(parent)
+      )
+        continue;
+      const value = node.data.slice(0, 1000).replace(/\s+/gu, " ");
+      for (const [, count, unit] of value.matchAll(
+        /\b(?:last|past|previous|up to|within|most recent|first|maximum(?: of)?|more than) (\d{1,3}) (day|month|year|transaction|statement|result)s?\b/giu,
       ))
-        found.push(match[0]);
+        found.push(count + " " + unit);
+      for (const [, from, to, total] of value.matchAll(
+        /(?<![\d$.,/-] ?)\b(\d{1,3}) to (\d{1,3}) of (\d{1,3})\b(?![,./-]?\d)/giu,
+      ))
+        found.push(from + " to " + to + " of " + total);
     }
     return found;
   };
@@ -271,8 +280,20 @@ const SHAPE = new RegExp(`^${KIND}(?: ${KIND}){0,11}$`, "u");
 /** `date text money: 12`; a row that is not only cell kinds is `other`. */
 const shapeOf = ([shape, count]) =>
   `${SHAPE.test(shape) ? shape : "other"}: ${Number.isSafeInteger(count) ? count : 0}`;
-const LIMIT =
-  /^(?:\d{1,3} (?:day|month|year|transaction|statement|result)s?|\d{1,4} ?(?:to|-) ?\d{1,4} of \d{1,4})$/iu;
+/** A period or count a bank states as a limit; any other number is `other`. */
+const LIMIT_COUNTS = new Set(
+  [1, 2, 3, 6, 7, 12, 13, 14, 18, 24, 25, 30, 50, 60, 90, 100, 120, 180, 200, 250, 365, 500].map(
+    String,
+  ),
+);
+function limitOf(value) {
+  const stated = String(value ?? "").toLowerCase();
+  const [, count] =
+    /^(\d{1,3}) (?:day|month|year|transaction|statement|result)$/u.exec(stated) ?? [];
+  if (count) return LIMIT_COUNTS.has(count) ? stated : "other";
+  const [, from, to, total] = /^(\d{1,3}) to (\d{1,3}) of (\d{1,3})$/u.exec(stated) ?? [];
+  return from && Number(from) <= Number(to) && Number(to) <= Number(total) ? stated : "other";
+}
 
 const PARTS = {
   forms: (form) =>
@@ -313,10 +334,7 @@ const PARTS = {
       labels: (card.labels ?? []).map(labelOf),
     }),
   labels: labelOf,
-  limits: (value) => {
-    const stated = String(value ?? "").replace(/\s+/gu, " ");
-    return LIMIT.test(stated) ? stated.toLowerCase() : "other";
-  },
+  limits: limitOf,
 };
 
 const lineOf = ({ runId, invocation, page, ordinal }, fields) =>
@@ -337,7 +355,7 @@ export const stepLine = (run, { outcome, routes = [], ...where }) =>
     {
       part: "step",
       outcome: nameOf(outcome) ?? "unknown",
-      refused: routes.flatMap((raw) => {
+      refused: routes.slice(0, 3).flatMap((raw) => {
         try {
           const url = new URL(raw);
           const bank = url.origin === "https://ibanking.stgeorge.com.au";
@@ -345,7 +363,7 @@ export const stepLine = (run, { outcome, routes = [], ...where }) =>
             routeOf({
               host: bank ? "" : url.hostname,
               path: url.pathname,
-              query: [...url.searchParams.keys()].slice(0, 16),
+              query: [...url.searchParams.keys()].slice(0, 8),
             }),
           ];
         } catch {

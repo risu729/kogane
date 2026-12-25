@@ -43,8 +43,10 @@ describes them the same way
 (`services/collector-st-george/container/further-pages.mjs`). For a history
 table the lines then say, per row shape, the kind of each cell (`date`, `text`,
 `interest`, `money`, `empty`) with a count, and the age of the oldest row in
-whole years; for the page, the limits it states (`7 years`). No date, amount or
-description is written.
+whole years; for the page, the limits it states (`7 year`), which are read only
+after words such as "last" or "up to", outside tables, links, headings and the
+account cards, and only as one of a fixed list of round numbers. No date, amount
+or description is written.
 
 ## Context
 

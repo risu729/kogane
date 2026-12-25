@@ -103,7 +103,8 @@ has no diagnostic and keeps its conservative handling
 ## Page structure (2026-12-25)
 
 Read from the `kind: "structure"` log lines of one requested production run
-(00:54 UTC): names, routes and counts only.
+(00:54 UTC, `runId` `163cd6c7-6493-4057-b520-e0a35dbad133`): names, routes and
+counts only.
 
 **Portfolio** (`GET /ibank/viewAccountPortfolio.html`): two cards in
 `#acctSummaryList`, with the same class and the same four labels (`bsb-number`,
@@ -118,8 +119,9 @@ accounts:
   page: two of the last days (`#transaction-…days`), `#transaction-all` and
   `#transaction-date-range`. Each panel has its own `table#txnHistoryTable` with
   the columns date, description, category, debit, credit and balance. In this
-  run every one of them had a single row for both accounts, so the default page
-  held no usable history.
+  run every one of them had a single row for both accounts. What that row says
+  was not logged; one row in every panel suggests a notice that nothing is
+  shown, not a transaction.
 - Each panel has a form that posts to `/ibank/accountDetails.action?index` with
   `refTk` (hidden), `selectedAmountFrom` and `selectedAmountTo`; the date-range
   panel's form also has `dateFrom` (`#acctDetDateFrom`) and `dateTo`

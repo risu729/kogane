@@ -28,7 +28,7 @@ const details = ({ rows = "", search = "<button>Search</button>", links = "" } =
   <div id="transaction-date-range" ${rows ? "" : "hidden"}>
     <form method="post" action="/ibank/accountDetails.action?index=0">
       <input id="acctDetDateFrom" name="dateFrom"><input id="acctDetDateTo" name="dateTo">${search}</form>
-    <p>You can see 500 transactions from the last 7 years. Showing 1 to 25 of 60</p>
+    <p>You can see up to 500 transactions from the last 7 years. Showing 1 to 25 of 60</p>
     <table id="txnHistoryTable"><tbody>${rows}</tbody></table></div>${links}`;
 const LINKS = `<a id="acctDetEStatement" href="/ibank/viewStmt_processSelectedAcct.action?newPage=true&index=0">View</a>
   <a href="/ibank/financialYearInterest_getFYInterest.action">Interest</a>
@@ -67,6 +67,8 @@ async function open(answer, { accounts = 1, until = 30_000 } = {}) {
         now: () => at,
       },
     );
+    // Once the look is over, the browser sends nothing more.
+    await page.goto(origin + "/ibank/accountDetails.action?index=9").catch(() => {});
     const parsed = lines.map((line) => JSON.parse(line));
     return {
       requests,
@@ -119,7 +121,7 @@ test("each view page is opened once and a date range is searched as a person wou
   assert.ok(found.items[0].yearsBack >= 1);
   assert.deepEqual(
     parsed.find(({ page, part }) => page === "date-range-1y" && part === "limits").items,
-    ["500 transactions", "7 years", "1 to 25 of 60"],
+    ["500 transaction", "7 year", "1 to 25 of 60"],
   );
   for (const value of ["Shop", "Food", "4.00", "06/2024", "2024", "Bonus"])
     assert.ok(!text.includes(value), value);
@@ -133,6 +135,10 @@ test("an order, another site and an unknown address are never loaded", () => {
     ["POST", "/ibank/viewStmt_processSelectedAcct.action", false],
     ["GET", "/ibank/viewStmt_requestStatement.action", false],
     ["GET", "/ibank/viewStmt_confirm.action", false],
+    ["GET", "/ibank/viewStmt_cancelEStatement.action", false],
+    ["GET", "/ibank/viewStmt_list.action?action=acceptTerms", false],
+    ["GET", "/ibank/accountDetails.action;x/closeAccount.action?index=0", false],
+    ["GET", "/ibank/viewStmt_%63onfirm.action", false],
     ["GET", "/ibank/accountDetails.action?index=1&action=close", false],
     ["GET", "/ibank/openTermDeposit.action", false],
     ["GET", "/ibank/processLogoff.html", false],
@@ -168,12 +174,15 @@ test("a search button that is missing, disabled or not the only one sends nothin
     (_method, url) => ({
       body: details({
         links: "",
-        search: ["", "<button>Search</button>".repeat(2), "<button disabled>Search</button>"][
-          Number(url.searchParams.get("index"))
-        ],
+        search: [
+          "",
+          "<button>Search</button>".repeat(2),
+          "<button disabled>Search</button>",
+          "<button>Save this search</button>",
+        ][Number(url.searchParams.get("index"))],
       }),
     }),
-    { accounts: 3 },
+    { accounts: 4 },
   );
   assert.ok(requests.every((request) => request === "GET /ibank/accountDetails.action"));
   assert.deepEqual(
@@ -182,6 +191,7 @@ test("a search button that is missing, disabled or not the only one sends nothin
       ...["opened", "search-missing", "search-missing", "link-missing"],
       ...["opened", "search-ambiguous", "search-ambiguous", "link-missing"],
       ...["opened", "search-failed", "search-failed", "link-missing"],
+      ...["opened", "search-missing", "search-missing", "link-missing"],
       ...["link-missing", "link-missing"],
     ],
   );
@@ -202,6 +212,56 @@ test("a login page, a refusal or a request for a code ends the look", async () =
   }
 });
 
+test("a sign-out redirect and a refused page end the look before another request", async () => {
+  for (const [answer, outcome] of [
+    [{ status: 302, headers: { location: "/ibank/loginPage.action" } }, "session-expired"],
+    [{ status: 403, body: "<h1>Forbidden</h1>" }, "http-denied"],
+    [{ status: 429, body: details({ links: LINKS }) }, "http-denied"],
+  ]) {
+    const { requests, steps } = await open(() => answer, { accounts: 3 });
+    assert.deepEqual(steps, [["account-details-again", outcome]]);
+    assert.equal(requests.length, 1);
+  }
+});
+
+test("a search waits for the new page, not for a changed fragment", async () => {
+  const search =
+    '<a href="#" onclick="setTimeout(() => this.closest(\'form\').submit(), 100)">Search</a>';
+  const { requests, parsed } = await open((method) => ({
+    body: details({ search, rows: method === "POST" ? row(["01/06/2024", "x"]) : "" }),
+  }));
+  assert.equal(requests.filter((request) => request.startsWith("POST")).length, 2);
+  for (const name of ["date-range-1y", "date-range-7y"])
+    assert.equal(
+      parsed.find(({ page, part }) => page === name && part === "tables").items[0].rows,
+      1,
+    );
+});
+
+test("a script's or an inner frame's write is refused and named; its reads pass", async () => {
+  const page = `<script>
+      fetch("/ibank/saveSearch.action", { method: "POST", body: "x" }).catch(() => {});
+      fetch("/ibank/rows.action").catch(() => {});
+    </script><iframe name="inner"></iframe>
+    <form id="f" method="post" target="inner" action="/ibank/order.action"></form>
+    <script>document.getElementById("f").submit()</script>`;
+  const { requests, parsed } = await open(() => ({ body: page + details() }));
+  assert.ok(requests.includes("GET /ibank/rows.action"));
+  assert.ok(
+    requests.every((request) => !/saveSearch|order/u.test(request)),
+    requests.join(),
+  );
+  const named = parsed.filter(({ part }) => part === "step").flatMap(({ refused }) => refused);
+  assert.ok(named.some(({ path }) => path === "/ibank/saveSearch.action"));
+});
+
+test("an eStatement link that leads nowhere is not taken for the list", async () => {
+  const { steps } = await open(() => ({
+    body: details({ links: '<a id="acctDetEStatement" href="#">View</a>' }),
+  }));
+  assert.deepEqual(steps[3], ["statements", "link-unexpected"]);
+});
+
 test("the look ends at its deadline and never throws", async () => {
   const slow = await open(
     async () => {
@@ -211,6 +271,7 @@ test("the look ends at its deadline and never throws", async () => {
     { until: 300 },
   );
   assert.deepEqual(slow.steps, []);
+  assert.deepEqual(slow.requests, ["GET /ibank/accountDetails.action"]);
   await openFurtherPages({ context: () => assert.fail() }, ["x"], {
     deadlineAt: Date.now() + 1000,
   });
