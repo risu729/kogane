@@ -195,9 +195,7 @@ describe("collector entrypoints", () => {
       "utf8",
     );
     expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
-    expect(entrypoint).toContain(
-      "return alarmCollection(this.env, cron, scheduledTime, requested)",
-    );
+    expect(entrypoint).toContain("await alarmCollection(this.env, cron, scheduledTime, requested)");
   });
 
   test("the alarms of collectors that read everything on request do not ask for it", () => {

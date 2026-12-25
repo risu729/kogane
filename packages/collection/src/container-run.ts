@@ -33,7 +33,7 @@ export interface OwnedContainer {
   running(): boolean;
   /** Kills the container and resolves once it has stopped. */
   destroy(): Promise<void>;
-  start(): Promise<void>;
+  start(run: ContainerRun): Promise<void>;
   /** Restarts the Durable Object: every call it is working on fails. */
   reset(): void;
 }
@@ -53,6 +53,16 @@ export class ContainerRunOwner {
   async owns(runId: string | null): Promise<boolean> {
     const owner = await this.storage.get<Owner>(OWNER_KEY);
     return owner !== undefined && !owner.ended && owner.runId === runId;
+  }
+
+  /**
+   * The start of the latest run known here. Work that is no collection takes
+   * this time for its own, so that it never outranks one: a collection that
+   * took its time before the work began can still stop it.
+   */
+  async latestStart(): Promise<string> {
+    const owner = await this.storage.get<Owner>(OWNER_KEY);
+    return owner?.startedAt ?? new Date(0).toISOString();
   }
 
   /** Takes the container over for `run` and starts it fresh. */
@@ -76,10 +86,28 @@ export class ContainerRunOwner {
       }
       this.#starting = true;
       try {
-        await this.container.start();
+        await this.container.start(run);
       } finally {
         this.#starting = false;
       }
+      return { replaced };
+    });
+  }
+
+  /**
+   * Stops whatever this container is doing for a run that uses another one: a
+   * source with two containers must never have a browser in both. Afterwards no
+   * run owns it, and a start delayed from before `run` is refused.
+   */
+  async standAside(run: ContainerRun): Promise<{ replaced: boolean }> {
+    const owner = await this.storage.get<Owner>(OWNER_KEY);
+    if (owner !== undefined && Date.parse(owner.startedAt) > Date.parse(run.startedAt))
+      throw new Error("container_run_superseded");
+    await this.#write({ runId: run.runId, startedAt: run.startedAt, ended: true });
+    this.#interruptStart();
+    return this.#inTurn(async () => {
+      const replaced = this.container.running();
+      if (replaced) await this.#destroy();
       return { replaced };
     });
   }

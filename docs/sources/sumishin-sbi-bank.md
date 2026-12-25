@@ -296,9 +296,8 @@ From Cloudflare's Browser Rendering API, without signing in, the site's own
 page and script loaded. The API host answered the balance and statement
 addresses with the same JSON refusal (403, code `10002`) that a call without
 the page's own headers got in the signed-in Chrome, not with an Akamai block
-page. A cloud session got 403 for every file it
-tried. Whether the bank
-accepts the passkey from Browser Run is unknown until the first run.
+page. A cloud session got 403 for every file it tried. Whether the bank accepts
+the passkey from Browser Run is still unknown.
 
 ### Pages and their data
 
@@ -365,9 +364,14 @@ What else the pages do, seen on 2026-12-25 after a sign-in and in their scripts:
 - The pages report their opening and their errors to the older gateway,
   `/wpl/NBGate/p900517CT` and `/wpl/NBGate`, and ask it for the time
   (`i900302CT`). A failed report is an error that is reported again.
-- The login page's script names `POST web/login/v1/doPasskeyLogin` and
-  `POST web/login/v1/doAutoFilLogin`. Which one takes the signature was not
-  seen.
+- The login page calls `POST web/login/v1/doAutoFilLogin` by itself when it is
+  ready and then offers the passkey beside its form. A press of
+  `パスキーでログイン` calls `POST web/login/v1/doPasskeyLogin`, and its answer
+  is followed by the passkey request (`rpId` `netbk.co.jp`, an empty list of
+  passkeys). Seen on 2026-12-25 from Browser Rendering without signing in. A
+  press before the first call is lost, and the page reports an error to its
+  server; the first production run ended that way. Which address takes the
+  signature was not seen.
 
 ### Proposed route
 
@@ -382,7 +386,8 @@ collector Worker that signs in with the passkey. What a passkey session may do
 beyond reading was found later the same day; the owner then chose the passkey
 again, see below. The
 [Worker](../../services/collector-sumishin-sbi-bank/README.md) asks Recludat
-for the signature and has not run in production yet.
+for the signature. Its first production run, on 2026-12-25 at 18:29 UTC, ended
+before that.
 
 ### What each sign-in may do
 

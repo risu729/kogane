@@ -1316,7 +1316,7 @@ function, so they cannot disagree on a row, a page bound or a refusal code.
 | `kogane.holding-gains.read`            | `GET /api/v2/holding-gains`                                                                                                                                                      | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.reports.read`                  | `GET /api/v2/reports`, `/api/v2/reports/{id}`, `/api/v2/reports/{id}/explanation`, while `reportArtifacts` is served; never `/export`                                            | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.collection-quality.read`       | `GET /api/collection-quality` (and `?view=status`), `/api/collection-quality/{source}`, `/api/collection-quality/{source}/accounts`, while the scheduling and run tables exist   | `evidence.read` on `"*"` sources and accounts                                                   |
-| `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (no screen reads them)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (振替・売買の記録 reads the first; no screen reads obligations)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.evidence.read`                 | `GET /api/evidence/v1/meta`, `/api/evidence/v1/sources/{source}/runs`, `/api/evidence/v1/runs/{run}/artifacts`, `/api/evidence/v1/runs/{run}/artifacts/{artifact}`; never `/raw` | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.evidence.raw.read`             | `GET /api/raw/{sha256}`, `/api/evidence/v1/runs/{run}/artifacts/{artifact}/raw`, up to 1 MiB                                                                                     | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.schedules.read`                | `GET /api/ops/v1/schedules`, while `SCHEDULES_ENABLED` is on                                                                                                                     | `schedules.read` with `"*"` schedule sources, and `evidence.read` on `"*"` sources and accounts |
@@ -1666,17 +1666,19 @@ and then from the largest value, `itemsOmitted` for those that did not fit, and
 the coverage as short names. `full` (`portfolio-value-v1`) lists every item with
 each price and rate and its account and capture refs. The total is never whole,
 and an item without a value has a `reason` and never a zero.
-`kogane.portfolio-valuations.read` below is another thing: SBI証券's own weekly
-totals, as it stated them.
+`kogane.portfolio-valuations.read` below is another thing: totals the providers
+stated themselves.
 
-`kogane.portfolio-valuations.read` takes `{ profile?, category?, metric?,
-from?, to?, detail?, offset? }`, the parameters of
-`GET /api/v2/portfolio-valuations` (ADR 0098, amendment of 2026-12-09). It
+`kogane.portfolio-valuations.read` takes `{ source?, profile?, category?,
+metric?, currency?, from?, to?, detail?, offset? }`, the parameters of
+`GET /api/v2/portfolio-valuations` (ADR 0098, amendments of 2026-12-09 and
+2026-12-24). `source` is `sbi-securities` (default) or `sbi-vc-trade`; a
+parameter that belongs to the other source is `400 invalid_query`. The default
 reads SBI証券's weekly My資産 asset history: one point per Saturday and metric
 (`valuation`, `acquisition_cost`, `profit_loss`), the latest witnessed
 revision of each point (`ObservationReader.listPortfolioValuationHistory`).
 `profile` is `full` (default) or `without-deposit`; `category` is `ALL`
-(default) or one held category; `from` and `to` bound the weeks. `detail`
+(default) or one held category; `from` and `to` bound the dates. `detail`
 is `summary` (the default, unpaged): per metric, the number of points, the
 first and last week, and the weeks missing between them (`missingWeeks`, the
 earliest 20 listed in `missing`), so whether the history is whole is one call.
@@ -1686,6 +1688,18 @@ earliest 20 listed in `missing`), so whether the history is whole is one call.
 added, converted or valued. `offset` with `summary` is `400 invalid_query`; a
 summary past 10,000 rows is `413 result_limit_exceeded` with
 `retryWith: {detail: "full"}`. The page 損益の推移 reads `full`.
+
+`source: sbi-vc-trade` reads the month-end values of SBI VCトレード's monthly
+reports (`ObservationReader.listPortfolioMonthEndHistory`): for the last day of
+each month, one `valuation` per currency held then and the report's own total
+as `ALL`, which already contains the others. `currency` narrows to one of them.
+A month is read as a whole from its latest report with a published parse, so an
+older copy stays while a newer one is refused. The summary has one
+line per currency, `ALL` first, with `missingMonths` in place of
+`missingWeeks`: a month missing from `ALL` has no parsed report, one missing
+from a currency alone means none was held. Every point adds
+`currency`; beside a currency also its `balance` and `rate` from the report,
+without digit grouping, and with `rate` null for yen.
 
 `kogane.investment-income.read` takes `{ view, from?, to?, detail?, offset? }`,
 the parameters of `GET /api/v2/investment-income` (ADR 0106, amendment of
@@ -1872,45 +1886,46 @@ connection ids, a branch and account number; ADR 0045), so it needs
 
 `kogane.events.read` is plan D19 (`docs/plans/2026-10-ai-operation-path.md`):
 `view` is `activity` or `obligations`, `basis` (`cash-movement`, the
-default, or `purchase-recognition`) and `offset` are the routes' parameters,
-answered by the routes' own `readEventsRoute` (`src/events-api.ts`). No
-screen reads these routes ([ADR 0072](adr/0072-report-artifact-pages.md)),
-so the parity guard lists the tool as one without a UI route. Like its
-routes, it exists only where the events projection (CORE 0032) does: else it
-is neither listed nor callable. It is how an agent reads an accepted card
-settlement's debit: one `card_settlement` event on the `cash-movement` basis,
-gone from the list once withdrawn (its current revision has no leg).
+default, `purchase-recognition` or `trade-date`, the quantity a securities trade
+moved) and `offset` are the routes' parameters, answered by the routes' own
+`readEventsRoute` (`src/events-api.ts`). The page 振替・売買の記録 (`/activity`)
+reads the activity list one event kind at a time; no screen reads the
+obligations. Like its routes, it exists only where the events projection (CORE
+0032) does: else it is neither listed nor callable. It is how an agent reads an
+accepted card settlement's debit: one `card_settlement` event on the
+`cash-movement` basis, gone from the list once withdrawn (its current revision
+has no leg).
 
 The activity list takes filters, each optional
 ([ADR 0081, amendment of 2026-11-20](adr/0081-ui-parity-through-mcp.md#amendment-activity-filters-on-koganeeventsread-2026-11-20)):
-`since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone,
-on when a revision was recorded (`created_at`, compared as
-`kogane.changes.since` compares it); `account`, an account id or
-`account:<id>`, which a leg of the revision names in either stored form;
-`source`, a source id, from whose capture a parse run the revision's
-evidence cites (`parse_run:<id>`) was read. Obligations take none. Without a
-filter the list is the shipped one: the same fields, `offset` paging and the
-next offset as `nextCursor`. With one, the same list in the same order is
-narrowed, and the answer adds `filters` (each in its compared form, null
-when not given) and `walk` (`bound`, `walked`): each call walks at most
-5,000 current revisions, so a page lists at most 200 and may be short or
-empty while `nextCursor` still continues it. The answer also carries ADR
-0128's paging surface (proposed): `next` (`{ arguments: { cursor } }`, or
-null at the end) and `paging` (`limit` 200, `returned`, `hasMore`,
-`stoppedBy`: `limit` for a full page, `walk` for a page the walk bound
-ended first, null at the end). That cursor is the `cursor` of
-the next call with the same `basis` and filters (spelled any way that
-compares equal); another basis or filter, or no filter, is `400
-cursor_mismatch` with `mustMatch` (above), a cursor it did not issue is `400
-invalid_cursor`, and an `offset` beside a filter or a cursor is `400
-invalid_query` with `refs: ["offset"]`. A malformed filter is `400
-invalid_query` naming each one refused (`since:format`, `before:format`,
-`account:format`, `source:format`), and `since` at or after `before` is
-`window:empty`. The filters decide nothing on a value: there is no filter on
-the event's own date (`effectiveTime`) yet. The pages are not a snapshot:
-each call walks the revisions live when it runs, after its cursor, so a
-revision recorded between calls is listed only if it sorts after the cursor,
-and one that replaces a revision already listed may be listed again.
+`since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on
+when a revision was recorded (`created_at`, compared as `kogane.changes.since`
+compares it); `account`, an account id or `account:<id>`, which a leg of the
+revision names in either stored form; `source`, a source id, from whose capture
+a parse run the revision's evidence cites (`parse_run:<id>`) was read; `kind`,
+one event kind (`transfer`, a transfer between the owner's accounts, or `trade`,
+a securities trade, for example). Obligations take none. Without a filter the
+list is the shipped one: the same fields, `offset` paging and the next offset as
+`nextCursor`. With one, the same list in the same order is narrowed, and the
+answer adds `filters` (each in its compared form, null when not given) and
+`walk` (`bound`, `walked`): each call walks at most 5,000 current revisions, so
+a page lists at most 200 and may be short or empty while `nextCursor` still
+continues it. The answer also carries ADR 0128's paging surface (proposed):
+`next` (`{ arguments: { cursor } }`, or null at the end) and `paging` (`limit`
+200, `returned`, `hasMore`, `stoppedBy`: `limit` for a full page, `walk` for a
+page the walk bound ended first, null at the end). That cursor is the `cursor`
+of the next call with the same `basis` and filters (spelled any way that
+compares equal); another basis or filter, or no filter, is `400 cursor_mismatch`
+with `mustMatch` (above), a cursor it did not issue is `400 invalid_cursor`, and
+an `offset` beside a filter or a cursor is `400 invalid_query` with
+`refs: ["offset"]`. A malformed filter is `400 invalid_query` naming each one
+refused (`since:format`, `before:format`, `account:format`, `source:format`,
+`kind:format`), and `since` at or after `before` is `window:empty`. The filters
+decide nothing on a value: there is no filter on the event's own date
+(`effectiveTime`) yet. The pages are not a snapshot: each call walks the
+revisions live when it runs, after its cursor, so a revision recorded between
+calls is listed only if it sorts after the cursor, and one that replaces a
+revision already listed may be listed again.
 
 `kogane.evidence.read` takes `{ view, source?, runId?, artifactId?, cursor? }`.
 `view` picks the route: `meta`; `runs`, which needs `source`; `artifacts`, which
@@ -2714,8 +2729,8 @@ are unchanged.
 | assertion missing, forged, expired, from another issuer, not for the MCP application (the browser's, both, another), without `sub`, or with an agent-only subject | Worker                                      | `401 authentication_required`                                                                                                                                                                                                 |
 | Access keys unreachable; `ACCESS_MCP_AUDIENCE` misconfigured                                                                                                      | Worker                                      | `503 identity_keys_unavailable` / `503 auth_not_configured`                                                                                                                                                                   |
 | an unexpected failure inside a tool outside a read tool's read (a proposal's store, a bug) or the tool list (a bug)                                               | Worker                                      | `500 internal_error`; the exception text never reaches the client or the log                                                                                                                                                  |
-| a store failure while a tool or the tool list checks that a read's tables or views exist (the page reads, card purchases, card settlements, the reported state)   | Worker                                      | `503 catalogue_read_failed`, as its route answers, after two repeats when the store is overloaded; the exception text never reaches the client or the log, which gets one closed `catalogue_read_failed` line                 |
-| a store failure (or a bug) inside a read tool's own read, page reads included                                                                                     | tool                                        | `isError: true`, `{"error":"catalogue_read_failed"}`, as its route answers (economic readiness: its own `503` body, as its route answers); an overloaded store is asked again twice first (ADR 0081, amendment of 2026-12-05) |
+| a store failure while a tool or the tool list checks that a read's tables or views exist (the page reads, card purchases, card settlements, the reported state)   | Worker                                      | `503 catalogue_read_failed`, as its route answers, after one repeat, when the store is overloaded; the exception text never reaches the client or the log, which gets one closed `catalogue_read_failed` line                 |
+| a store failure (or a bug) inside a read tool's own read, page reads included                                                                                     | tool                                        | `isError: true`, `{"error":"catalogue_read_failed"}`, as its route answers (economic readiness: its own `503` body, as its route answers); an overloaded store is first asked again, once (ADR 0081, amendment of 2026-12-25) |
 | `Origin` of another site                                                                                                                                          | Worker                                      | `403 origin_not_allowed`                                                                                                                                                                                                      |
 | `GET` / `HEAD` / `DELETE`; a query string                                                                                                                         | Worker                                      | `405 method_not_allowed` with `Allow: POST` / `400 invalid_query`                                                                                                                                                             |
 | media type, `Accept`, protocol version header, malformed JSON, body bound                                                                                         | SDK                                         | `415` / `406` / `400` / `400` / `413`                                                                                                                                                                                         |

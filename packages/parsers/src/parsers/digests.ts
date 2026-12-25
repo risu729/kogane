@@ -147,7 +147,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
       "ad7466be0bd1bbd0151855443e32ce53b70fa9a82bf96bfd53ee3e51a5daa6f0",
     "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts":
-      "f9c27458369556c61a18c914796ae1f07038ee2785d7ac89f4443be3a9f4c00e",
+      "c06f36f0fe85eb644807c95bc41965d47474821a0c6f825390c778078bc5770b",
     "poc/observation-pipeline/src/parsers/recruit-point.ts":
       "dc91eafac222daa50b0383ce5a15a2c06ac0fa9ceb78957b5f708d4e4a40c0bf",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-current.ts":
@@ -210,6 +210,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "d4d3ed503c99bcfe3ce9cee8c1362c9a0a8f93a29912da833a354df30aabf8de",
     "poc/observation-pipeline/src/parsers/sbi-vc-executions.ts":
       "5f35f0a87bfd66ca5668cecc57c38329964da77ae29a0ab4f4307cd13ae019b6",
+    "poc/observation-pipeline/src/parsers/sbi-vc-month-end-valuations.ts":
+      "a79a91c886d922c1c7d214c45129a60ab7acd2cf1a6582733d4fe897d9a3dec2",
     "poc/observation-pipeline/src/parsers/sbi-vc-position-summary.ts":
       "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
@@ -249,7 +251,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/yodobashi.ts":
       "39c535f8d8b1d92e4d5878ebbca9c7c2c54d2a98cb43d81993f428143ce60bf2",
     "poc/observation-pipeline/src/pdf-text.ts":
-      "c1eedcd0e7917e1bbc274f87dcbc9a4055787dce0edb34b0a7531d7a6128c0e6",
+      "a0521d736fcde49e95d2e4a99849e1f6477838a406685b0073d800502368c5e4",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
       "4700253c653f928185ec45e38deb598d03b446e4dfad48427ab688c00174cf28",
     "poc/observation-pipeline/src/scheduled-payment.ts":
@@ -882,8 +884,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "prestia-bank-statement": {
-      version: "1.0.0",
-      codeDigest: "186b51756639a89f43f18fe47321cda9ab5b3cfea124b5e786fc252453499476",
+      version: "1.0.1",
+      codeDigest: "12a8b362c33476d9dccfe055ec4ed0d610a042e5376654ee7973984b6e915641",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1229,6 +1231,21 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/sbi-vc-common.ts",
         "poc/observation-pipeline/src/parsers/sbi-vc-executions.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "sbi-vc-month-end-valuations": {
+      version: "1.0.0",
+      codeDigest: "94f24cc8962ec07c4fbdde1ca3486c7be2a113d2e188ceb2c4ad7d02141d3bbf",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/sbi-vc-common.ts",
+        "poc/observation-pipeline/src/parsers/sbi-vc-month-end-valuations.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/pdf-text.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },

@@ -56,7 +56,7 @@ function linesOf(runs: readonly PdfTextRun[], page: number): Line[] {
     if (text === "") continue;
     const last = lines.at(-1);
     // Amounts are padded with leading spaces, so a cell keeps its drawn edges.
-    const cell = { x: run.x, right: run.right, text };
+    const cell = { x: run.x, right: run.right ?? fail("statement-font-unknown"), text };
     if (last && near(last.y, run.y)) {
       last.cells.push(cell);
       last.size = Math.max(last.size, run.size);
@@ -411,7 +411,8 @@ export function readPrestiaStatement(bytes: Uint8Array): PrestiaStatementRows {
 
 export const prestiaBankStatement: Parser = {
   name: "prestia-bank-statement",
-  version: "1.0.0",
+  // 1.0.1: the shared PDF reader reads two more fonts; text in either is refused.
+  version: "1.0.1",
   accepts(artifact: ArtifactMeta): boolean {
     const unit = UNIT.exec(artifact.fetchUnitKey ?? "");
     return (

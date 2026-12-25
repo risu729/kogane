@@ -64,7 +64,9 @@ const sha = "a".repeat(40),
   trustedSha = "b".repeat(40);
 const context = { runId: "123", sha, trustedSha, attempt: 2 };
 const digest = `sha256:${"c".repeat(64)}`;
-const target = CONTAINER_TARGETS[0]!;
+// A target with only the default application; `container-managed-release.test.ts`
+// runs these commands for one that also has a managed application.
+const target = CONTAINER_TARGETS.find((entry) => entry.managed === undefined)!;
 const image = `registry.cloudflare.com/synthetic/${target.appName}@${digest}`;
 const versionId = "dddddddd-dddd-4ddd-addd-dddddddddddd";
 const before = {
@@ -1104,6 +1106,34 @@ describe("allocation capture waits only for zero within an absolute deadline", (
     ).rejects.toThrow("publication_pending");
     expect(clock).toBe(30000);
     expect(calls).toBe(6);
+  });
+  test("a managed application that is not created yet is awaited, not bound", async () => {
+    const moving = { ...target, managed: { className: "GlobalPassCollector", appName: "managed" } };
+    const managed = { namespaceId: "9".repeat(32), image: "managed-image" };
+    let clock = 0;
+    const run = (readyAt: number) => {
+      clock = 0;
+      return waitForPublicationCandidate(
+        async () => ({
+          ...state(),
+          snapshot: { ...before, managed: { ...managed, application: clock >= readyAt } },
+        }),
+        {
+          ...options(
+            () => clock,
+            async (ms) => {
+              clock += ms;
+            },
+          ),
+          before: { ...before, managed: null },
+          target: moving,
+        },
+      );
+    };
+    const result = await run(10000);
+    expect(result.snapshot.managed.application).toBe(true);
+    expect(clock).toBe(10000);
+    await expect(run(40000)).rejects.toThrow("publication_pending");
   });
   test("a not-visible read waits inside the same deadline; only admitted 404s qualify", async () => {
     let clock = 0,

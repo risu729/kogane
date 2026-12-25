@@ -62,7 +62,8 @@ import {
 const GLOBALPASS_HOST = "www.debit.vpass.ne.jp";
 const TURNSTILE_HOST = "challenges.cloudflare.com";
 const TURNSTILE_HELPER_HOST = "brunhild.challenges.cloudflare.com";
-const PROBE_EGRESS_HOST = "kogane-globalpass-collector-poc.takuanimal.workers.dev";
+/** This Worker's own public host, the only one a relay check may reach. */
+export const PROBE_EGRESS_HOST = "kogane-globalpass-collector-poc.takuanimal.workers.dev";
 const RELAY_HOSTS = new Set([
   GLOBALPASS_HOST,
   TURNSTILE_HOST,
@@ -71,6 +72,15 @@ const RELAY_HOSTS = new Set([
 ]);
 const MAX_NDJSON_LINE_BYTES = 3 * 1024 * 1024;
 const CONTAINER_ID = "prestia-globalpass-read-only-v20";
+/** The Durable Object-managed container's name (`managed.ts`). */
+const MANAGED_CONTAINER_ID = "prestia-globalpass";
+/**
+ * The container that will take over the collection (ADR 0043, amendment of
+ * 2026-12-24). It has no region constraint; this only asks for one.
+ */
+export function managedContainer(env: Env) {
+  return env.COLLECTOR.getByName(MANAGED_CONTAINER_ID, { locationHint: "apac-ne" });
+}
 export class GlobalPassCollectorContainer extends Container<Env> {
   override defaultPort = 8080;
   override requiredPorts = [8080];
@@ -91,6 +101,10 @@ export class GlobalPassCollectorContainer extends Container<Env> {
         "warn",
         JSON.stringify({ event: "globalpass-container-replaced", runId: run.runId }),
       );
+  }
+  /** Stops the container for a run that collects through the managed one. */
+  async standAside(run: ContainerRun): Promise<void> {
+    await this.#owner.standAside(run);
   }
   /** Destroys the container unless another run has taken it over. */
   async endRun(runId: string): Promise<{ destroyed: boolean }> {
@@ -283,7 +297,26 @@ async function collectWithContainer(
   };
   try {
     signal.throwIfAborted();
-    await diagnostics.step("container-start", () => container.beginRun({ runId, startedAt }));
+    await diagnostics.step("container-start", async () => {
+      // Never a browser in both containers: this fails the run before a login
+      // if the other one cannot be stopped (ADR 0085).
+      try {
+        await managedContainer(env).standAside({ runId, startedAt });
+      } catch (error) {
+        logEvent(
+          "error",
+          JSON.stringify({
+            event: "globalpass-managed-container",
+            phase: "stand-aside-failed",
+            runId,
+            ...safeErrorDetails(error),
+          }),
+        );
+        throw error;
+      }
+      signal.throwIfAborted();
+      await container.beginRun({ runId, startedAt });
+    });
     signal.throwIfAborted();
     const response = await diagnostics.step("container-request", async () => {
       const result = await container.fetch(
@@ -722,10 +755,19 @@ export async function relayTcp(
   if (!(await validBearer(request, env.RELAY_TOKEN))) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
+  return openRelay(env, ctx, url, RELAY_HOSTS);
+}
+/** Opens the tunnel a relay request names, if it leads to one of `hosts`. */
+export function openRelay(
+  env: Env,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+  url: URL,
+  hosts: ReadonlySet<string>,
+): Response {
   const hostname = url.searchParams.get("host") ?? "";
   const port = Number(url.searchParams.get("port"));
   const network = url.searchParams.get("network") ?? "tamia";
-  if (!RELAY_HOSTS.has(hostname) || port !== 443) {
+  if (!hosts.has(hostname) || port !== 443) {
     return Response.json({ error: "Target denied" }, { status: 403 });
   }
   if (network !== "tamia" && network !== "cf-gateway") {

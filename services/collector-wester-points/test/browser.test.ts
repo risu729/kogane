@@ -1,16 +1,18 @@
 // Drives the real browser module against synthetic pages in an offline
-// Chromium. Only the Browser Run launch and two Puppeteer names differ.
+// Chromium. The signature is made up. Only the Browser Run launch and a few
+// Puppeteer names differ.
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { chromium, type Page } from "playwright";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
-import type { WesterFailure } from "../src/collection";
-import { ERROR_PAGE, FORM, inquiryPage, westerFixture } from "./markup";
+import { WesterFailure } from "../src/collection";
+import { ERROR_PAGE, LOGIN_PAGE, inquiryPage, westerFixture } from "./markup";
 
 const ENTRY = "https://clubj.jr-odekake.net/shared/pc/login1.do";
 const AUTHORIZE = "https://auth.westjr.co.jp/oauth2/v1/authorization";
 const LOGIN = "https://auth.westjr.co.jp/web/v1/login";
-const LOGIN_POST = LOGIN + "/do_login";
+const LOGIN_POST = LOGIN + "/do_login_passkey";
 const ACCEPT = "https://clubj.jr-odekake.net/shared/pc/authacceptance.do";
 const INQUIRY = "https://icoca.jr-odekake.net/pc/pointref.do";
 /** The portal's own hop: the page's script opens the next address on load. */
@@ -29,7 +31,10 @@ interface Reply {
   status?: number;
 }
 let posts: { url: string; body: URLSearchParams }[] = [];
+let asked: Parameters<SignPasskey>[0][] = [];
+let launchedWith: unknown;
 let closed = 0;
+let closeDelay = 0;
 let tabFails = false;
 let interceptable = true;
 let tab: Page;
@@ -39,7 +44,8 @@ let answers: Record<string, Reply> = {};
 
 await mock.module("@cloudflare/puppeteer", () => ({
   default: {
-    launch: async () => {
+    launch: async (_binding: unknown, options: unknown) => {
+      launchedWith = options;
       const context = await chrome.newContext({ serviceWorkers: "block", offline: true });
       return {
         newPage: async () => {
@@ -78,6 +84,8 @@ await mock.module("@cloudflare/puppeteer", () => ({
             intercept!({
               url: () => request.url,
               method: () => request.method,
+              postData: () => request.postData,
+              hasPostData: () => request.hasPostData ?? false,
               redirectChain: () => [],
               continue: respond,
               abort: refuse,
@@ -87,7 +95,14 @@ await mock.module("@cloudflare/puppeteer", () => ({
           const waitForFunction = page.waitForFunction.bind(page);
           const on = page.on.bind(page) as (event: string, task: unknown) => unknown;
           let intercepting = false;
+          // A hosted browser has no passkey of its own to offer.
+          await page.addInitScript(() => {
+            PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+          });
           return Object.assign(page, {
+            createCDPSession: () => context.newCDPSession(page),
+            evaluateOnNewDocument: (task: (...given: unknown[]) => void, ...given: unknown[]) =>
+              page.addInitScript(`(${task.toString()})(...${JSON.stringify(given)})`),
             setBypassServiceWorker: async () => {},
             setRequestInterception: async (value: boolean) => {
               if (!interceptable) throw new Error("synthetic");
@@ -105,6 +120,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
         },
         close: async () => {
           closed++;
+          await Bun.sleep(closeDelay);
           await context.close();
         },
       };
@@ -115,25 +131,39 @@ const { openSession } = await import("../src/browser");
 
 beforeEach(() => {
   posts = [];
+  asked = [];
   closed = 0;
+  closeDelay = 0;
   tabFails = false;
   interceptable = true;
   lines.length = 0;
   answers = {
     [ENTRY]: { html: hop(AUTHORIZE + "?code_challenge=one-time-value") },
     [AUTHORIZE]: { path: LOGIN },
-    [LOGIN]: { html: FORM },
+    [LOGIN]: { html: LOGIN_PAGE },
     [LOGIN_POST]: { path: ACCEPT + "?code=one-time-value" },
     [ACCEPT]: { html: hop(INQUIRY) },
     [INQUIRY]: { html: inquiryPage() },
   };
 });
 
-function open(beforeLogin = async () => {}, password = "synthetic", westerId = "900000000001") {
+const text = (value: string) => Buffer.from(value).toString("base64url");
+const signs: SignPasskey = async (request) => {
+  asked.push(request);
+  return {
+    credentialId: text("synthetic-credential"),
+    clientDataJSON: text("synthetic-client-data"),
+    authenticatorData: text("synthetic-authenticator"),
+    signature: Buffer.alloc(70, 0xfb).toString("base64url"),
+    userHandle: text("synthetic-user"),
+  };
+};
+
+function open(beforeLogin = async () => {}, sign = signs) {
   const trace = createTrace("wester-points", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
-  return openSession({} as BrowserRun, { westerId, password, beforeLogin }, trace);
+  return openSession({} as BrowserRun, { sign, beforeLogin }, trace, 2_000);
 }
 
 const code = (task: Promise<unknown>) =>
@@ -153,17 +183,29 @@ test("one sign-in crosses the three hosts and reads the balances without the nam
   await session.close();
   expect(recorded).toBe(1);
   expect(posts.map((post) => post.url)).toEqual([LOGIN_POST]);
-  expect(posts[0]!.body.get("westerId")).toBe("900000000001");
-  expect(posts[0]!.body.get("password")).toBe("synthetic");
+  expect(posts[0]!.body.get("answer")).toContain(text("synthetic-credential"));
+  expect(asked).toEqual([
+    {
+      origin: "https://auth.westjr.co.jp",
+      request: {
+        challenge: Buffer.alloc(32, 7).toString("base64url"),
+        rpId: "auth.westjr.co.jp",
+        allowCredentials: [],
+        userVerification: "required",
+      },
+    },
+  ]);
   expect(closed).toBe(1);
+  // The vault may take longer than a browser waits for a command by default.
+  expect(launchedWith).toEqual({ keep_alive: 120_000 });
   const log = traceText(lines);
   expect(log).toContain("login1.do");
-  expect(log).not.toMatch(/900000000001|one-time-value|架空|1200/u);
+  expect(log).not.toMatch(/c3ludGhldGlj|one-time-value|架空|1200/u);
 });
 
 describe("a sign-in that does not reach the inquiry stops after one submit with its reason", () => {
   test.each([
-    [{ [LOGIN_POST]: { html: FORM + "<p>IDまたはパスワードが違います</p>" } }, "login-unconfirmed"],
+    [{ [LOGIN_POST]: { html: LOGIN_PAGE + "<p>ログインできません</p>" } }, "login-unconfirmed"],
     [{ [LOGIN_POST]: { html: "<p>認証コードを入力してください</p>" } }, "verification-required"],
     [{ [LOGIN_POST]: { html: '<input autocomplete="one-time-code">' } }, "verification-required"],
     [
@@ -186,7 +228,7 @@ describe("the sign-in is sent once, whatever the answer does", () => {
     ["a reload", "<script>location.reload();</script>"],
     [
       "a second form",
-      `<form id="f" method="post" action="/web/v1/login/do_login?again"><input name="password" value="x"></form>
+      `<form id="f" method="post" action="/web/v1/login/again"><input name="v" value="${Buffer.alloc(70, 0xfb).toString("base64url")}"></form>
       <script>document.getElementById("f").submit();</script>`,
     ],
   ])("%s", async (_, html) => {
@@ -194,54 +236,33 @@ describe("the sign-in is sent once, whatever the answer does", () => {
     const session = await open();
     expect(await code(session.signIn())).toBe("login-unconfirmed");
     expect(posts.map((post) => post.url)).toEqual([LOGIN_POST]);
-    expect(lines.join("\n")).toContain("login-repeats-blocked");
+    expect(lines.join("\n")).toContain("login-posts-stopped");
     await session.close();
   });
 
   test("a browser that cannot hold a request back posts nothing", async () => {
     interceptable = false;
-    const session = await open();
-    expect(await code(session.signIn())).toBe("login-form-unsupported");
+    expect(await code(open())).toBe("browser-unavailable");
     // The guard comes before the first page, so not even that one was opened.
     expect(tab.url()).toBe("about:blank");
     expect(posts).toEqual([]);
-    await session.close();
-  });
-
-  test("a login that the form can't take starts no browser", async () => {
-    for (const password of ["", "synthetic\n"])
-      expect(await code(open(undefined, password))).toBe("login-unsupported");
-    for (const westerId of ["", "synthetic@example.invalid", "90000000000", "900000000001\n"])
-      expect(await code(open(undefined, undefined, westerId))).toBe("login-unsupported");
-    expect(closed).toBe(0);
+    expect(closed).toBe(1);
   });
 });
 
 describe("an unfamiliar form, a refused page, a challenge or an unrecorded attempt posts nothing", () => {
   const captcha = '<iframe title="reCAPTCHA" width="300" height="80"></iframe>';
-  const typed = `<script>document.getElementById("textPassword").addEventListener("input", () => {
-    if (!document.querySelector("iframe")) document.body.insertAdjacentHTML("beforeend", '${captcha}');
-  });</script>`;
   test.each([
     [
-      { [LOGIN]: { html: FORM.replace('type="password"', 'type="text"') } },
+      { [LOGIN]: { html: LOGIN_PAGE.replace('type="password"', 'type="text"') } },
       "login-form-unsupported",
     ],
     [
-      { [LOGIN]: { html: FORM.replace('"loginAction()"', '"otherAction()"') } },
-      "login-form-unsupported",
-    ],
-    [
-      { [LOGIN]: { html: FORM.replace('action="/"', 'action="https://other.invalid/"') } },
-      "login-form-unsupported",
-    ],
-    [
-      { [LOGIN]: { html: FORM.replace('method="post"', 'method="post" enctype="text/plain"') } },
+      { [LOGIN]: { html: LOGIN_PAGE.replace('maxlength="12"', 'value="synthetic"') } },
       "login-form-unsupported",
     ],
     [{ [ENTRY]: { html: "", status: 403 } }, "login-form-unsupported"],
-    [{ [LOGIN]: { html: captcha + FORM } }, "verification-required"],
-    [{ [LOGIN]: { html: FORM + typed } }, "verification-required"],
+    [{ [LOGIN]: { html: captcha + LOGIN_PAGE } }, "verification-required"],
   ] as [Record<string, Reply>, string][])("page %#", async (change, reason) => {
     answers = { ...answers, ...change };
     const session = await open(async () => {
@@ -249,13 +270,13 @@ describe("an unfamiliar form, a refused page, a challenge or an unrecorded attem
     });
     expect(await code(session.signIn())).toBe(reason);
     await session.close();
-    expect(posts).toEqual([]);
+    expect([asked, posts]).toEqual([[], []]);
   });
 
-  test("a challenge that appears while the attempt is recorded", async () => {
+  test("a challenge that appears while the signature is made", async () => {
     let recorded = 0;
-    const session = await open(async () => {
-      recorded++;
+    const count = async () => void recorded++;
+    const session = await open(count, async (request) => {
       // Known by its address only: it has no title.
       await tab.evaluate(() =>
         document.body.insertAdjacentHTML(
@@ -263,10 +284,11 @@ describe("an unfamiliar form, a refused page, a challenge or an unrecorded attem
           '<iframe src="https://challenges.cloudflare.com/x" width="300" height="80"></iframe>',
         ),
       );
+      return signs(request);
     });
     expect(await code(session.signIn())).toBe("verification-required");
     await session.close();
-    expect(recorded).toBe(1);
+    expect(recorded).toBe(0);
     expect(posts).toEqual([]);
   });
 
@@ -274,10 +296,55 @@ describe("an unfamiliar form, a refused page, a challenge or an unrecorded attem
     const session = await open(async () => {
       throw new Error("synthetic");
     });
-    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    expect(await code(session.signIn())).toBe("login-not-submitted");
     await session.close();
     expect(posts).toEqual([]);
   });
+
+  test("a page that no longer waits for the signature", async () => {
+    const session = await open(undefined, async (request) => {
+      await tab.evaluate("waiting.abort()");
+      return signs(request);
+    });
+    expect(await code(session.signIn())).toBe("login-not-submitted");
+    await session.close();
+    expect(posts).toEqual([]);
+  });
+
+  test("a signature that is not given keeps its own reason", async () => {
+    const session = await open(undefined, async () => {
+      throw new WesterFailure("login-refused");
+    });
+    expect(await code(session.signIn())).toBe("login-refused");
+    await session.close();
+    expect(posts).toEqual([]);
+  });
+
+  test("a run that ends while the signature is made or recorded", async () => {
+    closeDelay = 1_000;
+    let close: Promise<void> | undefined;
+    const end = () => {
+      close = session.close();
+    };
+    let session = await open(undefined, async (request) => {
+      end();
+      return signs(request);
+    });
+    expect(await code(session.signIn())).toBe("login-not-submitted");
+    await close;
+    session = await open(async () => end());
+    expect(await code(session.signIn())).toBe("login-not-submitted");
+    await close;
+    expect(posts).toEqual([]);
+  });
+});
+
+test("a dialog after the sign-in does not hold the run", async () => {
+  answers[LOGIN_POST] = { html: `<script>alert("synthetic")</script>` + hop(ACCEPT) };
+  const session = await open();
+  await session.signIn();
+  await session.close();
+  expect(posts).toHaveLength(1);
 });
 
 describe("what this collector does not read yet has a reason of its own", () => {

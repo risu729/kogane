@@ -35,6 +35,7 @@ import { ReconciliationPage, ReconciliationReviewPage } from "./pages/Reconcilia
 import { PurchasePage, PurchasesPage } from "./pages/Purchases.tsx";
 import { ReportedStatePage } from "./pages/ReportedState.tsx";
 import { ReconstructedStatePage } from "./pages/ReconstructedState.tsx";
+import { ActivityPage } from "./pages/Activity.tsx";
 import { ReportPage, ReportsPage } from "./pages/Reports.tsx";
 import { AssetValuePage } from "./pages/AssetValue.tsx";
 import { ProfitLossPage } from "./pages/ProfitLoss.tsx";
@@ -44,6 +45,12 @@ import { ProfitLossPage } from "./pages/ProfitLoss.tsx";
 const NAV: { to: string; label: string; icon: string; feature?: keyof ClientFeatures }[] = [
   { to: "/", label: "ホーム", icon: NAV_ICONS.home },
   { to: "/transactions", label: "取引", icon: NAV_ICONS.transactions },
+  {
+    to: "/activity",
+    label: "振替・売買の記録",
+    icon: NAV_ICONS.transactions,
+    feature: "economicEvents",
+  },
   { to: "/balances", label: "残高", icon: NAV_ICONS.balances },
   { to: "/positions", label: "保有資産", icon: NAV_ICONS.positions },
   {
@@ -145,6 +152,8 @@ function View({ route }: { route: Route }): ReactNode {
       return <ReportedStatePage />;
     case "reconstructedState":
       return <ReconstructedStatePage />;
+    case "activity":
+      return <ActivityPage />;
     case "identities":
       return <IdentitiesPage />;
     case "instrumentCandidates":

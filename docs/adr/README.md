@@ -113,7 +113,8 @@ for current behavior.
   — accepted; production verification pending; amendment 2026-12-10 (accepted,
   #1883): each savings account's last 180 days of activity, one unit per account
 - [ADR 0043: Deploy the remaining Container Workers through cf](0043-cf-container-deployment.md)
-  — accepted
+  — accepted; amendment 2026-12-24 (proposed, owner, #1977): each collector
+  moves to a Durable Object-managed application
 - [ADR 0044: SMBC backfill continuation publication](0044-smbc-resume-publication.md)
   — accepted
 - [ADR 0045: Collection quality is a per-request read of stored stage states, in closed codes](0045-collection-quality-read.md)
@@ -271,9 +272,10 @@ for current behavior.
   observation detail route's organization (`organizedExplainReader`), so a
   served graph has its adopted-claim and identity-decision levels; its
   `contextId` pins no mapping revision, and each mapping ref names the revision
-  it read; amendment 2026-12-05 (proposed): `catalogue` asks an overloaded store
-  again twice (500 ms, then 2 s, with jitter) and logs each failed read as one
-  closed line (`errorName`, `errorKind`, `attempts`)
+  it read; amendment 2026-12-05: `catalogue` asks an overloaded store again and
+  logs each failed read as one closed line (`errorName`, `errorKind`,
+  `attempts`); amendment 2026-12-25 (accepted): it asks once more, after 2 to
+  3 s, not twice
 - [ADR 0082: An account with no recorded owner is the owner's, recorded per account as an owner-default ownership decision](0082-owner-default-ownership.md)
   — accepted; a closed marker on the existing ownership review, no read-time
   default; amendment 2026-11-18 (accepted, #1398): the card-ownership page plans

@@ -208,3 +208,91 @@ Wrangler 4.145.0 source defines the same
 [basic preset and strict inferInstanceType comparison](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.145.0/packages/containers-shared/src/limits.ts)
 and
 [normalizes expanded GET configuration in cleanApplicationFromAPI](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.145.0/packages/containers-shared/src/deploy.ts).
+
+## Amendment 2026-12-24: move each collector to a Durable Object-managed application
+
+- Status: proposed (accepted once its PR merges)
+- Decided by: the owner, 2026-12-24 14:38 UTC, on the design for
+  [#1977](https://github.com/risu729/kogane/issues/1977),
+  [#988](https://github.com/risu729/kogane/issues/988) and
+  [#1976](https://github.com/risu729/kogane/issues/1976)
+
+Cloudflare has deprecated the `default` scheduling policy that this ADR kept.
+GLOBAL PASS, SBI Shinsei and St.George move to the `durable_object` policy, one
+at a time and in that order: the Durable Object starts its container with
+`ctx.container.start()` instead of the `@cloudflare/containers` SDK, the
+container has no direct Internet access, and the relay is reached through an
+internal host name instead of a public `/tcp` URL.
+
+Options considered:
+
+1. Stay on `default`: no work now, but a forced move at a date Cloudflare
+   chooses, and the public relay URL and its token stay.
+2. Change the policy of the existing applications: not possible. Cloudflare
+   requires a new application and a new class.
+3. Add the new class and application beside the old ones and switch the
+   collection path in a separate release. Adopted: each step can be reverted by
+   an ordinary release until the old path is removed.
+
+The new policy has no region constraint, so a container may run outside APAC;
+the class asks for `apac-ne`, and the exit the provider sees remains the tunnel.
+It also has no `max_instances`; one fixed container name per source and
+`ContainerRunOwner` bound the concurrency
+([ADR 0085](0085-collection-lease-heartbeat.md)).
+
+Each source moves in three releases: **prepare** adds the class and checks the
+container without contacting the provider, **switch** routes the collection to
+it and runs one production collection at once, and **clean up** removes the old
+path after seven days without a failure that the new path caused. The next
+source may switch after three such days. A login that the provider refuses is
+never retried. Deleting the old applications and classes cannot be undone and
+needs its own owner approval.
+
+### GLOBAL PASS: prepare
+
+`GlobalPassCollector` (application `kogane-globalpass-collector`) runs the same
+image as the collecting container. After a collection ran, its alarm starts it,
+lets the collection's browser open this Worker's own `/health` through the
+internal relay and the tunnel, and stops it. The relay entrypoint is given that
+one host, so the check cannot reach the provider. The switch needs checks that
+passed in production; they also record the start time and the location.
+
+### Release guard
+
+`cf-container-release.mjs` assumed one `default` application with a known ID per
+target. A target may now also have a `managed` entry, the new class and
+application name. No target has one until its **prepare** release.
+
+- The new application has no pinned ID. Cloudflare addresses it by its Durable
+  Object namespace ID, which the guard reads from the active Worker version's
+  bindings. It must have the expected name, account, policy and namespace.
+- Within one release the class may appear, but it may not disappear or change
+  its namespace. Like the other baselines, this one is read at the start of each
+  release and does not persist between releases.
+- The Worker upload precedes the creation of the application. A release that
+  stopped between them leaves a class without an application; the next release
+  accepts that state as its baseline and creates the application. After a
+  publication, a missing application is awaited within the existing capture and
+  postcheck budgets and then fails.
+- The image belongs to the Worker version, not to an application rollout. The
+  build output must have exactly one named image, `collector`. The guard records
+  its local identity with the other image, saves it in the prepared artifact,
+  reads the published reference from the active version and proves its digest
+  against the registry with the same verifier.
+- A rollback of such a target to a source without the new application is refused
+  before any production write (`cf_container_rollback_predates_managed`). Going
+  back past the **prepare** release would remove a live class. Other Workers can
+  still be rolled back with a `targets` subset.
+
+Checks for the old application, its rollout and its rollback adapter are
+unchanged. Synthetic tests cover these cases. The shapes come from the pinned
+Wrangler's source, which writes the image references but reads only their names
+back, so the GLOBAL PASS **prepare** release is what proves the reference that
+the version read returns and the first creation in production. If the shape
+differs, that release fails after publication with
+`cf_container_managed_version` and the guard needs a fix before the next one.
+
+Sources:
+[migration guide](https://developers.cloudflare.com/containers/guides/migrate-to-durable-object-scheduling-policy/),
+[scheduling policy](https://developers.cloudflare.com/containers/configuration/scheduling-policy/),
+[Durable Object container API](https://developers.cloudflare.com/containers/api/durable-object-container/).

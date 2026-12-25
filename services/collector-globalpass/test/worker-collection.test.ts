@@ -107,6 +107,7 @@ async function run(
     RELAY_TOKEN: "private-relay-token",
     RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
     COLLECTOR_CONTAINER: {},
+    COLLECTOR: { getByName: () => ({ standAside: async () => undefined }) },
     DATA: data,
   };
   const response = await runCollection(env as unknown as Env, "daily");
@@ -157,6 +158,7 @@ test("the scheduled day or a request decides which months the container walks", 
       RELAY_TOKEN: "private-relay-token",
       RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
       COLLECTOR_CONTAINER: {},
+      COLLECTOR: { getByName: () => ({ standAside: async () => undefined }) },
       DATA: data,
     } as unknown as Env;
     const result = await alarmCollection(env, "17 18 * * *", scheduledTime, requested);
@@ -1036,6 +1038,50 @@ describe("the container belongs to the run that holds the lease", () => {
   });
 });
 
+describe("the managed container never has a browser beside this one", () => {
+  const managed = (standAside: () => Promise<void>) => ({
+    COLLECTOR: { getByName: () => ({ standAside }) },
+  });
+  test("it is stopped for the run before this container starts", async () => {
+    const calls: unknown[] = [];
+    container = {
+      beginRun: async (run) => void calls.push(["begin", run]),
+      fetch: async () => new Response(null, { status: 503 }),
+      endRun: async () => ({ destroyed: true }),
+    };
+    await collect({
+      COLLECTOR: {
+        getByName: (name: string, options: unknown) => ({
+          standAside: async (run: unknown) => void calls.push(["stand-aside", run, name, options]),
+        }),
+      },
+    });
+    const [first, second] = calls as [unknown[], unknown[]];
+    expect(first[0]).toBe("stand-aside");
+    expect(first.slice(2)).toEqual(["prestia-globalpass", { locationHint: "apac-ne" }]);
+    expect(second).toEqual(["begin", first[1]]);
+  });
+  test("a container that cannot be stopped fails the run before any login", async () => {
+    let started = 0;
+    let requested = 0;
+    container = {
+      beginRun: async () => void (started += 1),
+      fetch: async () => {
+        requested += 1;
+        return new Response(null, { status: 503 });
+      },
+      endRun: async () => ({ destroyed: false }),
+    };
+    const result = await collect(
+      managed(async () => {
+        throw new Error("synthetic stuck container");
+      }),
+    );
+    expect(result.status).toBe("failed");
+    expect([started, requested]).toEqual([0, 0]);
+  });
+});
+
 async function collect(extra: object) {
   for (const level of ["log", "warn", "error"] as const)
     spies.push(spyOn(console, level).mockImplementation(() => undefined));
@@ -1046,6 +1092,7 @@ async function collect(extra: object) {
       RELAY_TOKEN: "private-relay-token",
       RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
       COLLECTOR_CONTAINER: {},
+      COLLECTOR: { getByName: () => ({ standAside: async () => undefined }) },
       DATA: new FakeR2Bucket(),
       ...extra,
     } as unknown as Env,

@@ -160,6 +160,32 @@ async function economicReaders() {
     transactions: await reader.listTransactions({ source: "sbi-vc-trade", offset: 0 }),
   };
 }
+/** The month-end values a run's monthly report published. */
+async function monthEndValues(run: number) {
+  return (
+    await env.DB.prepare(
+      `SELECT v.subject,v.as_of,v.amount_text,v.currency FROM valuation_observations v JOIN published_parse_runs x ON x.parse_run_id=v.parse_run_id JOIN parse_runs p ON p.id=x.parse_run_id JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id WHERE p.parser_name='sbi-vc-month-end-valuations' AND a.fetch_run_id=? ORDER BY v.id`,
+    )
+      .bind(run)
+      .all()
+  ).results;
+}
+const MONTH_END = [
+  ["JPY", "1234"],
+  ["AAA", "1000000"],
+  ["C9", "129"],
+  ["ALL", "1001363"],
+].map(([name, amount]) => ({
+  subject: `portfolio:month-end:${name}`,
+  as_of: "2026-09-30",
+  amount_text: amount,
+  currency: "JPY",
+}));
+/** Both parsers of a monthly report, or the one of a P&L ZIP. */
+const documentParsers = (dataset: string | null) =>
+  dataset === "monthly-report-pdf"
+    ? ["sbi-vc-document-metadata", "sbi-vc-month-end-valuations"]
+    : ["sbi-vc-document-metadata"];
 async function coverageFor(run: number) {
   return (
     await env.DB.prepare(
@@ -282,9 +308,14 @@ test("actual DO documents require their own policy and successful unit, remain e
     })),
   );
   await env.DB.prepare("UPDATE observation_scan_state SET cursor=0").run();
-  expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+  expect(await monthEndValues(first.fetchRunId)).toEqual([]);
+  expect(await sweep(env)).toMatchObject({ parsed: 3, error: 0 });
   expect(await publishedFor(first.fetchRunId)).toEqual(
-    [...classicParsers, "sbi-vc-document-metadata", "sbi-vc-document-metadata"].sort(),
+    [
+      ...classicParsers,
+      ...documentParsers("monthly-report-pdf"),
+      ...documentParsers("pnl-data-zip"),
+    ].sort(),
   );
   expect(await coverageFor(first.fetchRunId)).toEqual([
     { dataset: "monthly-report-pdf", ...completeCoverage },
@@ -297,13 +328,14 @@ test("actual DO documents require their own policy and successful unit, remain e
       mime:
         detail.artifact.dataset === "monthly-report-pdf" ? "application/pdf" : "application/zip",
     });
-    expect(detail.parseRuns).toHaveLength(1);
-    expect(detail.parseRuns[0]).toMatchObject({
-      parser_name: "sbi-vc-document-metadata",
-      status: "ok",
-      observations: [],
-    });
+    expect(detail.parseRuns.map((run) => run.parser_name).sort()).toEqual(
+      documentParsers(detail.artifact.dataset),
+    );
+    expect(
+      detail.parseRuns.find((run) => run.parser_name === "sbi-vc-document-metadata"),
+    ).toMatchObject({ status: "ok", observations: [] });
   }
+  expect(await monthEndValues(first.fetchRunId)).toEqual(MONTH_END);
   expect(await economicReaders()).toEqual(initial);
 
   // The same literal unit key in another session cannot borrow the first
@@ -318,15 +350,15 @@ test("actual DO documents require their own policy and successful unit, remain e
     safeErrorCode: "pnl_zip_invalid",
   });
   expect(failed.newDocumentObjects).toBe(1);
-  expect(await sweep(env)).toMatchObject({ parsed: 7, error: 0 });
+  expect(await sweep(env)).toMatchObject({ parsed: 8, error: 0 });
   expect(await publishedFor(failed.fetchRunId)).toEqual(
-    [...classicParsers, "sbi-vc-document-metadata"].sort(),
+    [...classicParsers, ...documentParsers("monthly-report-pdf")].sort(),
   );
   expect(await coverageFor(failed.fetchRunId)).toEqual([
     { dataset: "monthly-report-pdf", ...completeCoverage },
   ]);
   for (const detail of await documentDetails(failed.fetchRunId))
-    expect(detail.parseRuns).toHaveLength(detail.artifact.dataset === "monthly-report-pdf" ? 1 : 0);
+    expect(detail.parseRuns).toHaveLength(detail.artifact.dataset === "monthly-report-pdf" ? 2 : 0);
   expect(
     await env.DB.prepare(
       `SELECT p.id FROM parse_runs p JOIN observation_fetch_artifacts a ON a.id=p.fetch_artifact_id WHERE a.fetch_run_id=? AND a.dataset='pnl-data-zip'`,
@@ -346,13 +378,14 @@ test("actual DO documents require their own policy and successful unit, remain e
   ).toEqual(
     native.map(({ artifactKey, storageRef, sha256 }) => ({ artifactKey, storageRef, sha256 })),
   );
-  expect(await sweep(env)).toMatchObject({ parsed: 8, error: 0 });
+  expect(await sweep(env)).toMatchObject({ parsed: 9, error: 0 });
   expect(await coverageFor(recapture.fetchRunId)).toEqual([
     { dataset: "monthly-report-pdf", ...completeCoverage },
     { dataset: "pnl-data-zip", ...completeCoverage },
   ]);
   for (const detail of await documentDetails(recapture.fetchRunId))
-    expect(detail.parseRuns).toHaveLength(1);
+    expect(detail.parseRuns).toHaveLength(documentParsers(detail.artifact.dataset).length);
+  expect(await monthEndValues(recapture.fetchRunId)).toEqual(MONTH_END);
   for (const table of [
     "transaction_observations",
     "balance_observations",

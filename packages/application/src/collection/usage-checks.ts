@@ -143,7 +143,8 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   "sbi-securities": {
     position: "no_page",
   },
-  // The monthly files state the month-end values, and daily reports exist.
+  // Only the P&L CSV's prices are left of the valuation history (the month-end
+  // values are read), and daily reports exist.
   "sbi-vc-trade": {
     valuation_history: "in_use",
     document: "in_use",
