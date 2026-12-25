@@ -342,8 +342,11 @@ receipt or logs.
 
 ## Amendment 2026-12-24 · A recorded press explains the notice
 
-- Status: accepted (merged 2026-12-24 in
-  [#2198](https://github.com/risu729/kogane/pull/2198))
+- Status: without effect since 2026-12-25, because MoneyForward refuses the
+  presses and the collector no longer sends or records one
+  ([ADR 0132](0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).
+  The matching below stays in the Processor until its replacement (merged
+  2026-12-24 in [#2198](https://github.com/risu729/kogane/pull/2198))
 - Decided by: the owner asked for it on 2026-12-24 13:40 UTC. The window below
   is an agent's design.
 

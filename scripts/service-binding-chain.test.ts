@@ -127,6 +127,9 @@ test("each login binding names one sign-in page and the audience that the vault 
     expect(oidc_tokens).toEqual([{ binding: "IDENTITY", audience: RECLUDAT_LOGIN_AUDIENCE }]);
     const { entrypoint, props } = services[0]!;
     expect([entrypoint, props.consumer]).toEqual(["KoganeLogin", "kogane"]);
+    // The vault refuses a property that it doesn't know.
+    const known = ["consumer", "url", "fields"];
+    expect(Object.keys(props).filter((name) => !known.includes(name))).toEqual([]);
     // The vault compares some saved addresses as plain text, so it refuses any
     // other spelling, such as a missing slash after the host.
     const url = new URL(props.url);
