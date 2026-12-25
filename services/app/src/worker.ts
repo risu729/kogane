@@ -28,6 +28,7 @@ import {
   REPORTED_HOLDINGS_CHANGE_PATH,
 } from "./reported-holdings-change-api";
 import { portfolioValuationsApi } from "./portfolio-valuations-api";
+import { investmentIncomeApi } from "./investment-income-api";
 import { ASSET_VALUE_PATH, assetValueApi } from "./asset-value-api";
 import { reconstructedStateApi, RECONSTRUCTED_STATE_PATH } from "./reconstructed-state-api";
 import { economicReadinessApi, ECONOMIC_READINESS_PATH } from "./economic-readiness-api";
@@ -171,6 +172,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     portfolioValuationsApi(request, env, url, subject),
   );
   if (valuationsResponse) return valuationsResponse;
+  // Reader authority and read-only: SBI証券's reported dividends and sales (ADR 0106).
+  const incomeResponse = await catalogue(() => investmentIncomeApi(request, env, url, subject));
+  if (incomeResponse) return incomeResponse;
   const reconstructedResponse = await catalogue(() =>
     reconstructedStateApi(request, env, url, subject),
   );

@@ -29,15 +29,50 @@ knowledge selector's adopted revisions exists
 ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md)), but no writer
 adopts a security-quantity movement, so it answers `unsupported` and nothing
 real reaches the engine: there is no transfer handling, no persistence, no
-realized or unrealized P&L and no tax output.
+realized or unrealized P&L calculated by Kogane.
 
 The [roadmap](roadmap.md) separates the remaining work: price/FX acquisition and
 as-of valuation can start from reported holdings; lots and disposal allocation
-then enable realized/unrealized P&L; verified jurisdiction/period rules enable
-tax outputs. Investment analysis and tax calculations share evidence and events
-but must retain distinct purposes and policies. Completion requires actual
-inputs and explainable, reproducible results through the supported UI or MCP
-flow.
+then enable realized/unrealized P&L. Completion requires actual inputs and
+explainable, reproducible results through the supported UI or MCP flow.
+
+### No tax calculation
+
+The owner decided on 2026-12-25 that Kogane does not calculate tax
+([#558](https://github.com/risu729/kogane/issues/558), closed). A tax result
+depends on premises that Kogane cannot fix once for every question: where the
+owner lives, which cost method was notified, other income, and what is held
+elsewhere. An agent works such a result out when it is needed, over MCP, and
+states its premises.
+
+Kogane provides what does not depend on them, so that an agent does not have to
+work it out each time: what a provider states about a holding, a sale, a
+dividend or an execution, and exact sums of those. So:
+
+- no page, route, tool or report gives a taxable amount, a tax due or a
+  tax-method comparison, and none is planned;
+- the tax a provider states it withheld is shown as that provider's figure;
+- the refusals of a `tax` purpose in the components below stay as they are.
+
+### Gains over time
+
+The page 損益の推移 (`/profit-loss`) draws three things and never adds them into
+one number:
+
+- **the gain not yet taken**, week by week, for Japanese stocks, US stocks and
+  their sum, with their value and cost, exactly as SBI Securities states them
+  ([ADR 0098](adr/0098-sbi-weekly-asset-history.md),
+  `GET /api/v2/portfolio-valuations`). A week without a record breaks the line;
+- **the gain of each sale**, before tax, as a running total by contract date;
+- **the dividends received**, after tax, as a running total by payment date, one
+  for each currency.
+
+The last two come from SBI Securities' own history
+([ADR 0106, amendment of 2026-12-25](adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-25-an-http-route-and-an-mcp-read)),
+`GET /api/v2/investment-income` and `kogane.investment-income.read`. A running
+total is not drawn when one of its rows does not state the amount. Every figure
+drawn is also in a table on the page. BTC, funds, foreign currency and sales of
+US stock are not included yet.
 
 ## 1. A price is an observation with a basis
 
@@ -508,7 +543,7 @@ recorded; the input contract is provisional; own-account transfers, other
 corporate actions and short or margin positions are not handled; a re-parse that
 pins the same row under a different JSON path is not detected as a duplicate;
 results are not stored (`calculation_results` cannot hold the lot reason codes);
-P&L and tax outputs are absent.
+calculated P&L is absent.
 
 ## 4. Reports are not projections
 

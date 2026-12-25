@@ -1,0 +1,95 @@
+/* Line charts (line-chart.tsx). A series colour is only ever on a mark; every
+ * label and amount is in a text colour. The two stock colours measure at least
+ * 3:1 on --panel and stay apart for the common colour vision deficiencies. */
+
+.line-chart {
+  min-width: 0;
+}
+.line-chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-base);
+}
+.line-chart-date {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.line-chart-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+.line-chart-key {
+  align-self: center;
+  width: 16px;
+  height: 8px;
+}
+.line-chart-plot {
+  touch-action: pan-y;
+}
+.line-chart-plot svg {
+  display: block;
+  max-width: 100%;
+}
+.line-chart-plot:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart-grid {
+  stroke: var(--border);
+}
+.chart-zero {
+  stroke: var(--border-strong);
+}
+.chart-crosshair {
+  stroke: var(--text-3);
+}
+.chart-text {
+  fill: var(--text-2);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-line.chart-total {
+  stroke: var(--chart-total);
+}
+.chart-line.chart-domestic {
+  stroke: var(--chart-domestic);
+}
+.chart-line.chart-us {
+  stroke: var(--chart-us);
+}
+.chart-line.chart-cost {
+  stroke: var(--chart-cost);
+}
+.chart-dot {
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.chart-dot.chart-total {
+  fill: var(--chart-total);
+}
+.chart-dot.chart-domestic {
+  fill: var(--chart-domestic);
+}
+.chart-dot.chart-us {
+  fill: var(--chart-us);
+}
+.chart-dot.chart-cost {
+  fill: var(--chart-cost);
+}
+
+.profit-loss-currency + .profit-loss-currency {
+  margin-top: var(--space-5);
+}
