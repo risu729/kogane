@@ -48,6 +48,9 @@ const missing = (type: ProviderDataTypeEntry["type"], issue: number): ProviderDa
 export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   Record<string, readonly ProviderDataTypeEntry[]>
 > = {
+  // Mails about uses of cards that `vpass` and `myjcb` collect. SMBC Card's
+  // return notice has another subject and is not read (ADR 0159).
+  "card-use-notice": [partial("card_usage", ["card-use-notice"], 1979)],
   // EPOS Net only exposes the selected usage months and the visible first
   // points/history pages. There is no proof of an exhaustive transaction feed.
   epos: [
@@ -291,11 +294,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // St.George: account balances and the first page of each account's history;
   // dated history, term deposits, eStatements and other account kinds are not
-  // collected (docs/sources/st-george.md, #450).
+  // collected (docs/sources/st-george.md, #450). The portfolio of 2026-12-25
+  // held no term deposit (#1244). This catalogue describes offered types, not
+  // live holdings, so term_deposit stays not_collected; a usage check watches
+  // for the first account of another kind (usage-checks.ts).
   "st-george": [
     collected("balance", ["st-george-balances"]),
     partial("cash_movement", ["st-george-transactions"], 450),
-    missing("term_deposit", 450),
+    missing("term_deposit", 1244),
     missing("document", 450),
   ],
   // V Point: balances by kind with expiry, and history pages

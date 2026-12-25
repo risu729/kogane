@@ -106,6 +106,7 @@ const EXTERNAL_ID_NAMESPACE = "shared-r2";
  */
 export const COLLECTOR_SOURCE_IDS: Readonly<Record<string, string>> = {
   "kogane-synthetic": "kogane-synthetic",
+  "card-use-notice": "card-use-notice",
   "mizuho-bank": "mizuho-bank",
   "jal-mileage-bank": "jal",
   "mobile-suica": "mobile-suica",
@@ -571,6 +572,15 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       role: "collector_derived",
       mediaTypes: JSON_TYPE,
       dataset: "notification-event",
+    },
+  ],
+  // One mail Fumi offered, as offered (ADR 0159). The Processor writes it.
+  "card-use-notice": [
+    {
+      key: "fumi-offer-input.json",
+      role: "collector_derived",
+      mediaTypes: JSON_TYPE,
+      dataset: "card-use-notice",
     },
   ],
   // ADR 0083 released the rule ADR 0022 withheld. A page of a card run that

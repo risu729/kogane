@@ -10,6 +10,8 @@ import type { ParserDigests } from "../../scripts/parser-digests.ts";
 
 export const PARSER_DIGESTS: ParserDigests = {
   sourceDigests: {
+    "packages/domain/src/card-use-notice.ts":
+      "2654ad12d2829928ee5a0663f4ba956f1241caad157594a76a07c38bafb68e22",
     "packages/domain/src/coverage.ts":
       "d3444ac617de5c63c31f6ee2fd9e8eda19daa3a7a28880566c2d97ed34bf8c57",
     "packages/domain/src/d-point.ts":
@@ -76,8 +78,12 @@ export const PARSER_DIGESTS: ParserDigests = {
       "2c2ffee7636e5c0be5957db53c57c439e6b125fa5428cc29c9d1814cc284cbcd",
     "poc/observation-pipeline/src/aggregator-link-status.ts":
       "12e3d48acf85b6dc34a830e6ca529dc0816aeb50ea1105530a1358ca6ce5bbbf",
+    "poc/observation-pipeline/src/card-use-notice.ts":
+      "54a3981adcc9ff84a62cf3b971c6d8cfa2e93c5f81af1c219ac6b8e6c6835052",
     "poc/observation-pipeline/src/money.ts":
       "abdc4ec01a822393810025e3fd2476e47d469f9ad3add42829237b2fecc1ef84",
+    "poc/observation-pipeline/src/parsers/card-use-notice.ts":
+      "8aa5df2ccd7138dffb9867825b0859949fa7dbf06e37c072d92b8be51f3f478b",
     "poc/observation-pipeline/src/parsers/coverage.ts":
       "eb7d778cc33f2b0ce41ddcf1352dfdc1be2940b04bcbe61125fdacf911b30742",
     "poc/observation-pipeline/src/parsers/d-point.ts":
@@ -250,6 +256,21 @@ export const PARSER_DIGESTS: ParserDigests = {
       "788f30258f5b92a28cd4f806d167d4bb816173e58b6103f277c9787d197e7bf7",
   },
   releases: {
+    "card-use-notice": {
+      version: "1.0.0",
+      codeDigest: "3f25df62fa2abf29b7631cb6dc90cd818208e0744fd2ea74ba39c975fb6d0335",
+      sources: [
+        "packages/domain/src/card-use-notice.ts",
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/card-use-notice.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/card-use-notice.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "d-point-balance": {
       version: "1.0.0",
       codeDigest: "2fcd0517bceb2259ea4d3f90409afb8ea9fa46350428504003cacc5eeec150b7",

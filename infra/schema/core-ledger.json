@@ -2128,6 +2128,17 @@
       "sha256": "09986cf378fe31593bda60e6bd9a1bbff4d13b61fc24dbcd9e8e2dff76a67f2b"
     },
     {
+      "file": "0182_card_use_notice_observations.sql",
+      "statementCount": 5,
+      "insertStatements": [
+        {
+          "table": "sources",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "03a5f77a1f17113af346c292403e20ed68e75203fd30489cf7c6d0b639747f0f"
+    },
+    {
       "file": "0183_securities_trades.sql",
       "statementCount": 4,
       "insertStatements": [
@@ -6251,6 +6262,151 @@
       "noDeleteTriggers": [],
       "appendOnly": false,
       "sqlSha256": "08e5b6137f4cae9e"
+    },
+    {
+      "name": "card_use_notice_observations",
+      "classification": "core-keep",
+      "planRow": "parse runs and observations",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "parse_run_id",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "mail_ref",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "issuer_source_id",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "notice_kind",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "card_name",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "usage_date",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "used_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "amount_text",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "amount_scale",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "currency",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "merchant",
+          "type": "TEXT",
+          "notNull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "delivered_to",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "observed_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "raw_locator",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [
+        {
+          "column": "issuer_source_id",
+          "references": "sources(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        },
+        {
+          "column": "parse_run_id",
+          "references": "parse_runs(id)",
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [],
+      "triggers": [
+        "card_use_notice_observations_no_delete",
+        "card_use_notice_observations_no_replace",
+        "card_use_notice_observations_no_update"
+      ],
+      "noUpdateTriggers": [
+        "card_use_notice_observations_no_update"
+      ],
+      "noDeleteTriggers": [
+        "card_use_notice_observations_no_delete"
+      ],
+      "appendOnly": true,
+      "sqlSha256": "4213507b658f86d7"
     },
     {
       "name": "change_plans",
@@ -21522,6 +21678,27 @@
       "sqlSha256": "e73898e7453e7bd1"
     },
     {
+      "name": "card_use_notice_observations_no_delete",
+      "table": "card_use_notice_observations",
+      "timing": "BEFORE",
+      "event": "DELETE",
+      "sqlSha256": "3bf2ad36485a3b87"
+    },
+    {
+      "name": "card_use_notice_observations_no_replace",
+      "table": "card_use_notice_observations",
+      "timing": "BEFORE",
+      "event": "INSERT",
+      "sqlSha256": "534e4b09cd6cebb3"
+    },
+    {
+      "name": "card_use_notice_observations_no_update",
+      "table": "card_use_notice_observations",
+      "timing": "BEFORE",
+      "event": "UPDATE",
+      "sqlSha256": "30ac48e9699ab3c1"
+    },
+    {
       "name": "change_plans_no_delete",
       "table": "change_plans",
       "timing": "BEFORE",
@@ -25824,9 +26001,9 @@
     }
   ],
   "summary": {
-    "tableCount": 166,
+    "tableCount": 167,
     "viewCount": 49,
-    "triggerCount": 652,
+    "triggerCount": 655,
     "explicitIndexCount": 164,
     "byClassification": {
       "core-keep": [
@@ -25860,6 +26037,7 @@
         "card_settlement_candidates",
         "card_settlement_debit_account_evidence",
         "card_settlement_decisions",
+        "card_use_notice_observations",
         "change_plans",
         "collection_run_stages",
         "collection_runs",
@@ -26190,8 +26368,9 @@
       "0178_mufg_card_schedule.sql",
       "0179_jmb_miles_activity.sql",
       "0180_trade_event_kind.sql",
+      "0182_card_use_notice_observations.sql",
       "0183_securities_trades.sql"
     ],
-    "schemaSha256": "6803f4b6bd4fc3c1cfbcce3a45ffaca18c0b5d16632f38800f81663d8881f448"
+    "schemaSha256": "f8a7af57aa807d11a3a3784d9c603f365fc1731327af189106d79a9ccc1ab914"
   }
 }

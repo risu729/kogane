@@ -124,7 +124,8 @@ Wrangler generates binding types. Secret names are declared in `env.d.ts`:
   `password`. Provision through the existing secret-management workflow; never
   place credentials in the repository, terminal arguments, reports or logs.
 - `RELAY_TOKEN`: separate bearer token of at least 32 characters for the
-  constrained TCP relay.
+  constrained TCP relay. Its source is GitHub
+  ([Worker secrets](../../docs/ci-cd.md#worker-secrets)).
 
 Non-secret settings are `COLLECTOR_SCHEMA_VERSION`, `EGRESS_MODE` and
 `RELAY_PUBLIC_URL`. The Worker has no Cron Trigger (`triggers.crons` is empty in
@@ -195,13 +196,17 @@ the [source notes](../../docs/sources/st-george.md#page-structure-2026-12-25).
 
 Once every account is read, the run opens the pages those issues need
 (`container/further-pages.mjs`, 2026-12-25) and writes the same lines for them:
-per account the date-range search of the last year and of the last seven years
-and the list of its eStatements, then interest by financial year and the
-transaction-history page. It follows the bank's own view links and presses its
-history search; the browser refuses any other main-page address, any whose name
-says it requests, confirms or changes something, any write by a script or an
+per account the date-range search of the last year and of the last seven years,
+the eStatement page, and the eStatements of the last 23 months. It follows the
+bank's own view link and presses its history search and its "View eStatement";
+the browser refuses any other main-page address, any whose name says it
+requests, orders, confirms or changes something, any write by a script or an
 inner frame other than that search, and everything another tab would send. A
-`part: "step"` line says how each ended and names a refused route. A login page,
+`part: "step"` line says how each ended and names a refused route. A
+`part: "answer"` line names the keys that a search sent and got back, each with
+the kinds of its values and their counts (`list[].date: date 30`); a one-word
+key that is not in a fixed list and holds no lower-case word such as `date`, or
+a key that starts with a capital, is `other`, as it may be data. A login page,
 an HTTP 401, 403 or 429 or a request for a code ends the look. It stops 140 s
 after the run's start (the run may take 180 s) and cannot change the result:
 nothing it sees is stored. It goes away with the pull requests that collect
@@ -264,6 +269,31 @@ visible row with the observed empty message as its only cell. Hidden,
 repeated or contradicted markers leave the pending state unknown. This
 check is independent of the transaction history and never converts a
 pending item into a posted row.
+
+The terminal also answers the `term-deposit`
+[usage check](../../docs/adr/0152-usage-checks.md): does the owner hold an
+account of a kind the collector does not read
+([#1244](https://github.com/risu729/kogane/issues/1244))? How the bank shows a
+term deposit was never seen, so the check compares the portfolio with the one
+observed on 2026-12-25.
+
+- `in_use`: a card has other labels than the four known ones (BSB, account
+  number, account and available balance), or names a term deposit or a maturity;
+  or an account label stands outside the cards.
+- `unreadable`: outside the cards the page has a table, a field label (`dt`), a
+  heading that names term deposits, or other text about them that is not a link
+  or button; or an account's page has no history tabs.
+- `unused`: none of these. An account with exactly the known labels and history
+  tabs but another product name reads as `unused`, and so does one listed
+  outside the cards only by a link without a label or heading.
+
+A card without all four labels is left out of the snapshot, and the other
+accounts are collected as before, only when it does not look like one of them:
+every label has a value, and it names a term deposit or a maturity or has none
+of the four labels. Any other incomplete card fails the run, because a snapshot
+without an account ends that account's balance. So do a hidden card, a portfolio
+without any known card, and a card with the four labels whose values or details
+page cannot be read. A failed run answers nothing.
 
 If the snapshot contract rejects a history date, amount or other field,
 the Worker refuses the whole snapshot with `invalid-snapshot`. The failed

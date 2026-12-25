@@ -280,7 +280,8 @@ Configure these as Cloudflare secrets. Keep values out of the repository,
 
 - `SBI_SHINSEI_CREDENTIAL_JSON`
   - `{ "branchNumber": "...", "accountNumber": "...", "powerDirectPassword": "..." }`
-- `RELAY_TOKEN`
+- `RELAY_TOKEN`: its source is GitHub
+  ([Worker secrets](../../docs/ci-cd.md#worker-secrets))
 
 The public admin entrypoint and dedicated token-synchronization script are
 retired. `RELAY_TOKEN` and bank credentials are unchanged.

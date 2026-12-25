@@ -14,7 +14,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 ## Summary
 
-- Wrangler configs: 33
+- Wrangler configs: 28
 - Distinct Workers that exist in the account: 13
 - Live Workers with no config in this repository: —
 - Live R2 buckets no config references: —
@@ -54,7 +54,6 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | kogane-smbc-direct-backfill-poc | SmbcBackfillSession | v1 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectionState | v1 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectorContainer | v1 | sqlite |
-| kogane-vpass-runtime-probe-20260825 | RuntimeProbeContainer | v1 | sqlite |
 | kogane-vpoint-collector-poc | VPointSession | (declared via exports) | sqlite |
 
 ## Cron triggers
@@ -80,6 +79,10 @@ scanned workspaces keeps its row below with `EXECUTED_U04`.
 | `poc/oci-browser-probe` | `isolate-or-retire` | docs/research/oci-browser.md (code removed; conclusions in docs/authenticated-collectors.md) | `5fb143e0f77a` | retire branch: no wrangler config, no Worker and no OCI relay — the only collector relay is the pre-existing tamia Tunnel (GLOBAL PASS, exit JP/KIX ASN 18144); the probe's own install on host bots was purged and verified on 2026-08-26 |
 | `poc/sbi-securities` | `classify-before-delete` | docs/research/sbi-securities.md (code removed; no operational CLI added to the collector) | `5fb143e0f77a` | no wrangler config, Worker, bucket or cron; a local overlay on an external checkout, superseded by services/collector-sbi-securities (kogane-sbi-collector-poc), which reimplements the same read-only paths without mnie |
 | `poc/sbi-vc-trade-client` | `promote-shared-if-used` | packages/sbi-vc-trade-client | `5fb143e0f77a` | no wrangler config of its own; services/collector-sbi-vc-trade links it into the bundle of kogane-sbi-vc-session-poc, so it is promoted rather than retired |
+| `experiments/cloudflare-browser-run` | `isolate-or-promote` | docs/research/cloudflare-browser-run.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-vpass-browser-run-20260825 absent from the live Workers; it, its secrets and its sessions were deleted on 2026-08-26 |
+| `experiments/cloudflare-runtime-probe` | `isolate` | docs/research/cloudflare-runtime.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-vpass-runtime-probe-20260825 absent from the live Workers; it and its Durable Object namespace were deleted on 2026-08-26, and its container application was never created |
+| `experiments/tamia-tcp-bridge` | `promote-service-if-used` | docs/research/tamia-tcp-bridge.md (code removed) | `0f1e5b1fe337` | 2026-12-24: Worker kogane-tamia-tcp-bridge-20260825 absent from the live Workers; it and its secret were deleted on 2026-08-26, and the shared tamia Tunnel is not the probe's and stays |
+| `services/collector-vpoint-pay` | `retire-legacy-service` | docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint) | `9d3ef4fd6f75` | 2026-12-24: Worker kogane-vpoint-pay-collector-poc and its empty Durable Object namespace deleted through risu729/infra PR 748, absence verified at 18:36 UTC; objects in the shared DATA bucket stay |
 
 ## Directories
 
@@ -91,77 +94,6 @@ scanned workspaces keeps its row below with `EXECUTED_U04`.
 - Live resources: NO_LIVE_RESOURCE
 
 No wrangler config.
-
-### `experiments/cloudflare-browser-run`
-
-- Disposition (poc_disposition.csv (was poc/cloudflare-browser-run)): `isolate-or-promote` → experiments/cloudflare-browser-run (isolated; promote only on a real consumer)
-- Required verification: classified as isolate: no services/, packages/, wrangler config, task or asset outside the directory references it
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-vpass-browser-run-20260825` — `experiments/cloudflare-browser-run/wrangler.bootstrap.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/bootstrap.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
-
-#### `kogane-vpass-browser-run-20260825` — `experiments/cloudflare-browser-run/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: BROWSER
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): PROBE_TOKEN<br>VPASS_ID<br>VPASS_PASSWORD
-
-### `experiments/cloudflare-runtime-probe`
-
-- Disposition (poc_disposition.csv (was poc/cloudflare-runtime-probe)): `isolate` → experiments/cloudflare-runtime-probe
-- Required verification: purpose and stop condition recorded in EXPERIMENT.md
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-vpass-runtime-probe-20260825` — `experiments/cloudflare-runtime-probe/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: PROBE_CONTAINER → RuntimeProbeContainer
-- DO migration tags: v1: RuntimeProbeContainer
-- Containers: RuntimeProbeContainer (./Dockerfile, lite, max 1)
-- Browser binding: —
-- VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
 
 ### `experiments/d1-conformance`
 
@@ -215,51 +147,6 @@ No wrangler config.
 - Live resources: NO_LIVE_RESOURCE
 
 No wrangler config.
-
-### `experiments/tamia-tcp-bridge`
-
-- Disposition (poc_disposition.csv (was poc/tamia-tcp-bridge)): `promote-service-if-used` → experiments/tamia-tcp-bridge (not used by any collector; promote to services/tamia-tcp-bridge only when one routes through it)
-- Required verification: checked: GLOBAL PASS binds the tamia Tunnel directly by tunnel_id and relays through its own /tcp, no config, binding, var, secret or task names kogane-tamia-tcp-bridge-20260825, and that Worker is not in the account inventory
-- Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
-- Live resources: NO_LIVE_RESOURCE
-
-#### `kogane-tamia-tcp-bridge-20260825` — `experiments/tamia-tcp-bridge/wrangler.bootstrap.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/bootstrap.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: —
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): —
-
-#### `kogane-tamia-tcp-bridge-20260825` — `experiments/tamia-tcp-bridge/wrangler.jsonc`
-
-- Role: not-deployed; exists in the account: no
-- Entry point: src/index.ts
-- D1: —
-- R2: —
-- KV: —
-- Queues: —
-- Durable Objects: —
-- DO migration tags: —
-- Containers: —
-- Browser binding: —
-- VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
-- Service bindings: —
-- Crons: —
-- Assets: —
-- Vars (names only): —
-- Required secrets (names only): BRIDGE_TOKEN
 
 ### `services/app`
 

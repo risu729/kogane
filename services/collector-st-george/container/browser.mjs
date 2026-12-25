@@ -9,7 +9,7 @@ import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { guardSingleSubmit } from "./single-submit.mjs";
 import { openFurtherPages } from "./further-pages.mjs";
-import { createStructureReader, stepLine } from "./structure.mjs";
+import { answerLines, createStructureReader, stepLine } from "./structure.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
@@ -528,13 +528,18 @@ export async function collectFromPage(
         if (Date.now() >= portfolioDeadline) rejectRoute("portfolio-marker-missing");
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      // The first card can stand before the rest of the page has arrived, and a
+      // snapshot without an account ends that account's balance.
+      await page.waitForLoadState("domcontentloaded", { timeout: 30_000 });
     });
     // Before the extraction: a card it refuses is the one worth describing.
     await onStructure(page, { page: "portfolio" });
     stage("portfolio-extract");
-    const portfolio = await wait("portfolio-extract", () =>
+    const { accounts: portfolio, ...answer } = await wait("portfolio-extract", () =>
       page.evaluate(extractors.extractPortfolio),
     );
+    // The answer of the term deposit usage check (ADR 0152).
+    let { termDeposit } = answer;
     stage("portfolio-result-state");
     const portfolioState = await check();
     if (portfolioState.route !== "portfolio" || !portfolioState.portfolio) fail("unexpected-route");
@@ -573,6 +578,8 @@ export async function collectFromPage(
       if (projectedState.login) fail("session-expired");
       if (projectedState.route !== "transactions") fail("unexpected-route");
       if (!projected || projected.accountKey !== account.accountKey) fail("snapshot-shape");
+      // Listed like the others, yet its page is not like theirs.
+      if (projected.historyTabs !== true && termDeposit === "unused") termDeposit = "unreadable";
       opened.push(details.href);
       accounts.push({
         accountKey: account.accountKey,
@@ -597,7 +604,7 @@ export async function collectFromPage(
     if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) fail("snapshot-limit");
     // Whatever happens on a further page, the accounts above are the result.
     await onCollected(page, opened).catch(() => {});
-    return { status: "success", snapshot };
+    return { status: "success", snapshot, termDeposit };
   } catch (error) {
     await keepNotices(page, onNotices, loginSubmitted);
     throw error;
@@ -773,6 +780,9 @@ export async function runBrowserCollection(input) {
           // A reader each: one slow page must not hide the next.
           read: (opening, where) => createStructureReader(run)(opening, where),
           report: (step) => console.log(stepLine(run, step)),
+          answer: (given) => {
+            for (const line of answerLines(run, given)) console.log(line);
+          },
           deadlineAt: startedAt + FURTHER_PAGES_UNTIL_MS,
         }),
     );
