@@ -4,7 +4,7 @@
 // value appears anywhere.
 import { afterEach, describe, expect, mock, spyOn, test, setSystemTime } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
-import { objectKey, readTerminal } from "../../../packages/collection/src/index";
+import { objectKey, readTerminal, usageCheckAnswers } from "../../../packages/collection/src/index";
 import { encryptSession } from "../src/crypto";
 import type { SessionMaterial } from "../src/types";
 import type { ReadRange } from "../../../packages/collection/src/read-range";
@@ -44,6 +44,13 @@ function gateway(_input: string | URL | Request, init?: RequestInit): Promise<Re
       Response.json({
         meta: { status: "OK" },
         body: { list: [], pageNumber: 0, pageSize: 20, totalSize: 0, totalNumOfPages: 0 },
+      }),
+    );
+  if (request.event === "lendingStatusList")
+    return Promise.resolve(
+      Response.json({
+        meta: { status: "OK" },
+        body: { list: [], pageNumber: 0, pageSize: 15, totalSize: 0, totalNumOfPages: 0 },
       }),
     );
   const paged = request.event === "executionList" || request.event === "getCashflowList";
@@ -129,6 +136,18 @@ describe("the stored collector manifest", () => {
           unit.safeErrorCode === "leverage_execution_transport_unverified",
       ),
     ).toBe(true);
+    expect(
+      Object.fromEntries(
+        usageCheckAnswers(read.manifest).map((entry) => [entry.check, entry.result]),
+      ),
+    ).toEqual({
+      lending: "unused",
+      // The synthetic summary is not empty, and the synthetic flows name no type.
+      "leverage-execution": "in_use",
+      "other-cash-flow": "unreadable",
+      "staking-reward": "unreadable",
+      wrap: "unused",
+    });
     const manifestRef = read.manifest.artifacts.find(
       (entry) => entry.artifactKey === "manifest.json",
     )!.storageRef.key;
@@ -163,6 +182,7 @@ describe("the stored collector manifest", () => {
 
 test("a prior rejected gateway suppresses all leverage requests without harming the account", async () => {
   let leverageRequests = 0;
+  let lendingRequests = 0;
   const { summary, data } = await collect(async (input, init) => {
     const request = JSON.parse(String(init?.body)) as {
       event: string;
@@ -170,10 +190,11 @@ test("a prior rejected gateway suppresses all leverage requests without harming 
     };
     if (request.event === "getCashflowList" && request.data.pageSize === "20")
       return new Response("synthetic private rejection", { status: 403 });
+    if (request.event === "lendingStatusList") lendingRequests++;
     if (request.event === "executionList" && request.data.isExOrder === "false") leverageRequests++;
     return gateway(input, init);
   });
-  expect(leverageRequests).toBe(0);
+  expect([leverageRequests, lendingRequests]).toEqual([0, 0]);
   const read = await readTerminal(data, "sbi-vc-trade", summary.runId);
   if (read.outcome !== "found") throw new Error("terminal missing");
   expect(read.manifest.units.find((unit) => unit.unitKey === "account")?.coverageStatus).toBe(
@@ -191,6 +212,43 @@ test("a prior rejected gateway suppresses all leverage requests without harming 
         unit.safeErrorCode === "leverage_execution_session_stopped",
     ),
   ).toBe(true);
+});
+
+test("a refused lending page changes neither the run nor its units", async () => {
+  const lending = async (refused: boolean) => {
+    const { summary, data } = await collect(async (input, init) =>
+      refused && String(init?.body).includes("lendingStatusList")
+        ? new Response("synthetic private rejection", { status: 403 })
+        : gateway(input, init),
+    );
+    const read = await readTerminal(data, "sbi-vc-trade", summary.runId);
+    if (read.outcome !== "found") throw new Error("terminal missing");
+    const { units, providerOutcome, safeErrorCode, reports } = read.manifest;
+    const answers = usageCheckAnswers({ reports }).filter((entry) =>
+      ["lending", "wrap"].includes(entry.check),
+    );
+    return {
+      run: { units, providerOutcome, safeErrorCode, failures: summary.failureCount },
+      answers: answers.map((entry) => entry.result),
+    };
+  };
+  const refused = await lending(true);
+  expect(refused.answers).toEqual(["unreadable", "unreadable"]);
+  const answered = await lending(false);
+  expect(answered.answers).toEqual(["unused", "unused"]);
+  expect(refused.run).toEqual(answered.run);
+});
+
+test("a refused leverage read stops the lending pages", async () => {
+  let lendingRequests = 0;
+  await collect(async (input, init) => {
+    const body = String(init?.body);
+    if (body.includes("lendingStatusList")) lendingRequests++;
+    return body.includes('"isExOrder":"false"')
+      ? new Response("synthetic private rejection", { status: 403 })
+      : gateway(input, init);
+  });
+  expect(lendingRequests).toBe(0);
 });
 
 test.each(["cashflow-prefixed-unknown", "document-rejected", "document-unknown"])(
