@@ -1,7 +1,7 @@
 // The release guard commands as the workflow runs them, for a target that has a
 // Durable Object-managed application beside its default one (ADR 0043,
-// amendment of 2026-12-24). No released target has one yet, so each Node
-// process gets a `managed` entry before the command starts.
+// amendment of 2026-12-24). Each Node process gets a synthetic `managed` entry
+// before the command starts, so the cases do not depend on which target has one.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -317,6 +317,7 @@ test("a receipt without the managed application cannot be resumed", () => {
   });
   const context = { runId: "123", sha, trustedSha, attempt: 2 };
   const moving = target as typeof target & { managed?: typeof managed };
+  const released = moving.managed;
   moving.managed = managed;
   try {
     expect(verifyReceipt(receipt(bound), deployment, context)).toEqual([target.name]);
@@ -325,6 +326,7 @@ test("a receipt without the managed application cannot be resumed", () => {
         verifyReceipt(receipt({ ...bound, managed: state }), deployment, context),
       ).toThrow("receipt_target");
   } finally {
-    delete moving.managed;
+    if (released === undefined) delete moving.managed;
+    else moving.managed = released;
   }
 });

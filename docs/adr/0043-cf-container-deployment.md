@@ -248,6 +248,15 @@ source may switch after three such days. A login that the provider refuses is
 never retried. Deleting the old applications and classes cannot be undone and
 needs its own owner approval.
 
+### GLOBAL PASS: prepare
+
+`GlobalPassCollector` (application `kogane-globalpass-collector`) runs the same
+image as the collecting container. After a collection ran, its alarm starts it,
+lets the collection's browser open this Worker's own `/health` through the
+internal relay and the tunnel, and stops it. The relay entrypoint is given that
+one host, so the check cannot reach the provider. The switch needs checks that
+passed in production; they also record the start time and the location.
+
 ### Release guard
 
 `cf-container-release.mjs` assumed one `default` application with a known ID per

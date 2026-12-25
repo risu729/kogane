@@ -47,6 +47,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 | worker | class | migration tag | storage |
 | --- | --- | --- | --- |
+| kogane-globalpass-collector-poc | GlobalPassCollector | v2 | sqlite |
 | kogane-globalpass-collector-poc | GlobalPassCollectorContainer | v1 | sqlite |
 | kogane-observation-pipeline | ScheduleAlarm | alarm-v1 | sqlite |
 | kogane-sbi-shinsei-collector-poc | SbiShinseiCollectorContainer | v1 | sqlite |
@@ -234,9 +235,9 @@ No wrangler config.
 - R2: DATA → kogane-raw-evidence
 - KV: —
 - Queues: —
-- Durable Objects: COLLECTOR_CONTAINER → GlobalPassCollectorContainer
-- DO migration tags: v1: GlobalPassCollectorContainer
-- Containers: GlobalPassCollectorContainer (./Dockerfile, basic, max 2)
+- Durable Objects: COLLECTOR_CONTAINER → GlobalPassCollectorContainer<br>COLLECTOR → GlobalPassCollector
+- DO migration tags: v1: GlobalPassCollectorContainer<br>v2: GlobalPassCollector
+- Containers: GlobalPassCollectorContainer (./Dockerfile, basic, max 2)<br>GlobalPassCollector (./Dockerfile, started by its Durable Object, kogane-globalpass-collector)
 - Browser binding: BROWSER
 - VPC networks: MESH → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33<br>CF_EGRESS → cf1:network
 - Service bindings: —

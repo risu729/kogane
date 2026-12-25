@@ -42,7 +42,8 @@ import {
 
 const hash = (value: string | Uint8Array) =>
   `sha256:${createHash("sha256").update(value).digest("hex")}`;
-const target = CONTAINER_TARGETS[0]!;
+// A target with only the default application.
+const target = CONTAINER_TARGETS.find((entry) => entry.managed === undefined)!;
 const imageId = `sha256:${"a".repeat(64)}`;
 const account = "b".repeat(32);
 const namespace = "c".repeat(32);
@@ -134,7 +135,7 @@ describe("only the three admitted Container configurations change deployment bac
           { encoding: "utf8" },
         ),
       );
-      expect(config.containers).toHaveLength(1);
+      expect(config.containers).toHaveLength(item.managed ? 2 : 1);
       expect(config.containers[0]).toMatchObject({
         name: item.appName,
         schedulingPolicy: "default",
@@ -151,7 +152,23 @@ describe("only the three admitted Container configurations change deployment bac
           storage: "sqlite",
         });
       expect(config.worker.exports[item.className].container.name).toBe(item.appName);
-      expect(old.migrations).toEqual([{ tag: "v1", new_sqlite_classes: item.classes }]);
+      expect(old.migrations).toEqual([
+        { tag: "v1", new_sqlite_classes: item.classes },
+        ...(item.managed ? [{ tag: "v2", new_sqlite_classes: [item.managed.className] }] : []),
+      ]);
+      if (item.managed) {
+        expect(config.containers[1]).toEqual({
+          name: item.managed.appName,
+          schedulingPolicy: "durable-object",
+          // The image of the default application, under the one name the guard admits.
+          images: { collector: config.containers[0].image },
+        });
+        expect(converted.exports[item.managed.className]).toEqual({
+          type: "durable-object",
+          storage: "sqlite",
+          container: item.managed.appName,
+        });
+      }
       // Separate code-only parity suite still covers every non-Container Worker.
       expect(converted.exports[item.className]).toMatchObject({
         type: "durable-object",
@@ -203,7 +220,7 @@ describe("legacy SQLite rollback conversion fails closed", () => {
     for (const value of ["4.144.9", "^4.145.0", "4.145.0-beta.1", "5.0.0", null])
       expect(() => requireExportsWrangler(value)).toThrow("wrangler_exports_unsupported");
   });
-  for (const item of CONTAINER_TARGETS)
+  for (const item of CONTAINER_TARGETS.filter((entry) => entry.managed === undefined))
     test(`${item.name} converts only exact known history and retains every class`, () => {
       const old = parseJsonc(readFileSync(resolve(REPO_ROOT, item.path, "wrangler.jsonc"), "utf8"));
       const normalized = normalizeContainerRollback(item, old);
@@ -1383,8 +1400,7 @@ test("malformed inactive allocation entries fail immediately even beside a bound
   }
 });
 
-// No released target has a managed application yet, so these cases add one to a
-// copy of a real target.
+// These cases add a managed application to a copy of a target without one.
 describe("managed application beside the default one", () => {
   const managedName = "kogane-globalpass-collector";
   const moving = {
