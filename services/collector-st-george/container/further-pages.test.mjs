@@ -51,21 +51,24 @@ const statementForm = (view = "View eStatement") => `
     <a href="javascript:void 0" onclick="const f=document.getElementById('viewStmt_processSelectedAcct');f.action='/ibank/viewStmt_processSubmit.action';f.submit()">${view}</a>
     <a href="/ibank/orderAccountStatement.do">Order a statement</a></form>`;
 /** A search that asks in the background and writes the rows into the page, as the bank's does. */
-const backgroundSearch = `<a href="#" onclick="
+const searchIn = (delay) => `<a href="#" onclick="
   fetch('/ibank/showTransactionHistory.action', { method: 'POST', body: new URLSearchParams(new FormData(this.closest('form'))) })
     .then((answer) => answer.text())
-    .then((rows) => setTimeout(() => { document.querySelector('#txnHistoryTable tbody').innerHTML = rows; }, 300));
+    .then((rows) => setTimeout(() => { document.querySelector('#txnHistoryTable tbody').innerHTML = rows; }, ${delay}));
   return false">Search</a>`;
+const backgroundSearch = searchIn(300);
 /** The days a search asked for, as `YYYY-MM-DD`. */
 const asked = (body) =>
   ["dateFrom", "dateTo"].map((name) =>
     new URLSearchParams(body).get(name).split("/").reverse().join("-"),
   );
 /** A bank that answers a search in the page with what `rows` writes for its two days. */
-const searched = (rows) => (_method, url, body) =>
-  url.pathname.endsWith("showTransactionHistory.action")
-    ? { body: rows(...asked(body)) }
-    : { body: details({ search: backgroundSearch }) };
+const searched =
+  (rows, page = { search: backgroundSearch }) =>
+  (_method, url, body) =>
+    url.pathname.endsWith("showTransactionHistory.action")
+      ? { body: rows(...asked(body)) }
+      : { body: details(page) };
 /** Opens the further pages of a synthetic bank whose pages `answer` writes. */
 async function open(
   answer,
@@ -267,6 +270,7 @@ test("a history that fills one answer is asked for again in halves", async () =>
         found.map((day) =>
           row([day.split("-").reverse().join("/"), "Shop A", "", "$1.00", "", "$5.00"]),
         ),
+        ["$4.00", "$0.00"],
       );
     }),
   );
@@ -298,14 +302,98 @@ test("an answer that is not a whole history is left out and described", async ()
     [ROWS.join(""), "history-unreadable"],
     [balance("Closing Balance", "$4.00") + ROWS.join(""), "history-unreadable"],
     [bad((text) => text.replace("02/06/2024", "02/06/2018")), "history-unreadable"],
-    [bad((text) => text.replace("$3.00", "$3.00 CR")), "history-amount"],
-    [bad((text) => text.replace("$3.00", "-$3.00")), "history-amount"],
+    // The Worker would refuse the whole snapshot for one of these.
+    ...[
+      ["$3.00", "$3.00 CR"],
+      ["$3.00", "-$3.00"],
+      ["$3.00", "$9,999,999,999,999.00"],
+      ["02/06/2024", "31/06/2024"],
+      ["Shop B", "Shop \u0001"],
+      ["Shop B", "x".repeat(4_097)],
+      ["Food", "x".repeat(257)],
+    ].map(([from, to]) => [bad((text) => text.replace(from, () => to)), "history-unexpected"]),
   ]) {
     const { histories, steps, parsed } = await open(searched(() => rows));
     assert.deepEqual(steps[1], ["history", outcome]);
     assert.deepEqual(histories, [undefined]);
     assert.ok(parsed.some(({ page, part }) => page === "history" && part === "tables"));
   }
+});
+
+/** An account with 700 days of a row each; `older` answers a search that ends before them. */
+const splitHistory = (older, opening = "$0.00") =>
+  searched(
+    (from, to) => {
+      if (to < "2025-01-01") return older;
+      const days = Array.from({ length: 700 }, (_, index) =>
+        new Date(at - index * 86_400_000).toISOString().slice(0, 10),
+      ).filter((day) => from <= day && day <= to);
+      return answered(
+        days
+          .slice(0, 500)
+          .map((day) =>
+            row([day.split("-").reverse().join("/"), "Shop A", "", "$1.00", "", "$5.00"]),
+          ),
+        ["$4.00", opening],
+      );
+    },
+    { search: searchIn(20) },
+  );
+
+test("a part without rows is taken only where the account starts at zero", async () => {
+  for (const [opening, notice, outcome] of [
+    ["$0.00", NOTHING, "opened"],
+    ["$0.00", balance("Closing Balance", "$0.00") + balance("Opening Balance", "$0.00"), "opened"],
+    ["$7.00", NOTHING, "history-part-empty"],
+    ["$7.00", "", "history-part-empty"],
+  ]) {
+    const { steps, histories } = await open(splitHistory(notice, opening));
+    assert.deepEqual(steps[1], ["history", outcome]);
+    assert.equal(histories[0] !== undefined, outcome === "opened");
+  }
+});
+
+test("a newest part without rows is not taken for an idle account", async () => {
+  const { steps } = await open(
+    searched(
+      (from, to) =>
+        from > "2023-01-01"
+          ? NOTHING
+          : answered(
+              Array(to > "2024-01-01" ? 500 : 10).fill(
+                row(["01/06/2021", "Shop A", "", "$1.00", "", "$5.00"]),
+              ),
+            ),
+      { search: searchIn(20) },
+    ),
+  );
+  assert.deepEqual(steps[1], ["history", "history-part-empty"]);
+});
+
+test("a day with too many transactions and too long a history are left out", async () => {
+  const many = (count) => (from, to) =>
+    answered(
+      Array(count(from, to)).fill(
+        row([to.split("-").reverse().join("/"), "Shop A", "", "$1.00", "", "$5.00"]),
+      ),
+    );
+  for (const [count, outcome] of [
+    [() => 500, "history-cut"],
+    [
+      (from, to) => (Date.parse(to) - Date.parse(from) > 200 * 86_400_000 ? 500 : 400),
+      "history-long",
+    ],
+  ]) {
+    const { steps, histories } = await open(searched(many(count), { search: searchIn(5) }));
+    assert.deepEqual(steps[1], ["history", outcome]);
+    assert.deepEqual(histories, [undefined]);
+  }
+});
+
+test("rows that stood in the panel before the search are not its answer", async () => {
+  const page = { search: backgroundSearch, rows: answered(ROWS.slice(0, 1)) };
+  const { histories } = await open(searched(() => answered(ROWS), page));
+  assert.equal(histories[0].transactions.length, 3);
 });
 
 test("a search refused or sent to the login in the background ends the look", async () => {

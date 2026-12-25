@@ -107,9 +107,9 @@ export async function extractPortfolio() {
     return texts.join(" ").replace(/\s+/g, " ");
   };
   // Of an account the page would give an amount or a day; an offer names a rate.
-  const mention = /term[\s-]*deposit.{0,200}/gi;
+  const mention = /term[\s-]*deposit(?=(.{0,200}))/gi;
   const amount = /\d\.\d{2}(?!\d|\s*%)|\d{2}\/\d{2}\/\d{4}/;
-  const mentions = prose().match(mention) ?? [];
+  const mentions = Array.from(prose().matchAll(mention), ([, after]) => after);
   // What the check saw, in this file's own words, for the run's log.
   const seen = Object.entries({
     card: termDeposit === "in_use",

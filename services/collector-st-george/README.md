@@ -253,10 +253,13 @@ The history comes from the bank's own date-range search
 from seven years ago until today in Sydney, every run. The bank gives at most
 500 transactions for a search, so a full answer is asked for again in two halves
 that share no day, down to a single day. Only the table of that search is read,
-never the alternate date tabs, and only once it stands complete between the
-bank's opening and closing balances with every date inside the range. Over 5,000
-transactions, or a snapshot over 2 MiB with them, leaves an account's history
-out.
+never the alternate date tabs, and only once its rows were drawn after the
+search and stand complete between the bank's opening and closing balances, with
+every date inside the range. An answer without transactions may as well be a
+failed one, so it is accepted only between two others, where the balances would
+show a gap, or before the oldest when the account starts at zero. Over 5,000
+transactions, a row the snapshot contract would refuse, or a snapshot over 2 MiB
+with them, leaves an account's history out.
 
 The snapshot says which days were searched (`historyFrom`, `historyTo`). Both
 are null when the search gave nothing; the rows are then those of the

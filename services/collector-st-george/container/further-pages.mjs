@@ -23,7 +23,9 @@ const HISTORY_YEARS = 7;
 // The bank gives at most this many transactions for one search.
 const FULL_ANSWER = 500;
 const MAX_TRANSACTIONS = 5_000;
-const MONEY = /^-?\$?(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}$/u;
+const MONEY = /^-?\$?(?:\d{1,12}|\d{1,3}(?:,\d{3}){1,3})\.\d{2}$/u;
+// Set on the rows a search finds in its table, which are not its answer.
+const EARLIER = "data-kogane-earlier";
 const HISTORY_ROWS = "#transaction-date-range table#txnHistoryTable tbody > tr";
 // The eStatement form states a limit of two years.
 const STATEMENT_MONTHS = 23;
@@ -265,6 +267,23 @@ const named = (outcome, action) =>
     throw new StepEnd(outcome);
   });
 
+const dateOf = ({ dateText }) => dateText.split("/").reverse().join("-");
+/** Whether the Worker takes this row: it refuses the whole snapshot, balances included, for another. */
+function acceptable(row) {
+  const date = new Date(`${dateOf(row)}T00:00:00Z`);
+  const moved = row.debitText || row.creditText;
+  return (
+    !Number.isNaN(date.getTime()) &&
+    iso(date) === dateOf(row) &&
+    MONEY.test(moved) &&
+    !moved.startsWith("-") &&
+    MONEY.test(row.balanceText) &&
+    row.description.length <= 4_096 &&
+    row.category.length <= 256 &&
+    !/[\u0000-\u001f]/u.test(row.description + row.category)
+  );
+}
+
 /**
  * All the bank keeps of the open account's history, newest first. The parser
  * compares it with the opening and closing balances the bank gives.
@@ -273,57 +292,57 @@ async function readHistory(page, extract, at) {
   const to = bankDay(at);
   const from = new Date(to);
   from.setUTCFullYear(from.getUTCFullYear() - HISTORY_YEARS);
+  // The page asks for its first view by itself; its answer must not come later.
+  await page.waitForLoadState("networkidle", { timeout: ROWS_TIMEOUT_MS }).catch(() => {});
   const parts = await searchRange(page, extract, from, to);
-  if (parts.length === 0) throw new StepEnd("history-empty");
-  const transactions = parts.flatMap((part) => part.transactions);
+  const found = parts.filter(Boolean);
+  if (found.length === 0) throw new StepEnd("history-empty");
+  const balances = found.flatMap((part) => [part.openingBalanceText, part.closingBalanceText]);
+  const transactions = found.flatMap((part) => part.transactions);
+  if (!balances.every((text) => MONEY.test(text)) || !transactions.every(acceptable))
+    throw new StepEnd("history-unexpected");
+  // An answer without rows may as well be a failed one. Between two others the
+  // balances would show it; before the oldest the account must start at zero.
+  const started = !/[1-9]/u.test(found.at(-1).openingBalanceText);
+  if (!parts[0] || !(parts.at(-1) || started)) throw new StepEnd("history-part-empty");
   if (transactions.length > MAX_TRANSACTIONS) throw new StepEnd("history-long");
-  const moved = transactions.map((row) => row.debitText || row.creditText);
-  const balances = [
-    ...parts.flatMap((part) => [part.openingBalanceText, part.closingBalanceText]),
-    ...transactions.map((row) => row.balanceText),
-  ];
-  // The Worker refuses the whole snapshot, balances included, for one of these.
-  if (
-    ![...moved, ...balances].every((text) => MONEY.test(text)) ||
-    moved.some((text) => text.startsWith("-"))
-  )
-    throw new StepEnd("history-amount");
   return {
-    accountKey: parts[0].accountKey,
+    accountKey: found[0].accountKey,
     historyState: "observed",
-    openingBalanceText: parts.at(-1).openingBalanceText,
-    closingBalanceText: parts[0].closingBalanceText,
+    openingBalanceText: found.at(-1).openingBalanceText,
+    closingBalanceText: found[0].closingBalanceText,
     transactions,
     historyFrom: iso(from),
     historyTo: iso(to),
   };
 }
 
-/** The non-empty answers for a range, newest first; a full answer is asked again in halves. */
+/**
+ * The answers for a range, newest first, with nothing in place of one without
+ * transactions. A full answer is asked for again in halves.
+ */
 async function searchRange(page, extract, from, to) {
   if ((await search(page, from, to)) === "unanswered") throw new StepEnd("unanswered");
   const [first, last] = [iso(from), iso(to)];
   const until = Date.now() + ROWS_TIMEOUT_MS;
   let full = false;
   while (!full) {
+    const earlier = await page.locator(`[${EARLIER}]`).count();
     const found = await page.evaluate(extract, "transaction-date-range");
-    const inRange = found.transactions.every(({ dateText }) => {
-      const date = dateText.split("/").reverse().join("-");
-      return first <= date && date <= last;
-    });
-    // Rows of an earlier search may still stand there, or not all have come:
-    // the bank ends its answer with the balances on both sides.
+    const inRange = found.transactions.every((row) => first <= dateOf(row) && dateOf(row) <= last);
+    // Not all rows may have come: the bank ends its answer with the balances on
+    // both sides.
     const whole = found.openingBalanceText !== null && found.closingBalanceText !== null;
-    if (found.historyState === "observed" && whole && inRange) {
+    if (earlier === 0 && found.historyState === "observed" && whole && inRange) {
       if (found.transactions.length < FULL_ANSWER) return [found];
       full = true;
     } else if (Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, 200));
     } else {
       const rows = await page.locator(HISTORY_ROWS).count();
-      // One row is the bank's notice that there is nothing in the range.
-      if (rows <= 1) return [];
-      if (rows < FULL_ANSWER) throw new StepEnd("history-unreadable");
+      // A notice that there is nothing in the range, or its two balances only.
+      if (earlier === 0 && rows <= 2) return [undefined];
+      if (earlier > 0 || rows < FULL_ANSWER) throw new StepEnd("history-unreadable");
       full = true;
     }
   }
@@ -363,6 +382,9 @@ async function search(page, from, to) {
   }
   if (searches.length !== 1)
     throw new StepEnd(searches.length === 0 ? "search-missing" : "search-ambiguous");
+  await page.locator(HISTORY_ROWS).evaluateAll((rows, name) => {
+    for (const row of rows) row.setAttribute(name, "");
+  }, EARLIER);
   return press(page, searches[0], "search-failed");
 }
 

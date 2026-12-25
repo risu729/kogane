@@ -220,6 +220,13 @@ test("an account shown outside the cards is not taken for none", async () => {
     ["<h2>Term&nbsp;Deposits</h2><p>Balance</p><p>$5,000.00</p>", "unreadable"],
     ["<p><strong>Term <b>Deposits</b></strong></p><div>01/02/2030</div>", "unreadable"],
     ["<section>Term-deposit $5.00</section>", "unreadable"],
+    // An offer does not hide an account behind it.
+    [
+      "<p>Term deposits: earn more. Your term deposit</p><p>" +
+        "Synthetic ".repeat(15) +
+        "$5,000.00</p>",
+      "unreadable",
+    ],
     // An offer, not an account: the page of 2026-12-25 named one.
     ["<h2>Term deposits</h2><p>Earn 5.00% p.a. or 4.75 % for 12 months</p>", "unused"],
     ["<table><tr><td>Something</td></tr></table>", "unreadable"],
