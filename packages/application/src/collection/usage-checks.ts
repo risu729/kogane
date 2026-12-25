@@ -25,6 +25,10 @@ export interface UsageCheck {
 
 /** CORE source id → its checks, by name. */
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  "sbi-shinsei-bank": [
+    { check: "foreign-term-deposit", type: "term_deposit", issue: 1242 },
+    { check: "yen-term-deposit", type: "term_deposit", issue: 1242 },
+  ],
   // A month with a kind of row or a further page the parser does not read.
   "smart-ex": [{ check: "unread-points-history", type: "reward_activity", issue: 460 }],
   jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
@@ -91,9 +95,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     settlement_cash: "to_build",
     income: "to_build",
     valuation_history: "to_build",
-  },
-  "sbi-shinsei-bank": {
-    term_deposit: "to_build",
   },
   "sbi-vc-trade": {
     execution: "to_build",

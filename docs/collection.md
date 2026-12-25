@@ -1655,7 +1655,11 @@ the collector's own record, so it is `collector_manifest` now.
     `partial` unit report carrying the same code;
   - each stored monthly report is a `document` unit `monthly-report-YYYY-MM`
     (`artifactCount: 1`, `complete`) with a `declared_coverage` `month` range
-    over that month and a unit `terminal` report `success`.
+    over that month and a unit `terminal` report `success`;
+  - each run that got a core response adds the run reports
+    `usage-check.yen-term-deposit` and `usage-check.foreign-term-deposit`
+    ([ADR 0152](adr/0152-usage-checks.md),
+    [what they read](sources/sbi-shinsei-bank.md#daily-usage-checks-2026-12-24)).
 - `transformations`: one `redacted` step per provider capture
   (`sbi-shinsei-token-sanitizer` v3: the rotating CSRF token stripped, the
   balance summary's name fields kept as sent; v2 runs replaced those with

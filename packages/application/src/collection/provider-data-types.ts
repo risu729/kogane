@@ -204,7 +204,8 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // (docs/sources/sbi-shinsei-bank.md; #447 was closed without them).
   // On 2026-11-09 the inspected account held no time or structured-deposit
   // contracts in the yen/FX holdings views (#1242). This catalogue describes
-  // offered types, not live holdings, so term_deposit stays not_collected.
+  // offered types, not live holdings, so term_deposit stays not_collected; two
+  // usage checks watch for the first contract (usage-checks.ts).
   "sbi-shinsei-bank": [
     collected("balance", [
       "sbi-shinsei-top-balances-and-activity",
