@@ -1,4 +1,5 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
+import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
 import { readPageContext } from "../../../packages/collector-diagnostics/src/trace";
 import { CookieJar } from "./cookie-jar";
 import { allowedUrl, assertAllowedRequest, MYJCB_ORIGIN } from "./policy";
@@ -25,6 +26,7 @@ export interface LoginTrace {
   requestFailed(url: unknown, errorText: unknown): void;
   page(context: { url?: string; title?: string }): void;
   secret(value: unknown): void;
+  count(name: string, value: number): void;
 }
 
 const untraced: LoginTrace = {
@@ -32,6 +34,7 @@ const untraced: LoginTrace = {
   requestFailed: () => {},
   page: () => {},
   secret: () => {},
+  count: () => {},
 };
 
 /** A named wait whose failed line says where the page was. */
@@ -77,6 +80,30 @@ export interface ProtectedLoginResult {
   readonly close: () => Promise<void>;
 }
 
+/**
+ * Opens the login page so that one login POST can leave it. The answer to that
+ * POST may reload itself, which would send the password again.
+ */
+export async function openPasswordLogin(
+  page: Pick<
+    Page,
+    "url" | "title" | "goto" | "on" | "setBypassServiceWorker" | "setRequestInterception"
+  >,
+  trace: LoginTrace = untraced,
+): Promise<void> {
+  await guardSingleSubmit(page, allowedUrl("login-submit").href, {
+    onSubmit: (sent) => trace.count("login-posts", sent),
+    onRepeat: (blocked) => trace.count("login-repeats-blocked", blocked),
+  });
+  const response = await waitOn(trace, page, "login-page", () =>
+    page.goto(allowedUrl("login-page").href, {
+      waitUntil: "domcontentloaded",
+      timeout: LOGIN_TIMEOUT_MS,
+    }),
+  );
+  if (!response) throw new StopConditionError("MyJCB login page gave no response");
+}
+
 export async function loginWithOfficialProtection(
   browserBinding: BrowserRun,
   credential: PasswordCredential,
@@ -94,12 +121,7 @@ export async function loginWithOfficialProtection(
     const page = pages[0] ?? (await browser.newPage());
     observePage(page, trace);
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-    await waitOn(trace, page, "login-page", () =>
-      page.goto(allowedUrl("login-page").href, {
-        waitUntil: "domcontentloaded",
-        timeout: LOGIN_TIMEOUT_MS,
-      }),
-    );
+    await openPasswordLogin(page, trace);
     await assertNoHumanChallenge(await page.content(), page.url(), true);
     const form = await page.evaluate(() => {
       const element = document.querySelector<HTMLFormElement>('form[name="loginForm"][action]');
