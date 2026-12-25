@@ -58,6 +58,11 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
   // An account of another kind; how the bank shows a term deposit was never seen.
   "st-george": [{ check: "term-deposit", type: "term_deposit", issue: 1244 }],
+  // Lists of the balance page that no parser reads.
+  "sumishin-sbi-bank": [
+    { check: "other-balance", type: "balance", issue: 456 },
+    { check: "term-deposit", type: "term_deposit", issue: 456 },
+  ],
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
   yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
@@ -157,6 +162,12 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   },
   "st-george": {
     document: "to_build",
+  },
+  "sumishin-sbi-bank": {
+    card_usage: "to_build",
+    reward_balance: "to_build",
+    reward_activity: "to_build",
+    reward_expiry: "to_build",
   },
   "v-point-pay": {
     balance: "in_use",

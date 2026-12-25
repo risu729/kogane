@@ -1,6 +1,7 @@
 import { env as bindings } from "cloudflare:test";
 import { afterEach, expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { RecruitFailure } from "../src/collection";
 import { INQUIRIES, type Source } from "../src/inquiry";
 import worker, { alarmCollection } from "../src/worker";
@@ -60,8 +61,8 @@ test("each trigger stores its own source's page and logs no value", async () => 
     });
     expect(manifest.artifacts).toHaveLength(1);
     await verifyReferencedObjects(env.DATA, manifest);
-    // The run id is random hexadecimal, so it can hold any short amount by chance.
-    log += JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
+    // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
+    log += traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
   }
   expect(log).not.toMatch(/1,380|1200|synthetic@example|syntheticpassword/u);
 });
