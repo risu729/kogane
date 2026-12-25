@@ -371,7 +371,7 @@ written for the passkey and is not in the release.
 
 ### What each sign-in may do
 
-Read on the bank's public pages on 2026-12-25 at 12:45 UTC, without signing in.
+Read on the bank's public pages on 2026-12-25, without signing in.
 
 | Browser sign-in | At the sign-in | At a transaction |
 | --- | --- | --- |
