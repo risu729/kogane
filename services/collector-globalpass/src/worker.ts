@@ -29,6 +29,7 @@ import {
   GLOBALPASS_MEDIA_TYPE,
   GLOBALPASS_PAGINATION_STATUS,
   GLOBALPASS_SCHEMA_VERSION,
+  collectionModeFor,
   safeMonth,
   selectedMonthsForMode,
   strictCollectionStatus,
@@ -143,8 +144,8 @@ export default {
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
-  async scheduled(_controller, env): Promise<void> {
-    const result = await runCollection(env, "daily");
+  async scheduled(controller, env): Promise<void> {
+    const result = await runCollection(env, collectionModeFor(controller.scheduledTime, false));
     if (result.status !== "success") {
       throw new Error(`GLOBAL PASS collection incomplete; manifest=${result.manifestKey}`);
     }
@@ -951,10 +952,11 @@ function hex(value: ArrayBuffer): string {
 export async function alarmCollection(
   env: Env,
   _cron: string,
-  _scheduledTime: number,
+  scheduledTime: number,
+  requested = false,
 ): Promise<ScheduledResult> {
   try {
-    return scheduledResult(await runCollection(env, "daily"));
+    return scheduledResult(await runCollection(env, collectionModeFor(scheduledTime, requested)));
   } catch (error) {
     return scheduledFailure(error);
   }

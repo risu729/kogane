@@ -229,10 +229,25 @@ test("normal form handlers run once and only schema projection leaves the browse
       });
     });
     const page = await context.newPage();
-    const result = await collectFromPage(page, credential, extractors);
+    // What runs once the accounts are read cannot change the result.
+    const opened = [];
+    const defaults = Array.from({ length: 6 });
+    const result = await collectFromPage(
+      page,
+      credential,
+      extractors,
+      ...defaults,
+      async (_page, accounts) => {
+        opened.push(...accounts);
+        throw new Error("synthetic");
+      },
+    );
     assert.equal(result.status, "success");
     assert.equal(submits, 1);
     assert.equal(handlersRan, true);
+    assert.deepEqual(opened, [
+      "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
+    ]);
     assert.equal(detailsGets, 1);
     assert.equal(result.snapshot.accounts[0].historyState, "unknown");
     assert.equal("detailsUrl" in result.snapshot.accounts[0], false);
@@ -263,6 +278,7 @@ test("a traced run writes its page responses, navigations and waits, never a cre
       });
     });
     const page = await context.newPage();
+    const described = [];
     const result = await collectFromPage(
       page,
       credential,
@@ -272,8 +288,16 @@ test("a traced run writes its page responses, navigations and waits, never a cre
       () => {},
       () => {},
       trace,
+      async (read, where) => {
+        described.push([new URL(read.url()).pathname, where]);
+      },
     );
     assert.equal(result.status, "success");
+    // Each page the run reads is described once, where it is.
+    assert.deepEqual(described, [
+      ["/ibank/viewAccountPortfolio.html", { page: "portfolio" }],
+      ["/ibank/accountDetails.action", { page: "account-details", ordinal: 0 }],
+    ]);
     const http = lines.filter((line) => line.kind === "http");
     assert.ok(
       http.some(

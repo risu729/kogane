@@ -78,9 +78,13 @@ export const JPOINT_COLLECTION_CODES = [
 ] as const;
 export type JPointCollectionCode = (typeof JPOINT_COLLECTION_CODES)[number];
 
+/** `not_offered`: the site says the card has no separate other statements. */
+export const DEBIT_OTHER_CODES = ["complete", "partial", "not_offered"] as const;
+export type DebitOtherCode = (typeof DEBIT_OTHER_CODES)[number];
+
 export interface ConnectionSummary {
   /** Independent separate debit difference/other statement route. */
-  readonly debitOtherCode?: "complete" | "partial";
+  readonly debitOtherCode?: DebitOtherCode;
   /** Independent reward unit: this outcome does not change statement-history coverage. */
   readonly jpointCode?: JPointCollectionCode;
   /** Independent acquisition-month history; never a statement coverage claim. */

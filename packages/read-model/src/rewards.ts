@@ -51,7 +51,7 @@ import {
 } from "./jpoint-history-cohort";
 
 /** Promotion release the read side treats as current (docs/rewards.md). */
-export const REWARD_READ_RELEASE = "reward-promotion-v2";
+export const REWARD_READ_RELEASE = "reward-promotion-v3";
 /** One page plus one row, so truncation is reported without a count query. */
 export const REWARD_PAGE_LIMIT = 200;
 
@@ -445,6 +445,8 @@ export const QUALIFYING_ACTIVITY_POLICIES: Readonly<
     excludedKinds: ["store-limited-earn", "store-limited-redeem", "fixed-expiry-earn"],
     extensionMonths: 12,
     endOfMonthPolicy: "clamp",
+    // The provider displays the day before the anniversary as the last day.
+    lastDay: "day-before-anniversary",
     dateBasis: "provider-posted",
   },
 };

@@ -43,6 +43,8 @@ import {
   STATEMENT_CI_SCALE,
 } from "../../../packages/read-model/test/card-usage-scale-fixture.ts";
 import { QualityStore } from "../../../packages/read-model/test/collection-quality-fixture.ts";
+import { STALE_CARD_PURCHASE_KEYS_SQL } from "../../../packages/read-model/src/card-purchase-keys.ts";
+import { CURRENT_CARD_USAGE_SQL } from "../../../packages/read-model/src/card-usage.ts";
 import { completeSnapshotCandidates } from "../../../packages/read-model/src/concepts.ts";
 import {
   CANDIDATE_LIMIT,
@@ -160,7 +162,7 @@ const ROWS_CEILING_LARGE: Partial<Record<Named, number>> = {
   snapshotMemo: 1_750,
   // The Vpass ranking starts from each card-month's newest capture; reading
   // every published statement page again costs 24,089 and 23,137.
-  staleKeys: 10_600,
+  staleKeys: 10_200,
   cardUsage: 9_500,
 };
 
@@ -622,6 +624,104 @@ async function quietAccountRead(name: string, days: number): Promise<QuietRead> 
   return { newest, ids: results.map((row) => row["id"]), rowsRead: meta.rows_read };
 }
 
+/**
+ * `STALE_CARD_PURCHASE_KEYS_SQL` until 2026-12-25, frozen, over today's current
+ * usage text: only the check against `held_current` differs.
+ */
+const NOT_IN_STALE_KEYS_SQL = `WITH current_keys AS MATERIALIZED (
+         SELECT recognition_key FROM (${CURRENT_CARD_USAGE_SQL})
+         WHERE recognition_key IS NOT NULL
+       ), held_current AS MATERIALIZED (
+         SELECT held.event_id, held.revision
+         FROM current_keys
+         CROSS JOIN card_purchase_recognition_keys held
+           ON held.recognition_key = current_keys.recognition_key
+         WHERE held.role = 'posted'
+            OR NOT EXISTS (SELECT 1 FROM card_purchase_recognition_keys posted
+                            WHERE posted.event_id = held.event_id
+                              AND posted.revision = held.revision
+                              AND posted.role = 'posted')
+       )
+       SELECT k.event_id, k.revision, k.recognition_key, k.role, k.observation_id,
+              k.parse_run_id, c.kind, c.state,
+              (SELECT count(*) FROM card_purchase_recognition_keys all_keys
+                WHERE all_keys.event_id = k.event_id AND all_keys.revision = k.revision) AS key_count
+       FROM current_card_purchase_keys k
+       JOIN current_card_purchase_recognitions c
+         ON c.event_id = k.event_id AND c.revision = k.revision
+       WHERE c.state IN ('authorized', 'captured')
+         AND (k.event_id, k.revision) NOT IN (SELECT event_id, revision FROM held_current)
+       ORDER BY k.event_id, k.recognition_key
+       LIMIT ?3`;
+
+interface SupersededKeysRead {
+  /** Keys in the store, and keys added under superseded copies of their revisions. */
+  held: number;
+  added: number;
+  before: number;
+  after: number;
+  /** The text before 2026-12-25, whose check was a row-value `NOT IN`. */
+  notIn: number;
+}
+
+/**
+ * The stale-key read before and after every revision with keys gets `REVISIONS`
+ * superseded copies, as a purchase that was revised often would have. The rows
+ * are copied past the writer's triggers, which guard writes, not reads. The
+ * random stores of card-usage-differential.test.ts compare the rows it returns.
+ */
+async function supersededKeysRead(db: D1Database): Promise<SupersededKeysRead> {
+  const REVISIONS = 10;
+  const tables = {
+    economic_event_revisions: { superseded_by: "'synthetic-later'" },
+    card_purchase_recognitions: {},
+    card_purchase_recognition_keys: {},
+  };
+  const all = async <T>(sql: string, ...args: unknown[]) => {
+    const { results, meta } = await db
+      .prepare(sql)
+      .bind(...args)
+      .all<T>();
+    return { results, rowsRead: meta.rows_read };
+  };
+  const keys = async () =>
+    (await all<{ n: number }>("SELECT count(*) AS n FROM card_purchase_recognition_keys"))
+      .results[0]!.n;
+  const stale = (sql: string) => all(sql, 0, -1, 1000);
+  const held = await keys();
+  const before = await stale(STALE_CARD_PURCHASE_KEYS_SQL);
+  const statements: string[] = [];
+  for (const table of Object.keys(tables))
+    for (const { name } of (
+      await all<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name=?",
+        table,
+      )
+    ).results)
+      statements.push(`DROP TRIGGER ${name}`);
+  for (const [table, replaced] of Object.entries(tables)) {
+    const columns = (
+      await all<{ name: string }>("SELECT name FROM pragma_table_info(?)", table)
+    ).results.map(({ name }) => name);
+    const values: Record<string, string> = { ...replaced, revision: "revision + 1000 * copy.n" };
+    statements.push(`INSERT INTO ${table}(${columns.join(",")})
+      WITH RECURSIVE copy(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM copy WHERE n < ${REVISIONS})
+      SELECT ${columns.map((name) => values[name] ?? name).join(",")} FROM ${table}, copy
+      WHERE EXISTS (SELECT 1 FROM card_purchase_recognition_keys held
+                     WHERE held.event_id = ${table}.event_id AND held.revision = ${table}.revision)`);
+  }
+  await db.batch(statements.map((sql) => db.prepare(sql)));
+  const after = await stale(STALE_CARD_PURCHASE_KEYS_SQL);
+  const notIn = await stale(NOT_IN_STALE_KEYS_SQL);
+  return {
+    held,
+    added: (await keys()) - held,
+    before: before.rowsRead,
+    after: after.rowsRead,
+    notIn: notIn.rowsRead,
+  };
+}
+
 // Started while the module loads, never in a hook (test/support/settle.ts).
 const mf = await startMigratedMiniflare(
   {
@@ -646,6 +746,7 @@ afterAll(async () => {
 let small: Measured;
 let large: Measured;
 let quiet: readonly QuietRead[];
+let superseded: SupersededKeysRead;
 
 beforeAll(async () => {
   // The plan check's migrated image is built once, here, not inside its case.
@@ -669,6 +770,8 @@ beforeAll(async () => {
     await quietAccountRead("QUIET_SMALL", DAYS),
     await quietAccountRead("QUIET_LARGE", 2 * DAYS),
   ];
+  // Last: it adds rows to a store the other reads were measured on.
+  superseded = await supersededKeysRead(await mf.getD1Database("SMALL"));
 }, 600_000);
 
 test("the stores hold the same current balances, positions, reward buckets and stale keys over twice the history", () => {
@@ -812,6 +915,16 @@ test("the balances of an account without new transactions cost the same after tw
     expect(read.rowsRead).toBeGreaterThan(0);
   }
   expect(quiet[1]!.rowsRead).toBeLessThanOrEqual(quiet[0]!.rowsRead + 5);
+});
+
+test("the stale-key read costs a constant per superseded key, not one pass over the held keys", () => {
+  console.info("stale keys after superseded revisions", superseded);
+  expect(superseded.added).toBe(10 * superseded.held);
+  const added = superseded.after - superseded.before;
+  expect(added).toBeGreaterThan(0);
+  expect(added).toBeLessThanOrEqual(6 * superseded.added);
+  // The text before 2026-12-25 fails this check.
+  expect(superseded.notIn - superseded.before).toBeGreaterThan(20 * superseded.added);
 });
 
 test("the report job's second run over unchanged inputs reads only its gate", () => {

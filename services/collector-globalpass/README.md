@@ -15,10 +15,10 @@ private R2. The Worker has no Cron Trigger (`triggers.crons` is empty in
 the `prestia-globalpass` job in
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json) (03:17 JST). No GitHub
 Actions schedule is used. Since public admin entrypoints were retired on
-2026-10-10, normal collection uses only fixed-daily private Service
-Binding/schedule paths. Former manual-backfill, diagnostic and container-stop
-entrypoints return 404. `/latest-manifest`, which read the old staging bucket,
-was retired on 2026-09-13.
+2026-10-10, collection runs only over the private Service Binding, from the
+daily schedule or from an accepted collection request. Former manual-backfill,
+diagnostic and container-stop entrypoints return 404. `/latest-manifest`, which
+read the old staging bucket, was retired on 2026-09-13.
 
 ## Runtime profile
 
@@ -84,12 +84,12 @@ configuration.
 
 ## Capture and storage plan
 
-- `daily`: recaptures the current and previous months. Every Worker entry point
-  (`alarmCollection` behind `runScheduled` and `runOperation`, and the unused
-  `scheduled` handler) runs `daily` only (`src/worker.ts`).
-- `backfill` (captures every selector-offered month in 1 session) remains in the
-  container contract (`src/model.ts`, `container/server.mjs`), but no Worker
-  entry point requests it since the manual routes were retired.
+- `daily`: recaptures the current and previous months. The scheduled run uses it
+  on every day but the 1st and 15th (JST).
+- `backfill`: captures every selector-offered month in 1 session. The scheduled
+  runs of the 1st and 15th (JST) and every requested run (`runOperation`) use it
+  (`collectionModeFor` in `src/model.ts`,
+  [ADR 0026 amendment](../../docs/adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
 - Shared DATA (`kogane-raw-evidence`): saves each page to
   `objects/<2 hex>/<sha256>`, writing terminal
   `runs/prestia-globalpass/<run-id>/terminal.json` last.
@@ -230,11 +230,15 @@ No Queue is introduced: a `daily` run has at most 10 HTML pages (2 months × the
 5-page cap, `ACTIVITY_PAGE_CAP` in `container/server.mjs`) + 1 manifest. The
 daily runs whose durations are recorded here (one page per month) fit the
 15-minute window; no duration of a run near the page cap is recorded. A
-`backfill` could hold up to 75 pages (15 months × 5); the 15-month backfill of
-2026-08-30 predates page walking, a multi-page backfill has not been measured,
-and no Worker entry point requests one. Queue splitting would repeat browser
-login and Turnstile each month and complicate completeness boundaries.
-Reconsider only after measuring a time-limit overrun.
+`backfill` could hold up to 75 pages (15 months × 5). In the daily runs of
+2026-12-18 to 2026-12-23 one month (one page) took 1.7 to 2.5 seconds and
+everything else, the challenge included, was observed to take at most 151
+seconds, so 75 pages at 2.5 seconds would end after about 6 minutes, inside the
+13-minute execution deadline (`packages/collection/src/schedule-lease.ts`). The
+15-month backfill of 2026-08-30 predates page walking and a multi-page backfill
+has not been measured. Queue splitting would repeat browser login and Turnstile
+each month and complicate completeness boundaries. Reconsider only after
+measuring a time-limit overrun.
 
 ## Secret
 
@@ -309,7 +313,9 @@ All runs use one fixed Container instance, which belongs to one run at a time
 a run destroys what an interrupted run left before it starts its own container,
 and ends only its own. A run that loses its lease ends its container at once.
 On `SIGTERM` the server answers the request under way and exits, so an instance
-no run ends stops when idle and an image rollout does not cut off a collection.
+no run ends stops when idle. That does not keep the browser alive in an image
+rollout; a grace period of 300 seconds makes the rollout wait for the run
+([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-rollout-waits-for-a-running-collection)).
 
 Daily/backfill destroys its Container instance last,
 regardless of success/failure including DATA storage. Destroy-request failures
@@ -589,8 +595,8 @@ mise run //services/collector-globalpass:dry-run
 ```
 
 Old `scripts/trigger.sh` and public manual entrypoints are retired. No internal
-APIs replace arbitrary backfill, probes or container stops. Normal collection
-requests use the existing Access-protected App operation path.
+APIs replace probes or container stops. Collection requests use the existing
+Access-protected App operation path and read every offered month.
 
 <a id="残る検証項目"></a>
 

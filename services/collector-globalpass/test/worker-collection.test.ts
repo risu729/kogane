@@ -21,7 +21,8 @@ mock.module("@cloudflare/containers", () => ({
   Container: FakeContainer,
   getContainer: () => container,
 }));
-const { GlobalPassCollectorContainer, relayOutcome, runCollection } = await import("../src/worker");
+const { alarmCollection, GlobalPassCollectorContainer, relayOutcome, runCollection } =
+  await import("../src/worker");
 const spies: ReturnType<typeof spyOn>[] = [];
 afterEach(() => {
   for (const spy of spies.splice(0)) spy.mockRestore();
@@ -122,6 +123,54 @@ async function run(
     stored: new Map([...data.entries].map(([key, entry]) => [key, entry.bytes])),
   };
 }
+
+test("the scheduled day or a request decides which months the container walks", async () => {
+  spies.push(spyOn(console, "log").mockImplementation(() => undefined));
+  const months = ["2099-03", "2099-02", "2099-01"];
+  const ordinary = Date.parse("2099-03-19T18:17:00Z");
+  const fifteenth = Date.parse("2099-03-14T18:17:00Z");
+  for (const [scheduledTime, requested, mode, selected] of [
+    [ordinary, undefined, "daily", months.slice(0, 2)],
+    [fifteenth, undefined, "backfill", months],
+    [ordinary, true, "backfill", months],
+  ] as const) {
+    let sentMode: unknown;
+    container = {
+      async beginRun() {},
+      async fetch(request) {
+        sentMode = ((await request.json()) as { mode?: unknown }).mode;
+        const records = [
+          { ...metadata, availableMonths: months, selectedMonths: selected },
+          ...selected.map((month) => ({ ...artifact, month })),
+          { type: "logout", failed: false },
+        ];
+        return new Response(records.map((record) => JSON.stringify(record)).join("\n") + "\n");
+      },
+      async endRun() {
+        return { destroyed: true };
+      },
+    };
+    const data = new FakeR2Bucket();
+    const env = {
+      GLOBALPASS_ID: "private-user",
+      GLOBALPASS_PASSWORD: "private-password",
+      RELAY_TOKEN: "private-relay-token",
+      RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
+      COLLECTOR_CONTAINER: {},
+      DATA: data,
+    } as unknown as Env;
+    const result = await alarmCollection(env, "17 18 * * *", scheduledTime, requested);
+    expect(result.status).toBe("completed");
+    expect(sentMode).toBe(mode);
+    const terminal = [...data.entries].find(([key]) => key.endsWith("/terminal.json"))!;
+    const manifest = parseTerminalManifest(JSON.parse(new TextDecoder().decode(terminal[1].bytes)));
+    expect(manifest.providerOutcome).toBe("success");
+    expect(manifest.artifacts.map((entry) => entry.artifactKey)).toEqual([
+      ...selected.map((month) => `activity-${month}.html`).reverse(),
+      "manifest.json",
+    ]);
+  }
+});
 
 describe("GLOBAL PASS diagnostics preserve the current collection contract", () => {
   test("complete data and a failed logout publish successful complete units with a durable flag", async () => {

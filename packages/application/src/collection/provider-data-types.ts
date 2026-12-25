@@ -57,9 +57,40 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("reward_activity", ["epos-points"], 480),
     missing("reward_expiry", 480),
   ],
+  // The Recruit ID balance page: the common points and the five site-limited
+  // balances. The page dates the common points and each site's earliest expiry
+  // but not how many points expire then; scheduled additions and the history are
+  // on other pages (docs/sources/recruit-point.md).
+  "recruit-point": [
+    collected("reward_balance", ["recruit-point-balances"]),
+    missing("reward_activity", 461),
+    partial("reward_expiry", ["recruit-point-balances"], 461),
+  ],
+  // The PontaWeb passbook: one balance and the day it is valid through. The
+  // history does not mark which rows are Ponta's (docs/sources/ponta.md).
+  ponta: [
+    collected("reward_balance", ["ponta-balance"]),
+    missing("reward_activity", 501),
+    partial("reward_expiry", ["ponta-balance"], 501),
+  ],
+  // One online membership's displayed total and its through-day. The history
+  // page is opened only to notice activity; its rows were never observed.
+  yodobashi: [
+    collected("reward_balance", ["yodobashi-balance"]),
+    missing("reward_activity", 508),
+    collected("reward_expiry", ["yodobashi-balance"]),
+  ],
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
+  // JAL Mileage Bank: the valid miles and the 13 months of activity on the
+  // mileage detail page. Whether any mile expires is kept beside the balance,
+  // but no dated mile was ever seen (docs/sources/jal.md, ADR 0151 and 0156).
+  jal: [
+    collected("reward_balance", ["jal-mileage-bank-miles-balance"]),
+    collected("reward_activity", ["jal-mileage-bank-miles-activity"]),
+    missing("reward_expiry", 497),
+  ],
   // みずほダイレクト: accounts and balances; ordinary-account history beyond the
   // first page, term/foreign/global-account contracts and みずほポイント are
   // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
@@ -92,6 +123,18 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("position", ["moneyforward-detail-balances"], 452),
     partial("reward_balance", ["moneyforward-detail-balances"], 452),
   ],
+  // My Digital Connect: the two current bills, confirmed one-payment domestic
+  // usage and the exchangeable points. The unconfirmed month's lines, the
+  // breakdown by payment method, the PDF and CSV files and the point pages are
+  // not read (docs/sources/mufg-card.md, ADR 0148).
+  "mufg-card": [
+    partial("card_usage", ["mufg-card-confirmed-usage"], 458),
+    partial("card_statement", ["mufg-card-billing-overview"], 458),
+    missing("document", 458),
+    partial("reward_balance", ["mufg-card-billing-overview"], 458),
+    missing("reward_activity", 458),
+    missing("reward_expiry", 458),
+  ],
   // MyJCB: credit statements and their ledger, J-POINT balance with its
   // nearest expiry, and observed debit ordinary/difference statements; the
   // bonus-payment schedule (stored, not parsed), unsupported debit routes and
@@ -121,13 +164,13 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
   // last 180 days of yen and foreign savings activity; product details are not
-  // collected (docs/sources/prestia.md, #454). The statement PDFs are kept
-  // unchanged as evidence but not parsed, so `document` names no parser (ADR
-  // 0042 amendment 2026-12-10, statement PDFs).
+  // collected (docs/sources/prestia.md, #454). The statement PDFs add the
+  // savings activity before those 180 days (ADR 0042 amendment 2026-12-24);
+  // no parser publishes a row for the documents, so `document` names none.
   prestia: [
     collected("balance", ["prestia-bank-balances"]),
-    collected("cash_movement", ["prestia-bank-activity"]),
-    partial("term_deposit", ["prestia-bank-balances"], 454),
+    collected("cash_movement", ["prestia-bank-activity", "prestia-bank-statement"]),
+    partial("term_deposit", ["prestia-bank-balances", "prestia-bank-statement"], 454),
     missing("document", 454),
   ],
   // SBI証券: domestic and US positions and trades, retained yen and observed
@@ -172,7 +215,8 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // (docs/sources/sbi-shinsei-bank.md; #447 was closed without them).
   // On 2026-11-09 the inspected account held no time or structured-deposit
   // contracts in the yen/FX holdings views (#1242). This catalogue describes
-  // offered types, not live holdings, so term_deposit stays not_collected.
+  // offered types, not live holdings, so term_deposit stays not_collected; two
+  // usage checks watch for the first contract (usage-checks.ts).
   "sbi-shinsei-bank": [
     collected("balance", [
       "sbi-shinsei-top-balances-and-activity",
@@ -195,8 +239,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // dated quantities are already held in those lists (checked 2026-12-09) and
   // in the daily cash-balance snapshots; the provider's own valuation history
   // exists only in report PDFs and the P&L CSV, so `valuation_history` stays
-  // open. Crypto transfers and rewards and annual/daily reports remain
-  // uncollected. Monthly PDFs and P&L ZIPs are archived as evidence only (#1249).
+  // open. Crypto transfers and rewards remain uncollected. Monthly PDFs, P&L
+  // ZIPs and annual PDFs are archived as evidence only; no annual PDF has been
+  // offered yet, and the gateway returns daily PDFs damaged (#1249).
   "sbi-vc-trade": [
     collected("position", ["sbi-vc-cash-balances", "sbi-vc-position-summary"]),
     partial("execution", ["sbi-vc-executions"], 1228),
@@ -209,6 +254,17 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("income", 1227),
     missing("valuation_history", 1249),
     partial("document", ["sbi-vc-document-metadata"], 1249),
+  ],
+  // Smart EX: the purchases, cancellations and refund fees of the 15 months the
+  // usage history offers, the EX point balance by last valid day and the earned
+  // and expired points of the last 12 months. No month with used points was
+  // seen, and no receipt is issued (docs/sources/smart-ex.md).
+  "smart-ex": [
+    collected("cash_movement", ["smart-ex-usage-history"]),
+    missing("document", 460),
+    collected("reward_balance", ["smart-ex-points-balance"]),
+    partial("reward_activity", ["smart-ex-points-history"], 460),
+    collected("reward_expiry", ["smart-ex-points-balance"]),
   ],
   // SMBC Direct: yen ordinary deposits plus the observed AUD balance and
   // explicit-empty retained history. Nonempty AUD history is unreviewed;
@@ -262,6 +318,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("balance", ["vpass-credit-snapshot"], 1256),
     collected("card_usage", ["vpass-statement-page"]),
     collected("card_statement", ["vpass-statement-page"]),
+  ],
+  // WESTER Points: the member inquiry's total, basic points by through-day and
+  // the zero limited subtotal. A positive limited subtotal, its own dates and
+  // the 13 months of history are not read (docs/sources/wester.md §13).
+  wester: [
+    partial("reward_balance", ["wester-points-balance"], 498),
+    missing("reward_activity", 498),
+    partial("reward_expiry", ["wester-points-balance"], 498),
   ],
 };
 

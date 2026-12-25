@@ -7,13 +7,20 @@ import { chromium } from "playwright";
 import { startConnectRelay } from "./connect-relay.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
+import { guardSingleSubmit } from "./single-submit.mjs";
+import { openFurtherPages } from "./further-pages.mjs";
+import { createStructureReader, stepLine } from "./structure.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
+const LOGIN_POST = ORIGIN + "/ibank/logonActionSimple.action";
 const PORTFOLIO = ORIGIN + "/ibank/viewAccountPortfolio.html";
 const MAX_ACCOUNTS = 20;
 const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
 const RUN_TIMEOUT_MS = 180_000;
+// Further pages end this long after the run's start, well before its deadline,
+// so that looking at them can never cost the accounts already read.
+const FURTHER_PAGES_UNTIL_MS = 140_000;
 const PROXY_HOSTS = new Set([
   "ibanking.stgeorge.com.au",
   "www.stgeorge.com.au",
@@ -407,6 +414,8 @@ export async function collectFromPage(
   onRefusal = () => {},
   onNotices = () => {},
   trace = undefined,
+  onStructure = async () => {},
+  onCollected = async () => {},
 ) {
   // Named waits write `collector-trace` lines with the page they ended on
   // (ADR 0135); without a trace they run as before.
@@ -433,7 +442,7 @@ export async function collectFromPage(
     fail("unexpected-route");
   };
   const request = (event) => {
-    if (event.method() === "POST" && event.url() === ORIGIN + "/ibank/logonActionSimple.action") {
+    if (event.method() === "POST" && event.url() === LOGIN_POST) {
       loginSubmitted = true;
       onLoginPost();
     }
@@ -486,7 +495,11 @@ export async function collectFromPage(
     await check();
     // Exactly one genuine button click: blur mapping and onclick device-print
     // handlers belong to the bank. Never form.submit(), guessed POST, or retry.
+    // The guard stops a bank page that reloads the login POST by itself.
     stage("login-submit");
+    await guardSingleSubmit(page, LOGIN_POST, () =>
+      trace?.failure("login-repeat", new Error("a repeated login POST was stopped")),
+    );
     await page.locator("#logonButton").click({ timeout: 30_000 });
     if (routeOf(page.url()) === "login") {
       stage("login-navigation");
@@ -516,6 +529,8 @@ export async function collectFromPage(
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     });
+    // Before the extraction: a card it refuses is the one worth describing.
+    await onStructure(page, { page: "portfolio" });
     stage("portfolio-extract");
     const portfolio = await wait("portfolio-extract", () =>
       page.evaluate(extractors.extractPortfolio),
@@ -528,6 +543,7 @@ export async function collectFromPage(
     if (portfolio.length > MAX_ACCOUNTS) fail("account-limit");
     const accounts = [];
     const seen = new Set();
+    const opened = [];
     for (const account of portfolio) {
       stage("account-state");
       await check();
@@ -547,6 +563,7 @@ export async function collectFromPage(
       stage("account-state");
       const state = await check();
       if (state.login) fail("session-expired");
+      await onStructure(page, { page: "account-details", ordinal: accounts.length });
       stage("account-extract");
       const projected = await wait("account-extract", () =>
         page.evaluate(extractors.extractAccountDetails),
@@ -556,6 +573,7 @@ export async function collectFromPage(
       if (projectedState.login) fail("session-expired");
       if (projectedState.route !== "transactions") fail("unexpected-route");
       if (!projected || projected.accountKey !== account.accountKey) fail("snapshot-shape");
+      opened.push(details.href);
       accounts.push({
         accountKey: account.accountKey,
         label: account.label,
@@ -577,6 +595,8 @@ export async function collectFromPage(
       accounts,
     };
     if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) fail("snapshot-limit");
+    // Whatever happens on a further page, the accounts above are the result.
+    await onCollected(page, opened).catch(() => {});
     return { status: "success", snapshot };
   } catch (error) {
     await keepNotices(page, onNotices, loginSubmitted);
@@ -667,6 +687,7 @@ export async function runBrowserCollection(input) {
   };
   let browser, page, chromeChild, chromeLifecycle, xvfbChild, xvfbLifecycle, relay, profile;
   let expired = false;
+  const startedAt = Date.now();
   const timer = setTimeout(() => {
     expired = true;
     void browser?.close().catch(() => {});
@@ -735,6 +756,7 @@ export async function runBrowserCollection(input) {
     if (!page) fail("runtime-unavailable");
     stage("extractor-load");
     const extractors = await import("./extract.mjs");
+    const run = { runId: options.runId, invocation: trace.invocation };
     const result = await collectFromPage(
       page,
       options.credential,
@@ -744,6 +766,15 @@ export async function runBrowserCollection(input) {
       diagnostic.refusal,
       diagnostic.notices,
       trace,
+      createStructureReader(run),
+      (current, opened) =>
+        openFurtherPages(current, opened, {
+          inspect: (opening) => opening.evaluate(readState),
+          // A reader each: one slow page must not hide the next.
+          read: (opening, where) => createStructureReader(run)(opening, where),
+          report: (step) => console.log(stepLine(run, step)),
+          deadlineAt: startedAt + FURTHER_PAGES_UNTIL_MS,
+        }),
     );
     if (expired) fail("deadline-exceeded");
     return result;

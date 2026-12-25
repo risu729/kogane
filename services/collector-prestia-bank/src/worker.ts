@@ -99,6 +99,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
                   statementCount: collection.statements.length,
                   statementListedCount: collection.statementListedCount,
                   statementFullWalk: collection.statementFullWalk,
+                  statementMessageCodes: collection.statementMessageCodes,
                   ...(collection.statementError
                     ? { statementError: collection.statementError }
                     : {}),

@@ -162,15 +162,12 @@ beforeAll(async () => {
 describe("each converted read, walked by next.arguments alone", () => {
   it("kogane.events.read: activity across the 200-row page", async () => {
     const walk = await walkPages({
-      first: { collection: "activity" },
+      first: { view: "activity" },
       call: async (args) => (await overMcp("kogane.events.read", args)).data,
       items: (answer) => answer.items as { eventId: string }[],
       id: (item) => item.eventId,
     });
-    expect(walk.calls).toEqual([
-      { collection: "activity" },
-      { collection: "activity", offset: 200 },
-    ]);
+    expect(walk.calls).toEqual([{ view: "activity" }, { view: "activity", offset: 200 }]);
     expect(walk.items.map((item) => item.eventId).sort()).toEqual([...eventIds].sort());
     expect(walk.withheld).toBe(false);
   });
@@ -192,7 +189,7 @@ describe("each converted read, walked by next.arguments alone", () => {
 
   it("kogane.evidence.read: a source's runs and a run's artifacts by their id cursor", async () => {
     const runs = await walkPages({
-      first: { page: "runs", source: "sony-bank" },
+      first: { view: "runs", source: "sony-bank" },
       call: async (args) => {
         const data = (await overMcp("kogane.evidence.read", args)).data;
         expect(validEvidenceResponse(`/api/evidence/v1/sources/sony-bank/runs`, data)).toBe(true);
@@ -203,13 +200,13 @@ describe("each converted read, walked by next.arguments alone", () => {
     });
     expect(runs.calls).toHaveLength(2);
     expect(runs.calls[1]).toEqual({
-      page: "runs",
+      view: "runs",
       source: "sony-bank",
       cursor: expect.stringMatching(/^c_/u),
     });
     expect(runs.items.map((item) => item.id).sort()).toEqual([...runIds].sort());
     const artifacts = await walkPages({
-      first: { page: "artifacts", runId: artifactRun },
+      first: { view: "artifacts", runId: artifactRun },
       call: async (args) => (await overMcp("kogane.evidence.read", args)).data,
       items: (answer) => answer.items as { id: string }[],
       id: (item) => item.id,
@@ -220,12 +217,12 @@ describe("each converted read, walked by next.arguments alone", () => {
 
   it("kogane.identity.read: one source's references across the 100-row page", async () => {
     const walk = await walkPages({
-      first: { collection: "accounts", source: "sony-bank" },
+      first: { view: "accounts", source: "sony-bank" },
       call: async (args) => (await overMcp("kogane.identity.read", args)).data,
       items: (answer) => answer.rows as { referenceId: string }[],
       id: (item) => item.referenceId,
     });
-    expect(walk.calls[1]).toEqual({ collection: "accounts", source: "sony-bank", offset: 100 });
+    expect(walk.calls[1]).toEqual({ view: "accounts", source: "sony-bank", offset: 100 });
     expect(walk.items.map((item) => item.referenceId).sort()).toEqual([...accountRefs].sort());
   });
 

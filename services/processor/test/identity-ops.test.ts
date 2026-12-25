@@ -7,7 +7,7 @@ let mf: Miniflare;
 // Started while the module loads, never in a hook (test/support/settle.ts).
 const bundle = await Bun.build({
   entrypoints: [new URL("../src/worker.ts", import.meta.url).pathname],
-  target: "browser",
+  target: "node",
   format: "esm",
 });
 if (!bundle.success) throw new Error("Private identity Worker test bundle failed");
@@ -16,6 +16,7 @@ mf = new Miniflare(
     modules: true,
     script: await bundle.outputs[0]!.text(),
     compatibilityDate: "2026-09-07",
+    compatibilityFlags: ["nodejs_compat"],
     d1Databases: ["DB"],
     r2Buckets: ["EVIDENCE"],
   }),

@@ -100,8 +100,8 @@ export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<Persist
       safeErrorCode: input.activityError,
     });
   }
-  // Statement PDFs are kept unchanged, with no step and no parser (#1253;
-  // provider files are kept as originals even when nothing parses them).
+  // Statement PDFs are kept unchanged, with no step (#1253); the parser
+  // `prestia-bank-statement` reads the bank's own bytes.
   const statements = success ? (input.statements ?? []) : [];
   const statementUnits = [];
   const statementArtifacts = [];

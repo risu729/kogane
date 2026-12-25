@@ -61,7 +61,7 @@ export const REGISTRATION_OPERATION_BUDGET = 500;
 // `services/processor/test/registration-budget.test.ts` measures each step
 // kind at its largest and fails when one outgrows its reserve.
 
-/** The per-run preamble: the terminal read, the run row, the conflict and refusal checks (measured 8). */
+/** The per-run preamble: the terminal read, the run row, the conflict and refusal checks, the usage check answers (measured 9). */
 export const PREAMBLE_RESERVE = 16;
 
 /** A structure step: the run, a unit, a range, the inventory declaration or a unit report (measured 4-6). */

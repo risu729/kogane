@@ -28,7 +28,7 @@ const parse = (value: unknown, overrides: Partial<ArtifactMeta> = {}) =>
     ...overrides,
   });
 
-test("the signed-in summary yields one non-additive JMB mileage balance", () => {
+test("the detail page yields one non-additive JMB mileage balance", () => {
   expect(PARSERS.filter((parser) => parser.accepts(artifact))).toEqual([jmbMileageBalance]);
   const { observations, coverage } = parse(jmbFixture());
   expect(observations).toEqual([
@@ -39,9 +39,16 @@ test("the signed-in summary yields one non-additive JMB mileage balance", () => 
       instrument: "JMB_MILE",
       amountScale: 0,
       amountText: "1200",
+      asOf: "2096-03-01",
       observedAt: artifact.fetchedAt,
-      rawLocator: "json:$.rows[0][1]",
-      extra: { _kogane: { amountBasis: "displayed-valid-miles", displayed: "1,200マイル" } },
+      rawLocator: "json:$.balance[2]",
+      extra: {
+        _kogane: {
+          amountBasis: "displayed-valid-miles",
+          displayed: "1,200マイル",
+          expiryDisplay: "none-displayed",
+        },
+      },
     },
   ]);
   expect(coverage).toMatchObject([
@@ -75,51 +82,70 @@ test("the signed-in summary yields one non-additive JMB mileage balance", () => 
   });
 });
 
+const DAY = "（2096年03月01日現在）";
+const amountOf = (displayed: unknown) => ({
+  ...jmbFixture(),
+  balance: ["現在の有効マイル残高", DAY, displayed],
+});
+
 test("grouped and ungrouped counts keep full precision", () => {
   for (const [displayed, amount] of [
     ["15マイル", "15"],
     ["9,007,199,254,740,993マイル", "9007199254740993"],
-  ] as const) {
-    expect(readJmbMileageBalance({ ...jmbFixture(), rows: [["有効マイル", displayed]] })).toEqual({
-      displayed,
-      amount,
+  ] as const)
+    expect(readJmbMileageBalance(amountOf(displayed))).toMatchObject({ displayed, amount });
+});
+
+test("only the observed sentence over zero buckets says that no mile expires", () => {
+  const { lines, buckets } = jmbFixture().expiry;
+  const dated = buckets.map((row, index) => (index === 1 ? [row[0], "300"] : row));
+  for (const expiry of [
+    { lines, buckets: dated },
+    { lines: ["2096年04月 300マイル"], buckets: dated },
+    { lines: ["2096年04月 300マイル"], buckets },
+    { lines: [...lines, "架空の案内"], buckets },
+    { lines, buckets: [] },
+    { lines: [], buckets: [] },
+    { lines, buckets: [...buckets, ["", "0"]] },
+    { lines, buckets: [...buckets, ["2096/02/30", "0"]] },
+    { lines, buckets: [...buckets, ["2096/6/30", "0"]] },
+  ]) {
+    const { observations } = parse({ ...jmbFixture(), expiry });
+    expect(observations).toHaveLength(1);
+    expect(observations[0]).toMatchObject({
+      amountText: "1200",
+      extra: { _kogane: { expiryDisplay: "unread" } },
     });
   }
 });
 
-test("signed out, ambiguous and foreign product displays are never valid mileage", () => {
+test("another page, label or amount is never valid mileage", () => {
   const view = jmbFixture();
-  expect(() =>
-    readJmbMileageBalance({
-      ...view,
-      rows: [["有効マイル", "9".repeat(DECIMAL_DIGIT_LIMIT + 1) + "マイル"]],
-    }),
-  ).toThrow("jmb_mileage_unsupported");
   for (const candidate of [
     null,
     [],
     {},
     [view],
-    { rows: view.rows },
+    { balance: view.balance },
     { ...view, member: "private" },
-    { ...view, page: "https://www.member.jal-globalwallet.com/" },
-    { ...view, page: "https://www.jal.co.jp.invalid/ja-jp/mileage.html" },
-    { ...view, page: view.page + "?user=1" },
-    { ...view, signedInLink: "ログイン" },
-    { ...view, signedInLink: "" },
-    { ...view, rows: [] },
-    { ...view, rows: [view.rows[0], view.rows[0]] },
-    { ...view, rows: [["有効マイル", "1,200マイル", "extra"]] },
-    {
+    { ...view, page: "https://www.jal.co.jp/ja-jp/mileage.html" },
+    { ...view, page: view.page + "?code=1" },
+    { ...view, title: "JAL | 会員ログイン" },
+    { ...view, balance: [] },
+    { ...view, balance: [...view.balance, "extra"] },
+    { ...view, balance: ["生涯マイル", DAY, "1,200マイル"] },
+    ...["", "2096年03月01日", "（2096年02月30日現在）", "（0000年03月01日現在）"].map((day) => ({
       ...view,
-      rows: [
-        ["有効マイル", "1,200マイル"],
-        ["FLY ON", "300P"],
-      ],
-    },
-    ...["マイル", "JAL Pay", "有効期限", "FLY ON ポイント", "家族のマイル", "有効マイル数"].map(
-      (label) => ({ ...view, rows: [[label, "1,200マイル"]] }),
-    ),
+      balance: ["現在の有効マイル残高", day, "1,200マイル"],
+    })),
+    { ...view, expiry: null },
+    { ...view, expiry: { ...view.expiry, extra: 1 } },
+    { ...view, expiry: { ...view.expiry, lines: [1] } },
+    { ...view, expiry: { ...view.expiry, lines: ["x".repeat(201)] } },
+    { ...view, expiry: { ...view.expiry, buckets: [["2096/03/31"]] } },
+    { ...view, expiry: { ...view.expiry, buckets: [["2096/03/31", "0".repeat(21)]] } },
+    { ...view, expiry: { ...view.expiry, buckets: Array(61).fill(["2096/03/31", "0"]) } },
+    { ...view, expiry: { ...view.expiry, lines: Array(61).fill("x") } },
     ...[
       "",
       "12",
@@ -135,12 +161,18 @@ test("signed out, ambiguous and foreign product displays are never valid mileage
       "1200ポイント",
       "¥1200",
       1200,
-    ].map((amount) => ({ ...view, rows: [["有効マイル", amount]] })),
+      "9".repeat(DECIMAL_DIGIT_LIMIT + 1) + "マイル",
+    ].map(amountOf),
   ])
     expect(() => parse(candidate)).toThrow(/^jmb_mileage_unsupported$/u);
 });
 
 test("only a successful signed-in balance inquiry can replace the previous snapshot", () => {
+  const partial = { runStatus: "partial", runFailureCount: 1 } as const;
+  // A month of the activity failed beside a complete balance.
+  expect(
+    parse(jmbFixture(), { ...partial, unitScopeEligibility: "unit-independent-v1" }).observations,
+  ).toHaveLength(1);
   for (const change of [
     { sourceId: "jal-pay" },
     { dataset: "balance" },
@@ -154,12 +186,12 @@ test("only a successful signed-in balance inquiry can replace the previous snaps
     { runFailureCount: 1 },
     { runStatus: "failed" },
     { runWindow: { from: "2096-01-01", to: "2096-12-31" } },
-    { runStatus: "partial", runFailureCount: 1, unitScopeEligibility: "unit-independent-v1" },
+    partial,
   ] as const)
     expect(() => parse(jmbFixture(), change)).toThrow("jmb_mileage_unit_ineligible");
   for (const bytes of [new Uint8Array([0xff]), new Uint8Array([123])])
     expect(() => jmbMileageBalance.parse(bytes, artifact)).toThrow("jmb_mileage_json_invalid");
-  expect(() => jmbMileageBalance.parse(new Uint8Array(4 * 1024 + 1), artifact)).toThrow(
+  expect(() => jmbMileageBalance.parse(new Uint8Array(64 * 1024 + 1), artifact)).toThrow(
     "jmb_mileage_unit_ineligible",
   );
 });

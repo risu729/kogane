@@ -3,11 +3,13 @@
 // before the end of the date, and the card statements due around it with where
 // each stands, the older ones only counted, and the payments the provider's
 // scheduled-payment page listed. One bounded read path; it never writes and
-// never adds two amounts. A container without a snapshot is named in the
-// coverage, never shown as a zero balance, and a statement without a readable
-// due date is its own status, never a guess.
+// adds nothing itself: the known net is `knownNet` over the rows it lists. A
+// container without a snapshot is named in the coverage, never shown as a zero
+// balance, and a statement without a readable due date is its own status, never
+// a guess.
 import { validCardSettlementFacts } from "../../../domain/src/card-settlement.ts";
 import { canonicalDigest } from "../../../domain/src/context.ts";
+import { KNOWN_NET_POLICY, knownNet } from "../../../domain/src/known-net.ts";
 import { METRIC_REGISTRY_RELEASE, resolveMetric } from "../../../domain/src/metrics.ts";
 import {
   DATED_STATE_FRESHNESS_POLICY,
@@ -494,6 +496,7 @@ export async function queryDatedState(
       sourceId: row.source_id,
       sourceAccount: row.source_account,
       accountId: row.account_id,
+      identityStatus: identityStatus(1, row.account_status),
       period: row.period,
       capturedAt: row.fetched_at,
       paymentDate: row.payment_date,
@@ -604,7 +607,11 @@ export async function queryDatedState(
     schemaVersion: REPORTED_STATE_SCHEMA,
     date,
     cutoff,
-    policies: [DATED_STATE_FRESHNESS_POLICY, DATED_STATE_PERIMETER_POLICY],
+    policies: [
+      DATED_STATE_FRESHNESS_POLICY,
+      DATED_STATE_PERIMETER_POLICY,
+      ...(counts === null ? [] : [KNOWN_NET_POLICY]),
+    ],
     metricRegistryRelease: METRIC_REGISTRY_RELEASE,
     filters: { source, account },
     snapshotRefs: [...new Set(chosen.map((snapshot) => snapshot.ref))].sort(),
@@ -614,7 +621,11 @@ export async function queryDatedState(
     rows: pinnedRows.sort((a, b) => byText(a[0], b[0])),
     statementRefs: payables.map((payable) => payable.ref).sort(),
     statementAccounts: payables
-      .map((payable): [string, string | null] => [payable.ref, payable.accountId])
+      .map((payable): [string, string | null, IdentityStatus] => [
+        payable.ref,
+        payable.accountId,
+        payable.identityStatus,
+      ])
       .sort((a, b) => byText(a[0], b[0])),
     settlementRefs: settlementRows
       .map(
@@ -678,6 +689,14 @@ export async function queryDatedState(
     accounts: state.accounts,
     payables: state.payables,
     scheduledPayments: scheduled,
+    knownNet: knownNet({
+      date,
+      filters: state.filters,
+      accounts: state.accounts,
+      payables: state.payables,
+      scheduledPayments: scheduled,
+      coverage: { scheduledPayments: scheduledListing },
+    }),
     coverage: {
       ...state.coverage,
       statementsBeforeWindow: counts.coverage,

@@ -378,6 +378,19 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       },
     }),
   ),
+  // The rows add up to the change of the balance, which is read on its own.
+  entry([transaction("jal", "jal-mileage-bank-miles-activity")], {
+    metricId: "jmb.miles-activity",
+    measurementKind: "flow",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "jal-mileage-bank:member:miles",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
   entry([transaction("smart-ex", "smart-ex-points-history")], {
     metricId: "smart-ex.points-activity",
     measurementKind: "flow",
@@ -387,6 +400,19 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
     timeBasis: "event-reported",
     aggregationRule: "non-additive",
     overlapGroup: "smart-ex:member:points",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
+  // The same money is on the statement of the card that paid.
+  entry([transaction("smart-ex", "smart-ex-usage-history")], {
+    metricId: "smart-ex.reported-purchases",
+    measurementKind: "flow",
+    subjectKind: "account",
+    unitDimension: "currency",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "smart-ex:member:usage",
     sourceAuthority: "provider-reported",
     legacyActivity: { kind: "unknown" },
   }),
@@ -1252,6 +1278,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       transaction("sbi-vc-trade", "sbi-vc-cashflows"),
       transaction("mobile-suica", "mobile-suica-sf-history"),
       transaction("prestia", "prestia-bank-activity"),
+      transaction("prestia", "prestia-bank-statement"),
     ],
     {
       metricId: "account.cash-movement",

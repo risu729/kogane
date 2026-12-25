@@ -24,9 +24,12 @@ interface InterceptedPage {
 }
 
 export interface SingleSubmitOptions {
+  /** Whether a login POST may leave now. Without it, the first one always may.
+   * One that is stopped here can still be followed by the one let through. */
+  allowed?: () => boolean;
   /** Called with the number of login POSTs let through, 1 on the first. */
   onSubmit?: (sent: number) => void;
-  /** Called with the number of repeats stopped so far. */
+  /** Called with the number of login POSTs stopped so far. */
   onRepeat?: (blocked: number) => void;
 }
 
@@ -69,7 +72,7 @@ export async function guardSingleSubmit(
         request
           .redirectChain()
           .some((hop) => hop.method() === "POST" && address(hop.url()) === login));
-    if (submits && sent.has(url)) {
+    if (submits && (sent.has(url) || options.allowed?.() === false)) {
       request.abort("aborted").catch(ignore);
       options.onRepeat?.(++blocked);
       return;

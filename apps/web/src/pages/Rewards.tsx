@@ -409,11 +409,14 @@ function ExpiryBasisView({ basis }: { basis: RewardExpiryBasis | null }): ReactN
           </KvRow>
           {computed.activity === null ? null : (
             <KvRow label="活動履歴">
-              {computed.activity.windowRef} ／{" "}
-              {displayLabel(COMPLETENESS_LABELS, computed.activity.completeness)} ／ 起算:{" "}
               {computed.activity.anchorActivityRef === null || computed.activity.anchorDate === null
                 ? "対象になる活動なし"
-                : `${computed.activity.anchorActivityRef}（${computed.activity.anchorDate.value}）`}
+                : `履歴で最も新しい対象の取引: ${computed.activity.anchorDate.value}（${computed.activity.anchorActivityRef}）`}{" "}
+              ／ {displayLabel(COMPLETENESS_LABELS, computed.activity.completeness)}
+              {computed.activity.completeness === "unknown"
+                ? "（履歴に出ない取引で期限が延びることがあります）"
+                : ""}{" "}
+              <span className="dim">{computed.activity.windowRef}</span>
             </KvRow>
           )}
           {computed.membership === null ? null : (

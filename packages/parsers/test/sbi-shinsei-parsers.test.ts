@@ -428,11 +428,46 @@ describe("SBI Shinsei yen deposit", () => {
       sbiShinseiYenDepositAccount.parse(encode(unknown), artifact("yen-deposit-account")),
     ).toThrow(/unknown field/u);
     const unsupported = value("yen-deposit-account");
-    (unsupported["responseParam"] as Record<string, unknown>)["tdDetails"] = [{}];
+    (unsupported["responseParam"] as Record<string, unknown>)["loanDetails"] = [{}];
     expect(() =>
       sbiShinseiYenDepositAccount.parse(encode(unsupported), artifact("yen-deposit-account")),
     ).toThrow(/cardinality/u);
   });
+
+  test.each(["tdDetails", "sdDetails"])(
+    "a contract in %s leaves the balances as they are and is not read",
+    (field) => {
+      const parse = (root: Record<string, unknown>) =>
+        sbiShinseiYenDepositAccount.parse(encode(root), artifact("yen-deposit-account"));
+      const root = value("yen-deposit-account");
+      const response = root["responseParam"] as Record<string, unknown>;
+      response["tdDetails"] = [];
+      response["sdDetails"] = [];
+      const without = parse(root);
+      expect(without.issues).toEqual([]);
+      response[field] = [{ principal: "SYNTHETIC-CONTRACT" }];
+      const held = parse(root);
+      expect(JSON.stringify(held)).not.toContain("SYNTHETIC-CONTRACT");
+      const message = `yen-deposit-account.responseParam.${field}: deposit contracts are not read`;
+      expect(held.warnings).toEqual([message]);
+      expect(held.issues).toEqual([
+        {
+          code: "row_unreadable",
+          locator: `json:$.responseParam.${field}`,
+          severity: "warning",
+          impact: "none",
+          message,
+        },
+      ]);
+      // Still a complete snapshot, or the one before the contract would stay current.
+      expect(held.coverage).toEqual(without.coverage!);
+      const figures = (result: typeof held) =>
+        result.observations.map(({ extra: _extra, ...observation }) => observation);
+      expect(figures(held)).toEqual(figures(without));
+      response[field] = {};
+      expect(() => parse(root)).toThrow();
+    },
+  );
 
   test("validates the exact merged Layer A product-detail tree", () => {
     const valid = value("yen-deposit-account");
