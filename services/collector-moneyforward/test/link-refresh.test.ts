@@ -74,6 +74,7 @@ function provider(
   let clock = NOW;
   const steps: string[] = [];
   const secrets: string[] = [];
+  const lists: string[] = [];
   const pressedAt = new Map<string, number>();
   const ports: LinkRefreshPorts = {
     open: async (url) => {
@@ -120,6 +121,9 @@ function provider(
       if (answer.ok) pressedAt.set(id, clock);
       return answer;
     },
+    onList: (json) => {
+      lists.push(json);
+    },
     beforePress: async (name) => {
       steps.push(`record ${name}`);
     },
@@ -131,12 +135,12 @@ function provider(
     },
     now: () => clock,
   };
-  return { ports, steps, secrets, elapsed: () => clock - NOW };
+  return { ports, steps, secrets, lists, elapsed: () => clock - NOW };
 }
 
 describe("refreshLinks", () => {
   test("records and presses each due link once, then waits for the updates to end", async () => {
-    const { ports, steps, secrets, elapsed } = provider(
+    const { ports, steps, secrets, lists, elapsed } = provider(
       [row("a", 30), row("b", 300), row("c", 2)],
       {
         ends: (id) => (id === "b" ? 1 : 0),
@@ -152,6 +156,13 @@ describe("refreshLinks", () => {
     expect(steps).toEqual([...SIGN_IN, "record 合成a", "press a", "record 合成b", "press b"]);
     expect(elapsed()).toBeLessThan(2 * 60_000);
     expect(secrets).toEqual(["a", "b", "c"]);
+    // As sent: first the state before the presses, last the one with both updates.
+    const updated = (json: string) =>
+      (JSON.parse(json) as { account_list: Row[] }).account_list.map(
+        (link) => Date.parse(link.last_aggregated_at) >= NOW,
+      );
+    expect(updated(lists[0]!)).toEqual([false, false, false]);
+    expect(updated(lists.at(-1)!)).toEqual([true, true, false]);
   });
 
   test("leaves alone what needs the owner, is suspended or is never updated by itself", async () => {
@@ -267,10 +278,11 @@ describe("refreshLinks", () => {
       () => new Response("event: ping\ndata: {}\n\n"),
       () => new Response("denied", { status: 403 }),
     ]) {
-      const { ports } = provider([]);
+      const { ports, lists } = provider([]);
       const send: LinkRefreshPorts["send"] = async (url, init) =>
         url.pathname === "/accounts" ? answer() : ports.send(url, init);
       await expect(refreshLinks({ ...ports, send })).rejects.toThrow();
+      expect(lists).toEqual([]);
     }
   });
 });

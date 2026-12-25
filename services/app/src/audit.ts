@@ -314,9 +314,13 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
         rows: data["cells"],
         truncated: ((data["coverage"] ?? {}) as Record<string, unknown>)["truncated"] === true,
       };
-    // The status view (ADR 0045, amendment 2026-11-19) counts its job lines; it is never cut.
+    // The status view counts its job lines; its summary is truncated while
+    // more lines follow (ADR 0045, amendment 2026-12-25).
     if (data["view"] === "status" && Array.isArray(data["sources"]))
-      return { rows: data["sources"].length, truncated: false };
+      return {
+        rows: data["sources"].length,
+        truncated: ((data["coverage"] ?? {}) as Record<string, unknown>)["truncated"] === true,
+      };
   }
   if (
     operation === "identity.read" ||

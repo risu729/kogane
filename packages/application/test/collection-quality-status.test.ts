@@ -9,9 +9,14 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { validApiResponse } from "../../observation-shared/src/api-validation.ts";
 import {
+  COLLECTION_QUALITY_SUMMARY_BYTES,
+  COLLECTION_STATUS_URGENCY,
+  pageReadAnswerBytes,
   validCollectionStatus,
+  validCollectionStatusSummary,
   type CollectionStatus,
   type CollectionStatusRow,
+  type CollectionStatusSummary,
 } from "../../observation-shared/src/collection-quality-contract.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import {
@@ -26,13 +31,14 @@ import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.t
 import { confirmedLink, QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
 import { recordUsageCheckAnswers } from "../../storage-d1/src/core/usage-checks.ts";
 import { sqliteD1 } from "../../storage-d1/test/sqlite.ts";
-import type { UsageCheck } from "../src/collection/usage-checks.ts";
+import { USAGE_CHECKS, type UsageCheck } from "../src/collection/usage-checks.ts";
 import {
   directJobOf,
   jobCoreSources,
   queryCollectionQualityStatus,
   recoveryOf,
 } from "../src/query/collection-quality-status.ts";
+import { collectionStatusSummary } from "../src/query/collection-quality-detail.ts";
 import {
   CollectionQualityLimitError,
   queryCollectionQualitySummary,
@@ -908,8 +914,60 @@ describe("the aggregator's own link states (ADR 0132)", () => {
   });
 });
 
-describe("the answer stays small", () => {
-  test("every configured job with history and not-publishing datasets stays under 8 KB, envelope included", async () => {
+/** Every page of the summary from offset 0, each valid, within its bytes and on the route's path. */
+function pages(answer: CollectionStatus): CollectionStatusSummary[] {
+  const out: CollectionStatusSummary[] = [];
+  for (let offset: number | null = 0; offset !== null; offset = out.at(-1)!.coverage.nextOffset) {
+    const page = collectionStatusSummary(answer, offset);
+    expect(validCollectionStatusSummary(page)).toBe(true);
+    expect(validApiResponse("/api/collection-quality", page)).toBe(true);
+    expect(validApiResponse("/api/collection-quality", page, "summary")).toBe(true);
+    expect(validApiResponse("/api/collection-quality", page, "full")).toBe(false);
+    expect(pageReadAnswerBytes(page)).toBeLessThanOrEqual(COLLECTION_QUALITY_SUMMARY_BYTES);
+    out.push(page);
+  }
+  return out;
+}
+
+/** The full line a summary line stands for, its never conclusive checks by name only. */
+function expanded(line: CollectionStatusSummary["sources"][number]) {
+  return {
+    job: line.job,
+    source: line.source === undefined ? line.job : line.source,
+    enabled: line.state !== "disabled",
+    lastRun: line.lastRun,
+    lastSuccessAt: line.lastSuccessAt,
+    failuresSinceSuccess: line.failuresSinceSuccess ?? 0,
+    failureCode: line.failureCode ?? null,
+    state: line.state,
+    notPublishing: line.notPublishing ?? [],
+    uses: line.uncollectedUse ?? [],
+    never: line.neverConclusive ?? [],
+    capturedAt: line.providerLinksCapturedAt,
+    errors: line.providerLinkErrors ?? [],
+    updates: line.providerLinkUpdates ?? [],
+  };
+}
+function comparable(row: CollectionStatusRow) {
+  const {
+    uncollectedUse = [],
+    providerLinksCapturedAt,
+    providerLinkErrors = [],
+    providerLinkUpdates = [],
+    ...rest
+  } = row;
+  return {
+    ...rest,
+    uses: uncollectedUse.filter((entry) => entry.checkedAt !== null),
+    never: uncollectedUse.filter((entry) => entry.checkedAt === null).map((entry) => entry.check),
+    capturedAt: providerLinksCapturedAt,
+    errors: providerLinkErrors,
+    updates: providerLinkUpdates,
+  };
+}
+
+describe("the summary is held to 8 KB (ADR 0045, amendment 2026-12-25)", () => {
+  test("every configured job with history, not-publishing datasets and links in error", async () => {
     const store = new QualityStore();
     const jobs = store.all<{ id: string }>(
       "SELECT id FROM collection_schedules WHERE kind <> 'processor' ORDER BY id",
@@ -1000,11 +1058,232 @@ describe("the answer stays small", () => {
     ).toHaveLength(4);
     expect(answer.sources.length).toBeGreaterThanOrEqual(17);
     expect(answer.sources.some((entry) => entry.notPublishing.length > 0)).toBe(true);
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ schemaVersion: "kogane-page-read-v1", data: answer }),
-    ).length;
-    console.log(`status view: ${answer.sources.length} jobs, ${bytes} bytes`);
-    expect(bytes).toBeLessThan(8 * 1024);
+    const summary = pages(answer);
+    const lines = summary.flatMap((page) => page.sources);
+    // Every job is on one line, the ones that need somebody first, with
+    // everything the full answer lists.
+    expect(lines.map((line) => line.state)).toEqual(
+      COLLECTION_STATUS_URGENCY.flatMap((state) =>
+        answer.sources.filter((entry) => entry.state === state).map(() => state),
+      ),
+    );
+    expect(lines.map(expanded).sort((a, b) => (a.job < b.job ? -1 : 1))).toEqual(
+      answer.sources.map(comparable),
+    );
+    for (const page of summary)
+      expect(page.states).toEqual(
+        Object.fromEntries(
+          COLLECTION_STATUS_URGENCY.map((state) => [
+            state,
+            answer.sources.filter((entry) => entry.state === state).length,
+          ]),
+        ) as CollectionStatusSummary["states"],
+      );
+  });
+
+  test("every usage check unanswered at once stays on one page with room to spare", async () => {
+    const store = new QualityStore();
+    store.db.run("UPDATE collection_schedules SET enabled=1 WHERE supported=1");
+    for (const { id } of store.all<{ id: string }>("SELECT id FROM collection_schedules"))
+      store.occurrence(id, {
+        nominalAt: at(19),
+        startedAt: at(19, "21:00:00.587"),
+        finishedAt: at(19, "21:04:11.123"),
+        status: "completed",
+      });
+    const answer = await status(store);
+    const names = Object.values(USAGE_CHECKS)
+      .flat()
+      .map((entry) => entry.check);
+    const summary = pages(answer);
+    const page = summary[0]!;
+    const named = page.sources.flatMap((line) => line.neverConclusive ?? []);
+    expect(summary).toHaveLength(1);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.every((name) => names.includes(name))).toBe(true);
+    expect(page.sources.flatMap((line) => line.uncollectedUse ?? [])).toEqual([]);
+    console.log(
+      `status summary: ${page.sources.length} jobs, ${named.length} never conclusive, ${pageReadAnswerBytes(page)} bytes`,
+    );
+    // Room for about twice the jobs and checks of today.
+    expect(pageReadAnswerBytes(page)).toBeLessThan(COLLECTION_QUALITY_SUMMARY_BYTES * 0.75);
+  });
+
+  test("what does not fit follows on the next page, urgent jobs first", () => {
+    const line = (job: string, state: CollectionStatusRow["state"]): CollectionStatusRow => ({
+      job,
+      source: job,
+      enabled: state !== "disabled",
+      lastRun: { at: at(19), status: state === "failing" ? "failed" : "completed" },
+      lastSuccessAt: at(18),
+      failuresSinceSuccess: state === "failing" ? 1 : 0,
+      failureCode: state === "failing" ? "collection_failed" : null,
+      state,
+      notPublishing:
+        state === "degraded"
+          ? Array.from({ length: 12 }, (_, index) => ({
+              dataset: `dataset-${String(index).padStart(2, "0")}`,
+              units: 1,
+              newestParsedCapture: null,
+              ageDays: 9,
+              reasons: ["run_not_successful", "parse_pending"],
+            }))
+          : [],
+    });
+    const answer: CollectionStatus = {
+      apiVersion: 1,
+      view: "status",
+      asOf: AS_OF,
+      sources: [
+        ...["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => line(`${id}-stale`, "degraded")),
+        line("x-off", "disabled"),
+        line("y-ok", "ok"),
+        line("z-down", "failing"),
+      ],
+    };
+    expect(validCollectionStatus(answer)).toBe(true);
+    const summary = pages(answer);
+    expect(summary.length).toBeGreaterThan(1);
+    expect(summary[0]!.sources[0]!.job).toBe("z-down");
+    expect(summary.flatMap((page) => page.sources.map((entry) => entry.job))).toEqual([
+      "z-down",
+      ..."abcdefgh".split("").map((id) => `${id}-stale`),
+      "y-ok",
+      "x-off",
+    ]);
+    expect(summary[0]!.states).toEqual({
+      "needs-owner": 0,
+      failing: 1,
+      degraded: 8,
+      ok: 1,
+      disabled: 1,
+    });
+    // A default is left out; past the last line a page is empty, never an error.
+    expect(summary.at(-1)!.sources.at(-1)).toEqual({
+      job: "x-off",
+      state: "disabled",
+      lastRun: { at: at(19), status: "completed" },
+      lastSuccessAt: at(18),
+    });
+    const past = collectionStatusSummary(answer, 11);
+    expect(validCollectionStatusSummary(past)).toBe(true);
+    expect(past).toMatchObject({ sources: [], coverage: { lines: 11, nextOffset: null } });
+    // A line no page can hold is refused, never cut; the full answer lists it.
+    const wide = line("a-stale", "degraded");
+    wide.notPublishing = Array.from({ length: 80 }, (_, index) => ({
+      ...wide.notPublishing[0]!,
+      dataset: `dataset-${String(index).padStart(3, "0")}`,
+    }));
+    expect(() => collectionStatusSummary({ ...answer, sources: [wide] })).toThrow(
+      CollectionQualityLimitError,
+    );
+  });
+
+  test("a disabled job keeps an answered check in its line", () => {
+    const answer: CollectionStatus = {
+      apiVersion: 1,
+      view: "status",
+      asOf: AS_OF,
+      sources: [
+        {
+          job: "myjcb",
+          source: "myjcb",
+          enabled: false,
+          lastRun: null,
+          lastSuccessAt: null,
+          failuresSinceSuccess: 0,
+          failureCode: null,
+          state: "disabled",
+          notPublishing: [],
+          uncollectedUse: [
+            {
+              check: "gift-card",
+              type: "reward_balance",
+              issue: 1251,
+              state: "in_use",
+              checkedAt: at(9),
+            },
+          ],
+        },
+      ],
+    };
+    expect(validCollectionStatus(answer)).toBe(true);
+    expect(pages(answer)[0]!.sources).toEqual([
+      {
+        job: "myjcb",
+        state: "disabled",
+        lastRun: null,
+        lastSuccessAt: null,
+        uncollectedUse: answer.sources[0]!.uncollectedUse!,
+      },
+    ]);
+    // A requested run that could not tell: named, and still not late.
+    answer.sources[0]!.uncollectedUse![0] = {
+      ...answer.sources[0]!.uncollectedUse![0]!,
+      state: "overdue",
+      checkedAt: null,
+    };
+    expect(validCollectionStatus(answer)).toBe(true);
+    expect(pages(answer)[0]!.sources).toEqual([
+      {
+        job: "myjcb",
+        state: "disabled",
+        lastRun: null,
+        lastSuccessAt: null,
+        neverConclusive: ["gift-card"],
+      },
+    ]);
+  });
+
+  test("the wire check refuses a page that contradicts itself", async () => {
+    const page = collectionStatusSummary(await status(new QualityStore()));
+    const [first, second] = page.sources;
+    const ok = page.sources.findIndex((line) => line.state === "ok");
+    const off = page.sources.findIndex((line) => line.state === "disabled");
+    expect(Math.min(ok, off)).toBeGreaterThanOrEqual(0);
+    const changed = (index: number, change: object) => ({
+      ...page,
+      sources: page.sources.map((line, at) => (at === index ? { ...line, ...change } : line)),
+    });
+    const entry = (dataset: string) => ({
+      dataset,
+      units: 1,
+      newestParsedCapture: null,
+      ageDays: 0,
+      reasons: ["parse_pending"],
+    });
+    // The two helpers' unchanged and in-order cases pass.
+    expect(validCollectionStatusSummary(changed(ok, {}))).toBe(true);
+    expect(
+      validCollectionStatusSummary(changed(ok, { notPublishing: [entry("a"), entry("b")] })),
+    ).toBe(true);
+    for (const wrong of [
+      { ...page, detail: "full" },
+      { ...page, sources: [second, first, ...page.sources.slice(2)] },
+      { ...page, states: { ...page.states, ok: page.states.ok + 1 } },
+      { ...page, coverage: { ...page.coverage, truncated: true, nextOffset: 1 } },
+      { ...page, sources: [{ ...first, source: first!.job }, ...page.sources.slice(1)] },
+      { ...page, sources: [{ ...first, failuresSinceSuccess: 1 }, ...page.sources.slice(1)] },
+      { ...page, sources: [{ ...first, neverConclusive: [] }, ...page.sources.slice(1)] },
+      changed(ok, { neverConclusive: ["gift-card"] }),
+      changed(ok, { failuresSinceSuccess: 1, failureCode: "collection_failed" }),
+      changed(ok, { notPublishing: [entry("b"), entry("a")] }),
+      changed(off, { providerLinksCapturedAt: at(9) }),
+      // Past the bytes a client shows, though each line is valid.
+      changed(ok, {
+        notPublishing: Array.from({ length: 90 }, (_, index) =>
+          entry(`dataset-${String(index).padStart(3, "0")}`),
+        ),
+      }),
+    ])
+      expect(validCollectionStatusSummary(wrong)).toBe(false);
+  });
+
+  test("reads only: the store is unchanged after the summary too", async () => {
+    const store = new QualityStore();
+    const before = store.all("SELECT count(*) AS n FROM collection_schedule_occurrences");
+    pages(await status(store));
+    expect(store.all("SELECT count(*) AS n FROM collection_schedule_occurrences")).toEqual(before);
   });
 
   test("reads only: the store is unchanged", async () => {
@@ -1181,6 +1460,18 @@ describe("usage checks (ADR 0152)", () => {
     expect(await line(store)).toMatchObject({
       state: "disabled",
       uncollectedUse: [{ check: "card-loan", state: "in_use" }],
+    });
+  });
+
+  test("a disabled job lists a check only once a run has answered it", async () => {
+    const store = await storeWith();
+    store.db.query("UPDATE collection_schedules SET enabled = 0 WHERE id = 'myjcb'").run();
+    expect(await line(store)).toMatchObject({ state: "disabled", uncollectedUse: [] });
+    // A requested run that could not tell.
+    await answered(store, at(11), { "card-loan": "unreadable" });
+    expect(await line(store)).toMatchObject({
+      state: "disabled",
+      uncollectedUse: [{ check: "card-loan", state: "overdue", checkedAt: null }],
     });
   });
 

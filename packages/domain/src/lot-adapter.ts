@@ -91,20 +91,20 @@ export const LOT_ADAPTER_RELEASE = "lot-adapter-c-v1";
 const LOTS_ON_SELECTION_MANIFEST_SCHEMA = "lots-on-selection-manifest-v1";
 
 /**
- * The event kinds this adapter reads (a closed list). `trade` and
- * `corporate_action` are reserved names: the 0032 kind CHECK admits neither
- * (ADR 0054, "Later": the kind-CHECK widening for trades and FX, and the
- * securities writer, do not exist), so only a hand-built selection carries
- * them. `transfer` is the 0032 kind; a transfer that moves a security
- * quantity is held (`transfer_contract_pending`). An FX conversion moves no
- * security quantity and is not read. Renaming any of them changes
- * `LOT_ADAPTER_RELEASE`.
+ * The event kinds this adapter reads (a closed list). `trade` is an event kind
+ * since migration 0180 (ADR 0157), but no writer adopts one yet.
+ * `corporate_action` is a reserved name: the kind CHECK does not admit it, so
+ * only a hand-built selection carries it. `transfer` is the 0032 kind; a
+ * transfer that moves a security quantity is held
+ * (`transfer_contract_pending`). An FX conversion moves no security quantity
+ * and is not read. Renaming any of them changes `LOT_ADAPTER_RELEASE`.
  */
 export const LOT_ADAPTER_KINDS = ["trade", "transfer", "corporate_action"] as const;
 /**
- * The states of a reserved `trade` that move a quantity (a closed list; no
- * state family for trades exists yet). A `trade` in state `unknown` with no
- * legs and no claims is a withdrawal; every other state is `writer_unsupported`.
+ * The states of a `trade` that move a quantity (a closed list; the state family
+ * has no `settled`, which only a hand-built selection carries). A `trade` in
+ * state `unknown` with no legs and no claims is a withdrawal; every other state
+ * is `writer_unsupported`.
  */
 const LOT_TRADE_STATES = ["executed", "settled"] as const;
 

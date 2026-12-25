@@ -37,7 +37,7 @@ const PROBED = [
     tool: "kogane.events.read",
     table: "economic_event_revisions",
     route: "/api/v2/activity",
-    args: { collection: "activity" },
+    args: { view: "activity" },
     listedAlone: true,
   },
   {

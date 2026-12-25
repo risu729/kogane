@@ -102,7 +102,8 @@ for current behavior.
 - [ADR 0037: Admit reconciliation pages by evidence and reuse clean purchase retirement checks](0037-reconciliation-purchase-cost.md)
 - [ADR 0038: Isolate complete hosted verification while sharing preparation](0038-shared-verification-preparation.md)
 - [ADR 0039: Alarm scheduling and public maintenance rules](0039-alarm-schedule-management.md)
-  — accepted; amended by ADR 0063 and ADR 0085
+  — accepted; amended by ADR 0063 and ADR 0085; amendment 2026-12-24
+  (proposed): a daily job may have further runs
 - [ADR 0040: Deploy compatible Workers through prebuilt cf versions](0040-compatible-cf-version-deployment.md)
   — accepted; amendment 2026-11-13 (accepted, #1341): every non-Container cf
   Worker moves to `cf deploy` in three phases, with script-settings readback;
@@ -120,7 +121,8 @@ for current behavior.
   `evidence.read`; the per-account view is ADR 0088; amendment 2026-11-08:
   `collection-freshness-v1` ages and states per source and cell; amendment
   2026-11-19 (accepted, #1451): `view: status`, one line per configured job with
-  the recovered rule
+  the recovered rule; amendment 2026-12-25 (accepted, #2266): its default answer
+  is a summary in pages of at most 8 KB, `detail: full` the whole
 - [ADR 0046: Maintenance windows as a separately granted agent capability](0046-agent-maintenance-windows.md)
   — accepted; amended 2026-10-09 by ADR 0063 (the revision is a delegated
   operation, executable since #660; since ADR 0084 by any MCP client Access
@@ -148,7 +150,8 @@ for current behavior.
   cannot be read and bounds the membership capture, amended 2026-12-01
   (accepted, #1763)
 - [ADR 0050: Re-survey official maintenance pages as proposals an operator accepts](0050-maintenance-survey-proposals.md)
-  — accepted; no page enabled until the owner confirms it
+  — superseded by its amendment 2026-12-24 (accepted, owner, #561): the lane is
+  removed, and an agent re-reads the pages on the 1st and the 15th of each month
 - [ADR 0051: A pure lot engine over a provisional input contract](0051-provisional-lot-engine.md)
   — accepted; its adapter is ADR 0059
 - [ADR 0052: Reconstructed state is a pure fold over a provisional adopted-event input, compared with reported snapshots](0052-reconstructed-state-fold.md)
@@ -672,8 +675,9 @@ for current behavior.
   — proposed until the PR merges. Record held points and the pending
   decision separately without inferring a credit or renewal.
 - [ADR 0148 – Keep My Digital Connect payment states and item rows apart](0148-mufg-card.md)
-  — proposed until the PR merges. Each comparison stays within an
-  independently bound card. Exchangeable points remain unclassified.
+  — accepted; amendment 2026-12-24: usage lines count a full-width `１` and note
+  a month. Each comparison stays within an independently bound card.
+  Exchangeable points remain unclassified.
 - [ADR 0149 – Preserve Mercari sale profit without inferring a payout](0149-mercari-sales-history.md)
   — proposed until the PR merges. Keep the seller report and its costs
   separate from wallet postings, receipts and balance snapshots.
@@ -697,3 +701,9 @@ for current behavior.
 - [ADR 0155 – Read the Smart EX usage history as the merchant's own list](0155-smart-ex-usage-history.md)
   — proposed until the PR merges. Purchases, cancellations and refund fees get a
   stable id and no event, because the card statement records the charge.
+- [ADR 0156 – Read the JMB mileage activity by month](0156-jmb-mileage-activity.md)
+  — proposed until the PR merges. A month captured again replaces its rows,
+  because JAL can revise a row, and the running balance shows a lost one.
+- [ADR 0157 – A securities trade is an event of its own kind, `trade`](0157-trade-events.md)
+  — accepted. Migration 0180 adds the kind by rebuilding the event table under
+  its own name; the SBI Securities writer follows.

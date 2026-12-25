@@ -148,7 +148,7 @@ validates exact keys.
   `provider_expiry_unparsed`). It includes the claim's `observedAt` and
   source-fact references. With no display it is `null`.
 - `computed` — A derivation under 1 rule version, carrying
-  `EXPIRY_DERIVATION_RELEASE` (`reward-expiry-v4`).
+  `EXPIRY_DERIVATION_RELEASE` (`reward-expiry-v5`).
   - `status`: `date` (a civil date on the rule's deadline calendar), `no-expiry`
     (only for verified, unbounded `family='none'`; for a tier-dependent rule,
     only with a required-tier claim covering the evaluation day), or
@@ -202,7 +202,12 @@ rule's calendar day of that instant: for an `Asia/Tokyo` rule, the Tokyo day at
 every hour, and a deadline on a Tokyo date is `deadline_passed` from 00:00 JST
 the next day
 ([ADR 0049 amendment of 2026-12-01](adr/0049-reward-expiry-basis.md#amendment-the-read-projection-evaluates-on-the-rules-calendar-day)).
-It gives no activities (`UNCLASSIFIED_REWARD_HISTORY`)
+For V Point it gives the history rows of the same run as the buckets
+(`vPointActivityHistory`), always with completeness `unknown`, because the
+provider also counts activity it does not list
+([V Point](sources/v-point.md#2026-12-24-what-the-displayed-expiry-follows)).
+The basis names the newest listed movement and no date is computed. Every other
+programme gets no activities (`UNCLASSIFIED_REWARD_HISTORY`)
 ([ADR 0049 amendment of 2026-11-23](adr/0049-reward-expiry-basis.md#amendment-an-instant-counts-on-the-rules-deadline-calendar)).
 
 | reasonCode                           | Meaning                                                                                                                   |
@@ -341,83 +346,34 @@ provider display is still returned as an observation. The day boundary is
 recorded and checked but not yet consumed: a computed deadline is a civil date,
 not an instant (a limit). Every seeded reference reads as before.
 
-### Seeded exchange offers
-
-CORE 0176 stores 12 offers whose rate, minimum, unit and arrival `docs/sources`
-quotes from the provider's own pages: ten from J-POINT
-([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two from V Point
-([V Point](sources/v-point.md#exchange-offers)). All are `verified` standing
-offers that start on the day the page was read. `version` is that day. When a
-page changes, add a version; never edit a row.
-
-- `processing_days` is the late end of the arrival the page states, without the
-  delays it only warns of. A monthly schedule counts from the day after its
-  earliest usual cutoff.
-- `eligible_bucket_kinds_json` is `regular`, and for J-POINT also
-  `time-limited`, the kind of its acquisition lots. No restricted bucket is
-  accepted.
-- `evidence_refs_json` names the `docs/sources` section, then the page itself.
-
-An offer without a quoted minimum and arrival is not stored: the columns have no
-"unknown", and a guessed minimum would be computed from. One unit is read from
-the form instead of a sentence: V Point to PayPay takes any number of points
-from 100, so its unit is 1. The candidate named by the review (a JRE
-POINT-to-Suica top-up) still has search-excerpt evidence only [W13]. Offers that
-start from ANA, JAL or `楽天` (Rakuten) points are likewise not created until
-`docs/sources` records a terms quotation [W09] [W10] [W11] [W12] [W14].
-
-### What each holding would become
-
-`/api/v2/rewards/holdings` and `kogane.rewards.read` (`collection: "holdings"`)
-answer `exchange` on every holding, and the rewards page shows it as a table.
-`packages/domain/src/reward-exchange.ts` applies each stored offer of the
-holding's programme to the current buckets of the same row, applied on today's
-Asia/Tokyo date. Their `observedAt` says how old the balance is.
-
-- `state` is `conditional` (a quantity is given), `not-possible` (the stored
-  terms refuse the quantity or the day) or `not-computed` (an input is missing,
-  so `use`, `receive` and `remainder` are `null`, never zero). There is no
-  "confirmed" state, because an application's own conditions are not observed.
-- One version of an offer answers. A changed page is a new version that starts
-  later, and the older row stays open-ended, so the latest start among the
-  versions in force replaces the others. Two with the same start are both
-  `not-computed`, with `offer_version_not_selected`. `/offers/simulate` still
-  asks the caller to name a version.
-- A holding with no readable bucket is `not-computed` (`holding_not_read`).
-  `no_eligible_bucket` is used only when the offer's own terms refuse every
-  bucket. A membership no provider claim establishes is `not-computed` too.
-- `conditions` are those: closed codes per eligibility policy, such as
-  `destination_member_number_required`. A policy without a list answers
-  `conditions_not_recorded`.
-- An `unclassified` bucket is counted as ordinary points, with
-  `bucket_kind_assumed_regular` and its reference in `assumedBucketRefs`, only
-  when the offer accepts no bucket of a confirmed kind. A programme can report a
-  total beside its parts, and counting both would count points twice.
-  `/offers/simulate` and `availableForOffer` still never count one.
-- `earliestDisplayedExpiry` is the earliest expiry displayed on a counted
-  bucket. `displayed_expiry_unknown` says that some counted bucket shows none.
-- `quota_use_unknown` says that the offer has a cap per period and Kogane does
-  not know how much of it is used.
-- Candidates are alternatives over one balance. They are not ranked, because
-  their units differ, and never added up. Two-step routes stay in the goal
-  search of `/offers/simulate`.
-- `exchange.reasonCode` is `no_stored_offer`, `offer_set_too_large` (nothing is
-  computed, as in §4), `offer_terms_unreadable` (an offer of this programme is
-  left out) or `null`.
-
 The V Point history parser also retains numeric `point_div` (earning, use,
 expiry, correction, cancellation, etc.) and `point_type` as
-`unmapped-provider-enum`. Some public-UI labels are recorded, but which values
-are a regular-point movement under the terms, and which date starts the period,
-remain unconfirmed. Observed detail rows therefore cannot be classified as
-expiry-extending qualifying activity. For current real data, common buckets
-under `rule:v-point:regular-inactivity` remain in the list with unclassified
-kind, with computed expiry `unavailable` / `bucket_kind_unclassified`. Even
-synthetic verified regular buckets have unknown history input, so no date is
-derived. Store-limited buckets under `rule:v-point:fixed-expiry-lot` have
-`fixed_deadline_not_derivable`; their deadlines depend only on the provider
-display. V Point Pay and Mobile Suica SF have `rule_not_verified`. This is the
-intended consequence of not inventing expiry from the last transaction date.
+`unmapped-provider-enum`. The READ capture names earning and use from them
+(`vPointActivityKind`); every other row is no movement of the terms. The common
+bucket under `rule:v-point:regular-inactivity` is `regular`, and its computed
+expiry is `unavailable` / `history_completeness_unknown` with the newest listed
+movement as its anchor, so no date is derived. Store-limited buckets under
+`rule:v-point:fixed-expiry-lot` have `fixed_deadline_not_derivable`; their
+deadlines depend only on the provider display. V Point Pay and Mobile Suica SF
+have `rule_not_verified`. This is the intended consequence of not inventing
+expiry from the last transaction date.
+
+### Seeded exchange offers
+
+CORE 0176 stored 12 offers as the providers' pages stated them on 2026-12-24:
+ten from J-POINT ([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two
+from V Point ([V Point](sources/v-point.md#exchange-offers)). They fed a table
+of what each holding would become, on the rewards page and in
+`kogane.rewards.read` ([#2214](https://github.com/risu729/kogane/pull/2214)).
+The owner did not want it (2026-12-25 03:44 UTC): an agent looks a rate up when
+one is needed. The table is removed, and rates are neither added nor kept
+current.
+
+The 12 rows stay, because `conversion_offers` is append-only. `/offers/simulate`
+still reads them, for a named offer and for a goal search, and the READ capture
+carries them in its input; no page or agent tool shows them. An answer from them
+states the terms of 2026-12-24, so check the provider's page before relying on
+one.
 
 <a id="4-simulationの限界"></a>
 
@@ -549,10 +505,9 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
     original balance observation, with no quantity or deadline inferred for
     any expiring lot. The seeded rule is unsupported pending verification.
   - V Point `available_point_bucket`: prefix `v-point:store-limited:` is
-    `restricted`; common buckets are `unclassified`. Regular points also display
-    expiry, so kind is not inferred from its presence. Public-UI labels for some
-    enums are recorded but are not an established kind mapping for this
-    promotion.
+    `restricted`; the common bucket is `regular` when its `point_type` is 0 and
+    `unclassified` otherwise. Kind is not inferred from a displayed expiry,
+    which regular points have too.
   - V Point `displayed_point_balance` (points earned last month):
     `qualification`, because it is not a holding.
   - V Point Pay `prepaid_balance_after_event` and Mobile Suica
@@ -632,7 +587,7 @@ path is 400.
 
 | route                                 | Contents                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `GET /api/v2/rewards/holdings`        | Holdings per program: buckets, observed expiry, qualification measures, membership, exclusion reasons and `exchange` |
+| `GET /api/v2/rewards/holdings`        | Holdings per program: buckets, observed expiry, qualification measures, membership and exclusion reasons |
 | `GET /api/v2/rewards/expiry`          | Expiry judgment per rule: state, reason codes, both provider display and derivation                      |
 | `GET /api/v2/rewards/offers/simulate` | Pure query: a single simulation for a named offer, or depth-bounded route search for a goal              |
 
@@ -1155,7 +1110,9 @@ terms, production-scale pagination performance, or real stored-simulation data
 
 ### 2026-10-09: Current set and unclassified kinds
 
-Current claims use `reward_bucket_claims_v2` / `reward-promotion-v2`. V Point
+Current claims use `reward_bucket_claims_v2` / `reward-promotion-v3`. Since v3
+the V Point common bucket with `point_type` 0 is `regular`; any other number
+stays `unclassified` (ADR 0049, amendment of 2026-12-24). V Point
 ranks slots only within the same capture selected by shared
 `ELIGIBLE_VPOINT_RUNS`, without filling slots absent from an older array. Even
 an empty array can be an eligible run when history-page-0001 is published as a
@@ -1170,10 +1127,11 @@ quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and
 computed expiry is unavailable for the same reason. READ uses
 `reward_expiry_estimates_v2`. Old tables/claims stay as history;
 snapshots/continuations from an older release are not returned as newly
-established values. Normal migration, v2 re-promotion and READ rebuild are
-required, with expiry returning 503 meanwhile. Incomplete promotion does not
-seal input and returns `reward_promotion_incomplete`. Connecting real activity
-classification/windows/terms transitions is unimplemented; #554 is not complete.
+established values. A new promotion release re-promotes the stored rows and
+rebuilds READ, with expiry returning 503 meanwhile. Promotion takes the newest
+capture first, so until it ends a holding can be missing from the holdings
+answer but never shows an older amount as current. Incomplete promotion does
+not seal input and returns `reward_promotion_incomplete`.
 See the ADR0049 amendment (accepted when #632 merged).
 
 <a id="v2への通常復旧の適用条件"></a>

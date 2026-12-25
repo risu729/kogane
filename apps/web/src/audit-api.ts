@@ -88,7 +88,6 @@ export const AUDIT_OPERATION_LABELS: Readonly<Record<string, string>> = {
   "ops.operation.list": "依頼の一覧",
   "schedules.job.update": "収集スケジュールの変更",
   "schedules.maintenance.update": "定例停止時間の変更",
-  "schedules.survey.decide": "定例停止の再調査の提案への判断",
   "schedules.lease.release": "停止した実行の解除",
   capabilities: "利用できる機能の確認",
   "context.open": "照会条件の作成",
@@ -99,7 +98,6 @@ export const AUDIT_OPERATION_LABELS: Readonly<Record<string, string>> = {
   "reported-state.read": "指定日の保有状況の照会",
   "purchases.explain": "カード利用の説明",
   "schedules.maintenance.read": "定例停止時間の照会",
-  "schedules.survey.read": "定例停止の再調査の提案の照会",
   "instruments.history": "銘柄の対応付けの履歴の照会",
   "instruments.coverage": "銘柄の整理状況の照会",
   "accounts.candidates": "口座の対応候補の照会",
@@ -146,9 +144,6 @@ export const AUDIT_LANE_PROPOSAL_KIND_LABELS: Readonly<Record<string, string>> =
   "reconciliation-funded-by": "照合の提案（資金の出どころ）",
   "reconciliation-statement-covers": "照合の提案（明細書が含む取引）",
   "card-settlement-candidate": "カード請求と銀行引落の照合候補",
-  "maintenance-survey-new": "定例停止の再調査の提案（新しい案内）",
-  "maintenance-survey-changed": "定例停止の再調査の提案（案内の変更）",
-  "maintenance-survey-absent": "定例停止の再調査の提案（案内の消失）",
 };
 
 export const AUDIT_REVISION_FIELD_LABELS: Readonly<Record<string, string>> = {

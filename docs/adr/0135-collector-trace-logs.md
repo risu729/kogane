@@ -35,8 +35,19 @@ would still show it, which has not been seen at this bank. Visible text and
 option values are only matched against a fixed word list, page sizes and digit
 patterns, so they are never written. The lines go around the shared emitter:
 they have no `seq`, `stage` or `op`, they do not count toward its cap (a read
-writes at most 40 lines of about 8,000 characters), and no other container is
+writes at most 80 lines under 4,096 characters), and no other container is
 rebuilt.
+
+Since 2026-12-25 a run also opens the pages it does not collect yet and
+describes them the same way
+(`services/collector-st-george/container/further-pages.mjs`). For a history
+table the lines then say, per row shape, the kind of each cell (`date`, `text`,
+`interest`, `money`, `empty`) with a count, and the age of the oldest row in
+whole years; for the page, the limits it states (`7 year`), which are read only
+after words such as "last" or "up to", outside tables, links, headings and the
+account cards, and only as one of a fixed list of round numbers. A list counted
+as `1 to 25 of 60` is written as `paged`, without its numbers. No date, amount
+or description is written.
 
 ## Context
 

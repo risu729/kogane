@@ -72,9 +72,8 @@ state, not a live readback.
 
 Scheduling uses fourteen active Processor-owned alarms; the two unsupported
 source jobs and the PRESTIA bank job are disabled. Active Worker Cron arrays
-are empty. Public maintenance rules are operator-edited; the official-site
-re-survey only proposes, and it is off (`MAINTENANCE_SURVEY_ENABLED` unset,
-every page `fetch: disabled`). See [schedules](schedules.md) and
+are empty. Public maintenance rules are edited by the operator or by an agent
+over MCP; no Worker reads the official pages. See [schedules](schedules.md) and
 [current status](current-status.md).
 
 The enablement paragraphs above are dated history. The safe-default column
@@ -343,9 +342,10 @@ evidence reads.
 
 Dispatch the current main commit through Deploy and check the per-Worker release
 record, migration list and postchecks, including alarm reservations and deployed
-Cron readback. The deploy ledger currently contains twenty-two deployed Workers
-(twenty collectors, Processor and App). The credentials and service token are
-configured in production; do not recreate them as part of routine deployment.
+Cron readback. The deploy ledger currently contains twenty-three deployed
+Workers (21 collectors, Processor and App). The credentials and service token
+are configured in production; do not recreate them as part of routine
+deployment.
 
 ## 7. Verification boundary
 

@@ -35,7 +35,9 @@ test("the health response carries no binding or credential", async () => {
 
 test("each trigger stores its own source's page and logs no value", async () => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+  let log = "";
   for (const source of SOURCES) {
+    logs.mockClear();
     const launched: Source[] = [];
     const result = await run(source, {
       launch: async (_binding, asked) => {
@@ -54,10 +56,10 @@ test("each trigger stores its own source's page and logs no value", async () => 
     });
     expect(manifest.artifacts).toHaveLength(1);
     await verifyReferencedObjects(env.DATA, manifest);
+    // The run id is random hexadecimal, so it can hold any short amount by chance.
+    log += JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
   }
-  expect(JSON.stringify(logs.mock.calls)).not.toMatch(
-    /1,380|1200|synthetic@example|syntheticpassword/u,
-  );
+  expect(log).not.toMatch(/1,380|1200|synthetic@example|syntheticpassword/u);
 });
 
 test("a trigger that names no connection starts nothing", async () => {

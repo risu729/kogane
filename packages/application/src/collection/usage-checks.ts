@@ -25,12 +25,36 @@ export interface UsageCheck {
 
 /** CORE source id → its checks, by name. */
 export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
+  // services/collector-sbi-securities/src/usage-checks.ts
+  "sbi-securities": [
+    { check: "bond", type: "position", issue: 1237 },
+    { check: "foreign-mmf", type: "position", issue: 1237 },
+    { check: "fund", type: "position", issue: 1237 },
+    { check: "margin-position", type: "position", issue: 1237 },
+    { check: "other-foreign-cash", type: "settlement_cash", issue: 446 },
+    // Any other category of My資産, such as wrap, iDeCo or a child NISA.
+    { check: "other-holding", type: "position", issue: 1237 },
+    { check: "other-income", type: "income", issue: 1236 },
+    { check: "other-realised-gain", type: "valuation_history", issue: 1236 },
+    { check: "other-yen-cash", type: "settlement_cash", issue: 446 },
+    // FX, CFDs, futures, options and metals: each account is funded by a transfer.
+    { check: "product-account-transfer", type: "settlement_cash", issue: 446 },
+  ],
+  "sbi-shinsei-bank": [
+    { check: "foreign-term-deposit", type: "term_deposit", issue: 1242 },
+    { check: "yen-term-deposit", type: "term_deposit", issue: 1242 },
+  ],
   // A month with a kind of row or a further page the parser does not read.
   "smart-ex": [{ check: "unread-points-history", type: "reward_activity", issue: 460 }],
   jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
   yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
+  "mufg-card": [
+    { check: "other-payment-method", type: "card_statement", issue: 458 },
+    { check: "revolving-plan", type: "card_statement", issue: 458 },
+    { check: "unconfirmed-usage", type: "card_usage", issue: 458 },
+  ],
 };
 
 /**
@@ -51,9 +75,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_activity: "to_build",
     reward_expiry: "to_build",
   },
-  jal: {
-    reward_activity: "in_use",
-  },
   "mizuho-bank": {
     term_deposit: "to_build",
     document: "to_build",
@@ -66,6 +87,13 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     cash_movement: "to_build",
     position: "to_build",
     reward_balance: "to_build",
+  },
+  // Files exist for every bill, and the owner holds points.
+  "mufg-card": {
+    document: "in_use",
+    reward_balance: "in_use",
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
   },
   myjcb: {
     card_usage: "to_build",
@@ -85,14 +113,10 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_activity: "in_use",
     reward_expiry: "in_use",
   },
+  // My資産, which the checks read, has no category for stocks of countries other
+  // than the US, US margin or security tokens (docs/sources/sbi-securities.md).
   "sbi-securities": {
-    position: "to_build",
-    settlement_cash: "to_build",
-    income: "to_build",
-    valuation_history: "to_build",
-  },
-  "sbi-shinsei-bank": {
-    term_deposit: "to_build",
+    position: "no_page",
   },
   "sbi-vc-trade": {
     execution: "to_build",

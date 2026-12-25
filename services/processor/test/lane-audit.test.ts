@@ -129,7 +129,6 @@ test("the audited lanes are the ones that write decisions or proposals, and ever
     "card_settlement_auto",
     "card_settlement_sweep",
     "instrument_auto_adoption",
-    "maintenance_survey",
     "own_transfer_auto",
     "purchase_recognition",
     "reconciliation_sweep",
@@ -256,7 +255,6 @@ test("a lane named like a built-in property is an unaudited lane: no mark, no re
     "commit-seq:synthetic-epoch:1-2",
     `proposals:reconciliation-provider-same:1-${Number.MAX_SAFE_INTEGER}`,
     `proposals:card-settlement-candidate:1-${Number.MAX_SAFE_INTEGER}`,
-    `proposals:maintenance-survey-new:1-${Number.MAX_SAFE_INTEGER}`,
   ];
   // The audited lane's own reference still resolves: the refusal below is the lane's.
   expect(await resolveLaneRef(env.DB, "reconciliation_sweep", refs[2]!)).toContain(id);

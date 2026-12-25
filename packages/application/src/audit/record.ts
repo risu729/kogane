@@ -340,7 +340,7 @@ export function auditInsertWrite(row: AuditRow): SqlWrite {
  * to add a second effect record for the same effect.
  *
  *   * `target`: one effect record per (target, operation) — a plan, a
- *     proposal, a survey decision, an operations request;
+ *     proposal, an operations request;
  *   * `target-ref`: one per (target, operation, reference) — a revision
  *     (`schedule:<id>@<rev>`), an approval, a commit's operation id;
  *   * `each`: every effect is its own (a lease release, which may be repeated

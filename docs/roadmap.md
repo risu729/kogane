@@ -379,9 +379,9 @@ traced or left explicitly unresolved.
 Issues: [#552](https://github.com/risu729/kogane/issues/552),
 [#553](https://github.com/risu729/kogane/issues/553).
 
-**Done when:** the layers 9 + 13 criteria hold for supported holdings, with an
-owner-decided price/FX selection policy
-([ADR 0056](adr/0056-as-of-price-fx-selection.md) leaves the values open).
+**Done when:** the layers 9 + 13 criteria hold for supported holdings, under the
+price/FX selection policy the owner decided on 2026-12-24
+([ADR 0056](adr/0056-as-of-price-fx-selection.md#amendment-2026-12-24-asset-value-on-a-date)).
 
 ### Phase 6 — Lots, cost basis and P&L
 
@@ -448,9 +448,10 @@ usage notices to Fumi at 14:30 UTC. This updates the 2026-11-09 sequencing
 decision. On 2026-12-24 seven collectors were chosen to start, Amazon was
 dropped, and several others wait
 ([route checks and decisions](new-collector-feasibility.md#member-sign-ins-2026-12-24-utc)).
-Continue work on the `partial` and `not_collected` entries of the provider
-data-type catalogue ([ADR 0087](adr/0087-provider-data-type-catalogue.md)),
-tracked under the per-source issues
+One of the seven, JP BANK Card, was put on hold on 2026-12-25. Continue work on
+the `partial` and `not_collected` entries of the provider data-type catalogue
+([ADR 0087](adr/0087-provider-data-type-catalogue.md)), tracked under the
+per-source issues
 [#441](https://github.com/risu729/kogane/issues/441)–[#454](https://github.com/risu729/kogane/issues/454).
 The [existing-collector gaps plan](plans/2026-11-existing-collector-gaps.md)
 (accepted 2026-11-09, 20:21 UTC) orders that work P0 → P3 and names one issue
@@ -467,8 +468,8 @@ new source touches and the checks common to all of them.
 | 4–5: accounts and instruments           | Provider-local identities, mappings and append-only corrections; instrument candidates on a page and an agent read, decided through the change lifecycle except SBI's bare domestic code onto its listing, adopted by rule `instrument-auto-v1`; per-source counts of their states ([ADR 0055](adr/0055-instrument-candidates.md), [0073](adr/0073-instrument-coverage-per-source.md)); aggregator-to-direct account containment candidates the same way ([ADR 0077](adr/0077-account-connection-candidates.md)) | Evidence-backed resolution across direct providers, aggregators and brokers; review of unresolved identities                                                                                                                                                 |
 | 6–7: reconciliation and economic events | Candidate matching, decisions, event/leg/allocation/obligation/settlement contracts; own-transfer proposals ([ADR 0057](adr/0057-own-transfer-proposals.md)), and a rule that adopts the transfers between SBI Shinsei accounts whose rows name each other ([ADR 0154](adr/0154-own-transfer-auto-rule.md))                                                                                                                                                                                                      | More transaction families and continuous event production from adopted observations                                                                                                                                                                          |
 | 8: reported state snapshots             | Adopted balance measurements, overlap handling and READ snapshots; reported state on a date (positions, provider valuations, balances, card payables, and MyJCB's scheduled skip payments listed beside them, never added); reported holdings changes between two dates, served by a route, an agent read and a panel of the `/state` page ([ADR 0075](adr/0075-reported-holdings-change-between-dates.md))                                                                                                      | Adoption across sources on a date, dated identity, liabilities beyond provider statements                                                                                                                                                                    |
-| 9 + 13: prices and valuation            | Price contracts, pure valuation functions, fixed report artifacts with a list route and a read-only page ([ADR 0072](adr/0072-report-artifact-pages.md)); as-of price/FX selection under explicit policies (values not yet decided)                                                                                                                                                                                                                                                                              | Price/FX acquisition, owner-decided selection policy values and portfolio valuation from actual holdings                                                                                                                                                     |
-| 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership and offers of more programmes                                                                                                                                                             |
+| 9 + 13: prices and valuation            | Price contracts, pure valuation functions, fixed report artifacts with a list route and a read-only page ([ADR 0072](adr/0072-report-artifact-pages.md)); as-of price/FX selection under the owner's approved policies; the yen value of securities, deposits and BTC on a date                                                                                                                                                                                                                                                                              | Showing the asset value on a page and over MCP; debts; products without a reading                                                                                                                                                     |
+| 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership                                                                                                                                                                                           |
 | 11: derived balances and positions      | Difference contracts and reconciliation readers; a pure fold from a start snapshot and adopted events, a commit-log knowledge selector, a query of up to 20 accounts at one cut, its route, agent tool, page ([ADR 0052](adr/0052-reconstructed-state-fold.md), [ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md), [ADR 0116](adr/0116-reconstructed-state-account-scope.md))                                                                                                                | Applying adopted events to a starting snapshot to reconstruct balances and quantities                                                                                                                                                                        |
 | 12 + 14: cost basis and P&L             | Input gates, some P&L decomposition functions, a pure lot/disposal-allocation engine over provisional inputs, and an adapter from selected revisions that answers unsupported until a securities writer exists ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md))                                                                                                                                                                                                                                     | A securities writer, transfers with carried cost, fee and FX evidence, persisted results, realized and unrealized P&L                                                                                                                                        |
 | 15: tax                                 | Refusal when required policy or inputs are missing                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Verified rules and tested outputs for a named jurisdiction, period and asset/account class                                                                                                                                                                   |
@@ -564,12 +565,10 @@ MoneyForward, and the same instrument held at different brokers, with explicit
 evidence. Preserve different products with similar names and unresolved
 references. Expose the existing correction history in the review flow.
 
-Collection timing depends on provider maintenance windows. The official-site
-re-survey only proposes window changes for an operator to accept
-([ADR 0050](adr/0050-maintenance-survey-proposals.md)); no page is enabled
-until the owner confirms its URL, terms and cadence, so the windows are still
-refreshed by hand, and pages that are PDFs, need a login or render with
-JavaScript stay manual ([schedules](schedules.md#official-site-re-survey)).
+Collection timing depends on provider maintenance windows. An agent re-reads the
+official pages on the 1st and the 15th of each month and records the windows
+that affect collection
+([schedules](schedules.md#re-reading-the-official-pages)).
 
 Source expansion remains part of this work: the inventory includes further
 payments, banks, overseas accounts and reward programs. Complete representative
@@ -722,7 +721,7 @@ the unvalued portion and its reasons.
 
 Contract: [calculation policies and reports](calculation-and-reports.md).
 
-### Layer 10 — Usable reward forecasts and conversion simulation
+### Layer 10 — Usable reward expiry forecasts
 
 Run this alongside the main financial sequence. Collect regular, promotional,
 restricted-use and pending buckets, qualifying activity and membership state.
@@ -730,13 +729,12 @@ Version the applicable terms with evidence and effective dates. Keep
 provider-displayed expiry separate from calculated expiry, and preserve unknown
 activity classification or rules.
 
-Populate verified offers with ratio, minimum, increment, cap, membership
-conditions, application deadline, arrival delay and fees. Simulate routes that
-meet a requested use and deadline, respecting shared quotas and availability.
+Exchange offers are not part of this work: the owner decided on 2026-12-25 03:44
+UTC that an agent looks a rate up when one is needed
+([rewards](rewards.md#seeded-exchange-offers)).
 
 **Done when:** actual holdings show near-term expiry and unknown expiry
-separately, and eligible conversion candidates explain expected quantities,
-timing and conditions. Executing a real exchange is outside this milestone.
+separately, on the page and to an agent.
 
 Contract: [rewards](rewards.md).
 
@@ -779,7 +777,7 @@ Contracts: [calculation policies and reports](calculation-and-reports.md),
 
 Use the same application services and results for UI and AI/MCP. Match review
 comes with reconciliation; valuation explanation comes with valuation; expiry
-and offer comparison come with rewards. Do not build separate AI arithmetic.
+comes with rewards. Do not build separate AI arithmetic.
 AI mappings/classifications remain proposals with evidence and model/version
 information, and humans can correct them.
 

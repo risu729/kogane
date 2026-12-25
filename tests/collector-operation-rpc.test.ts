@@ -28,6 +28,7 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as mufgCard from "../services/collector-mufg-card/src/storage.ts";
 import * as recruit from "../services/collector-recruit/src/inquiry.ts";
 import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
@@ -50,6 +51,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-myjcb": myjcb.SOURCE,
   "collector-prestia-bank": prestiaBank.PRESTIA_BANK_SOURCE,
   "collector-epos": epos.EPOS_SOURCE,
+  "collector-mufg-card": mufgCard.MUFG_CARD_SOURCE,
   // One Worker, one connection for each of its two member pages (ADR 0142).
   "collector-recruit": [recruit.RECRUIT_POINT_SOURCE, recruit.PONTA_SOURCE],
   "collector-yodobashi": yodobashi.YODOBASHI_SOURCE,
@@ -154,6 +156,10 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-globalpass": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the history.
   "collector-smart-ex": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every month of the activity.
+  "collector-jal-mileage-bank": "this.#run(cron, time, true)",
+  // Not a login decision either: a requested run reads every confirmed month.
+  "collector-mufg-card": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
 };
 
@@ -194,7 +200,7 @@ describe("collector entrypoints", () => {
       );
       // Two collectors treat an accepted request as the operator's decision
       // (ADR 0069, 2026-11-08 amendment), PRESTIA reads every statement
-      // and GLOBAL PASS every month; the rest run exactly as the alarm.
+      // and GLOBAL PASS, Smart EX and JAL every month; the rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");
       // V Point shares its collection runtime between scheduled RPC and durable owner jobs.

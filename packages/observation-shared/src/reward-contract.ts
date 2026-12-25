@@ -1,6 +1,5 @@
 // Wire contract shared by runtime validation and the rewards screen.
 import type { RewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
-import type { ExchangeCandidate } from "../../domain/src/reward-exchange.ts";
 import type { RewardProviderExpirySection } from "../../domain/src/reward-expiry-observations.ts";
 import type { Quantity } from "../../domain/src/values.ts";
 import type { TemporalValue } from "../../domain/src/time.ts";
@@ -28,17 +27,6 @@ export interface RewardBucketRow {
   observedExpiry: RewardTime | null;
   observedAt: RewardTime;
   sourceFactRefs: string[];
-}
-/**
- * `reasonCode` says why `candidates` is empty or short; null when every stored
- * offer of the programme was read. The candidates share one balance, so they
- * are alternatives and never add up.
- */
-export interface RewardExchange {
-  appliedOn: string;
-  zone: string;
-  candidates: ExchangeCandidate[];
-  reasonCode: "no_stored_offer" | "offer_set_too_large" | "offer_terms_unreadable" | null;
 }
 export interface RewardHoldingRow {
   /** Dated coverage of the acquisition-month breakdown, separate from the total. */
@@ -69,8 +57,6 @@ export interface RewardHoldingRow {
   }[];
   membership: { tier: string; valid: RewardTime; source: string; evidenceRefs: string[] }[];
   valueModel: { netAssetEligible: false; cashLikeRedemptionEstimate: null; reasonCode: string };
-  /** What the reported quantity would become under each stored offer, one offer at a time. */
-  exchange?: RewardExchange;
 }
 export interface RewardExpiryRow {
   holdingRef: string;

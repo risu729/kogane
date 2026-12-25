@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { validApiResponse } from "../../../packages/observation-shared/src/api-validation";
 import { collectionQualityApi, collectionQualityAvailable } from "../src/collection-quality-api";
 import * as agentApi from "../src/agent-api";
+import * as statusQuery from "../../../packages/application/src/query/collection-quality-status";
 import { queryCollectionQualitySummary } from "../../../packages/application/src/query/collection-quality";
 import { d1Executor } from "../../../packages/read-model/src/d1";
 import worker from "../src/worker";
@@ -329,9 +330,9 @@ describe("collection quality", () => {
     expect(await counts()).toEqual(before);
   });
 
-  it("serves the status view at ?view=status exactly, one line per configured job, and writes nothing (ADR 0045, 2026-11-19)", async () => {
+  it("serves the status view at ?view=status, one line per configured job in either detail, and writes nothing (ADR 0045, 2026-11-19 and 2026-12-25)", async () => {
     const before = await counts();
-    const path = `${PATH}?view=status`;
+    const path = `${PATH}?view=status&detail=full`;
     const response = await call(path);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -349,16 +350,42 @@ describe("collection quality", () => {
       state: "ok",
       notPublishing: [],
     });
+    // The summary is the default: the same jobs, paged, urgent states first.
+    const lines: { job: string; state: string }[] = [];
+    for (let offset: number | null = 0; offset !== null;) {
+      const answer = await call(`${PATH}?view=status&detail=summary&offset=${offset}`);
+      expect(answer.status).toBe(200);
+      const page = (await answer.json()) as {
+        detail: string;
+        sources: { job: string; state: string }[];
+        coverage: { nextOffset: number | null };
+      };
+      expect(validApiResponse(PATH, page, "summary")).toBe(true);
+      expect(page.detail).toBe("summary");
+      if (offset === 0) {
+        const { asOf: _named, ...named } = page as typeof page & { asOf: string };
+        const { asOf: _default, ...byDefault } = (await (
+          await call(`${PATH}?view=status`)
+        ).json()) as typeof named & { asOf: string };
+        expect(byDefault).toEqual(named);
+      }
+      lines.push(...page.sources);
+      offset = page.coverage.nextOffset;
+    }
+    expect(lines.map((line) => line.job).sort()).toEqual([...jobs].sort());
+    for (const line of lines)
+      expect(line.state).toBe(body.sources.find((entry) => entry.job === line.job)!.state);
+    const invalid = await call(`${PATH}?view=status&offset=-1`);
+    expect(invalid.status).toBe(400);
+    expect(((await invalid.json()) as { error: string }).error).toBe("invalid_offset");
     for (const refused of [
       `${PATH}?view=cells`,
       `${PATH}?view=Status`,
       `${PATH}?view=status&view=status`,
-      `${PATH}?view=status&offset=0`,
-      `${PATH}?offset=0&view=status`,
-      // The status view is compact already: it takes no `detail` (ADR 0123).
-      `${PATH}?view=status&detail=full`,
-      `${PATH}?view=status&detail=summary`,
-      `${PATH}?detail=full&view=status`,
+      `${PATH}?view=status&source=sony-bank`,
+      `${PATH}?view=status&detail=compact`,
+      // The full answer is unpaged.
+      `${PATH}?view=status&detail=full&offset=0`,
     ]) {
       const answer = await call(refused);
       expect(answer.status, refused).toBe(400);
@@ -368,6 +395,42 @@ describe("collection quality", () => {
     expect((await call(path, { method: "POST" })).status).toBe(405);
     expect((await call(path, { schema: false })).status).toBe(404);
     expect(await counts()).toEqual(before);
+  });
+
+  it("refuses a status page whose first line alone passes 8 KB, naming detail full, which serves it", async () => {
+    vi.spyOn(statusQuery, "queryCollectionQualityStatus").mockResolvedValue({
+      apiVersion: 1,
+      view: "status",
+      asOf: "2099-01-20T00:00:00.000Z",
+      sources: [
+        {
+          job: "sony-bank",
+          source: "sony-bank",
+          enabled: true,
+          lastRun: null,
+          lastSuccessAt: null,
+          failuresSinceSuccess: 0,
+          failureCode: null,
+          state: "ok",
+          notPublishing: Array.from({ length: 90 }, (_, index) => ({
+            dataset: `dataset-${String(index).padStart(3, "0")}`,
+            units: 1,
+            newestParsedCapture: null,
+            ageDays: 0,
+            reasons: ["parse_pending"],
+          })),
+        },
+      ],
+    });
+    const refused = await call(`${PATH}?view=status`);
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toMatchObject({
+      error: "result_limit_exceeded",
+      retryWith: { detail: "full" },
+    });
+    const full = await call(`${PATH}?view=status&detail=full`);
+    expect(full.status).toBe(200);
+    expect(validApiResponse(PATH, await full.json(), "full")).toBe(true);
   });
 
   it("is behind Access, GET-only, and absent from a store without the scheduling tables", async () => {

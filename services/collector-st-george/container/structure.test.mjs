@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { createStructureReader, structureLines } from "./structure.mjs";
+import { createStructureReader, stepLine, structureLines } from "./structure.mjs";
 
 const origin = "https://ibanking.stgeorge.com.au";
 const run = { runId: "11111111-1111-4111-8111-111111111111", invocation: "abc123" };
@@ -233,6 +233,57 @@ test("no value, visible text, account number or token reaches a line", async () 
     assert.ok(!named.text.includes(value), value);
 });
 
+test("a limit is the bank's own sentence, never a piece of another number", async () => {
+  const { parts, text } = await describe(`
+    <p>Statements from the last 7 years. Up to 500 transactions. Showing 26 to 50 of 60</p>
+    <p>Savings 112 879 123 456 789 statements</p><p>Card 4321-8765-1234-5678 of 2025</p>
+    <p>Spent $1,234 transactions</p><p>$12.50 month</p><p>Paid $1,250.75 year</p>
+    <p>Rent 01-12 of 2024</p><p>01/12/24 statement</p><p>Jan 31 statement</p><p>within 47 days</p>
+    <p>Payment 1 to 5 of 112 879 123 456</p><p>1 to 25 of 112<b>879456</b></p>
+    <p>4321–001 to 005 of 678</p><textarea>last 90 days</textarea><h2>last 30 year loan</h2><a>last 90 days</a>
+    <dl><dd>last 60 days</dd></dl>
+    <table><tr><td>last 12 months</td></tr></table>`);
+  assert.deepEqual(parts.limits, ["7 year", "500 transaction", "paged", "other"]);
+  for (const value of [
+    "112",
+    "26",
+    "789",
+    "5678",
+    "1234",
+    "234 ",
+    "75 year",
+    "2024",
+    "24 s",
+    "31",
+    "47",
+    "30",
+  ])
+    assert.ok(!text.replace(run.runId, "").includes(value), value);
+});
+
+test("what the page answers is filtered again outside it", () => {
+  const lines = structureLines(
+    {
+      limits: ["1234-5678 of 2025", "1 to 5 of 112", "31 statement", "last 7 years", "7 year"],
+      tables: [
+        {
+          rows: 2,
+          yearsBack: "J.Smith",
+          shapes: [
+            ["date text money", 2],
+            ["date Shop money", "$1.00"],
+          ],
+        },
+      ],
+    },
+    { ...run, page: "portfolio" },
+  ).map((line) => JSON.parse(line));
+  assert.deepEqual(lines.find(({ part }) => part === "limits").items, ["other", "7 year"]);
+  assert.deepEqual(lines.find(({ part }) => part === "tables").items, [
+    { shown: false, rows: 2, shapes: ["date text money: 2", "other: 0"] },
+  ]);
+});
+
 test("a failing, unanswered or refused read writes nothing more and never throws", async () => {
   const lines = [];
   let reads = 0;
@@ -280,14 +331,27 @@ test("lines are bounded in size and number, and a bad run id is unknown", () => 
     ],
   };
   const lines = structureLines(raw, { runId: "not a run id", page: "portfolio" });
-  assert.ok(lines.length > 3 && lines.length <= 40);
-  assert.ok(lines.every((line) => line.length < 9_000));
+  assert.ok(lines.length > 3 && lines.length <= 80);
+  // Workers Logs cuts a container's line here.
+  assert.ok(lines.every((line) => Buffer.byteLength(line) < 4_096));
   const parsed = lines.map((line) => JSON.parse(line));
   assert.ok(parsed.every((line) => line.runId === "unknown" && !("ordinal" in line)));
   assert.deepEqual(parsed[0].items, [
     { id: "large", method: "get", tooLong: true },
     { id: "short", method: "get" },
   ]);
+  const many = {
+    links: Array.from({ length: 5_000 }, (_, index) => ({ ...link(index), card: index })),
+  };
+  assert.equal(structureLines(many, { ...run, page: "portfolio" }).length, 80);
+  const key = "field".repeat(15);
+  const keys = Array.from({ length: 40 }, (_, index) => key + "abcdefgh"[index % 8]);
+  const step = stepLine(run, {
+    page: "statements",
+    outcome: "opened",
+    routes: Array(9).fill(`https://ibanking.stgeorge.com.au/${key}?${keys.join("&")}`),
+  });
+  assert.ok(Buffer.byteLength(step) < 4_096);
   assert.deepEqual(parsed.find(({ part }) => part === "cards")?.items, [{ tooLong: true }]);
   assert.equal(
     parsed.filter(({ part }) => part === "links").flatMap(({ items }) => items).length,
