@@ -445,7 +445,7 @@ id).
 
 2026-12-25. `card-use-notice@1.0.0` reads the mail SMBC Card or JCB sends within
 minutes of a card use ([ADR 0159](adr/0159-card-use-notice-mails.md)) into
-`card_use_notice_observations` (migration 0181), one row per mail:
+`card_use_notice_observations` (migration 0182), one row per mail:
 
 - `issuer_source_id`: `vpass` or `myjcb`, the source whose statement lists the
   same use later
@@ -752,6 +752,17 @@ codes remain stored; CSV's reference-information column remains separate
 evidence. Synthetic read-model tests freeze shipped SQL and verify the intended
 delta on scaled/random CORE stores and plans; collector tests verify the actual
 failed and successful terminal paths.
+
+## Mizuho: read pages of shorter periods (ordinary-history 1.2.0)
+
+2026-12-24. When a history does not fit on one page the collector reads it as
+shorter periods. `mizuho-ordinary-history@1.2.0` reads such a page from the unit
+`ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` and refuses a row
+whose day lies outside it (`artifact-page-period-mismatch`). Rows, amounts and
+external ids are unchanged. The transaction list now shows a Mizuho row once
+over all captures
+([ADR 0022, amendment 2026-12-24](adr/0022-registration-artifact-datasets.md#amendment-2026-12-24-mizuho-history-rows-have-an-identity-in-the-list)).
+`mizuho-account-list@1.0.3` changes only its code digest (the shared module).
 
 ## Mizuho: read the empty ordinary history page (ordinary-history 1.1.0)
 

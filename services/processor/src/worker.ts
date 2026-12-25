@@ -447,7 +447,7 @@ const fields = {
     "observedAt",
     "rawLocator",
   ],
-  // A card use the issuer mailed about (ADR 0159, migration 0181). Declared
+  // A card use the issuer mailed about (ADR 0159, migration 0182). Declared
   // outside the `Observation` union for the same reason
   // (`packages/parsers/src/card-use-notice.ts`).
   card_use_notice: [
@@ -604,7 +604,7 @@ const CARD_USE_NOTICE_PARSERS: readonly string[] = ["card-use-notice"];
  * `card_use_notice` reaches the processor through a cast, like the two kinds
  * above: a row from any other parser, or of any shape but the declared one,
  * fails the parse with `parse_contract_invalid`. The table's CHECK constraints
- * (migration 0181) stay the last line.
+ * (migration 0182) stay the last line.
  */
 export function cardUseNoticeRows(parserName: string, observations: readonly unknown[]): void {
   const keys = ["kind", ...fields.card_use_notice].sort().join(",");

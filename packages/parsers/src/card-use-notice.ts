@@ -1,5 +1,5 @@
 // The seventh observation kind: "the card issuer mailed that this card was
-// used" (ADR 0159), stored in `card_use_notice_observations` (migration 0181),
+// used" (ADR 0159), stored in `card_use_notice_observations` (migration 0182),
 // append-only like every observation table. It is not a transaction: the card's
 // statement lists the same use days later, and only that row is counted. No
 // balance, purchase, settlement, identity or release-comparison path reads it.

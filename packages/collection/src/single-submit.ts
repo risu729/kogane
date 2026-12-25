@@ -42,7 +42,8 @@ const address = (url: string) => url.split(/[?#]/u, 1)[0]!;
  * return. A rejection here means that nothing may be submitted.
  *
  * A 307 or 308 answer moves the same POST to another address. That hop is let
- * through once, and its address is then guarded as well.
+ * through once, and its address is then guarded as well. One that points back to
+ * the same address is stopped like any other repeat.
  *
  * The page's other requests go on unchanged, but no longer through a service
  * worker, which would send the POST where the page can't stop it. Nothing else

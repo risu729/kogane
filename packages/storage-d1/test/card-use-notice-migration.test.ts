@@ -1,11 +1,11 @@
-// Migration 0181: `card_use_notice_observations` (ADR 0159). Every row and
+// Migration 0182: `card_use_notice_observations` (ADR 0159). Every row and
 // value here is synthetic.
 import { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { CORE_MIGRATIONS_URL, migrationFiles, migrationSql } from "../src/migrations.ts";
 import { seedPilotRows } from "./core-fixture.ts";
 
-const MIGRATION = "0181_card_use_notice_observations.sql";
+const MIGRATION = "0182_card_use_notice_observations.sql";
 const row = {
   parse_run_id: 1,
   mail_ref: "b".repeat(64),

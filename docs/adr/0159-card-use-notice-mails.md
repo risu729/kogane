@@ -58,7 +58,7 @@ electronic money, and three of its statement rows had no notice.
   up to that issuer's next readable mail. The status view shows nothing, because
   it lists jobs and this source has none.
 - A row goes to its own append-only table, `card_use_notice_observations`
-  (migration 0181). It is not a transaction, so no balance, purchase, bill,
+  (migration 0182). It is not a transaction, so no balance, purchase, bill,
   transfer or identity reader can count it (INV06).
 - The mail starts no login and no collection.
 

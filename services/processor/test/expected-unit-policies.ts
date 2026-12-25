@@ -146,9 +146,9 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
   ),
   policy("myjcb", "jpoint-history", "myjcb-jpoint-history", {
     policy_id: "coverage-v1",
-    required_parser_version: "1.0.2",
+    required_parser_version: "1.0.3",
     replaces_previous_on_complete_empty: 0,
-    updated_at_ms: 1798070400000,
+    updated_at_ms: 1798156800000,
   }),
   // 0104 (ADR 0120) advances the reader to the one that keeps the card name.
   policy("vpass", "credit-snapshot", "vpass-credit-snapshot", {
