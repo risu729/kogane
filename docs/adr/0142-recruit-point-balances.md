@@ -52,7 +52,9 @@ The displayed Recruit row alone does not identify the terms, so retain its
 displayed local date and classify the holding as unclassified. The five
 restricted holdings carry site references. Their earliest dates and the
 unknown quantities expiring on those dates remain on the balance facts.
-No lot expiry, renewal, priority or conversion is computed.
+No lot expiry, renewal, priority or conversion is computed. The
+[amendment of 2026-12-25](#amendment-2026-12-25-utc--earliest-days-in-the-expiry-list)
+shows the earliest dates in the expiry list.
 
 ## Consequences
 
@@ -112,3 +114,49 @@ tells the owner that a new balance is in use, which a changed page would not.
 Offline Chromium tests exercise the form guards, the single submit and both page
 readers. A synthetic test takes both connections from the terminal to READ. A
 production sign-in, the first collection and READ need separate verification.
+
+## Amendment 2026-12-25 UTC — earliest days in the expiry list
+
+- Status: proposed
+- Scope: showing the earliest expiry of each site-limited balance. Lot sizes,
+  history and scheduled additions stay out.
+
+**Context.** The owner wants to see when points expire. The earliest date of a
+site is stored only in the metadata of its balance observation, so the expiry
+list shows these balances without a date, also when a part expires within days.
+
+**Options considered.**
+
+- The date as the observed expiry of the whole site balance. The page does not
+  say that all of it expires that day.
+- A new kind of row for a date without a quantity. This needs a new contract
+  through READ, the API and the page.
+- A provider display section
+  ([ADR 0068](0068-provider-reward-expiry-subsets.md)) for the balance, with the
+  date and a missing quantity.
+
+**Decision.** The third option. The section is taken from the stored metadata of
+the same observation, so no parser version, migration or new capture is needed.
+Its one display has the date and a quantity with the status `missing` and the
+reason `expiring_quantity_not_displayed`. A site with zero points gets no
+section, because nothing there can expire. A balance above zero without a
+readable date gets a section with the coverage `unknown`. The projection release
+becomes `reward-projection-v7`, which rebuilds the list from the claims that
+already exist. The claims and the promotion release do not change.
+
+**Consequences.** The date is a display and not the deadline of a bucket: the
+summary counts it under `providerDisplays` and adds it to no total. The display
+may cover the whole balance or a part of it; the page does not tell. The site's
+bucket also stays in the list without a date, because it has none for its whole
+quantity. The summary prints the three earliest displays of all programmes, so
+Recruit days can leave no line for a later J-POINT day; `counts` includes it,
+and the full page or a request for one programme shows it. From the deployment
+until the first `v7` snapshot is published, and again after a rollback, the
+expiry read answers 503 and a cursor of an older snapshot 410, as with every
+projection release. The holdings are not affected.
+
+**Verification.** A sealed-run test checks the three dated sites and the two
+empty ones of the synthetic page, and another reads them from a published READ
+snapshot. A read-model test checks the missing and the
+impossible date. A page test checks that the date is shown with the reason in
+place of an amount.

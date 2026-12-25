@@ -104,6 +104,7 @@ const REASON_LABELS: Record<string, string> = {
   deadline_calendar_unreadable:
     "期限を数える暦（タイムゾーンと日の区切り）の保存値を読み取れないため、期限を算定していません",
   provider_expiry_unparsed: "取得元の期限表示を読み取れませんでした",
+  expiring_quantity_not_displayed: "この日に失効する量は取得元に表示がありません",
   provider_expiry_not_a_calendar_date: "取得元の期限表示が暦日として成立しません",
   stored_expiry_invalid: "保存された期限の形式を読み取れませんでした",
   holding_cut_by_page:
@@ -476,13 +477,18 @@ function ReadExpiry({ row }: { row: RewardReadExpiryRow }): ReactNode {
   );
 }
 
+const PROVIDER_EXPIRY_LABELS: Readonly<Record<string, string>> = {
+  "program:j-point": "J-POINT",
+  "program:recruit-point": "リクルートポイント（サイト限定）",
+};
+
 function ProviderExpirySection({ section }: { section: RewardProviderExpirySection }): ReactNode {
   return (
     <Panel
       id={domId("reward-provider-expiry", section.holdingRef, section.parentBucketRef)}
       // One section per provider bucket: two accounts of one programme are two
       // sections, told apart by the bucket they describe.
-      title={`${section.programId === "program:j-point" ? "J-POINT" : section.programId} ／ 取得元の失効予定表示（${section.parentBucketRef}）`}
+      title={`${displayLabel(PROVIDER_EXPIRY_LABELS, section.programId)} ／ 取得元の失効予定表示（${section.parentBucketRef}）`}
       note="保有ポイントのうち、取得元が失効予定として表示した分です。合計残高へは加算しません。"
     >
       <div className="panel-body">

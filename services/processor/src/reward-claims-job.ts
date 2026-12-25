@@ -192,6 +192,18 @@ export const PROMOTION_RULES: readonly PromotionRule[] = [
     bucketKind: "unclassified",
     restrictionRefs: [],
   },
+  {
+    sourceId: "ponta",
+    parserName: "ponta-balance",
+    metric: "displayed_ponta_points",
+    sourceAccountEquals: "ponta:member:points",
+    programId: "program:ponta",
+    holdingRef: "program:ponta:member",
+    unitRef: "points:ponta",
+    // The passbook shows one amount without naming regular or limited points.
+    bucketKind: "unclassified",
+    restrictionRefs: [],
+  },
   ...RECRUIT_LIMITED_SITES.map(({ key }): PromotionRule => ({
     sourceId: "recruit-point",
     parserName: "recruit-point-balances",
@@ -260,6 +272,7 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   }
   if (rule.sourceAccountEquals)
     clauses.push(`b.source_account=${parameter(rule.sourceAccountEquals)}`);
+  if (rule.sourceId === "ponta") clauses.push(`b.instrument=${parameter("PONTA_POINT")}`);
   if (rule.sourceId === "recruit-point") clauses.push(`b.instrument=${parameter("RECRUIT_POINT")}`);
   if (rule.sourceId === "yodobashi")
     clauses.push(`b.instrument=${parameter("YODOBASHI_GOLD_POINT")}`);
@@ -370,6 +383,7 @@ const CONSTRAINT_FAILURE = /constraint failed|SQLITE_CONSTRAINT/u;
 
 function matches(rule: PromotionRule, row: CandidateRow): boolean {
   if (rule.sourceId !== row.source_id || rule.metric !== row.metric) return false;
+  if (rule.sourceId === "ponta" && row.instrument !== "PONTA_POINT") return false;
   if (rule.sourceId === "recruit-point" && row.instrument !== "RECRUIT_POINT") return false;
   if (rule.sourceId === "yodobashi" && row.instrument !== "YODOBASHI_GOLD_POINT") return false;
   if (rule.parserName !== row.parser_name) return false;
@@ -448,7 +462,12 @@ function bucketExpiry(rule: PromotionRule, row: CandidateRow): TemporalValue | n
   // The through-day is shown for the whole total, not for one lot of it.
   if (rule.sourceId === "yodobashi")
     return observedExpiry(koganeField(row.extra_json, "displayedExpiry"), "Asia/Tokyo");
-  // A restricted site's earliest expiry cannot date its entire quantity.
+  // Ponta's two display strings carry brackets and a suffix; the parser joined
+  // them into one civil day.
+  if (rule.sourceId === "ponta")
+    return observedExpiry(koganeField(row.extra_json, "validThrough"), "Asia/Tokyo");
+  // A restricted site's earliest expiry cannot date its entire quantity. The
+  // expiry list shows it apart, without a quantity (`captureProviderExpirySections`).
   if (
     rule.sourceId === "recruit-point" &&
     rule.sourceAccountEquals === "recruit-point:member:common"

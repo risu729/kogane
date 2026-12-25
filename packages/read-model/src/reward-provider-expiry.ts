@@ -5,12 +5,17 @@
 // (ADR 0107), never both. A lot is a balance claim too, but its own fact is an
 // acquisition-bucket stock carrying its own observed expiry month, not a total:
 // it is no parent, and gets no section that would call its expiry unconfirmed.
+//
+// A site-limited Recruit balance is a parent too: its page shows the earliest
+// expiry in it, without the quantity that expires that day (ADR 0142).
 import { isRecord } from "../../domain/src/guards.ts";
 import {
   validRewardProviderExpiryDisplayMetadata,
+  type RewardProviderExpiryDisplayMetadata,
   type RewardProviderExpirySection,
 } from "../../domain/src/reward-expiry-observations.ts";
 import type { SqlExecutor } from "./reader.ts";
+import { parseLocalDate } from "../../domain/src/time.ts";
 import type { RewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
 import { observedAtValue, rewardBucket, type RewardBucketSqlRow } from "./rewards.ts";
 
@@ -57,22 +62,74 @@ export function observedJPointLots(buckets: readonly RewardBucketSqlRow[]): Rewa
 /** The metric of the J-POINT total fact a provider display section belongs to. */
 const JPOINT_TOTAL_METRIC = "displayed_jpoint_total";
 
+const RECRUIT_PROGRAM = "program:recruit-point";
+/** The metric of a site-limited Recruit balance. */
+const RECRUIT_LIMITED_METRIC = "displayed_site_limited_points";
+
 interface ParentFact {
   id: number;
   parse_run_id: number;
   metric: string;
+  raw_locator: string;
   extra_json: string;
 }
+
+function isParent(row: RewardBucketSqlRow): boolean {
+  if (row.source_fact_kind !== "balance") return false;
+  if (row.program_id === "program:j-point") return !selectedLot(row);
+  // Nothing is held at a site with zero points, and its page shows no date.
+  return (
+    row.program_id === RECRUIT_PROGRAM &&
+    row.bucket_kind === "restricted" &&
+    !(row.quantity_status === "exact" && row.quantity_coefficient === "0")
+  );
+}
+
+/** The part of a site's balance that expires first. The page names its day and
+ * not its size, so the size is missing: never the site's whole balance. */
+function recruitDisplays(
+  parent: RewardBucketSqlRow,
+  fact: ParentFact,
+  kogane: Record<string, unknown>,
+): RewardProviderExpiryDisplayMetadata | null {
+  const day = kogane.earliestExpiry;
+  if (typeof day !== "string" || parseLocalDate(day) === null) return null;
+  return {
+    coverage: "observed",
+    reasonCode: null,
+    displays: [
+      {
+        displayRef: "earliest",
+        scope: "holding-subset",
+        quantity: {
+          unitRef: parent.unit_ref,
+          value: { status: "missing", reasonCode: "expiring_quantity_not_displayed" },
+        },
+        expires: { kind: "local-date", value: day, zone: "Asia/Tokyo", basis: "provider" },
+        rawLocator: `${fact.raw_locator}.earliestExpiry`,
+      },
+    ],
+  };
+}
+
+function displaysOf(parent: RewardBucketSqlRow, fact: ParentFact | undefined): unknown {
+  if (!fact) return null;
+  try {
+    const extra: unknown = JSON.parse(fact.extra_json);
+    if (!isRecord(extra) || !isRecord(extra._kogane)) return null;
+    return parent.program_id === RECRUIT_PROGRAM
+      ? recruitDisplays(parent, fact, extra._kogane)
+      : extra._kogane.rewardExpiryDisplays;
+  } catch {
+    return null;
+  }
+}
+
 export async function captureProviderExpirySections(
   sql: SqlExecutor,
   buckets: readonly RewardBucketSqlRow[],
 ): Promise<RewardProviderExpirySection[]> {
-  const parents = buckets.filter(
-    (row) =>
-      row.program_id === "program:j-point" &&
-      row.source_fact_kind === "balance" &&
-      !selectedLot(row),
-  );
+  const parents = buckets.filter(isParent);
   if (parents.length === 0) return [];
   const facts: ParentFact[] = [];
   // D1 limits each statement to 100 bind parameters, below the 200-row capture bound.
@@ -80,7 +137,7 @@ export async function captureProviderExpirySections(
     const chunk = parents.slice(offset, offset + 100);
     facts.push(
       ...(await sql.all<ParentFact>(
-        `SELECT id,parse_run_id,metric,extra_json FROM balance_observations WHERE id IN (${chunk.map(() => "?").join(",")})`,
+        `SELECT id,parse_run_id,metric,raw_locator,extra_json FROM balance_observations WHERE id IN (${chunk.map(() => "?").join(",")})`,
         chunk.map((row) => row.source_fact_id),
       )),
     );
@@ -94,18 +151,12 @@ export async function captureProviderExpirySections(
   // coverage below, as a total's would.
   const totals = parents.filter((parent) => {
     const fact = factOf(parent);
-    return fact === undefined || fact.metric === JPOINT_TOTAL_METRIC;
+    const metric =
+      parent.program_id === RECRUIT_PROGRAM ? RECRUIT_LIMITED_METRIC : JPOINT_TOTAL_METRIC;
+    return fact === undefined || fact.metric === metric;
   });
   return totals.map((parent) => {
-    const fact = factOf(parent);
-    let metadata: unknown;
-    try {
-      const extra: unknown = fact ? JSON.parse(fact.extra_json) : null;
-      metadata =
-        isRecord(extra) && isRecord(extra._kogane) ? extra._kogane.rewardExpiryDisplays : null;
-    } catch {
-      metadata = null;
-    }
+    const metadata = displaysOf(parent, factOf(parent));
     const admitted =
       validRewardProviderExpiryDisplayMetadata(metadata) &&
       metadata.displays.every((display) => display.quantity.unitRef === parent.unit_ref)
