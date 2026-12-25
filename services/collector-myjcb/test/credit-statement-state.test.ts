@@ -14,7 +14,7 @@ import {
 } from "../src/parsers";
 import { myJcbRunPlan } from "../src/shared-collection";
 import { HumanRequiredError, StopConditionError } from "../src/types";
-import worker, { runSharedCollection } from "../src/worker";
+import { alarmCollection, runSharedCollection } from "../src/worker";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { readTerminal } from "../../../packages/collection/src/index";
 import { creditMenu } from "./synthetic-myjcb";
@@ -717,12 +717,9 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
         ]),
         DATA: data,
       } as unknown as Env;
-      // A partial run is a finished run: the cron does not throw.
-      await worker.scheduled?.(
-        { scheduledTime: Date.now(), cron: "0 21 * * *", noRetry: () => {} },
-        env,
-        { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext,
-      );
+      // A partial run is a finished run.
+      const result = await alarmCollection(env, "0 21 * * *", Date.now());
+      expect(result.status).toBe("completed");
     } finally {
       fetchSpy.mockRestore();
       logs.forEach((spy) => spy.mockRestore());

@@ -1,6 +1,5 @@
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { afterEach, expect, spyOn, test } from "bun:test";
-import worker from "../src/worker";
 import { alarmCollection } from "../src/worker";
 import * as mobileAuth from "../src/mobile-auth";
 const restores: Array<() => void> = [];
@@ -81,7 +80,7 @@ test.each(["vpass-shared-collection", "vpass-daily-collection-complete", "all"])
       VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
       VPASS_ID: "synthetic-user",
       VPASS_PASSWORD: "synthetic-password",
-    } as unknown as Parameters<typeof worker.scheduled>[1];
+    } as unknown as Parameters<typeof alarmCollection>[0];
     const result = await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
     expect(result, JSON.stringify({ requests: fetcher.mock.calls.length, records })).toEqual({
       status: "completed",
@@ -111,13 +110,10 @@ test("scheduled login failure produces a correlated terminal record and safe R2 
   const data = new FakeR2Bucket();
   const env = {
     DATA: data,
-  } as unknown as Parameters<typeof worker.scheduled>[1];
-  await expect(
-    worker.scheduled(
-      { scheduledTime: Date.parse("2026-09-05T00:00:00Z") } as ScheduledController,
-      env,
-    ),
-  ).rejects.toThrow("Missing Worker secret");
+  } as unknown as Parameters<typeof alarmCollection>[0];
+  expect(
+    (await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"))).status,
+  ).toBe("failed");
   expect(records).toContainEqual(
     expect.objectContaining({
       source: "vpass",
@@ -189,7 +185,7 @@ test("each Vpass request is traced under its stage and operation without credent
     VPASS_DEVICE_ID: secrets.deviceId,
     VPASS_ID: secrets.id,
     VPASS_PASSWORD: secrets.password,
-  } as unknown as Parameters<typeof worker.scheduled>[1];
+  } as unknown as Parameters<typeof alarmCollection>[0];
   const result = await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
   expect(result.status).not.toBe("completed");
   const trace = lines.filter((line) => line.event === "collector-trace");
@@ -270,7 +266,7 @@ test("the login token and card keys Vpass returns are registered before the next
     VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
     VPASS_ID: "synthetic-user",
     VPASS_PASSWORD: "synthetic-password",
-  } as unknown as Parameters<typeof worker.scheduled>[1];
+  } as unknown as Parameters<typeof alarmCollection>[0];
   await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
   const trace = lines.filter((line) => line.event === "collector-trace");
   expect(trace).toContainEqual(

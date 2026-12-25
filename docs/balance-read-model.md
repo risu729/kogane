@@ -536,8 +536,8 @@ cannot disagree.
 ## Rebuild and invalidation
 
 The scheduled job (`services/processor/src/balance-projection-job.ts`, one call
-from `scheduled`) first continues any unfinished build from the input that build
-fixed; one that a deploy left behind under older releases is
+from `runScheduled`) first continues any unfinished build from the input that
+build fixed; one that a deploy left behind under older releases is
 [retired, and the next tick starts again](read-model-d1.md#identity-and-the-limit-it-fixes).
 Without an unfinished build it captures a new input and, if the resulting
 snapshot id is already sealed, does nothing but advance the pointer's watermark.

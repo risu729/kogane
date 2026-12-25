@@ -2434,11 +2434,6 @@ export async function consumeTerminalNotifications(
 }
 
 export default {
-  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
-    await meteredInvocation("scheduled", env, (metered, context) =>
-      runScheduled(metered, defaultStages, undefined, context),
-    );
-  },
   /**
    * R2 event notifications for the shared DATA bucket (U08). The queue only
    * wakes the Processor sooner; the terminal in R2 is the record, so a
