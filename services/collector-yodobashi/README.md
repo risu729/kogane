@@ -21,13 +21,20 @@ sent to the provider:
 
 | Code | Meaning |
 | --- | --- |
-| `login-none` | No active vault item matches the sign-in page |
-| `login-several` | More than one matches, and not exactly one is marked with the `kogane` field |
+| `login-none` | No active vault item matches the sign-in page and carries this Worker's ID in its `kogane` field |
+| `login-several` | More than one item does. This collector is written for one account, so it does not take the first of several |
 | `login-missing` | The item has no username or no password |
-| `login-unsupported` | The vault can't evaluate the item, a value has a line break or another control character, or the answer has an unknown form |
+| `login-unsupported` | The vault can't evaluate the item, the `kogane` field of a matching item is hidden, occurs twice or holds anything but Worker IDs, a value has a line break or another control character, or the answer has an unknown form |
 | `login-refused` | The vault does not accept this Worker or its binding |
 | `login-disconnected` | Recludat has no usable connection to Bitwarden |
 | `login-unavailable` | Both attempts failed: no identity token, no answer within 60 seconds, a failed call or a temporary failure that the vault reported |
+
+The browser names itself `Chrome` instead of `HeadlessChrome` in its user agent,
+because the provider does not answer the second name. The owner decided this
+([ADR 0144](../../docs/adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
+With a name set this way the browser also stops sending its `sec-ch-ua` client
+hints and `navigator.userAgentData` is empty. `navigator.webdriver` stays
+`true`.
 
 1. Open the account page. The provider redirects a signed-out visitor to its
    sign-in page and is expected to return there afterwards.
@@ -47,8 +54,14 @@ reloads itself would make the browser post the form again, so
 later POST to that address before it leaves; the trace counts them as
 `login-repeats-blocked`. Only a 307 or 308 answer that names another address is
 followed there once with the same form.
+The guard also stops a form that the page submits by itself before the run
+clicks, counts it under the same name, and the run ends as
+`login-form-unsupported`.
 It stops at a refused page (403 or 429), a CAPTCHA or code request, another form
 or an unconfirmed sign-in. It answers none of them and never retries.
+`login-not-sent` means that a step before the click failed, such as an account
+page that did not answer, so nothing was submitted. `login-unconfirmed` means
+that the provider may have received the login.
 
 The Processor owns the schedule. CORE 0172 seeds a **disabled** daily job at
 08:05 JST (`5 23 * * *` in UTC). Requests use the same `ScheduledCollection`
@@ -92,19 +105,22 @@ outcome of the balance.
 ## First production check
 
 1. [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   lists the ID of this Worker; a Worker that is deleted and created again has a
-   new one and needs a Recludat release first. Kogane's release applies the
+   lists the ID of this Worker, and the vault item carries it in its `kogane`
+   field. A Worker that is deleted and created again has a new ID and needs both
+   again. Kogane's release applies the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one collection. Whether a fresh browser can sign in unattended is
-   unverified until then. A `login-` code from the table above is about the
-   vault; the provider was not contacted. On `verification-required`,
-   `access-refused` or `login-unconfirmed`, read the `collector-trace` lines of
-   the run before any second attempt.
+   and request one collection. Two on 2026-12-25 read the login, but
+   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc).
+   The owner allowed one further run, with the changed browser name and one
+   sign-in attempt; whatever it ends with, ask before another. A `login-` code
+   from the table above is about the vault; the provider was not contacted. On
+   `verification-required`, `access-refused` or `login-unconfirmed`, read the
+   `collector-trace` lines of the run before any second attempt.
 3. Check the published balance and its reward holding. Then enable the
-   schedule. If
-   the history asked for the password again, replace the check with the reason
+   schedule, once the owner has seen the result of that run. If the history
+   asked for the password again, replace the check with the reason
    `no_page` in `WITHOUT_USAGE_CHECK`, or it reads overdue after 35 days.
 
 ## Local verification

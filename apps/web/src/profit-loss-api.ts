@@ -1,6 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, getJson, useFeatures } from "./api.ts";
 import {
+  BITCOIN_GAINS_PATH,
+  validBitcoinDaysPage,
+  validBitcoinTradesPage,
+  type BitcoinDay,
+  type BitcoinTrade,
+} from "../../../packages/observation-shared/src/bitcoin-gains-contract.ts";
+import {
   INVESTMENT_INCOME_PATH,
   validInvestmentIncomePage,
   type DividendPayment,
@@ -125,6 +132,41 @@ function useIncome<T extends DividendPayment | StockSale>(view: "dividends" | "s
       return {
         items: pages.flatMap((page) => page.items as T[]).reverse(),
         capturedAt: pages[0]!.capturedAt,
+      };
+    },
+    retry: false,
+  });
+}
+/** Oldest first, both from one state of the store. */
+export interface BitcoinGains {
+  days: BitcoinDay[];
+  trades: BitcoinTrade[];
+  capturedAt: string | null;
+}
+
+/** The BTC at SBI VCトレード: each day's gain, and each trade's. */
+export function useBitcoinGains() {
+  const features = useFeatures();
+  return useQuery({
+    queryKey: ["profit-loss", "bitcoin"],
+    enabled: features.known && features.reportedStateOnDate,
+    queryFn: async ({ signal }): Promise<BitcoinGains> => {
+      const [days, trades] = await Promise.all([
+        wholeList(BITCOIN_GAINS_PATH, { view: "days" }, validBitcoinDaysPage, signal),
+        wholeList(BITCOIN_GAINS_PATH, { view: "trades" }, validBitcoinTradesPage, signal),
+      ]);
+      const { capturedAt, tradesCapturedAt } = days[0]!;
+      // A capture that lands in between would move a page's rows or pair two states.
+      if (
+        [...days, ...trades].some(
+          (page) => page.capturedAt !== capturedAt || page.tradesCapturedAt !== tradesCapturedAt,
+        )
+      )
+        throw new ApiError(409, CHANGED);
+      return {
+        days: days.flatMap((page) => page.items).reverse(),
+        trades: trades.flatMap((page) => page.items).reverse(),
+        capturedAt,
       };
     },
     retry: false,

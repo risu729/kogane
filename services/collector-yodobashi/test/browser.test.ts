@@ -27,12 +27,16 @@ let signedIn = false;
 /** What the login POST answers, and whether it opens a member session. */
 let login: Answer & { accepted: boolean };
 let account: Answer;
+/** What the account page answers a visitor who is not signed in. */
+let visitor: Answer;
 let history: Answer;
 let form = FORM;
 let posts: { url: string; body: string }[] = [];
+let userAgents = new Set<string>();
 const lines: string[] = [];
 
-const run = browserRun((method, url, body) => {
+const run = browserRun((method, url, body, userAgent) => {
+  if (new URL(url).hostname === new URL(ACCOUNT).hostname) userAgents.add(userAgent);
   // Chromium's own services post too, to other hosts and without the password.
   if (
     method === "POST" &&
@@ -43,7 +47,7 @@ const run = browserRun((method, url, body) => {
     return login;
   }
   if (url === LOGIN) return { html: form };
-  if (url === ACCOUNT) return signedIn ? account : { redirect: LOGIN };
+  if (url === ACCOUNT) return signedIn ? account : visitor;
   if (url === HISTORY) return signedIn ? history : { redirect: LOGIN };
   return { html: "<p>synthetic page</p>" };
 });
@@ -53,13 +57,15 @@ beforeEach(() => {
   signedIn = false;
   login = { accepted: true, redirect: ACCOUNT };
   account = { html: accountPage() };
+  visitor = { redirect: LOGIN };
   history = { html: EMPTY_HISTORY };
   form = FORM;
   posts = [];
+  userAgents = new Set();
   lines.length = 0;
 });
 
-function open(credentials: Partial<Parameters<typeof openSession>[1]> = {}) {
+function open(credentials: Partial<Parameters<typeof openSession>[1]> = {}, navigationMs?: number) {
   const trace = createTrace("yodobashi", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
@@ -68,6 +74,7 @@ function open(credentials: Partial<Parameters<typeof openSession>[1]> = {}) {
     { ...MEMBER, beforeLogin: async () => {}, ...credentials },
     trace,
     1_000,
+    navigationMs,
   );
 }
 
@@ -98,6 +105,8 @@ test("one submit reaches the dated balance and the empty history", async () => {
   await run.closed();
   expect(recorded).toBe(1);
   expect(posts.map((post) => post.url)).toEqual([LOGIN_POST]);
+  // One name for the whole visit, without the word the provider does not answer.
+  expect([...userAgents]).toEqual([expect.stringMatching(/^Mozilla\/5\.0 .* Chrome\/[\d.]+ /u)]);
   const sent = new URLSearchParams(posts[0]!.body);
   expect(Object.fromEntries(sent)).toEqual({
     postToken: "synthetic-token",
@@ -198,13 +207,67 @@ test.each<[string, () => string, string]>([
   expect(posts).toEqual([]);
 });
 
+test("a provider that does not answer is told apart from an unconfirmed sign-in", async () => {
+  visitor = { silent: true };
+  let recorded = 0;
+  const session = await open({ beforeLogin: async () => void recorded++ }, 500);
+  expect(await code(session.signIn())).toBe("login-not-sent");
+  await session.close();
+  await run.closed();
+  expect([posts, recorded]).toEqual([[], 0]);
+  expect(lines.join("\n")).toContain("login-page");
+  expect(lines.join("\n")).not.toContain("member-login");
+});
+
+test("a page that submits its form by itself sends nothing", async () => {
+  // On the last character, so that no further typing hides a late report.
+  const early = `document.querySelector("#password").addEventListener("input", ({ target }) => {
+    if (target.value.length === ${MEMBER.password.length}) target.form.submit();
+  })`;
+  form = `${FORM}<script>${early}</script>`;
+  let recorded = 0;
+  const session = await open({
+    beforeLogin: async () => {
+      recorded++;
+      await Bun.sleep(20);
+    },
+  });
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  await run.closed();
+  expect([posts, recorded]).toEqual([[], 0]);
+});
+
+test("a page that submits its form while the attempt is recorded sends nothing", async () => {
+  const late = `document.querySelector("#password").addEventListener("input", ({ target }) => {
+    if (target.value.length === ${MEMBER.password.length})
+      setTimeout(() => target.form.submit(), 900);
+  })`;
+  form = `${FORM}<script>${late}</script>`;
+  const session = await open({ beforeLogin: () => Bun.sleep(1_000) });
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  await run.closed();
+  expect(posts).toEqual([]);
+});
+
+test("a submitted login without an answer is unconfirmed and not sent again", async () => {
+  login = { accepted: false, silent: true };
+  const session = await open({}, 2_000);
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  await run.closed();
+  expect(posts).toHaveLength(1);
+  // It waits for the navigation limit, and a trace of a silent page adds more.
+}, 20_000);
+
 test("nothing is submitted once the run may no longer sign in", async () => {
   const session = await open({
     beforeLogin: async () => {
       throw new Error("synthetic lost lease");
     },
   });
-  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  expect(await code(session.signIn())).toBe("login-not-sent");
   await session.close();
   expect(posts).toEqual([]);
 });

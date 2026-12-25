@@ -53,7 +53,8 @@ repository and the issue alone.
 5. **Production check.** A username and password come from Recludat, not from a
    Worker secret ([ADR 0160](adr/0160-collector-logins-from-recludat.md); copy
    [Yodobashi](../services/collector-yodobashi/README.md#runtime-profile)), once
-   Recludat lists the new Worker's ID. The owner sets any other secret after the
+   Recludat lists the new Worker's ID and the vault item carries it in one text
+   field named `kogane`. The owner sets any other secret after the
    first deploy (the pinned CLI refuses a new Worker whose required secrets were
    never set, so that deploy declares none and the Worker reports a missing
    secret itself; a later PR declares them; a secret saved in the dashboard
@@ -174,6 +175,8 @@ fail until a step is done.
 - A snapshot dataset needs its row in `dataset_snapshot_policies` (a
   migration, as PRESTIA's `0066_prestia_bank_snapshot_schedule.sql` does) and
   its pair in `SNAPSHOT_DATASETS` (`packages/parsers/src/snapshot-query.ts`).
+  Leave `required_parser_version` NULL unless
+  [older results must not be shown](parser-coverage.md#when-a-release-pins-its-parser-version).
 - A parser that emits transaction or position rows needs its entry in the
   transaction-family registry (`packages/domain/src/event-families.ts`,
   [ADR 0053](adr/0053-transaction-family-registry.md); guard:

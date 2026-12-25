@@ -105,11 +105,11 @@ snapshot is never lost over a label; the read checks the same shape again.
 
 Migration `0104_vpass_credit_card_name_policy.sql` advances the shipped
 credit-snapshot policy's `required_parser_version` from `1.0.2` to `1.1.0`, as
-0102 did, retaining every operator choice. Membership pins the version
-exactly, so between the deploy and the first 1.1.0 parse of a card's newest
-capture the card has no current credit snapshot. The incremental lane parses
-the next daily capture (21:00 UTC) under 1.1.0, and the repair lane re-parses
-the stored ones.
+0102 did, retaining every operator choice. Membership pinned the version exactly
+until CORE 0187, so between the deploy and the first 1.1.0 parse of a card's
+newest capture the card has no current credit snapshot. The incremental lane
+parses the next daily capture (21:00 UTC) under 1.1.0, and the repair lane
+re-parses the stored ones.
 
 ### `kogane.identity.read` `collection: account-list`
 

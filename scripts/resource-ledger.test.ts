@@ -77,7 +77,7 @@ const ledger = buildResourceLedger(REPO_ROOT);
 const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [
   "kogane-globalpass-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=COLLECTOR_CONTAINER>GlobalPassCollectorContainer do-migrations=v1[sqlite:GlobalPassCollectorContainer] do-exports=- containers=GlobalPassCollectorContainer:./Dockerfile:basic:2 browser=BROWSER vpc=MESH>tunnel:6b0ccf30-68b2-494e-baa8-f4f9f3e46b33,CF_EGRESS>network:cf1:network services=- assets=- vars=COLLECTOR_SCHEMA_VERSION,RELAY_PUBLIC_URL secrets=- sha256=e05d04abfa36ae34770963d14fb30bed75cf2623586b674fc0bc5f58cce5a892",
   "kogane-mobile-suica-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=BROWSER vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION secrets=JRE_ID_CREDENTIAL_JSON sha256=e767766c5d6578cd00c616b2846d4eba4181e9f1a628362c71ebc7edb42f6531",
-  "kogane-moneyforward-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION,LINK_REFRESH_ENABLED secrets=- sha256=36142ab0bf9a5bf5c177a0a6180d2dfdd6d319a6a2b207d7b1a448e207f70460",
+  "kogane-moneyforward-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION secrets=- sha256=522205a612e4250d12b9ba7ffe38cf73cba0bd7eae0ab9cfcdc5b1a716c31831",
   "kogane-myjcb-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=BROWSER vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION,MYJCB_CARD_SWITCH secrets=- sha256=c759846398061ba5af36657d4def28e92c400af1051036f0dab64641d7a71412",
   "kogane-sbi-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=- vars=COLLECTOR_SCHEMA_VERSION secrets=- sha256=cefa9efd086c145e112197e696c1a5d37649e3480d9473bbba565887ba96e566",
   "kogane-sbi-shinsei-collector-poc config=wrangler.jsonc live=true role=deployed email=false crons=- d1=SCHEDULE_DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60 r2=DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=COLLECTOR_CONTAINER>SbiShinseiCollectorContainer do-migrations=v1[sqlite:SbiShinseiCollectorContainer] do-exports=- containers=SbiShinseiCollectorContainer:./Dockerfile:basic:2 browser=- vpc=MESH>tunnel:6b0ccf30-68b2-494e-baa8-f4f9f3e46b33 services=- assets=- vars=COLLECTOR_SCHEMA_VERSION,RELAY_PUBLIC_URL secrets=- sha256=4467f75826295ae770c36334c5ff24795e43476464186a8a2e2739431a58e211",
@@ -271,6 +271,7 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
           "kogane-smart-ex-collector",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
+          "kogane-sumishin-sbi-bank-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
           "kogane-wester-collector",
@@ -481,6 +482,7 @@ describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", ()
         "kogane-jal-mileage-bank-collector wrangler.jsonc",
         "kogane-wester-collector wrangler.jsonc",
         "kogane-smart-ex-collector wrangler.jsonc",
+        "kogane-sumishin-sbi-bank-collector wrangler.jsonc",
         "kogane-mufg-card-collector wrangler.jsonc",
         // Prepared only: disabled synthetic conformance, not a live deployment.
         "kogane-d1-conformance-20261009 wrangler.jsonc",

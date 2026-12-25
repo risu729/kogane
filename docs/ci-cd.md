@@ -341,8 +341,16 @@ remove that Worker's `.cloudflare/output` first
 Until the Action can pass `--force`, set a secret that is not one of the four
 [Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
-`wrangler`, not `dash` (read from the versions API on 2026-12-24), and
-`cf deploy` checks only a Worker marked `dash` or `api`.
+`wrangler`, not `dash` (read from the versions API on 2026-12-24). What it
+leaves in the field below has not been read yet.
+
+`cf deploy` 1.4.0 decides from the Worker's `last_deployed_from`, not from the
+source of its newest version. For `dash` it compares the configurations as
+above; for `api` it stops every run in CI (read from its source). Changing a
+secret does not always change that field: deleting one through the API on
+2026-12-24 and 2026-12-25 made a version with the source `api` on 12 Workers,
+and the field stayed `cf_cli`. Nine of them had been released again by
+2026-12-25 00:04 UTC, all without a stop.
 
 ### What the release job does, in order
 

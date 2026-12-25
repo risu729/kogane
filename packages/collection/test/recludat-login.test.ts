@@ -11,7 +11,6 @@ import {
 } from "../src/recludat-login";
 
 const LOGIN = {
-  name: null,
   username: "synthetic@example.invalid",
   password: "syntheticpassword",
 };
@@ -61,14 +60,19 @@ test("one read gives the saved username and password", async () => {
   expect(tokens).toEqual(["synthetic-token-1"]);
 });
 
-test("several marked logins keep their names and requested fields", async () => {
-  const marked = { ...LOGIN, name: "card-a", fields: { phoneLast4: "0000" } };
-  const passkeyOnly = { name: "card-b", username: "synthetic-b", password: null };
-  const { options } = setup([ok(marked, passkeyOnly)]);
-  expect(await readLogins(options)).toEqual([marked, { ...passkeyOnly, fields: {} }]);
+test("every account of one site is returned with its requested fields", async () => {
+  const first = { ...LOGIN, fields: { phoneLast4: "0000" } };
+  const passkeyOnly = { username: "synthetic-b", password: null };
+  const { options } = setup([ok(first, passkeyOnly)]);
+  expect(await readLogins(options)).toEqual([first, { ...passkeyOnly, fields: {} }]);
 });
 
-test.each(["none", "several", "missing", "unsupported", "refused", "disconnected"] as const)(
+test("a further property of a login is not passed on", async () => {
+  const { options } = setup([ok({ ...LOGIN, name: null })]);
+  expect(await readLogins(options)).toEqual([{ ...LOGIN, fields: {} }]);
+});
+
+test.each(["none", "missing", "unsupported", "refused", "disconnected"] as const)(
   "the answer %s ends the read at once",
   async (status) => {
     const { options, tokens } = setup([{ status, field: "synthetic" }, ok(LOGIN)]);
@@ -156,7 +160,7 @@ test.each<[string, unknown]>([
   ["no logins", { status: "ok" }],
   ["an empty list", ok()],
   ["a login that is text", ok("synthetic")],
-  ["an absent password", ok({ name: null, username: "synthetic" })],
+  ["an absent password", ok({ username: "synthetic" })],
   ["a username that is a number", ok({ ...LOGIN, username: 1 })],
   ["a field that is not text", ok({ ...LOGIN, fields: { phoneLast4: 1 } })],
   ["fields that are a list", ok({ ...LOGIN, fields: ["synthetic"] })],
@@ -170,7 +174,7 @@ test.each<[string, unknown[], string]>([
   ["no username", [{ ...LOGIN, username: null }], "login-missing"],
   ["no password", [{ ...LOGIN, password: null }], "login-missing"],
   ["an empty password", [{ ...LOGIN, password: "" }], "login-missing"],
-  ["two logins", [LOGIN, LOGIN], "login-several"],
+  ["two accounts", [LOGIN, { ...LOGIN, username: "synthetic-b" }], "login-several"],
 ])("a password sign-in refuses %s", async (_name, logins, expected) => {
   const { options } = setup([ok(...logins)]);
   expect(await code(readPasswordLogin(options))).toBe(expected);

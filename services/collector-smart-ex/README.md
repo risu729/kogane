@@ -5,15 +5,22 @@ Observed pages:
 [points](../../docs/sources/smart-ex.md#ex-point-pages-2026-12-24-utc),
 [usage history](../../docs/sources/smart-ex.md#usage-history-2026-12-24-utc) ·
 [ADR 0153](../../docs/adr/0153-smart-ex-points.md),
-[ADR 0155](../../docs/adr/0155-smart-ex-usage-history.md)
+[ADR 0155](../../docs/adr/0155-smart-ex-usage-history.md),
+[ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)
 
 ## Runtime profile
 
 The `kogane-smart-ex-collector` Worker opens a fresh desktop browser with the
 `BROWSER` binding for the whole collection. There is no Container, Durable
-Object, saved login or stored browser state. The owner supplies `SMART_EX_ID`
-(the 10-digit member ID) and `SMART_EX_PASSWORD` as Worker secrets; without them
-a run stops before the browser starts.
+Object, saved login or stored browser state.
+
+The run first reads the member ID and password from Recludat's vault with the
+[shared reader](../../packages/collection/src/recludat-login.ts). The `LOGIN`
+binding's `url` property is the sign-in page, and the `IDENTITY` binding gives a
+new identity token for each read. A temporary failure of the vault is asked
+again once, after 60 seconds. Without exactly one login, or with a member ID
+that is not 10 digits or a password that is not printable ASCII, the run stops
+before a browser starts, and nothing is sent to the provider.
 
 A run opens the
 [sign-in page](https://shinkansen2.jr-central.co.jp/RSV_P/smart_index.htm),
@@ -28,21 +35,22 @@ pressed only if its action code is the observed one. Receipt, booking, change,
 refund, point use and LINE controls are never pressed.
 
 A verification request, a rejected sign-in or any other page ends the run, and
-nothing is retried. If the answer to the sign-in reloads itself, the browser
-would post the password again on its own, so
+nothing at the provider is retried. If the answer to the sign-in reloads itself,
+the browser would post the password again on its own, so
 [`guardSingleSubmit`](../../packages/collection/src/single-submit.ts) stops
-every repeat. The trace counts the posts, the repeats and the dialogs.
-A dialog is dismissed, except the one that asks before a page is left. When the
-answer to the sign-in is not the menu, the trace keeps its address. It also
-keeps the refusal line, redacted, if the form is shown again, and only the
-matching word on any other page.
+every repeat. The trace counts the posts, the repeats and the dialogs. A dialog
+is dismissed, except the one that asks before a page is left. When the answer to
+the sign-in is not the menu, the trace keeps its address. It also keeps the
+refusal line, redacted, if the form is shown again, and only the matching word
+on any other page.
 
 The Processor owns the schedule. CORE 0174 seeds a **disabled** daily job at
 08:00 JST (`0 23 * * *` in UTC), outside the nightly closure of the site's usage
 history. Requests use the same `ScheduledCollection` entrypoint and
 `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait is limited to
 20 seconds, 45 for the answer to the sign-in, and no sign-in or inquiry starts
-after 240 seconds. Logs contain counts, closed codes and a redacted trace.
+later than 240 seconds after the login was read. Logs contain counts, closed
+codes and a redacted trace.
 
 ## What gets stored
 
@@ -85,19 +93,17 @@ travel site.
 | `navigation-failed`                                     | A point page, the usage history or its search did not load                         |
 | `inquiry-unsupported`                                   | One page is not the observed one. Only its unit fails, and the others are stored    |
 | `not-attempted`                                         | An earlier failure ended the run before this unit                                   |
-| `not-configured`, `browser-unavailable`, `run-deadline` | A missing or malformed secret, no Browser Run session, or out of time               |
+| `browser-unavailable`, `run-deadline`                   | No Browser Run session, or out of time                                              |
+| `login-none`, `login-several`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no usable login ([what each means](../collector-yodobashi/README.md#runtime-profile)); no browser was started |
 
 ## First production check
 
 1. Check that the release applied the
-   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
-   owner set both secrets with
-   `wrangler secret put NAME --name kogane-smart-ex-collector`, not in the
-   dashboard: a secret saved there stops the next release at this Worker. The
-   first deployment declares no required secret, because the pinned CLI refuses
-   a new Worker whose required secrets were never set. Afterwards declare both
-   names in `secrets.required` in `wrangler.jsonc` and as `bindings.secret()` in
-   `cloudflare.config.ts`.
+   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
+   [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+   lists the ID of this Worker, and the vault item carries it in its `kogane`
+   field. A Worker that is deleted and created again has a new ID and needs both
+   again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `smart-ex`. Whether the site accepts a sign-in

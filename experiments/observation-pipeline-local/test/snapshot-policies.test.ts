@@ -396,6 +396,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0184_sumishin_sbi_bank.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
         ),
         "utf8",
@@ -437,6 +444,7 @@ describe("dataset_snapshot_policies seed", () => {
           "d-point-balance",
           "jal-mileage-bank-miles-balance",
           "smart-ex-points-balance",
+          "sumishin-sbi-bank-balance",
           "epos-monthly-usage",
           "epos-payments",
           "mufg-card-billing-overview",

@@ -222,6 +222,13 @@ export const BALANCE_VALUE_RULES: readonly BalanceValueRule[] = deepFrozen<Balan
     basis: "stated-balance",
     units: null,
   },
+  {
+    sourceId: "sumishin-sbi-bank",
+    metric: "account_balance",
+    kind: "deposit",
+    basis: "stated-balance",
+    units: null,
+  },
 ]);
 
 /** The rule that reads a balance, or null when none does. */

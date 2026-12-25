@@ -12,7 +12,7 @@ import type { Artifact, DomesticSession } from "./types";
 import { assetHistoryArtifacts, readAssetHistoryResponse } from "./asset-history";
 import { collectCashHistory, readCashHistoryResponse } from "./cash-history";
 import { collectIncomeHistory, incomeHistoryUrl } from "./income-history";
-import { collectMailbox, type MailboxUnit } from "./mailbox";
+import { collectMailbox, type MailboxUnit, type MailboxWalk } from "./mailbox";
 import { MailboxHttp, mailboxMainLink } from "./mailbox-http";
 import type { MailboxError } from "./mailbox-bootstrap";
 import { IncomeHistoryError } from "../../../packages/parsers/src/parsers/sbi-income-history-schema";
@@ -115,7 +115,7 @@ export async function collectMainSiteArtifacts(options: {
   onMailboxArtifact?: (artifact: Artifact) => void;
   mailboxDeadline?: number;
   mailboxSignal?: AbortSignal;
-  deferMailbox?: (collect: (startIdentity: string | null) => Promise<void>) => void;
+  deferMailbox?: (collect: (walk: MailboxWalk) => Promise<void>) => void;
   onMailboxProgress?: (nextIdentity: string | null) => void;
 }): Promise<Artifact[]> {
   const to = options.to ?? jstDate(new Date());
@@ -130,7 +130,7 @@ export async function collectMainSiteArtifacts(options: {
   // The report link lives on the classic site, which the assets session alone
   // does not sign in to: it answers 301 to the login host (2026-11-22). Sign
   // in there the way the history pages do, then open the link on that host.
-  const collectReports = async (startIdentity: string | null) => {
+  const collectReports = async (walk: MailboxWalk) => {
     const classic = await signInClassicSite(options.session, auth).catch(() => {
       console.log(
         JSON.stringify({
@@ -159,7 +159,7 @@ export async function collectMainSiteArtifacts(options: {
         retain: options.onMailboxArtifact ?? retain,
         deadline: options.mailboxDeadline ?? Date.now(),
         signal: options.mailboxSignal ?? new AbortController().signal,
-        startIdentity,
+        walk,
         onProgress: (nextIdentity) => options.onMailboxProgress?.(nextIdentity),
         onUnit: (unit) => options.onMailboxUnit?.(unit),
         onError: (error) => {
@@ -259,7 +259,8 @@ export async function collectMainSiteArtifacts(options: {
     ...(options.onHistoryError === undefined ? {} : { onError: options.onHistoryError }),
   }))
     retain(artifact);
-  if (options.deferMailbox === undefined) await collectReports(null);
+  if (options.deferMailbox === undefined)
+    await collectReports({ since: null, startIdentity: null });
   return artifacts;
 }
 

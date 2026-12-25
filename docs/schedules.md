@@ -123,7 +123,7 @@ notices. SBI Shinsei's transfer/ATM-only notices do not block balance/history
 reads. Money Forward ME is not assigned Money Forward Cloud's maintenance hours.
 SBI VC's trading-system window conservatively defers session maintenance and
 collection. SMBC Direct and VPoint Pay remain unsupported for automatic login.
-Migration `0184` registered the pages of the sources scheduled after that
+Migration `0188` registered the pages of the sources scheduled after that
 snapshot. All were read on 2026-12-24 or 2026-12-25 (UTC); times are JST. The
 pages of PRESTIA and Smart EX list regular windows (`confirmed`); for the others
 none that stops the collection is known (`not-found`):
@@ -137,6 +137,7 @@ none that stops the collection is known (`not-found`):
 | `ponta`            | Notices per event on Recruit's host, where the collector reads; the last found was 8 September 2025, 00:00 to 06:20. Ponta's own [page](https://www.ponta.jp/c/maintenance.htm) states 01:00 to 06:00 daily, only for changes of member information                                                                                              |
 | `recruit-point`    | The same notices; no list of them was found                                                                                                                                                                                                                                                                                                   |
 | `smart-ex`         | Dated nights, 00:00 or 23:30 to about 05:30, when reservations stop, and each fourth Wednesday, 02:00 to 04:00, for operations that sign in to My Page. Not on the page: the usage history closes from 23:30 to 05:30 ([details](sources/smart-ex.md#ex-point-pages-2026-12-24-utc))                                                                                                                                                 |
+| `sumishin-sbi-bank` | Only an undated copy of its maintenance page, with dates of August 2022, could be read. It lists regular windows for single services such as foreign currency orders, and none in the hours of the daily job |
 | `wester-points`    | Dated nights of the WESTER member services, 00:00 to 05:00; listed up to 12 January 2027                                                                                                                                                                                                                                             |
 | `yodobashi`        | No maintenance page was found; the contact page is registered                                                                                                                                                                                                                                                                                 |
 

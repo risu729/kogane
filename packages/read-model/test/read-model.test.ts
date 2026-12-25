@@ -52,6 +52,14 @@ const JMB_UNIT_POLICIES = ["miles-activity", "miles-balance"].map((dataset) => (
   snapshot_selection: dataset === "miles-balance" ? 1 : 0,
 }));
 
+const SUMISHIN_SBI_UNIT_POLICIES = (["activity", "balance"] as const).map((dataset) => ({
+  source_id: "sumishin-sbi-bank",
+  parser_name: "sumishin-sbi-bank-" + dataset,
+  dataset,
+  unit_scope: "unit",
+  snapshot_selection: dataset === "balance" ? 1 : 0,
+}));
+
 const SMART_EX_UNIT_POLICIES = ["points-balance", "points-history", "usage-history"].map(
   (dataset) => ({
     source_id: "smart-ex",
@@ -611,6 +619,7 @@ describe("named concepts in the final SQL", () => {
         ...D_POINT_UNIT_POLICIES,
         ...JMB_UNIT_POLICIES,
         ...SMART_EX_UNIT_POLICIES,
+        ...SUMISHIN_SBI_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
           source_id: "mercari-family",
@@ -650,7 +659,7 @@ describe("named concepts in the final SQL", () => {
     expect(
       db
         .query(
-          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'merpay-points-balance', 'jal-mileage-bank-miles-balance', 'jal-mileage-bank-miles-activity', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'prestia-bank-statement', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'smart-ex-points-balance', 'smart-ex-points-history', 'smart-ex-usage-history', 'mercari-sales-history', 'mufg-card-billing-overview', 'mufg-card-confirmed-usage', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
+          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'merpay-points-balance', 'jal-mileage-bank-miles-balance', 'jal-mileage-bank-miles-activity', 'sumishin-sbi-bank-balance', 'sumishin-sbi-bank-activity', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'prestia-bank-statement', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'smart-ex-points-balance', 'smart-ex-points-history', 'smart-ex-usage-history', 'mercari-sales-history', 'mufg-card-billing-overview', 'mufg-card-confirmed-usage', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
         )
         .get(),
     ).toEqual({ n: 0 });
@@ -664,7 +673,7 @@ describe("named concepts in the final SQL", () => {
       {
         parser_name: "recruit-point-balances",
         policy_id: "coverage-v1",
-        required_parser_version: "1.0.0",
+        required_parser_version: null,
         replaces_previous_on_complete_empty: 0,
         unit_scope: "run",
         snapshot_selection: 1,
@@ -684,10 +693,10 @@ describe("named concepts in the final SQL", () => {
         )
         .all(),
     ).toEqual(
-      EPOS_UNIT_POLICIES.map(({ parser_name, snapshot_selection }) => ({
+      EPOS_UNIT_POLICIES.map(({ parser_name }) => ({
         parser_name,
         policy_id: "coverage-v1",
-        required_parser_version: snapshot_selection ? "1.0.0" : null,
+        required_parser_version: null,
         replaces_previous_on_complete_empty: 0,
       })),
     );
@@ -699,7 +708,7 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.3",
+      required_parser_version: null,
       replaces_previous_on_complete_empty: 0,
       unit_scope: "run",
     });
@@ -711,7 +720,7 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.2",
+      required_parser_version: null,
       replaces_previous_on_complete_empty: 0,
       unit_scope: "unit",
     });
@@ -723,10 +732,7 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      // 0053 inserted 1.0.0; 0056 moved it to 1.0.1, and 0059 to 1.0.2, the
-      // release that reads the stored boards. 0084 advances the equivalent reader
-      // after the shared CSV helper release.
-      required_parser_version: "1.0.3",
+      required_parser_version: null,
       replaces_previous_on_complete_empty: 0,
     });
     // The shadow comparison compiles on the production schema and reads the views.
@@ -806,6 +812,7 @@ describe("named concepts in the final SQL", () => {
         dataset: "foreign-ordinary-aud-balance",
         unit_scope: "unit",
       },
+      { parser_name: "sumishin-sbi-bank-balance", dataset: "balance", unit_scope: "unit" },
       { parser_name: "vpass-credit-snapshot", dataset: "credit-snapshot", unit_scope: "unit" },
     ]);
     expect(
@@ -896,6 +903,7 @@ describe("named concepts in the final SQL", () => {
         ...D_POINT_UNIT_POLICIES,
         ...JMB_UNIT_POLICIES,
         ...SMART_EX_UNIT_POLICIES,
+        ...SUMISHIN_SBI_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
           source_id: "mercari-family",

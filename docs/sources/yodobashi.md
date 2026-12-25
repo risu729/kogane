@@ -127,6 +127,28 @@ No CAPTCHA was visible before a submit. The page loads a script whose path
 (`/akam/`) belongs to Akamai, so a refusal after a submit is possible. The page
 after a fresh sign-in, a rejected sign-in and any challenge remain unobserved.
 
+### Browser Run visits, 2026-12-25 UTC
+
+Two requested collections, at 09:29 and 09:38 UTC, opened the account page and
+got no response within 30 seconds, not even the redirect to the sign-in page. No
+login was submitted, and no value was typed.
+
+The likely cause is the browser's user agent. These visits to public pages
+through Cloudflare's Browser Rendering API used no login:
+
+| User agent | Account page |
+| --- | --- |
+| `HeadlessChrome`, which the `BROWSER` binding sends | No response within 12 seconds, two of two visits (one on the sign-in page) |
+| Ordinary Chrome on Windows or Linux | Sign-in form within two seconds, every visit |
+
+The provider therefore seems to hold back a browser that says it is automated.
+Naming another browser would hide that, which
+[the collector guide](../new-collectors.md#1-order-of-work) leaves to the owner.
+The owner chose the ordinary name on 2026-12-25 at 12:06 UTC, with one sign-in
+attempt
+([ADR 0144](../adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
+The schedule stays disabled until the owner has seen the result of that attempt.
+
 ### Account inquiry projection
 
 [ADR 0144](../adr/0144-yodobashi-gold-point.md) defines a single

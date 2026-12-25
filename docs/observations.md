@@ -142,6 +142,17 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## ドコモSMTBネット銀行 yen deposit
+
+[ADR 0161](adr/0161-sumishin-sbi-bank-deposit.md) reads the JSON of the
+[balance and statement pages](sources/sumishin-sbi-bank.md#route-check-2026-12-25-utc).
+`sumishin-sbi-bank-balance` emits one `account_balance` in JPY for the main
+account's ordinary deposit. `sumishin-sbi-bank-activity` reads one month of its
+statement from the unit `activity:JPY:YYYY-MM`, with the bank's `irideDetailNo`
+as the external id and the sign taken from the deposit or withdrawal column.
+Other products are not read; the balance parse names their place in an
+informational issue.
+
 ## JMB valid miles and activity
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
@@ -674,8 +685,9 @@ metric, amount, `asOf` and locator is unchanged.
 
 Migration `0104_vpass_credit_card_name_policy.sql` advances the shipped
 credit-snapshot policy's exact `required_parser_version` to `1.1.0`, as 0102
-did, retaining every operator choice. Until a card's newest capture has a
-1.1.0 parse the card has no current credit snapshot: the next daily run is
+did, retaining every operator choice (CORE 0187 later removed the pin). Until a
+card's newest capture has a 1.1.0 parse the card has no current credit snapshot:
+the next daily run is
 parsed under 1.1.0 by the incremental lane, and the repair lane re-parses the
 stored captures; old parse runs and observations stay append-only. Production
 was not read for this release beyond the counts in the ADR. Tests:
@@ -2084,10 +2096,10 @@ What the releases do, and what they leave unknown:
 Deploying the parsers is enough to re-parse: the repair lane's cyclic scan
 creates a job per stored artifact for the new (parser, version) pair and drains
 them at its budget, and a replay plan per dataset does the same at once. The
-board's policy row pins its parser version exactly, so migration 0056 moves it
-to 1.0.1; the activity dataset's row pins none. The earlier frozen
-coverage-contract outputs are unchanged, and new cases freeze the observed
-shapes on synthetic fixtures
+board's policy row pinned its parser version exactly until CORE 0187, so
+migration 0056 moves it to 1.0.1; the activity dataset's row pins none. The
+earlier frozen coverage-contract outputs are unchanged, and new cases freeze the
+observed shapes on synthetic fixtures
 (`sbi-shinsei-parser-boundaries/top-accounts-balance-and-activity-window-end-not-stated.json`,
 `sbi-shinsei-parser-boundaries/exchange-rate-observed-board.json`). Whether
 every stored capture passes the checks after the first one is known only once
@@ -3160,7 +3172,9 @@ the artifact is read and parsed again, a new parse run is inserted, and
 new observation rows are written alongside the old ones. The run and all
 of its observations commit in one transaction, so a partially written
 observation set can never sit under a run marked `ok` — which would be
-indistinguishable from a source that really said less.
+indistinguishable from a source that really said less. Until a capture is read
+again its older result stays in use, unless the release
+[pins its version](parser-coverage.md#when-a-release-pins-its-parser-version).
 
 **Supersession is decided by comparing versions, not by insertion order.**
 `compareVersions` in `src/store.ts` compares dotted version strings

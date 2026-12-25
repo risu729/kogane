@@ -507,7 +507,7 @@ next to its coarse `collector-diagnostic` stage lines. Today:
 - PRESTIA bank: every request inside one `collect` operation;
 - Money Forward: every request, under its stage, inside one `collect`
   operation, and `account-details`, `monthly-fragments`, `asset-histories` and
-  `link-lists` counts;
+  `links` counts;
 - SBI VC Trade: every gateway request of a collection run, under its
   diagnostic stage (`gateway-cash-balances`, …); all go to one gateway path,
   so the stage names the read. Keepalive and re-authentication are not

@@ -12,3 +12,4 @@ INSERT INTO provider_maintenance_references VALUES('recruit-point','not-found','
 INSERT INTO provider_maintenance_references VALUES('smart-ex','confirmed','https://smart-ex.jp/topics/detail/?id=571','2026-12-25T04:28:00.000Z');
 INSERT INTO provider_maintenance_references VALUES('wester-points','not-found','https://www.jr-odekake.net/mainte.html','2026-12-25T04:28:00.000Z');
 INSERT INTO provider_maintenance_references VALUES('yodobashi','not-found','https://www.yodobashi.com/ec/support/inquiry/','2026-12-25T04:28:00.000Z');
+INSERT INTO provider_maintenance_references VALUES('sumishin-sbi-bank','not-found','https://www.netbk.co.jp/contents/company/info/maintenance/','2026-12-25T13:33:00.000Z');

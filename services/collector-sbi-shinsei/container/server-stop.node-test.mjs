@@ -3,20 +3,16 @@
 // server handles it itself. A rollout sends SIGTERM too, and waits.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { once } from "node:events";
 import http from "node:http";
 import net from "node:net";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const freePort = async () => {
-  const probe = net.createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address();
-  probe.close();
-  await once(probe, "close");
-  return port;
-};
+// Below the ports the kernel hands out. A freed one of those can go to the
+// server of another test, which then answers in place of ours.
+const testPort = () => randomInt(20_000, 30_000);
 const accepts = (port) =>
   new Promise((resolve) => {
     const socket = net.connect(port, "127.0.0.1", () => {
@@ -27,7 +23,7 @@ const accepts = (port) =>
   });
 
 async function start(context) {
-  const port = await freePort();
+  const port = testPort();
   const server = spawn(
     process.execPath,
     [fileURLToPath(new URL("./server.mjs", import.meta.url))],

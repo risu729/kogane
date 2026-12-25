@@ -281,16 +281,90 @@ adapter this ADR left to a later change: `adaptSelectionToLots` and
 selector's selected revisions to `provisional-lot-input-v0` inputs, run this
 engine under the caller's policy and pin the outer manifest, and
 `queryLotsOnSelection` (`packages/application/src/query/lots-on-selection.ts`)
-answers one holder at one cut without a route. The engine is unchanged. What
-the adapter refuses: every selection without a `security-quantity` claim
-(`security_quantity_writer_missing`, today's answer, since CORE 0070 refuses
-the book and no writer exists), a transfer (`transfer_contract_pending`), a
-corporate action (`corporate_action_unsupported`), a shape it cannot place
+answers one holder at one cut without a route. The engine is unchanged. What the
+adapter refuses: every selection without a `security-quantity` claim
+(`security_quantity_writer_missing`, the answer until the writer of
+[ADR 0157](0157-trade-events.md#the-writer) replaced that reason), a transfer
+(`transfer_contract_pending`), a corporate action
+(`corporate_action_unsupported`), a shape it cannot place
 (`writer_unsupported`), an unresolved, aggregate, unpinned or classless
 instrument (`instrument_unresolved`), a holder without a wrapper key
 (`holder_unresolved`), and every book a selector disposition touches
 (`knowledge_unlogged`, `identity_changed`, `claim_conflict`, `alias_conflict`,
 `revision_chain_inconsistent`); a missing time role, consideration, fee or FX
-rate stays unknown. It produces no snapshot, split or transfer input and no
-FX rate. The open items above (transfers, fee and FX evidence, the book key's
+rate stays unknown. It produces no snapshot, split or transfer input and no FX
+rate. The open items above (transfers, fee and FX evidence, the book key's
 wrapper, opening costs, corporate actions, date-only ordering) stay open.
+
+## Amendment (2026-12-25): the first caller, the BTC at SBI VC Trade
+
+- Status: proposed (accepted once live)
+- Issue: [#557](https://github.com/risu729/kogane/issues/557)
+
+The owner asked on 2026-12-25 for gains as a graph over time, for figures that
+an agent need not compute again, and for no tax calculation in Kogane. SBI VC
+Trade reports every spot trade but no usable gain, so this is the first gain
+Kogane computes itself.
+
+**Inputs.** The stored `sbi-vc-executions` rows of BTC/JPY from every published
+capture, one row per execution id, because a page lists only a part of the
+history; the newest capture's row stands for an id. The caller
+(`packages/domain/src/bitcoin-gains.ts`) builds `provisional-lot-input-v0`
+inputs from them directly instead of through the C adapter
+([ADR 0059](0059-lot-adapter-from-selected-revisions.md)), which needs
+security-quantity claims that nothing writes. The engine is unchanged.
+
+**Policy.** `moving-average`, `trade-date`, purpose `investment-analysis`, a
+sale's share of the cost rounded half-even to a whole yen and the rest carried.
+Moving average needs no choice of lot and matches the one running balance the
+exchange shows. Another method gives other gains, so every answer names its
+`method`, and the page and the tool say so. The purpose is never `tax`, which
+the engine still refuses.
+
+**Yen of a trade.** What the exchange books, not quantity × price:
+[Yen of a spot trade](../sources/sbi-vc-trade.md#2026-12-25-yen-of-a-spot-trade).
+It stays unknown (`trade_yen_unknown`) for a commission of a shape that was not
+observed (negative, or on a purchase), for a row that states no price or
+commission, and for one the exchange marks `isCorrectedOrderExec`, which was not
+seen either. An unknown purchase makes the cost of what is held unknown, an
+unknown sale only its own gain; both end the running total of gains.
+
+**Trades of one second.** Two sales in one second are an order tie to the
+engine. All trades of one direction in one second are therefore one input with
+the sum of their quantities and yen, and one item of the answer with its
+`fills`. A purchase and a sale in one second stay a tie: every cost from there
+on is unknown.
+
+**A day's gain.** The yen amount the exchange states beside the last balance of
+a Tokyo day, minus the cost of what the trades up to the exchange's own time of
+that balance leave; the run reads the trades after it. A day without a yen
+amount says `provider_value_missing`. A day without a balance is not listed and
+breaks the line on the page; the exchange lists a coin it holds none of as zero.
+
+**A balance the trades do not explain.** BTC that came or went another way has
+no cost here, and it may have done so at any time since the last balance that
+was explained. From there on every trade loses its cost and gain and every day
+its gain (`balance_not_explained_by_trades`, `cost_unknown`), also when a later
+balance happens to agree. An explained balance of zero starts anew; the running
+total of gains stays unknown. More sold than bought casts the same doubt, and
+neither it nor an order tie starts anew. A transfer in and out again between two
+balances, or before the first stored one, cannot be noticed.
+
+**Refused as a whole.** More than one account (`409 several_accounts`; one was
+ever seen, and two are two books) and a stored row without a readable quantity
+or direction (`409 bitcoin_record_unreadable`).
+
+**Where.** `GET /api/v2/bitcoin-gains?view=summary|days|trades`,
+`kogane.bitcoin-gains.read`, and the BTC panels of the page 損益の推移. Nothing
+is stored: the answer is computed on each read from at most 5,000 trades and
+5,000 days, past which it is `413 result_limit_exceeded`, never a part.
+
+Not covered: another coin or another quote currency, transfers of BTC in or out
+(they have no cost; none was seen in the stored records on 2026-12-25), leverage
+trades and lending rewards.
+
+Tested by `packages/domain/test/bitcoin-gains.test.ts` (arithmetic, ties,
+unknown costs and unexplained balances),
+`services/app/test/page-read-bitcoin-gains.test.ts` (route, tool, repeated
+captures, days, paging) and `apps/web/test/profit-loss.browser.test.ts` (the
+page), with synthetic trades only.

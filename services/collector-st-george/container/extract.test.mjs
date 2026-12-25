@@ -162,6 +162,29 @@ test("masked account identity and arbitrary scripted anchor are refused", async 
   }
 });
 
+test("the parts of a description are one text, however the page separates them", async () => {
+  const row = (description) =>
+    `<tr>${["01/06/2026", description, "", "$1.00", "", "$4.00"].map((cell) => `<td>${cell}</td>`).join("")}</tr>`;
+  for (const [description, expected] of [
+    ["Purchase 01 <br>\n Synthetic shop", "Purchase 01 Synthetic shop"],
+    ["Purchase 01<br>Synthetic shop", "Purchase 01 Synthetic shop"],
+    ["<span>Purchase 01</span><span>Synthetic shop</span>", "Purchase 01 Synthetic shop"],
+    ["Purchase 01<!-- x -->", "Purchase 01"],
+  ]) {
+    const { transactions } = await withPage(
+      "/ibank/accountDetails.action?index=2",
+      `<div id="accountDetailWrap">${identity}<div id="transaction-all"><table id="txnHistoryTable">
+        <thead><tr>${["Date", "Description", "Category", "Debit", "Credit", "Balance"].map((name) => `<th>${name}</th>`).join("")}</tr></thead>
+        <tbody>${row(description)}</tbody></table></div></div>`,
+      (page) => page.evaluate(extractAccountDetails),
+    );
+    assert.deepEqual(
+      transactions.map((entry) => entry.description),
+      [expected],
+    );
+  }
+});
+
 const readPortfolio = (cards, rest = "") =>
   withPage(
     "/ibank/viewAccountPortfolio.html",
