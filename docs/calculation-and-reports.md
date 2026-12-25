@@ -91,8 +91,9 @@ one chosen stock by day (`GET /api/v2/holding-gains`,
 
 - a day is represented by its last complete capture in Tokyo time, and a day on
   which the stock was not held or not captured is not listed;
-- a stock held in two account classes, or under two deposit types
-  (`sourceAccount`), is two items and is not added up;
+- a stock held in two account classes, under two deposit types
+  (`sourceAccount`) or on two markets (`market`) is two items and is not added
+  up;
 - the cost is the value minus the gain. In every stored row (checked on
   2026-12-25) that equals quantity × acquisition price, and for Japanese stocks
   the provider's own purchase amount (`kaitsuke_price`);

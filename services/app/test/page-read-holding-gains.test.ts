@@ -20,6 +20,7 @@ interface Holding {
   account: string | number;
   /** The deposit type of a Japanese stock, when two share an account class. */
   deposit?: string;
+  market?: string;
   quantity: string;
   /** Yen, then dollars for a US stock. */
   unitCost: [string, string?];
@@ -92,11 +93,12 @@ async function capture(
     );
     return [
       env.DB.prepare(
-        `INSERT INTO position_observations(parse_run_id,source_account,security_code,security_name,quantity_text,quantity_scale,currency,raw_locator,extra_json)
-         VALUES(?,?,?,?,?,0,?,?,?)`,
+        `INSERT INTO position_observations(parse_run_id,source_account,market,security_code,security_name,quantity_text,quantity_scale,currency,raw_locator,extra_json)
+         VALUES(?,?,?,?,?,?,0,?,?,?)`,
       ).bind(
         parseId,
         account,
+        holding.market ?? null,
         holding.code,
         `合成 ${holding.code}`,
         holding.quantity,
@@ -161,6 +163,9 @@ beforeAll(async () => {
     // One account class under two deposit types, and a class that is no text.
     { ...domestic("9100", "general", "1105", "100"), deposit: "type-1" },
     { ...domestic("9100", "general", "1305", "300"), deposit: "type-2" },
+    // One deposit type on two markets: each keeps its own amounts.
+    { ...domestic("9102", "general", "1105", "100"), market: "XTKS" },
+    { ...domestic("9102", "general", "1405", "400"), market: "XNGO" },
     { ...domestic("9101", "", "1105", "100"), account: 7, deposit: "type-3" },
   ]);
   // Two captures on one Tokyo day: the later one stands for it.
@@ -184,6 +189,8 @@ beforeAll(async () => {
     foreign("ZZZ", "NISA", "44600", "311.00"),
     { ...foreign("ZZY", "NORMAL", "44500", "0"), metrics: unstated },
   ]);
+  // An older day, so that the newest list stays as it is.
+  await capture("2026-09-20T00:00:00Z", "foreign", [foreign("ZZ B", "NORMAL", "44500", "310.00")]);
 }, 60_000);
 
 const body = async (args: { view: string; code?: string; offset?: number }) => {
@@ -254,6 +261,19 @@ describe(TOOL, () => {
       ["general", "sbi:type-1", "100"],
       ["general", "sbi:type-2", "300"],
     ]);
+  });
+
+  it("tells one stock on two markets apart by market", async () => {
+    const { items } = await body({ view: "history", code: "9102" });
+    expect(items.map((item: any) => [item.sourceAccount, item.market, item.gain])).toEqual([
+      ["sbi:general", "XTKS", "100"],
+      ["sbi:general", "XNGO", "400"],
+    ]);
+  });
+
+  it("lists a ticker with a space, and reads it by that code", async () => {
+    const { items } = await body({ view: "history", code: "ZZ B" });
+    expect(items).toMatchObject([{ code: "ZZ B", list: "foreign" }]);
   });
 
   it("answers an account class it cannot read as null", async () => {

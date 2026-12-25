@@ -25,6 +25,7 @@ export interface HoldingGainRow {
   parser_name: string;
   /** The list, and for a Japanese stock its deposit type. */
   source_account: string;
+  market: string | null;
   code: string;
   name: string | null;
   account: unknown;
@@ -76,7 +77,7 @@ const DOMESTIC = `p.parser_name='${HOLDING_LISTS.domestic}'`;
 export function holdingGainsSql(code: string | null, offset: number): PageSql {
   return {
     sql: `WITH ${CAPTURES}
-SELECT po.id,p.day,p.fetched_at AS captured_at,p.parser_name,po.source_account,po.security_code AS code,po.security_name AS name,
+SELECT po.id,p.day,p.fetched_at AS captured_at,p.parser_name,po.source_account,po.market,po.security_code AS code,po.security_name AS name,
  CASE WHEN ${DOMESTIC} THEN json_extract(po.extra_json,'$._kogane.accountType') ELSE json_extract(po.extra_json,'$.specificAccountCode') END AS account,
  po.quantity_text AS quantity,po.currency,
  CASE WHEN ${DOMESTIC} THEN ${metric(["acquisition_unit_price"])} ELSE json_extract(po.extra_json,'$.acquisitionPrice') END AS unit_cost,

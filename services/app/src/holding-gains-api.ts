@@ -91,6 +91,7 @@ function item(row: HoldingGainRow): HoldingGain {
     name: row.name || null,
     account: typeof row.account === "string" && row.account !== "" ? row.account : null,
     sourceAccount: row.source_account,
+    market: row.market || null,
     quantity: text(decimal(row.quantity)),
     ...amounts(price(row.unit_cost), row.value, row.gain),
     own:

@@ -17,8 +17,22 @@ import { EmptyState, Notice, Nullable, Panel, QueryBoundary } from "../ui.tsx";
 
 /** A day without a capture leaves a gap. */
 const NEXT_DAY = 1;
-const keyOf = (item: HoldingGain) => `${item.sourceAccount} ${item.code} ${item.account ?? ""}`;
+const keyOf = (item: HoldingGain) =>
+  `${item.sourceAccount} ${item.market ?? ""} ${item.code} ${item.account ?? ""}`;
 const nameOf = (item: HoldingGain) => `${item.code} ${item.name ?? ""}`.trim();
+
+/** The account class, with what tells two holdings apart that would read the same. */
+function accountOf(item: HoldingGain, all: readonly HoldingGain[]): string {
+  const account = item.account ?? "記録なし";
+  if (all.every((one) => one === item || one.code !== item.code || one.account !== item.account))
+    return account;
+  const deposit = item.sourceAccount.split("deposit-type=")[1];
+  return [
+    account,
+    ...(deposit === undefined ? [] : [`預り区分コード ${deposit}`]),
+    `市場 ${item.market ?? "記録なし"}`,
+  ].join("、");
+}
 
 /** The yen amount, and below it the same in the stock's own currency. */
 function Amounts({ item, field }: { item: HoldingGain; field: keyof HoldingAmounts }): ReactNode {
@@ -164,7 +178,7 @@ function Holdings({ data }: { data: LatestHoldings }): ReactNode {
       <div className="panel-body">
         <h3>{nameOf(item)}</h3>
         <p className="footnote">
-          口座区分 {item.account ?? "記録なし"}。下の表で銘柄を選ぶと、ここに推移が出ます。
+          口座区分 {accountOf(item, items)}。下の表で銘柄を選ぶと、ここに推移が出ます。
         </p>
         <History key={keyOf(item)} item={item} />
       </div>
@@ -200,7 +214,7 @@ function Holdings({ data }: { data: LatestHoldings }): ReactNode {
                     {nameOf(one)}
                   </Link>
                   <span className="holdings-change-capture dim">
-                    口座区分 {one.account ?? "記録なし"}
+                    口座区分 {accountOf(one, items)}
                   </span>
                 </td>
                 <Quantity item={one} />
@@ -213,7 +227,7 @@ function Holdings({ data }: { data: LatestHoldings }): ReactNode {
                     type="button"
                     className="button"
                     aria-pressed={one === item}
-                    aria-label={`${nameOf(one)}（${one.account ?? "口座区分の記録なし"}）の推移を見る`}
+                    aria-label={`${nameOf(one)}（${accountOf(one, items)}）の推移を見る`}
                     onClick={() => setChosen(keyOf(one))}
                   >
                     見る

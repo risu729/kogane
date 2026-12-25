@@ -11,8 +11,8 @@ export const HOLDING_GAINS_PATH = "/api/v2/holding-gains";
 export const HOLDING_GAINS_VIEWS = ["latest", "history"] as const;
 export type HoldingGainsView = (typeof HOLDING_GAINS_VIEWS)[number];
 const LISTS = ["domestic", "foreign"] as const;
-/** A stock's code or ticker as SBI証券 writes it. */
-export const HOLDING_CODE = /^[0-9A-Za-z][0-9A-Za-z._/-]{0,31}$/u;
+/** A stock's code or ticker as SBI証券 writes it; a share class may follow a space. */
+export const HOLDING_CODE = /^[0-9A-Za-z][0-9A-Za-z ._/-]{0,31}$/u;
 
 export interface HoldingAmounts {
   /** For one share, as stated. */
@@ -35,10 +35,11 @@ export interface HoldingGain extends HoldingAmounts {
   /** The account class as the list states it. */
   account: string | null;
   /**
-   * The list, with its deposit type for a Japanese stock: two items of one
-   * stock and account class differ in it.
+   * The list, with its deposit type for a Japanese stock. Two items of one
+   * stock and account class differ in it or in `market`.
    */
   sourceAccount: string;
+  market: string | null;
   quantity: string | null;
   /** The same in the currency the stock is quoted in; null for a Japanese stock. */
   own: (HoldingAmounts & { currency: string }) | null;
@@ -72,6 +73,7 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
       "name",
       "account",
       "sourceAccount",
+      "market",
       "quantity",
       ...AMOUNTS,
       "own",
@@ -90,6 +92,7 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
     text(value["account"]) &&
     typeof value["sourceAccount"] === "string" &&
     value["sourceAccount"] !== "" &&
+    text(value["market"]) &&
     amount(value["quantity"]) &&
     AMOUNTS.every((key) => amount(value[key])) &&
     (own === null ||

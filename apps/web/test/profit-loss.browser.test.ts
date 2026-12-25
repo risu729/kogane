@@ -125,6 +125,7 @@ const holding = (
   name: `合成銘柄 ${code}`,
   account,
   sourceAccount: `synthetic:${account}`,
+  market: null as string | null,
   quantity: "100",
   unitCost: "1000",
   cost: gain === null ? null : "100000",
@@ -143,7 +144,23 @@ const HOLDINGS = [
     gain: "20.5",
   }),
 ];
+/** Two deposit types, then two markets, that share a code and an account class. */
+const twin = (id: number, date: string, deposit: string, market: string, gain: string | null) => ({
+  ...holding(id, date, "9300", "general", ["50000", gain]),
+  sourceAccount: `synthetic:deposit-type=${deposit}`,
+  market,
+});
+const TWINS = [
+  twin(41, "2099-12-30", "1", "XTKS", "100"),
+  twin(42, "2099-12-30", "-", "XTKS", "200"),
+  twin(43, "2099-12-30", "-", "XNGO", null),
+];
 const HOLDING_DAYS: Record<string, unknown[]> = {
+  "9300": [
+    ...TWINS,
+    twin(38, "2099-12-29", "1", "XTKS", "90"),
+    twin(39, "2099-12-29", "-", "XTKS", "190"),
+  ],
   "9001": [
     holding(31, "2099-12-30", "9001", "growth-investment", ["120000", "20000"]),
     holding(32, "2099-12-30", "9001", "specific", ["90000", "-10000"]),
@@ -193,6 +210,10 @@ describe.if(runnable)("gains over time", () => {
   let origin: string;
   let advertised = true;
   let empty = false;
+  /** Another newest list, and which lists were captured. */
+  let holdings:
+    | { items: unknown[]; captures?: { domestic: string | null; foreign: string | null } }
+    | undefined;
   let unstated = false;
   let invalid = false;
   let dollars = false;
@@ -202,6 +223,7 @@ describe.if(runnable)("gains over time", () => {
   beforeEach(() => {
     advertised = true;
     empty = unstated = invalid = dollars = replaced = unknownCost = false;
+    holdings = undefined;
     requests.length = 0;
   });
   /** The page's items behind `offset`, `size` a page, as the server pages them. */
@@ -275,8 +297,12 @@ describe.if(runnable)("gains over time", () => {
             code,
             captures: empty
               ? { domestic: null, foreign: null }
-              : { domestic: CAPTURED, foreign: CAPTURED },
-            ...paged(empty ? [] : code === null ? HOLDINGS : HOLDING_DAYS[code]!, url, 100),
+              : (holdings?.captures ?? { domestic: CAPTURED, foreign: CAPTURED }),
+            ...paged(
+              empty ? [] : code === null ? (holdings?.items ?? HOLDINGS) : HOLDING_DAYS[code]!,
+              url,
+              100,
+            ),
           };
           expect(validApiResponse(url.pathname, answer)).toBe(true);
           return Response.json(answer);
@@ -503,6 +529,41 @@ describe.if(runnable)("gains over time", () => {
       await page.getByRole("slider", { name: /^配当の積み上げ（税引後）（ドル/u }).count(),
     ).toBe(1);
     await page.close();
+  });
+
+  test("tells holdings apart that share a stock and an account class", async () => {
+    holdings = { items: TWINS };
+    const page = await open();
+    const list = page.getByRole("region", { name: "銘柄ごとの一覧" });
+    await list
+      .getByRole("button", {
+        name: "9300 合成銘柄 9300（general、預り区分コード -、市場 XTKS）の推移を見る",
+      })
+      .click();
+    await page.getByText("この銘柄の日ごとの数字 2 日分").click();
+    const days = await page.getByRole("region", { name: "銘柄の日ごとの数字" }).innerText();
+    expect(days).toContain("200 円");
+    expect(days).toContain("190 円");
+    expect(days).not.toContain("100 円");
+    expect(await list.locator('button[aria-pressed="true"]').count()).toBe(1);
+    // A holding whose gain no day states has its table, and no line.
+    await list.getByRole("button", { name: /預り区分コード -、市場 XNGO/u }).click();
+    await page.getByText("含み損益の記録がある日がないため、グラフは出しません。").waitFor();
+    await page.getByText("この銘柄の日ごとの数字 1 日分").waitFor();
+    await page.close();
+  });
+
+  test("says none is held only when both lists were captured", async () => {
+    holdings = { items: [], captures: { domestic: CAPTURED, foreign: null } };
+    const one = await open();
+    await one.getByText("SBI証券の持ち株の記録がまだそろっていません。").waitFor();
+    await one.getByText("米国株の記録はまだありません。").waitFor();
+    expect(await one.getByText("SBI証券が示す持ち株はありません。").count()).toBe(0);
+    await one.close();
+    holdings = { items: [] };
+    const both = await open();
+    await both.getByText("SBI証券が示す持ち株はありません。").waitFor();
+    await both.close();
   });
 
   test("an empty record is not shown as no gain", async () => {
