@@ -350,7 +350,9 @@ observed on 2026-12-25.
 - `in_use`: a card has other labels than the four known ones (BSB, account
   number, account and available balance), or names a term deposit or a maturity;
   or an account label stands outside the cards.
-- `unreadable`: outside the cards the page has a table, a field label (`dt`), or
+- `unreadable`: outside the cards the page has a table, a field label (`dt`)
+  that names a term deposit or a maturity or whose value has a dollar sign or
+  cents (but for the page's own `dt.ico` about the last transaction), or
   text about term deposits that is not a link or button and is followed within
   200 characters by an amount with cents or a date; or an account's page has no
   history tabs.
@@ -360,7 +362,8 @@ observed on 2026-12-25.
   deposits without an amount is taken for an offer.
 
 A `part: "term-deposit"` line per run lists what the check saw (`card`, `label`,
-`table`, `amount`, `mention`), so that an `unreadable` can be explained.
+`table`, `value`, `amount`, `mention`), so that an `unreadable` can be
+explained.
 
 A card without all four labels is left out of the snapshot, and the other
 accounts are collected as before, only when it does not look like one of them:

@@ -240,6 +240,16 @@ test("an account shown outside the cards is not taken for none", async () => {
       '<ul id="tdList"><li><h2><a href="td.action">Savings</a></h2><dl><dt class="principal">Principal</dt><dd>$5</dd></dl></li></ul>',
       "unreadable",
     ],
+    // The labels of the page itself, as observed on 2026-12-25.
+    [
+      '<dl><dt>Customer number</dt><dd>12345678</dd><dt>Last login</dt><dd>25/12/2026 09:00</dd></dl><dl><dt class="ico">Last transaction</dt><dd>$5.00</dd></dl>',
+      "unused",
+    ],
+    ["<dl><dt>Principal</dt><dd>5,000.00</dd></dl>", "unreadable"],
+    ['<dl><dt class="ico">Principal</dt><dd>$5,000.00</dd></dl>', "unreadable"],
+    ["<dl><dt>Maturity date</dt><dd>1 Feb 2030</dd></dl>", "unreadable"],
+    ["<dl><dt>Rate</dt><dd>4.75%</dd></dl>", "unused"],
+    ["<dl hidden><dt>Principal</dt><dd>$5,000.00</dd></dl>", "unused"],
     ["<h2>Term&nbsp;Deposits</h2><p>Balance</p><p>$5,000.00</p>", "unreadable"],
     ["<p><strong>Term <b>Deposits</b></strong></p><div>01/02/2030</div>", "unreadable"],
     ["<section>Term-deposit $5.00</section>", "unreadable"],

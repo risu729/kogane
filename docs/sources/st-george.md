@@ -112,8 +112,12 @@ counts only.
 `accountDetails.action?index`. No card is a term deposit; the only term deposit
 links on the pages open a new one. How the bank shows a held one is therefore
 unobserved. Every run now says when a card of another kind appears
-([usage check](../../services/collector-st-george/README.md#evidence-and-coverage),
-[#1244](https://github.com/risu729/kogane/issues/1244)).
+([usage check](../../services/collector-st-george/README.md#usage-checks),
+[#1244](https://github.com/risu729/kogane/issues/1244)). The portfolio has a few
+labels (`dt`) outside the cards, read from the run of 11:37 UTC (`runId`
+`a6053353-1608-47b0-9b3e-bf7ca02e01df`): the header's (a number, a last visit;
+their values are not logged) and one with the class `ico` about the last
+transaction. They are no account.
 
 **Account page** (`GET /ibank/accountDetails.action?index`), the same for both
 accounts:
