@@ -204,11 +204,12 @@ inner frame other than that search, and everything another tab would send. A
 `part: "step"` line says how each ended and names a refused route. A
 `part: "answer"` line names the keys that a search sent and got back, each with
 the kinds of its values and their counts (`list[].date: date 30`); a one-word
-key that is not in a fixed list and holds no word such as `date` is `other`, as
-it may be data. A login page, an HTTP 401, 403 or 429 or a request for a code
-ends the look. It stops 140 s after the run's start (the run may take 180 s) and
-cannot change the result: nothing it sees is stored. It goes away with the pull
-requests that collect these pages.
+key that is not in a fixed list and holds no lower-case word such as `date`, or
+a key that starts with a capital, is `other`, as it may be data. A login page,
+an HTTP 401, 403 or 429 or a request for a code ends the look. It stops 140 s
+after the run's start (the run may take 180 s) and cannot change the result:
+nothing it sees is stored. It goes away with the pull requests that collect
+these pages.
 
 Describing a page makes no request. A line holds the ids, names, classes,
 handler names and routes the page's markup gives, with digits written as `#`; a
