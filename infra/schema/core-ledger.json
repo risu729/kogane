@@ -2068,7 +2068,18 @@
       "sha256": "69619b0ef30a06ced3d976d4f745e091345415892cf302fd7bca475dc2c219d5"
     },
     {
-      "file": "0176_mufg_card_policy_1_0_1.sql",
+      "file": "0176_point_exchange_offers.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "conversion_offers",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "f1418f44f62878d7ecc27745abb6baf7a64ad16ee1705900644f7f60ae14b318"
+    },
+    {
+      "file": "0177_mufg_card_policy_1_0_1.sql",
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "8bc3e6234f4e76f1c2441f90135892fe742412378dd639b976e213d0aa3de119"
@@ -26050,7 +26061,8 @@
       "0172_yodobashi_schedule.sql",
       "0173_jmb_mileage_detail.sql",
       "0174_smart_ex_schedule.sql",
-      "0175_smart_ex_usage.sql"
+      "0175_smart_ex_usage.sql",
+      "0176_point_exchange_offers.sql"
     ],
     "schemaSha256": "c9b319e7331e57af330122c0bd50612cfada5ae858442db54efa32aed0ff94b1"
   }

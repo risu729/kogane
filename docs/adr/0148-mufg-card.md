@@ -109,5 +109,5 @@ derived from it. Any other note still refuses the month, because it can mark a
 refund or a changed payment, and so does a blank one, which was never seen. The
 overseas cells must still be blank.
 
-CORE 0176 moves the snapshot policy to 1.0.1. No capture was stored under
+CORE 0177 moves the snapshot policy to 1.0.1. No capture was stored under
 1.0.0, so nothing is parsed again.
