@@ -64,7 +64,7 @@ import { ID } from "../../../evidence-contract/src/validate.ts";
  * the current version does not change is not registered again: the new
  * version's row is linked to the run it already is (`carryOver` in
  * `register-terminal.ts`, ADR 0022). Registering it again would parse the same
- * capture twice, and a Mizuho capture's transactions would be listed twice.
+ * capture twice, and its balances would show twice in the balance history.
  */
 export const REGISTRATION_CONTRACT_VERSION = "terminal-registration-v13";
 

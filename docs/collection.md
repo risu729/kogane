@@ -1548,15 +1548,18 @@ read, the old 90-day request remains partial evidence, with
 | ------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
 | `account-list.html`                                     | `sanitized_provider_capture`          | `account-list`                                                            |
 | `ordinary/<branch>-<account>/history/<from>-<to>.html`  | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:<from>:<to>`                            |
+| `ordinary/<branch>-<account>/history/<start>-<end>/<page>.html` | `sanitized_provider_capture` | `ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` |
 | `ordinary/<branch>-<account>/history/empty.html`        | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:empty`                                  |
 | `ordinary/<branch>-<account>/history/unparsed.html`     | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:unparsed`                               |
 | `ordinary/<branch>-<account>/statement/<from>-<to>.csv` | `provider_export` (`text/csv`)        | `ordinary:<branch>:<account>:statement-csv:<from>:<to>` (kind `document`) |
 | `ordinary/<branch>-<account>/statement/<from>-<to>.pdf` | `provider_export` (`application/pdf`) | `ordinary:<branch>:<account>:statement-pdf:<from>:<to>` (kind `document`) |
 
 One daily cron (`25 21 * * *` UTC, 06:25 JST) signs in once with the Worker
-secrets and reads the account list, then the first displayed history page of
-each ordinary JPY account, at most ten accounts, and after each parsed history
-page that page's statement CSV and PDF: a run holds up to 31 artifacts. The two
+secrets and reads the account list, then the history page of each ordinary JPY
+account, at most ten accounts, and after each parsed history page that page's
+statement CSV and PDF. A history that does not fit on one page is then read as
+shorter periods (`<start>` and `<end>` as `YYYYMMDD`, `<page>` as in the rows
+beside it), at most 40 such reads a run: a run holds up to 71 artifacts. The two
 files are the bank's bytes, unchanged and not parsed
 ([ADR 0136](adr/0136-mizuho-statement-files-as-originals.md)); `<from>` and
 `<to>` are the requested period as `YYYYMMDD`. A download that yields no file
@@ -1565,8 +1568,11 @@ result record's `statementIssueCodes`.
 The client verifies the bank query day's full current-and-two-prior- month
 period, both directions and an empty keyword; a narrower initial page is
 replaced by the observed period-selection read. Invalid or clipped echoed
-controls fail the account as `invalid-history-period`. Page traversal remains
-unobserved, so this does not assert complete all-page coverage. Accounts past
+controls fail the account as `invalid-history-period`. The shorter periods
+replace the first page only when their rows add up to its total; otherwise it
+stays `partial` with `history-pagination-unverified`
+([docs/sources/mizuho-bank.md](sources/mizuho-bank.md#a-shorter-period-is-answered-as-asked-2026-12-24)).
+Accounts past
 the limit, and accounts whose read failed, are units with no artifact,
 `coverageStatus: unknown` and the closed code that stopped them as
 `safeErrorCode` (`account-limit`, a client code such as `read-http-error`, or
