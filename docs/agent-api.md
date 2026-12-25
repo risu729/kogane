@@ -1316,7 +1316,7 @@ function, so they cannot disagree on a row, a page bound or a refusal code.
 | `kogane.holding-gains.read`            | `GET /api/v2/holding-gains`                                                                                                                                                      | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.reports.read`                  | `GET /api/v2/reports`, `/api/v2/reports/{id}`, `/api/v2/reports/{id}/explanation`, while `reportArtifacts` is served; never `/export`                                            | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.collection-quality.read`       | `GET /api/collection-quality` (and `?view=status`), `/api/collection-quality/{source}`, `/api/collection-quality/{source}/accounts`, while the scheduling and run tables exist   | `evidence.read` on `"*"` sources and accounts                                                   |
-| `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (no screen reads them)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (振替・売買の記録 reads the first; no screen reads obligations)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.evidence.read`                 | `GET /api/evidence/v1/meta`, `/api/evidence/v1/sources/{source}/runs`, `/api/evidence/v1/runs/{run}/artifacts`, `/api/evidence/v1/runs/{run}/artifacts/{artifact}`; never `/raw` | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.evidence.raw.read`             | `GET /api/raw/{sha256}`, `/api/evidence/v1/runs/{run}/artifacts/{artifact}/raw`, up to 1 MiB                                                                                     | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.schedules.read`                | `GET /api/ops/v1/schedules`, while `SCHEDULES_ENABLED` is on                                                                                                                     | `schedules.read` with `"*"` schedule sources, and `evidence.read` on `"*"` sources and accounts |
@@ -1872,45 +1872,46 @@ connection ids, a branch and account number; ADR 0045), so it needs
 
 `kogane.events.read` is plan D19 (`docs/plans/2026-10-ai-operation-path.md`):
 `view` is `activity` or `obligations`, `basis` (`cash-movement`, the
-default, or `purchase-recognition`) and `offset` are the routes' parameters,
-answered by the routes' own `readEventsRoute` (`src/events-api.ts`). No
-screen reads these routes ([ADR 0072](adr/0072-report-artifact-pages.md)),
-so the parity guard lists the tool as one without a UI route. Like its
-routes, it exists only where the events projection (CORE 0032) does: else it
-is neither listed nor callable. It is how an agent reads an accepted card
-settlement's debit: one `card_settlement` event on the `cash-movement` basis,
-gone from the list once withdrawn (its current revision has no leg).
+default, `purchase-recognition` or `trade-date`, the quantity a securities trade
+moved) and `offset` are the routes' parameters, answered by the routes' own
+`readEventsRoute` (`src/events-api.ts`). The page 振替・売買の記録 (`/activity`)
+reads the activity list one event kind at a time; no screen reads the
+obligations. Like its routes, it exists only where the events projection (CORE
+0032) does: else it is neither listed nor callable. It is how an agent reads an
+accepted card settlement's debit: one `card_settlement` event on the
+`cash-movement` basis, gone from the list once withdrawn (its current revision
+has no leg).
 
 The activity list takes filters, each optional
 ([ADR 0081, amendment of 2026-11-20](adr/0081-ui-parity-through-mcp.md#amendment-activity-filters-on-koganeeventsread-2026-11-20)):
-`since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone,
-on when a revision was recorded (`created_at`, compared as
-`kogane.changes.since` compares it); `account`, an account id or
-`account:<id>`, which a leg of the revision names in either stored form;
-`source`, a source id, from whose capture a parse run the revision's
-evidence cites (`parse_run:<id>`) was read. Obligations take none. Without a
-filter the list is the shipped one: the same fields, `offset` paging and the
-next offset as `nextCursor`. With one, the same list in the same order is
-narrowed, and the answer adds `filters` (each in its compared form, null
-when not given) and `walk` (`bound`, `walked`): each call walks at most
-5,000 current revisions, so a page lists at most 200 and may be short or
-empty while `nextCursor` still continues it. The answer also carries ADR
-0128's paging surface (proposed): `next` (`{ arguments: { cursor } }`, or
-null at the end) and `paging` (`limit` 200, `returned`, `hasMore`,
-`stoppedBy`: `limit` for a full page, `walk` for a page the walk bound
-ended first, null at the end). That cursor is the `cursor` of
-the next call with the same `basis` and filters (spelled any way that
-compares equal); another basis or filter, or no filter, is `400
-cursor_mismatch` with `mustMatch` (above), a cursor it did not issue is `400
-invalid_cursor`, and an `offset` beside a filter or a cursor is `400
-invalid_query` with `refs: ["offset"]`. A malformed filter is `400
-invalid_query` naming each one refused (`since:format`, `before:format`,
-`account:format`, `source:format`), and `since` at or after `before` is
-`window:empty`. The filters decide nothing on a value: there is no filter on
-the event's own date (`effectiveTime`) yet. The pages are not a snapshot:
-each call walks the revisions live when it runs, after its cursor, so a
-revision recorded between calls is listed only if it sorts after the cursor,
-and one that replaces a revision already listed may be listed again.
+`since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on
+when a revision was recorded (`created_at`, compared as `kogane.changes.since`
+compares it); `account`, an account id or `account:<id>`, which a leg of the
+revision names in either stored form; `source`, a source id, from whose capture
+a parse run the revision's evidence cites (`parse_run:<id>`) was read; `kind`,
+one event kind (`transfer`, a transfer between the owner's accounts, or `trade`,
+a securities trade, for example). Obligations take none. Without a filter the
+list is the shipped one: the same fields, `offset` paging and the next offset as
+`nextCursor`. With one, the same list in the same order is narrowed, and the
+answer adds `filters` (each in its compared form, null when not given) and
+`walk` (`bound`, `walked`): each call walks at most 5,000 current revisions, so
+a page lists at most 200 and may be short or empty while `nextCursor` still
+continues it. The answer also carries ADR 0128's paging surface (proposed):
+`next` (`{ arguments: { cursor } }`, or null at the end) and `paging` (`limit`
+200, `returned`, `hasMore`, `stoppedBy`: `limit` for a full page, `walk` for a
+page the walk bound ended first, null at the end). That cursor is the `cursor`
+of the next call with the same `basis` and filters (spelled any way that
+compares equal); another basis or filter, or no filter, is `400 cursor_mismatch`
+with `mustMatch` (above), a cursor it did not issue is `400 invalid_cursor`, and
+an `offset` beside a filter or a cursor is `400 invalid_query` with
+`refs: ["offset"]`. A malformed filter is `400 invalid_query` naming each one
+refused (`since:format`, `before:format`, `account:format`, `source:format`,
+`kind:format`), and `since` at or after `before` is `window:empty`. The filters
+decide nothing on a value: there is no filter on the event's own date
+(`effectiveTime`) yet. The pages are not a snapshot: each call walks the
+revisions live when it runs, after its cursor, so a revision recorded between
+calls is listed only if it sorts after the cursor, and one that replaces a
+revision already listed may be listed again.
 
 `kogane.evidence.read` takes `{ view, source?, runId?, artifactId?, cursor? }`.
 `view` picks the route: `meta`; `runs`, which needs `source`; `artifacts`, which

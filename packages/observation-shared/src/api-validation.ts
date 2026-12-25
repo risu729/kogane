@@ -1,3 +1,4 @@
+import { ACTIVITY_PATH, validFilteredActivity } from "./activity-contract.ts";
 import { isDecisionOrigin } from "./decision-origin-contract.ts";
 import {
   INSTRUMENT_HISTORY_PATH,
@@ -1812,6 +1813,7 @@ export function validApiResponse(path: string, value: unknown, detail?: ReadDeta
   }
   if (path === PENDING_DECISIONS_PATH) return validPendingDecisions(value);
   if (path === CHANGES_SINCE_PATH) return validChangesSince(value);
+  if (path === ACTIVITY_PATH) return validFilteredActivity(value);
   if (path === "/api/v2/card-purchases") return validCardPurchasePage(value);
   if (path === "/api/v2/reported-state") return validReportedState(value);
   if (path === "/api/v2/reported-holdings-change") return validReportedHoldingsChangeAnswer(value);

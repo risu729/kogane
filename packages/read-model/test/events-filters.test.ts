@@ -34,7 +34,13 @@ beforeAll(() => {
 }, 60_000);
 
 const BASES: readonly ActivityBasis[] = ["cash-movement", "purchase-recognition"];
-const NONE: ActivityFilters = { since: null, before: null, account: null, source: null };
+const NONE: ActivityFilters = {
+  since: null,
+  before: null,
+  account: null,
+  source: null,
+  kind: null,
+};
 
 function executor(db: Database): SqlExecutor {
   return {
@@ -98,6 +104,7 @@ function narrowed(db: Database, items: readonly EventView[], filters: ActivityFi
   return items.filter((item) => {
     const revision = revisions.get(key(item.eventId, item.revision))!;
     const at = revision.at;
+    if (filters.kind !== null && item.kind !== filters.kind) return false;
     if (filters.since !== null && (at === null || at < filters.since)) return false;
     if (filters.before !== null && (at === null || at >= filters.before)) return false;
     if (
@@ -272,6 +279,7 @@ function randomWorld(seed: number, size: number, conflicts: boolean) {
       before,
       account: draw() < 0.5 ? null : pick([...accounts, "account_unknown"]),
       source: draw() < 0.6 ? null : pick([...WORLD_SOURCES, "wise"]),
+      kind: draw() < 0.6 ? null : pick(["purchase", "card_settlement", "trade"] as const),
     };
   };
   return { world, filters };
@@ -400,6 +408,7 @@ describe("a filtered read is the shipped list narrowed in memory", () => {
         before: late,
         account: "account_3",
         source: "smbc-bank",
+        kind: null,
       },
     ]) {
       const expected = narrowed(world.db, all, chosen);

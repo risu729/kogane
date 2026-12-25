@@ -72,6 +72,7 @@ import { ASSET_VALUE_PATH, readAssetValue } from "./asset-value-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
 import { readRewardRoute, REWARD_HOLDINGS_MAX_OFFSET } from "./rewards-api";
 import { EVENTS_MAX_OFFSET, eventsV2Available, readEventsRoute } from "./events-api";
+import { ECONOMIC_EVENT_KINDS } from "../../../packages/domain/src/events.ts";
 import { ACTIVITY_BASES } from "../../../packages/read-model/src/index";
 import { readReportRoute, REPORTS_MAX_OFFSET, reportArtifactsAvailable } from "./reports-api";
 import {
@@ -348,7 +349,7 @@ const TOOLS = {
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",
     description:
-      "One page of the economic event projection: `activity` (the current event revisions with a leg on the requested `basis`: `cash-movement` (default; money that left or entered an account, e.g. an accepted card settlement debit) or `purchase-recognition` (cost recognised at purchase); each event with its legs, allocations, per-basis totals, evidence and explanation refs) or `obligations` (current obligations with their principal, settlements and remaining amount; takes no `basis`). The two bases are never mixed in one list. The same answer as GET /api/v2/activity or /api/v2/obligations, under records.read and a whole-store read grant. `offset` pages 200 rows; `nextCursor` is the next offset. `activity` takes filters, each optional: `since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on when a revision was recorded, as kogane.changes.since counts it; `account`, an account id (or `account:<id>`) a leg names; `source`, a source id an evidence parse run was captured from. A filtered list is in the same order and echoes `filters`; each call walks at most `walk.bound` current revisions, so a page may be short or empty and still continue: merge `next.arguments` (its `cursor`, also `nextCursor`) into the same call, no `offset`; `paging` says how the page ended (`stoppedBy` `limit` or `walk`). Other filters are 400 cursor_mismatch with `mustMatch`. A malformed filter is 400 invalid_query naming it. Served where the projection exists. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `nextCursor` is deprecated.",
+      "One page of the economic event projection: `activity` (the current event revisions with a leg on the requested `basis`: `cash-movement` (default; money that left or entered an account, e.g. an accepted card settlement debit or a transfer between own accounts), `purchase-recognition` (cost recognised at purchase) or `trade-date` (the quantity a securities trade moved); each event with its legs, allocations, per-basis totals (every leg added, so twice a transfer's amount), evidence and explanation refs) or `obligations` (current obligations with their principal, settlements and remaining amount; takes no `basis`). The bases are never mixed in one list. The same answer as GET /api/v2/activity or /api/v2/obligations, under records.read and a whole-store read grant. `offset` pages 200 rows; `nextCursor` is the next offset. `activity` takes filters, each optional: `since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on when a revision was recorded, as kogane.changes.since counts it; `account`, an account id (or `account:<id>`) a leg names; `source`, a source id an evidence parse run was captured from; `kind`, an event kind (`transfer`: between own accounts; `trade`: securities). A filtered list is in the same order and echoes `filters`; each call walks at most `walk.bound` current revisions, so a page may be short or empty and still continue: merge `next.arguments` (its `cursor`, also `nextCursor`) into the same call, no `offset`; `paging` says how the page ended (`stoppedBy` `limit` or `walk`). Other filters are 400 cursor_mismatch with `mustMatch`. A malformed filter is 400 invalid_query naming it. Served where the projection exists. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `nextCursor` is deprecated.",
     schema: z.strictObject({
       view: z.enum(["activity", "obligations"]),
       basis: z.enum(ACTIVITY_BASES).optional(),
@@ -357,6 +358,7 @@ const TOOLS = {
       before: ROUTE_TEXT.optional(),
       account: routeText(300).optional(),
       source: ROUTE_TEXT.optional(),
+      kind: z.enum(ECONOMIC_EVENT_KINDS).optional(),
       cursor: routeText(2048).optional(),
     }),
     capability: "records.read",
