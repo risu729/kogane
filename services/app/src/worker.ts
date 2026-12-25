@@ -29,6 +29,7 @@ import {
 } from "./reported-holdings-change-api";
 import { portfolioValuationsApi } from "./portfolio-valuations-api";
 import { bitcoinGainsApi } from "./bitcoin-gains-api";
+import { holdingGainsApi } from "./holding-gains-api";
 import { investmentIncomeApi } from "./investment-income-api";
 import { ASSET_VALUE_PATH, assetValueApi } from "./asset-value-api";
 import { reconstructedStateApi, RECONSTRUCTED_STATE_PATH } from "./reconstructed-state-api";
@@ -180,6 +181,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   // The same authority: the cost and gain of the BTC at SBI VC Trade (ADR 0051).
   const bitcoinResponse = await catalogue(() => bitcoinGainsApi(request, env, url, subject));
   if (bitcoinResponse) return bitcoinResponse;
+  // The same authority: SBI証券's own cost and gain of each stock it holds.
+  const holdingResponse = await catalogue(() => holdingGainsApi(request, env, url, subject));
+  if (holdingResponse) return holdingResponse;
   const reconstructedResponse = await catalogue(() =>
     reconstructedStateApi(request, env, url, subject),
   );
