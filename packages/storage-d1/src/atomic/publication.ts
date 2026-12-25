@@ -23,7 +23,7 @@
 import type { D1Like, D1StatementLike } from "../d1.ts";
 
 /** Selection of a run the repair route must publish: a genuine gap left by a
- * writer that predates the gate, as `publication_gate_gaps` (migration 0028)
+ * writer that predates the gate, as `publication_gate_gaps` (migration 0189)
  * defines it - an `ok`, unsuperseded run the projection does not name. `?1`
  * bounds the batch. */
 const REPAIR_SELECTION = `SELECT g.parse_run_id AS id FROM publication_gate_gaps g

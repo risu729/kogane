@@ -96,6 +96,43 @@ test("what an older Worker left unpublished is settled, then the tables go", () 
   db.close();
 });
 
+test("another parser, a failed run and an old release name do not mislead it", () => {
+  const db = store([
+    [1, 1, "1.0.0", true, null],
+    [2, 1, "1.1.0", false, "candidate"],
+  ]);
+  // Another parser of the same capture, with a higher version.
+  db.run(
+    `INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+     VALUES(3,1,'another','2.0.0','2000-01-01T00:00:00.000Z','ok','[]')`,
+  );
+  db.run(
+    `INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind)
+     VALUES(1,'another',3,'2.0.0','2000-01-01T00:00:00.000Z','normal')`,
+  );
+  // A failed run of a still higher version.
+  db.run(
+    `INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json)
+     VALUES(4,1,'synthetic','3.0.0','2000-01-01T00:00:00.000Z','error','[]')`,
+  );
+  db.run(
+    "UPDATE published_parse_runs SET publication_kind='activation',release_id='synthetic' WHERE parse_run_id=1",
+  );
+  db.exec(sql);
+  expect(
+    all(
+      db,
+      "SELECT parser_name,parse_run_id,publication_kind,release_id FROM published_parse_runs ORDER BY 1",
+    ),
+  ).toEqual([
+    ["another", 3, "normal", null],
+    ["synthetic", 2, "normal", null],
+  ]);
+  expect(state(db).superseded).toEqual([[1, 2]]);
+  expect(state(db).events).toEqual([[1, 2, "repair", "migration:0189"]]);
+  db.close();
+});
+
 test("a settled store keeps its runs, and a later gap still shows", () => {
   const db = store([
     [1, 1, "1.0.0", true, "adopted"],

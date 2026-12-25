@@ -834,8 +834,9 @@ cannot bypass the floor.
 
 Dispatch the current `rollback.yml` from `main`, specifying the old commit only
 in `sha`. The floor is embedded in the trusted workflow rather than read from
-the old checkout, which may not know the retirement exists. Compatible commits
-that predate the mise automation layout still use the legacy adapter. Historical
+the old checkout, which may not know the retirement exists. Every
+commit at or above the floor has the mise automation layout, so the workflow's
+branch for the older layout is no longer reached. Historical
 workflow reruns do not acquire new workflow protections and are not a supported
 rollback procedure. Future retirements must establish an immutable compatible
 commit boundary and activate its workflow floor before irreversible production

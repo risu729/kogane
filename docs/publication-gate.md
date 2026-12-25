@@ -45,8 +45,9 @@ transaction; but a reader can no longer confuse them.
 `publication_events` — append-only: `fetch_artifact_id`, `parser_name`,
 `previous_parse_run_id` (NULL for a first publication), `new_parse_run_id`,
 `kind` (`normal` | `activation` | `rollback` | `backfill` | `repair`), `actor`
-(`pipeline`, `migration:0026`, `migration:0188`, or an operator id), `reason`,
-`occurred_at`. A trigger requires the new run to be `ok`.
+(`pipeline`, `migration:0026`, `migration:0188`, `migration:0189`, or an
+operator id), `reason`, `occurred_at`. A trigger requires the new run to be
+`ok`.
 
 ### Event self-reference guard (migration 0036)
 
@@ -247,8 +248,8 @@ production Worker rollback.
 - Worker rollback targets must be at or above the [rollback floor](ci-cd.md).
   A build with the removed candidate code is below it: it reads tables that
   migration 0189 dropped.
-- Rolling back the migration is neither needed nor supported: the tables are
-  additive and nothing depends on their absence.
+- Rolling back migrations 0026 and 0036 is neither needed nor supported: they
+  only add, and nothing depends on their absence.
 
 ## Invariants kept and how they were verified
 

@@ -794,12 +794,13 @@ Contracts: [agent API](agent-api.md), [operations API](ops-api.md),
 ## Completed infrastructure guard — Rollback compatibility
 
 The trusted [deployment workflow](../.github/workflows/_deploy-workers.yml)
-checks the production compatibility floor introduced by #207 before target code
-is checked out, production credentials are used or a Worker is uploaded. It
-applies both to releases and to every rollback subset. An ancestor predating the
-CORE/ingestion and public-demo retirements cannot pass by carrying its own older
-workflow; [guard tests](../mise-tasks/_lib/rollback-floor.test.ts) cover the
-floor, compatible descendants and incompatible targets.
+checks the production compatibility floor, introduced by #207 and now at #2335,
+before target code is checked out, production credentials are used or a Worker
+is uploaded. It applies both to releases and to every rollback subset. An
+ancestor predating the CORE/ingestion, public-demo or release-candidate
+retirement cannot pass by carrying its own older workflow;
+[guard tests](../mise-tasks/_lib/rollback-floor.test.ts) cover the floor,
+compatible descendants and incompatible targets.
 
 This guard is implemented. Future incompatible resource retirements must
 advance the floor and its tests. A code rollback still does not undo database

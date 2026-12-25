@@ -286,12 +286,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node "${RELEASE_RESUME}" discover
-      # Older compatible rollback commits predate the automation tasks. Select
-      # their legacy entrypoint by layout only; a failed task never falls back
-      # or gets retried. The tasks are in mise-tasks/automation, or in
+      # The entrypoint is selected by layout only; a failed task never falls
+      # back or gets retried. The tasks are in mise-tasks/automation, or in
       # tasks/automation before that move; both run the same `mise run` task
-      # name from the target's own mise.toml. Both paths execute the same exact
-      # commit confirmed above, never main's tip.
+      # name from the target's own mise.toml. The node branch served commits
+      # from before the tasks; all are below the compatibility floor now, so no
+      # target reaches it. Every path executes the exact commit confirmed
+      # above, never main's tip.
       - name: Read the release ledger
         if: ${{ steps.resume.outputs.resume != 'true' }}
         id: ledger
