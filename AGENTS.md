@@ -42,8 +42,8 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
   the pause. Drop any planned or in-flight work that someone else has already
   done, and update your own branches for what others changed. When another PR
   already makes the same change as yours, keep the better one: close your own
-  with a pointer to it, or raise the pair with the owner if theirs is the weaker
-  one.
+  with a pointer to it, or theirs under the [closing rule](#merging) if it is
+  the weaker one. Raise the pair with the owner if theirs has to stay open.
 - Issues track individual items; the roadmap names which issues belong to which
   phase. Update the issue with progress and the roadmap when a phase's scope or
   order changes. Do not keep a second roadmap in an issue.
@@ -206,10 +206,19 @@ to rebase through the PR's rebase checkbox instead of pushing to or updating
 the branch.
 
 After a merge, delete the branch if GitHub did not, and close PRs the merge
-superseded with a comment linking it. An agent never pushes to, closes or
-reopens a PR that is not its own, except to close one its own merged PR
-superseded, or a PR the owner assigned to agents in the roadmap. A branch that
-is the base of an open PR is still in use.
+superseded under the rule below. A branch that is the base of an open PR is
+still in use.
+
+An agent never pushes to, closes or reopens a PR that is not its own, with two
+exceptions: a PR the owner assigned to agents in the roadmap, and closing a PR
+that duplicates another one or is already dealt with, whoever opened it (owner,
+2026-12-25 03:47 UTC: `重複や対応済みのPRは閉じていい`, "You may close PRs that
+are duplicates or already dealt with"). Before closing one, compare it with the
+commit or PR that replaces it: everything it set out to do must be done there.
+Then close it with a comment that says why and links the replacement. If
+something is missing there, or someone still works on the PR, leave it open.
+Never close a release PR or a Renovate PR; Renovate closes its own superseded
+ones.
 
 ## Pull request text
 
