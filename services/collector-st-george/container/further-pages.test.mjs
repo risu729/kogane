@@ -488,21 +488,33 @@ test("the eStatements of the last two years are asked for with the form's own bu
 });
 
 test("a date picker that comes and goes does not hold up the button", async () => {
-  // Leaving a date field shows a picker full of links for a short while.
-  const picker = `<div id="picker" hidden>${"<a href='#'>1</a>".repeat(40)}</div><script>
-    document.getElementById("stmtToDate").onblur = () => {
-      const picker = document.getElementById("picker");
-      picker.hidden = false;
-      setTimeout(() => picker.remove(), 60);
-    };</script>`;
-  const { steps } = await open((method, url) => ({
-    body: url.pathname.endsWith("accountDetails.action")
-      ? details({ links: LINKS })
-      : method === "POST"
-        ? statementForm()
-        : picker.replace("<script>", statementForm() + "<script>"),
-  }));
-  assert.deepEqual(steps.at(-1), ["statement-list", "list-empty"]);
+  // Leaving a date field shows a picker full of links, which goes away by itself
+  // or while the button is clicked: that moves the button away from the mouse.
+  for (const goes of [
+    "setTimeout(() => picker.remove(), 60)",
+    'addEventListener("pointerdown", () => picker.remove(), true)',
+  ]) {
+    const picker = `<div id="picker" hidden>${"<a href='#'>1</a>".repeat(40)}</div>
+      ${statementForm()}<script>
+      document.getElementById("stmtToDate").onblur = () => {
+        const picker = document.getElementById("picker");
+        if (!picker) return;
+        picker.hidden = false;
+        ${goes};
+      };</script>`;
+    const { requests, steps } = await open((method, url) => ({
+      body: url.pathname.endsWith("accountDetails.action")
+        ? details({ links: LINKS })
+        : method === "POST"
+          ? statementForm()
+          : picker,
+    }));
+    assert.deepEqual(steps.at(-1), ["statement-list", "list-empty"]);
+    assert.equal(
+      requests.filter((request) => request.includes("viewStmt_processSubmit")).length,
+      1,
+    );
+  }
 });
 
 const PDF = "%PDF-1.4 Shop A";

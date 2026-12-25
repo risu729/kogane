@@ -747,6 +747,36 @@ async function press(page, button, failure, timeout = STEP_TIMEOUT_MS) {
       (response) => (response ? (response.status() < 400 ? "stayed" : "unanswered") : loaded),
       () => loaded,
     );
-  await named(failure, button.click({ timeout: 3_000, noWaitAfter: true }));
+  await named(failure, click(button));
   return Promise.race([loaded, replied]);
+}
+
+/**
+ * Clicks until the button itself gets the click: when the page moves at that
+ * moment, as when its date picker goes away, the click lands beside it.
+ */
+async function click(button) {
+  const options = { timeout: 3_000 };
+  const seen = await button.evaluateHandle(
+    (node) => {
+      const clicks = [];
+      node.addEventListener("click", () => clicks.push(true), { capture: true, once: true });
+      return clicks;
+    },
+    undefined,
+    options,
+  );
+  for (let tries = 0; tries < 3; tries += 1) {
+    await button.click({ ...options, noWaitAfter: true });
+    // Once the click loads a new document, the old one no longer answers.
+    if (
+      await within(
+        seen.evaluate(({ length }) => length > 0),
+        INSPECT_TIMEOUT_MS,
+        true,
+      )
+    )
+      return;
+  }
+  throw new Error("The button did not get the click.");
 }
