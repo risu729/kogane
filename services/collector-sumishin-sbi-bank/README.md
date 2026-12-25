@@ -48,13 +48,14 @@ Three things are not covered:
   it (speculation rules). In a test only GET requests left that way.
 
 The run opens the login page and presses `パスキーでログイン` ("sign in with a
-passkey"). `src/passkey.ts` puts a script into the page that takes the place of
-the browser's own passkey dialog. It hands the page's request to the Worker and
-gives the signature back to that request. The Worker answers only the first
-request of the tab's main frame, and takes the origin from the browser. An offer
-the page makes beside its form (`mediation: "conditional"`) stays unanswered.
-The `netbk-web` sign-in attempt is recorded with the signature in hand, before
-the page can send it. The user name and password form is never used.
+passkey"). The [shared bridge](../../packages/collection/src/passkey-bridge.ts)
+puts a script into the page that takes the place of the browser's own passkey
+dialog. It hands the page's request to the Worker and gives the signature back
+to that request. The Worker answers only the first request of the tab's main
+frame, and takes the origin from the browser. An offer the page makes beside its
+form (`mediation: "conditional"`) stays unanswered. The `netbk-web` sign-in
+attempt is recorded with the signature in hand, before the page can send it. The
+user name and password form is never used.
 
 One request that carries the signature may leave the browser. A second one is
 stopped, also when a redirect (307 or 308) asks for it; the run then ends as

@@ -355,7 +355,6 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `devtools-protocol` | devDependencies | `0.0.1781925` | 0.0.1781925 |
 | `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -747,7 +746,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `services/collector-epos` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-globalpass` | bun.lock | 182 | `0ffda8288a6181f7be25892b5574e46d9d14af3331c541509ef6c3f34d191510` |
 | `services/collector-globalpass/container` | package-lock.json | 5 | `acaf955cf2cacfe8b6f31a00d74be04a392a794f07513671ac1b2fa7ef06569b` |
-| `services/collector-jal-mileage-bank` | bun.lock | 210 | `b1ac92ff7f6201ee4ce15a2bf1b2bfa4995d45a1bebe7ac941a0a185b56b9d38` |
+| `services/collector-jal-mileage-bank` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-mizuho` | bun.lock | 206 | `b4142931aa811c658bd341017effaa338872969a32f8f2ed9bf501aa9c218825` |
 | `services/collector-mobile-suica` | bun.lock | 210 | `8a0f20694735693695b1699e6d6d1d62663059c172525a1007f4190c79df5e1f` |
 | `services/collector-moneyforward` | bun.lock | 131 | `7fc249b4265886cd8712c01b058b2af7ec2a0c4120b5f5b7d4af626003673b4a` |
