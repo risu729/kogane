@@ -3,9 +3,8 @@ name: Deploy
 # A merge to main starts CI; a successful CI run on main starts this workflow,
 # which releases that exact commit.
 # The called release job serializes production-deploy after eligibility checks.
-# Queuing workflow_run notifications here lets failed CI displace a valid
-# release.
-# arbitre ignore=concurrency-limits
+# Queuing workflow_run notifications for the whole workflow would let failed CI
+# displace a valid release, so only the job below joins waiting releases.
 'on':
   # zizmor: ignore[dangerous-triggers]
   # `workflow_run` is privileged by design: the release needs the production
@@ -44,6 +43,23 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
       }}
+    # While one release runs, only the newest waiting one stays; GitHub cancels
+    # the older ones, and the newest releases their commits too (owner,
+    # 2026-12-25; docs/ci-cd.md#continuous-deployment). Only the first run of a
+    # green push CI shares the group. A dispatch, a re-run and a notification of
+    # any other CI run get a group of their own, so they displace no release and
+    # none displaces them. Rollbacks never enter it.
+    concurrency:
+      group: >-
+        ${{ github.event_name == 'workflow_run' && github.run_attempt == 1 &&
+        github.event.workflow_run.run_attempt == 1 &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name ==
+        github.repository && 'newest-release' ||
+        format('release-{0}', github.run_id) }}
+      cancel-in-progress: false
     permissions:
       contents: read  # for checkout
       deployments: write  # the release ledger
