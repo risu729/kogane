@@ -51,8 +51,10 @@ describe("source authority policy", () => {
   });
 
   test("every CORE source a collector registers under has a reviewed rank", () => {
+    // A card-use notice is no balance, position or valuation, so there is
+    // nothing its source could witness (ADR 0158).
     const collected = [...new Set(Object.values(COLLECTOR_SOURCE_IDS))]
-      .filter((id) => core.has(id))
+      .filter((id) => core.has(id) && id !== "card-use-notice")
       .sort();
     expect(collected.length).toBeGreaterThan(0);
     expect(collected.filter((id) => authorityRank(id) === AUTHORITY_RANKS.unreviewed)).toEqual([]);

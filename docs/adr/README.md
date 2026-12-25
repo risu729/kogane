@@ -703,3 +703,6 @@ for current behavior.
 - [ADR 0156 – Read the JMB mileage activity by month](0156-jmb-mileage-activity.md)
   — proposed until the PR merges. A month captured again replaces its rows,
   because JAL can revise a row, and the running balance shows a lost one.
+- [ADR 0158 – Show a card use from the issuer's mail before the statement lists it](0158-card-use-notice-mails.md)
+  — proposed until the PR merges. A notice is stored apart from transactions, so
+  the statement row stays the only one that counts.

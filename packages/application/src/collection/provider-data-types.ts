@@ -48,6 +48,9 @@ const missing = (type: ProviderDataTypeEntry["type"], issue: number): ProviderDa
 export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   Record<string, readonly ProviderDataTypeEntry[]>
 > = {
+  // Mails about uses of cards that `vpass` and `myjcb` collect. SMBC Card's
+  // return notice has another subject and is not read (ADR 0158).
+  "card-use-notice": [partial("card_usage", ["card-use-notice"], 1979)],
   // EPOS Net only exposes the selected usage months and the visible first
   // points/history pages. There is no proof of an exhaustive transaction feed.
   epos: [

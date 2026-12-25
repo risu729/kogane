@@ -2690,3 +2690,16 @@ yes-or-no result of adding up the rows, never a quantity.
   `myjcb-debit-other-not-offered`, keeps the page, and asks
   again on every run, so the statements are read once the card gains them. Every
   other error page stays a refusal.
+
+## Card-use notice mail (2026-12-25)
+
+JCB mails each use within minutes, from `mail@qa.jcb.co.jp` with the subject
+`JCBカード／ショッピングご利用のお知らせ`. Two have arrived so far, and both
+pass DKIM and DMARC for `qa.jcb.co.jp`. The text has one line each for
+`カード名称　：　`, `【ご利用日時(日本時間)】　YYYY/MM/DD HH:MM`,
+`【ご利用金額】　N円` and `【ご利用先】　`, the shop in katakana. The mail says
+that the shop can differ from the statement, and that fees and subscriptions can
+be notified at another time than the use. No cancellation mail has been seen.
+Neither use has appeared on MyJCB yet, so no pair is confirmed.
+[ADR 0158](../adr/0158-card-use-notice-mails.md) decides what Kogane does with
+the mails.

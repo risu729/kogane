@@ -1256,3 +1256,26 @@ result and a closed reason code (`unknown_notice`, `domain_unverified`,
 `body_unsupported`, `no_recorded_login`, `claimed_elsewhere`,
 `report_outside_window`, `attempt_expired`, `store_unavailable`,
 `manifest_mismatch`), never the mail text.
+
+## 16. Card-use notice receiver (ADR 0158)
+
+The Worker also exports `FumiCardUseNotice`, to which Fumi hands a copy of each
+card-use notice of SMBC Card and JCB
+([ADR 0158](adr/0158-card-use-notice-mails.md)). Only Fumi's service binding
+reaches it. `src/card-use-notice.ts` builds the manifest, `offer()` writes one
+[`card-use-notice` run](collection.md#card-use-notice-fumicardusenotice-of-servicesprocessor)
+to the shared bucket, and `receipt()` answers from that run's terminal:
+`handled` when it is stored, `not_found` when it is not, `rejected` when the
+operation was stored with another request. Section 2 registers the run like any
+other.
+
+A storage failure is `retryable_error`, because every write can be repeated.
+Each valid offer writes one `card-use-notice-offer` log line with the issuer,
+the result and a closed reason code (`unknown_notice`, `domain_unverified`,
+`operation_conflict`, `store_unavailable`, `manifest_mismatch`), never the mail
+text.
+
+An offer that is not a valid `fumi-offer-v1` request throws.
+
+Fumi does not adopt this manifest yet, so nothing arrives and no page shows the
+rows.
