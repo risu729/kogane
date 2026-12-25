@@ -242,7 +242,7 @@ fail until a step is done.
   disabled `collection_schedules` row in a migration. Guard:
   `scripts/alarm-config.test.ts`, which pins the job counts and applies
   migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173`, `0174`,
-  `0178` and `0185`, so extend it to apply the new migration.
+  `0178` and `0186`, so extend it to apply the new migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
   snapshot that migration `0065` seeded, and it has no PRESTIA bank entry.
   Record what the

@@ -185,6 +185,15 @@ const RESULTS = {
     refused: 1,
     skipped: { ownership_unresolved: 1 },
   },
+  securitiesTradeAuto: {
+    listed: 9,
+    recognized: 2,
+    revised: 1,
+    withdrawn: 1,
+    unlisted: 1,
+    refused: 0,
+    skipped: { trade_type_unmapped: 1 },
+  },
 } satisfies Record<keyof ScheduledStages, object>;
 
 /** The settlement sweep's synthetic result as its tick keeps it: closed codes only. */
@@ -224,6 +233,7 @@ const RECORDED = [
   "card_settlement_sweep",
   "card_settlement_auto",
   "own_transfer_auto",
+  "securities_trade_auto",
   "purchase_recognition",
   "reward_claims_sweep",
   "price_promotion",
@@ -266,6 +276,7 @@ test("a tick records one row per recorded lane with exactly the counts its log l
     "card_settlement_sweep",
     "card_settlement_auto",
     "own_transfer_auto",
+    "securities_trade_auto",
     "purchase_recognition",
     "reward_claims_sweep",
     "reward_read_projection",
@@ -294,6 +305,7 @@ test("a tick records one row per recorded lane with exactly the counts its log l
   expect(counts["card_settlement_sweep"]).toEqual(SETTLEMENT_COUNTS);
   expect(counts["card_settlement_auto"]).toEqual(RESULTS.settlementAuto);
   expect(counts["own_transfer_auto"]).toEqual(RESULTS.ownTransferAuto);
+  expect(counts["securities_trade_auto"]).toEqual(RESULTS.securitiesTradeAuto);
   expect(counts["card_debit_account_sweep"]).toEqual(RESULTS.debitAccounts);
   expect(counts["identity_sweep"]).toEqual(RESULTS.identity);
   expect(counts["instrument_auto_adoption"]).toEqual(RESULTS.instrumentAutoAdoption);
@@ -494,6 +506,7 @@ test("a lane whose flag is off records `skipped-by-flag`, is not run and still l
     ["card_settlement_sweep", "skipped-by-flag"],
     ["card_settlement_auto", "skipped-by-flag"],
     ["own_transfer_auto", "skipped-by-flag"],
+    ["securities_trade_auto", "skipped-by-flag"],
     ["purchase_recognition", "skipped-by-flag"],
     ["reward_claims_sweep", "skipped-by-flag"],
     ["price_promotion", "ran"],

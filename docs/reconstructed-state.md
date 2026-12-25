@@ -337,7 +337,7 @@ reference and policy references. `canonicalReconstructionManifest` gives its
 canonical text synchronously; `contextId = canonicalDigest(manifest)` is the
 caller's step. Any input order gives the same output and the same id.
 
-The B adapter's posting-date interpretation is `reconstruction-adapter-b-v3`,
+The B adapter's posting-date interpretation is `reconstruction-adapter-b-v4`,
 pinned in both this manifest and the outer query manifest. Stored revisions
 and knowledge cuts are unchanged by the reader upgrade, but manifest/context
 identities intentionally change with that interpretation version. An old cut
@@ -410,7 +410,8 @@ an assurance of identical output identities across reader versions.
   cash basis is answered. How a reported holding changed
   between two dates is the reported state's own comparison
   ([holdings changes between two dates](reported-state.md#holdings-changes-between-two-dates),
-  ADR 0075), not a reconstruction: no event moves a security quantity yet.
+  ADR 0075), not a reconstruction: the `trade` events of
+  [ADR 0157](adr/0157-trade-events.md) are not folded into holdings yet.
 - Selection cost: one load reads the whole history of every touched event;
   measured once on `bun` locally (not asserted), 1,500 events with 4,500
   revisions loaded in 63–76 ms and selected in 198–257 ms; not measured on

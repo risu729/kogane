@@ -49,6 +49,8 @@ export interface FixtureRevision {
   supersedes?: [string, number][];
   epoch?: string;
   writerRelease?: string;
+  /** Seal pins; none by default. */
+  pins?: Record<string, number>;
   createdAt?: string;
 }
 
@@ -135,7 +137,7 @@ export class Rows {
         timeCount: spec.times?.length ?? 0,
         effectCount: legs.filter((leg) => leg.effect !== undefined).length,
         contentDigest: "c".repeat(64),
-        identityPinsJson: "{}",
+        identityPinsJson: JSON.stringify(spec.pins ?? {}),
         identityEpoch: spec.epoch ?? "identity-epoch-1",
         coreEpoch: EPOCH,
         commitSeq: spec.seq,

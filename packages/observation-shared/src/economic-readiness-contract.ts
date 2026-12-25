@@ -16,13 +16,7 @@ export const BANK_GENERATION_GATES = [
   "ownership_principal_contract_missing",
   "writer_not_registered",
 ] as const;
-export const SECURITY_GENERATION_GATES = [
-  "security_book_unsupported",
-  "security_selector_unsupported",
-  "security_event_vocabulary_missing",
-  "security_class_unknown",
-  "wrapper_unknown",
-] as const;
+export const SECURITY_GENERATION_GATES = ["security_class_unknown", "wrapper_unknown"] as const;
 export type EconomicGenerationGate =
   | (typeof BANK_GENERATION_GATES)[number]
   | (typeof SECURITY_GENERATION_GATES)[number];

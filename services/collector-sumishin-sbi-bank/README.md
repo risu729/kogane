@@ -41,7 +41,7 @@ the JSON the pages themselves receive and calls no API on its own. On the
 statement page it presses `前の月` ("previous month") and `次の月` ("next
 month"), one month after another. It opens no transfer, order or settings page.
 
-The Processor owns the schedule. CORE 0185 seeds a **disabled** daily job at
+The Processor owns the schedule. CORE 0186 seeds a **disabled** daily job at
 07:40 JST (`40 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page has
 30 seconds and the sign-in, signature included, 60. After 240 seconds no

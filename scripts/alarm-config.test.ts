@@ -101,7 +101,7 @@ describe("alarm activation configuration", () => {
     );
     db.exec(
       readFileSync(
-        "packages/storage-d1/migrations/core/0185_sumishin_sbi_bank_schedule.sql",
+        "packages/storage-d1/migrations/core/0186_sumishin_sbi_bank_schedule.sql",
         "utf8",
       ),
     );
