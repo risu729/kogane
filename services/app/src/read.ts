@@ -5,15 +5,16 @@ import { loggedErrorName } from "../../../packages/collection/src/error-name";
 import { HttpError } from "./http";
 
 /**
- * The waits before each repeat of a read the store refused as overloaded, in
- * milliseconds; each wait adds up to half of itself again at random. D1 asks
+ * The wait before each repeat of a read the store refused as overloaded, in
+ * milliseconds; a wait adds up to half of itself again at random. D1 asks
  * a client to retry its overload errors (7429) with exponential backoff and
  * jitter (https://developers.cloudflare.com/d1/observability/debug-d1/); its
  * own retries of a read-only query are for the errors it calls retryable,
- * such as a lost connection, not an overload. Two repeats wait at most
- * 3.75 s in all (ADR 0081, amendment of 2026-12-05).
+ * such as a lost connection, not an overload. There is one repeat, after 2 to
+ * 3 s: it runs the whole operation again, so a second one would add the most load
+ * when the store is busiest (ADR 0081, amendment of 2026-12-25).
  */
-export const OVERLOADED_READ_RETRY_DELAYS_MS: readonly number[] = [500, 2_000];
+export const OVERLOADED_READ_RETRY_DELAYS_MS: readonly number[] = [2_000];
 
 /** Waits `ms`; replaced in tests. */
 export type Wait = (ms: number) => Promise<void>;
