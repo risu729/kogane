@@ -4,19 +4,23 @@ import type { ScheduledResult } from "../../../packages/collection/src/schedule-
 import { runCollectorOperation } from "../../../packages/collection/src/operation-rpc";
 export class ScheduledCollection extends WorkerEntrypoint<Env> {
   async runScheduled(cron: string, scheduledTime: number): Promise<ScheduledResult> {
-    if (!["0 21 * * *"].includes(cron) || !Number.isSafeInteger(scheduledTime) || scheduledTime < 0)
-      return { status: "failed", runIds: [], failureCode: "invalid_schedule" };
-    return alarmCollection(this.env, cron, scheduledTime);
+    return this.#run(cron, scheduledTime, false);
   }
   /**
    * One accepted operations-API request for this collector's connection
-   * (ADR 0048): checked against the closed connection table, then run exactly
-   * as the connection's alarm runs it, under the same execution lease.
+   * (ADR 0048): checked against the closed connection table, then run as the
+   * connection's alarm runs it, under the same execution lease, except that it
+   * downloads every delivered document (ADR 0158).
    */
   async runOperation(request: unknown): Promise<ScheduledResult> {
     return runCollectorOperation(request, "collector-sbi-securities", (cron, time) =>
-      this.runScheduled(cron, time),
+      this.#run(cron, time, true),
     );
+  }
+  async #run(cron: string, scheduledTime: number, requested: boolean): Promise<ScheduledResult> {
+    if (!["0 21 * * *"].includes(cron) || !Number.isSafeInteger(scheduledTime) || scheduledTime < 0)
+      return { status: "failed", runIds: [], failureCode: "invalid_schedule" };
+    return alarmCollection(this.env, cron, scheduledTime, requested);
   }
 }
 export default worker;

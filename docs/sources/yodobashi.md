@@ -127,6 +127,37 @@ No CAPTCHA was visible before a submit. The page loads a script whose path
 (`/akam/`) belongs to Akamai, so a refusal after a submit is possible. The page
 after a fresh sign-in, a rejected sign-in and any challenge remain unobserved.
 
+### Browser Run visits, 2026-12-25 UTC
+
+Two requested collections, at 09:29 and 09:38 UTC, opened the account page and
+got no response within 30 seconds, not even the redirect to the sign-in page. No
+login was submitted, and no value was typed.
+
+The likely cause is the browser's user agent. These visits to public pages
+through Cloudflare's Browser Rendering API used no login:
+
+| User agent | Account page |
+| --- | --- |
+| `HeadlessChrome`, which the `BROWSER` binding sends | No response within 12 seconds, two of two visits (one on the sign-in page) |
+| Ordinary Chrome on Windows or Linux | Sign-in form within two seconds, every visit |
+
+The provider therefore seems to hold back a browser that says it is automated.
+Naming another browser would hide that, which
+[the collector guide](../new-collectors.md#1-order-of-work) leaves to the owner.
+The owner chose the ordinary name on 2026-12-25 at 12:06 UTC, with one sign-in
+attempt
+([ADR 0144](../adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
+
+That attempt ran at 13:42 UTC. The account page redirected to the sign-in page
+and the form opened, in under two seconds. The login was read from Recludat and
+the form was sent once. The provider sent no response for 32 seconds, neither a
+refusal nor a page, and the run ended as `login-unconfirmed`. No mail from the
+provider had arrived three minutes later. Whether it took the sign-in is
+unknown. The likely cause is again that it holds back automated visits: only the
+name was changed, and `navigator.webdriver` still says that the browser is
+automated. Hiding more is not tried. The schedule stays disabled, no further
+sign-in is made, and the owner decides whether the source goes on hold.
+
 ### Account inquiry projection
 
 [ADR 0144](../adr/0144-yodobashi-gold-point.md) defines a single

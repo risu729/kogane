@@ -91,6 +91,7 @@ const VALUED_BALANCE_CONTAINERS: readonly (readonly [string, string])[] = [
   ["smbc-bank", "smbc-direct-balance"],
   ["smbc-bank", "smbc-foreign-ordinary-balance"],
   ["st-george", "st-george-balances"],
+  ["sumishin-sbi-bank", "sumishin-sbi-bank-balance"],
 ];
 
 function feedsItems(entry: { sourceId: string; parserName: string }): boolean {
@@ -202,7 +203,8 @@ export async function queryPortfolioValue(
         sourceAccount: account.sourceAccount,
         accountId: account.accountId,
         code: position.securityCode,
-        name: position.securityName,
+        // The parsers keep an empty name as sent; here it is no name.
+        name: position.securityName || null,
         snapshotRef: position.snapshotRef,
         capturedAt: snapshot.capturedAt,
         ageDays: snapshot.ageDays,

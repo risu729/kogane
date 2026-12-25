@@ -1,5 +1,6 @@
 import { describe, expect, test, spyOn } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { readTerminal } from "../../../packages/collection/src/index";
 import {
   CollectionCoordinator,
   REQUESTED_LOGIN_SPACING_MS,
@@ -12,6 +13,7 @@ import {
 } from "../src/worker-policy";
 import { persistSharedRun, type SharedRunInput } from "../src/shared-collection";
 import { stGeorgeScheduledResult } from "../src/result";
+import type { StatementArchive } from "../src/statements";
 import { snapshot } from "./fixture";
 import { RUN_STAGES, type RunDiagnostic } from "../src/run-diagnostic";
 
@@ -516,6 +518,184 @@ describe("durable collection policy", () => {
       expect(state.values.size).toBe(0);
       expect(() => parseCollectionOutput(output)).toThrow("invalid-snapshot");
     }
+  });
+  test("the usage check's answer passes only as one of its closed values", () => {
+    const answer = (extra: object) => {
+      const output = parseCollectionOutput({ status: "success", snapshot: snapshot(), ...extra });
+      return output.status === "success" ? output.termDeposit : null;
+    };
+    expect(answer({ termDeposit: "unused" })).toBe("unused");
+    expect(answer({ termDeposit: "in_use" })).toBe("in_use");
+    // An older container image sends none.
+    expect(answer({})).toBe("unreadable");
+    expect(answer({ termDeposit: "Synthetic deposit" })).toBe("unreadable");
+    expect(() => answer({ other: true })).toThrow("invalid-snapshot");
+  });
+  test("a stored run carries the usage check's answer, also after a failed write", async () => {
+    const state = new Storage();
+    const saved: SharedRunInput[] = [];
+    const coordinator = new CollectionCoordinator(
+      state,
+      async () => ({ status: "success", snapshot: snapshot(), termDeposit: "in_use" }),
+      (run) => {
+        saved.push(run);
+        if (saved.length === 1) throw new Error("synthetic R2 outage");
+        return persistSharedRun(new FakeR2Bucket(), run);
+      },
+    );
+    expect(await coordinator.trigger()).toMatchObject({ reason: "persistence-incomplete" });
+    expect(await coordinator.trigger()).toMatchObject({ status: "stored" });
+    expect(saved.map((run) => run.termDeposit)).toEqual(["in_use", "in_use"]);
+  });
+  test("statement files are kept through a failed write and not asked for again", async () => {
+    const state = new Storage();
+    const bucket = new FakeR2Bucket();
+    const accountKey = snapshot().accounts[0]!.accountKey;
+    const pdf = (size: number) => {
+      const bytes = new Uint8Array(size).fill(7);
+      bytes.set(new TextEncoder().encode("%PDF-"));
+      return bytes;
+    };
+    const files = [
+      { accountKey, date: "2026-06-30", bytes: pdf(100_000) },
+      { accountKey, date: "2025-12-31", bytes: pdf(9) },
+    ];
+    const archives: StatementArchive[] = [];
+    let outage = true;
+    const coordinator = () =>
+      new CollectionCoordinator(
+        state,
+        async (_runId, archive) => {
+          archives.push(archive);
+          return {
+            status: "success",
+            snapshot: snapshot(),
+            termDeposit: "unused",
+            statements:
+              archives.length === 1
+                ? { files, result: "unused", missing: [], walked: { [accountKey]: "2019-12-25" } }
+                : { files: [], result: "unused", missing: [], walked: {} },
+          };
+        },
+        async (run) => {
+          if (outage) throw new Error("synthetic R2 outage");
+          return persistSharedRun(bucket, run);
+        },
+      );
+    expect(await coordinator().trigger()).toMatchObject({ reason: "persistence-incomplete" });
+    // Not stored yet, so not to be left out by a later run either.
+    expect(state.values.has("statements")).toBe(false);
+    outage = false;
+    const result = await coordinator().trigger();
+    expect(result).toMatchObject({ status: "stored" });
+    expect(archives).toHaveLength(1);
+    const read = await readTerminal(bucket, "st-george", result.runId!);
+    if (read.outcome !== "found") throw new Error("terminal missing");
+    for (const { date, bytes } of files) {
+      const artifact = read.manifest.artifacts.find(
+        (value) => value.artifactKey === `statement/${accountKey}/${date}.pdf`,
+      )!;
+      expect(artifact).toMatchObject({ mediaType: "application/pdf", role: "provider_export" });
+      const stored = await bucket.get(artifact.storageRef.key);
+      expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(bytes);
+    }
+    expect([...state.values.keys()]).toEqual(["statements"]);
+    expect(await coordinator().trigger()).toMatchObject({ status: "stored" });
+    const stored = [`${accountKey}/2025-12-31`, `${accountKey}/2026-06-30`];
+    expect(archives[1]).toEqual({ stored, missing: [], walked: { [accountKey]: "2019-12-25" } });
+    expect(state.values.get("statements")).toEqual(archives[1]);
+  });
+  test("a run at the limits is kept through a failed write; the archive grows, and never shrinks", async () => {
+    const state = new Storage();
+    const bucket = new FakeR2Bucket();
+    const accountKey = snapshot().accounts[0]!.accountKey;
+    const other = "b".repeat(64);
+    state.values.set("statements", {
+      stored: [`${other}/2024-06-30`],
+      missing: [`${accountKey}/2025-06-30`, `${other}/2023-06-30`],
+      walked: { [other]: "2020-01-01", [accountKey]: "2025-01-25" },
+    });
+    const bytes = new Uint8Array(2 * 1024 * 1024);
+    bytes.set(new TextEncoder().encode("%PDF-"));
+    const files = ["2026-06-30", "2025-06-30", "2024-06-30"].map((date) => ({
+      accountKey,
+      date,
+      bytes,
+    }));
+    let outage = true;
+    const coordinator = () =>
+      new CollectionCoordinator(
+        state,
+        async () => ({
+          status: "success",
+          snapshot: snapshot(),
+          statements: {
+            files,
+            result: "unreadable",
+            missing: [`${accountKey}/2023-06-30`],
+            walked: { [accountKey]: "2024-01-25" },
+          },
+        }),
+        async (run) => {
+          if (outage) throw new Error("synthetic R2 outage");
+          return persistSharedRun(bucket, run);
+        },
+      );
+    expect(await coordinator().trigger()).toMatchObject({ reason: "persistence-incomplete" });
+    outage = false;
+    expect(await coordinator().trigger()).toMatchObject({ status: "stored" });
+    expect(state.values.get("statements")).toEqual({
+      stored: [
+        ...files.map(({ date }) => `${accountKey}/${date}`).reverse(),
+        `${other}/2024-06-30`,
+      ],
+      // One that has its file now is no longer without one.
+      missing: [`${accountKey}/2023-06-30`, `${other}/2023-06-30`],
+      walked: { [other]: "2020-01-01", [accountKey]: "2024-01-25" },
+    });
+  });
+  test("a malformed statement answer costs the files, never the accounts", () => {
+    const accountKey = snapshot().accounts[0]!.accountKey;
+    const file = { accountKey, date: "2026-06-30", pdf: btoa("%PDF-1.4 synthetic") };
+    const read = (statements: unknown) => {
+      const output = parseCollectionOutput({ status: "success", snapshot: snapshot(), statements });
+      return output.status === "success" ? output.statements! : null;
+    };
+    const report = {
+      files: [file],
+      result: "unused",
+      missing: [],
+      walked: { [accountKey]: "2019-12-25" },
+    };
+    const large = (day: string) => ({
+      ...file,
+      date: day,
+      pdf: btoa("%PDF-".padEnd(2 * 1024 * 1024)),
+    });
+    const most = ["2026-06-30", "2025-06-30", "2024-06-30"].map(large);
+    expect(read({ ...report, files: most })!.files).toHaveLength(3);
+    expect(read(report)!.files.map(({ date }) => date)).toEqual(["2026-06-30"]);
+    const refused = { files: [], result: "unreadable" as const, missing: [], walked: {} };
+    for (const bad of [
+      undefined,
+      null,
+      { ...report, other: 1 },
+      { ...report, missing: undefined },
+      { ...report, missing: [`${"b".repeat(64)}/2026-06-30`] },
+      { ...report, missing: [`${accountKey}/2026-06-31`] },
+      { ...report, missing: [`${accountKey}x2026-06-30`] },
+      { ...report, result: "Synthetic" },
+      { ...report, missing: [], walked: { ["b".repeat(64)]: "2019-12-25" } },
+      { ...report, files: [file, file] },
+      { ...report, files: [{ ...file, accountKey: "b".repeat(64) }] },
+      { ...report, files: [{ ...file, date: "2026-06-31" }] },
+      { ...report, files: [{ ...file, date: "../../secret" }] },
+      { ...report, files: [{ ...file, pdf: btoa("<html>") }] },
+      { ...report, files: [...most, { ...file, date: "2023-06-30" }] },
+      { ...report, files: [{ ...file, pdf: "%PDF-" }] },
+      { ...report, files: [{ ...file, pdf: btoa("%PDF-" + "x".repeat(2 * 1024 * 1024)) }] },
+    ])
+      expect(read(bad)).toEqual(refused);
   });
   test("any other failure is a failed run and the next trigger tries again", async () => {
     for (const reason of [

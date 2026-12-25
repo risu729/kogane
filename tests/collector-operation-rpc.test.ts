@@ -35,6 +35,7 @@ import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
 import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
+import * as sumishinSbiBank from "../services/collector-sumishin-sbi-bank/src/storage.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
@@ -59,6 +60,7 @@ const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
   "collector-smart-ex": smartEx.SMART_EX_SOURCE,
+  "collector-sumishin-sbi-bank": sumishinSbiBank.SUMISHIN_SBI_BANK_SOURCE,
   "collector-sony-bank": sonyBank.SOURCE,
   "collector-st-george": stGeorge.ST_GEORGE_SOURCE,
   "collector-vpass": vpass.SOURCE,
@@ -154,10 +156,18 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-prestia-bank": "this.#run(cron, time, true)",
   // A requested run reads every offered month (ADR 0026).
   "collector-globalpass": "this.#run(cron, time, true)",
+  // Twelve months (ADR 0158).
+  "collector-moneyforward": "this.#run(cron, time, true)",
+  // Every delivered document (ADR 0158).
+  "collector-sbi-securities": "this.#run(cron, time, true)",
+  // The whole ledger (ADR 0158).
+  "collector-sony-bank": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the history.
   "collector-smart-ex": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the activity.
   "collector-jal-mileage-bank": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every month of the statement.
+  "collector-sumishin-sbi-bank": "this.#run(cron, time, true)",
   // Not a login decision either: a requested run reads every confirmed month.
   "collector-mufg-card": "this.#run(cron, time, true)",
   // Every report document (ADR 0158).
@@ -186,6 +196,25 @@ describe("collector entrypoints", () => {
     );
     expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
     expect(entrypoint).toContain("await alarmCollection(this.env, cron, scheduledTime, requested)");
+  });
+
+  test("the alarms of collectors that read everything on request do not ask for it", () => {
+    for (const workspace of [
+      "collector-moneyforward",
+      "collector-sbi-securities",
+      "collector-sony-bank",
+    ]) {
+      const read = (file: string) =>
+        readFileSync(join(REPO_ROOT, "services", workspace, "src", file), "utf8");
+      expect(read("schedule-entrypoint.ts")).toContain(
+        "return this.#run(cron, scheduledTime, false)",
+      );
+      expect(read("schedule-entrypoint.ts")).toContain(
+        "return alarmCollection(this.env, cron, scheduledTime, requested)",
+      );
+      // The alarm's handler hands on the choice and the time the run was due.
+      expect(read("worker.ts")).toContain("new Date(scheduledTime), requested)");
+    }
   });
 
   for (const workspace of workspaces)

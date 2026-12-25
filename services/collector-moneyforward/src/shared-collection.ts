@@ -12,12 +12,14 @@
 //
 // Nothing here contacts a provider: it maps a finished run onto a persist
 // plan and lets `persistRun` write the terminal last.
+import type { ReadRange } from "../../../packages/collection/src/read-range";
 import type { CollectionFailure, CollectionManifest, RawArtifact, StoredArtifact } from "./types";
 import {
   moneyForwardAccountIdentities,
   type MoneyForwardAccountIdentities,
   type MoneyForwardIdentityUnavailable,
 } from "./account-identity";
+import { bankProductReports } from "./usage-check";
 import {
   objectKey,
   persistRun,
@@ -48,6 +50,8 @@ export interface SharedRunInput {
   readonly startedAt: string;
   readonly completedAt: string;
   readonly status: CollectionManifest["status"];
+  /** Which months the run asked for (ADR 0158); the units' ranges name them. */
+  readonly range?: ReadRange;
   /**
    * Set only from a finished collection; absent, never 0, for a run that
    * stopped before it learned them (INV05).
@@ -286,6 +290,7 @@ async function moneyForwardRunPlanWithIdentity(
       outcome,
       ...(errorCode === undefined ? {} : { safeErrorCode: errorCode }),
     },
+    ...bankProductReports(sources, identities),
   ];
 
   const operationId = identifier(input.operationId, "shared_operation_id_invalid");
@@ -299,10 +304,11 @@ async function moneyForwardRunPlanWithIdentity(
       attemptId: identifier(input.attemptId, "shared_attempt_id_invalid") ?? input.runId,
       ...(operationId === undefined ? {} : { operationId }),
       ...(sessionRef === undefined ? {} : { acquisitionSessionRef: sessionRef }),
-      // The run asks for whatever the aggregator currently shows; there is no
-      // requested window to state.
+      // A full read asks for whatever the aggregator currently shows, so there
+      // is no requested window to state. A run that skipped older months did not
+      // ask for a whole snapshot.
       requestedScope: {
-        scopeKind: "full_snapshot",
+        scopeKind: input.range === "recent" ? "unspecified" : "full_snapshot",
         startValue: null,
         endValue: null,
         unitKeys: sortedUnits,
@@ -348,6 +354,7 @@ export function sharedRunDiagnostic(
     event: "moneyforward-shared-collection",
     runId: input.runId,
     status: input.status,
+    ...(input.range === undefined ? {} : { range: input.range }),
     persistence: result.outcome,
     artifactCount: outcome.artifactCount,
     identity: outcome.identity,

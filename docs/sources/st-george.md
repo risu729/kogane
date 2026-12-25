@@ -37,9 +37,9 @@ raw HTML. Alternate date-tab tables are not combined.
 
 A successful bounded acquisition is distinct from complete history coverage.
 The balance parser can establish complete extraction of the captured balances;
-transaction history remains partial, with unverified pagination, populated
-pending rows, custom date ranges and unattended cloud authentication. AUD is an
-explicit source configuration, not an observed DOM currency label.
+the transaction history was the account page's first view until 2026-12-25, and
+has been the date-range search since ([below](#page-structure-2026-12-25)). AUD
+is an explicit source configuration, not an observed DOM currency label.
 
 The Durable Object serializes attempts and records uncertainty before bank I/O.
 Only a refused, challenged or unrecognised login (`login-rejected`,
@@ -110,7 +110,14 @@ counts only.
 `#acctSummaryList`, with the same class and the same four labels (`bsb-number`,
 `account-number`, `account-balance`, `available-balance`), each linking to
 `accountDetails.action?index`. No card is a term deposit; the only term deposit
-links on the pages open a new one.
+links on the pages open a new one. How the bank shows a held one is therefore
+unobserved. Every run now says when a card of another kind appears
+([usage check](../../services/collector-st-george/README.md#usage-checks),
+[#1244](https://github.com/risu729/kogane/issues/1244)). The portfolio has a few
+labels (`dt`) outside the cards, read from the run of 11:37 UTC (`runId`
+`a6053353-1608-47b0-9b3e-bf7ca02e01df`): the header's (a number, a last visit;
+their values are not logged) and one with the class `ico` about the last
+transaction. They are no account.
 
 **Account page** (`GET /ibank/accountDetails.action?index`), the same for both
 accounts:
@@ -135,7 +142,67 @@ accounts:
 - `#transHistExport` stands beside `#export-date-format` and
   `#export-file-format` (CSV and another format).
 
-What these further pages hold is not observed yet.
+**Further pages**, read from the lines of a second requested run (03:28 UTC,
+`runId` `52b8f8d3-b7f4-4bd4-b69f-5419660e5433`):
+
+- Search on the date-range tab does not post its form. The page sends its own
+  POST to `/ibank/showTransactionHistory.action`, which that run refused.
+- The eStatement page has the form `#viewStmt_processSelectedAcct` with
+  `acctIndex` (select `#stmtAcct`), the radio `stmtType` (two choices, the
+  second a date range), `dateFrom` (`#stmtFromDate`) and `dateTo`
+  (`#stmtToDate`), both `dd/mm/yyyy`. It states limits of 7 years and of 2
+  years. "View eStatement" submits it to `/ibank/viewStmt_processSubmit.action`.
+  Ordering a statement is a different page, `/ibank/orderAccountStatement.do`.
+- Interest by financial year is one table with amounts for each year and no
+  dated rows, so it is not a source of transactions.
+- `transactionHistory.action?transHist` is the same search as the account page,
+  with an account select (`#otherAccount`), and a category page.
+
+**History search**, from a third requested run (07:41 UTC, `runId`
+`f7eeb4c8-78de-4990-bf3e-ef7431cb056e`):
+
+- The search posts `newPage`, `transactionHistoryPage`, `index`,
+  `selectedOption`, `dateFrom`, `dateTo`, `selectedDrCrOption`,
+  `selectedAmountFrom`, `selectedAmountTo` and `page`. The account page sends
+  the same request, without dates, when it opens. The answer is not JSON,
+  although its content type says so.
+- After it, `#transaction-date-range` holds the whole result in one
+  `table#txnHistoryTable` with the six columns above, without paging. The first
+  row is the closing balance of the range and the last the opening balance.
+- Seven years gave more rows than one year for both accounts, and fewer than the
+  bank's limit of 500. The savings account's interest rows are among them. A
+  search took about four seconds.
+- Its descriptions are those of the first view, except that two parts of one
+  have no white space between them (seen for 54 rows of one account by comparing
+  the stored captures, 11:40 UTC).
+- "View eStatement" was not reached: the collector's search for the button
+  waited for links of the date picker that had already gone.
+
+**eStatement list**, from a fourth requested run (09:43 UTC, `runId`
+`63e30cfa-f325-4c88-b890-39cd51acdd11`), of the savings account only:
+
+- The answer of `POST /ibank/viewStmt_processSubmit.action` is the same form,
+  now `#viewStmt_processSubmit`, with a table of one column: a heading, then one
+  row for each statement with its date in words. 23 months gave two.
+- Each statement links
+  `GET /ibank/viewStmt_processStatement.action?newPage&index`.
+- Every page of the bank took 10 to 14 seconds until its document was complete,
+  most of it after the bank's own answer had arrived. One account page took
+  over 15 seconds, so that run has no history search for that account.
+
+**eStatement file**, from a fifth requested run (11:37 UTC, `runId`
+`a6053353-1608-47b0-9b3e-bf7ca02e01df`), of both accounts:
+
+- The address of a listed statement answers with a PDF, in about two seconds.
+- The form page lists statements before any search, and the search over 23
+  months gave two for each account, in the table described above.
+- What a range without statements looks like, and how far back the list goes, is
+  not observed yet.
+- No single request explains the 10 to 14 seconds of a page: its scripts, style
+  sheets and pictures each take three to five seconds, in turn.
+
+The daily run collects this history
+([collector README](../../services/collector-st-george/README.md#evidence-and-coverage)).
 
 ## Automation PoC (2026-09-13)
 

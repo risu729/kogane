@@ -244,7 +244,9 @@ measuring a time-limit overrun.
 
 - `GLOBALPASS_ID`
 - `GLOBALPASS_PASSWORD`
-- `RELAY_TOKEN`: WebSocket relay only.
+- `RELAY_TOKEN`: WebSocket relay only. GitHub is its source
+  ([Worker secrets](../../docs/ci-cd.md#worker-secrets)): once it is set there,
+  a release overwrites what the script below writes.
 
 Session cookies, Turnstile tokens and Nablarch hidden state are neither stored
 nor reused; each run obtains them in a fresh browser context. Keep credential

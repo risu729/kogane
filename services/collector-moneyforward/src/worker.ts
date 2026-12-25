@@ -1,3 +1,4 @@
+import { readRange, type ReadRange } from "../../../packages/collection/src/read-range";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -64,8 +65,14 @@ function sharedRunFailed(result: SharedResult): boolean {
  * written last. The per-source bucket is not written and the importer is not
  * called, so the run's bytes exist once (G1-15).
  */
-/** Module-only executor; the entrypoint exposes it solely through validated private RPC. */
-export async function runSharedCollection(env: Env): Promise<SharedResult> {
+/**
+ * Module-only executor; the entrypoint exposes it solely through validated private RPC.
+ * `range`: which months to ask for (ADR 0158).
+ */
+export async function runSharedCollection(
+  env: Env,
+  range: ReadRange = readRange(new Date(), false),
+): Promise<SharedResult> {
   return withCollectionLease(env, "moneyforward-me", async () => {
     // One clock read: the terminal's startedAt and the month window agree.
     const started = new Date();
@@ -96,37 +103,23 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
         collectMoneyForward({
           onStage,
           startedAt: started,
+          range,
           credential,
           fetcher: trace.fetch((input, init) => fetch(input, init)),
           beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "moneyforward-me", "passkey"),
-          ...(env.LINK_REFRESH_ENABLED === "1"
-            ? {
-                linkRefresh: {
-                  beforePress: (institution: string) => recordLinkRefresh(env, institution),
-                  secret: (id: string) => trace.secret(id),
-                  onResult: (result) =>
-                    logEvent({
-                      event: "moneyforward-link-refresh",
-                      runId,
-                      status: "completed",
-                      ...result,
-                    }),
-                  onFailure: (error) =>
-                    logEvent({
-                      event: "moneyforward-link-refresh",
-                      runId,
-                      status: "failed",
-                      ...safeFailure(error),
-                    }),
-                },
-              }
-            : {}),
+          onLinkListFailure: (error) =>
+            logEvent({
+              event: "moneyforward-link-list-unavailable",
+              source: "moneyforward-me",
+              runId,
+              ...safeFailure(error),
+            }),
         }),
       );
       trace.count("account-details", collection.accountDetailCount);
       trace.count("monthly-fragments", collection.monthlyFragmentCount);
       trace.count("asset-histories", collection.assetHistoryCount);
-      trace.count("link-lists", collection.linkListCount);
+      if (collection.linkCount !== null) trace.count("links", collection.linkCount);
       counts = {
         accountDetailCount: collection.accountDetailCount,
         monthlyFragmentCount: collection.monthlyFragmentCount,
@@ -144,6 +137,7 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
       startedAt,
       completedAt,
       status,
+      range,
       ...counts,
       artifacts,
       failures,
@@ -160,16 +154,6 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
       terminalKey: outcome.result.terminalKey,
     };
   });
-}
-/**
- * The institutions whose login notice names no service, by how MoneyForward
- * names their links (ADR 0140, amendment 2026-12-24). SBI Securities names
- * MoneyForward in its notice, and no other pressed link sent one.
- */
-const NOTICE_SOURCES: readonly [prefix: string, source: string][] = [["エポス", "epos"]];
-async function recordLinkRefresh(env: Env, institution: string): Promise<void> {
-  const source = NOTICE_SOURCES.find(([prefix]) => institution.startsWith(prefix))?.[1];
-  if (source) await recordProviderLogin(env.SCHEDULE_DB, source, "moneyforward-refresh");
 }
 type CollectionCounts = Pick<MoneyForwardCollection, "accountDetailCount" | "monthlyFragmentCount">;
 function requiredSecret(value: string | undefined, name: string): string {
@@ -190,10 +174,14 @@ function failure(
 export async function alarmCollection(
   env: Env,
   _cron: string,
-  _scheduledTime: number,
+  scheduledTime: number,
+  /** An operations-API request, which reads every month again (ADR 0158). */
+  requested = false,
 ): Promise<ScheduledResult> {
   try {
-    return scheduledResult(await runSharedCollection(env));
+    return scheduledResult(
+      await runSharedCollection(env, readRange(new Date(scheduledTime), requested)),
+    );
   } catch (error) {
     return scheduledFailure(error);
   }

@@ -209,7 +209,7 @@ export class QualityStore {
     // a historical release remains available through the explicit override.
     const version =
       spec.kind === "published"
-        ? (spec.version ?? (parser === "st-george-balances" ? "1.0.1" : "1.0.0"))
+        ? (spec.version ?? (parser === "st-george-balances" ? "1.1.0" : "1.0.0"))
         : "1.0.0";
     const job = (status: string, code: string | null = null) =>
       this.exec(

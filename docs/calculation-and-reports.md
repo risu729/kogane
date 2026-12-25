@@ -24,20 +24,91 @@ supply missing acquisition costs. A separate pure lot engine,
 `computeLots()` in [`lots.ts`](../packages/domain/src/lots.ts), allocates
 disposals to lots for investment analysis over a provisional input contract
 ([lots](#lots-over-a-provisional-input-contract),
-[ADR 0051](adr/0051-provisional-lot-engine.md)). An adapter from the
-knowledge selector's adopted revisions exists
-([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md)), but no writer
-adopts a security-quantity movement, so it answers `unsupported` and nothing
-real reaches the engine: there is no transfer handling, no persistence, no
-realized or unrealized P&L and no tax output.
+[ADR 0051](adr/0051-provisional-lot-engine.md)). An adapter from the knowledge
+selector's adopted revisions exists
+([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md)), but it holds the
+recorded securities trades ([ADR 0157](adr/0157-trade-events.md)), whose
+instrument class and amount are not recorded, so none of them reaches the
+engine. The BTC at SBI VC Trade is the one real input the engine gets, from a
+caller of its own ([gains over time](#gains-over-time)). There is no transfer
+handling, no persistence, and no realized or unrealized P&L of securities
+calculated by Kogane.
 
 The [roadmap](roadmap.md) separates the remaining work: price/FX acquisition and
 as-of valuation can start from reported holdings; lots and disposal allocation
-then enable realized/unrealized P&L; verified jurisdiction/period rules enable
-tax outputs. Investment analysis and tax calculations share evidence and events
-but must retain distinct purposes and policies. Completion requires actual
-inputs and explainable, reproducible results through the supported UI or MCP
-flow.
+then enable realized/unrealized P&L. Completion requires actual inputs and
+explainable, reproducible results through the supported UI or MCP flow.
+
+### No tax calculation
+
+The owner decided on 2026-12-25 that Kogane does not calculate tax
+([#558](https://github.com/risu729/kogane/issues/558), closed). A tax result
+depends on premises that Kogane cannot fix once for every question: where the
+owner lives, which cost method was notified, other income, and what is held
+elsewhere. An agent works such a result out when it is needed, over MCP, and
+states its premises.
+
+Kogane provides what does not depend on them, so that an agent does not have to
+work it out each time: what a provider states about a holding, a sale, a
+dividend or an execution, and exact sums of those. So:
+
+- no page, route, tool or report gives a taxable amount, a tax due or a
+  tax-method comparison, and none is planned;
+- the tax a provider states it withheld is shown as that provider's figure;
+- the refusals of a `tax` purpose in the components below stay as they are.
+
+### Gains over time
+
+For the stocks at SBI Securities, the page 損益の推移 (`/profit-loss`) draws
+three things and never adds them into one number:
+
+- **the gain not yet taken**, week by week, for Japanese stocks, US stocks and
+  their sum, with their value and cost, exactly as SBI Securities states them
+  ([ADR 0098](adr/0098-sbi-weekly-asset-history.md),
+  `GET /api/v2/portfolio-valuations`). A week without a record breaks the line;
+- **the gain of each sale**, before tax, as a running total by contract date;
+- **the dividends received**, after tax, as a running total by the provider's
+  `dispositionDate`, one for each currency.
+
+The last two come from SBI Securities' own history
+([ADR 0106, amendment of 2026-12-25](adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-25-an-http-route-and-an-mcp-read)),
+`GET /api/v2/investment-income` and `kogane.investment-income.read`. A running
+total is not drawn when one of its rows does not state the amount. Every amount
+drawn is also in a table on the page, the running totals too. The page names the
+capture the record was read from; any sale other than of Japanese stock, any
+payment other than a stock dividend and an unknown account code are refused by
+the parser (ADR 0106) and stop newer rows of that list from appearing.
+
+In the stored weeks (checked on 2026-12-25) the stated gain of US stock always
+equals value minus cost; for Japanese stock it differs by a small amount in
+some weeks. The page shows the three stated amounts and derives none. Funds,
+foreign currency and sales of US stock are not included yet.
+
+For each stock held, SBI Securities states the acquisition price, the value and
+the gain in every capture. The page lists them for the newest capture and draws
+one chosen stock by day (`GET /api/v2/holding-gains`,
+`kogane.holding-gains.read`: `view=latest`, or `view=history` with a `code`):
+
+- a day is represented by its last complete capture in Tokyo time, and a day on
+  which the stock was not held or not captured is not listed;
+- a stock held in two account classes, under two deposit types
+  (`sourceAccount`) or on two markets (`market`) is two items and is not added
+  up;
+- the cost is the value minus the gain. In every stored row (checked on
+  2026-12-25) that equals quantity × acquisition price, and for Japanese stocks
+  the provider's own purchase amount (`kaitsuke_price`);
+- a US stock has the amounts in yen and in dollars as stated. Its gain in yen
+  includes the change of the exchange rate since the purchase.
+
+For the BTC at SBI VC Trade Kogane computes the gain itself, because the
+exchange states none
+([ADR 0051, amendment of 2026-12-25](adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade),
+`GET /api/v2/bitcoin-gains` and `kogane.bitcoin-gains.read`): the cost of what
+is held under the moving average, the gain of each sale, and for each day the
+exchange's own yen amount beside the balance minus that cost. When a balance is
+not explained by the trades, no trade and no day has a cost or a gain from the
+last explained balance until an explained balance of zero, and each says why.
+Another cost method gives other gains.
 
 ## 1. A price is an observation with a basis
 
@@ -268,7 +339,7 @@ values the positions the [reported state](reported-state.md) lists on a date D,
 in a base unit, at prices and rates selected for the end of D under the caller's
 policies
 ([ADR 0056, amendment of 2026-10-09](adr/0056-as-of-price-fx-selection.md#amendment-2026-10-09-valuation-on-a-date-as-implemented)).
-It has no route, page or service caller yet, no default policy, and no clock:
+Only the asset value below calls it. It has no default policy and no clock:
 the caller states today's date, and D after it is `date_in_future`.
 
 What is computed, per holding (`valueHoldingsOnDate` in
@@ -354,18 +425,18 @@ it is not in yen; BTC is worth the yen amount SBI VC Trade states beside it. A
 valued item lists each price and rate with its amount, capture time and age. A
 balance of exactly zero is counted in `zeroBalances` and not listed.
 
-| Reason of an unvalued item | When                                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `snapshot_stale`           | its capture is more than 3 days before D                                                |
-| `quantity_unknown`         | the stored amount is not exact                                                          |
-| `instrument_unresolved`    | the security has no current instrument mapping                                          |
-| `price_unavailable`        | no price to use; `detail` is the selection's code (`missing`, `stale`, `disagree`, …)   |
-| `rate_unavailable`         | no rate to use; `detail` is the code (`missing`, `stale`, `unsupported_pair`, …)        |
-| `provider_value_missing`   | the exchange stated no yen amount above zero beside the balance                         |
-| `unit_not_supported`       | a coin other than BTC                                                                   |
-| `balance_negative`         | a balance below zero is a debt, and debts are not part of this answer                   |
-| `balance_repeated`         | one account states the same metric and unit twice                                       |
-| `policy_mismatch`          | a selection of another policy was handed in; never expected                             |
+| Reason of an unvalued item | When                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `snapshot_stale`           | its capture is more than 3 days before D                                              |
+| `quantity_unknown`         | the stored amount is not exact                                                        |
+| `instrument_unresolved`    | the security has no current instrument mapping                                        |
+| `price_unavailable`        | no price to use; `detail` is the selection's code (`missing`, `stale`, `disagree`, …) |
+| `rate_unavailable`         | no rate to use; `detail` is the code (`missing`, `stale`, `unsupported_pair`, …)      |
+| `provider_value_missing`   | the exchange stated no yen amount above zero beside the balance                       |
+| `unit_not_supported`       | a coin other than BTC                                                                 |
+| `balance_negative`         | a balance below zero is a debt, and debts are not part of this answer                 |
+| `balance_repeated`         | one account states the same metric and unit twice                                     |
+| `policy_mismatch`          | a selection of another policy was handed in; never expected                           |
 
 `total` adds the valued items of all sources and its status is always
 `partial`; it is null, not zero, when nothing is valued. `coverage` names what
@@ -375,6 +446,16 @@ and the balances no rule reads. Between a trade and its settlement a purchase is
 in the total as shares and as cash, and a sale as neither (the ADR has the
 reason). More than
 500 items is refused, never cut.
+
+It is served by `GET /api/v2/asset-value?date=YYYY-MM-DD[&detail=summary|full]`
+(`services/app/src/asset-value-api.ts`), the agent read
+`kogane.asset-value.read` ([agent API](agent-api.md#ui-read-pages)) and the page
+資産評価額 at `/asset-value`, each where `reportedStateOnDate` is. `summary`,
+the default, is `summarizeAssetValue`; the page asks for `full`. Both shapes
+have a strict contract
+(`packages/observation-shared/src/asset-value-contract.ts`) that refuses a total
+not called partial, a value on an item without one and any figure it does not
+name.
 
 ## 3. Rounding and P&L attribution are versioned inputs
 
@@ -486,19 +567,18 @@ identity pins, alias rules, coverage producer, policy, FX policy, engine
 manifest digest); a provisional cut is never `complete`.
 `queryLotsOnSelection` answers one holder at one cut without a route, over
 every identifier currently mapped to the asked instruments, so a book is its
-instrument's whole history. Since
-CORE 0070 refuses the `security-quantity` book and no securities writer
-exists, every real answer is `unsupported`
-(`security_quantity_writer_missing`), with the manifest produced.
+instrument's whole history. A recorded trade is held (`instrument_unresolved`,
+since no instrument class is recorded) and the answer is `needs_review`; without
+one it is `limited` (`no_trade_recorded`). The manifest is produced in both.
 
-Limits: no writer produces security-quantity movements, so the engine computes
+Limits: the recorded trades state no amount and no class, so the engine computes
 real lots nowhere; no FX rate, corporate-action or transfer evidence reaches it;
 the wrapper key's source is not decided; a security instrument's class is not
 recorded; the input contract is provisional; own-account transfers, other
 corporate actions and short or margin positions are not handled; a re-parse that
 pins the same row under a different JSON path is not detected as a duplicate;
 results are not stored (`calculation_results` cannot hold the lot reason codes);
-P&L and tax outputs are absent.
+calculated P&L is absent.
 
 ## 4. Reports are not projections
 

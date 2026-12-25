@@ -466,7 +466,7 @@ test("a secret that would press a key or is no member ID never reaches the brows
           createTrace("smart-ex", "synthetic", { sink: { log() {}, warn() {} } }),
         ),
       ),
-    ).toBe("not-configured");
+    ).toBe("login-unsupported");
   expect(closed).toBe(0);
 });
 

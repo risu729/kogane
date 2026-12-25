@@ -208,7 +208,7 @@ export const PURCHASES_MCP_TOOLS = [
     name: "kogane.purchases.explain",
     title: "Explain recognised card purchases",
     description:
-      "Recognised card purchases and refunds. `view: events` (default): one page of 50 events, each with its provider rows, statement, reviewed settlement and bank debit and its pending-to-posted candidates, beside figures over the whole filter that keep captured, authorized, refunds and unresolved apart; `period` (statement month), `eventId` or `offset`. `view: cards`: the same whole-filter figures per card in one compact answer, for 'how much did I spend on each card': per card (account id, source, readable label) its event and unresolved counts, figures per unit as decimal text (captured, authorized, capturedRefunds, authorizedRefunds; never one combined total), events without a statement figure by closed reason, and the provider statements its posted events belong to with their total, payment date and settlement review; exactly one of `period` (statement month) and `usageMonth` (YYYY-MM of the provider usage date, so purchases not yet on a statement count too); no `eventId` or `offset`. `view: lines`: the same month's events as compact lines, for 'what did I buy on card X' and 'my largest purchases': per line the usage date, amount as decimal text (or, without one, `missing` with its reason and the last known amount), kind, state, the provider counterparty (at most 64 characters, `counterpartyCut` when cut) and event id, plus the figures of the listed events; exactly one of `period` and `usageMonth`, optionally `account` (an account id from `view: cards`; without it every card's lines, each with its `accountId`), `sort` `date` (default, newest first) or `amount` (largest first per unit, lines without an exact amount last), and `cursor` (the previous answer's `data.nextCursor`, with the same filter and sort); at most 25 lines and about 7 KB per answer; no `eventId` or `offset`. Read-only; a candidate carries no action or plan payload, because every decision about it is the operator's. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+      "Recognised card purchases and refunds. `view: events` (default): 50 events a page, each with its provider rows, statement, reviewed settlement and bank debit and pending-to-posted candidates, beside figures over the whole filter that keep captured, authorized, refunds and unresolved apart; `period` (statement month), `eventId` or `offset`. Its first page without `period` or `eventId` has `notices`: recent SMBC Card uses known only from the issuer's mail, days before a statement lists them; no other figure or view includes their subtotal, so name it beside them when asked about recent spending. `view: cards`: the same figures per card, for 'how much did I spend on each card': its label, event and unresolved counts, figures per unit as decimal text (captured, authorized, capturedRefunds, authorizedRefunds; never one combined total), events without a statement by closed reason, and its statements with total, payment date and settlement review; exactly one of `period` (statement month) and `usageMonth` (YYYY-MM of the usage date, so purchases not yet on a statement count too); no `eventId` or `offset`. `view: lines`: one month's events as compact lines, for 'what did I buy on card X' and 'my largest purchases': per line the usage date, amount as decimal text (or, without one, `missing` with its reason and the last known amount), kind, state, the counterparty (at most 64 characters, `counterpartyCut` when cut) and event id, plus the figures of the listed events; exactly one of `period` and `usageMonth`, optionally `account` (an account id from `view: cards`; without it every card's lines), `sort` `date` (default, newest first) or `amount` (largest first per unit, inexact last), and `cursor` (the previous answer's `data.nextCursor`, with the same filter and sort); at most 25 lines per answer; no `eventId` or `offset`. Read-only; decisions about candidates are the operator's. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -560,8 +560,41 @@ export async function handleMcp(
   return response;
 }
 
+/** The MCP revisions the request log names; any other header value is `other`. */
+const LOGGED_REVISIONS = [
+  "2024-10-07",
+  "2024-11-05",
+  "2025-03-26",
+  "2025-06-18",
+  "2025-11-25",
+  "2026-07-28",
+] as const;
+
+/** What the request log says of one `/mcp` request's protocol: closed values only. */
+interface McpLogFields {
+  /** Which of the two paths of `serve` answered it. */
+  mcpEra: "legacy" | "stateless";
+  /** Its `MCP-Protocol-Version` header; `none` without one, as an `initialize` usually is. */
+  mcpVersion: (typeof LOGGED_REVISIONS)[number] | "none" | "other";
+}
+const logged = new WeakMap<Request, McpLogFields>();
+
+/** The protocol fields of a `/mcp` request that reached the SDK; nothing on any other request. */
+export function mcpLogFields(request: Request): McpLogFields | Record<string, never> {
+  return logged.get(request) ?? {};
+}
+
 async function serve(request: Request, factory: () => Server): Promise<Response> {
-  if (await isLegacyRequest(request, undefined, { maxRequestBodySize: MAX_REQUEST_BYTES })) {
+  const legacy = await isLegacyRequest(request, undefined, {
+    maxRequestBodySize: MAX_REQUEST_BYTES,
+  });
+  const header = request.headers.get("mcp-protocol-version");
+  logged.set(request, {
+    mcpEra: legacy ? "legacy" : "stateless",
+    mcpVersion:
+      header === null ? "none" : (LOGGED_REVISIONS.find((known) => known === header) ?? "other"),
+  });
+  if (legacy) {
     const server = factory();
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

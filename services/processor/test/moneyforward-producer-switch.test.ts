@@ -111,6 +111,8 @@ afterEach(async () => {
  * rebuilds none of the tables they are on, and no unit here is a Vpass one.
  * 0152 declares the source `yodobashi`, which today's ingest bootstrap grants
  * its producer; it only adds that source's own rows.
+ * 0164 creates `usage_check_state`, which registration writes a run's usage
+ * check answers into (ADR 0152); it only adds that table.
  */
 const LATER_MIGRATIONS = [
   "0086_collection_provider_failure_code.sql",
@@ -118,6 +120,7 @@ const LATER_MIGRATIONS = [
   "0117_account_mapping_roles.sql",
   "0152_yodobashi_balance.sql",
   "0160_vpass_statement_slots.sql",
+  "0164_usage_check_state.sql",
 ];
 
 /** A store with every CORE migration before `before` applied (all by default). */

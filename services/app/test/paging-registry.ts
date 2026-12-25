@@ -32,6 +32,12 @@ export const PAGING_WALKED = {
   "kogane.rewards.read": "paging-conformance-rewards.test.ts",
   // ADR 0098, amendment of 2026-12-09: the weekly points' `full` pages.
   "kogane.portfolio-valuations.read": "page-read-portfolio-valuations.test.ts",
+  // ADR 0051, amendment of 2026-12-25: the days and the trades, 100 a page.
+  "kogane.bitcoin-gains.read": "page-read-bitcoin-gains.test.ts",
+  // The holdings, or the days of one stock, 100 a page.
+  "kogane.holding-gains.read": "page-read-holding-gains.test.ts",
+  // ADR 0106, amendment of 2026-12-25: the payments and sales, 100 a page.
+  "kogane.investment-income.read": "page-read-investment-income.test.ts",
 } as const;
 
 /** Tools that still page their own way, and the slice that converts each. */

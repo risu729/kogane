@@ -6,6 +6,8 @@
 - Issue: [#1236](https://github.com/risu729/kogane/issues/1236)
 - Amended: 2026-12-24,
   [a history over 30 rows is read page by page](#amendment-2026-12-24-a-history-over-30-rows-is-read-page-by-page)
+- Amended: 2026-12-25,
+  [an HTTP route and an MCP read](#amendment-2026-12-25-an-http-route-and-an-mcp-read)
 
 ## Context
 
@@ -191,3 +193,51 @@ pages, totals), `services/collector-sbi-securities/test/income-history.test.ts`
 `services/collector-sbi-securities/test/asset-history.test.ts` (the offsets the
 main-site walk sends) and `services/processor/test/sbi-income-history.test.ts`
 (publication and current read of two pages).
+
+## Amendment (2026-12-25): an HTTP route and an MCP read
+
+- Status: accepted
+- Date: 2026-12-25
+- Issue: [#557](https://github.com/risu729/kogane/issues/557)
+
+### Context
+
+The payments and sales were stored but nothing served them. The owner asked on
+2026-12-25 for gains as a graph over time, and for the fixed numbers to be
+readable over MCP so that an agent does not work them out each time
+([no tax calculation](../calculation-and-reports.md#no-tax-calculation)).
+
+### Options considered
+
+1. **Let an agent list the observations.** Rejected: one payment is five
+   observations, and every capture repeats all of them, so each caller would
+   have to find the latest complete history and add it up itself.
+2. **Add the dividends to the weekly valuation points.** Rejected: a gain not
+   yet taken, a sale and a payment are different things with different dates.
+3. **One read over the reader this ADR already has.** Chosen.
+
+### Decision
+
+- `GET /api/v2/investment-income?view=dividends|sales` and
+  `kogane.investment-income.read` answer the latest complete history, one item
+  per payment or sale with the amounts the provider states.
+- `detail=summary` (the default) gives the exact sums per calendar year and
+  currency. This is the only place where the rows are added up, and it adds one
+  metric of one history in one currency: a payment never enters a total beside a
+  cash movement or a trade, so the metrics stay non-additive everywhere else.
+- `detail=full` lists the items newest first, 100 a page (ADR 0128).
+- An amount the provider does not state is null, and so is a sum it belongs to.
+- The page 損益の推移 reads `detail=full` and draws the running totals.
+
+### Consequences
+
+`capturedAt` is null when no row is found. That covers both a history never
+captured and one that lists nothing, so it is never shown as "no dividend".
+Every answer walks the whole history, at most 10,000 rows, and refuses a longer
+one instead of cutting it.
+
+### Verification
+
+`services/app/test/page-read-investment-income.test.ts` (sums, missing amounts,
+pages, refusals, the route and the tool giving one answer) and
+`apps/web/test/profit-loss.browser.test.ts` (the page).

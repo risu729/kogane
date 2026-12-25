@@ -7,7 +7,6 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
-  "routes": [{ "pattern": "kogane-mcp.takuk.me", "custom_domain": true }],
   "vars": {
     "SCHEDULES_ENABLED": "true",
     "DEPLOYMENT_SCHEDULE_TOKENS": "[\"32f6a8d0612c6a657eb74dc066cefbcf.access\"]",

@@ -180,7 +180,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
   ).toEqual([
     {
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.3",
+      required_parser_version: null,
       replaces_previous_on_complete_empty: 0,
     },
   ]);
@@ -222,48 +222,17 @@ test("the migration chain names every explicit policy and preserves other run-sc
       }),
     ),
   );
-  // Every row that pins a version, under either policy, names one this build
-  // deploys: the selection matches it exactly, so a stale pin would adopt
-  // nothing (0056 moves the SBI Shinsei board to 1.0.1, 0059 to 1.0.2, 0084
-  // every pinned row with the shared CSV reader release).
+  // A pin hides every stored result of another version until the capture is
+  // read again. One is right only when the older results must not be shown, so
+  // each is listed here with its reason (docs/parser-coverage.md, "When a
+  // release pins its parser version"), and names a version this build deploys:
+  // the selection matches it exactly, so a stale pin would adopt nothing.
   const pinned = await all<{ parser_name: string; required_parser_version: string }>(
     "SELECT parser_name,required_parser_version FROM dataset_snapshot_policies WHERE required_parser_version IS NOT NULL ORDER BY parser_name",
   );
   expect(pinned.map((row) => row.parser_name)).toEqual([
-    "d-point-balance",
-    "epos-monthly-usage",
-    "epos-payments",
-    "epos-points",
-    "epos-prepaid-balance",
-    "jal-mileage-bank-miles-balance",
-    "merpay-points-balance",
-    "moneyforward-detail-balances",
-    "moppy-balance",
-    "mufg-card-billing-overview",
-    "mufg-card-confirmed-usage",
-    "myjcb-jpoint-history",
-    "myjcb-statement-document-metadata",
-    "myjcb-statement-document-metadata",
-    "myjcb-statement-document-metadata",
-    "ponta-balance",
-    "prestia-bank-balances",
-    "recruit-point-balances",
-    "sbi-delivered-document-metadata",
+    // Before 0.3.0 the parser did not check whether the list had a further page.
     "sbi-foreign-cash-positions",
-    "sbi-income-payments",
-    "sbi-realised-gains",
-    "sbi-shinsei-exchange-rate",
-    "sbi-shinsei-monthly-report-metadata",
-    "sbi-vc-document-metadata",
-    "sbi-vc-document-metadata",
-    "smart-ex-points-balance",
-    "smbc-foreign-ordinary-balance",
-    "sony-bank-document-metadata",
-    "sony-bank-realised-gains",
-    "st-george-balances",
-    "vpass-credit-snapshot",
-    "wester-points-balance",
-    "yodobashi-balance",
   ]);
   for (const row of pinned)
     expect(

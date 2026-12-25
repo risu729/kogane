@@ -1,3 +1,4 @@
+import type { ReadRange } from "../../../packages/collection/src/read-range";
 import {
   logEvent,
   MoneyForwardHttpError,
@@ -6,7 +7,7 @@ import {
 } from "./diagnostics";
 import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
-import { refreshLinks, type LinkRefreshResult } from "./link-refresh";
+import { readLinkList, type LinkList } from "./link-list";
 import type { MoneyForwardCredential, RawArtifact } from "./types";
 import { createAssertion } from "./webauthn";
 
@@ -35,12 +36,15 @@ export interface MoneyForwardCollection {
   monthlyFragmentCount: number;
   /** Below `accountDetailCount` when an account's history could not be read. */
   assetHistoryCount: number;
-  /** 0 when the list of every link could not be read, 2 when a link was pressed and it was read again. */
-  linkListCount: number;
+  /** How many links the list of every link holds; null when it could not be read. */
+  linkCount: number | null;
 }
 
-/** How many calendar months, the current JST month included, each account is asked for. */
-const MONTH_WINDOW = 12;
+/**
+ * How many calendar months, the current JST month included, each account is asked
+ * for. The current month and the two before it are the ones seen to change (ADR 0158).
+ */
+const MONTH_WINDOW: Record<ReadRange, number> = { all: 12, recent: 3 };
 
 /** How long one asset history may take, its body included, before the run goes on without it. */
 const ASSET_HISTORY_TIMEOUT_MS = 30_000;
@@ -55,25 +59,22 @@ export async function collectMoneyForward(options: {
    * JST month boundary. Without it, the clock is read once here.
    */
   startedAt?: Date;
+  /** Which months to ask for; every one the window holds unless `recent`. */
+  range?: ReadRange;
   /** Shortened in tests. */
   assetHistoryTimeoutMs?: number;
+  linkListTimeoutMs?: number;
   /** Records the login just before the passkey assertion is submitted (ADR 0140); never throws. */
   beforeLogin?: () => Promise<void>;
-  /** Presses MoneyForward's 更新 before the pages are read; absent, nothing is pressed. */
-  linkRefresh?: {
-    /** Records what the press will cause, before it is sent; never throws. */
-    beforePress: (institution: string) => Promise<void>;
-    onResult: (result: LinkRefreshResult) => void;
-    /** The refresh stopped, or the index could not be read after it; the collection goes on. */
-    onFailure: (error: unknown) => void;
-    /** A link id that the caller's log must not show. */
-    secret?: (id: string) => void;
-    sleep?: (ms: number) => Promise<void>;
-  };
+  /** The list of every link could not be read; the collection goes on without it. */
+  onLinkListFailure?: (error: unknown) => void;
 }): Promise<MoneyForwardCollection> {
-  const months = recentMonths(options.startedAt ?? new Date(), MONTH_WINDOW);
+  const months = recentMonths(
+    options.startedAt ?? new Date(),
+    MONTH_WINDOW[options.range ?? "all"],
+  );
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  let cookies = new CookieJar();
+  const cookies = new CookieJar();
   const onStage = (stage: Stage) => {
     try {
       options.onStage?.(stage);
@@ -179,24 +180,9 @@ export async function collectMoneyForward(options: {
     throw new MoneyForwardProtocolError("unexpected-redirect", accounts.response.status);
   }
   onStage("accounts-index");
-  let accountsHtml = await accounts.response.text();
+  const accountsHtml = await accounts.response.text();
   if (looksSignedOut(accountsHtml))
     throw new MoneyForwardProtocolError("session-not-authenticated");
-  const linkLists: string[] = [];
-  if (options.linkRefresh) {
-    onStage("link-refresh");
-    const refreshed = await runLinkRefresh(
-      options.linkRefresh,
-      cookies.clone(),
-      fetcher,
-      (json) => {
-        // The first list, and the last one read while waiting for the updates.
-        linkLists[Math.min(linkLists.length, 1)] = json;
-      },
-    );
-    if (refreshed) ({ cookies, accountsHtml } = refreshed);
-    onStage("accounts-index");
-  }
   const detailPaths = extractAccountDetailPaths(accountsHtml);
   const artifacts: RawArtifact[] = [
     {
@@ -205,12 +191,6 @@ export async function collectMoneyForward(options: {
       mediaType: "text/html; charset=utf-8",
       body: accountsHtml,
     },
-    ...linkLists.map((json, index) => ({
-      dataset: "link-list",
-      filename: `link-list-${index === 0 ? "before" : "after"}.json`,
-      mediaType: "application/json",
-      body: json,
-    })),
   ];
   let monthlyFragmentCount = 0;
   let assetHistoryCount = 0;
@@ -295,12 +275,29 @@ export async function collectMoneyForward(options: {
       monthlyFragmentCount += 1;
     }
   }
+  // Last, because the account site's sign-in uses the session that reads the pages.
+  onStage("link-list");
+  const linkList = await accountSiteLinkList(
+    cookies,
+    fetcher,
+    options.linkListTimeoutMs ?? LINK_LIST_TIMEOUT_MS,
+  ).catch((error: unknown) => {
+    options.onLinkListFailure?.(error);
+    return null;
+  });
+  if (linkList !== null)
+    artifacts.push({
+      dataset: "link-list",
+      filename: "link-list.json",
+      mediaType: "application/json",
+      body: linkList.json,
+    });
   return {
     artifacts,
     accountDetailCount: detailPaths.length,
     monthlyFragmentCount,
     assetHistoryCount,
-    linkListCount: linkLists.length,
+    linkCount: linkList?.listed ?? null,
   };
 }
 
@@ -360,60 +357,32 @@ async function assetHistory(
   }
 }
 
-/** One request of the refresh, its body included. */
-const REFRESH_REQUEST_TIMEOUT_MS = 20_000;
-/** The whole refresh, its sign-in and the second index included; the waits end at five minutes. */
-const REFRESH_TIMEOUT_MS = 6 * 60 * 1000;
+/** One request to the account site, its body included. */
+const LINK_LIST_REQUEST_TIMEOUT_MS = 20_000;
+/** The site's sign-in and the list together. */
+const LINK_LIST_TIMEOUT_MS = 60_000;
 
-/**
- * The index read again after the refresh, with the session as the refresh left
- * it. Null when either did not work: the collection then goes on with the index
- * and the session it had before, so `cookies` must be a copy.
- */
-async function runLinkRefresh(
-  refresh: NonNullable<Parameters<typeof collectMoneyForward>[0]["linkRefresh"]>,
+async function accountSiteLinkList(
   cookies: CookieJar,
   fetcher: Fetcher,
-  onList: (json: string) => void,
-): Promise<{ cookies: CookieJar; accountsHtml: string } | null> {
-  const whole = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+  timeoutMs: number,
+): Promise<LinkList> {
+  const whole = AbortSignal.timeout(timeoutMs);
   const bounded: Fetcher = (input, init) =>
     fetcher(input, {
       ...init,
-      signal: AbortSignal.any([whole, AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS)]),
+      signal: AbortSignal.any([whole, AbortSignal.timeout(LINK_LIST_REQUEST_TIMEOUT_MS)]),
     });
-  try {
-    const result = await refreshLinks({
-      open: async (url) =>
-        selectActiveAccount(await followGetRedirects(url, cookies, bounded), cookies, bounded),
-      send: (url, init) => {
-        const headers = new Headers({ ...BROWSER_HEADERS, origin: ACCOUNT_ORIGIN });
-        new Headers(init.headers).forEach((value, name) => headers.set(name, value));
-        headers.set("referer", `${ACCOUNT_ORIGIN}/`);
-        return fetchWithCookies(url, { ...init, headers }, cookies, bounded);
-      },
-      onList,
-      beforePress: refresh.beforePress,
-      secret: refresh.secret ?? (() => {}),
-      sleep: refresh.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
-      now: () => Date.now(),
-    });
-    refresh.onResult(result);
-    const { url, response } = await followGetRedirects(
-      new URL("/accounts", ME_ORIGIN),
-      cookies,
-      bounded,
-    );
-    if (url.hostname !== "moneyforward.com" || url.pathname !== "/accounts" || !response.ok)
-      throw new MoneyForwardProtocolError("unexpected-redirect", response.status);
-    const accountsHtml = await response.text();
-    if (looksSignedOut(accountsHtml))
-      throw new MoneyForwardProtocolError("session-not-authenticated");
-    return { cookies, accountsHtml };
-  } catch (error) {
-    refresh.onFailure(error);
-    return null;
-  }
+  return readLinkList({
+    open: async (url) =>
+      selectActiveAccount(await followGetRedirects(url, cookies, bounded), cookies, bounded),
+    send: (url, init) => {
+      const headers = new Headers({ ...BROWSER_HEADERS, origin: ACCOUNT_ORIGIN });
+      new Headers(init.headers).forEach((value, name) => headers.set(name, value));
+      headers.set("referer", `${ACCOUNT_ORIGIN}/`);
+      return fetchWithCookies(url, { ...init, headers }, cookies, bounded);
+    },
+  });
 }
 
 async function selectActiveAccount(

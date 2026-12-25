@@ -142,6 +142,17 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## ドコモSMTBネット銀行 yen deposit
+
+[ADR 0161](adr/0161-sumishin-sbi-bank-deposit.md) reads the JSON of the
+[balance and statement pages](sources/sumishin-sbi-bank.md#route-check-2026-12-25-utc).
+`sumishin-sbi-bank-balance` emits one `account_balance` in JPY for the main
+account's ordinary deposit. `sumishin-sbi-bank-activity` reads one month of its
+statement from the unit `activity:JPY:YYYY-MM`, with the bank's `irideDetailNo`
+as the external id and the sign taken from the deposit or withdrawal column.
+Other products are not read; the balance parse names their place in an
+informational issue.
+
 ## JMB valid miles and activity
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
@@ -441,6 +452,32 @@ or margin code keeps its id; a different date, side, quantity, price, trade
 currency, amount, settlement currency, account or security code gives another
 id).
 
+## Card-use notice mails (card-use-notice parser 1.0.0)
+
+2026-12-25. `card-use-notice@1.0.0` reads the mail SMBC Card or JCB sends within
+minutes of a card use ([ADR 0159](adr/0159-card-use-notice-mails.md)) into
+`card_use_notice_observations` (migration 0182), one row per mail:
+
+- `issuer_source_id`: `vpass` or `myjcb`, the source whose statement lists the
+  same use later
+- `notice_kind`: `purchase`, `cancellation` or `return`
+- `card_name` and `merchant` as printed
+- `usage_date` and `used_at`: the printed day, and the printed minute read as
+  Asia/Tokyo
+- `amount_text`, `amount_scale` and `currency`: the exact amount with the sign
+  the mail prints. A cancellation has been seen with either sign.
+- `mail_ref`: the SHA-256 of the original mail, which Fumi keeps
+- `delivered_to`: the address it arrived at
+- `observed_at`: when Fumi received it
+
+A missing, repeated or differently formed line, another kind, or a mail whose
+domain is not authenticated fails the parse with a `card_use_notice_*` code. The
+rows are not transactions. Only the list of uses that no statement row shows yet
+reads them ([economic events](economic-events.md#uses-only-a-mail-reports)). A
+published notice counts
+no economic row, so its cell carries `published_without_observations`. Like
+`aggregator_link_status`, the kind is declared outside `types.ts`.
+
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 
 2026-11-29. The owner asked to see MoneyForward's own update errors and when it
@@ -648,8 +685,9 @@ metric, amount, `asOf` and locator is unchanged.
 
 Migration `0104_vpass_credit_card_name_policy.sql` advances the shipped
 credit-snapshot policy's exact `required_parser_version` to `1.1.0`, as 0102
-did, retaining every operator choice. Until a card's newest capture has a
-1.1.0 parse the card has no current credit snapshot: the next daily run is
+did, retaining every operator choice (CORE 0187 later removed the pin). Until a
+card's newest capture has a 1.1.0 parse the card has no current credit snapshot:
+the next daily run is
 parsed under 1.1.0 by the incremental lane, and the repair lane re-parses the
 stored captures; old parse runs and observations stay append-only. Production
 was not read for this release beyond the counts in the ADR. Tests:
@@ -728,6 +766,17 @@ codes remain stored; CSV's reference-information column remains separate
 evidence. Synthetic read-model tests freeze shipped SQL and verify the intended
 delta on scaled/random CORE stores and plans; collector tests verify the actual
 failed and successful terminal paths.
+
+## Mizuho: read pages of shorter periods (ordinary-history 1.2.0)
+
+2026-12-24. When a history does not fit on one page the collector reads it as
+shorter periods. `mizuho-ordinary-history@1.2.0` reads such a page from the unit
+`ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` and refuses a row
+whose day lies outside it (`artifact-page-period-mismatch`). Rows, amounts and
+external ids are unchanged. The transaction list now shows a Mizuho row once
+over all captures
+([ADR 0022, amendment 2026-12-24](adr/0022-registration-artifact-datasets.md#amendment-2026-12-24-mizuho-history-rows-have-an-identity-in-the-list)).
+`mizuho-account-list@1.0.3` changes only its code digest (the shared module).
 
 ## Mizuho: read the empty ordinary history page (ordinary-history 1.1.0)
 
@@ -1087,7 +1136,8 @@ function `sbi-shinsei-txn-reference-no-v1`; a row a 0.1.2 run stored records
 none and stays refused (`identity_origin_unrecorded`).
 
 **Deploying is the re-parse.** The release is deployed by the CD release of the
-commit that merges it (`deploy.yml` releases every green CI run on main), so the
+commit that merges it or of a later one
+([joined releases](ci-cd.md#continuous-deployment)), so the
 owner's merge is the deploy decision. Rows of 0.1.2 runs stay refused; once the
 repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible
 instead. The repair lane's cyclic scan creates a 0.1.3 job for every stored
@@ -2046,10 +2096,10 @@ What the releases do, and what they leave unknown:
 Deploying the parsers is enough to re-parse: the repair lane's cyclic scan
 creates a job per stored artifact for the new (parser, version) pair and drains
 them at its budget, and a replay plan per dataset does the same at once. The
-board's policy row pins its parser version exactly, so migration 0056 moves it
-to 1.0.1; the activity dataset's row pins none. The earlier frozen
-coverage-contract outputs are unchanged, and new cases freeze the observed
-shapes on synthetic fixtures
+board's policy row pinned its parser version exactly until CORE 0187, so
+migration 0056 moves it to 1.0.1; the activity dataset's row pins none. The
+earlier frozen coverage-contract outputs are unchanged, and new cases freeze the
+observed shapes on synthetic fixtures
 (`sbi-shinsei-parser-boundaries/top-accounts-balance-and-activity-window-end-not-stated.json`,
 `sbi-shinsei-parser-boundaries/exchange-rate-observed-board.json`). Whether
 every stored capture passes the checks after the first one is known only once
@@ -3122,7 +3172,9 @@ the artifact is read and parsed again, a new parse run is inserted, and
 new observation rows are written alongside the old ones. The run and all
 of its observations commit in one transaction, so a partially written
 observation set can never sit under a run marked `ok` — which would be
-indistinguishable from a source that really said less.
+indistinguishable from a source that really said less. Until a capture is read
+again its older result stays in use, unless the release
+[pins its version](parser-coverage.md#when-a-release-pins-its-parser-version).
 
 **Supersession is decided by comparing versions, not by insertion order.**
 `compareVersions` in `src/store.ts` compares dotted version strings

@@ -23,8 +23,8 @@ shellcheck = "0.12.0"
 shfmt = "3.15.0"
 hadolint = "2.17.0"
 gh-actions-lock = "0.5.1"
-tombi = "1.12.4"
-"aqua:owenlamont/ryl" = "0.30.1"
+tombi = "1.12.5"
+"aqua:owenlamont/ryl" = "0.31.0"
 rumdl = "0.4.4"
 pkl = "0.33.2"
 betterleaks = "v2.0.3"
@@ -161,13 +161,10 @@ description = "Check every workspace except the test suites that have a hosted r
 depends = [
   "ci:root",
   "//apps/web:typecheck",
-  "//experiments/cloudflare-browser-run:ci",
-  "//experiments/cloudflare-runtime-probe:ci",
   "//experiments/d1-conformance:ci",
   "//experiments/mizuho-direct:ci",
   "//experiments/observation-pipeline-local:typecheck",
   "//experiments/st-george-automation:typecheck",
-  "//experiments/tamia-tcp-bridge:ci",
   "//services/app:typecheck",
   "//services/app:cf-typecheck",
   "//services/collector-*:ci",

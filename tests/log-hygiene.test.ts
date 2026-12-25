@@ -224,6 +224,11 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     reason:
       "tested against the consumption guard's fixed codes (CORE 0070); only `refused` is kept, the message is never retained or logged",
   },
+  "services/processor/src/securities-trade-auto.ts": {
+    count: 1,
+    reason:
+      "tested against the consumption guard's fixed codes (CORE 0070); only a count is kept, the message is never retained or logged",
+  },
   "services/processor/src/snapshot-memo-step.ts": {
     count: 1,
     reason:
