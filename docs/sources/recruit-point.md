@@ -141,3 +141,11 @@ It answers the request that the page makes by itself, so it presses nothing.
 What the page sends with the signature, and to which address, is not known,
 because `robots.txt` keeps automated readers off the sign-in pages. The
 schedules stay disabled until one run has shown the member page.
+
+The first run with the passkey, at 17:32 UTC the same day, got the page's
+request and its signature. The page took the signature and, within a quarter of
+a second, posted to `/member/passkey/error/result` and stayed where it was. No
+request carried the signature, so the provider refused nothing: a script of the
+page most likely failed with the answer. The run ended as `login-unconfirmed`.
+The trace now names the fields the page reads from the answer and the class of
+an error its scripts report.

@@ -172,6 +172,7 @@ export async function openSession(
       },
       onSubmit: (sent) => trace.count("login-posts", sent),
       onRepeat: (stopped) => trace.count("login-posts-stopped", stopped),
+      onNote: (label) => trace.count("passkey-" + label, 1),
     });
     const where = () => readPageContext(page);
     return {

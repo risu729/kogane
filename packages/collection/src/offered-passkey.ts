@@ -3,7 +3,16 @@ import { installPasskeyBridge } from "./passkey-bridge";
 import { guardSingleSignature } from "./single-submit";
 
 type OfferedPage = Parameters<typeof installPasskeyBridge>[0] &
-  Parameters<typeof guardSingleSignature>[0];
+  Parameters<typeof guardSingleSignature>[0] & {
+    on(event: "request" | "console" | "pageerror", listener: (value: any) => void): unknown;
+  };
+
+/** What a script's error says without any value of the page: its class, the
+ * property it could not read and the name it could not use. */
+const ERRORS =
+  /\b(?:[A-Z][A-Za-z]{0,30})?(?:Error|Exception)\b|(?<=reading ')\w{1,40}(?=')|\b[\w.]{1,60}(?= is not (?:a function|a constructor|defined|iterable))/gu;
+/** How many different names one sign-in reports. */
+const MAX_NOTES = 60;
 
 export interface OfferedPasskeyOptions {
   /** The origin of the sign-in page. */
@@ -13,6 +22,10 @@ export interface OfferedPasskeyOptions {
   beforeLogin: () => Promise<void>;
   onSubmit?: (sent: number) => void;
   onRepeat?: (blocked: number) => void;
+  /** Called with what the page did with the answer, each label once: a field it
+   * read (`read-response-user-handle`) or what its scripts reported after they
+   * got the answer (`error-type-error`). Names only, never a value. */
+  onNote?: (label: string) => void;
 }
 
 /**
@@ -28,7 +41,7 @@ export interface OfferedPasskeyOptions {
  */
 export async function answerOfferedPasskey(
   page: OfferedPage,
-  { origin, sign, beforeLogin, onSubmit, onRepeat }: OfferedPasskeyOptions,
+  { origin, sign, beforeLogin, onSubmit, onRepeat, onNote }: OfferedPasskeyOptions,
 ) {
   let markAsked = () => {};
   const request = new Promise<void>((resolve) => (markAsked = resolve));
@@ -43,6 +56,23 @@ export async function answerOfferedPasskey(
   const proceed = () => {
     if (stopped) throw new Error("the run has ended");
   };
+  const noted = new Set<string>();
+  const note = (kind: "read" | "error", name: string) => {
+    const words = name.replace(/([a-z\d])([A-Z])/gu, "$1-$2").split(/[^A-Za-z\d]+/u);
+    const label = [kind, ...words].filter(Boolean).join("-").toLowerCase();
+    if (noted.size >= MAX_NOTES || noted.has(label)) return;
+    noted.add(label);
+    onNote?.(label);
+  };
+  let given = false;
+  const noteErrors = (text: string | undefined) => {
+    if (given) for (const [name] of (text ?? "").matchAll(ERRORS)) note("error", name);
+  };
+  page.on("request", (request: { postData(): string | undefined }) => {
+    noteErrors(request.postData());
+  });
+  page.on("console", (message: { text(): string }) => noteErrors(message.text()));
+  page.on("pageerror", (error: unknown) => noteErrors(String(error)));
   const expectSignature = await guardSingleSignature(page, origin, {
     allowed: () => !stopped,
     onSubmit: (sent) => {
@@ -61,6 +91,7 @@ export async function answerOfferedPasskey(
       await beforeLogin();
       proceed();
       expectSignature(assertion.signature);
+      given = true;
       return assertion;
     } catch (error) {
       settle.reject(error);
@@ -69,6 +100,7 @@ export async function answerOfferedPasskey(
   };
   await installPasskeyBridge(page, origin, answer, {
     conditional: true,
+    onRead: (field) => note("read", field),
     // A page that leaves at once can take the signature and not say so.
     onAnswer: (taken) =>
       taken || left ? settle.resolve() : settle.reject(new Error("the page no longer waits")),

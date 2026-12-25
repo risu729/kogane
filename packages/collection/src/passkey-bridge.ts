@@ -18,6 +18,8 @@ interface BridgedPage {
 
 const BINDING = "__koganePasskey";
 const ANSWER = "__koganePasskeyAnswer";
+/** A property name, below `response` or not, and whether it had no value. */
+const FIELD = /^(?:response\.)?[A-Za-z]{1,40}(?: null| undefined)?$/u;
 
 /**
  * Runs in every page before the page's own scripts. It hands the page's passkey
@@ -42,6 +44,19 @@ export function passkeyBridge(binding: string, answerName: string, conditional: 
       character.charCodeAt(0),
     ).buffer;
   const refused = () => new DOMException("The operation is not allowed.", "NotAllowedError");
+  /** Reports which fields the page reads, so that a page that fails with the
+   * answer shows where. Never a value. */
+  const watched = <T extends object>(answer: T, path = ""): T =>
+    new Proxy(answer, {
+      get: (target, key) => {
+        const value: unknown = Reflect.get(target, key);
+        const empty = value === null ? " null" : value === undefined ? " undefined" : "";
+        // `await` asks every object for `then`.
+        if (typeof key === "string" && key !== "then")
+          send(JSON.stringify({ read: path + key + empty }));
+        return value;
+      },
+    });
   type Answer = Record<string, string | null> | null;
   // One entry for each request, because the page can ask again while the first
   // signature is still being made.
@@ -83,32 +98,37 @@ export function passkeyBridge(binding: string, answerName: string, conditional: 
         const id = answer["credentialId"]!;
         const { clientDataJSON, authenticatorData, signature, userHandle } = answer;
         resolve(
-          own(PublicKeyCredential.prototype, {
-            id,
-            rawId: field("credentialId"),
-            type: "public-key",
-            authenticatorAttachment: "platform",
-            response: own(AuthenticatorAssertionResponse.prototype, {
-              clientDataJSON: field("clientDataJSON"),
-              authenticatorData: field("authenticatorData"),
-              signature: field("signature"),
-              userHandle: userHandle === null ? null : field("userHandle"),
-            }),
-            getClientExtensionResults: () => ({}),
-            toJSON: () => ({
+          watched<Credential>(
+            own(PublicKeyCredential.prototype, {
               id,
-              rawId: id,
+              rawId: field("credentialId"),
               type: "public-key",
               authenticatorAttachment: "platform",
-              clientExtensionResults: {},
-              response: {
-                clientDataJSON,
-                authenticatorData,
-                signature,
-                ...(userHandle === null ? {} : { userHandle }),
-              },
+              response: watched(
+                own(AuthenticatorAssertionResponse.prototype, {
+                  clientDataJSON: field("clientDataJSON"),
+                  authenticatorData: field("authenticatorData"),
+                  signature: field("signature"),
+                  userHandle: userHandle === null ? null : field("userHandle"),
+                }),
+                "response.",
+              ),
+              getClientExtensionResults: () => ({}),
+              toJSON: () => ({
+                id,
+                rawId: id,
+                type: "public-key",
+                authenticatorAttachment: "platform",
+                clientExtensionResults: {},
+                response: {
+                  clientDataJSON,
+                  authenticatorData,
+                  signature,
+                  ...(userHandle === null ? {} : { userHandle }),
+                },
+              }),
             }),
-          }) as Credential,
+          ),
         );
       };
       index = settle.push(waiting) - 1;
@@ -150,6 +170,9 @@ export async function installPasskeyBridge(
     conditional?: boolean;
     /** Called after a signature was made: whether the page still took it. */
     onAnswer?: (taken: boolean) => void;
+    /** Called with the name of each field the page reads from the answer,
+     * followed by `null` or `undefined` if it had no value. */
+    onRead?: (field: string) => void;
   } = {},
 ): Promise<void> {
   const client = (await page.createCDPSession()) as CdpClient;
@@ -173,17 +196,25 @@ export async function installPasskeyBridge(
     const context = contexts.get(executionContextId);
     const answer = async () => {
       // Any script of the page can call the binding with any text.
-      const { index, request } = JSON.parse(payload) as {
+      const { index, request, read } = JSON.parse(payload) as {
         index: number;
         request: PasskeyRequest["request"];
+        read?: unknown;
       };
+      if (read !== undefined) {
+        if (context?.trusted && typeof read === "string" && FIELD.test(read))
+          options.onRead?.(read);
+        return undefined;
+      }
       if (!context?.trusted || used) return { index, value: null };
       used = true;
       const signed = sign({ origin: context.origin, request });
       return { index, value: await signed.catch(() => null), first: true };
     };
     void answer()
-      .then(async ({ index, value, first }) => {
+      .then(async (settled) => {
+        if (!settled) return;
+        const { index, value, first } = settled;
         let taken = false;
         try {
           // The page that asked can be gone, and its number in use again.
