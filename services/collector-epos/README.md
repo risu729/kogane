@@ -66,6 +66,11 @@ are still unverified.
 
 ## First production check
 
+The login got no answer in both production collections of 2026-12-24
+([route check](../../docs/sources/epos.md#route-check-2026-12-24-utc-browser-run-login-gets-no-answer)).
+Do not request another one without the owner's approval. The steps below apply
+once a route is approved.
+
 1. Verify that the Worker, the Processor binding and the disabled schedule
    deployed. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and the owner
