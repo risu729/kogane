@@ -15,16 +15,20 @@ export interface StatementReport {
    * stored, `in_use` when one gives no file, `unreadable` when not all were read.
    */
   result: UsageCheckResult;
-  /** By account, the day back to which every listed statement is stored. */
+  /** `<account key>/<date>` of each listed statement that gave no file this run. */
+  fileless: string[];
+  /** By account, the day back to which each listed statement is stored or `fileless`. */
   walked: Record<string, string>;
 }
-/** What earlier runs stored, so that a run asks for the rest only. */
+/** What earlier runs found, so that a run asks for the rest only. */
 export interface StatementArchive {
   /** `<account key>/<date>` of each stored file. */
   stored: string[];
+  /** Those listed whose address never gave a file. */
+  fileless: string[];
   walked: Record<string, string>;
 }
-export const EMPTY_ARCHIVE: StatementArchive = { stored: [], walked: {} };
+export const EMPTY_ARCHIVE: StatementArchive = { stored: [], fileless: [], walked: {} };
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_STATEMENT_BYTES = 6 * 1024 * 1024;
@@ -71,9 +75,16 @@ export function parseStatementReport(
   accountKeys: readonly string[],
 ): StatementReport {
   try {
-    const { files, result, walked, ...rest } = value as Record<string, unknown>;
+    const { files, result, fileless, walked, ...rest } = value as Record<string, unknown>;
     if (
       !Array.isArray(files) ||
+      !Array.isArray(fileless) ||
+      !fileless.every(
+        (key) =>
+          typeof key === "string" &&
+          accountKeys.includes(key.slice(0, -11)) &&
+          isDay(key.slice(-10)),
+      ) ||
       typeof walked !== "object" ||
       walked === null ||
       !Object.entries(walked).every(([key, day]) => accountKeys.includes(key) && isDay(day)) ||
@@ -87,19 +98,23 @@ export function parseStatementReport(
       bytes: Uint8Array.from(atob(entry.pdf), (character) => character.charCodeAt(0)),
     }));
     checkStatementFiles(read, accountKeys);
-    return { files: read, result, walked: { ...(walked as Record<string, string>) } };
+    return { files: read, result, fileless, walked: { ...(walked as Record<string, string>) } };
   } catch {
-    return { files: [], result: "unreadable", walked: {} };
+    return { files: [], result: "unreadable", fileless: [], walked: {} };
   }
 }
 
 /** The archive once a run's files are stored. */
 export function archiveWith(
   archive: StatementArchive,
-  report: Pick<StatementReport, "files" | "walked">,
+  report: Pick<StatementReport, "files" | "fileless" | "walked">,
 ): StatementArchive {
+  const stored = new Set([...archive.stored, ...report.files.map(statementKey)]);
   return {
-    stored: [...new Set([...archive.stored, ...report.files.map(statementKey)])].sort(),
+    stored: [...stored].sort(),
+    fileless: [...new Set([...archive.fileless, ...report.fileless])]
+      .filter((key) => !stored.has(key))
+      .sort(),
     walked: { ...archive.walked, ...report.walked },
   };
 }

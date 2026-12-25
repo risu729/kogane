@@ -333,6 +333,7 @@ test("st-george: the DOM projection and the run manifest register and seal", asy
         },
       ],
       result: "unused",
+      fileless: [],
       walked: {},
     },
   });

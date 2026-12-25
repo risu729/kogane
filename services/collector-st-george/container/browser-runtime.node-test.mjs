@@ -122,8 +122,8 @@ after(async () => {
 
 test("validates a fixed egress and never reflects invalid credentials", () => {
   const KEY = "a".repeat(64);
-  const archive = { stored: [`${KEY}/2026-06-30`], walked: { [KEY]: "2019-12-25" } };
-  for (const input of [{}, { archive }, { archive: { stored: [], walked: {} } }])
+  const archive = { stored: [`${KEY}/2026-06-30`], fileless: [], walked: { [KEY]: "2019-12-25" } };
+  for (const input of [{}, { archive }, { archive: { stored: [], fileless: [], walked: {} } }])
     assert.equal(validateRequest({ credential, egress: "direct", ...input }).egress, "direct");
   for (const input of [
     { credential, egress: "automatic" },
@@ -137,8 +137,8 @@ test("validates a fixed egress and never reflects invalid credentials", () => {
     },
     { credential, egress: "direct", retry: true },
     { credential, egress: "direct", archive: { ...archive, stored: [`${KEY}/../x`] } },
-    { credential, egress: "direct", archive: { ...archive, walked: [KEY] } },
-    { credential, egress: "direct", archive: { ...archive, walked: { [KEY]: "x" } } },
+    { credential, egress: "direct", archive: { ...archive, fileless: [], walked: [KEY] } },
+    { credential, egress: "direct", archive: { ...archive, fileless: [], walked: { [KEY]: "x" } } },
     { credential, egress: "direct", archive: { stored: [] } },
     { credential: { ...credential, token: secret }, egress: "direct" },
   ]) {
@@ -660,7 +660,7 @@ test("a history found on a further page replaces the first view's rows of its ow
     historyFrom: "2019-12-25",
     historyTo: "2026-12-25",
   };
-  const statements = { files: [], result: "unused", walked: {} };
+  const statements = { files: [], result: "unused", fileless: [], walked: {} };
   for (const [found, replaced] of [
     [[history], true],
     [[undefined], false],

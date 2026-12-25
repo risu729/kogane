@@ -3,7 +3,11 @@ import { requestCollection } from "../src/container-request";
 import { snapshot } from "./fixture";
 
 const accountKey = snapshot().accounts[0]!.accountKey;
-const archive = { stored: [`${accountKey}/2025-06-30`], walked: { [accountKey]: "2025-01-25" } };
+const archive = {
+  stored: [`${accountKey}/2025-06-30`],
+  fileless: [],
+  walked: { [accountKey]: "2025-01-25" },
+};
 const success = (extra = {}) =>
   Response.json({ status: "success", snapshot: snapshot(), termDeposit: "unused", ...extra });
 const ask = async (...answers: Response[]) => {
@@ -29,7 +33,7 @@ describe("the request to the container", () => {
       pdf,
     }));
     const { sent, output } = await ask(
-      success({ statements: { files, result: "unused", walked: {} } }),
+      success({ statements: { files, result: "unused", fileless: [], walked: {} } }),
     );
     expect(sent).toEqual([{ egress: "direct", archive }]);
     expect(output.status === "success" && output.statements!.files).toHaveLength(3);

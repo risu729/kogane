@@ -304,24 +304,30 @@ parsed.
   page and asks for the last 23 months (the form allows two years at once) with
   "View eStatement". Once every account has its newest range, the run goes back
   in ranges of the same length, the least walked account first, to seven years
-  ago, or to the account's first transaction when its history starts at zero.
+  ago, or to the account's first transaction when its history starts at zero: a
+  zero opening balance seven years ago is taken for the account's start.
 - The Durable Object keeps, under `statements`, which dates of which account are
-  stored and back to which day nothing of an account's list is missing. It is
+  stored, which listed ones gave no file, and back to which day each account's
+  list was read. It is
   updated only once a run's files are in DATA. A run reads only what is missing,
   always asks for the newest range, and goes on from that day, so a first walk
   may take several runs.
 - The form must show another choice for each account and keep it through the
-  search. Every row of its one table below the heading must be a date in words
-  inside the range with one file link, and the list must not be cut into pages,
-  or nothing is taken from it. An empty list was never seen, so it counts as not
+  search. A run in which two accounts showed the same choice, or an account's
+  form was not seen, stores none. Every row of its one table below the heading
+  must be a date in words inside the range with one file link, no file may be
+  linked elsewhere, and the list must not be cut into pages, or nothing is taken
+  from it. An empty list was never seen, so it counts as not
   read (`list-empty`) and its page is described.
 - A file must begin like a PDF and is at most 2 MiB; a run takes at most 6 MiB.
-  A statement that gives something else is left out, the others are read, and
-  the stored day stays before it, so that every run asks for it again.
+  A statement that gives something else is remembered as one without a file,
+  the others are read, and it is asked for again whenever its range is listed.
+  When the bank does not answer for one, the others are read too, and the next
+  run lists that range again.
 - The terminal answers the usage check `unstored-statement`: `unused` when every
-  listed statement of every account is stored, `in_use` when one gives no such
-  file, `unreadable` when not all lists or files were read, which includes a
-  first walk that is not finished.
+  listed statement of every account is stored, `in_use` while one is known that
+  gave no such file, `unreadable` when not all lists or files were read, which
+  includes a first walk that is not finished.
 - Nothing here costs the run its balances or its history. Statements are never
   ordered, and the delivery settings are never opened.
 - During a release the Worker may meet the container of the release before,
