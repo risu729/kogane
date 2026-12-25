@@ -242,8 +242,10 @@ describe("G1-02 shared mode persists every page and then the terminal", () => {
 
   test("the unit of a page comes from the collector's own filename grammar", () => {
     expect(artifactUnitKey("accounts.html")).toBeNull();
+    expect(artifactUnitKey("link-list-after.json")).toBeNull();
     expect(artifactUnitKey("account-detail-07.html")).toBe("account-07");
     expect(artifactUnitKey("account-12-month-2026-01.html")).toBe("account-12");
+    expect(artifactUnitKey("account-03-asset-history.js")).toBe("account-03");
   });
 
   test("the same run written twice is a resend, not a second run", async () => {

@@ -13,17 +13,18 @@ configuration. The command kinds are a closed list in code (`CHANGE_KINDS`,
 `operation_receipts.operation_kind` CHECK constraints admit exactly the same
 list:
 
-| Kinds                                                                                              | Since | Plannable                                                                                                 |
-| -------------------------------------------------------------------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
-| `identity.assign`, `identity.release-override`                                                     | 0031  | yes                                                                                                       |
-| `relation.accept`, `relation.reject`                                                               | 0031  | yes                                                                                                       |
-| `card-settlement.accept`, `card-settlement.reject`, `card-settlement.withdraw`                     | 0045  | yes ([card settlements](card-settlements.md))                                                             |
-| `card-purchase.exclude`, `card-purchase.restore`                                                   | 0051  | no: [refused](#card-purchase-review-kinds-migration-0051) until a planner exists                          |
-| `card-refund.allocate`, `card-refund.withdraw`                                                     | 0051  | no: refused until a planner exists                                                                        |
-| `card-installment.link`, `card-installment.unlink`                                                 | 0051  | no: refused until a planner exists                                                                        |
-| `identity.crosswalk.accept`                                                                        | 0058  | no: retired (ADR 0030's amendment); the CORE CHECK still admits it, the vocabulary refuses it             |
-| `economic-event.adopt`, `economic-event.correct`, `economic-event.withdraw`, `economic-event.move` | 0071  | no: [vocabulary only](#economic-event-kinds-migration-0071), refused at every step until a planner exists |
-| `card-debit-account.record`, `card-debit-account.end`, `card-debit-account.withdraw` | 0126 | yes ([per-card debit account settings](#card-debit-account-setting-kinds-migration-0126)) |
+| Kinds                                                                                | Since | Plannable                                                                                                 |
+| ------------------------------------------------------------------------------------ | ----- | --------------------------------------------------------------------------------------------------------- |
+| `identity.assign`, `identity.release-override`                                       | 0031  | yes                                                                                                       |
+| `relation.accept`, `relation.reject`                                                 | 0031  | yes                                                                                                       |
+| `card-settlement.accept`, `card-settlement.reject`, `card-settlement.withdraw`       | 0045  | yes ([card settlements](card-settlements.md))                                                             |
+| `card-purchase.exclude`, `card-purchase.restore`                                     | 0051  | no: [refused](#card-purchase-review-kinds-migration-0051) until a planner exists                          |
+| `card-refund.allocate`, `card-refund.withdraw`                                       | 0051  | no: refused until a planner exists                                                                        |
+| `card-installment.link`, `card-installment.unlink`                                   | 0051  | no: refused until a planner exists                                                                        |
+| `identity.crosswalk.accept`                                                          | 0058  | no: retired (ADR 0030's amendment); the CORE CHECK still admits it, the vocabulary refuses it             |
+| `economic-event.adopt`, `economic-event.correct`, `economic-event.move`              | 0071  | no: [vocabulary only](#economic-event-kinds-migration-0071), refused at every step until a planner exists |
+| `economic-event.withdraw`                                                            | 0071  | yes, for an own transfer ([ADR 0154](adr/0154-own-transfer-auto-rule.md#taking-one-back))                 |
+| `card-debit-account.record`, `card-debit-account.end`, `card-debit-account.withdraw` | 0126  | yes ([per-card debit account settings](#card-debit-account-setting-kinds-migration-0126))                 |
 
 ## Card debit account setting kinds (migration 0126)
 
@@ -32,11 +33,11 @@ which bank account pays a card's bills, for a period of due dates. The
 payloads are exact-key objects (`validCardDebitAccountSettingPayload`,
 `packages/domain/src/card-debit-account-setting.ts`):
 
-| Kind                          | Payload                                                                     | Writes                                  |
-| ----------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
+| Kind                          | Payload                                                                      | Writes                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `card-debit-account.record`   | `cardAccountId`, `bankAccountId`, `validFrom`, `validTo` (or null), `reason` | revision 1 of a new setting (`cdas_…`), and the owner default for each side that passes ADR 0082's checks |
-| `card-debit-account.end`      | `settingId`, `validTo`, `reason`                                            | the next revision with that last due date |
-| `card-debit-account.withdraw` | `settingId`, `reason`                                                       | the next revision, which ends the setting |
+| `card-debit-account.end`      | `settingId`, `validTo`, `reason`                                             | the next revision with that last due date                                                                 |
+| `card-debit-account.withdraw` | `settingId`, `reason`                                                        | the next revision, which ends the setting                                                                 |
 
 The planner (`cardDebitAccountSettingPlan`,
 `packages/application/src/operations/card-debit-account-target.ts`) refuses
@@ -172,7 +173,7 @@ the run is published.
 | `proposal:`                     | a reconciliation proposal      | the highest revision of its `proposal:<id>` decisions                                                                                                                            |
 | `card-purchase:`                | a recognised card purchase     | the event's live revision, 0 when it has none                                                                                                                                    |
 | `economic-event:`               | an economic event's head       | its highest revision while live, its negation once superseded without a newer revision of its own (merged away), 0 when it has none (ADR 0054; the card settlement plans pin it) |
-| `card-debit-account:` | a card's `accounts.id` | the number of `card_debit_account_settings` rows that name the card (ADR 0139) |
+| `card-debit-account:`           | a card's `accounts.id`         | the number of `card_debit_account_settings` rows that name the card (ADR 0139)                                                                                                   |
 
 A subject with no history answers `0`. The check is **not** a preceding
 `SELECT`: `expectedRevisionsSql()` is a condition of the receipt-reservation
@@ -409,9 +410,13 @@ cites its transaction row):
 unknown reason, every leg (`account:` subject, role, basis, cited transaction
 row) and every claim. The ADR's amendment lists what each shape checks.
 
-**What happens today.** Nothing is executable, for any principal.
-`ECONOMIC_EVENT_PLANNERS` (`packages/application/src/operations/targets.ts`)
-is empty, so `plan` and `simulate` answer `400 unsupported_semantics` with the
+**What happens today.** `economic-event.withdraw` takes back an own transfer:
+it appends revision 2 (`unknown`, `conflicting_evidence`) and releases both
+claims (`services/processor/src/own-transfer-commands.ts`,
+[ADR 0154](adr/0154-own-transfer-auto-rule.md#taking-one-back)). The other three
+kinds are not executable, for any principal. `ECONOMIC_EVENT_PLANNERS`
+(`packages/application/src/operations/targets.ts`) has no planner for them, so
+`plan` and `simulate` answer `400 unsupported_semantics` with the
 kind as ref and write nothing; `approve` re-checks an economic-event plan's
 eligibility, so a plan row of these kinds that reached the table any other
 way is refused the same way for a human and with `approval_required` for an
@@ -421,10 +426,10 @@ writer slot that would write (the processor's `economicEventMutation`
 returns null). The
 reserved `economic-event.resolve-identity` is not a kind here: CORE 0070
 refuses it outright, and whether it joins the vocabulary is an open owner
-question in the ADR. No screen offers or labels the four kinds. Their
-own-transfer planners exist (`own-transfer-plan.ts`,
-[ADR 0057](adr/0057-own-transfer-proposals.md)) but are not registered while
-ADR 0054's production gate is not met.
+question in the ADR. No screen offers the four kinds yet. The three planners
+exist (`own-transfer-plan.ts`,
+[ADR 0057](adr/0057-own-transfer-proposals.md)) but are not registered: the rule
+`own-transfer-auto-v1` adopts what can be adopted today.
 
 ## Tables (migration `0031_operations.sql`)
 
@@ -705,8 +710,9 @@ by `card-settlement-auto-v1`
 ([card settlements](card-settlements.md#automatic-acceptance),
 [ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)),
 through the writer `card-settlement.accept` and `card-settlement.withdraw`
-commit with; card purchases by the purchase recognition rules
-([economic events](economic-events.md)).
+commit with; own transfers are adopted by `own-transfer-auto-v1`
+([ADR 0154](adr/0154-own-transfer-auto-rule.md)); card purchases by the purchase
+recognition rules ([economic events](economic-events.md)).
 
 ## HTTP contract
 
@@ -931,19 +937,19 @@ answer, every queue this lifecycle and the review pages decide
 settlement statement that has an undecided candidate, no live acceptance and no
 current accepted twin of the same month; the accounts those candidates need an
 ownership decision for; account and instrument candidates (`open` and `held`);
-purchases with an undecided stage-B pending-to-posted proposal; undecided
-re-survey proposals; and plans `planned` or `approved` whose `expires_at` is
-after now, which wait for `approve` or `commit` here. A plan row stays `planned`
-or `approved` after it expires (only `status` moves, and nothing reopens it), so
-the list reads the 24 hours before now through `change_plans_status` and keeps
-the unexpired ones. Each line gives a count, the first ids, the oldest creation
-time and the page and tool that handle it; it decides nothing. The plans line
-needs `interpretation.propose`, as `simulate` does, so a reader without a
-command grant sees no plan id. The panel's total says `以上` when a line is cut
-at its bound or could not be counted; a kind the deployment does not serve
-leaves it exact. Not listed, with a closed reason in the answer's `notCovered`:
-the economic-event and card purchase review kinds above (`no_decision_path`:
-refused at `plan` until a planner exists), relations an agent proposed with
+purchases with an undecided stage-B pending-to-posted proposal; and plans
+`planned` or `approved` whose `expires_at` is after now, which wait for
+`approve` or `commit` here. A plan row stays `planned` or `approved` after it
+expires (only `status` moves, and nothing reopens it), so the list reads the 24
+hours before now through `change_plans_status` and keeps the unexpired ones.
+Each line gives a count, the first ids, the oldest creation time and the page
+and tool that handle it; it decides nothing. The plans line needs
+`interpretation.propose`, as `simulate` does, so a reader without a command
+grant sees no plan id. The panel's total says `以上` when a line is cut at its
+bound or could not be counted; a kind the deployment does not serve leaves it
+exact. Not listed, with a closed reason in the answer's `notCovered`: the
+economic-event and card purchase review kinds above (`no_decision_path`: refused
+at `plan` until a planner exists), relations an agent proposed with
 `kogane.reconcile.propose` (`no_list`) and unresolved account mappings
 (`no_proposal`).
 

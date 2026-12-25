@@ -62,12 +62,14 @@ validated read JSON responses leave the browser.
   strict validation and R2 storage.
 - The route catalog uses exact origins, paths and methods. The 2 bootstrap and 4
   core-read routes observed in 2026-08-31 captures, plus the
-  report-list/download routes observed on 2026-11-09 and the selected-period
-  savings route observed on 2026-11-10, have `productionEnabled: true`.
-  Candidates based only on the public bundle are unreachable.
+  report-list/download and yen and foreign-currency holdings routes observed on
+  2026-11-09 and the selected-period savings route observed on 2026-11-10, have
+  `productionEnabled: true`. Candidates based only on the public bundle are
+  unreachable.
 - Direct HTTP transport is always refused, even for production routes. A single
   JSON handoff containing the 4 core responses, each savings account's
-  selected-period response and transient report-list/download results leaves the
+  selected-period response, transient report-list/download results and the
+  two holdings answers (for their usage checks only) leaves the
   scheduled container page for the Worker; credentials, CAFIS `jsc`, cookies,
   Authorization, CSRF and sessionStorage do not leave it.
 - The Container/browser is stopped and discarded after success, refusal or
@@ -236,8 +238,11 @@ on 2026-09-13 ([legacy-retirement.md](../../docs/legacy-retirement.md)).
 Core-response field-name topology from Kuebiko captures is reflected in
 synthetic fixtures and strict validators. Some known fields are optional because
 only 1 sample exists; unknown fields, unknown nested items and unknown schemas
-are refused. A validator implementation alone does not enable a route: an exact
-request builder and successful execution in an accepted browser context are also
+are refused, except in the lists of deposit contracts, which nobody has seen
+filled
+([usage checks](../../docs/sources/sbi-shinsei-bank.md#daily-usage-checks-2026-12-24)).
+A validator implementation alone does not enable a route: an exact request
+builder and successful execution in an accepted browser context are also
 required.
 
 ## Monthly PDF reports
@@ -468,10 +473,11 @@ excluded from diagnostics.
 A completed Worker deployment does not mean the Container image rollout has
 finished. A newly assigned Durable Object can receive an older prewarmed image
 while that rollout is replacing instances. The platform then asks that image to
-stop. An image since 2026-12-24 finishes its collection first; an older one
-could exit during an authenticated read, producing an SDK HTTP 500 even when the
-bank login succeeded. Do not attribute an unclassified Container HTTP 500 to the
-bank.
+stop, which can end the browser during an authenticated read and produce a
+Container HTTP 500 even when the bank login succeeded. Do not attribute an
+unclassified Container HTTP 500 to the bank. A grace period of 300 seconds makes
+the rollout wait for a running collection
+([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-rollout-waits-for-a-running-collection)).
 
 Before a smoke run, wait until the latest Container rollout
 is `completed`, its target version/image matches the application's current

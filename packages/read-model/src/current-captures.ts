@@ -55,6 +55,7 @@ export const SMBC_DIRECT_SNAPSHOT_CTES = `ranked_smbc_direct_snapshots AS (
 export const UNIT_CAPTURE_PARSERS: readonly string[] = [
   "d-point-history",
   "epos-monthly-usage",
+  "jal-mileage-bank-miles-activity",
   "mufg-card-confirmed-usage",
   "smart-ex-points-history",
 ];

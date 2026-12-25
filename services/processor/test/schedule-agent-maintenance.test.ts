@@ -34,7 +34,6 @@ import {
   writeMaintenanceRevision,
 } from "../src/schedule-store";
 import { fullCoreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite";
-import { ACCEPTED_REASON, proposalRef } from "../src/maintenance-survey/decisions";
 import { envelopeHeaders, testCall } from "./audit-envelope";
 import { maskRandomTokens } from "../../../packages/application/test/random-tokens.ts";
 import { newAuditId } from "../../../packages/application/src/audit/record";
@@ -51,6 +50,12 @@ const TOKEN = "eyJhbGciOiJIUzI1NiJ9.c3ludGhldGlj.dG9rZW4";
 let mf: Miniflare, db: D1Database, namespace: unknown, processorEnv: Env;
 const alarms = () =>
   namespace as { getByName(name: string): { reconcile(id: string): Promise<string | null> } };
+/**
+ * The retired re-survey's reason and proposal reference (ADR 0050): the schema
+ * admits both, the writer neither.
+ */
+const RETIRED_REASON = "maintenance-survey-proposal-accepted";
+const RETIRED_REF = "maintenance-survey:proposal:1";
 /** What a delegated write appends here: nothing (see the header). */
 const NO_RECORD = () => ({ statements: [], settle: () => undefined });
 
@@ -64,7 +69,7 @@ beforeAll(() => {
 // Started while the module loads, never in a hook (test/support/settle.ts).
 const bundle = await Bun.build({
   entrypoints: [new URL("../src/schedule-entrypoint.ts", import.meta.url).pathname],
-  target: "browser",
+  target: "node",
   format: "esm",
   external: ["cloudflare:workers"],
 });
@@ -422,13 +427,13 @@ test("a stale revision, a bad window, missing provenance and a reason outside th
     [{ referenceUrl: "http://maintenance.synthetic.test/notices" }, 400, "invalid_reference"],
     [{ referenceUrl: "not a url" }, 400, "invalid_reference"],
     // The reason is a closed code: no free text, nothing missing, never the
-    // operator's own edit, never a survey acceptance without its proposal.
+    // operator's own edit, never the retired re-survey's code.
     [{ reason: undefined }, 400, "invalid_reason"],
     [{ reason: "   " }, 400, "invalid_reason"],
     [{ reason: `The provider said so ${TOKEN}` }, 400, "invalid_reason"],
     [{ reason: "Official-Notice-Added" }, 400, "invalid_reason"],
     [{ reason: "operator-edit" }, 400, "invalid_reason"],
-    [{ reason: ACCEPTED_REASON }, 400, "invalid_reason"],
+    [{ reason: RETIRED_REASON }, 400, "invalid_reason"],
   ];
   for (const [overrides, status, error] of cases) {
     const body: Record<string, unknown> = rule("vpass", overrides);
@@ -835,12 +840,12 @@ describe("the reason and decision reference are closed per actor", () => {
   test("a delegated write without its audit reference, or with any other, is refused and writes nothing", async () => {
     const count = await ruleCount();
     const cases: [string, unknown, keyof typeof MAINTENANCE_WRITE_CODES][] = [
-      // A delegated principal never gives the survey's or the operator's reason.
-      [ACCEPTED_REASON, proposalRef(1), "invalid_reason"],
+      // A delegated principal never gives the retired or the operator's reason.
+      [RETIRED_REASON, delegatedRef(), "invalid_reason"],
       ["operator-edit", delegatedRef(), "invalid_reason"],
       ["correction", null, "invalid_request"],
       ["correction", undefined, "invalid_request"],
-      ["correction", proposalRef(1), "invalid_request"],
+      ["correction", RETIRED_REF, "invalid_request"],
       ["correction", `audit:aud_${uuid}`, "invalid_request"],
       ["correction", `delegated-audit:${uuid}`, "invalid_request"],
       ["correction", `delegated-audit:aud_${uuid.toUpperCase()}`, "invalid_request"],
@@ -887,59 +892,29 @@ describe("the reason and decision reference are closed per actor", () => {
     ]);
   });
 
-  test("only with the survey's trusted option may a delegated write give its reason or create its derived id", async () => {
+  test("a delegated write names no rule its source does not have, also at revision 0", async () => {
     const count = await ruleCount();
-    const survey = (id: number, ruleId: string | null, reason: string = ACCEPTED_REASON) => ({
-      ...provenanceWrite("delegated", reason, delegatedRef()),
-      ruleId,
-    });
-    // What the public maintenance tool can send: no option, so neither the
-    // reason nor the derived id, whichever comes with a good audit reference.
-    for (const [write, code] of [
-      [survey(7, null), "invalid_reason"],
-      [survey(7, "vpass-survey-7"), "invalid_reason"],
-      [survey(7, "vpass-survey-7", "correction"), "maintenance_rule_not_found"],
-    ] as const)
-      expect(await writeMaintenanceRevision(processorEnv, write, NO_RECORD)).toEqual({
-        ok: false,
-        code,
-        status: MAINTENANCE_WRITE_CODES[code],
-      });
-    // With the option: exactly the derived id of that proposal, at revision 0,
-    // and only the survey's reason.
-    const option = (id: number, ruleId: string) => ({ surveyProposal: { id, ruleId } });
-    for (const [write, options, code] of [
-      [survey(7, "vpass-survey-8"), option(7, "vpass-survey-7"), "invalid_request"],
-      [survey(7, "myjcb-survey-7"), option(7, "myjcb-survey-7"), "maintenance_rule_not_found"],
-      [survey(7, "vpass-survey-7", "correction"), option(7, "vpass-survey-7"), "invalid_reason"],
-      [
-        { ...survey(7, "vpass-survey-7"), expectedRevision: 1 },
-        option(7, "vpass-survey-7"),
-        "maintenance_rule_not_found",
-      ],
-    ] as const)
-      expect([
-        write.ruleId,
-        await writeMaintenanceRevision(processorEnv, write, NO_RECORD, options),
-      ]).toEqual([write.ruleId, { ok: false, code, status: MAINTENANCE_WRITE_CODES[code] }]);
+    expect(
+      await writeMaintenanceRevision(
+        processorEnv,
+        {
+          ...provenanceWrite("delegated", "correction", delegatedRef()),
+          ruleId: "vpass-chosen-id",
+        },
+        NO_RECORD,
+      ),
+    ).toEqual({ ok: false, code: "maintenance_rule_not_found", status: 404 });
     expect(await ruleCount()).toBe(count);
-    const created = await writeMaintenanceRevision(
-      processorEnv,
-      survey(7, "vpass-survey-7"),
-      NO_RECORD,
-      option(7, "vpass-survey-7"),
-    );
-    expect(created).toMatchObject({ ok: true, ruleId: "vpass-survey-7", revision: 1 });
   });
 
-  test("the operator's rules are unchanged: no audit reference, and the survey's reason only with its proposal", async () => {
+  test("the operator gives no reference of any kind, and never the retired reason", async () => {
     const count = await ruleCount();
     const cases: [string, unknown, keyof typeof MAINTENANCE_WRITE_CODES][] = [
       ["operator-edit", delegatedRef(), "invalid_request"],
       ["correction", delegatedRef(), "invalid_request"],
-      [ACCEPTED_REASON, delegatedRef(), "invalid_request"],
-      [ACCEPTED_REASON, null, "invalid_reason"],
-      ["operator-edit", proposalRef(1), "invalid_reason"],
+      ["operator-edit", RETIRED_REF, "invalid_request"],
+      [RETIRED_REASON, RETIRED_REF, "invalid_reason"],
+      [RETIRED_REASON, null, "invalid_reason"],
     ];
     for (const [reason, decisionRef, code] of cases) {
       const result = await writeMaintenanceRevision(
@@ -957,7 +932,6 @@ describe("the reason and decision reference are closed per actor", () => {
     for (const [reason, decisionRef] of [
       ["operator-edit", null],
       ["correction", undefined],
-      [ACCEPTED_REASON, proposalRef(2)],
     ] as const)
       expect(
         await writeMaintenanceRevision(
@@ -1077,7 +1051,7 @@ describe("the store's own guards (CORE 0078)", () => {
     await insert(null, null);
   });
 
-  test("the CHECK's list is MAINTENANCE_CHANGE_REASONS, code for code", () => {
+  test("the CHECK's list is MAINTENANCE_CHANGE_REASONS and the retired re-survey's code", () => {
     const sql = readFileSync(
       new URL(
         "../../../packages/storage-d1/migrations/core/0078_maintenance_change_provenance.sql",
@@ -1090,7 +1064,9 @@ describe("the store's own guards (CORE 0078)", () => {
     const named = [...statement.slice(0, statement.indexOf(";")).matchAll(/'([a-z-]+)'/gu)]
       .map((match) => match[1])
       .filter((code) => code !== "operator" && code !== "delegated");
-    expect([...new Set(named)].sort()).toEqual([...MAINTENANCE_CHANGE_REASONS].sort());
+    expect([...new Set(named)].sort()).toEqual(
+      [...MAINTENANCE_CHANGE_REASONS, RETIRED_REASON].sort(),
+    );
   });
 
   test("revisions stay append-only", async () => {
@@ -1259,8 +1235,8 @@ describe("the writer's batch: the revision and what its caller appends are one w
 
   test("the writer is importable and answers closed codes instead of throwing", async () => {
     const base = operatorWrite("sbi-securities", "sbi-securities-importable", {
-      provenance: { referenceUrl: REFERENCE, verifiedAt: verified(), decisionRef: proposalRef(1) },
-      reason: ACCEPTED_REASON,
+      provenance: { referenceUrl: REFERENCE, verifiedAt: verified(), decisionRef: null },
+      reason: "correction",
     });
     const created = await writeMaintenanceRevision(processorEnv, base, NO_RECORD);
     expect(created).toEqual({
@@ -1274,8 +1250,8 @@ describe("the writer's batch: the revision and what its caller appends are one w
         revision: 1,
         actor: OPERATOR,
         actor_kind: "operator",
-        change_reason: ACCEPTED_REASON,
-        decision_ref: "maintenance-survey:proposal:1",
+        change_reason: "correction",
+        decision_ref: null,
       },
     ]);
     const refusals: [unknown, keyof typeof MAINTENANCE_WRITE_CODES][] = [
@@ -1288,11 +1264,11 @@ describe("the writer's batch: the revision and what its caller appends are one w
         { ...base, provenance: { ...base.provenance, decisionRef: "proposal:synthetic-0001" } },
         "invalid_request",
       ],
-      // The survey's reason and its proposal reference come together or not at all.
-      [{ ...base, reason: "operator-edit" }, "invalid_reason"],
+      // The retired re-survey's reason, and its proposal reference.
+      [{ ...base, reason: RETIRED_REASON }, "invalid_reason"],
       [
-        { ...base, provenance: { referenceUrl: REFERENCE, verifiedAt: verified() } },
-        "invalid_reason",
+        { ...base, provenance: { ...base.provenance, decisionRef: RETIRED_REF } },
+        "invalid_request",
       ],
       [{ ...base, reason: null }, "invalid_reason"],
       [{ ...base, change: { ...base.change, timezone: "Asia/Nowhere" } }, "invalid_request"],
@@ -1409,8 +1385,8 @@ describe("prepare and write share one validation (the contract plan slice S3 bui
       existing("vpass-existing", "vpass", "operator", OPERATOR),
     ],
     [
-      "operator survey acceptance",
-      make("operator", { reason: ACCEPTED_REASON, decisionRef: proposalRef(7) }),
+      "operator retired reason and reference",
+      make("operator", { reason: RETIRED_REASON, decisionRef: RETIRED_REF }),
     ],
     ["operator ten-day window", make("operator", { pattern: span(10 * DAY) })],
     ["operator forty-day window", make("operator", { pattern: span(40 * DAY) })],
@@ -1429,7 +1405,7 @@ describe("prepare and write share one validation (the contract plan slice S3 bui
       make("operator", { source: "prestia-bank", ruleId: "prestia-bank-x" }),
     ],
     ["operator free text", make("operator", { reason: "the provider said so" })],
-    ["operator survey reason, no proposal", make("operator", { reason: ACCEPTED_REASON })],
+    ["operator retired reason", make("operator", { reason: RETIRED_REASON })],
     [
       "operator stale revision",
       make("operator", { ruleId: "vpass-existing", expectedRevision: 0 }),
@@ -1449,15 +1425,12 @@ describe("prepare and write share one validation (the contract plan slice S3 bui
       existing("vpass-own", "vpass", "delegated", DELEGATE),
     ],
     ["delegated without a reference", make("delegated", { decisionRef: null })],
-    ["delegated with a survey reference", make("delegated", { decisionRef: proposalRef(1) })],
+    ["delegated with the retired reference", make("delegated", { decisionRef: RETIRED_REF })],
     [
       "delegated with a malformed reference",
       make("delegated", { decisionRef: "delegated-audit:aud_x" }),
     ],
-    [
-      "delegated survey reason",
-      make("delegated", { reason: ACCEPTED_REASON, decisionRef: proposalRef(1) }),
-    ],
+    ["delegated retired reason", make("delegated", { reason: RETIRED_REASON })],
     ["delegated operator-edit", make("delegated", { reason: "operator-edit" })],
     [
       "delegated names another source's rule",
@@ -1602,9 +1575,8 @@ describe("prepare and write share one validation (the contract plan slice S3 bui
       await prepareMaintenanceRevision(env, make("delegated", { pattern: span(7 * DAY + 1) })),
     ).toEqual({ ok: false, code: "maintenance_deferral_too_long", status: 422 });
     sqlite.close();
-    // The writer and the private delegated adapters (maintenance, and survey
-    // acceptance) are the only code allowed to name the trusted option; no
-    // public schema/route/grant forwards it.
+    // The writer and the private delegated adapter are the only code allowed
+    // to name the trusted option; no public schema/route/grant forwards it.
     const writerFile = new URL("../src/schedule-store.ts", import.meta.url).pathname;
     const roots = ["../src/", "../../app/src/"].map(
       (dir) => new URL(dir, import.meta.url).pathname,
@@ -1616,30 +1588,12 @@ describe("prepare and write share one validation (the contract plan slice S3 bui
         const text = readFileSync(file, "utf8");
         if (
           file === writerFile ||
-          file === new URL("../src/delegated-maintenance.ts", import.meta.url).pathname ||
-          file === new URL("../src/delegated-survey.ts", import.meta.url).pathname
+          file === new URL("../src/delegated-maintenance.ts", import.meta.url).pathname
         )
           continue;
         expect([name, text.includes("confirmed-31d"), text.includes("deferralBound")]).toEqual([
           name,
           false,
-          false,
-        ]);
-      }
-    // The survey option (a delegated actor's survey reason and derived rule id)
-    // is named by the writer and the private survey adapter alone: not by the
-    // delegated maintenance adapter, nor by any App code.
-    for (const root of roots)
-      for (const name of readdirSync(root, { recursive: true }) as string[]) {
-        if (!/\.tsx?$/u.test(name)) continue;
-        const file = `${root}${name}`;
-        if (
-          file === writerFile ||
-          file === new URL("../src/delegated-survey.ts", import.meta.url).pathname
-        )
-          continue;
-        expect([name, readFileSync(file, "utf8").includes("surveyProposal")]).toEqual([
-          name,
           false,
         ]);
       }

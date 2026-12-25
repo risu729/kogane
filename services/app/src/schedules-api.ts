@@ -1,7 +1,7 @@
 // Operator schedule settings, plus one narrowly scoped deployment bootstrap.
 //
-// Every settings write (a job edit, a maintenance edit, a survey decision, a
-// lease release) is recorded (ADR 0064, path `ui`): the Processor appends the
+// Every settings write (a job edit, a maintenance edit, a lease
+// release) is recorded (ADR 0064, path `ui`): the Processor appends the
 // `applied` record to the write's own batch, and this module records every
 // refusal — its own or the Processor's — once, after the answer. The page's
 // GET is a page load and is not recorded; the bootstrap is a service token's,
@@ -231,7 +231,6 @@ async function boundedBody(request: Request): Promise<string> {
 function scheduleOperation(suffix: string): OperationName | null {
   if (suffix === "/maintenance") return "schedules.maintenance.update";
   if (/^\/leases\/[a-z0-9-]{1,100}$/u.test(suffix)) return "schedules.lease.release";
-  if (/^\/proposals\/[1-9][0-9]{0,15}$/u.test(suffix)) return "schedules.survey.decide";
   if (/^\/[a-z0-9-]{1,100}$/u.test(suffix) && suffix !== "/bootstrap")
     return "schedules.job.update";
   return null;
@@ -269,8 +268,8 @@ async function scheduleRoute(
     throw new HttpError(403, "operator_required");
   if (detail !== null) return scheduleSnapshotResponse(env, detail);
   // The page itself is read; every path below it is a write (a job id, a
-  // lease release, the decision on one survey proposal, ADR 0050), and a
-  // POST that names none of them is 404.
+  // maintenance edit, a lease release), and a POST that names none of them is
+  // 404.
   if (request.method !== "POST")
     throw new MethodNotAllowed(suffix === "" ? READ_METHODS : WRITE_METHODS);
   throw new HttpError(404, "not_found");
@@ -295,12 +294,6 @@ async function scheduleWrite(
   )
     throw new HttpError(403, "same_origin_required");
   const body = await boundedBody(request);
-  // A survey rejection changes no rule (R1); everything else this operation
-  // records stays at its catalogued R2, whatever the Processor answers.
-  if (call.operation === "schedules.survey.decide") {
-    const decision = (JSON.parse(body) as { decision?: unknown } | null)?.decision;
-    if (decision === "reject") call.setRisk("R1");
-  }
   let upstream: Response;
   let bytes: ArrayBuffer;
   try {

@@ -1,9 +1,17 @@
 // Public scheduling contract. No credentials, bank values or provider response text.
-import type { MaintenanceSurveyView } from "./maintenance-survey-model";
 import { pagedFields, type PagedFields } from "../../observation-shared/src/paging-contract";
+/** One wall time a daily job runs at, on the given weekdays (0 = Sunday). */
+export interface DailyRun {
+  time: string;
+  weekdays: number[];
+}
 export type SchedulePattern =
-  | { kind: "daily"; time: string; weekdays: number[] }
-  | { kind: "interval"; minutes: number };
+  /**
+   * `extraRuns` are further runs of the same job, each at its own time and
+   * weekdays; absent when the job has one time (ADR 0039, amendment
+   * of 2026-12-24).
+   */
+  ({ kind: "daily"; extraRuns?: DailyRun[] } & DailyRun) | { kind: "interval"; minutes: number };
 export type MaintenancePattern =
   | { kind: "weekly"; weekdays: number[]; start: string; end: string }
   | {
@@ -29,10 +37,11 @@ export interface MaintenanceRule {
 /**
  * Why a maintenance revision was written, as a closed code (ADR 0046 as
  * amended by ADR 0063, item 8). CORE 0078's CHECK on
- * `provider_maintenance_rules.change_reason` holds the same list; a revision
- * never carries free text. `operator-edit` is the operator page's own edit;
- * `maintenance-survey-proposal-accepted` is an accepted re-survey proposal
- * (ADR 0050); the others are what a delegated principal may choose
+ * `provider_maintenance_rules.change_reason` holds the same list and
+ * `maintenance-survey-proposal-accepted`, the code of the retired re-survey
+ * (ADR 0050), which no revision was ever written with; a revision never
+ * carries free text. `operator-edit` is the operator page's own edit; the
+ * others are what a delegated principal may choose
  * (`DELEGATED_MAINTENANCE_REASONS`).
  */
 export const MAINTENANCE_CHANGE_REASONS = [
@@ -43,15 +52,9 @@ export const MAINTENANCE_CHANGE_REASONS = [
   "owner-instructed",
   "correction",
   "operator-edit",
-  "maintenance-survey-proposal-accepted",
 ] as const;
 export type MaintenanceChangeReason = (typeof MAINTENANCE_CHANGE_REASONS)[number];
-/**
- * The reasons a delegated maintenance revision may give: neither the
- * operator's nor a survey's. A delegated survey acceptance gives the survey's
- * reason, which only the private survey route's trusted writer option admits
- * (ADR 0050, 2026-11-07 amendment).
- */
+/** The reasons a delegated maintenance revision may give: all but the operator's. */
 export const DELEGATED_MAINTENANCE_REASONS = [
   "official-notice-added",
   "official-notice-changed",
@@ -108,8 +111,6 @@ export interface ScheduleSnapshot {
   maintenance: MaintenanceRule[];
   occurrences: ScheduleOccurrence[];
   leases: { source: string; leaseRef: string; startedAt: string }[];
-  /** The official-site re-survey (ADR 0050); absent from a Processor that predates it. */
-  survey?: MaintenanceSurveyView;
 }
 /**
  * The schedules page in one line per job (ADR 0123): the `summary` detail of
@@ -118,8 +119,8 @@ export interface ScheduleSnapshot {
  * collection request for it would be dispatched, absent where the snapshot
  * has none) and its newest occurrence (its status and closed failure code),
  * each source its maintenance reference status and how many maintenance
- * rules it has, and every held lease is listed. The occurrence list, the
- * rules' patterns and the re-survey are in the `full` detail only.
+ * rules it has, and every held lease is listed. The occurrence list
+ * and the rules' patterns are in the `full` detail only.
  */
 export interface ScheduleSummary {
   detail: "summary";
@@ -393,6 +394,8 @@ export function maintenanceReadSummary(read: MaintenanceRead, offset = 0): Maint
   };
 }
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/u;
+/** A daily job has its first time and at most this many `extraRuns`. */
+export const MAX_EXTRA_RUNS = 3;
 export const ZONES = ["Asia/Tokyo", "UTC", "Australia/Sydney"] as const;
 const DAY = 86_400_000;
 export function validPattern(value: unknown): value is SchedulePattern {
@@ -405,13 +408,31 @@ export function validPattern(value: unknown): value is SchedulePattern {
       Number(v.minutes) >= 5 &&
       Number(v.minutes) <= 1440
     );
+  if (v.kind !== "daily") return false;
+  const { kind: _kind, extraRuns, ...first } = v;
+  if (!Object.hasOwn(v, "extraRuns")) return validDailyRun(first);
   return (
-    v.kind === "daily" &&
-    Object.keys(v).length === 3 &&
+    validDailyRun(first) &&
+    Array.isArray(extraRuns) &&
+    extraRuns.length > 0 &&
+    extraRuns.length <= MAX_EXTRA_RUNS &&
+    extraRuns.every(validDailyRun) &&
+    distinctRunTimes([first, ...extraRuns])
+  );
+}
+function validDailyRun(value: unknown): value is DailyRun {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    Object.keys(v).length === 2 &&
     typeof v.time === "string" &&
     TIME.test(v.time) &&
     validWeekdays(v.weekdays)
   );
+}
+/** Whether no two runs of one job share a time; runs at one time are one run with more weekdays. */
+export function distinctRunTimes(runs: readonly DailyRun[]): boolean {
+  return new Set(runs.map((run) => run.time)).size === runs.length;
 }
 function validWeekdays(v: unknown): v is number[] {
   return (
@@ -557,20 +578,6 @@ function windowAt(
   }
   return late;
 }
-/** The local date of an instant in `timezone`, as the UTC midnight of that date. */
-export function localCalendarDate(ms: number, timezone: string): number {
-  return localDate(ms, timezone);
-}
-/**
- * The instant of wall time `time` (HH:MM) on a local date given as its UTC
- * midnight, in `timezone`; null for a malformed time or one DST skips. The
- * maintenance survey places dated windows with it (ADR 0050).
- */
-export function wallTimeInstant(date: number, time: string, timezone: string): number | null {
-  return TIME.test(time) && (ZONES as readonly string[]).includes(timezone)
-    ? at(date, time, timezone)
-    : null;
-}
 export function nextNominal(pattern: SchedulePattern, timezone: string, after: number): number {
   if (
     !validPattern(pattern) ||
@@ -582,14 +589,21 @@ export function nextNominal(pattern: SchedulePattern, timezone: string, after: n
     const step = pattern.minutes * 60_000;
     return (Math.floor(after / step) + 1) * step;
   }
+  const next = [pattern, ...(pattern.extraRuns ?? [])]
+    .map((run) => nextDailyRun(run, timezone, after))
+    .filter((t) => t !== null);
+  if (next.length === 0) throw new Error("schedule_unavailable");
+  return Math.min(...next);
+}
+function nextDailyRun(run: DailyRun, timezone: string, after: number): number | null {
   const date = localDate(after, timezone);
   for (let i = 0; i < 15; i++) {
     const day = date + i * DAY;
-    if (!pattern.weekdays.includes(new Date(day).getUTCDay())) continue;
-    const t = at(day, pattern.time, timezone);
+    if (!run.weekdays.includes(new Date(day).getUTCDay())) continue;
+    const t = at(day, run.time, timezone);
     if (t !== null && t > after) return t;
   }
-  throw new Error("schedule_unavailable");
+  return null;
 }
 /** Whether a recurring window starts on this local date (UTC midnight of it). */
 function startsOn(p: Exclude<MaintenancePattern, { kind: "once" }>, startDate: number): boolean {

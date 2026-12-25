@@ -2,7 +2,8 @@
 // amendments of 2026-11-20 and 2026-11-21), derived from their `full` answers
 // alone, so
 // `GET /api/collection-quality[/<source>[/accounts]]` and
-// `kogane.collection-quality.read` (ADR 0081) shape it once. A summary
+// `kogane.collection-quality.read` (ADR 0081) shape it once. The status view's
+// summary (ADR 0045, amendment 2026-12-25) is shaped here too. A summary
 // collapses lines, never codes: every reason, state and failure code of what
 // it collapses is kept, with how many cells it collapsed.
 import {
@@ -15,6 +16,8 @@ import {
   type AccountCoverageUnattributedLine,
   COLLECTION_QUALITY_LINE_PAGE,
   COLLECTION_QUALITY_SUMMARY_BYTES,
+  COLLECTION_STATUS_LINE_PAGE,
+  COLLECTION_STATUS_URGENCY,
   type CollectionQualityCell,
   type CollectionQualityCellLine,
   type CollectionQualityCells,
@@ -24,6 +27,10 @@ import {
   type CollectionQualityScheduleLine,
   type CollectionQualitySummary,
   type CollectionQualitySummaryLines,
+  type CollectionStatus,
+  type CollectionStatusLine,
+  type CollectionStatusRow,
+  type CollectionStatusSummary,
   OBSERVATION_KINDS,
   pageReadAnswerBytes,
   PROVIDER_DATA_TYPES,
@@ -149,6 +156,74 @@ export function collectionQualitySummaryLines(
         sources: summary.sources.length,
         lines: all.length,
         limit: COLLECTION_QUALITY_LINE_PAGE,
+        offset,
+        truncated: end < all.length,
+        nextOffset: end < all.length ? end : null,
+      },
+    }),
+  );
+}
+
+/** One job's line of the status summary: the full line without its defaults (`statusLine`). */
+function statusSummaryLine(row: CollectionStatusRow): CollectionStatusLine {
+  const uses = row.uncollectedUse ?? [];
+  const answered = uses.filter((entry) => entry.checkedAt !== null);
+  const never = uses.filter((entry) => entry.checkedAt === null).map((entry) => entry.check);
+  return {
+    job: row.job,
+    ...(row.source === row.job ? {} : { source: row.source }),
+    state: row.state,
+    lastRun: row.lastRun,
+    lastSuccessAt: row.lastSuccessAt,
+    ...(row.failureCode === null
+      ? {}
+      : { failuresSinceSuccess: row.failuresSinceSuccess, failureCode: row.failureCode }),
+    ...(row.notPublishing.length === 0 ? {} : { notPublishing: row.notPublishing }),
+    ...(answered.length === 0 ? {} : { uncollectedUse: answered }),
+    ...(never.length === 0 ? {} : { neverConclusive: never }),
+    ...(row.providerLinksCapturedAt === undefined
+      ? {}
+      : { providerLinksCapturedAt: row.providerLinksCapturedAt }),
+    ...(row.providerLinkErrors?.length ? { providerLinkErrors: row.providerLinkErrors } : {}),
+    ...(row.providerLinkUpdates?.length ? { providerLinkUpdates: row.providerLinkUpdates } : {}),
+  };
+}
+
+/**
+ * One page of the status view's summary (ADR 0045, amendment 2026-12-25): one
+ * line per configured job, the jobs that need somebody first, without the
+ * full line's defaults, and, on every page, every job counted by state.
+ * `offset` counts lines; a page holds up to `COLLECTION_STATUS_LINE_PAGE` of
+ * them, and fewer when the next would carry the tool's answer past
+ * `COLLECTION_QUALITY_SUMMARY_BYTES`.
+ */
+export function collectionStatusSummary(
+  status: CollectionStatus,
+  offset = 0,
+): CollectionStatusSummary {
+  // `sources` is in id order, which each state's lines keep.
+  const byState = COLLECTION_STATUS_URGENCY.map((state) =>
+    status.sources.filter((row) => row.state === state),
+  );
+  const all = byState.flat().map(statusSummaryLine);
+  const states = Object.fromEntries(
+    COLLECTION_STATUS_URGENCY.map((state, index) => [state, byState[index]!.length]),
+  ) as CollectionStatusSummary["states"];
+  return byteBoundedPage(
+    all.length,
+    offset,
+    COLLECTION_STATUS_LINE_PAGE,
+    COLLECTION_QUALITY_SUMMARY_BYTES,
+    (end) => ({
+      apiVersion: status.apiVersion,
+      view: status.view,
+      detail: "summary",
+      asOf: status.asOf,
+      states,
+      sources: all.slice(Math.min(offset, all.length), end),
+      coverage: {
+        lines: all.length,
+        limit: COLLECTION_STATUS_LINE_PAGE,
         offset,
         truncated: end < all.length,
         nextOffset: end < all.length ? end : null,

@@ -33,6 +33,13 @@ test("closed job schema rejects hidden authority and invalid native fields; JSON
   expect(
     delegatedJobSchema.safeParse({ ...payload, step: "prepare", idempotencyKey: "one" }).success,
   ).toBe(true);
+  const evening = { time: "18:00", weekdays: [1, 2, 3, 4, 5] };
+  expect(
+    delegatedJobPayloadSchema.safeParse({
+      ...payload,
+      pattern: { ...payload.pattern, extraRuns: [evening] },
+    }).success,
+  ).toBe(true);
   for (const change of [
     { source: undefined },
     { source: "Not-a-source" },
@@ -46,6 +53,11 @@ test("closed job schema rejects hidden authority and invalid native fields; JSON
     { pattern: { kind: "daily", time: "06:00", weekdays: [1, 1] } },
     { pattern: { kind: "daily", time: "06:00", weekdays: [7] } },
     { pattern: { kind: "daily", time: "06:00", weekdays: [], minutes: 5 } },
+    { pattern: { ...payload.pattern, extraRuns: [] } },
+    { pattern: { ...payload.pattern, extraRuns: [{ ...evening, time: "06:00" }] } },
+    { pattern: { ...payload.pattern, extraRuns: [{ ...evening, weekdays: [] }] } },
+    { pattern: { ...payload.pattern, extraRuns: [{ ...evening, kind: "daily" }] } },
+    { pattern: { kind: "interval", minutes: 5, extraRuns: [evening] } },
     { pattern: { kind: "interval", minutes: 4 } },
     { pattern: { kind: "interval", minutes: 1441 } },
     { pattern: { kind: "interval", minutes: 5, time: "06:00" } },
@@ -59,7 +71,14 @@ test("closed job schema rejects hidden authority and invalid native fields; JSON
       }).success,
     ).toBe(false);
   const advertised = JSON.stringify(z.toJSONSchema(delegatedJobSchema));
-  for (const field of ["daily", "interval", "weekdays", "minutes", "additionalProperties"])
+  for (const field of [
+    "daily",
+    "extraRuns",
+    "interval",
+    "weekdays",
+    "minutes",
+    "additionalProperties",
+  ])
     expect(advertised).toContain(field);
 });
 test("schedule authority is exact and closed; source-only grant cannot affect a global or another source job", () => {

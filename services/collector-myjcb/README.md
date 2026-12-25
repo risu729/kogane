@@ -360,16 +360,19 @@ reconciliation. The separate `od_details` menu and every offered past month are
 collected daily into an independent `:debit-other` unit.
 `myjcb-debit-other-statement@1.0.1` admits only the observed explicit no-charges
 heading. Unknown nonempty pages are retained, the unit is partial, and the
-parser refuses them. Its outcome does not relabel ordinary-page differences as
-absent. Nonempty `od_details` schemas remain unsupported (ADR 0101).
-When a period's page offers its CSV and PDF (only nonempty periods do), both
-are kept byte for byte as `debit-document-NN.{csv,pdf}` on the connection
-unit, unparsed: the page already publishes their rows. A file that is refused,
-fails or exceeds the shared 32 MiB document budget is logged as
-`myjcb-debit-document-skipped` with a closed code and fails nothing (ADR 0101's
-2026-12-10 amendment). Session denial on a file (a redirect, 401, 403 or 429)
-is a stop condition as for credit files: the connection stops at that period
-with stop code `debit` and keeps the pages read so far.
+parser refuses them. For a card the site says cannot use this service, the menu
+answers an error page: the unit is complete with only that page, the manifest
+says `debitOtherCode: not_offered`, and the next run asks again. Its outcome
+does not relabel ordinary-page differences as absent. Nonempty `od_details`
+schemas remain unsupported (ADR 0101). When a period's page offers its CSV and
+PDF (only nonempty periods do), both are kept byte for byte as
+`debit-document-NN.{csv,pdf}` on the connection unit, unparsed: the page already
+publishes their rows. A file that is refused, fails or exceeds the shared 32 MiB
+document budget is logged as `myjcb-debit-document-skipped` with a closed code
+and fails nothing (ADR 0101's 2026-12-10 amendment). Session denial on a file (a
+redirect, 401, 403 or 429) is a stop condition as for credit files: the
+connection stops at that period with stop code `debit` and keeps the pages read
+so far.
 
 The initial credit menu is grouped by the last `h2` or `h3` before each link
 (ADR 0005 amendment (j)). Under `h2`, `最新のご利用明細` ("latest usage

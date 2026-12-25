@@ -262,11 +262,11 @@ export async function auditFixture(): Promise<AuditFixture> {
     220,
   );
   lane(
-    "maintenance_survey",
+    "card_settlement_sweep",
     {
       decisions: null,
       commits: null,
-      proposals: [{ kind: "maintenance-survey-changed", count: 1, from: 12, to: 12 }],
+      proposals: [{ kind: "card-settlement-candidate", count: 1, from: 12, to: 12 }],
     },
     { result: "failed", code: "lane_failed" },
     240,

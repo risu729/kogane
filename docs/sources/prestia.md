@@ -901,10 +901,10 @@ Mobile and the app stop. The bank says that other maintenance can happen too.
 
 The dates are not one weekday of the month, so each is a dated window, not a
 monthly rule. The 06:30 JST collection falls inside each of them on the Monday.
-The page is the source's registered maintenance reference (migration `0164`);
+The page is the source's registered maintenance reference (migration `0180`);
 the windows themselves become rules only through a maintenance edit
 ([schedules](../schedules.md#agent-maintenance-tools)). It answered HTTP 403 to
-a plain client from a cloud host, and the re-survey has no target for it.
+a plain client from a cloud host.
 
 ## Primary references
 
@@ -1378,13 +1378,15 @@ seven years), `selectOutputMonth` (an empty choice, 1–12 and すべて) and, b
 any search, the 12 most recent issue months in `table.mc_table-normal__1`, one
 row of `<td>YYYY/MM</td><td>閲覧する</td>` each; the link calls
 `doTransaction('/accountinfo/ACESLSTnext2','<row 0-11>',…,ACESLST,'_blank',…)`.
-Not observed: what a year with no statement lists, whether the mobile `ACESLST`
-form carries `hashedCIF` like the home form, and whether a list's token still
-works for a list search after its PDF downloads (the collector starts every list
-from a fresh home form instead). `POST /ib/accountinfo/ACESLSTnext2.prst` with
-the `ACESLST` fields and `_SUBINDEX=<row>` returns `200 application/pdf` as an
-attachment; it does not spend the form's token, and two downloads of one
-statement had identical bytes.
+A year before the account's first statement prints a message with code
+`ACESLST01` (2026-12-24, one requested run; every such year returned the same
+page). Not observed: whether that page still holds a list table, whether the
+mobile `ACESLST` form carries `hashedCIF` like the home form, and whether a
+list's token still works for a list search after its PDF downloads (the
+collector starts every list from a fresh home form instead).
+`POST /ib/accountinfo/ACESLSTnext2.prst` with the `ACESLST` fields and
+`_SUBINDEX=<row>` returns `200 application/pdf` as an attachment; it does not
+spend the form's token, and two downloads of one statement had identical bytes.
 
 **What the collector does (2026-12-10,
 [ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-10-deposit-account-activity)).**
@@ -1405,4 +1407,49 @@ on the first JST day of a month, and on a requested run
 the run searches every offered year up to the
 newest listed one and keeps every statement; other runs keep the menu's
 current and previous issue months only. Each PDF is stored unchanged as
-`statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`, no parser).
+`statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`). A year whose list can't
+be read is recorded (`statementError`, `statementMessageCodes`) and the walk
+goes on with the next year; `ACESLST01` alone means a year without statements
+and is no error, unless the page links a statement or the newest list shows one
+in that year.
+
+## Statement PDF contents (2026-12-24)
+
+Read from the 22 PDFs the first full walk kept. They are all this contract has:
+the first holds the rows that open the accounts, and a month without movements
+has no PDF. Shapes only; the parser is
+`packages/parsers/src/parsers/prestia-bank-statement.ts`
+([ADR 0042 amendment](../adr/0042-prestia-bank-worker.md#amendment-2026-12-24-reading-the-statement-pdfs)).
+
+- **File.** PDF with a classic cross-reference table, Flate streams, form
+  XObjects and one Type0 `Identity-H` font with a `ToUnicode` map, so text and
+  positions are exact and no OCR is needed. Not encrypted.
+- **Page frame.** Title `取引明細書（Statement）`, from page 2 the customer's
+  name ending in 様, and a footer `SMBC Trust Bank Ltd.` with `Page n/ N`.
+  Chapter headings are the only text above 13 pt. The last chapter is
+  `取引明細書注意事項`, whose notes repeat the other chapters' names.
+- **Movements.** Only chapter `お取引明細（異動明細）` holds movements. It is
+  absent when a statement has none. Its sections, each optional:
+
+| Section              | Table line                                                   | Amounts          | Notes                                                                                                                  |
+| -------------------- | ------------------------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `■円普通預金`        | `口座番号` and the number; a 7-digit account is `XXXX` + 3 digits | prefix `JPY`     | An account's first row is `お預り（おはじめ）`, amount and balance zero. No closing line.                              |
+| `■外貨流動性預金`    | `口座番号`, the 8-digit number, `通貨`, the ISO code         | no prefix        | One table per currency; the last line is a date and the closing balance.                                               |
+| `■外貨定期性預金`    | `口座番号` and the 8-digit number                            | prefix ISO code  | Two lines per movement: 日付, お支払 or お預り amount, 新規お預入 or 満期お支払; then 預入番号, 預入日, 税引後受取額 (maturity only), 満期日 and `FROM`/`TO <CCY> SAVINGS`. |
+
+- **Savings columns.** 日付, お支払金額, お預り金額, 摘要, 差引残高. Dates pad
+  with a blank (`2040/ 1/ 9`). A description takes one or more lines. Every row
+  states the balance after it. A table that reaches the end of a page goes on at
+  the top of the next one without headings.
+- **Other chapters** (資産／お借入明細, 実現損益の明細 with
+  `■インカムゲイン（利息）`, オーダーウォッチ, ご案内) state positions, tax
+  detail and notices, not movements. They are not read. The interest there also
+  appears as savings rows.
+- **Checks on the stored files.** All 22 parse. Each account's balance runs on
+  from one statement to the next without a gap. On the days both cover, the
+  activity page and the statements hold the same movements one to one (94 rows),
+  equal rows of one day included. The descriptions differ: the activity page
+  adds an English part after ` / `.
+- **Not observed:** a yen time deposit, a time deposit cancelled before
+  maturity, a loan or investment-trust movement, and a statement from another
+  contract.

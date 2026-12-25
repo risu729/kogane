@@ -18,7 +18,7 @@ const PAGED = [
   {
     tool: "kogane.identity.read",
     argument: "offset",
-    args: { collection: "accounts" },
+    args: { view: "accounts" },
     route: "/api/identity/accounts",
   },
   {
@@ -36,13 +36,13 @@ const PAGED = [
   {
     tool: "kogane.rewards.read",
     argument: "offset",
-    args: { collection: "holdings" },
+    args: { view: "holdings" },
     route: "/api/v2/rewards/holdings",
   },
   {
     tool: "kogane.events.read",
     argument: "offset",
-    args: { collection: "activity" },
+    args: { view: "activity" },
     route: "/api/v2/activity",
   },
   { tool: "kogane.reports.read", argument: "offset", args: {}, route: "/api/v2/reports" },

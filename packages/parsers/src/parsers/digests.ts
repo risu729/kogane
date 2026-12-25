@@ -18,8 +18,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "67a0d48d9f33061c3d266586eee5900de1eb4f499955146291b897d34164a6b6",
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
+    "packages/domain/src/jmb-activity.ts":
+      "783e57f08cc7a80bc994877cc3bcd712dc468e666ba07a4e351dc76352e5d8e2",
     "packages/domain/src/jmb.ts":
-      "91c84a9225ef099a639084bce0c95178311369bcc638966ce4da3e96a84a5766",
+      "1de37d748d65a35fde1c5e665c9f78c4d82d60b2a875c2cc839f5135c12525e6",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/merpay.ts":
@@ -29,13 +31,13 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/moppy.ts":
       "08a52e90c11a9199d665eea2104282dab2c027d4286321858640e2f5699b4f0a",
     "packages/domain/src/mufg-card.ts":
-      "0cb6f820034123e5fc3b41aff7aecd482d984155a9bd4612a09e77303765bd21",
+      "ee830b709465abe39fdb10b8afb610182c38e84a29ef3b62bf45d51882597845",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
       "335ad22619bfe347fe927e331279eae8dea5e06a54d2b18a3b89fdbe6acb751f",
     "packages/domain/src/myjcb-jpoint-history.ts":
-      "e72557b6821db6dddfa4b7ba4b1605f143eddb6a71366685745c0b74d78d830b",
+      "a383c0942ccf64ed0d57b30a65c6454a452f6d93895393e948f327bb04f97635",
     "packages/domain/src/myjcb-jpoint-response.ts":
       "2ab195e078255201c9a9d4ce9d44100f505b10cdca430e9801623841bf472c5e",
     "packages/domain/src/myjcb-schedule-page-kind.ts":
@@ -43,7 +45,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/myjcb-skip-payment-schedule.ts":
       "73f68bde3baede21b9c3826eb1c42c04fc315d684e927aec0bf28932e6548d48",
     "packages/domain/src/myjcb-statement-export.ts":
-      "a5660fb918e7641f73506fda0764906ef4ef7dec8c003baa0939f75b4335fb5d",
+      "8f5cbe529e58d2aba65d94f98a52fa8be02a2ef61da2359cd6de3fa0dae57204",
     "packages/domain/src/myjcb-statement-heading.ts":
       "cc3b16e3df6274bb2cbaf86275a30ec2fa836fc8160052115a2ee5b1b12248ca",
     "packages/domain/src/myjcb-statement-page.ts":
@@ -54,6 +56,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3b1ae56533fb54ddd35f1d8f9f11ab66203896ea331e8fe371532b34e240a04f",
     "packages/domain/src/reward-expiry-observations.ts":
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
+    "packages/domain/src/smart-ex-usage.ts":
+      "650e7c2bc466d308151a4a472ff707bddab38b5017873ff4749a2da04584861b",
     "packages/domain/src/smart-ex.ts":
       "a06926c44bcf2c2d6c4286d7543084a2f7cdf5bf55403214528287394ac97747",
     "packages/domain/src/smbc-account-context.ts":
@@ -84,8 +88,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3d7af7b4650168811c424f69c7a76cf21ee2c2a04d278064a80a9c7f2e8df74a",
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
+    "poc/observation-pipeline/src/parsers/jmb-activity.ts":
+      "30df6becbf07fad5ac2caa1bee5dc42c26d8f2935766d0be6651bfe909109b8f",
     "poc/observation-pipeline/src/parsers/jmb.ts":
-      "fe908da82c4402fada856f0b4934a4b13d818ffe70b19611704eae2295315d1b",
+      "1482fb5265a860f4f388cd91b865565f14b967011e2046aa3c8c8986ea36433c",
     "poc/observation-pipeline/src/parsers/mercari.ts":
       "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
     "poc/observation-pipeline/src/parsers/merpay.ts":
@@ -109,15 +115,15 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/moppy.ts":
       "a1f0025217b1e055f8f4829509b65fb24f1f8eb85ccde079fb1e4ac6417d12f5",
     "poc/observation-pipeline/src/parsers/mufg-card.ts":
-      "127a55c327abe1e56543e205ea1087cbb52f5b13f25f62d041856de2520f3f8a",
+      "3988b6c5dc86ed7a573a5f482576343a0122839ed458a7a0d9cdea60e087dfe5",
     "poc/observation-pipeline/src/parsers/myjcb-debit.ts":
       "c55431525a42a27280dbf5c0d907118a0e673fdde627f60d144c1794c1cbca91",
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
-      "5baa2e289f6146393acc5c0dfbf359daa3b275c70874d9c199bb12cda98a3580",
+      "39e4905f6c1d5ea2ac7637381e832c111d249a103e3fb6383c343fc69e11555a",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history-html.ts":
-      "5718befa9c22a10dddf7c4c0cc7ef931a90620e7436f7873a75b1b44bf2f6099",
+      "813b2d40f4d0d93db29ab291040463a36a33c6bd25c4b03cb1d453d3cd51c6fc",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history.ts":
-      "ac72426c82e750ef9e234456b747e9513c0053fe9066183052d7e4e91c284dd5",
+      "8ecc35ba684218e3c6b545789aa7241b6a0a88ca23fe61ae3ee5e80ff300acab",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint.ts":
       "f53f9d187aab2027151a01be3d4aae1f3792006583ffb40045b4cfa2020c1bf8",
     "poc/observation-pipeline/src/parsers/myjcb-skip-payment-schedule.ts":
@@ -129,9 +135,11 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/ponta.ts":
       "daf8c6b9cbfabca4160504f9e2db589442eb50d73b7091fa8222dcc4f368d7e5",
     "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts":
-      "9f475ec27d66abaa46489e21db6f8e2b2524684a5f1482c6922af4e4d868fde6",
+      "b758c1fb03838a98ff9732eb5a48b586414b737a01eb39f5131fe95c7eb92188",
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
       "ad7466be0bd1bbd0151855443e32ce53b70fa9a82bf96bfd53ee3e51a5daa6f0",
+    "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts":
+      "f9c27458369556c61a18c914796ae1f07038ee2785d7ac89f4443be3a9f4c00e",
     "poc/observation-pipeline/src/parsers/recruit-point.ts":
       "dc91eafac222daa50b0383ce5a15a2c06ac0fa9ceb78957b5f708d4e4a40c0bf",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-current.ts":
@@ -163,9 +171,9 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-foreign-trade-records.ts":
       "cc8d28714c581f66f3fe972b9a1d27e1e2821178a2ec2948a2ca85f9d1925d3e",
     "poc/observation-pipeline/src/parsers/sbi-income-history-schema.ts":
-      "7dd0e1519cb85735d1aac740bb375c45507ed6e495f3a51b3b33d69b161c5907",
+      "4c5aaa1dfe2cb51d89ddb24beab9d851118b92041f44eea9171e758f33662119",
     "poc/observation-pipeline/src/parsers/sbi-income-history.ts":
-      "918b790cb73605dab05c0f28a7dca729abd193ff6c092944708dd424dfdc5bcd",
+      "4b982511930e9b878f39af833c7aa69ee278ba79a97a086dbdde4bcf8bdb46fd",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-balance-summary-and-stage.ts":
       "afed75b6bba5c0934a7be8085dda09d3ccb24992ea1dfead6968c7a4489b5be3",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-common.ts":
@@ -179,7 +187,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-shinsei-top-balances-and-activity.ts":
       "09be9df1bab1d5ed7aec8576dec0948ae92cebf95c088a1ac01db4d91e6f5f34",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-yen-deposit-account.ts":
-      "68419f2a531e4a854397033fd10496c74380e6f86019d16918a69686a6065c61",
+      "dc80d5dc434756111608e3b767e8551657d3d7ea1f7416daefeaf388c43e46fa",
     "poc/observation-pipeline/src/parsers/sbi-strict.ts":
       "4e9d1d18fb245ec195703c709fa5e380303f639aeb00fc6df05db09f44985abb",
     "poc/observation-pipeline/src/parsers/sbi-vc-account-margin.ts":
@@ -198,6 +206,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "e0668c2bfd1a7429dae634ffb1f0530ef42656bcafd3364e10c274a866002fff",
     "poc/observation-pipeline/src/parsers/sbi-yen-detail-history.ts":
       "2797b36e7faa49be78d187df5bbc52209d24d3cf2583ba0609f39dd409c86992",
+    "poc/observation-pipeline/src/parsers/smart-ex-usage.ts":
+      "a756781e011c756d3b34b09269952ca8b9863922c9b9062faefd84a035247d84",
     "poc/observation-pipeline/src/parsers/smart-ex.ts":
       "8c1da8735e3db4d75dfe84845895edb559bd00946f47f3d4913ab6b8366e1a35",
     "poc/observation-pipeline/src/parsers/smbc-direct.ts":
@@ -228,6 +238,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "72074586ec25e9b4c1a803c4dd5c644b5d1ee324e6e42962354fb2817f1b2427",
     "poc/observation-pipeline/src/parsers/yodobashi.ts":
       "39c535f8d8b1d92e4d5878ebbca9c7c2c54d2a98cb43d81993f428143ce60bf2",
+    "poc/observation-pipeline/src/pdf-text.ts":
+      "c1eedcd0e7917e1bbc274f87dcbc9a4055787dce0edb34b0a7531d7a6128c0e6",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
       "4700253c653f928185ec45e38deb598d03b446e4dfad48427ab688c00174cf28",
     "poc/observation-pipeline/src/scheduled-payment.ts":
@@ -376,13 +388,31 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/types.ts",
       ],
     },
-    "jal-mileage-bank-miles-balance": {
+    "jal-mileage-bank-miles-activity": {
       version: "1.0.0",
-      codeDigest: "b284e4965c6482546b3c29a59e00c0af74e7740b40516e5c6704d4f0802705ee",
+      codeDigest: "0295d54adeaabef2e3257c82ff0526712db01309bc3cd1cfd02debc9360e9b59",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/jmb-activity.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/jmb-activity.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "jal-mileage-bank-miles-balance": {
+      version: "2.1.0",
+      codeDigest: "02b6ca1e696e33dd5a54725b14f65692122206e188c46af15489f3b7f7e5c9e3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
         "packages/domain/src/jmb.ts",
+        "packages/domain/src/time.ts",
         "packages/domain/src/values.ts",
         "packages/observation-shared/src/normalized-decimal.ts",
         "poc/observation-pipeline/src/money.ts",
@@ -548,8 +578,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-billing-overview": {
-      version: "1.0.0",
-      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      version: "1.0.1",
+      codeDigest: "85376379483c3e5b6548049b50552093dbfcd74b230884ee0c4d787033845698",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -566,8 +596,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-confirmed-usage": {
-      version: "1.0.0",
-      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      version: "1.0.1",
+      codeDigest: "85376379483c3e5b6548049b50552093dbfcd74b230884ee0c4d787033845698",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -721,8 +751,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-jpoint-history": {
-      version: "1.0.1",
-      codeDigest: "d49b71907da4201404c40b4c561ebcb46ff4d58d6760dc8934f98324e842910d",
+      version: "1.0.2",
+      codeDigest: "935a69a0472f2c6430079849191b66b70afde54221dfe27f1081cc2a8f5ecc53",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -757,8 +787,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-statement-document-metadata": {
-      version: "1.0.1",
-      codeDigest: "f7c5a21e623f99996138edf4cf5a5fb9804b42995965635cf25a9b850a08aef7",
+      version: "1.0.2",
+      codeDigest: "67c6423e57c0bf13f00cb192af7bab1610874a823bba5a1036eb9df871b9594f",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -800,8 +830,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "prestia-bank-activity": {
-      version: "1.0.0",
-      codeDigest: "ab21dbe139517cb56fac5686247f70bfaea891ebe6f0210f032cb8360070503a",
+      version: "1.1.0",
+      codeDigest: "172f4fa5b6ebf3b04f1b73e9257634abd3a9463ff79d6e3984fecdf2fabbba9f",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -823,6 +853,22 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/prestia-bank-html.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "prestia-bank-statement": {
+      version: "1.0.0",
+      codeDigest: "186b51756639a89f43f18fe47321cda9ab5b3cfea124b5e786fc252453499476",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts",
+        "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/pdf-text.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },
@@ -972,8 +1018,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-income-payments": {
-      version: "0.1.3",
-      codeDigest: "0886a5a62d9a97de23143d926ed749c63abd8fd6b1e52b726ece524555477e10",
+      version: "0.1.4",
+      codeDigest: "f4fa7298f379f5ed34558024f42ed992ff74ebdde74d9f1623aeee2f19e1ecde",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -990,8 +1036,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-realised-gains": {
-      version: "0.1.3",
-      codeDigest: "0886a5a62d9a97de23143d926ed749c63abd8fd6b1e52b726ece524555477e10",
+      version: "0.1.4",
+      codeDigest: "f4fa7298f379f5ed34558024f42ed992ff74ebdde74d9f1623aeee2f19e1ecde",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1079,8 +1125,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-shinsei-yen-deposit-account": {
-      version: "0.1.2",
-      codeDigest: "00522bf999525b170645c1578688a880d85ec554440d4b772ba9530b772d83e9",
+      version: "0.1.3",
+      codeDigest: "8728d5fb98626edffb12f37dbf0b131723686312284bbb027e39453220a47496",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1223,6 +1269,24 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/money.ts",
         "poc/observation-pipeline/src/parsers/coverage.ts",
         "poc/observation-pipeline/src/parsers/smart-ex.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "smart-ex-usage-history": {
+      version: "1.0.0",
+      codeDigest: "eb35f87abc677b56e51247759ee7fdc8e3d366e47ff5f8a0346097d1795f5de6",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/smart-ex-usage.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/smart-ex-usage.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/types.ts",
       ],

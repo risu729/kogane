@@ -13,7 +13,7 @@
 //                (default: the latest commit of the current core epoch), and
 //                at the cut of the end capture for the late part: one load;
 //   fold         the B adapter's `resolved-at-cut` input to one
-//                `reconstructStateWithLate` with `reconstruction-fold-v1`,
+//                `reconstructStateWithLate` with `reconstruction-fold-v2`,
 //                its cells per (account, unit); nothing is added across
 //                accounts.
 //
@@ -45,7 +45,7 @@ import {
 } from "../../../domain/src/reconstruction-adapter.ts";
 import {
   RECONSTRUCTION_ENGINE_RELEASE,
-  RECONSTRUCTION_FOLD_V1,
+  RECONSTRUCTION_FOLD_V2,
   RECONSTRUCTION_GAPS,
   reconstructStateWithLate,
   type KnowledgeSelection,
@@ -315,6 +315,7 @@ function reportedSide(
         ref: balance.ref,
         accountId: account,
         metricId: balance.metric.metricId,
+        providerMetric: balance.providerMetric,
         measurementKind: balance.metric.measurementKind,
         signMeaning: balance.metric.signMeaning,
         quantity: balance.amount,
@@ -472,7 +473,7 @@ export async function queryReconstructedState(
       knowledgeAt,
       knowledgeCut: { ...cut.cut },
     },
-    policy: RECONSTRUCTION_FOLD_V1,
+    policy: RECONSTRUCTION_FOLD_V2,
     start: start.side,
     end: end.side,
     selection: now.knowledge,
@@ -539,7 +540,7 @@ export async function queryReconstructedState(
     selectorRelease: KNOWLEDGE_SELECTOR_RELEASE,
     adapterRelease: RECONSTRUCTION_ADAPTER_RELEASE,
     engineRelease: RECONSTRUCTION_ENGINE_RELEASE,
-    foldPolicy: RECONSTRUCTION_FOLD_V1.policyId,
+    foldPolicy: RECONSTRUCTION_FOLD_V2.policyId,
     accounts,
     range,
     basis: "cash",

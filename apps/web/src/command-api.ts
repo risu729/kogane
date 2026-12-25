@@ -34,6 +34,7 @@ export const COMMAND_KIND_LABELS: Readonly<Record<string, string>> = {
   "card-debit-account.record": "カードの引落口座を設定",
   "card-debit-account.end": "カードの引落口座設定の終了日を変更",
   "card-debit-account.withdraw": "カードの引落口座設定を取り消す",
+  "economic-event.withdraw": "口座間振替の記録を取り消す",
 };
 
 /**

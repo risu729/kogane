@@ -8,7 +8,7 @@ import { parseJsonc } from "./jsonc";
 describe("alarm activation configuration", () => {
   test("all 14 prior jobs are preserved, manual/email sources stay disabled", () => {
     expect(jobs.filter((j) => j.enabled)).toHaveLength(14);
-    expect(new Set(jobs.map((j) => j.id)).size).toBe(18);
+    expect(new Set(jobs.map((j) => j.id)).size).toBe(25);
     for (const job of jobs) {
       expect(validPattern(job.pattern)).toBe(true);
       if (!job.supported) expect(job.enabled).toBe(false);
@@ -30,13 +30,48 @@ describe("alarm activation configuration", () => {
       supported: true,
       pattern: { time: "07:45" },
     });
+    expect(jobs.find((j) => j.id === "jal-mileage-bank")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "08:10" },
+    });
+    for (const [id, time] of [
+      ["recruit-point", "07:50"],
+      ["ponta", "08:05"],
+    ] as const)
+      expect(jobs.find((j) => j.id === id)).toMatchObject({
+        workspace: "collector-recruit",
+        enabled: false,
+        supported: true,
+        pattern: { time },
+      });
+    expect(jobs.find((j) => j.id === "wester-points")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "07:50" },
+    });
+    expect(jobs.find((j) => j.id === "yodobashi")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "08:05" },
+    });
+    expect(jobs.find((j) => j.id === "smart-ex")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "08:00" },
+    });
+    expect(jobs.find((j) => j.id === "mufg-card")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "08:15" },
+    });
     expect(jobs.find((j) => j.id === "st-george")?.pattern).toMatchObject({ time: "06:35" });
   });
   test("migration seeds exactly the reviewed jobs and provenance without arming", () => {
     const db = new Database(":memory:");
     db.exec(readFileSync("packages/storage-d1/migrations/core/0065_alarm_schedules.sql", "utf8"));
     db.exec(
-      "CREATE TABLE dataset_snapshot_policies (source_id TEXT,dataset TEXT,parser_name TEXT,policy_id TEXT,required_parser_version TEXT,replaces_previous_on_complete_empty INTEGER,unit_scope TEXT)",
+      "CREATE TABLE dataset_snapshot_policies (source_id TEXT,dataset TEXT,parser_name TEXT,policy_id TEXT,required_parser_version TEXT,replaces_previous_on_complete_empty INTEGER,unit_scope TEXT,policy_version INTEGER,snapshot_selection INTEGER,updated_at_ms INTEGER)",
     );
     db.exec(
       readFileSync(
@@ -46,10 +81,21 @@ describe("alarm activation configuration", () => {
     );
     db.exec(readFileSync("packages/storage-d1/migrations/core/0134_epos_schedule.sql", "utf8"));
     db.exec(
-      readFileSync(
-        "packages/storage-d1/migrations/core/0164_prestia_epos_maintenance_references.sql",
-        "utf8",
-      ),
+      readFileSync("packages/storage-d1/migrations/core/0173_jmb_mileage_detail.sql", "utf8"),
+    );
+    db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0169_wester_points_schedule.sql", "utf8"),
+    );
+    db.exec(readFileSync("packages/storage-d1/migrations/core/0170_recruit_schedules.sql", "utf8"));
+    db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0172_yodobashi_schedule.sql", "utf8"),
+    );
+    db.exec(readFileSync("packages/storage-d1/migrations/core/0174_smart_ex_schedule.sql", "utf8"));
+    db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0178_mufg_card_schedule.sql", "utf8"),
+    );
+    db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0180_maintenance_references.sql", "utf8"),
     );
     const seeded = db
       .query(

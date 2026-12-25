@@ -352,6 +352,19 @@ This is a slice of [#551](https://github.com/risu729/kogane/issues/551)'s
 liabilities, with synthetic validation; production has stored only pages that
 listed none, and unbilled usage, installment remainders and loans stay missing.
 
+Transfers between two of the owner's SBI Shinsei accounts are adopted by rule
+when both rows name each other, and the reconstructed state applies each side
+([ADR 0154](adr/0154-own-transfer-auto-rule.md)). Transfers between SMBC and SBI
+Shinsei are adopted when both rows name one holder, seen in both directions, and
+nothing else of that day fits. Transfers between currencies are not adopted yet.
+
+Another slice of the same phase is the
+[known net](reported-state.md#known-net) on the reported state: the yen deposits
+of the three banks whose accounts no other source restates, minus the card bills
+still to be debited, with every row it leaves out counted by a reason. It is not
+a net worth
+([ADR 0019 amendment](adr/0019-dated-reported-state.md#known-net-amendment--2026-12-24)).
+
 Issues: [#549](https://github.com/risu729/kogane/issues/549),
 [#550](https://github.com/risu729/kogane/issues/550),
 [#551](https://github.com/risu729/kogane/issues/551).
@@ -418,10 +431,11 @@ publishes the venue and stated commission. Leverage filters have been observed
 on trader Socket.IO. Their HTTP behavior and populated rows remain unverified
 under [#1228](https://github.com/risu729/kogane/issues/1228).
 [#1249](https://github.com/risu729/kogane/issues/1249)
-adds monthly PDF/P&L ZIP evidence and explicit empty annual-index capture, with
-no second financial publication. Annual downloads, daily reports and valuation
-history remain gaps. This records implementation/observation scope, not deployed
-acceptance; see
+adds monthly PDF/P&L ZIP evidence and the annual index with its files, with no
+second financial publication. No annual report has been offered yet, and the
+month-end values in the monthly PDFs are not read yet; daily reports are
+[not collected](sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).
+This records implementation/observation scope, not deployed acceptance; see
 [the dated source evidence](sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
 
 New collectors
@@ -451,10 +465,10 @@ new source touches and the checks common to all of them.
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0–3: collection, evidence, observations | Source collectors, shared raw evidence, versioned parsing and publication; operations-API collection requests executed through the named collector RPC and traced to publication, listed on the 依頼の一覧 page and each trail shown on the 依頼の経過 page, both read-only; coverage per account and data type with freshness ([ADR 0088](adr/0088-collection-quality-per-account.md))                                                                                                                          | Parse-eligible captures for Vpass ([#445](https://github.com/risu729/kogane/issues/445)) and SBI Shinsei ([#1215](https://github.com/risu729/kogane/issues/1215)); request dispatch for the remaining connections (those with open fixes), requested windows |
 | 4–5: accounts and instruments           | Provider-local identities, mappings and append-only corrections; instrument candidates on a page and an agent read, decided through the change lifecycle except SBI's bare domestic code onto its listing, adopted by rule `instrument-auto-v1`; per-source counts of their states ([ADR 0055](adr/0055-instrument-candidates.md), [0073](adr/0073-instrument-coverage-per-source.md)); aggregator-to-direct account containment candidates the same way ([ADR 0077](adr/0077-account-connection-candidates.md)) | Evidence-backed resolution across direct providers, aggregators and brokers; review of unresolved identities                                                                                                                                                 |
-| 6–7: reconciliation and economic events | Candidate matching, decisions, event/leg/allocation/obligation/settlement contracts; own-transfer proposals and unregistered planners, nothing adopts ([ADR 0057](adr/0057-own-transfer-proposals.md))                                                                                                                                                                                                                                                                                                           | More transaction families and continuous event production from adopted observations                                                                                                                                                                          |
+| 6–7: reconciliation and economic events | Candidate matching, decisions, event/leg/allocation/obligation/settlement contracts; own-transfer proposals ([ADR 0057](adr/0057-own-transfer-proposals.md)), and a rule that adopts the transfers between SBI Shinsei accounts whose rows name each other ([ADR 0154](adr/0154-own-transfer-auto-rule.md))                                                                                                                                                                                                      | More transaction families and continuous event production from adopted observations                                                                                                                                                                          |
 | 8: reported state snapshots             | Adopted balance measurements, overlap handling and READ snapshots; reported state on a date (positions, provider valuations, balances, card payables, and MyJCB's scheduled skip payments listed beside them, never added); reported holdings changes between two dates, served by a route, an agent read and a panel of the `/state` page ([ADR 0075](adr/0075-reported-holdings-change-between-dates.md))                                                                                                      | Adoption across sources on a date, dated identity, liabilities beyond provider statements                                                                                                                                                                    |
 | 9 + 13: prices and valuation            | Price contracts, pure valuation functions, fixed report artifacts with a list route and a read-only page ([ADR 0072](adr/0072-report-artifact-pages.md)); as-of price/FX selection under explicit policies (values not yet decided)                                                                                                                                                                                                                                                                              | Price/FX acquisition, owner-decided selection policy values and portfolio valuation from actual holdings                                                                                                                                                     |
-| 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership and usable conversion offers                                                                                                                                                              |
+| 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership and offers of more programmes                                                                                                                                                             |
 | 11: derived balances and positions      | Difference contracts and reconciliation readers; a pure fold from a start snapshot and adopted events, a commit-log knowledge selector, a query of up to 20 accounts at one cut, its route, agent tool, page ([ADR 0052](adr/0052-reconstructed-state-fold.md), [ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md), [ADR 0116](adr/0116-reconstructed-state-account-scope.md))                                                                                                                | Applying adopted events to a starting snapshot to reconstruct balances and quantities                                                                                                                                                                        |
 | 12 + 14: cost basis and P&L             | Input gates, some P&L decomposition functions, a pure lot/disposal-allocation engine over provisional inputs, and an adapter from selected revisions that answers unsupported until a securities writer exists ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md))                                                                                                                                                                                                                                     | A securities writer, transfers with carried cost, fee and FX evidence, persisted results, realized and unrealized P&L                                                                                                                                        |
 | 15: tax                                 | Refusal when required policy or inputs are missing                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Verified rules and tested outputs for a named jurisdiction, period and asset/account class                                                                                                                                                                   |
@@ -550,12 +564,10 @@ MoneyForward, and the same instrument held at different brokers, with explicit
 evidence. Preserve different products with similar names and unresolved
 references. Expose the existing correction history in the review flow.
 
-Collection timing depends on provider maintenance windows. The official-site
-re-survey only proposes window changes for an operator to accept
-([ADR 0050](adr/0050-maintenance-survey-proposals.md)); no page is enabled
-until the owner confirms its URL, terms and cadence, so the windows are still
-refreshed by hand, and pages that are PDFs, need a login or render with
-JavaScript stay manual ([schedules](schedules.md#official-site-re-survey)).
+Collection timing depends on provider maintenance windows. An agent re-reads the
+official pages on the 1st and the 15th of each month and records the windows
+that affect collection
+([schedules](schedules.md#re-reading-the-official-pages)).
 
 Source expansion remains part of this work: the inventory includes further
 payments, banks, overseas accounts and reward programs. Complete representative
@@ -656,12 +668,12 @@ result rather than a whole-portfolio net worth.
 
 **First slice (P2-1, [ADR 0019](adr/0019-dated-reported-state.md)):**
 [reported state on a date](reported-state.md) lists, per account, the latest
-complete capture before the end of the date (positions with provider
-valuations, balances with their registry metric, freshness), and the
-Vpass/MyJCB statements due around it with their settlement status, naming
-containers without a capture and the liabilities it does not cover. Nothing is
-added or converted. Not yet: adoption across sources, identity as of the date,
-unbilled usage, installments and loans, and reconstruction from events.
+complete capture before the end of the date (positions with provider valuations,
+balances with their registry metric, freshness), and the Vpass/MyJCB statements
+due around it with their settlement status, naming containers without a capture
+and the liabilities it does not cover. Nothing was added or converted in this
+slice. Not yet: adoption across sources, identity as of the date, unbilled
+usage, installments and loans, and reconstruction from events.
 
 **Since then:** [reconstructed state](reconstructed-state.md)
 ([ADR 0052](adr/0052-reconstructed-state-fold.md),
@@ -679,7 +691,8 @@ where both dates list a holding and a reason where a capture is missing or
 ambiguous; nothing is totalled, and it is served by a route, the agent read
 `kogane.reported-holdings-change.read` and a panel of the `/state` page, each
 optionally narrowed to one source and one account. Still open: positions folded
-from events (no securities writer) and the scoped net worth of #551.
+from events (no securities writer), and widening the
+[known net](reported-state.md#known-net) beyond yen deposits and card bills.
 
 **Done when:** for a requested date, quantities and liabilities in the supported
 scope are available, with discrepancies traced to transactions, timing or

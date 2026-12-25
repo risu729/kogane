@@ -102,7 +102,8 @@ writer or command is added, and no candidate's eligibility changes.
 - Vpass cards are answered only by accepted settlements; until one is
   accepted they read `unknown` (`only_unreviewed_candidates` when candidates
   exist). Card product names are not shown: Vpass accounts stay
-  `vpass:card-00N`.
+  `vpass:card-00N` (since 2026-12-24 `card.label` names them,
+  [ADR 0120](0120-readable-account-labels.md#amendment-2026-12-24-the-per-card-debit-account-answer-names-its-accounts)).
 - An account Kogane does not know (an uncollected account at the same bank)
   cannot be named, as in ADR 0032; a stated answer is still the rule's
   proposal over the known accounts.

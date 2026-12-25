@@ -10,23 +10,33 @@ The `kogane-epos-collector` Worker opens a fresh desktop browser with the
 `BROWSER` binding. Browser Run handles both the normal sign-in and the
 inquiries. There is no Container, Durable Object, saved login, local session
 transfer or credential in R2. The owner supplies `EPOS_USER_ID` and
-`EPOS_PASSWORD` as Worker secrets. Missing configuration stops before
-launch. The live device used for the [route check](../../docs/sources/epos.md)
-had Pateat. This Worker has no dependency on that extension.
+`EPOS_PASSWORD` as Worker secrets. Missing configuration, or a value with a line
+break or another control character, stops before launch. The live device used
+for the [route check](../../docs/sources/epos.md) had Pateat. This Worker has no
+dependency on that extension.
 
 The Worker validates the EPOS Net origin, login page, named form, controls
 and POST destination before filling each field and again before one submit.
+An answer that reloads itself would make the browser send the login again, so
+every later POST to that address is stopped before it leaves
+([guard](../../packages/collection/src/single-submit.ts)).
 It records the `epos-net` attempt just before submission. A visible challenge,
 expired session, different navigation or missing member proof ends the walk.
 There is no challenge handling, reauthentication or retry. The browser is
 closed on both success and failure. Failure to close has a separate report.
 
-The Processor owns the schedule. CORE 0134 seeds a **disabled** daily job
-at 07:45 JST (`45 22 * * *` in UTC). Manual requests use the same
-`ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health`
-is public. Each navigation has a 20-second timeout. No new inquiry starts
-after 150 seconds from the start of the run. The Worker inherits account
-limits. Logs contain counts, codes and a redacted trace of named operations.
+The Processor owns the schedule. CORE 0134 seeds a **disabled** daily job at
+07:45 JST (`45 22 * * *` in UTC). Manual requests use the same
+`ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is
+public. Each navigation has a 20-second timeout, except the login submission,
+which has 45 seconds. No new inquiry starts after 150 seconds from the start of
+the run. The Worker inherits account limits. Logs contain counts, codes and a
+redacted trace of named operations. The trace has a line for each document, XHR
+and fetch response from `www.eposcard.co.jp`, the number of login submissions,
+stopped repeats and dialogs, and, when a login fails, the page it
+stopped on. If that is the login form, its title and first
+refusal line are added. Of any other page, only the word that reads as a
+refusal is.
 
 ## What gets stored
 
@@ -57,7 +67,7 @@ are still unverified.
 ## First production check
 
 1. Verify that the Worker, the Processor binding and the disabled schedule
-   deployed. Check that the operator applied the
+   deployed. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and the owner
    provisioned both secrets. Never paste values into an issue. The first
    deployment deliberately has no required secret bindings. The pinned CLI

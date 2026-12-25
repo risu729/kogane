@@ -37,11 +37,7 @@ unrelated objects.
 
 The object prefix is the same content-addressed layout `docs/raw-store.md`
 already describes for `kogane-raw-evidence`; this contract adds the `runs/`,
-`reports/` and `projection-inputs/` prefixes beside it. One prefix in the same
-bucket is not this contract's: the Processor's maintenance re-survey stores
-official notice pages at `maintenance-survey/objects/<first two hex>/<sha256>`,
-outside every run and terminal
-([ADR 0050](adr/0050-maintenance-survey-proposals.md)). Prefixes exist for
+`reports/` and `projection-inputs/` prefixes beside it. Prefixes exist for
 organisation, notification filters and recovery scans. They are **not** a
 per-source ACL: a trusted collector holds a binding to the whole bucket.
 
@@ -205,7 +201,9 @@ returns `null` and leaves the first object in place. The retired
   are not the canonical encoding of its own manifest, or whose identity does
   not match its key, is `blocked` rather than trusted. A terminal over 8 MiB
   is `blocked` `terminal_too_large` without being read: the reader cancels its
-  body.
+  body. `stored` says what is known about a blocked terminal's bytes: their
+  SHA-256 when they were read, and otherwise the object's size, etag and the
+  SHA-256 R2 keeps, if any.
 - `verifyReferencedObjects(bucket, manifest)` re-checks existence, size and
   digest for every artifact and reports each problem
   (`object_missing`, `object_size_mismatch`, `object_hash_mismatch`,

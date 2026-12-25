@@ -50,7 +50,7 @@ test("the registration path makes no Service Binding call", () => {
   );
   expect(processor).toHaveLength(1);
   expect(processor[0]!.name).toBe("kogane-observation-pipeline");
-  expect(processor[0]!.serviceBindings).toHaveLength(14);
+  expect(processor[0]!.serviceBindings).toHaveLength(20);
   expect(processor[0]!.serviceBindings).toContainEqual({
     binding: "SCHEDULE_PRESTIA_BANK",
     service: "kogane-prestia-bank-collector",
@@ -58,6 +58,30 @@ test("the registration path makes no Service Binding call", () => {
   expect(processor[0]!.serviceBindings).toContainEqual({
     binding: "SCHEDULE_EPOS",
     service: "kogane-epos-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_JAL_MILEAGE_BANK",
+    service: "kogane-jal-mileage-bank-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_RECRUIT",
+    service: "kogane-recruit-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_WESTER_POINTS",
+    service: "kogane-wester-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_YODOBASHI",
+    service: "kogane-yodobashi-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_SMART_EX",
+    service: "kogane-smart-ex-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_MUFG_CARD",
+    service: "kogane-mufg-card-collector",
   });
   expect(
     processor[0]!.serviceBindings.every((binding) => binding.binding.startsWith("SCHEDULE_")),

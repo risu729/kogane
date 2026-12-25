@@ -277,6 +277,9 @@ export function validCardDebitAccountsReview(value: unknown): boolean {
       oneOf(["vpass", "myjcb"], item.card.sourceId) &&
       text(item.card.sourceAccount) &&
       nullableText(item.card.accountId) &&
+      // A label names a CORE card account: a card has one exactly when it has the other.
+      nullableText(item.card.label) &&
+      (item.card.accountId === null) === (item.card.label === null) &&
       (statement === null ||
         (record(statement) &&
           validSourceFactRef(statement.ref) &&

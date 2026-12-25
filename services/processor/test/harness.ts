@@ -88,7 +88,7 @@ export async function startPipeline(
 ): Promise<{ mf: Miniflare; env: Env }> {
   const bundle = await Bun.build({
     entrypoints: [new URL("../src/worker.ts", import.meta.url).pathname],
-    target: "browser",
+    target: "node",
     format: "esm",
   });
   if (!bundle.success) throw new Error("Worker test bundle failed");
@@ -97,6 +97,7 @@ export async function startPipeline(
       modules: true,
       script: await bundle.outputs[0]!.text(),
       compatibilityDate: "2026-09-07",
+      compatibilityFlags: ["nodejs_compat"],
       // READ is the second physical database of plan 04 §1. Every test binds
       // it with the read migrations applied, so the flag decides whether the
       // projection writes there, never whether the binding exists.
@@ -201,6 +202,7 @@ export async function seedArtifact(
   fetchedAtMs?: number,
   /** The session's external id namespace (part of a statement key); default none. */
   namespace?: string,
+  producer = "collector-r2-importer",
 ): Promise<string> {
   const bytes =
     payload instanceof Uint8Array
@@ -213,13 +215,13 @@ export async function seedArtifact(
   const now = fetchedAtMs ?? Date.now();
   await env.DB.batch([
     env.DB.prepare("INSERT OR IGNORE INTO sources (id,provider) VALUES(?,?)").bind(source, source),
-    env.DB.prepare("INSERT OR IGNORE INTO producers VALUES('collector-r2-importer')"),
+    env.DB.prepare("INSERT OR IGNORE INTO producers VALUES(?)").bind(producer),
     env.DB.prepare(
       "INSERT INTO acquisition_sessions(id,external_session_id,external_id_namespace) VALUES(?,?,?)",
     ).bind(id, `run-${id}`, namespace ?? null),
     env.DB.prepare(
       "INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_recorded_at_ms) VALUES(?,?,?,?,?)",
-    ).bind(id, source, id, "collector-r2-importer", now),
+    ).bind(id, source, id, producer, now),
     env.DB.prepare("INSERT INTO fetch_run_reports VALUES(?,'terminal','success',?,?)").bind(
       id,
       now,
