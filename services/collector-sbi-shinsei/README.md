@@ -473,10 +473,11 @@ excluded from diagnostics.
 A completed Worker deployment does not mean the Container image rollout has
 finished. A newly assigned Durable Object can receive an older prewarmed image
 while that rollout is replacing instances. The platform then asks that image to
-stop. An image since 2026-12-24 finishes its collection first; an older one
-could exit during an authenticated read, producing an SDK HTTP 500 even when the
-bank login succeeded. Do not attribute an unclassified Container HTTP 500 to the
-bank.
+stop, which can end the browser during an authenticated read and produce a
+Container HTTP 500 even when the bank login succeeded. Do not attribute an
+unclassified Container HTTP 500 to the bank. A grace period of 300 seconds makes
+the rollout wait for a running collection
+([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-rollout-waits-for-a-running-collection)).
 
 Before a smoke run, wait until the latest Container rollout
 is `completed`, its target version/image matches the application's current

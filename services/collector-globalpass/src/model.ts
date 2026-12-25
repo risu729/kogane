@@ -188,6 +188,21 @@ export function safeMonth(value: string): string {
   return value;
 }
 
+/** Days of the JST month whose scheduled run reads every offered month. */
+const FULL_WALK_DAYS: readonly number[] = [1, 15];
+const JST_OFFSET_MS = 9 * 3_600_000;
+
+/**
+ * Which months a run reads (ADR 0026, amendment 2026-12-24): every offered one
+ * on a requested run and on the scheduled runs of the 1st and 15th (JST), else
+ * the newest two. The day is the scheduled time's, so a run that starts late
+ * keeps its scope.
+ */
+export function collectionModeFor(scheduledTime: number, requested: boolean): CollectionMode {
+  const day = new Date(scheduledTime + JST_OFFSET_MS).getUTCDate();
+  return requested || FULL_WALK_DAYS.includes(day) ? "backfill" : "daily";
+}
+
 export function selectedMonthsForMode(mode: CollectionMode, availableMonths: string[]): string[] {
   assertCanonicalMonths(availableMonths, "availableMonths");
   return mode === "backfill" ? [...availableMonths] : availableMonths.slice(0, 2);

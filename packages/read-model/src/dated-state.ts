@@ -321,7 +321,15 @@ export interface DatedStatementRow {
   payment_date: string | null;
   period: string | null;
   account_id: string | null;
+  /** The status of the mapping that names `account_id`; null without one. */
+  account_status: string | null;
 }
+
+/** The mapping `evidence_refs_json` names first, `account_mapping:<id>`, by its key. */
+export const DATED_STATEMENT_ACCOUNT_STATUS = `,
+ (SELECT m.status FROM account_mappings m
+  WHERE ownership.account_id IS NOT NULL
+   AND m.id=substr(json_extract(ownership.evidence_refs_json,'$[0]'),17)) AS account_status`;
 
 /**
  * The statements a reported state lists as payables: of the statements as of
@@ -337,7 +345,7 @@ export const DATED_STATEMENTS_SQL = `WITH ${DATED_STATEMENT_FACTS_CTE}, dated_st
 ), observed AS (SELECT id AS observation_id FROM dated_statements),
 ${cardSettlementOwnershipCtes("balance")}
 SELECT s.id,s.parse_run_id,s.source_account,s.unit_ref,s.source_id,s.fetched_at,s.value_status,s.coefficient,s.scale,
- s.payment_date,s.period,ownership.account_id
+ s.payment_date,s.period,ownership.account_id${DATED_STATEMENT_ACCOUNT_STATUS}
 FROM dated_statements s LEFT JOIN ownership ON ownership.observation_id=s.id
 ORDER BY s.source_id,s.source_account,s.period,s.id
 LIMIT ${DATED_STATE_ROW_BOUND + 1}`;

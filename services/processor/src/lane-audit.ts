@@ -27,6 +27,7 @@ import { ACCOUNT_CONNECTION_AUTO_ACTOR } from "../../../packages/domain/src/acco
 import { CARD_PURCHASE_ACTOR } from "../../../packages/domain/src/card-purchase.ts";
 import { CARD_SETTLEMENT_AUTO_ACTOR } from "../../../packages/domain/src/card-setting-automation.ts";
 import { INSTRUMENT_AUTO_ADOPTION_ACTOR } from "../../../packages/domain/src/instrument-auto-adoption.ts";
+import { OWN_TRANSFER_AUTO_ACTOR } from "../../../packages/domain/src/own-transfer-proposals.ts";
 import {
   auditInsertWrite,
   auditInstant,
@@ -133,6 +134,13 @@ export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
   card_settlement_auto: {
     decisionActor: CARD_SETTLEMENT_AUTO_ACTOR,
     commitPrincipal: CARD_SETTLEMENT_AUTO_ACTOR,
+    proposals: [],
+  },
+  // Rule `own-transfer-auto-v1`'s adoptions, each a rule decision with its
+  // commit row (ADR 0154); the proposal it stores is part of the same batch.
+  own_transfer_auto: {
+    decisionActor: OWN_TRANSFER_AUTO_ACTOR,
+    commitPrincipal: OWN_TRANSFER_AUTO_ACTOR,
     proposals: [],
   },
   // Rule decisions, each with its commit row (ADR 0054), and the

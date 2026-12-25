@@ -41,7 +41,7 @@ import { openTestStore } from "./test-store.ts";
  * claimed snapshot never replaces the previous one.
  */
 export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
-  ["myjcb-jpoint-history", "1.0.1"],
+  ["myjcb-jpoint-history", "1.0.2"],
   ["d-point-balance", "1.0.0"],
   ["epos-monthly-usage", "1.0.0"],
   ["epos-payments", "1.0.0"],
@@ -52,7 +52,7 @@ export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["vpass-credit-snapshot", "1.1.0"],
   ["moneyforward-detail-balances", "1.0.3"],
   ["recruit-point-balances", "1.0.0"],
-  ["jal-mileage-bank-miles-balance", "1.0.0"],
+  ["jal-mileage-bank-miles-balance", "2.0.0"],
   ["merpay-points-balance", "1.0.0"],
   ["moppy-balance", "1.0.0"],
   ["ponta-balance", "1.0.0"],

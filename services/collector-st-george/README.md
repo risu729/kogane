@@ -68,12 +68,13 @@ the user's WARP settings are not reconfigured.
 
 The container is destroyed in a `finally` block, at once when the run loses its
 lease, and has a 30-second idle sleep fallback (on `SIGTERM` the server answers
-the request under way and exits). If the object driving it stops, the container
-ends the browser at its own limit of 180 seconds, before anyone may free the
-lease (ADR 0085). A Durable Object serializes collection, records interrupted
-attempts, and retains only a validated financial snapshot while its storage is
-incomplete. A later run (alarm or operations request) retries storing that same
-snapshot rather than logging in again.
+the request under way and exits). An image rollout ends the browser too, so it
+leaves a container alone for its first 300 seconds. If the object driving it
+stops, the container ends the browser at its own limit of 180 seconds, before
+anyone may free the lease (ADR 0085). A Durable Object serializes collection,
+records interrupted attempts, and retains only a validated financial snapshot
+while its storage is incomplete. A later run (alarm or operations request)
+retries storing that same snapshot rather than logging in again.
 
 A failed run keeps what the browser saw in its R2 manifest
 (`failures[0].diagnostic`, 2026-11-08 UTC), because Worker logs last only 7
@@ -178,6 +179,28 @@ document, XHR and fetch responses and failures on the relayed hosts, main-frame
 navigations and each wait, under the run id the Worker sends in the request
 body. The login ID, security number, password and relay token are registered
 before the first line.
+
+A run also writes `collector-trace` lines with `kind: "structure"`
+(`container/structure.mjs`, 2026-12-24) for the portfolio and each account page,
+as soon as the page is open and before it is extracted: the forms with their
+method, route and controls, the controls outside a form, the links, buttons and
+elements with a click handler with their route, handler name and account card,
+the tables with their row count, each account card with its field labels, and
+the account page's field labels. They exist to find the date-range, eStatement
+and term deposit routes that are not implemented yet
+([#1246](https://github.com/risu729/kogane/issues/1246),
+[#1254](https://github.com/risu729/kogane/issues/1254),
+[#1244](https://github.com/risu729/kogane/issues/1244)).
+
+Reading them makes no request and submits nothing. A line holds the ids, names,
+classes, handler names and routes the page's markup gives, with digits written
+as `#`; a name that has over three digits, or is 11 characters or more and looks
+like a token, is `other`, and so is another company's address. Visible text and
+option or radio values are not written: a line says only which words of a fixed
+list they contain, a page size, or the pattern of a value made of digits and
+separators (`#/#/#`). Other control values are not read. The first read that
+fails or takes over a second ends these lines for the run, and the collection
+goes on.
 
 The `st-george` job is seeded enabled in `config/alarm-jobs.json`.
 

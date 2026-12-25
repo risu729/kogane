@@ -263,6 +263,7 @@ test("a traced run writes its page responses, navigations and waits, never a cre
       });
     });
     const page = await context.newPage();
+    const described = [];
     const result = await collectFromPage(
       page,
       credential,
@@ -272,8 +273,16 @@ test("a traced run writes its page responses, navigations and waits, never a cre
       () => {},
       () => {},
       trace,
+      async (read, where) => {
+        described.push([new URL(read.url()).pathname, where]);
+      },
     );
     assert.equal(result.status, "success");
+    // Each page the run reads is described once, where it is.
+    assert.deepEqual(described, [
+      ["/ibank/viewAccountPortfolio.html", { page: "portfolio" }],
+      ["/ibank/accountDetails.action", { page: "account-details", ordinal: 0 }],
+    ]);
     const http = lines.filter((line) => line.kind === "http");
     assert.ok(
       http.some(

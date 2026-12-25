@@ -58,6 +58,7 @@ import { runBatch } from "../../../packages/storage-d1/src/d1.ts";
 import { dispatchDecisionOutbox } from "./decision-outbox.ts";
 import { cardSettlementSweep } from "./card-settlement-job.ts";
 import { cardSettlementAutoLane } from "./card-settlement-auto.ts";
+import { ownTransferAutoLane } from "./own-transfer-auto.ts";
 import { cardDebitAccountSweep } from "./card-debit-account-job.ts";
 import { reconciliationEnabled, reconciliationSweep } from "./reconciliation-job.ts";
 import { cardPurchaseSweep, purchaseRecognitionEnabled } from "./card-purchase-job.ts";
@@ -1945,6 +1946,12 @@ export interface ScheduledStages {
    */
   settlementAuto?: (env: Env) => Promise<object>;
   /**
+   * Rule `own-transfer-auto-v1` (ADR 0154): records a transfer between two of
+   * the owner's SBI Shinsei accounts whose rows name each other as one event.
+   * Same flag. Absent stage means it never runs.
+   */
+  ownTransferAuto?: (env: Env) => Promise<object>;
+  /**
    * MyJCB 「カード情報」 readings (ADR 0032, migration 0060), under the same
    * flag as the settlement sweep, which reads them. Absent stage means the
    * lane never runs.
@@ -2018,6 +2025,7 @@ const defaultStages: ScheduledStages = {
   reconcile: (env) => reconciliationSweep(env.DB),
   settlements: (env) => cardSettlementSweep(env.DB),
   settlementAuto: (env) => cardSettlementAutoLane(env.DB),
+  ownTransferAuto: (env) => ownTransferAutoLane(env.DB),
   debitAccounts: (env) => cardDebitAccountSweep(env),
   purchases: (env) => cardPurchaseSweep(env.DB),
   rewards: (env) => rewardClaimsStage(env),
@@ -2178,6 +2186,9 @@ export async function runScheduled(
     // The acceptance rule reads the candidates the sweep just proposed, and
     // waits while the sweep's pass is not clean (docs/card-settlements.md).
     ["card_settlement_auto", stages.settlementAuto, reconciliation],
+    // Transfers between two own accounts whose bank rows name each other; it
+    // reads only bank rows, no candidate (docs/economic-events.md).
+    ["own_transfer_auto", stages.ownTransferAuto, reconciliation],
     // Off unless PURCHASE_RECOGNITION_ENABLED is set: then adopted Vpass and
     // MyJCB usage rows become purchase/refund events, each with a rule
     // decision. Right after reconciliation, which reads the same rows as

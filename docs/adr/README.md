@@ -72,12 +72,17 @@ for current behavior.
   filters, row identities and review decisions); scheduled payments amendment
   2026-11-21 accepted (#1495; `reported-state-v4`: the newest published MyJCB
   skip-payment page before the cutoff is listed beside the payables, never
-  added)
+  added); known net amendment 2026-12-24 (`reported-state-v5`: yen deposits
+  minus the card bills still to be debited, with what it leaves out by reason;
+  not a net worth)
 - [ADR 0020: Prices are provider observations promoted by a closed rule list](0020-price-promotion-by-rule.md)
 - [ADR 0021: Collectors state the registration contract; the Processor's refusals stay](0021-collector-registration-contract.md)
 - [ADR 0022: Give registered shared-R2 artifacts their parser dataset](0022-registration-artifact-datasets.md)
 - [ADR 0023: Do not trust a card binding for collector-vpass runs until the collector writes one](0023-vpass-collector-card-binding.md)
 - [ADR 0024: The collection scan does not spend registrations on terminals already judged](0024-collection-scan-judged-terminals.md)
+  — amendment 2026-12-24 (proposed): an oversized terminal is hashed once
+  per stored object, and over 64 MiB it is recorded under a digest of its size
+  and etag
 - [ADR 0025: The MyJCB metadata extractor reads both manifest shapes](0025-myjcb-shared-manifest-metadata.md)
 - [ADR 0026: A collector's unit coverage is a claim about what the run set out to collect](0026-collector-unit-coverage.md)
 - [ADR 0027: The MoneyForward collector derives the account identity the parser requires](0027-moneyforward-collector-account-identity.md)
@@ -378,7 +383,8 @@ for current behavior.
 - [ADR 0106: Preserve reported SBI payments and sales as complete retained containers](0106-sbi-reported-income-and-gains.md)
   — accepted; observed JPY/USD payments and domestic sales, exact raw numeric
   tokens, checked full-retention counts, complete-container current membership
-  and registration v9
+  and registration v9; amendment 2026-12-24 (accepted): a history over 30
+  rows is read page by page and checked against the stated totals
 - [ADR 0107: MyJCB acquisition-month points and statement document boundary](0107-myjcb-point-history-and-document-boundary.md)
   — accepted; J-POINT history from the observed history pages, checked across
   its three tabs and the run's total, non-additive measures; amended 2026-11-12
@@ -565,7 +571,8 @@ for current behavior.
   — accepted; `moneyforward-link-status` emits closed `aggregator_link_status`
   rows (migration 0113), joined to the account within the same fetch run only;
   owner decision 2026-11-29: a link error is listed on the status view without
-  changing the job state
+  changing the job state; the 2026-12-24 amendment presses
+  MoneyForward's 更新 for every healthy link once a day before the collection
 - [ADR 0133: The Processor reviews every MoneyForward connection against the direct captures by account number](0133-processor-account-connection-reviews.md)
   — accepted (part of #545; owner-chosen 2026-11-29); lane
   `account_connection_review` gated once per complete MoneyForward run, SBI
@@ -631,26 +638,30 @@ for current behavior.
   more, reading only what changed (CORE 0129 cursor, CORE 0130 statement-total
   index; accepted, #1965)
 - [ADR 0140: Claim a provider's login notice only with evidence of its cause](0140-login-notice-correlation.md)
-  — accepted in #1944. The Processor's Fumi owner `kogane-login-notice`
-  requires verified DKIM and a matching login. The 2026-12-12 amendment
-  covers PRESTIA's app sign-on (manifest 1.1.0). The 2026-12-21 amendment
-  (proposed) also recognizes MoneyForward when SBI Securities explicitly
-  names it. A second 2026-12-21 amendment (proposed) adds EPOS Net (manifest
-  1.2.0), explained by Kogane's own login or by one MoneyForward refresh of
-  EPOS in the stated minute. All other notices go to Fumi's rules.
+  — accepted in #1944. The Processor's Fumi owner `kogane-login-notice` requires
+  verified DKIM and a matching login. The 2026-12-12 amendment covers PRESTIA's
+  app sign-on (manifest 1.1.0). The 2026-12-21 amendment (proposed) also
+  recognizes MoneyForward when SBI Securities explicitly names it. A second
+  2026-12-21 amendment (proposed) adds EPOS Net (manifest 1.2.0), explained by
+  Kogane's own login or by one MoneyForward refresh of EPOS in the stated
+  minute. The 2026-12-24 amendment explains an EPOS notice by the
+  press of MoneyForward's 更新 that Kogane recorded up to four minutes earlier.
+  All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
   reported payments, points and prepaid balances distinct. A proposed amendment
   adds bounded EPOS Net collection and independent reward holdings.
 - [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
   — proposed until the PR merges. Require both displayed totals to
-  reconcile and keep the five sites' earliest expiries separate from lots.
+  reconcile and keep the five sites' earliest expiries separate from lots. A
+  proposed amendment collects this page and Ponta's with one Worker.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
   and upcoming loss dates without automatic reward claims.
 - [ADR 0144 – Preserve the dated Yodobashi Gold Point balance](0144-yodobashi-gold-point.md)
   — proposed until the PR merges. Keep the online member total with the
-  date shown on the same page and leave renewal unverified.
+  date shown on the same page and leave renewal unverified. A proposed amendment
+  adds the collector, one submit per run, and the reward holding.
 - [ADR 0145 – Keep the WESTER Points split with its displayed total](0145-wester-points-balance.md)
   — proposed until the PR merges. Reconcile the two through-day rows
   with the basic subtotal and both subtotals with the member total.
@@ -670,11 +681,19 @@ for current behavior.
   — proposed until the PR merges. Reconcile the displayed date rows
   to a single points amount in its own member scope.
 - [ADR 0151 – Preserve the JMB valid-mile summary without projecting expiry](0151-jmb-mileage-balance.md)
-  — proposed until the PR merges. Keep the displayed valid miles distinct
-  from qualification scores and wallet holdings.
+  — accepted. Keep the displayed valid miles distinct from qualification scores
+  and wallet holdings. A proposed amendment reads the detail page and adds the
+  collector.
 - [ADR 0152 – Scheduled runs report when the owner starts to use something Kogane does not collect](0152-usage-checks.md)
   — a terminal report per check, a table of the newest answers, and a `degraded`
   job when one reads `in_use` or can no longer tell.
 - [ADR 0153 – Read EX points as one membership with dated parts](0153-smart-ex-points.md)
   — proposed until the PR merges. Reconcile the total, its two parts and
   their dated rows, and refuse a month with an action not seen before.
+- [ADR 0154 – A rule adopts a transfer between the owner's own accounts when both banks' rows name each other](0154-own-transfer-auto-rule.md)
+  — accepted. The bank's text names the other account on
+  both sides; the withdrawal is a reviewed command, and the reconstructed state
+  applies each side to its own account.
+- [ADR 0155 – Read the Smart EX usage history as the merchant's own list](0155-smart-ex-usage-history.md)
+  — proposed until the PR merges. Purchases, cancellations and refund fees get a
+  stable id and no event, because the card statement records the charge.

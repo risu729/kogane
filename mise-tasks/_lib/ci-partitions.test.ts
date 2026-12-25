@@ -111,7 +111,7 @@ test(
       const name = `//services/processor:test-shard-${index}`;
       const task = byName.get(name);
       expect(task?.run).toEqual([
-        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --shard=${index}/${SHARDS.length}`,
+        `node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel=2 --no-isolate --shard=${index}/${SHARDS.length}`,
       ]);
       expect(task?.dir).toBe(`${REPO_ROOT}/services/processor`);
       for (const leaf of leaves(name))
@@ -119,8 +119,29 @@ test(
     }
     expect([...combined].sort()).toEqual(full);
     expect(byName.get("//services/processor:test")?.run).toEqual([
-      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel",
+      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --no-isolate",
     ]);
+
+    // A file that shares one workerd or Chromium across its cases declares them
+    // with settledTest(). A run with a fresh global per file kills that process
+    // at the first timeout (services/processor/test/bun-timeout-kill.test.ts).
+    const parallel = (command: string) => /\bbun test\b.*\s--parallel(?:=|\s|$)/u.test(command);
+    const sharing = tasks.filter(
+      ({ dir, run }) =>
+        (run ?? []).some((command) => parallel(String(command))) &&
+        defaultFiles(String(dir)).some((file) =>
+          readFileSync(join(String(dir), file), "utf8").includes("= settledTest()"),
+        ),
+    );
+    expect(sharing.map(({ name }) => name).sort()).toEqual([
+      "//apps/web:test",
+      "//experiments/observation-pipeline-local:test",
+      "//services/processor:test",
+      ...SHARDS.map((index) => `//services/processor:test-shard-${index}`),
+    ]);
+    for (const { run } of sharing)
+      for (const command of (run ?? []).map(String).filter(parallel))
+        expect(command).toMatch(/\s--no-isolate(?:\s|$)/u);
 
     const plan = native(
       ["mise", "run", "--dry-run", "--jobs", "1", "ci:remainder"],
@@ -185,7 +206,11 @@ test("${file}", async () => {
     }
     // The suites run with `--parallel`; each file still runs exactly once.
     const discovered = (args: string[]) =>
-      [...native(["bun", "test", "--parallel", ...args], directory).matchAll(/FILE=([^\s]+)/gu)]
+      [
+        ...native(["bun", "test", "--parallel", "--no-isolate", ...args], directory).matchAll(
+          /FILE=([^\s]+)/gu,
+        ),
+      ]
         .map((match) => match[1])
         .sort();
     expect(defaultFiles(directory)).toEqual(files.sort());
@@ -194,7 +219,7 @@ test("${file}", async () => {
     for (const shard of shards) expect(shard.length).toBeGreaterThan(0);
     // Every file once: none missing, none in two shards.
     expect(shards.flat().sort()).toEqual(files);
-    const empty = Bun.spawnSync(["bun", "test", "--parallel", "--shard=33/33"], {
+    const empty = Bun.spawnSync(["bun", "test", "--parallel", "--no-isolate", "--shard=33/33"], {
       cwd: directory,
       timeout: 10_000,
       killSignal: "SIGKILL",

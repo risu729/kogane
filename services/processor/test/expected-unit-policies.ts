@@ -33,7 +33,7 @@ const policy = (
 });
 
 // The closed default opt-ins of migrations 0080, 0088, 0090, 0092, 0094, 0095, 0096,
-// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146 and 0163, plus Sony 0089 and the SBI income
+// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163, 0166 and 0175, plus Sony 0089 and the SBI income
 // parser pin moved by 0104.
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
@@ -62,12 +62,12 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
       updated_at_ms: 1797811200000,
     }),
   ),
-  ...["points-balance", "points-history"].map((dataset) =>
+  ...["points-balance", "points-history", "usage-history"].map((dataset) =>
     policy("smart-ex", dataset, "smart-ex-" + dataset, {
       policy_id: "coverage-v1",
-      required_parser_version: dataset === "points-history" ? null : "1.0.0",
+      required_parser_version: dataset === "points-balance" ? "1.0.0" : null,
       replaces_previous_on_complete_empty: 0,
-      snapshot_selection: dataset === "points-history" ? 0 : 1,
+      snapshot_selection: dataset === "points-balance" ? 1 : 0,
       updated_at_ms: 1798070400000,
     }),
   ),
@@ -90,8 +90,8 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
   ...(["income-payments", "realised-gains"] as const).map((dataset) =>
     policy("sbi-securities", dataset, `sbi-${dataset}`, {
       policy_id: "coverage-v1",
-      required_parser_version: "0.1.3",
-      updated_at_ms: 1795132800000,
+      required_parser_version: "0.1.4",
+      updated_at_ms: 1798070400000,
     }),
   ),
   ...(
@@ -128,16 +128,17 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
   ...(["credit-csv", "credit-ofx", "credit-pdf"] as const).map((dataset) =>
     policy("myjcb", dataset, "myjcb-statement-document-metadata", {
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.1",
+      required_parser_version: "1.0.2",
       replaces_previous_on_complete_empty: 0,
       snapshot_selection: 0,
+      updated_at_ms: 1798070400000,
     }),
   ),
   policy("myjcb", "jpoint-history", "myjcb-jpoint-history", {
     policy_id: "coverage-v1",
-    required_parser_version: "1.0.1",
+    required_parser_version: "1.0.2",
     replaces_previous_on_complete_empty: 0,
-    updated_at_ms: 1794268800000,
+    updated_at_ms: 1798070400000,
   }),
   // 0104 (ADR 0120) advances the reader to the one that keeps the card name.
   policy("vpass", "credit-snapshot", "vpass-credit-snapshot", {
@@ -215,6 +216,13 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
     replaces_previous_on_complete_empty: 0,
     snapshot_selection: 0,
     updated_at_ms: 1796860800000,
+  }),
+  // 0166: each PRESTIA statement PDF is its own unit.
+  policy("prestia", "prestia-bank-statement-pdf", "prestia-bank-statement", {
+    policy_id: "coverage-v1",
+    replaces_previous_on_complete_empty: 0,
+    snapshot_selection: 0,
+    updated_at_ms: 1798070400000,
   }),
 ].sort((left, right) =>
   left.parser_name < right.parser_name
