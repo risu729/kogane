@@ -973,8 +973,9 @@ page still shows no activity. Its rows are not collected
 
 ### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
 
-The [Worker](../services/collector-smart-ex/README.md) signs in once with a
-fresh Browser Run session, reads the
+The [Worker](../services/collector-smart-ex/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session, reads the
 [usage history](sources/smart-ex.md#usage-history-2026-12-24-utc), then opens
 the travel site from the member menu and reads the two
 [EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).

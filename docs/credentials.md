@@ -2,11 +2,11 @@
 
 [ADR 0160](adr/0160-collector-logins-from-recludat.md) replaces this page's
 decision for collector logins: a collector reads its login from Recludat when it
-signs in. Yodobashi was the first to do so in production, and WESTER Points and
-Recruit ID follow; the other collectors keep their logins in Worker secrets
-until each one moves. The rest of this page is the earlier Vpass design with a
-separate browser issuer, which the Vpass collector does not use. Still in force
-are its rules that no credential, cookie or token goes into logs or stored
+signs in. Yodobashi was the first to do so in production, and WESTER Points,
+Recruit ID and Smart EX follow; the other collectors keep their logins in Worker
+secrets until each one moves. The rest of this page is the earlier Vpass design
+with a separate browser issuer, which the Vpass collector does not use. Still in
+force are its rules that no credential, cookie or token goes into logs or stored
 evidence, or unencrypted into D1, KV, R2 or Durable Object state.
 
 Vpass now has two different secret boundaries. The accepted browser issuer
