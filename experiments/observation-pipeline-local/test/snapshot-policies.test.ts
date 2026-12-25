@@ -165,7 +165,11 @@ test("fresh and repeated local bootstrap seeds both retained-history policies af
     expect(row).toMatchObject({
       source_id: sources[row.parser_name] ?? "sbi-securities",
       policy_id: "coverage-v1",
-      required_parser_version: REPLACING_EMPTY_COVERAGE.get(row.parser_name),
+      // Seeded without a version pin, as every policy since CORE 0187.
+      required_parser_version:
+        row.parser_name === "vpass-benefit-progress"
+          ? null
+          : REPLACING_EMPTY_COVERAGE.get(row.parser_name),
       replaces_previous_on_complete_empty: 1,
       unit_scope: row.parser_name === "vpass-benefit-progress" ? "unit" : "run",
       snapshot_selection: 1,
@@ -401,6 +405,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0184_sumishin_sbi_bank.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0190_vpass_benefit_progress.sql",
         ),
         "utf8",
@@ -466,7 +477,9 @@ describe("dataset_snapshot_policies seed", () => {
       expect(row.required_parser_version).toBe(
         row.parser_name === "sbi-foreign-cash-positions"
           ? FOREIGN_POSITION_SNAPSHOT_VERSION
-          : (EXPLICIT_COVERAGE.get(row.parser_name) ??
+          : row.parser_name === "vpass-benefit-progress"
+            ? null
+            : (EXPLICIT_COVERAGE.get(row.parser_name) ??
               REPLACING_EMPTY_COVERAGE.get(row.parser_name) ??
               null),
       );
