@@ -28,10 +28,12 @@ coverage are separate claims. Historical acceptance records are linked from the
 
 - The [Recruit ID Worker](../services/collector-recruit/README.md) reads the
   Recruit and Ponta balance pages as two connections. It is part of the release,
-  with both schedules disabled until the first production check, and reads its
-  login from [Recludat](adr/0160-collector-logins-from-recludat.md). Whether a
-  fresh Browser Run session can sign in without a check is unverified, and so
-  are ingestion and READ.
+  with both schedules disabled, and reads its login from
+  [Recludat](adr/0160-collector-logins-from-recludat.md). The first sign-in from
+  Browser Run, on 2026-12-25, was
+  [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run),
+  which the collector does not answer. Production ingestion and READ are
+  unverified.
   [Recruit](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
@@ -60,8 +62,10 @@ coverage are separate claims. Historical acceptance records are linked from the
   part of the release, with a disabled schedule until its first production
   check. It reads its login from
   [Recludat](adr/0160-collector-logins-from-recludat.md). A synthetic run covers
-  registration and publication of the balance. Whether a sign-in from Browser
-  Run works without a verification step is unknown.
+  registration and publication of the balance. The first sign-in from Browser
+  Run, on 2026-12-25, was
+  [asked for a one-time password](sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run),
+  which the collector does not answer.
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes
   the 13 months of point history and a positive limited balance.
 - The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of
@@ -84,9 +88,11 @@ coverage are separate claims. Historical acceptance records are linked from the
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point
   balance, its through-days and the monthly point history. It is part of the
-  release, with a disabled schedule until its first production check. It reads
-  its login from [Recludat](adr/0160-collector-logins-from-recludat.md), and a
-  sign-in from Browser Run is unproven. Receipts are not collected
+  release, with a disabled schedule. It reads its login from
+  [Recludat](adr/0160-collector-logins-from-recludat.md). It is on hold since
+  2026-12-25, because
+  [the site refused the sign-in from Browser Run](sources/smart-ex.md#first-sign-in-from-browser-run-2026-12-25-utc).
+  Receipts are not collected
   ([issue 460](https://github.com/risu729/kogane/issues/460)).
 - The [My Digital Connect Worker](../services/collector-mufg-card/README.md) is
   part of the release, with a disabled schedule and no secret until its first

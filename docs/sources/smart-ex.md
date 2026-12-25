@@ -859,3 +859,18 @@ and uses of a family card. Never seen: a kind other than 購入, 取消 and
 払戻手数料, and a changed reservation.
 
 [ADR 0155](../adr/0155-smart-ex-usage-history.md) defines how the page is read.
+
+## First sign-in from Browser Run, 2026-12-25 UTC
+
+One requested collection at 12:36 UTC read its login, loaded the sign-in form
+and submitted it once. The POST to `/RSV_P/ClientService` was answered with 403
+and a page that says `Access Denied`. Before that the page had sent two sensor
+reports of the site's bot protection ([section 7](#7-cdn-waf-and-anti-bot)). The
+same form signed in from the owner's Chrome the day before, so the refusal is
+probably aimed at the automated browser; the login itself was not judged.
+
+This is a stop condition of
+[section 14](#14-read-only-live-validation-checklist-and-stop-conditions). The
+collector is on hold: no further collection is requested, the schedule stays
+disabled, and nothing is changed to get past the refusal unless the owner
+decides otherwise.

@@ -104,8 +104,11 @@ displayed date, and the other programs both pages show.
    again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `recruit-point`, then one for `ponta`. If the
-   provider asks for verification, stop and keep both jobs disabled.
+   and request one `collect` for `recruit-point`, then one for `ponta`. The
+   first one, on 2026-12-25, was
+   [asked for a two-step code](../../docs/sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run),
+   which this collector does not answer. Request no other and keep both jobs
+   disabled until it does.
 3. Check each run's registration, its published parser and its balances in
    READ. Report only counts, stages and closed codes. Then enable the job of
    each connection that passed.
