@@ -125,6 +125,7 @@ async function runCollection(
         nextIdentity: null as string | null,
         persistedRunId: null as string | null,
       };
+      let everyForeignCurrency: unknown;
       let pendingMailbox: (() => Promise<void>) | undefined;
       let mailboxNextIdentity: string | null | undefined;
       const historyFailure = (scope: "domestic" | "foreign", error: SbiHistoryError) => {
@@ -192,6 +193,9 @@ async function runCollection(
                       unitKey: `cash-history-${kind}`,
                       code: safeFailureCode(error),
                     });
+                  },
+                  onEveryForeignCurrency: (firstPage) => {
+                    everyForeignCurrency = firstPage;
                   },
                   onIncomeHistoryError: (error, kind) => {
                     failures.push(failure("domestic", "income-history", error));
@@ -276,6 +280,7 @@ async function runCollection(
               ...(window === undefined ? {} : { window }),
               artifacts,
               failures: safeFailures,
+              everyForeignCurrency,
             },
             ...(pendingMailbox === undefined
               ? {}

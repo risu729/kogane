@@ -74,6 +74,15 @@ export function classifyActivity(input: {
     if (input.status === "reported-use") result.statusLabel = "利用の記録";
     result.reason =
       "反映日と利用日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
+  } else if (key === "jal/jal-mileage-bank-miles-activity") {
+    result.label = "JALマイレージバンク マイル履歴";
+    result.amountLabel = "合計マイル";
+    result.dateLabel = "表示日付";
+    if (input.status === "reported-increase") result.statusLabel = "増加の記録";
+    if (input.status === "reported-decrease") result.statusLabel = "減少の記録";
+    if (input.status === "reported-unchanged") result.statusLabel = "増減なしの記録";
+    result.reason =
+      "減少が利用・失効・取消のどれかは内容の文だけで分かります。現在の残高は別に取得しています。";
   } else if (key === "smart-ex/smart-ex-points-history") {
     result.label = "EXポイント 履歴";
     result.amountLabel = "ポイント数";
@@ -82,6 +91,15 @@ export function classifyActivity(input: {
     if (input.status === "reported-expiry") result.statusLabel = "失効の記録";
     result.reason =
       "反映日と乗車日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
+  } else if (key === "smart-ex/smart-ex-usage-history") {
+    result.label = "スマートEX 利用履歴";
+    result.amountLabel = "金額";
+    result.dateLabel = "請求書記載日";
+    if (input.status === "reported-purchase") result.statusLabel = "購入の記録";
+    if (input.status === "reported-cancellation") result.statusLabel = "取消の記録";
+    if (input.status === "reported-refund-fee") result.statusLabel = "払戻手数料の記録";
+    result.reason =
+      "同じ金額は支払ったカードの明細にも載ります。支出としてはカードの明細だけを数えます。";
   } else if (key === "mufg-card/mufg-card-confirmed-usage") {
     result.kind = "card_activity";
     result.label = "三菱UFJニコス 確定明細";

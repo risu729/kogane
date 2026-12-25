@@ -229,3 +229,11 @@ records `reported-sale`, a collector fingerprint and a provider-stated
 commission. Its profit is a seller report. No event writer, wallet
 counterpart or settlement is established. The display classifier
 leaves the activity kind unknown.
+
+## 2026-12-24 amendment for merchant purchases
+
+[ADR 0155](0155-smart-ex-usage-history.md) adds `merchant-purchase` in
+`transaction-family-registry-v9` for a purchase, refund or fee that the
+merchant's own site lists. The card that paid lists the same money, and
+`card-purchase` keeps the only writer. The `smart-ex-usage-history` parser
+records a fingerprint with an occurrence number and no link to a card.

@@ -19,18 +19,13 @@ import {
   type ScheduleSnapshot,
 } from "../../../packages/collection/src/schedule-model";
 import {
-  decideSurveyProposal,
-  maintenanceSurveyView,
-  type RevisionAppend,
-  type SavedRevision,
-} from "./maintenance-survey/decisions.ts";
-import {
   ACTOR_PATTERN,
   AUDIT_HEADERS,
   AUDIT_RECORDED_HEADER,
   changedFields,
   type OperationCall,
   type OperationName,
+  type RevisionField,
   leaseExpiryWrite,
   parseAuditEnvelope,
   processorCall,
@@ -426,12 +421,12 @@ export async function updateSchedule(
 //
 // `writeMaintenanceRevision` is the one place a maintenance rule revision is
 // written (ADR 0046 as amended by ADR 0063, item 8). The operator route
-// (`updateMaintenance`), an accepted re-survey proposal (ADR 0050) and the
-// private delegated route (`delegated-maintenance.ts`, ADR 0063 slice S3) are
-// its adapters. It never throws for a refusal: it answers
-// a closed `MaintenanceWriteCode`. What its caller appends (its audit record,
-// a survey decision) is sent in the revision's own batch, so the revision, its
-// provenance and what was appended exist together or not at all (ADR 0064).
+// (`updateMaintenance`) and the private delegated route
+// (`delegated-maintenance.ts`, ADR 0063 slice S3) are its adapters. It never
+// throws for a refusal: it answers a closed `MaintenanceWriteCode`. What its
+// caller appends (its audit record) is sent in the revision's own batch, so
+// the revision, its provenance and what was appended exist together or not at
+// all (ADR 0064).
 // `prepareMaintenanceRevision` runs the same validation chain and writes
 // nothing; `currentMaintenanceRevision` is the current-revision read both use.
 // They are the contract plan slice S3's confirmation is built on.
@@ -491,9 +486,8 @@ export interface MaintenanceWrite {
     /** When the announcement was checked; an ISO instant, not in the future. */
     verifiedAt: string;
     /**
-     * The reviewed decision behind the change: for an operator, the accepted
-     * re-survey proposal (`maintenance-survey:proposal:<id>`) or none; for a
-     * delegated principal, always the audit record that authorizes it
+     * The decision behind the change: for an operator, none; for a delegated
+     * principal, always the audit record that authorizes it
      * (`delegated-audit:aud_<uuid>`).
      */
     decisionRef?: string | null;
@@ -511,6 +505,26 @@ export type MaintenanceWriteResult =
       reconciled: boolean;
     }
   | { ok: false; code: MaintenanceWriteCode; status: number };
+/** The revision a writer is about to send, as the caller that asked for it sees it. */
+interface SavedRevision {
+  ruleId: string;
+  revision: number;
+  /** The revision the change was made against. */
+  previous: number;
+  /** The names of the rule's fields this revision changes; never their values. */
+  fields: RevisionField[];
+  /** The canonical digest of the revision as validated; never the values themselves. */
+  payloadDigest: string;
+  /** The revision's closed reason code. */
+  reason: MaintenanceChangeReason;
+  /** A boolean SQL guard that holds exactly when the batch wrote this revision. */
+  guard: SqlWrite;
+}
+/** Statements a caller appends to the revision's own batch, and what to do with their results. */
+interface RevisionAppend {
+  statements: D1PreparedStatement[];
+  settle(results: readonly D1Result[]): void;
+}
 
 /** Delegated revisions one principal may write per rolling day (ADR 0046, ADR 0063 item 8). */
 export const DELEGATED_MAINTENANCE_WRITES_PER_DAY = 30;
@@ -535,15 +549,6 @@ export const CONFIRMED_MAX_DEFERRAL_MS = 31 * 86_400_000;
 export type MaintenanceDeferralBound = "delegated-7d" | "confirmed-31d";
 export interface MaintenanceWriteOptions {
   deferralBound?: MaintenanceDeferralBound;
-  /**
-   * The re-survey proposal a delegated acceptance writes (ADR 0050 as amended
-   * 2026-11-07). Trusted and in-process only: only the private delegated
-   * survey route (`delegated-survey.ts`) passes it. With it, and only with it,
-   * a delegated principal gives the survey's own reason
-   * (`maintenance-survey-proposal-accepted`) and may create a rule under the
-   * proposal's derived id `<source>-survey-<id>` at expected revision 0.
-   */
-  surveyProposal?: { id: number; ruleId: string };
 }
 /**
  * How long a joined deferral the revision leaves that its source did not
@@ -573,8 +578,6 @@ const DEFERRAL_HORIZON_MS = 92 * 86_400_000;
 const RULE_ID = /^[a-z0-9-]{1,100}$/u;
 const OPERATOR_ACTOR = /^[A-Za-z0-9._:@-]{1,200}$/u;
 const MCP_CLIENT_PREFIX = "mcp-client:";
-const SURVEY_DECISION_REF = /^maintenance-survey:proposal:[1-9][0-9]{0,15}$/u;
-const SURVEY_REASON: MaintenanceChangeReason = "maintenance-survey-proposal-accepted";
 /**
  * A delegated revision's decision reference: the audit record that authorizes
  * it (`aud_` + UUID, ADR 0064's `audit_id`), which the delegated execution
@@ -694,24 +697,16 @@ function validActor(value: unknown): MaintenanceActor {
  *   a `delegated-audit:aud_<uuid>` reference (`invalid_reason`, then
  *   `invalid_request` for a missing or other reference), so no delegated
  *   revision is ever written without the audit record behind it;
- * - the operator's `maintenance-survey-proposal-accepted` comes with exactly
- *   its `maintenance-survey:proposal:<id>`, and every other operator reason
- *   with none (`invalid_request` for a malformed reference, `invalid_reason`
- *   for a reason and reference that do not belong together);
+ * - the operator gives no reference (`invalid_request`);
  * - `operator-edit` is the operator's alone.
  */
 function validProvenance(
   actor: MaintenanceActor,
   reason: unknown,
   decisionRef: unknown,
-  surveyAcceptance = false,
 ): { reason: MaintenanceChangeReason; decisionRef: string | null } {
   const allowed: readonly string[] =
-    actor.kind !== "delegated"
-      ? MAINTENANCE_CHANGE_REASONS
-      : surveyAcceptance
-        ? [SURVEY_REASON]
-        : DELEGATED_MAINTENANCE_REASONS;
+    actor.kind === "delegated" ? DELEGATED_MAINTENANCE_REASONS : MAINTENANCE_CHANGE_REASONS;
   if (
     typeof reason !== "string" ||
     !allowed.includes(reason) ||
@@ -724,10 +719,8 @@ function validProvenance(
       throw new ScheduleError("invalid_request");
     return { reason: reason as MaintenanceChangeReason, decisionRef: ref };
   }
-  if (ref !== null && (typeof ref !== "string" || !SURVEY_DECISION_REF.test(ref)))
-    throw new ScheduleError("invalid_request");
-  if ((reason === SURVEY_REASON) !== (ref !== null)) throw new ScheduleError("invalid_reason");
-  return { reason: reason as MaintenanceChangeReason, decisionRef: ref };
+  if (ref !== null) throw new ScheduleError("invalid_request");
+  return { reason: reason as MaintenanceChangeReason, decisionRef: null };
 }
 function deferringRules(rules: readonly MaintenanceRule[]): MaintenanceRule[] {
   return rules.filter((rule) => rule.enabled && rule.scope !== "feature-only");
@@ -857,7 +850,6 @@ async function validateRevision(
   write: MaintenanceWrite,
   bound: MaintenanceDeferralBound,
   classifyOperator: boolean,
-  survey: MaintenanceWriteOptions["surveyProposal"] = undefined,
 ): Promise<ValidatedRevision> {
   const raw: unknown = write;
   const w: Record<string, unknown> = isPlainObject(raw) ? raw : {};
@@ -868,20 +860,7 @@ async function validateRevision(
   const budgetUsed = delegated ? await delegatedWritesToday(env.DB, actor.id) : null;
   if (budgetUsed !== null && budgetUsed >= DELEGATED_MAINTENANCE_WRITES_PER_DAY)
     throw new ScheduleError("maintenance_write_budget_exceeded", 429);
-  const surveyCreate =
-    delegated &&
-    survey !== undefined &&
-    w.ruleId === survey.ruleId &&
-    survey.ruleId === `${String(w.source)}-survey-${survey.id}` &&
-    w.expectedRevision === 0;
-  if (delegated && survey !== undefined && w.ruleId !== survey.ruleId)
-    throw new ScheduleError("invalid_request");
-  const { reason, decisionRef } = validProvenance(
-    actor,
-    w.reason,
-    provenance.decisionRef,
-    delegated && survey !== undefined,
-  );
+  const { reason, decisionRef } = validProvenance(actor, w.reason, provenance.decisionRef);
   // A create is validated as the id it will get, `<source>-<12 hex>`, without
   // choosing one, so a create cannot probe which ids another source's rules use.
   const ruleId = w.ruleId;
@@ -904,19 +883,9 @@ async function validateRevision(
     verifiedAt: provenance.verifiedAt,
   });
   const previous = input.id === null ? null : await previousRevision(env.DB, input.id);
-  if (
-    delegated &&
-    input.id !== null &&
-    !(surveyCreate && !previous) &&
-    (!previous || previous.source !== input.source)
-  )
+  if (delegated && input.id !== null && (!previous || previous.source !== input.source))
     // Another source's rule answers exactly like a rule that does not exist.
-    // A survey acceptance's derived id held by another source's rule is the
-    // revision conflict below, as it is for the operator.
-    throw new ScheduleError(
-      surveyCreate ? "revision_conflict" : "maintenance_rule_not_found",
-      surveyCreate ? 409 : 404,
-    );
+    throw new ScheduleError("maintenance_rule_not_found", 404);
   if (
     (previous?.revision ?? 0) !== input.revision ||
     (previous && previous.source !== input.source)
@@ -980,7 +949,7 @@ export async function prepareMaintenanceRevision(
   const bound = deferralBoundOf(options);
   let checked: ValidatedRevision;
   try {
-    checked = await validateRevision(env, write, bound, true, options?.surveyProposal);
+    checked = await validateRevision(env, write, bound, true);
   } catch (error) {
     return refusalOf(error);
   }
@@ -1003,10 +972,9 @@ async function writeRevision(
   write: MaintenanceWrite,
   append: (saved: SavedRevision) => RevisionAppend,
   bound: MaintenanceDeferralBound,
-  survey: MaintenanceWriteOptions["surveyProposal"],
 ): Promise<Extract<MaintenanceWriteResult, { ok: true }>> {
   const { actor, reason, decisionRef, input, previous, sourceRevisionCount } =
-    await validateRevision(env, write, bound, false, survey);
+    await validateRevision(env, write, bound, false);
   const delegated = actor.kind === "delegated";
   // A new rule's id is chosen only now, after the whole chain has passed.
   const id =
@@ -1135,7 +1103,7 @@ export async function writeMaintenanceRevision(
 ): Promise<MaintenanceWriteResult> {
   const bound = deferralBoundOf(options);
   try {
-    return await writeRevision(env, write, append, bound, options?.surveyProposal);
+    return await writeRevision(env, write, append, bound);
   } catch (error) {
     return refusalOf(error);
   }
@@ -1595,10 +1563,7 @@ export async function scheduleSnapshot(env: Env): Promise<ScheduleSnapshot> {
       collectionRequest: collectionRequestTarget(env, row.id),
     });
   }
-  // The re-survey's freshness and proposals (ADR 0050); a read failure hides
-  // only that part of the page.
-  const survey = await maintenanceSurveyView(env, Date.now()).catch(() => undefined);
-  return { schedules, maintenance, occurrences, leases, ...(survey ? { survey } : {}) };
+  return { schedules, maintenance, occurrences, leases };
 }
 /** Marks an answer whose batch wrote the effect's audit record; the App records everything else. */
 function recorded(response: Response, audit: OperationCall): Response {
@@ -1619,7 +1584,7 @@ async function agentRoute(request: Request, env: Env, path: string): Promise<unk
     throw new ScheduleError("invalid_request");
   const agent = request.headers.get("x-kogane-agent");
   if (!agent || !ACTOR_PATTERN.test(agent)) throw new ScheduleError("agent_required", 403);
-  if (path !== "/agent/read" && path !== "/agent/survey") throw new ScheduleError("not_found", 404);
+  if (path !== "/agent/read") throw new ScheduleError("not_found", 404);
   const text = await boundedText(request, INTERNAL_BODY_LIMIT);
   if (text === null) throw new ScheduleError("request_too_large", 413);
   let value: unknown;
@@ -1628,39 +1593,7 @@ async function agentRoute(request: Request, env: Env, path: string): Promise<unk
   } catch {
     throw new ScheduleError("invalid_request");
   }
-  return path === "/agent/survey"
-    ? agentSurveyRead(env, value)
-    : agentMaintenanceRead(env, value, agent);
-}
-/**
- * The schedules page's re-survey section for the granted sources (ADR 0050):
- * the same `maintenanceSurveyView`, with targets and undecided proposals of
- * other sources left out in the query itself. `truncated` says more of these
- * sources' proposals are undecided than the page's bound shows.
- */
-async function agentSurveyRead(env: Env, value: unknown) {
-  const v = bodyObject(value);
-  exactKeys(v, ["sources"]);
-  let requested: string[] | undefined;
-  if (v.sources === "*") requested = undefined;
-  else if (
-    Array.isArray(v.sources) &&
-    v.sources.length <= 64 &&
-    v.sources.every((s) => typeof s === "string" && /^[a-z0-9-]{1,100}$/u.test(s))
-  )
-    requested = v.sources as string[];
-  else throw new ScheduleError("invalid_request");
-  // The sources narrow the query itself, so another source's backlog neither
-  // crowds the bound nor shows in `truncated`.
-  const view = await maintenanceSurveyView(env, Date.now(), undefined, requested);
-  return {
-    enabled: view.enabled,
-    targets: requested
-      ? view.targets.filter((target) => requested.includes(target.source))
-      : view.targets,
-    proposals: view.proposals,
-    truncated: view.proposals.length < view.attention,
-  };
+  return agentMaintenanceRead(env, value, agent);
 }
 export async function scheduleRoute(
   request: Request,
@@ -1716,21 +1649,6 @@ export async function scheduleRoute(
       const audit = call("schedules.lease.release");
       return recorded(
         Response.json(await releaseCollectionLease(env, leaseMatch[1]!, value, audit)),
-        audit,
-      );
-    }
-    const proposalMatch = /^\/proposals\/([1-9][0-9]{0,15})$/u.exec(path);
-    if (proposalMatch) {
-      const audit = call("schedules.survey.decide");
-      return recorded(
-        await decideSurveyProposal(
-          env,
-          Number(proposalMatch[1]),
-          value,
-          actor,
-          writeMaintenanceRevision,
-          audit,
-        ),
         audit,
       );
     }

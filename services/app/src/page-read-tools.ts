@@ -123,36 +123,35 @@ const TOOLS = {
   "kogane.identity.read": tool({
     title: "Identity pages: connections, accounts, account and instrument mappings, coverage",
     description:
-      "One page of the owner UI's identity read: `account-list` (one line per account with its readable label and where the label came from, its role, status, sources, reference and observation counts, aggregator connection state and newest capture time; start here to name accounts), `connections` (aggregator connections and the source accounts they hold), `accounts` or `instruments` (each source reference with its current mapping, label, status, reason, revision and first observation), or `coverage` (per source, how many eligible observations are organized and how they resolved). The same answer as GET /api/identity/<collection>, under records.read and a whole-store read grant. `identityRead` is `latest` (default) or `as-recorded`; `connections` takes no other argument. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `coverage.nextOffset` is deprecated.",
+      "One page of the owner UI's identity read: `account-list` (one line per account with its readable label and where the label came from, its role, status, sources, reference and observation counts, aggregator connection state and newest capture time; start here to name accounts), `connections` (aggregator connections and the source accounts they hold), `accounts` or `instruments` (each source reference with its current mapping, label, status, reason, revision and first observation), or `coverage` (per source, how many eligible observations are organized and how they resolved). The same answer as GET /api/identity/<view>, under records.read and a whole-store read grant. `identityRead` is `latest` (default) or `as-recorded`; `connections` takes no other argument. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `coverage.nextOffset` is deprecated.",
     schema: z.strictObject({
-      collection: z.enum(IDENTITY_COLLECTIONS),
+      view: z.enum(IDENTITY_COLLECTIONS),
       source: ROUTE_TEXT.optional(),
       offset: offsetUpTo(IDENTITY_MAX_OFFSET).optional(),
       identityRead: IDENTITY_READ.optional(),
     }),
     capability: "records.read",
     routes: IDENTITY_COLLECTIONS.map((collection) => `/api/identity/${collection}`),
-    read: (env, { collection, ...params }) =>
-      readIdentityCollection(env, collection, query(params)),
+    read: (env, { view, ...params }) => readIdentityCollection(env, view, query(params)),
   }),
   "kogane.store.read": tool({
     title: "Store metadata, overview and filter options",
     description:
-      "One of the evidence browser's page reads: `meta` (what this deployment serves, parsing health and months with no rows), `overview` (row counts per table, the sources with their artifact counts, and the newest 500 fetch and parse runs), or `filter-options` (the sources, accounts, instruments and metrics a `kind` of list can be filtered by; `view` only for balances). `overview` takes `detail`: `summary` (the default) keeps the counts and coverage, lists the sources by artifact count (equal counts share a line with `sourceIds`), and collapses each run window by status (fetch `success`/`partial`, parse `ok`/`pending`/`error`) into runs, sources or parsers, superseded and warning counts, every closed `failureCodes` of a parse status and the newest run's ids, with a line per source or parser for each status that is not a success (`notSuccessful`, `notOk` with its newest three `failureCodes` and `moreFailureCodes`) and per partial-unit dataset (`unitUpdates`), the five with the newest runs each, the rest counted in `notSuccessfulOmitted`, `notOkOmitted` and `unitUpdatesOmitted`. The summary is held to 8,192 bytes: past it, sources (the last by id first, counted in `sourcesOmitted`), then line codes (into `moreFailureCodes`), then lines (oldest first, into the omitted counts) are left out and `budget.trimmed` is true; every status keeps every code. When its counts and status lines alone pass it, the read is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. `full` lists every run with its producer, session id, parser version, warnings and error. The same answer as GET /api/meta, /api/overview or /api/filter-options with the same `detail`, under records.read and a whole-store read grant. Read-only.",
+      "One of the evidence browser's page reads: `meta` (what this deployment serves, parsing health and months with no rows), `overview` (row counts per table, the sources with their artifact counts, and the newest 500 fetch and parse runs), or `filter-options` (the sources, accounts, instruments and metrics a `kind` of list can be filtered by; `measure` only for balances). `overview` takes `detail`: `summary` (the default) keeps the counts and coverage, lists the sources by artifact count (equal counts share a line with `sourceIds`), and collapses each run window by status (fetch `success`/`partial`, parse `ok`/`pending`/`error`) into runs, sources or parsers, superseded and warning counts, every closed `failureCodes` of a parse status and the newest run's ids, with a line per source or parser for each status that is not a success (`notSuccessful`, `notOk` with its newest three `failureCodes` and `moreFailureCodes`) and per partial-unit dataset (`unitUpdates`), the five with the newest runs each, the rest counted in `notSuccessfulOmitted`, `notOkOmitted` and `unitUpdatesOmitted`. The summary is held to 8,192 bytes: past it, sources (the last by id first, counted in `sourcesOmitted`), then line codes (into `moreFailureCodes`), then lines (oldest first, into the omitted counts) are left out and `budget.trimmed` is true; every status keeps every code. When its counts and status lines alone pass it, the read is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. `full` lists every run with its producer, session id, parser version, warnings and error. The same answer as GET /api/meta, /api/overview or /api/filter-options with the same `detail`, under records.read and a whole-store read grant. Read-only.",
     schema: z.strictObject({
-      page: z.enum(["meta", "overview", "filter-options"]),
+      view: z.enum(["meta", "overview", "filter-options"]),
       kind: z.enum(["transactions", "balances", "positions", "artifacts"]).optional(),
-      view: MEASURE_VIEW.optional(),
+      measure: MEASURE_VIEW.optional(),
       detail: READ_DETAIL.optional(),
     }),
     capability: "records.read",
     routes: ["/api/meta", "/api/overview", "/api/filter-options"],
-    read: (env, { page, ...params }) => observationBody(env, `/api/${page}`, params),
+    read: (env, { view, ...params }) => observationBody(env, `/api/${view}`, params),
   }),
   "kogane.observations.list": tool({
     title: "Lists of transactions, balances, positions or artifacts",
     description:
-      "One page of an evidence browser list: `transactions`, `balances` (the latest grouped balances and their history), `positions` (with valuations) or `artifacts` (stored captures, newest first). Each observation row carries its normalized decimal and its identity organization. The same answer as GET /api/<kind> with the same `detail`, under records.read and a whole-store read grant. Filters are the route's: `source`, `account`, `from`/`to` (YYYY-MM-DD) and `q` for transactions; `instrument`, `metric` and `view` for balances; `offset` (and `latestOffset` for balances) pages up to 500 rows; `cursor` pages artifacts. A filter the list does not take is refused, as on the route. `balances` takes `detail`: `summary` (the default) answers the first lines of each list, latest and history in turn, up to 10 each and under 8 KB: observationId, `account` and `metric` refs into page-local `accounts` (source, sourceAccount, entity, label, mapping status, lineage) and `metrics` (source, providerMetric and the interpretation's closed kind, measurementKind, assetClass, timeBasis), amount {value, unit, status, scale} (a value that is not exact has no value and keeps its status, never a zero) and asOf; a latest line's `duplicates` (the ids its group folded in) and `interpretation:conflict`, a history line's `parse:superseded`, `parse:pending`, `parse:error`; `coverage.nextOffset` and `latestNextOffset` start each list's next page; `coverage.next` is both offsets of the next page (an ended list at its end), null when both lists have ended: pass both with the same filters. A first line over the budget alone is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. `full` answers up to 500 rows a list with each row's organization and interpretation. The adopted balances of the published snapshot are kogane.balances.read's. Read-only.",
+      "One page of an evidence browser list: `transactions`, `balances` (the latest grouped balances and their history), `positions` (with valuations) or `artifacts` (stored captures, newest first). Each observation row carries its normalized decimal and its identity organization. The same answer as GET /api/<kind> with the same `detail`, under records.read and a whole-store read grant. Filters are the route's: `source`, `account`, `from`/`to` (YYYY-MM-DD) and `q` for transactions; `instrument`, `metric` and `measure` (the route's `view`) for balances; `offset` (and `latestOffset` for balances) pages up to 500 rows; `cursor` pages artifacts. A filter the list does not take is refused, as on the route. `balances` takes `detail`: `summary` (the default) answers the first lines of each list, latest and history in turn, up to 10 each and under 8 KB: observationId, `account` and `metric` refs into page-local `accounts` (source, sourceAccount, entity, label, mapping status, lineage) and `metrics` (source, providerMetric and the interpretation's closed kind, measurementKind, assetClass, timeBasis), amount {value, unit, status, scale} (a value that is not exact has no value and keeps its status, never a zero) and asOf; a latest line's `duplicates` (the ids its group folded in) and `interpretation:conflict`, a history line's `parse:superseded`, `parse:pending`, `parse:error`; `coverage.nextOffset` and `latestNextOffset` start each list's next page; `coverage.next` is both offsets of the next page (an ended list at its end), null when both lists have ended: pass both with the same filters. A first line over the budget alone is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. `full` answers up to 500 rows a list with each row's organization and interpretation. The adopted balances of the published snapshot are kogane.balances.read's. Read-only.",
     schema: z.strictObject({
       kind: z.enum(["transactions", "balances", "positions", "artifacts"]),
       source: FILTER_TEXT.optional(),
@@ -162,7 +161,7 @@ const TOOLS = {
       q: FILTER_TEXT.optional(),
       instrument: FILTER_TEXT.optional(),
       metric: FILTER_TEXT.optional(),
-      view: MEASURE_VIEW.optional(),
+      measure: MEASURE_VIEW.optional(),
       offset: offsetUpTo(OBSERVATION_LIST_MAX_OFFSET).optional(),
       latestOffset: offsetUpTo(OBSERVATION_LIST_MAX_OFFSET).optional(),
       cursor: FILTER_TEXT.optional(),
@@ -193,14 +192,14 @@ const TOOLS = {
   "kogane.balances.read": tool({
     title: "Latest balances, balance history and cash per account of the published snapshot",
     description:
-      "One page of the v2 balance read of the published snapshot: `latest` (each adopted balance, with the coverage and known-asset subtotals), `history` (visible balance observations up to it) or `cash` (cash per account and per bank, in one call). `detail: summary` (default): one line per row: observationId, source, account with label, mapping status and lineage, metric (registry id, provider name), amount {value, unit, status, scale} (inexact: no value, status says why, never a zero), asOf, reasons, and for `latest` freshness and adoption; a `history` row may say `parse:superseded`, `parse:pending` or `parse:error`; 10 rows by default. `detail: full`: each row with its whole provenance, 100 rows by default. `cash` takes no `detail`, `metric` or `view`: one line per account (entity, label, amounts of deposit.balance, broker.foreign-cash-deposit, exchange.cash-balance per source and sourceAccount, each with unit, value, status, adoption, `counted`, asOf, reasons; a counted exact zero is only its unit in `zeroUnits`; whole lines up to `limit` amounts, ≤8 KB a page), exact `subtotals` byUnit and bySource of the whole scope (never across units; no value when nothing is counted; `partial` with reasons if an amount is not counted; two adopted amounts of a unit on one account: `cash:account_reported_twice`, not added; a complete zero subtotal is only named in `zeroUnits`/`zeroBySource`), `leftOut` (the rest, by closed reason), liabilitiesCoverage unknown. Same as GET /api/v2/balances/<collection>; records.read, whole-store grant. Filters `source`, `account`, `instrument`, `metric` (registry id or provider name; `history`: provider name, a registry id is 400 invalid_metric), `view`; `limit` is 10, 25, 50, 100, 200 or 500; `cursor` (the last `nextCursor`) continues at any `limit` and `detail`. With other filters a cursor is 400 cursor_mismatch; `mustMatch` names what must repeat. 503 read_model_unavailable before a snapshot; `cash` is 413 result_limit_exceeded past 5,000 rows or when no line fits in 8 KB. Read-only.",
+      "One page of the v2 balance read of the published snapshot: `latest` (each adopted balance, with the coverage and known-asset subtotals), `history` (visible balance observations up to it) or `cash` (cash per account and per bank, in one call). `detail: summary` (default): one line per row: observationId, source, account with label, mapping status and lineage, metric (registry id, provider name), amount {value, unit, status, scale} (inexact: no value, status says why, never a zero), asOf, reasons, and for `latest` freshness and adoption; a `history` row may say `parse:superseded`, `parse:pending` or `parse:error`; 10 rows by default. `detail: full`: each row with its whole provenance, 100 rows by default. `cash` takes no `detail`, `metric` or `measure`: one line per account (entity, label, amounts of deposit.balance, broker.foreign-cash-deposit, exchange.cash-balance per source and sourceAccount, each with unit, value, status, adoption, `counted`, asOf, reasons; a counted exact zero is only its unit in `zeroUnits`; whole lines up to `limit` amounts, ≤8 KB a page), exact `subtotals` byUnit and bySource of the whole scope (never across units; no value when nothing is counted; `partial` with reasons if an amount is not counted; two adopted amounts of a unit on one account: `cash:account_reported_twice`, not added; a complete zero subtotal is only named in `zeroUnits`/`zeroBySource`), `leftOut` (the rest, by closed reason), liabilitiesCoverage unknown. Same as GET /api/v2/balances/<view>; records.read, whole-store grant. Filters `source`, `account`, `instrument`, `metric` (registry id or provider name; `history`: provider name, a registry id is 400 invalid_metric), `measure`; `limit` is 10, 25, 50, 100, 200 or 500; `cursor` (the last `nextCursor`) continues at any `limit` and `detail`. With other filters a cursor is 400 cursor_mismatch; `mustMatch` names what must repeat. 503 read_model_unavailable before a snapshot; `cash` is 413 result_limit_exceeded past 5,000 rows or when no line fits in 8 KB. Read-only.",
     schema: z.strictObject({
-      collection: z.enum(["latest", "history", "cash"]),
+      view: z.enum(["latest", "history", "cash"]),
       source: FILTER_TEXT.optional(),
       account: FILTER_TEXT.optional(),
       instrument: FILTER_TEXT.optional(),
       metric: FILTER_TEXT.optional(),
-      view: MEASURE_VIEW.optional(),
+      measure: MEASURE_VIEW.optional(),
       identityRead: IDENTITY_READ.optional(),
       limit: z.number().int().min(1).max(1000).optional(),
       cursor: FILTER_TEXT.optional(),
@@ -208,15 +207,14 @@ const TOOLS = {
     }),
     capability: "records.read",
     routes: ["/api/v2/balances/latest", "/api/v2/balances/history", "/api/v2/balances/cash"],
-    read: (env, { collection, ...params }) =>
-      observationBody(env, `/api/v2/balances/${collection}`, params),
+    read: (env, { view, ...params }) => observationBody(env, `/api/v2/balances/${view}`, params),
   }),
   "kogane.rewards.read": tool({
     title: "Reward holdings and expiry",
     description:
       "Read `holdings` (provider quantities in programme units and membership) or `expiry` (snapshot estimates and provider evidence) with records.read and a whole-store grant. Filter by `program`. No exchange or simulation runs. Use `offset` for holdings or `limit` and `cursor` for expiry. Merge `next.arguments` into the same call until `next` is null. `paging` explains why the page ended. Holdings pages cap at 50 whole holdings or 200 buckets and may end early (`walk`). `coverage.nextOffset` and `page.nextCursor` are deprecated. For expiry use YYYY-MM-DD `from` (inclusive, defaults to today in Asia/Tokyo) and `before` (exclusive). With either bound only matching rows appear and `window.rows` counts the rest. For expiry with neither there is no window and past dates count too. `detail: summary` takes no limit or cursor. It reports exact totals by programme and unit or `not-exact` with reasons, the earliest 20 bucket lines, up to 3 provider-displayed portions and counts before, inside, after or omitted. `providerObservedLots` reports current J-POINT lots by month and quantity (`provider_observed_lot`). A month qualifies on any overlap. Never add lots or displayed portions to estimates or each other. Summary shows the earliest lots that fit under 8 KiB, up to 20, with `truncated` for omissions. Omission reasons include deadline_unknown, deadline_differs_by_rule, display_date_unknown, provider_expiry_not_displayed, provider_expiry_unavailable, lot_expiry_not_displayed and lot_expiry_unreadable. Errors include 400 invalid_date, invalid_date_range or cursor_mismatch (repeat `mustMatch` arguments), 413 result_limit_exceeded (over 1,000 rows, oversized summary or holding) and 503 without a snapshot.",
     schema: z.strictObject({
-      collection: z.enum(["holdings", "expiry"]),
+      view: z.enum(["holdings", "expiry"]),
       program: ROUTE_TEXT.optional(),
       offset: offsetUpTo(REWARD_HOLDINGS_MAX_OFFSET).optional(),
       limit: z.number().int().min(1).max(1000).optional(),
@@ -227,9 +225,9 @@ const TOOLS = {
     }),
     capability: "records.read",
     routes: ["/api/v2/rewards/holdings", "/api/v2/rewards/expiry"],
-    read: (env, { collection, ...params }) =>
+    read: (env, { view, ...params }) =>
       readRewardRoute(env, {
-        pathname: `/api/v2/rewards/${collection}`,
+        pathname: `/api/v2/rewards/${view}`,
         searchParams: query(params),
       }),
   }),
@@ -273,7 +271,7 @@ const TOOLS = {
     description:
       "One page of the economic event projection: `activity` (the current event revisions with a leg on the requested `basis`: `cash-movement` (default; money that left or entered an account, e.g. an accepted card settlement debit) or `purchase-recognition` (cost recognised at purchase); each event with its legs, allocations, per-basis totals, evidence and explanation refs) or `obligations` (current obligations with their principal, settlements and remaining amount; takes no `basis`). The two bases are never mixed in one list. The same answer as GET /api/v2/activity or /api/v2/obligations, under records.read and a whole-store read grant. `offset` pages 200 rows; `nextCursor` is the next offset. `activity` takes filters, each optional: `since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on when a revision was recorded, as kogane.changes.since counts it; `account`, an account id (or `account:<id>`) a leg names; `source`, a source id an evidence parse run was captured from. A filtered list is in the same order and echoes `filters`; each call walks at most `walk.bound` current revisions, so a page may be short or empty and still continue: merge `next.arguments` (its `cursor`, also `nextCursor`) into the same call, no `offset`; `paging` says how the page ended (`stoppedBy` `limit` or `walk`). Other filters are 400 cursor_mismatch with `mustMatch`. A malformed filter is 400 invalid_query naming it. Served where the projection exists. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `nextCursor` is deprecated.",
     schema: z.strictObject({
-      collection: z.enum(["activity", "obligations"]),
+      view: z.enum(["activity", "obligations"]),
       basis: z.enum(ACTIVITY_BASES).optional(),
       offset: offsetUpTo(EVENTS_MAX_OFFSET).optional(),
       since: ROUTE_TEXT.optional(),
@@ -285,8 +283,8 @@ const TOOLS = {
     capability: "records.read",
     routes: ["/api/v2/activity", "/api/v2/obligations"],
     needs: "economicEvents",
-    read: (env, { collection, ...params }) =>
-      readEventsRoute(env, { pathname: `/api/v2/${collection}`, searchParams: query(params) }),
+    read: (env, { view, ...params }) =>
+      readEventsRoute(env, { pathname: `/api/v2/${view}`, searchParams: query(params) }),
   }),
   "kogane.reports.read": tool({
     title: "Fixed report artifacts (評価レポート): list, body and explanation",
@@ -331,7 +329,7 @@ const TOOLS = {
   "kogane.collection-quality.read": tool({
     title: "Collection quality per job, source, dataset and account",
     description:
-      "Read collection quality across the whole store under `evidence.read`. Returns IDs, times, counts, labels and closed codes without amounts. Use `detail: summary` (default) or `full`. Page summaries with `offset` from `coverage.nextOffset`, up to 20 lines and 8,192 bytes per page. A single oversize line returns 413 result_limit_exceeded. Without `source`, summary groups matching sources in `sourceIds` and shows freshness, latest run, reasons, latest job receipt, failure and terminal codes, unregistered collectors and data types by status. Full lists jobs, schedules, alarms, runs, stages, terminals and `provider-data-types-v1` with parsers and issues. `view: status` takes no `source`, `offset` or `detail`. Each job has `lastRun` (possibly `recovered`), `lastSuccessAt`, `failuresSinceSuccess` (newest 100, else `100+`), `failureCode`, `state` (`ok`, `degraded` after 3 days without a parse, `failing`, `needs-owner`, `disabled`) and `notPublishing` with reasons. `uncollectedUse`: uncollected data now `in_use`, or unknown. MoneyForward shows `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` with each institution's `lastFetchedAt`. `directJob` points to that institution's job state and last success, not one account. With `source`, `view: cells` (default) summarizes dataset, parser and unit by states, period range, newest capture, freshness, reasons, failures and coverage causes. Full pages 500 cells by unit, dataset and period. `view: accounts` groups by accounts in the newest or current observations. Summary gives ID, label, status, freshness, kinds, providerTypes, standing, periods, cell states and reasons, then unattributed units. Full lists data types, periods, standing, reasons and unattributed cells. `collection-freshness-v1` uses Tokyo days to `freshnessAsOf`. Account freshness uses each named capture and is independent of standing, with `dataTypesVersion` and `dataTypes`. Same as GET /api/collection-quality[/{source}[/accounts]] or ?view=status. Read-only while its tables exist.",
+      "Read the whole store's collection quality under `evidence.read`, without amounts. Use `detail: summary` (default) or `full`. Page summaries with `offset` from `coverage.nextOffset`, up to 8,192 bytes and 20 lines (status 50). An oversize line is 413. Without `source`, summary groups equal sources in `sourceIds`: freshness, latest run, reasons, latest job receipt, codes, unregistered collectors and data types by status. Full lists jobs, schedules, alarms, runs, stages, terminals and `provider-data-types-v1` with parsers and issues. `view: status` takes no `source`: `states` counts every job; urgent ones come first; an absent `source` is `job`, other absent keys are empty. Each job has `lastRun` (possibly `recovered`), `lastSuccessAt`, `failuresSinceSuccess` (newest 100, else `100+`), `failureCode`, `state` (`ok`, `degraded`: 3 days without a parse, or a usage check in use, overdue or never conclusive, `failing`, `needs-owner`, `disabled`) and `notPublishing` with reasons. `uncollectedUse`: uncollected data now `in_use`, or unknown; `neverConclusive`: checks no run could tell. MoneyForward shows `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` with each institution's `lastFetchedAt`. `directJob` is that institution's own job. With `source`, `view: cells` (default) sums up dataset, parser and unit by states, period range, newest capture, freshness, reasons, failures and coverage causes. Full pages 500 cells by unit, dataset and period. `view: accounts` groups by accounts in the newest or current observations. Summary gives ID, label, status, freshness, kinds, providerTypes, standing, periods, cell states and reasons, then unattributed units. Full lists data types, periods, standing, reasons and unattributed cells. `collection-freshness-v1` uses Tokyo days to `freshnessAsOf`. Account freshness uses each named capture and is independent of standing, with `dataTypesVersion` and `dataTypes`. Same as GET /api/collection-quality[/{source}[/accounts]]. Read-only while its tables exist.",
     schema: z.strictObject({
       source: z
         .string()
@@ -349,18 +347,17 @@ const TOOLS = {
     ],
     needs: "collectionQuality",
     read: (env, { source, view, ...params }) => {
-      // The status view is the summary's: no source and no offset; it is
-      // compact already, so it has one detail and takes no `detail` (ADR 0123).
+      // The status view is the whole store's, so it names no source; its full
+      // answer is unpaged (ADR 0045, amendment 2026-12-25).
       if (view === "status") {
         const wrong = [
           ...(source === undefined ? [] : ["source"]),
-          ...(params.offset === undefined ? [] : ["offset"]),
-          ...(params.detail === undefined ? [] : ["detail"]),
+          ...(params.detail === "full" && params.offset !== undefined ? ["offset"] : []),
         ];
         if (wrong.length > 0) throw new HttpError(400, "invalid_request", wrong);
         return readCollectionQuality(env, {
           pathname: "/api/collection-quality",
-          searchParams: new URLSearchParams({ view: "status" }),
+          searchParams: query({ view, ...params }),
         });
       }
       // Any other view names one source's page.
@@ -388,7 +385,7 @@ const TOOLS = {
     description:
       "The evidence browser's catalogue of the configured source's sealed collection runs: `meta` (the store and its source), `runs` (one page of a source's sealed runs, newest first; needs `source`), `artifacts` (one page of a run's artifacts; needs `runId`) or `artifact` (one artifact's detail: its key, role, dataset, digests, size, container and declared media type; needs `runId` and `artifactId`). `cursor` (`c_<n>`, from the previous page's `nextCursor`) pages runs and artifacts. The same answer as GET /api/evidence/v1/meta, /sources/{source}/runs, /runs/{run}/artifacts and /runs/{run}/artifacts/{artifact}, under evidence.read and a whole-store read grant. Never the raw bytes. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `nextCursor` is deprecated.",
     schema: z.strictObject({
-      page: z.enum(["meta", "runs", "artifacts", "artifact"]),
+      view: z.enum(["meta", "runs", "artifacts", "artifact"]),
       source: z
         .string()
         .regex(/^[a-z0-9][a-z0-9-]{0,99}$/u)
@@ -413,25 +410,25 @@ const TOOLS = {
       "/api/evidence/v1/runs/:run/artifacts",
       "/api/evidence/v1/runs/:run/artifacts/:artifact",
     ],
-    read: async (env, { page, source, runId, artifactId, ...params }) => {
-      // Each page names exactly the path segments its route has.
+    read: async (env, { view, source, runId, artifactId, ...params }) => {
+      // Each view names exactly the path segments its route has.
       const segments = { source, runId, artifactId };
       const takes = {
         meta: [],
         runs: ["source"],
         artifacts: ["runId"],
         artifact: ["runId", "artifactId"],
-      }[page] as readonly (keyof typeof segments)[];
+      }[view] as readonly (keyof typeof segments)[];
       const wrong = (Object.keys(segments) as (keyof typeof segments)[]).filter(
         (key) => takes.includes(key) !== (segments[key] !== undefined),
       );
       if (wrong.length > 0) throw new HttpError(400, "invalid_request", wrong);
       const pathname =
-        page === "meta"
+        view === "meta"
           ? `${EVIDENCE_PREFIX}/meta`
-          : page === "runs"
+          : view === "runs"
             ? `${EVIDENCE_PREFIX}/sources/${source}/runs`
-            : `${EVIDENCE_PREFIX}/runs/${runId}/artifacts${page === "artifact" ? `/${artifactId}` : ""}`;
+            : `${EVIDENCE_PREFIX}/runs/${runId}/artifacts${view === "artifact" ? `/${artifactId}` : ""}`;
       const searchParams = query(params);
       const answer = await readEvidenceRoute(env, {
         pathname,
@@ -501,7 +498,7 @@ const TOOLS = {
   "kogane.schedules.read": tool({
     title: "Collection schedules page",
     description:
-      "The schedules page as the operator sees it. `detail: summary` (the default) answers one line per configured job (id, source, kind, enabled, supported, next run, reservation, `dispatch` (its `collectionRequest`'s), and its newest occurrence's nominal time, status and closed failure code), each source's maintenance reference status with its number of maintenance rules, and the held execution leases. `detail: full` answers each job in full (times, the actual alarm, the maintenance reference, the latest run with its run ids, and `collectionRequest`: the CORE source a kogane.ops.collection.request names for the job and whether the Processor would dispatch it — `enabled` or `lane_disabled`, null when no collector serves a request for it), the maintenance windows, the recent occurrences with their run and evidence ids, and the held leases. The same answer as GET /api/ops/v1/schedules with the same `detail`, without its `survey` part (the maintenance re-survey's proposals, read by kogane.schedules.survey.read), under schedules.read over every schedule source and evidence.read over the whole store (its occurrences carry run and evidence ids). Served while schedule settings are on. Read-only: nothing is edited, released or relayed as an operator.",
+      "The schedules page as the operator sees it. `detail: summary` (the default) answers one line per configured job (id, source, kind, enabled, supported, next run, reservation, `dispatch` (its `collectionRequest`'s), and its newest occurrence's nominal time, status and closed failure code), each source's maintenance reference status with its number of maintenance rules, and the held execution leases. `detail: full` answers each job in full (times, the actual alarm, the maintenance reference, the latest run with its run ids, and `collectionRequest`: the CORE source a kogane.ops.collection.request names for the job and whether the Processor would dispatch it — `enabled` or `lane_disabled`, null when no collector serves a request for it), the maintenance windows, the recent occurrences with their run and evidence ids, and the held leases. The same answer as GET /api/ops/v1/schedules with the same `detail`, under schedules.read over every schedule source and evidence.read over the whole store (its occurrences carry run and evidence ids). Served while schedule settings are on. Read-only: nothing is edited, released or relayed as an operator.",
     schema: z.strictObject({ detail: READ_DETAIL.optional() }),
     // The jobs are `schedules.read`'s, over every schedule source; the
     // occurrences' run and evidence ids (`runIds`, `runLinks`) and the held
@@ -532,8 +529,7 @@ const TOOLS = {
           typeof error === "string" ? error : "scheduling_unavailable",
         );
       }
-      const { survey: _survey, ...withoutSurvey } = page;
-      return withoutSurvey;
+      return page;
     },
   }),
 } as const;
@@ -546,13 +542,19 @@ function base64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** The JSON answer of one observation route; a raw download is `kogane.evidence.raw.read`'s. */
+/**
+ * The JSON answer of one observation route; a raw download is
+ * `kogane.evidence.raw.read`'s. A tool's `measure` is the route's `view`
+ * parameter: on a tool, `view` only ever picks what it answers (ADR 0128,
+ * amendment 2026-11-22).
+ */
 async function observationBody(
   env: Env,
   pathname: string,
-  params: Record<string, string | number | undefined>,
+  { measure, ...params }: Record<string, string | number | undefined>,
 ): Promise<unknown> {
-  const answer = await readObservationRoute(env, { pathname, searchParams: query(params) });
+  const searchParams = query({ ...params, view: measure });
+  const answer = await readObservationRoute(env, { pathname, searchParams });
   if ("raw" in answer) throw new HttpError(404, "not_found");
   return answer.body;
 }

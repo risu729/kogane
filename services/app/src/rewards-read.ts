@@ -184,7 +184,7 @@ interface Continuation {
  * newest snapshot. A cursor read at another offered page size continues at
  * the size asked now (ADR 0119); `pageSizes` is computed only for a cursor.
  * `mustMatch` names, by `kogane.rewards.read`'s argument names (the route's
- * path is `collection`), the inputs a `cursor_mismatch` says must repeat.
+ * path is `view`), the inputs a `cursor_mismatch` says must repeat.
  */
 async function continuation(
   context: RewardReadContext,
@@ -441,7 +441,7 @@ export async function rewardExpiryFromRead(
     url,
     digest,
     () => pageSizeDigests("/api/v2/rewards/expiry", scope),
-    ["collection", "program", "from", "before"],
+    ["view", "program", "from", "before"],
   );
   if (window !== null)
     return await windowedExpiryPage(context, resolved, program, window, {
@@ -540,7 +540,7 @@ export async function rewardSimulationsFromRead(
     url,
     digest,
     () => pageSizeDigests("/api/v2/rewards/simulations", {}),
-    ["collection"],
+    ["view"],
   );
   const rows = await rewardSimulationPage(context.read, resolved.snapshot.snapshot_id, {
     afterRowSeq: resolved.afterRowSeq,

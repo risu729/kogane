@@ -109,38 +109,38 @@ describe("kogane.identity.read", () => {
   it("answers each collection exactly as its route, and writes nothing", async () => {
     const before = await tableCounts();
     for (const [query, args] of [
-      ["/api/identity/connections", { collection: "connections" }],
-      ["/api/identity/accounts", { collection: "accounts" }],
+      ["/api/identity/connections", { view: "connections" }],
+      ["/api/identity/accounts", { view: "accounts" }],
       [
         "/api/identity/accounts?identityRead=as-recorded",
-        { collection: "accounts", identityRead: "as-recorded" },
+        { view: "accounts", identityRead: "as-recorded" },
       ],
       [
         "/api/identity/accounts?source=other-test&offset=0",
-        { collection: "accounts", source: "other-test", offset: 0 },
+        { view: "accounts", source: "other-test", offset: 0 },
       ],
-      ["/api/identity/accounts?source=absent", { collection: "accounts", source: "absent" }],
-      ["/api/identity/account-list", { collection: "account-list" }],
+      ["/api/identity/accounts?source=absent", { view: "accounts", source: "absent" }],
+      ["/api/identity/account-list", { view: "account-list" }],
       [
         "/api/identity/account-list?source=other-test&identityRead=as-recorded",
-        { collection: "account-list", source: "other-test", identityRead: "as-recorded" },
+        { view: "account-list", source: "other-test", identityRead: "as-recorded" },
       ],
-      ["/api/identity/instruments", { collection: "instruments" }],
-      ["/api/identity/coverage", { collection: "coverage" }],
+      ["/api/identity/instruments", { view: "instruments" }],
+      ["/api/identity/coverage", { view: "coverage" }],
       [
         "/api/identity/coverage?identityRead=as-recorded",
-        { collection: "coverage", identityRead: "as-recorded" },
+        { view: "coverage", identityRead: "as-recorded" },
       ],
     ] as const) {
       const served = await page.expectSameAnswer(query, TOOL, args);
       expect(served.status, query).toBe(200);
       expect(validIdentityResponse(query.split("?")[0]!, served.body), query).toBe(true);
     }
-    const accounts = await page.mcp(TOOL, { collection: "accounts" });
+    const accounts = await page.mcp(TOOL, { view: "accounts" });
     expect(accounts.body.data.rows).toMatchObject([
       { revision: 2, status: "identified", label: "Updated account" },
     ]);
-    const list = await page.mcp(TOOL, { collection: "account-list" });
+    const list = await page.mcp(TOOL, { view: "account-list" });
     expect(list.body.data.rows).toMatchObject([
       {
         account: "account",
@@ -158,7 +158,7 @@ describe("kogane.identity.read", () => {
   });
 
   it("carries provider text only under data", async () => {
-    const connections = await page.mcp(TOOL, { collection: "connections" });
+    const connections = await page.mcp(TOOL, { view: "connections" });
     expect(connections.body.data.connections).toMatchObject([{ label: CONNECTION_LABEL }]);
     const { data, ...envelope } = connections.body;
     expect(JSON.stringify(envelope)).not.toContain(CONNECTION_LABEL);
@@ -169,9 +169,9 @@ describe("kogane.identity.read", () => {
     for (const [query, args] of [
       [
         "/api/identity/connections?source=other-test",
-        { collection: "connections", source: "other-test" },
+        { view: "connections", source: "other-test" },
       ],
-      ["/api/identity/connections?offset=0", { collection: "connections", offset: 0 }],
+      ["/api/identity/connections?offset=0", { view: "connections", offset: 0 }],
     ] as const) {
       const refused = await page.expectSameAnswer(query, TOOL, args);
       expect(refused.status, query).toBe(400);
@@ -181,16 +181,16 @@ describe("kogane.identity.read", () => {
   it("refuses an argument outside the closed schema before any read", async () => {
     for (const args of [
       {},
-      { collection: "missing" },
-      { collection: "accounts", q: "x" },
-      { collection: "accounts", source: "" },
-      { collection: "accounts", source: "a\u0001" },
-      { collection: "accounts", source: "x".repeat(129) },
-      { collection: "accounts", offset: -1 },
-      { collection: "accounts", offset: 1.5 },
+      { view: "missing" },
+      { view: "accounts", q: "x" },
+      { view: "accounts", source: "" },
+      { view: "accounts", source: "a\u0001" },
+      { view: "accounts", source: "x".repeat(129) },
+      { view: "accounts", offset: -1 },
+      { view: "accounts", offset: 1.5 },
       // The route refuses an unsafe offset as `invalid_offset`; the schema bounds it first.
-      { collection: "accounts", offset: 2 ** 53 },
-      { collection: "accounts", identityRead: "snapshot" },
+      { view: "accounts", offset: 2 ** 53 },
+      { view: "accounts", identityRead: "snapshot" },
     ]) {
       const overHttp = await page.http(TOOL, args);
       expect(overHttp.status, JSON.stringify(args)).toBe(400);
@@ -219,7 +219,7 @@ describe("kogane.identity.read", () => {
       // The grant is graded first: even a malformed argument gets the grant's
       // refusal. No deployment configures such a grant (ADR 0084), so it is
       // given to the shared service both transports call.
-      for (const args of [{ collection: "accounts" }, { collection: "missing" }]) {
+      for (const args of [{ view: "accounts" }, { view: "missing" }]) {
         const answer = await page.direct(TOOL, args, grant);
         expect(answer.status, JSON.stringify(grant)).toBe(403);
         expect(answer.body).toMatchObject(expected);
@@ -231,9 +231,9 @@ describe("kogane.identity.read", () => {
     const last = (await env.DB.prepare(
       "SELECT coalesce(max(rowid),0) AS n FROM audit_records",
     ).first<number>("n"))!;
-    expect((await page.http(TOOL, { collection: "coverage" })).status).toBe(200);
-    expect((await page.mcp(TOOL, { collection: "coverage" })).isError).toBe(false);
-    expect((await page.http(TOOL, { collection: "accounts", source: "absent" })).status).toBe(200);
+    expect((await page.http(TOOL, { view: "coverage" })).status).toBe(200);
+    expect((await page.mcp(TOOL, { view: "coverage" })).isError).toBe(false);
+    expect((await page.http(TOOL, { view: "accounts", source: "absent" })).status).toBe(200);
     const rows = (
       await env.DB.prepare(
         "SELECT path,principal,risk_class,result,diff_json FROM audit_records WHERE operation='identity.read' AND rowid>? ORDER BY rowid",

@@ -473,7 +473,7 @@ function drain(db: Database, limit: number, legacyQuery = false): Candidate[] {
     for (let page = 0; page < 10000; page++) {
       const rows = legacyQuery ? frozen(db, limit) : current(db, limit);
       if (rows.length === 0) return all;
-      expect(rows.map((r) => r.id)).toEqual([...rows.map((r) => r.id)].sort((a, b) => a - b));
+      expect(rows).toEqual(legacyQuery ? [...rows].sort((a, b) => a.id - b.id) : newestFirst(rows));
       for (const row of rows) {
         expect(all.some((old) => old.id === row.id)).toBe(false);
         claim(db, row, REWARD_PROMOTION_RELEASE);
@@ -484,6 +484,20 @@ function drain(db: Database, limit: number, legacyQuery = false): Candidate[] {
   } finally {
     db.exec("ROLLBACK TO candidate_drain; RELEASE candidate_drain");
   }
+}
+/**
+ * The current read's order (ADR 0049, amendment of 2026-12-24): the newest
+ * capture first, an undated row last, and rows of one capture by id. The
+ * frozen and shipped reads answer by id.
+ */
+function newestFirst(rows: readonly Candidate[]): Candidate[] {
+  const at = (row: Candidate) => row.observed_at ?? row.as_of;
+  return [...rows].sort((a, b) => {
+    const [left, right] = [at(a), at(b)];
+    if (left === right) return a.id - b.id;
+    if (left === null || right === null) return left === null ? 1 : -1;
+    return left < right ? 1 : -1;
+  });
 }
 function random(seed: number): () => number {
   let state = seed >>> 0;
@@ -521,17 +535,17 @@ for (const [name, specs] of [
           [policyEnabled ? "unit" : "run"],
         );
         const old = drain(db, 37, true);
-        const expected = [
+        const expected = newestFirst([
           ...old,
           ...models.filter(({ spec }) => expectedPoint(spec, policyEnabled)).map(({ row }) => row),
-        ].sort((a, b) => a.id - b.id);
+        ]);
         if (name === "scaled" && policyEnabled) expect(expected.length).toBeGreaterThan(500);
         // Against the read e8f455ed9 shipped, which already filtered the total
         // account, the current read drops only totals the rule refuses (one
         // with text after a NUL) and moves nothing else.
         const shippedRows = shipped(db, 5000);
         expect(current(db, 5000)).toEqual(
-          shippedRows.filter(
+          newestFirst(shippedRows).filter(
             (row) =>
               row.parser_name !== "myjcb-jpoint-balance" || TOTAL_ACCOUNT.test(row.source_account),
           ),
@@ -546,7 +560,7 @@ for (const [name, specs] of [
           ).toBeGreaterThan(0);
         expect(
           current(db, 5000).filter((row) => row.parser_name !== "myjcb-jpoint-balance"),
-        ).toEqual(old);
+        ).toEqual(newestFirst(old));
         for (const limit of [1, 7, 37, 500]) {
           expect(current(db, limit)).toEqual(expected.slice(0, limit)); // One-row drains cover the random stores; scaled stores use native bounded pages.
           if (specs.length < 500 || limit >= 37) expect(drain(db, limit)).toEqual(expected);
@@ -860,8 +874,11 @@ for (const randomSeed of [null, 1, 2, 3, 4])
         .run(legacyParse);
       const old = frozen(store.db, 5000),
         actual = current(store.db, 5000);
-      expect(actual.filter((row) => row.parser_name !== myJcbJPointHistory.name)).toEqual(old);
-      expect(actual.map((row) => row.id)).toEqual(
+      expect(actual.filter((row) => row.parser_name !== myJcbJPointHistory.name)).toEqual(
+        newestFirst(old),
+      );
+      expect(actual).toEqual(newestFirst(actual));
+      expect(actual.map((row) => row.id).sort((a, b) => a - b)).toEqual(
         [...old.map((row) => row.id), ...[...expected.values()].flat()].sort((a, b) => a - b),
       );
       for (const limit of [1, 7, 37, 500]) {
@@ -1074,7 +1091,7 @@ for (const randomSeed of [null, 1, 2, 3, 4])
         actual = current(store.db, 5000);
       const history = (row: Candidate) => row.parser_name === myJcbJPointHistory.name;
       expect(actual).toEqual(
-        old.filter((row) => !history(row) || HISTORY_ACCOUNT.test(row.source_account)),
+        newestFirst(old).filter((row) => !history(row) || HISTORY_ACCOUNT.test(row.source_account)),
       );
       const dropped = old.filter((row) => !actual.some((kept) => kept.id === row.id));
       expect(
@@ -1083,7 +1100,8 @@ for (const randomSeed of [null, 1, 2, 3, 4])
       // The kept history candidates are exactly the admitted newest cohorts,
       // decided from the seed and not from either read.
       const admitted = [...latest.values()].filter((capture) => capture.admitted);
-      expect(actual.filter(history).map((row) => row.id)).toEqual(
+      const kept = actual.filter(history).map((row) => row.id);
+      expect(kept.sort((a, b) => a - b)).toEqual(
         admitted.flatMap((capture) => capture.ids).sort((a, b) => a - b),
       );
       expect(dropped.length).toBeGreaterThan(0);

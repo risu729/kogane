@@ -9,19 +9,170 @@
           "instrument": "JMB_MILE",
           "amountScale": 0,
           "amountText": "1200",
+          "asOf": "2096-03-01",
           "observedAt": "2026-09-07T00:00:00.000Z",
-          "rawLocator": "json:$.rows[0][1]",
+          "rawLocator": "json:$.balance[2]",
           "extra": {
             "_kogane": {
               "amountBasis": "displayed-valid-miles",
-              "displayed": "1,200マイル"
+              "displayed": "1,200マイル",
+              "expiryDisplay": "none-displayed"
             }
           }
         }
       ],
       "warnings": []
     },
-    "signed-out": {
+    "other-page": {
+      "error": true
+    }
+  },
+  "jal-mileage-bank-miles-activity": {
+    "window-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "jal-mileage-bank:member:miles",
+          "status": "reported-increase",
+          "currency": "JMB_MILE",
+          "amountText": "400",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-03",
+          "description": "AA0001 架空-架空",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-miles",
+              "dateBasis": "displayed-date",
+              "miles": "300",
+              "bonusMiles": "100",
+              "validMilesAfter": "1400",
+              "flight": {
+                "number": "AA0001",
+                "route": "架空-架空",
+                "mark": "◆",
+                "cabin": "Y"
+              },
+              "flyOnPoints": "450",
+              "flightCount": "1",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "jal-mileage-bank:member:miles",
+          "status": "reported-increase",
+          "currency": "JMB_MILE",
+          "amountText": "50",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-10",
+          "description": "架空の提携サービス",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-miles",
+              "dateBasis": "displayed-date",
+              "miles": "50",
+              "bonusMiles": "0",
+              "validMilesAfter": "1450",
+              "flight": null,
+              "flyOnPoints": "0",
+              "flightCount": "0",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "jal-mileage-bank:member:miles",
+          "status": "reported-increase",
+          "currency": "JMB_MILE",
+          "amountText": "50",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-10",
+          "description": "架空の提携サービス",
+          "rawLocator": "json:$.rows[2]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-miles",
+              "dateBasis": "displayed-date",
+              "miles": "50",
+              "bonusMiles": "0",
+              "validMilesAfter": "1500",
+              "flight": null,
+              "flyOnPoints": "0",
+              "flightCount": "0",
+              "providerStableId": "unavailable"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "explicit-empty": {
+      "observations": [],
+      "warnings": []
+    },
+    "other-signs": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "jal-mileage-bank:member:miles",
+          "status": "reported-decrease",
+          "currency": "JMB_MILE",
+          "amountText": "-300",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-01",
+          "description": "架空の特典交換",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-miles",
+              "dateBasis": "displayed-date",
+              "miles": "-300",
+              "bonusMiles": "0",
+              "validMilesAfter": "700",
+              "flight": null,
+              "flyOnPoints": "0",
+              "flightCount": "0",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "jal-mileage-bank:member:miles",
+          "status": "reported-unchanged",
+          "currency": "JMB_MILE",
+          "amountText": "0",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-02",
+          "description": "架空の調整",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-miles",
+              "dateBasis": "displayed-date",
+              "miles": "20",
+              "bonusMiles": "-20",
+              "validMilesAfter": "700",
+              "flight": null,
+              "flyOnPoints": "0",
+              "flightCount": "0",
+              "providerStableId": "unavailable"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "lost-row": {
       "error": true
     }
   }

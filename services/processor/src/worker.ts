@@ -1,6 +1,5 @@
 import { delegatedMaintenanceRoute } from "./delegated-maintenance";
 import { delegatedScheduleRoute } from "./delegated-schedules";
-import { delegatedSurveyRoute } from "./delegated-survey";
 import { retireReplacedJobsSql } from "./job-retirement-sql.ts";
 import { READY_JOBS_SQL, RUNNABLE_JOB_SQL } from "./parse-jobs-sql.ts";
 import { REPLAY_STEP_PROGRESS_SQL, WORK_ITEM_PROGRESS_SQL } from "./lane-progress-sql.ts";
@@ -51,8 +50,6 @@ import {
 } from "./account-connection-review.ts";
 import { scheduleRoute } from "./schedule-store";
 import { collectionQualityAlarmRoute } from "./collection-quality-alarms";
-import { maintenanceSurveyLane } from "./maintenance-survey/lane.ts";
-import { maintenanceSurveyEnabled } from "./maintenance-survey/config.ts";
 import { internalHealthRoute } from "./internal-health.ts";
 import { runBatch } from "../../../packages/storage-d1/src/d1.ts";
 import { dispatchDecisionOutbox } from "./decision-outbox.ts";
@@ -1994,12 +1991,6 @@ export interface ScheduledStages {
    */
   operations?: (env: Env, context: InvocationContext) => Promise<object>;
   /**
-   * The official-site maintenance re-survey (ADR 0050). Absent stage, or
-   * MAINTENANCE_SURVEY_ENABLED off, means the lane never runs. It only ever
-   * proposes: no rule changes until an operator accepts.
-   */
-  maintenanceSurvey?: (env: Env) => Promise<object>;
-  /**
    * The audit log's daily overflow aggregate (ADR 0064): one `overflow`
    * record per counter row of a UTC day that has ended. No flag: it writes
    * only when an earlier day's cap was passed.
@@ -2062,8 +2053,6 @@ const defaultStages: ScheduledStages = {
       onFailure: (code) =>
         console.log(JSON.stringify({ event: "operation_dispatch_registration_failed", code })),
     }),
-  maintenanceSurvey: (env) =>
-    maintenanceSurveyLane(env, { transport: (url, init) => fetch(url, init) }),
   auditOverflow: (env) => auditOverflowStage(env),
 };
 
@@ -2217,10 +2206,6 @@ export async function runScheduled(
     // Off unless REPORTS_ENABLED is set, for the same reason
     // (docs/calculation-and-reports.md).
     ["report_job", stages.reports, reportsEnabled(env.REPORTS_ENABLED)],
-    // Off unless MAINTENANCE_SURVEY_ENABLED is set: then it re-reads the
-    // allowlisted official maintenance pages on their cadence and proposes
-    // changed windows, never adopting one (ADR 0050, docs/schedules.md).
-    ["maintenance_survey", stages.maintenanceSurvey, maintenanceSurveyEnabled(env)],
     // U06/U08: accepted operations are handed to their executor before the
     // outbox, so work this tick accepted can still reach it. Reports
     // `skipped` unless OPS_DISPATCH_ENABLED is set.
@@ -2398,8 +2383,7 @@ export default {
     // that did not arrive that way is refused, not answered. Read-only.
     const delegatedScheduling =
       (await delegatedMaintenanceRoute(request, env, url)) ??
-      (await delegatedScheduleRoute(request, env, url)) ??
-      (await delegatedSurveyRoute(request, env, url));
+      (await delegatedScheduleRoute(request, env, url));
     if (delegatedScheduling) return delegatedScheduling;
     const scheduling = await scheduleRoute(request, env, url);
     const qualityAlarms = await collectionQualityAlarmRoute(request, env, url);

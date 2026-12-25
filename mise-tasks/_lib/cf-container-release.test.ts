@@ -146,6 +146,8 @@ describe("only the three admitted Container configurations change deployment bac
         instanceType: "basic",
         maxInstances: item.maxInstances,
         constraints: { regions: ["APAC"] },
+        // Longer than a usual collection, and half of the 600-second rollout check.
+        rollout: { activeGracePeriod: 300 },
       });
       expect(config.worker.name).toBe(old.name);
       for (const cls of item.classes)

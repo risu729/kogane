@@ -391,6 +391,8 @@ export type NoticeVerdict =
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
+/** How long before the stated minute the press that caused the login may be recorded. */
+const REFRESH_LEAD = 4 * MINUTE;
 
 export function judgeNotice(offer: LoginNoticeOffer): NoticeVerdict {
   const from = offer.input.from?.trim().toLowerCase();
@@ -514,7 +516,9 @@ const CLAIM_REPORT = `INSERT INTO provider_logins (id, source, channel, attempte
 // notice itself is never evidence of a refresh.
 //
 // ?1 id, ?2 institution, ?3 UTC start of the reported minute, ?4 operation,
-// ?5 decision instant, ?6 receipt, ?7 end of the reported minute.
+// ?5 decision instant, ?6 receipt, ?7 end of the reported minute, ?8 the
+// earliest recorded press that could have caused this minute's login. That press
+// explains its own notice above, so the index must not explain a second one.
 const CLAIM_MF_REFRESH = `INSERT INTO provider_logins(id, source, channel, attempted_at, claimed_by)
 WITH latest AS (
   SELECT id FROM fetch_runs WHERE source_id='moneyforward-me' ORDER BY id DESC LIMIT 1
@@ -563,7 +567,10 @@ SELECT ?1, ?2, 'moneyforward-refresh', ?3, ?4
    AND EXISTS (SELECT 1 FROM attributable)
    AND NOT EXISTS (SELECT 1 FROM provider_logins WHERE id=?1)
    AND NOT EXISTS (SELECT 1 FROM provider_logins
-                    WHERE source=?2 AND attempted_at BETWEEN ?3 AND ?7)`;
+                    WHERE source=?2 AND attempted_at BETWEEN ?3 AND ?7)
+   AND NOT EXISTS (SELECT 1 FROM provider_logins
+                    WHERE source=?2 AND channel='moneyforward-refresh'
+                      AND attempted_at BETWEEN ?8 AND ?7)`;
 // Handled only when the claim above took the row for this operation.
 const RECORD_CLAIM = `INSERT INTO login_notice_offers
   (operation_id, request_sha256, source, result, login_at, login_id, reason_code, decided_at)
@@ -633,6 +640,21 @@ export async function loginNoticeOffer(
         )
         .first<{ id: string }>();
       loginId = found?.id ?? null;
+      // A press of MoneyForward's 更新 is recorded before it is sent, and
+      // MoneyForward logs in a little later (ADR 0140, amendment 2026-12-24).
+      if (loginId === null && verdict.source === "epos") {
+        const pressed = await db
+          .prepare(FIND_LOGIN)
+          .bind(
+            verdict.source,
+            iso(verdict.from - REFRESH_LEAD),
+            iso(verdict.to),
+            "moneyforward-refresh",
+            iso(verdict.latest),
+          )
+          .first<{ id: string }>();
+        loginId = pressed?.id ?? null;
+      }
     } catch {
       log(verdict.source, "retryable_error", "store_unavailable");
       return receiptOf(offer, "retryable_error");
@@ -670,6 +692,7 @@ export async function loginNoticeOffer(
             decidedAt,
             iso(Date.parse(offer.source.receivedAt)),
             iso(verdict.loginAt + MINUTE - 1),
+            iso(verdict.loginAt - REFRESH_LEAD),
           )
       : verdict.kind === "reported"
         ? db

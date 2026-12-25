@@ -724,6 +724,44 @@ describe("EPOS Net and its independently witnessed MoneyForward minute", () => {
     expect(logged.join("")).not.toMatch(/ログイン日時|2026|01epos/u);
   });
 
+  test("each recorded press of MoneyForward's 更新 explains one notice up to five minutes later", async () => {
+    const early = await login("epos", "moneyforward-refresh", "2026-12-10T20:56:00.000Z");
+    const late = await login("epos", "moneyforward-refresh", "2026-12-10T20:59:30.000Z");
+    await login("epos", "moneyforward-refresh", "2026-12-10T20:55:59.999Z");
+    await login("epos", "moneyforward-refresh", "2026-12-10T21:00:54.000Z");
+    const claimed: unknown[] = [];
+    for (let notice = 0; notice < 2; notice += 1) {
+      const request = await offer(epos);
+      expect((await loginNoticeOffer(db, request, clock)).result).toBe("handled");
+      claimed.push(
+        store.db
+          .query("SELECT id FROM provider_logins WHERE claimed_by=?")
+          .get(request.operationId),
+      );
+    }
+    expect(claimed).toEqual([{ id: late }, { id: early }]);
+    // A third login in that minute is somebody else's.
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
+  });
+
+  test("the stored index does not explain a second notice for a press recorded a minute earlier", async () => {
+    capture();
+    await login("epos", "moneyforward-refresh", "2026-12-10T20:59:50.000Z");
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("handled");
+    expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
+    expect(store.db.query("SELECT count(*) n FROM provider_logins").get()).toEqual({ n: 1 });
+  });
+
+  test("the collector's own login in the stated minute is claimed before a press", async () => {
+    await login("epos", "moneyforward-refresh", "2026-12-10T21:00:20.000Z");
+    const own = await login("epos", "epos-net", "2026-12-10T21:00:10.000Z");
+    const request = await offer(epos);
+    expect((await loginNoticeOffer(db, request, clock)).result).toBe("handled");
+    expect(
+      store.db.query("SELECT id FROM provider_logins WHERE claimed_by=?").get(request.operationId),
+    ).toEqual({ id: own });
+  });
+
   test("a matching refresh cannot acknowledge another notice for a claimed direct attempt", async () => {
     capture();
     await login("epos", "epos-net", "2026-12-10T21:00:04.000Z");
@@ -814,7 +852,9 @@ describe("EPOS Net and its independently witnessed MoneyForward minute", () => {
     const plan = (
       store.db
         .query(`EXPLAIN QUERY PLAN ${claim[0]!}`)
-        .all("id", "epos", minute, "operation", minute, minute, minute) as { detail: string }[]
+        .all("id", "epos", minute, "operation", minute, minute, minute, minute) as {
+        detail: string;
+      }[]
     ).map((step) => step.detail);
     expect(plan.join("\n")).not.toMatch(
       /MATERIALIZE observation_|SCAN (?:t|l|a|r|pub|fetch_\w+|aggregator_\w+)\b/u,

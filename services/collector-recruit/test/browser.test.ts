@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { _connectToBrowser } from "@cloudflare/puppeteer/internal/common/BrowserConnector.js";
 import { chromium } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { capture, type RecruitFailure } from "../src/collection";
 import { INQUIRIES, ORIGIN, type Source } from "../src/inquiry";
 import { FORM, render, sample } from "./markup";
@@ -161,7 +162,7 @@ for (const source of ["recruit-point", "ponta"] as const)
     expect(posts).toEqual([LOGIN_POST]);
     expect(closed).toBe(1);
     expect(lines.length).toBeGreaterThan(0);
-    expect(lines.join("\n")).not.toMatch(/synthetic@example|private-member-name|1,380|1200/u);
+    expect(traceText(lines)).not.toMatch(/synthetic@example|private-member-name|1,380|1200/u);
   });
 
 test("any other page after the submit ends the run with its own reason", async () => {

@@ -245,5 +245,131 @@
     "other-month": {
       "error": true
     }
+  },
+  "smart-ex-usage-history": {
+    "window-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:usage",
+          "externalId": "smart-ex:usage-history:e802353ec397f8a203340a348c9553ae:0",
+          "status": "reported-purchase",
+          "amountText": "12340",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 12340,
+          "asOf": "2096-02-03",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "description": "購入",
+          "rawLocator": "json:$.reservations[0].rows[0]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture",
+              "amountBasis": "charged-to-card",
+              "dateBasis": "billing-day",
+              "reservationNumber": "0002",
+              "rideDate": "2096-02-10",
+              "window": {
+                "from": "2094-12-01",
+                "to": "2096-02-29"
+              }
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:usage",
+          "externalId": "smart-ex:usage-history:2b5c64a95db5d28574dd4c53a6e8db99:0",
+          "status": "reported-refund-fee",
+          "amountText": "560",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 560,
+          "asOf": "2095-11-20",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "description": "払戻手数料",
+          "rawLocator": "json:$.reservations[1].rows[0]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture",
+              "amountBasis": "charged-to-card",
+              "dateBasis": "billing-day",
+              "reservationNumber": "0001",
+              "rideDate": null,
+              "window": {
+                "from": "2094-12-01",
+                "to": "2096-02-29"
+              }
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:usage",
+          "externalId": "smart-ex:usage-history:3ce0b145af56c4192b826e7f6e31c3d5:0",
+          "status": "reported-cancellation",
+          "amountText": "-7890",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": -7890,
+          "asOf": "2095-11-20",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "description": "取消",
+          "rawLocator": "json:$.reservations[1].rows[1]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture",
+              "amountBasis": "charged-to-card",
+              "dateBasis": "billing-day",
+              "reservationNumber": "0001",
+              "rideDate": null,
+              "window": {
+                "from": "2094-12-01",
+                "to": "2096-02-29"
+              }
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "smart-ex:member:usage",
+          "externalId": "smart-ex:usage-history:045381a7ff9744a32289de11f3b3b557:0",
+          "status": "reported-purchase",
+          "amountText": "7890",
+          "amountScale": 0,
+          "currency": "JPY",
+          "amountMinor": 7890,
+          "asOf": "2095-11-02",
+          "observedAt": "2096-03-01T00:00:00.000Z",
+          "description": "購入",
+          "rawLocator": "json:$.reservations[1].rows[2]",
+          "extra": {
+            "_kogane": {
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture",
+              "amountBasis": "charged-to-card",
+              "dateBasis": "billing-day",
+              "reservationNumber": "0001",
+              "rideDate": null,
+              "window": {
+                "from": "2094-12-01",
+                "to": "2096-02-29"
+              }
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "explicit-empty": {
+      "observations": [],
+      "warnings": []
+    },
+    "count-differs": {
+      "error": true
+    }
   }
 }

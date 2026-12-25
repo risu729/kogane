@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { afterEach, expect, it, vi } from "vitest";
+import { maskRandomTokens } from "../../../packages/application/test/random-tokens";
 import { readTerminal } from "../../../packages/collection/src/index";
 import {
   FUMI_MANIFEST_JSON,
@@ -219,7 +220,7 @@ it("asks for a retry when DATA refuses the write, then stores the same offer", a
   put.mockRestore();
   expect((await stub.fumiOffer(request)).result).toBe("handled");
   expect(await stored(request)).not.toBeNull();
-  const text = lines.join("\n");
+  const text = maskRandomTokens(lines.join("\n"));
   expect(text).toContain('"reason":"store_failed","storeReason":"object_put_failed"');
   for (const value of ["SYNTHETIC SHOP", "1,200", "1200", env.VPOINT_PAY_EMAIL_RECIPIENT])
     expect(text).not.toContain(value);

@@ -4,8 +4,9 @@ import {
   deferralUnions,
   longestDeferral,
   nextNominal,
+  MAX_EXTRA_RUNS,
+  validPattern,
   validMaintenance,
-  wallTimeInstant,
   type MaintenanceRule,
 } from "../src/schedule-model";
 import {
@@ -72,6 +73,46 @@ test("nonexistent Sydney wall time skips one day; repeated time executes once", 
   const first = nextNominal(daily, "Australia/Sydney", ms("2026-04-04T14:00:00.000Z"));
   expect(first).toBe(ms("2026-04-04T15:30:00.000Z"));
   expect(nextNominal(daily, "Australia/Sydney", first)).toBe(ms("2026-04-05T16:30:00.000Z"));
+});
+test("a daily job with extra runs answers the earliest of its runs", () => {
+  const pattern = {
+    kind: "daily" as const,
+    time: "06:00",
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    extraRuns: [{ time: "18:00", weekdays: [1, 2, 3, 4, 5] }],
+  };
+  expect(validPattern(pattern)).toBe(true);
+  const after = (value: string) =>
+    new Date(nextNominal(pattern, "Asia/Tokyo", ms(value))).toISOString();
+  // Friday 2026-01-09: 06:00 and 18:00 in Tokyo.
+  expect(after("2026-01-08T20:59:59.999Z")).toBe("2026-01-08T21:00:00.000Z");
+  expect(after("2026-01-08T21:00:00.000Z")).toBe("2026-01-09T09:00:00.000Z");
+  expect(after("2026-01-09T09:00:00.000Z")).toBe("2026-01-09T21:00:00.000Z");
+  // Saturday and Sunday have only the morning run.
+  expect(after("2026-01-09T21:00:00.000Z")).toBe("2026-01-10T21:00:00.000Z");
+  expect(after("2026-01-10T21:00:00.000Z")).toBe("2026-01-11T21:00:00.000Z");
+});
+test("extra runs are closed, bounded and at distinct times", () => {
+  const daily = { kind: "daily", time: "06:00", weekdays: [1] };
+  const run = (time: string) => ({ time, weekdays: [1] });
+  expect(validPattern(daily)).toBe(true);
+  const bounded = ["07:00", "08:00", "09:00", "10:00"].map(run);
+  expect(validPattern({ ...daily, extraRuns: bounded.slice(0, MAX_EXTRA_RUNS) })).toBe(true);
+  for (const extraRuns of [
+    undefined,
+    null,
+    [],
+    {},
+    bounded.slice(0, MAX_EXTRA_RUNS + 1),
+    [run("06:00")],
+    [run("07:00"), run("07:00")],
+    [run("24:00")],
+    [{ time: "07:00", weekdays: [] }],
+    [{ time: "07:00", weekdays: [7] }],
+    [{ ...run("07:00"), kind: "daily" }],
+  ])
+    expect(validPattern({ ...daily, extraRuns })).toBe(false);
+  expect(validPattern({ kind: "interval", minutes: 5, extraRuns: [run("07:00")] })).toBe(false);
 });
 // Sydney moves its clocks from 02:00 standard time to 03:00 summer time on
 // Sunday 2026-10-04 (2026-10-03T16:00:00Z); 02:00–02:59 does not exist that day.
@@ -195,11 +236,7 @@ test("on the fall-back day a repeated window start keeps its first occurrence", 
     ms("2026-04-04T16:45:00.000Z"),
   );
 });
-test("a dated survey time and a daily run in the skipped hour stay unplaced", () => {
-  expect(wallTimeInstant(Date.UTC(2026, 9, 4), "02:30", "Australia/Sydney")).toBeNull();
-  expect(wallTimeInstant(Date.UTC(2026, 9, 4), "03:00", "Australia/Sydney")).toBe(
-    ms("2026-10-03T16:00:00.000Z"),
-  );
+test("a daily run in the skipped hour stays unplaced", () => {
   const daily = { kind: "daily" as const, time: "02:00", weekdays: [0] };
   expect(nextNominal(daily, "Australia/Sydney", ms("2026-10-03T00:00:00.000Z"))).toBe(
     ms("2026-10-10T15:00:00.000Z"),
