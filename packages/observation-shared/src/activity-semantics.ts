@@ -205,6 +205,7 @@ export function classifyActivity(input: {
       "mizuho-bank/mizuho-ordinary-history",
       "sbi-shinsei-bank/sbi-shinsei-top-balances-and-activity",
       "sbi-shinsei-bank/sbi-shinsei-savings-activity",
+      "sumishin-sbi-bank/sumishin-sbi-bank-activity",
       "sbi-vc-trade/sbi-vc-cashflows",
       "mobile-suica/mobile-suica-sf-history",
       "prestia/prestia-bank-activity",

@@ -20,7 +20,7 @@ export class KoganeLogin extends WorkerEntrypoint {
     if (token !== "synthetic-token" || consumer !== "kogane") return { status: "refused" };
     if (url !== "https://order.yodobashi.com/yc/login/index.html") return { status: "none" };
     const { MEMBER_ID: username, PASSWORD: password } = this.env;
-    return { status: "ok", logins: [{ name: null, username, password }] };
+    return { status: "ok", logins: [{ username, password }] };
   }
 }
 export default {};

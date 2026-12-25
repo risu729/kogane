@@ -2145,6 +2145,17 @@
       "sha256": "c49c8b84f3e56c483161a73e1b99b70c71b3de250b9ee73787941f874b5fd0cb"
     },
     {
+      "file": "0184_sumishin_sbi_bank.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "e8c97829fae9c42e12bf66d5dd4ed1d36835f22cad5e5d0c3218291a8d39922b"
+    },
+    {
       "file": "0185_securities_trades.sql",
       "statementCount": 4,
       "insertStatements": [
@@ -26375,6 +26386,7 @@
       "0179_jmb_miles_activity.sql",
       "0180_trade_event_kind.sql",
       "0182_card_use_notice_observations.sql",
+      "0184_sumishin_sbi_bank.sql",
       "0185_securities_trades.sql"
     ],
     "schemaSha256": "f8a7af57aa807d11a3a3784d9c603f365fc1731327af189106d79a9ccc1ab914"

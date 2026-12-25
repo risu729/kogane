@@ -35,13 +35,6 @@ export class CookieJar {
       .join("; ");
   }
 
-  /** A copy whose later changes stay its own. */
-  clone(): CookieJar {
-    const copy = new CookieJar();
-    for (const [key, cookie] of this.#cookies) copy.#cookies.set(key, { ...cookie });
-    return copy;
-  }
-
   safeSummary(): string {
     return [...this.#cookies.values()]
       .map(({ name, domain, path, revision }) => `${domain}${path}:${name}#${revision}`)

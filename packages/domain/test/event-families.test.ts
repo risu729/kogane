@@ -115,7 +115,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(36);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(37);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -139,7 +139,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(53);
+    expect(memberships).toBe(54);
   });
 
   test("only Vpass/MyJCB card purchases, SMBC and SBI Shinsei card settlement debits and SBI Securities executions have writers", () => {
@@ -196,6 +196,7 @@ describe("registry entries", () => {
       "sbi-shinsei-bank/sbi-shinsei-savings-activity",
       "sbi-shinsei-bank/sbi-shinsei-top-balances-and-activity",
       "smbc-bank/smbc-direct-transactions",
+      "sumishin-sbi-bank/sumishin-sbi-bank-activity",
       "v-point-pay/v-point-pay-notification-event",
     ]);
     expect(by((entry) => entry.identity.externalId === "none")).toEqual([

@@ -600,8 +600,7 @@ was contacted and no production bucket was read or written.
 | `account-detail-NN.html`        | `provider_response`  |
 | `account-NN-month-YYYY-MM.html` | `provider_response`  |
 | `account-NN-asset-history.js`   | `provider_response`  |
-| `link-list-before.json`         | `provider_response`  |
-| `link-list-after.json`          | `provider_response`  |
+| `link-list.json`                | `provider_response`  |
 | `manifest.json`                 | `collector_manifest` |
 
 Sanitizer: none is applied to the pages — the retired legacy path stored
@@ -620,7 +619,7 @@ Terminal fields: `producer: collector-moneyforward-me`; one unit per account
 [asset history](sources/moneyforward.md#daily-asset-history-observed-2026-12-24)
 (evidence only: no parser, and a run without it is still complete) — the
 run-wide `accounts.html` index and the
-[lists of every link](sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)
+[list of every link](sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)
 (evidence only, as the asset history) belong to no unit; `declared_coverage`
 month ranges cover only consecutive monthly fragments actually captured for each
 account. One contiguous interval retains `months-<unit>`; gaps split it into
@@ -942,8 +941,9 @@ one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
 
 ### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
 
-The [Worker](../services/collector-wester-points/README.md) signs in once with a
-fresh Browser Run session and reads the
+The [Worker](../services/collector-wester-points/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
 CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
 the run.

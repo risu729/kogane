@@ -574,8 +574,9 @@ for current behavior.
   — accepted; `moneyforward-link-status` emits closed `aggregator_link_status`
   rows (migration 0113), joined to the account within the same fetch run only;
   owner decision 2026-11-29: a link error is listed on the status view without
-  changing the job state; the 2026-12-24 amendment presses
-  MoneyForward's 更新 for every healthy link once a day before the collection
+  changing the job state; MoneyForward refused the
+  daily presses of 更新 that the 2026-12-24 amendment added, so since the
+  2026-12-25 amendment a run only reads the list of every link
 - [ADR 0133: The Processor reviews every MoneyForward connection against the direct captures by account number](0133-processor-account-connection-reviews.md)
   — accepted (part of #545; owner-chosen 2026-11-29); lane
   `account_connection_review` gated once per complete MoneyForward run, SBI
@@ -647,9 +648,10 @@ for current behavior.
   recognizes MoneyForward when SBI Securities explicitly names it. A second
   2026-12-21 amendment (proposed) adds EPOS Net (manifest 1.2.0), explained by
   Kogane's own login or by one MoneyForward refresh of EPOS in the stated
-  minute. The 2026-12-24 amendment explains an EPOS notice by the
-  press of MoneyForward's 更新 that Kogane recorded up to four minutes earlier.
-  All other notices go to Fumi's rules.
+  minute. The 2026-12-24 amendment explains an EPOS notice by the press of
+  MoneyForward's 更新 that Kogane recorded up to four minutes earlier; it has no
+  effect since 2026-12-25, because the presses stopped. All other notices go to
+  Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
   reported payments, points and prepaid balances distinct. A proposed amendment
@@ -717,3 +719,8 @@ for current behavior.
   — accepted; the owner chose the connection form on 2026-12-25. A Worker
   binding carries the sign-in address, and Recludat checks which Worker calls;
   Kogane will keep no password and no passkey key. Yodobashi moves first.
+  Amendment 2026-12-25 (accepted): the vault item names the collector, and
+  several accounts of one site are all returned
+- [ADR 0161 – Read the main yen deposit of ドコモSMTBネット銀行 from the JSON of its own pages](0161-sumishin-sbi-bank-deposit.md)
+  — proposed until the PR merges. One deposit balance and its rows by month with
+  the bank's own row number; other products are named by place, not guessed.

@@ -82,6 +82,7 @@ test("extraction retains the frozen base SQL apart from history gates and captur
     .replace(",\n                           'smart-ex-usage-history'\n", "\n")
     .replace(",\n                           'prestia-bank-statement'\n", "\n")
     .replace("                           'mizuho-ordinary-history',\n", "")
+    .replace("                           'sumishin-sbi-bank-activity',\n", "")
     .replace(",\n                           'mercari-sales-history'\n", "\n")
     .replace(
       ") THEN 'sony-bank-deposit-history'\n                        WHEN p.parser_name = 'sbi-shinsei-savings-activity' THEN 'sbi-shinsei-top-balances-and-activity' ELSE p.parser_name END,",

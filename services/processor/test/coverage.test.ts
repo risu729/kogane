@@ -261,6 +261,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
     "sony-bank-document-metadata",
     "sony-bank-realised-gains",
     "st-george-balances",
+    "sumishin-sbi-bank-balance",
     "vpass-credit-snapshot",
     "wester-points-balance",
     "yodobashi-balance",

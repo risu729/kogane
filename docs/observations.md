@@ -142,6 +142,17 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
+## ドコモSMTBネット銀行 yen deposit
+
+[ADR 0161](adr/0161-sumishin-sbi-bank-deposit.md) reads the JSON of the
+[balance and statement pages](sources/sumishin-sbi-bank.md#route-check-2026-12-25-utc).
+`sumishin-sbi-bank-balance` emits one `account_balance` in JPY for the main
+account's ordinary deposit. `sumishin-sbi-bank-activity` reads one month of its
+statement from the unit `activity:JPY:YYYY-MM`, with the bank's `irideDetailNo`
+as the external id and the sign taken from the deposit or withdrawal column.
+Other products are not read; the balance parse names their place in an
+informational issue.
+
 ## JMB valid miles and activity
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one

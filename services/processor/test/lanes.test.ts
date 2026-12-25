@@ -198,6 +198,7 @@ test("harness applies every Layer B migration in order through 0185", () => {
     "0181_myjcb_jpoint_history_policy_1_0_3.sql",
     "0182_card_use_notice_observations.sql",
     "0183_st_george_balances_policy_1_1_0.sql",
+    "0184_sumishin_sbi_bank.sql",
     "0185_securities_trades.sql",
   ]);
   expect([...names].sort()).toEqual(names);

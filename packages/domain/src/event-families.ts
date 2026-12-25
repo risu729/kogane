@@ -734,6 +734,16 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     families: [unsupported("bank-movement", "identity_fingerprint_only", "counterpart_not_stated")],
   },
   {
+    // `irideDetailNo`; no status; one deposit and one withdrawal column.
+    sourceId: "sumishin-sbi-bank",
+    parserName: "sumishin-sbi-bank-activity",
+    observationKinds: ["transaction"],
+    identity: identity("provider_id", "identityOrigin", "provider"),
+    statuses: ABSENT,
+    providerLinks: NO_LINK,
+    families: [unsupported("bank-movement", "counterpart_not_stated")],
+  },
+  {
     // The id is the SHA-256 of the stored notification message: for a direct
     // delivery the outer message hash, for a forwarded one not (so two
     // deliveries of one notice can carry two ids). The parser records it as

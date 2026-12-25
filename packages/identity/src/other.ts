@@ -24,6 +24,7 @@ const LABELS: ReadonlyMap<string, string> = new Map([
   ["st-george", "St.George"],
   ["sony-bank", "ソニー銀行"],
   ["sbi-shinsei-bank", "SBI新生銀行 預金口座"],
+  ["sumishin-sbi-bank", "ドコモSMTBネット銀行 円普通預金"],
   ["sbi-vc-trade", "SBI VCトレード口座"],
   ["recruit-point", "リクルートポイント"],
   ["jal", "JAL"],
@@ -314,6 +315,11 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
           input.currency;
         if (native) plan.account.key.push("unit", native);
       }
+      break;
+    case "sumishin-sbi-bank":
+      // The balance and statement pages open on the login's one main account.
+      if (a === "sumishin-sbi-bank:main:ordinary:JPY")
+        account("deposit", "main-account-yen-ordinary-scope");
       break;
     case "sbi-vc-trade":
       if (a === "sbi-vc-trade:main")
