@@ -31,7 +31,7 @@ import { fullCoreSchema } from "../../read-model/test/card-usage-scale-fixture.t
 import { confirmedLink, QualityStore } from "../../read-model/test/collection-quality-fixture.ts";
 import { recordUsageCheckAnswers } from "../../storage-d1/src/core/usage-checks.ts";
 import { sqliteD1 } from "../../storage-d1/test/sqlite.ts";
-import { USAGE_CHECKS, type UsageCheck } from "../src/collection/usage-checks.ts";
+import { USAGE_CHECKS, usageChecks, type UsageCheck } from "../src/collection/usage-checks.ts";
 import {
   directJobOf,
   jobCoreSources,
@@ -62,8 +62,12 @@ function executor(store: QualityStore): SqlExecutor {
   };
 }
 
-async function status(store: QualityStore): Promise<CollectionStatus> {
-  const answer = await queryCollectionQualityStatus(executor(store), { asOf: AS_OF });
+/** The real sources' usage checks are left out: each is overdue in a store no run answered. */
+async function status(
+  store: QualityStore,
+  checksOf: (source: string) => readonly UsageCheck[] = () => [],
+): Promise<CollectionStatus> {
+  const answer = await queryCollectionQualityStatus(executor(store), { asOf: AS_OF, checksOf });
   // Every answer meets the wire contract, on the path the route serves it.
   expect(validCollectionStatus(answer)).toBe(true);
   expect(validApiResponse("/api/collection-quality", answer)).toBe(true);
@@ -1052,7 +1056,8 @@ describe("the summary is held to 8 KB (ADR 0045, amendment 2026-12-25)", () => {
           `row-${ordinal}`,
         ],
       );
-    const answer = await status(store);
+    const answer = await status(store, usageChecks);
+    expect(answer.sources.some((entry) => (entry.uncollectedUse ?? []).length > 0)).toBe(true);
     expect(
       answer.sources.find((entry) => entry.job === "moneyforward-me")!.providerLinkErrors,
     ).toHaveLength(4);
@@ -1091,7 +1096,7 @@ describe("the summary is held to 8 KB (ADR 0045, amendment 2026-12-25)", () => {
         finishedAt: at(19, "21:04:11.123"),
         status: "completed",
       });
-    const answer = await status(store);
+    const answer = await status(store, usageChecks);
     const names = Object.values(USAGE_CHECKS)
       .flat()
       .map((entry) => entry.check);
@@ -1353,6 +1358,19 @@ describe("usage checks (ADR 0152)", () => {
       ],
     });
     expect((await line(store, "sony-bank")).uncollectedUse).toBeUndefined();
+  });
+
+  test("the view reads the real sources' checks when it is given none", async () => {
+    const store = new QualityStore();
+    const read = async () =>
+      (await queryCollectionQualityStatus(executor(store), { asOf: AS_OF })).sources.find(
+        (entry) => entry.job === "moneyforward-me",
+      )!.uncollectedUse;
+    const { check } = USAGE_CHECKS["moneyforward-me"]![0]!;
+    expect(await read()).toMatchObject([{ check, state: "overdue", checkedAt: null }]);
+    const answers = { [`${check}/bank-a`]: "unused", [`${check}/bank-b`]: "in_use" } as const;
+    await answered(store, at(19), answers, "moneyforward-me");
+    expect(await read()).toMatchObject([{ check, state: "in_use", checkedAt: at(19) }]);
   });
 
   test("an unused answer lists nothing; one in use degrades the job until a run reads unused", async () => {

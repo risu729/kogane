@@ -364,6 +364,29 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
         run: node "${CONTAINER_GUARD}" normalize
+      - name: Drop the hostname that infra manages from an older target
+        # Older commits declare the App's hostname, and deploying one would
+        # try to attach it again. The rest of the target is deployed as it was
+        # (docs/ci-cd.md, App hostname). A declaration in any other form is
+        # refused. Every mode needs it, a resume too: the restored release
+        # holds no cloudflare.config.ts, and the manifest hashes that file.
+        if: ${{ steps.decide.outputs.proceed == 'true' }}
+        run: |-
+          host='kogane-mcp\.takuk\.me'
+          cf="/^ *domains: \\[\"${host}\"\\],\$/d"
+          route="\\{ \"pattern\": \"${host}\", \"custom_domain\": true \\}"
+          wrangler="/^ *\"routes\": \\[${route}\\],\$/d"
+          for file in services/app/cloudflare.config.ts \
+            services/app/wrangler.jsonc; do
+            # Targets from before cf have no cloudflare.config.ts.
+            if [[ ! -f ${file} ]]; then continue; fi
+            sed -i -E -e "${cf}" -e "${wrangler}" "${file}"
+            if grep -q "${host}" "${file}"; then
+              echo "The target declares the App hostname in an unknown form;" \
+                "no production change was made." >&2
+              exit 1
+            fi
+          done
       - name: Stamp the release sha into the deployed configurations
         # A deployed Worker can only answer "which commit are you" if the sha is
         # in its configuration, and the pinned deploy Action has no input for a
@@ -1430,16 +1453,6 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Remove the cf build of the EPOS collector
-        # Every Worker is built for both CLIs. Wrangler refuses to deploy beside
-        # a cf build. Nothing after this step reads the one of EPOS.
-        if: >-
-          ${{ steps.decide.outputs.proceed == 'true' &&
-          contains(fromJson(steps.select.outputs.selected),
-          'epos-worker') &&
-          !contains(fromJson(steps.select.outputs.cf-selected),
-          'epos-worker') }}
-        run: rm -rf services/collector-epos/.cloudflare/output
       - name: Deploy the EPOS collector
         id: deploy-epos-worker
         if: >-
