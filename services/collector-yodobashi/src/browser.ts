@@ -153,6 +153,9 @@ export async function openSession(
   const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
   try {
     const page = await step(trace, "member-tab", "browser-unavailable", () => browser.newPage());
+    // The provider leaves a browser that names itself headless without an answer.
+    // The owner chose the ordinary name for this collector (ADR 0144, 2026-12-25).
+    await page.setUserAgent((await browser.userAgent()).replace("HeadlessChrome/", "Chrome/"));
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
     page.setDefaultTimeout(navigationMs);
     let stopWaiting = () => {};

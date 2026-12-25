@@ -560,8 +560,41 @@ export async function handleMcp(
   return response;
 }
 
+/** The MCP revisions the request log names; any other header value is `other`. */
+const LOGGED_REVISIONS = [
+  "2024-10-07",
+  "2024-11-05",
+  "2025-03-26",
+  "2025-06-18",
+  "2025-11-25",
+  "2026-07-28",
+] as const;
+
+/** What the request log says of one `/mcp` request's protocol: closed values only. */
+interface McpLogFields {
+  /** Which of the two paths of `serve` answered it. */
+  mcpEra: "legacy" | "stateless";
+  /** Its `MCP-Protocol-Version` header; `none` without one, as an `initialize` usually is. */
+  mcpVersion: (typeof LOGGED_REVISIONS)[number] | "none" | "other";
+}
+const logged = new WeakMap<Request, McpLogFields>();
+
+/** The protocol fields of a `/mcp` request that reached the SDK; nothing on any other request. */
+export function mcpLogFields(request: Request): McpLogFields | Record<string, never> {
+  return logged.get(request) ?? {};
+}
+
 async function serve(request: Request, factory: () => Server): Promise<Response> {
-  if (await isLegacyRequest(request, undefined, { maxRequestBodySize: MAX_REQUEST_BYTES })) {
+  const legacy = await isLegacyRequest(request, undefined, {
+    maxRequestBodySize: MAX_REQUEST_BYTES,
+  });
+  const header = request.headers.get("mcp-protocol-version");
+  logged.set(request, {
+    mcpEra: legacy ? "legacy" : "stateless",
+    mcpVersion:
+      header === null ? "none" : (LOGGED_REVISIONS.find((known) => known === header) ?? "other"),
+  });
+  if (legacy) {
     const server = factory();
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

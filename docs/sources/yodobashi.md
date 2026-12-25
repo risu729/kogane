@@ -144,8 +144,10 @@ through Cloudflare's Browser Rendering API used no login:
 The provider therefore seems to hold back a browser that says it is automated.
 Naming another browser would hide that, which
 [the collector guide](../new-collectors.md#1-order-of-work) leaves to the owner.
-Until the owner decides, no further collection is requested and the schedule
-stays disabled.
+The owner chose the ordinary name on 2026-12-25 at 12:06 UTC, with one sign-in
+attempt
+([ADR 0144](../adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
+The schedule stays disabled until the owner has seen the result of that attempt.
 
 ### Account inquiry projection
 

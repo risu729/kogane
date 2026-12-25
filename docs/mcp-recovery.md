@@ -170,8 +170,8 @@ configured, and the queried suppression list was empty. These receiving-side
 observations do not identify a sender-side suppression or the precise delivery
 failure.
 
-The [Mikoto investigation](https://github.com/risu729/mikoto/issues/123)
-records a similar Managed OAuth/private-flow failure. Its merged
+The [Mikoto investigation](https://github.com/risu729/mikoto/issues/123) records
+a similar Managed OAuth/private-flow failure. Its merged
 [PR #143](https://github.com/risu729/mikoto/pull/143) moved the MCP handler to
 the hostname root and replaced a path-scoped Protected MCP server record.
 Kogane's origin Access destination already covers its hostname root. Mikoto's
@@ -179,10 +179,12 @@ later merged [PR #222](https://github.com/risu729/mikoto/pull/222) records that
 the WARP-connected login failure persisted with separate hostnames, a root
 handler and `allow_authenticate_via_warp: false`; it also removed a redundant
 WARP-requiring policy attachment from Mikoto's MCP application. Mikoto's
-identity-only MCP policy differs from Kogane's required Gateway policy.
-No proven workaround preserving Kogane's policy was found in that evidence.
-The current state remains **reauthentication required**, with no successful
-end-to-end recovery.
+identity-only MCP policy differs from Kogane's required Gateway policy. No
+proven workaround preserving Kogane's policy was found in that evidence. On
+2026-11-04 the state was **reauthentication required**, with no successful
+end-to-end recovery. On 2026-12-24 the Portal listed Kogane as `ready`, and
+reads through it succeeded
+([#684](https://github.com/risu729/kogane/issues/684)).
 
 ## Portal grant lifetime and re-authentication (2026-11-08)
 

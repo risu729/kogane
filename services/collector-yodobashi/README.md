@@ -29,6 +29,13 @@ sent to the provider:
 | `login-disconnected` | Recludat has no usable connection to Bitwarden |
 | `login-unavailable` | Both attempts failed: no identity token, no answer within 60 seconds, a failed call or a temporary failure that the vault reported |
 
+The browser names itself `Chrome` instead of `HeadlessChrome` in its user agent,
+because the provider does not answer the second name. The owner decided this
+([ADR 0144](../../docs/adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
+With a name set this way the browser also stops sending its `sec-ch-ua` client
+hints and `navigator.userAgentData` is empty. `navigator.webdriver` stays
+`true`.
+
 1. Open the account page. The provider redirects a signed-out visitor to its
    sign-in page and is expected to return there afterwards.
 2. Check the address, the form, its POST address, the exact values of the two
@@ -105,14 +112,15 @@ outcome of the balance.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one collection. Two on 2026-12-25 read the login, but
-   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc);
-   the owner decides whether there is a further one. A `login-` code from the
-   table above is about the vault; the provider was not contacted. On
+   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc).
+   The owner allowed one further run, with the changed browser name and one
+   sign-in attempt; whatever it ends with, ask before another. A `login-` code
+   from the table above is about the vault; the provider was not contacted. On
    `verification-required`, `access-refused` or `login-unconfirmed`, read the
    `collector-trace` lines of the run before any second attempt.
 3. Check the published balance and its reward holding. Then enable the
-   schedule. If
-   the history asked for the password again, replace the check with the reason
+   schedule, once the owner has seen the result of that run. If the history
+   asked for the password again, replace the check with the reason
    `no_page` in `WITHOUT_USAGE_CHECK`, or it reads overdue after 35 days.
 
 ## Local verification
