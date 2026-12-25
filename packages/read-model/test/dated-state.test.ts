@@ -144,9 +144,8 @@ describe("the snapshot a cutoff chooses", () => {
       });
     const older = capture("2026-09-08T01:00:00Z", "1.0.1", 100);
     capture("2026-09-10T01:00:00Z", ST_GEORGE.version, 300);
-    const read = (date: string) =>
-      balances(store, date).map((row) => [row.parse_run_id, row.amount_text]);
-    expect(read("2026-09-09")).toEqual([[older.parse, "1.00"]]);
+    const read = (date: string) => balances(store, date).map((row) => [row.id, row.amount_text]);
+    expect(read("2026-09-09")).toEqual([[older.balances[0]!, "1.00"]]);
     expect(balances(store, "2026-09-10").map((row) => row.amount_text)).toEqual(["3.00"]);
     // Read again: the same capture's newer result replaces the older one.
     const again = older.parse + 1_000;
@@ -154,9 +153,11 @@ describe("the snapshot a cutoff chooses", () => {
       "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,?,'2026-09-11','ok','[]')",
       [again, older.artifact, ST_GEORGE.parser, ST_GEORGE.version],
     );
-    store.db.run(
-      "INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,raw_locator,extra_json) SELECT ?,source_account,metric,amount_minor,amount_text,amount_scale,instrument,raw_locator,extra_json FROM balance_observations WHERE parse_run_id=?",
-      [again, older.parse],
+    const reread = Number(
+      store.db.run(
+        "INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,raw_locator,extra_json) SELECT ?,source_account,metric,amount_minor,amount_text,amount_scale,instrument,raw_locator,extra_json FROM balance_observations WHERE parse_run_id=?",
+        [again, older.parse],
+      ).lastInsertRowid,
     );
     store.db.run(
       `INSERT INTO parse_coverage_claims(parse_run_id,claim_id,scope_key,mode,completeness,membership_complete,observed_count,expected_count,evidence_refs_json,policy_version,failure_cause,absence_meaning,parent_run_status,parent_run_failure_count)
@@ -167,7 +168,7 @@ describe("the snapshot a cutoff chooses", () => {
       "UPDATE published_parse_runs SET parse_run_id=?,parser_version=? WHERE fetch_artifact_id=?",
       [again, ST_GEORGE.version, older.artifact],
     );
-    expect(read("2026-09-09")).toEqual([[again, "1.00"]]);
+    expect(read("2026-09-09")).toEqual([[reread, "1.00"]]);
     // The control: the one policy that names a version admits no other.
     const foreign = {
       source: "sbi-securities",
