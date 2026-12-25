@@ -49,15 +49,18 @@ Three things are not covered:
 - Neither is a page that Chromium loads ahead because the bank's page asks for
   it (speculation rules). In a test only GET requests left that way.
 
-The run opens the login page and presses `パスキーでログイン` ("sign in with a
-passkey"). The [shared bridge](../../packages/collection/src/passkey-bridge.ts)
-puts a script into the page that takes the place of the browser's own passkey
-dialog. It hands the page's request to the Worker and gives the signature back
-to that request. The Worker answers only the first request of the tab's main
-frame, and takes the origin from the browser. An offer the page makes beside its
-form (`mediation: "conditional"`) stays unanswered. The `netbk-web` sign-in
-attempt is recorded with the signature in hand, before the page can send it. The
-user name and password form is never used.
+The run opens the login page and waits for the answer of `doAutoFilLogin`, which
+the page calls by itself when it is ready. It then presses `パスキーでログイン`
+("sign in with a passkey") and waits for the answer of `doPasskeyLogin`. A press
+before the page is ready is lost. The
+[shared bridge](../../packages/collection/src/passkey-bridge.ts) puts a script
+into the page that takes the place of the browser's own passkey dialog. It hands
+the page's request to the Worker and gives the signature back to that request.
+The Worker answers only the first request of the tab's main frame, and takes the
+origin from the browser. An offer the page makes beside its form
+(`mediation: "conditional"`) stays unanswered. The `netbk-web` sign-in attempt
+is recorded with the signature in hand, before the page can send it. The user
+name and password form is never used.
 
 One request that carries the signature may leave the browser. A second one is
 stopped, also when a redirect (307 or 308) asks for it; the run then ends as
@@ -110,7 +113,7 @@ first of them. A run is `partial` when only some units failed:
 
 | Code | Meaning |
 | --- | --- |
-| `login-form-unsupported` | The login page or its passkey link did not open; no signature was asked for |
+| `login-form-unsupported` | The login page did not open or did not become ready, or the bank did not answer the press of its passkey link; no signature was asked for |
 | `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no signature; nothing was sent. [Recludat's table](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane) says what each status means. It is not asked again in the run |
 | `passkey-unavailable` | The passkey was not signed with for another reason; nothing was sent |
 | `verification-required` | The bank asked for a one-time code or showed a CAPTCHA |
@@ -127,9 +130,7 @@ first of them. A run is `partial` when only some units failed:
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `sumishin-sbi-bank`. Whether the bank accepts
-   the passkey from Browser Run is unknown until then. So is whether the page
-   shows its passkey link in a browser without a passkey device; without the
-   link the run ends as `login-form-unsupported`. If the bank asks for more
+   the passkey from Browser Run is unknown until then. If the bank asks for more
    verification, stop and keep the schedule disabled.
 3. Record from the trace which address takes the signature and which requests
    follow until the home page. Limit the signature to that address and let the
