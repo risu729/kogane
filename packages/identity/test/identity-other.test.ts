@@ -322,6 +322,17 @@ describe("non-SBI account identification", () => {
       otherIdentity(input("d-point", "d-point:member", { currency: "JPY" })).account.status,
     ).toBe("unresolved");
   });
+  test("only the yen deposit of the main account is a deposit of ドコモSMTBネット銀行", () => {
+    const account = (reference: string) =>
+      otherIdentity(input("sumishin-sbi-bank", reference)).account;
+    expect(account("sumishin-sbi-bank:main:ordinary:JPY")).toMatchObject({
+      label: "ドコモSMTBネット銀行 円普通預金",
+      status: "provider-local",
+      role: "deposit",
+    });
+    for (const other of ["sumishin-sbi-bank:main:ordinary:USD", "sumishin-sbi-bank:main"])
+      expect(account(other).status).toBe("unresolved");
+  });
   test("EX points and their history identify one membership, never a trip or a card", () => {
     const member = "smart-ex:member:points";
     for (const suffix of ["", ":total", ":basic", ":limited"]) {
@@ -688,6 +699,19 @@ describe("non-SBI account identification", () => {
         status: "unresolved",
         reason: "unrecognized-source-account",
       });
+  });
+
+  test("the J-POINT account of the Kyoto debit card says so beside the root card's", () => {
+    const label = (account: string) =>
+      otherIdentity(input("myjcb", account, { kind: "balance", instrument: "J_POINT" })).account
+        .label;
+    for (const suffix of ["total", "acquired:2099-01-01"]) {
+      expect(label(`myjcb:synthetic--kyoto-jcb-debit:j-point:${suffix}`)).toBe(
+        "MyJCB J-POINT（京銀JCBデビット）",
+      );
+      expect(label(`myjcb:synthetic:j-point:${suffix}`)).toBe("MyJCB J-POINT");
+      expect(label(`myjcb:synthetic--other:j-point:${suffix}`)).toBe("MyJCB J-POINT");
+    }
   });
 
   test("a MyJCB J-POINT acquisition bucket keys the connection's total, never its own account", () => {

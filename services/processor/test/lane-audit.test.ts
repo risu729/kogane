@@ -132,6 +132,7 @@ test("the audited lanes are the ones that write decisions or proposals, and ever
     "own_transfer_auto",
     "purchase_recognition",
     "reconciliation_sweep",
+    "securities_trade_auto",
   ]);
   for (const lane of Object.keys(LANE_AUDIT))
     expect(Object.hasOwn(LANE_TICK_COUNTS, lane)).toBe(true);

@@ -1022,7 +1022,7 @@ test("moneyforward-me: an account without a ledger registers beside one with mon
       },
       {
         dataset: "link-list",
-        filename: "link-list-before.json",
+        filename: "link-list.json",
         mediaType: "application/json",
         body: `{"account_list":[]}`,
       },

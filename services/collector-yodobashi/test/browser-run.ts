@@ -9,6 +9,8 @@ export interface Answer {
   redirect?: string;
   status?: number;
   html?: string;
+  /** Accepts the request and never answers it. */
+  silent?: boolean;
 }
 
 /** A key and certificate for this process only. Chromium is told to accept it. */
@@ -34,18 +36,22 @@ async function debuggerAddress(stderr: ReadableStream<Uint8Array>): Promise<stri
   throw new Error("Chromium ended before it listened");
 }
 
-export function browserRun(answer: (method: string, url: string, body: string) => Answer) {
+export function browserRun(
+  answer: (method: string, url: string, body: string, userAgent: string) => Answer,
+) {
   const directory = mkdtempSync(join(tmpdir(), "yodobashi-browser-"));
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     tls: certificate(directory),
     async fetch(request) {
-      const { redirect, status, html } = answer(
+      const { redirect, status, html, silent } = answer(
         request.method,
         request.url.replace(`:${server.port}/`, "/"),
         await request.text(),
+        request.headers.get("user-agent") ?? "",
       );
+      if (silent) return new Promise<Response>(() => {});
       const headers = { "cache-control": "no-store", "content-type": "text/html; charset=utf-8" };
       return redirect
         ? new Response(null, { status: status ?? 302, headers: { ...headers, location: redirect } })

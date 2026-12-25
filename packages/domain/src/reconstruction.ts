@@ -92,6 +92,7 @@ export const PROVISIONAL_WRITERS = [
   "card-purchase-recognition-v1",
   "card-settlement-review",
   "own-transfer-v1",
+  "securities-trade-v1",
 ] as const;
 export type ProvisionalWriter = (typeof PROVISIONAL_WRITERS)[number];
 

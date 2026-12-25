@@ -217,7 +217,8 @@ Required Cloudflare resources/secrets:
   `VPOINT_PAY_EMAIL_RECIPIENT` address to the same Worker)
 - secret: `VPOINT_MEMBER_NUMBER`
 - secret: `VPOINT_EMAIL_RECIPIENT`
-- secret: `VPOINT_EMAIL_FORWARD_TO`
+- secret: `VPOINT_EMAIL_FORWARD_TO`; its source is GitHub
+  ([Worker secrets](../../docs/ci-cd.md#worker-secrets))
 - D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (execution lease, and the
   `provider_logins` row written before each code submission,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))

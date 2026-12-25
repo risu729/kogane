@@ -23,9 +23,8 @@ import {
   LOGIN_NOTICE_PLUGIN_ID,
   loginNoticeOffer,
   loginNoticeReceipt,
-  ownerRequestSha256,
-  sha256Hex,
 } from "../src/login-notice";
+import { ownerRequestSha256, sha256Hex } from "../src/fumi-offer";
 
 const mf = new Miniflare(
   convertV4MiniflareOptions({

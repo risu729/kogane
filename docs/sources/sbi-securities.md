@@ -223,6 +223,17 @@ to the old 90-day request as partial evidence. Deployment, a completed scheduled
 walk within the time limit, publication of every window and provider-count
 equality remain unverified; no manual collector invocation was performed.
 
+Rule `securities-trade-auto-v1` turns the listed executions into `trade` events
+([economic events](../economic-events.md#automatic-securities-trades)). A
+read-only CORE aggregate on 2026-12-24, for the rows this collector stored: 81
+domestic ids (80 株式現物買, one 株式現物売; custody labels 特定 and NISA(成))
+and 16 foreign ids (all `TRADE_BUY`), every published parse without a warning,
+and every run's windows covering January 1 of year minus two to the day of the
+run. One foreign execution is stored under two ids, because the provider changed
+the row the day after; only the one the newest run lists counts. The holdings
+page listed every security traded under 特定 at deposit type `0` and every one
+traded under NISA(成) at `H`.
+
 ### 2026-11-10: foreign trade price precision and empty cash metrics
 
 Read-only in-memory replay of stored evidence for

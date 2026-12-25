@@ -22,8 +22,26 @@ export async function extractPortfolio() {
   // snapshot. Require the whole source list to be present and inspectable.
   if (cards.some((card) => !visible(card))) fail();
   if (cards.length < 1 || cards.length > 20) fail();
+  // The labels of a transaction or savings account's card.
+  const labels = ["bsb-number", "account-number", "account-balance", "available-balance"];
+  const term = /term deposit|matur/i;
+  // The term deposit usage check (#1244): does the owner hold an account of
+  // another kind? How the bank shows one was never seen.
+  let termDeposit = "unused";
   const accounts = [];
   for (const card of cards) {
+    const terms = Array.from(card.querySelectorAll("dt"));
+    const has = (label) => terms.some((item) => item.classList.contains(label));
+    const named = [card.querySelector("h2"), ...terms].some((item) => term.test(clean(item)));
+    if (named || terms.length !== labels.length || !labels.every(has)) termDeposit = "in_use";
+    if (!labels.every(has)) {
+      // Left out, so that it costs the other accounts nothing. A card that may
+      // be one of those, half loaded or changed, fails the run: a snapshot
+      // without it would end that account's balance.
+      if (terms.length === 0 || terms.some((item) => !clean(item.nextElementSibling))) fail();
+      if (!named && labels.some(has)) fail();
+      continue;
+    }
     const bsbText = clean(card.querySelector("dt.bsb-number + dd"));
     const numberText = clean(card.querySelector("dt.account-number + dd"));
     if (!/^[\d\s-]+$/.test(bsbText) || !/^[\d\s-]+$/.test(numberText)) fail();
@@ -66,11 +84,49 @@ export async function extractPortfolio() {
       detailsUrl: url.href,
     });
   }
+  if (accounts.length < 1) fail();
+  // An account shown elsewhere on the page. The page observed on 2026-12-25 had
+  // no table outside the cards; its links offered to open a term deposit.
+  const outside = (selector) =>
+    Array.from(document.querySelectorAll(selector)).filter(
+      (item) => visible(item) && !cards.some((card) => card.contains(item)),
+    );
+  const prose = () => {
+    const texts = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (
+        parent &&
+        visible(parent) &&
+        !parent.closest("a,button,nav,script,style,option") &&
+        !cards.some((card) => card.contains(parent))
+      )
+        texts.push(node.data);
+    }
+    return texts.join(" ").replace(/\s+/g, " ");
+  };
+  // Of an account the page would give an amount or a day; an offer names a rate.
+  const mention = /term[\s-]*deposit(?=(.{0,200}))/gi;
+  const amount = /\d\.\d{2}(?!\d|\s*%)|\d{2}\/\d{2}\/\d{4}/;
+  const mentions = Array.from(prose().matchAll(mention), ([, after]) => after);
+  // What the check saw, in this file's own words, for the run's log.
+  const seen = Object.entries({
+    card: termDeposit === "in_use",
+    label: outside(labels.map((label) => "dt." + label).join()).length > 0,
+    table: outside("table,dt").length > 0,
+    amount: mentions.some((text) => amount.test(text)),
+    mention: mentions.length > 0,
+  }).flatMap(([name, found]) => (found ? [name] : []));
+  if (seen.includes("label")) termDeposit = "in_use";
+  else if (termDeposit === "unused" && (seen.includes("table") || seen.includes("amount")))
+    termDeposit = "unreadable";
   if (new Set(accounts.map((account) => account.accountKey)).size !== accounts.length) fail();
-  return accounts;
+  return { accounts, termDeposit, seen };
 }
 
-export async function extractAccountDetails() {
+// `panel` names the history tab to read: the default one, or a search's answer.
+export async function extractAccountDetails(panel = "transaction-all") {
   const fail = () => {
     throw new Error("st-george-details-unrecognized");
   };
@@ -80,6 +136,14 @@ export async function extractAccountDetails() {
   )
     fail();
   const clean = (element) => element?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  // The first view separates the parts of a description by white space, the
+  // answer of a search only by their elements.
+  const parted = (element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode.data);
+    return texts.join(" ").replace(/\s+/g, " ").trim();
+  };
   const root = document.querySelector("#accountDetailWrap");
   if (!root) fail();
   const bsbText = clean(root.querySelector("dt.bsb-number + dd"));
@@ -113,7 +177,7 @@ export async function extractAccountDetails() {
     clean(pendingCell) === "No Pending transactions found"
       ? "empty"
       : "unknown";
-  const tables = root.querySelectorAll("#transaction-all table[id='txnHistoryTable']");
+  const tables = root.querySelectorAll(`#${panel} table[id='txnHistoryTable']`);
   let historyState = "unknown";
   let openingBalanceText = null;
   let closingBalanceText = null;
@@ -130,14 +194,14 @@ export async function extractAccountDetails() {
       rows.length <= transactionLimit + 2;
     for (const row of rows) {
       if (!valid) break;
-      const cells = Array.from(row.children)
-        .filter((cell) => cell.tagName === "TD")
-        .map(clean);
+      const nodes = Array.from(row.children).filter((cell) => cell.tagName === "TD");
+      const cells = nodes.map(clean);
       if (cells.length !== 6) {
         valid = false;
         break;
       }
-      const [dateText, description, category, debitText, creditText, balanceText] = cells;
+      const [dateText, , category, debitText, creditText, balanceText] = cells;
+      const description = parted(nodes[1]);
       if (
         !dateText &&
         !debitText &&
@@ -185,6 +249,8 @@ export async function extractAccountDetails() {
   }
   return {
     accountKey,
+    // Both observed accounts had the history tabs; a term deposit may not.
+    historyTabs: document.querySelector("#transhisttabs") !== null,
     historyState,
     pendingState,
     openingBalanceText,

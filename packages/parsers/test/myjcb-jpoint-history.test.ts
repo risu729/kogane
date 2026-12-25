@@ -67,6 +67,21 @@ const meta: ArtifactMeta = {
 const parse = (value: unknown = history(), overrides: Partial<ArtifactMeta> = {}) =>
   parser.parse(new TextEncoder().encode(JSON.stringify(value)), { ...meta, ...overrides });
 describe("observed MyJCB acquisition-month measures", () => {
+  test("a debit card's granting month is never published as a payment month", () => {
+    const own = (value: unknown) =>
+      parse(value).observations.map(
+        (row) => (row.extra as { _kogane: Record<string, unknown> })._kogane,
+      );
+    const credit = own(history());
+    const debit = own({ ...history(), paymentTextBasis: "granted" });
+    expect(credit[0]).toMatchObject({ paymentMonthText: "(2/10)" });
+    expect(credit.some((row) => "grantMonthText" in row)).toBe(false);
+    expect(debit[0]).toMatchObject({ grantMonthText: "(2/10)" });
+    expect(debit.some((row) => "paymentMonthText" in row)).toBe(false);
+    expect(() => parse({ ...history(), paymentTextBasis: "payment" })).toThrow(
+      "schema_unsupported",
+    );
+  });
   test("keeps monthly activity apart from acquisition-stock and payment-month metadata", () => {
     const result = parse();
     expect(result.observations).toHaveLength(12);

@@ -7,7 +7,7 @@ export type Stage =
   | "auth-redirect"
   | "accounts-index"
   | "account-selector"
-  | "link-refresh"
+  | "link-list"
   | "account-detail"
   | "asset-history"
   | "monthly-detail"

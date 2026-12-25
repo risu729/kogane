@@ -64,6 +64,7 @@ export type ReadEvent =
   | "positionSummaryList"
   | "executionList"
   | "getCashflowList"
+  | "lendingStatusList"
   | "tradeReportList"
   | "monthlyTradeReport"
   | "yearlyPlReport"

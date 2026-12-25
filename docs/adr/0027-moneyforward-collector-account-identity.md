@@ -10,7 +10,8 @@
   is accepted (merged 2026-11-22 in
   [#1540](https://github.com/risu729/kogane/pull/1540)); the
   [2026-12-24 amendment](#amendment-2026-12-24-an-account-without-a-transaction-ledger)
-  is proposed
+  is accepted (merged 2026-12-24 in
+  [#2220](https://github.com/risu729/kogane/pull/2220))
 - Date: 2026-09-27
 - Carried by:
   `services/collector-moneyforward/src/account-identity.ts`,
@@ -379,7 +380,8 @@ this amendment (it derived identities).
 
 ## Amendment 2026-12-24: an account without a transaction ledger
 
-Status: proposed.
+Status: accepted (merged 2026-12-24 in
+[#2220](https://github.com/risu729/kogane/pull/2220)).
 
 ### Context and options
 

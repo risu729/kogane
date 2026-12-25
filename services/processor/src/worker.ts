@@ -10,9 +10,20 @@ import {
   AGGREGATOR_LINK_STATES,
   type AggregatorLinkStatusObservation,
 } from "../../../packages/parsers/src/aggregator-link-status.ts";
+import type { CardUseNoticeObservation } from "../../../packages/parsers/src/card-use-notice.ts";
+import {
+  CARD_USE_NOTICE_ISSUERS,
+  CARD_USE_NOTICE_KINDS,
+} from "../../../packages/domain/src/card-use-notice.ts";
 
-/** Every kind the processor persists: the contract's four, scheduled payments, link statuses. */
-type PersistedObservation = ScheduledOrContract | AggregatorLinkStatusObservation;
+/**
+ * Every kind the processor persists: the contract's four, scheduled payments,
+ * link statuses and card-use notices.
+ */
+type PersistedObservation =
+  | ScheduledOrContract
+  | AggregatorLinkStatusObservation
+  | CardUseNoticeObservation;
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
   snapshotPolicyComparisonSql,
@@ -56,6 +67,7 @@ import { dispatchDecisionOutbox } from "./decision-outbox.ts";
 import { cardSettlementSweep } from "./card-settlement-job.ts";
 import { cardSettlementAutoLane } from "./card-settlement-auto.ts";
 import { ownTransferAutoLane } from "./own-transfer-auto.ts";
+import { securitiesTradeAutoLane } from "./securities-trade-auto.ts";
 import { cardDebitAccountSweep } from "./card-debit-account-job.ts";
 import { reconciliationEnabled, reconciliationSweep } from "./reconciliation-job.ts";
 import { cardPurchaseSweep, purchaseRecognitionEnabled } from "./card-purchase-job.ts";
@@ -436,6 +448,24 @@ const fields = {
     "observedAt",
     "rawLocator",
   ],
+  // A card use the issuer mailed about (ADR 0159, migration 0182). Declared
+  // outside the `Observation` union for the same reason
+  // (`packages/parsers/src/card-use-notice.ts`).
+  card_use_notice: [
+    "mailRef",
+    "issuerSourceId",
+    "noticeKind",
+    "cardName",
+    "usageDate",
+    "usedAt",
+    "amountText",
+    "amountScale",
+    "currency",
+    "merchant",
+    "deliveredTo",
+    "observedAt",
+    "rawLocator",
+  ],
 } as const;
 const snake = (field: string) =>
   field === "extra" ? "extra_json" : field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
@@ -563,6 +593,45 @@ export function linkStatusRows(parserName: string, observations: readonly unknow
       !["observedAt", "rawLocator"].every(
         (name) => typeof row[name] === "string" && row[name] !== "",
       )
+    )
+      throw new PipelineError("parse_contract_invalid");
+  }
+}
+
+/** The parsers that may emit `card_use_notice` rows (ADR 0159). */
+const CARD_USE_NOTICE_PARSERS: readonly string[] = ["card-use-notice"];
+
+/**
+ * `card_use_notice` reaches the processor through a cast, like the two kinds
+ * above: a row from any other parser, or of any shape but the declared one,
+ * fails the parse with `parse_contract_invalid`. The table's CHECK constraints
+ * (migration 0182) stay the last line.
+ */
+export function cardUseNoticeRows(parserName: string, observations: readonly unknown[]): void {
+  const keys = ["kind", ...fields.card_use_notice].sort().join(",");
+  for (const observation of observations) {
+    const row = observation as Record<string, unknown> | null;
+    if (row?.["kind"] !== "card_use_notice") continue;
+    const text = (name: string) => typeof row[name] === "string" && row[name] !== "";
+    const matches = (name: string, pattern: RegExp) =>
+      typeof row[name] === "string" && pattern.test(row[name]);
+    const instant = (name: string) =>
+      matches(name, UTC_INSTANT) && new Date(row[name] as string).toISOString() === row[name];
+    const scale = row["amountScale"];
+    if (
+      !CARD_USE_NOTICE_PARSERS.includes(parserName) ||
+      Object.keys(row).sort().join(",") !== keys ||
+      !(CARD_USE_NOTICE_ISSUERS as readonly unknown[]).includes(row["issuerSourceId"]) ||
+      !(CARD_USE_NOTICE_KINDS as readonly unknown[]).includes(row["noticeKind"]) ||
+      !["cardName", "deliveredTo", "rawLocator"].every(text) ||
+      !(row["merchant"] === null || text("merchant")) ||
+      !matches("mailRef", /^[0-9a-f]{64}$/u) ||
+      !matches("usageDate", ISO_DATE) ||
+      !["usedAt", "observedAt"].every(instant) ||
+      !matches("currency", /^[A-Z]{3}$/u) ||
+      !matches("amountText", /^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,8})?$/u) ||
+      ((row["amountText"] as string).split(".")[1]?.length ?? 0) !== scale ||
+      (row["noticeKind"] === "purchase" && (row["amountText"] as string).startsWith("-"))
     )
       throw new PipelineError("parse_contract_invalid");
   }
@@ -753,6 +822,7 @@ async function executeParseJob(
     const contract = contractRows(result);
     scheduledPaymentRows(parser.name, result.observations);
     linkStatusRows(parser.name, result.observations);
+    cardUseNoticeRows(parser.name, result.observations);
     failureStage = "persistence_failed";
     const inserted = await env.DB.prepare(
       `INSERT INTO parse_runs(fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,?,'pending',?) RETURNING id`,
@@ -1949,6 +2019,12 @@ export interface ScheduledStages {
    */
   ownTransferAuto?: (env: Env) => Promise<object>;
   /**
+   * Rule `securities-trade-auto-v1` (ADR 0157): keeps one `trade` event per
+   * execution SBI Securities lists, and withdraws the event of a row another
+   * one replaced. Same flag. Absent stage means it never runs.
+   */
+  securitiesTradeAuto?: (env: Env) => Promise<object>;
+  /**
    * MyJCB 「カード情報」 readings (ADR 0032, migration 0060), under the same
    * flag as the settlement sweep, which reads them. Absent stage means the
    * lane never runs.
@@ -2017,6 +2093,7 @@ const defaultStages: ScheduledStages = {
   settlements: (env) => cardSettlementSweep(env.DB),
   settlementAuto: (env) => cardSettlementAutoLane(env.DB),
   ownTransferAuto: (env) => ownTransferAutoLane(env.DB),
+  securitiesTradeAuto: (env) => securitiesTradeAutoLane(env.DB),
   debitAccounts: (env) => cardDebitAccountSweep(env),
   purchases: (env) => cardPurchaseSweep(env.DB),
   rewards: (env) => rewardClaimsStage(env),
@@ -2178,6 +2255,9 @@ export async function runScheduled(
     // Transfers between two own accounts whose bank rows name each other; it
     // reads only bank rows, no candidate (docs/economic-events.md).
     ["own_transfer_auto", stages.ownTransferAuto, reconciliation],
+    // The executions SBI Securities lists; it reads only those listings, no
+    // candidate (docs/economic-events.md).
+    ["securities_trade_auto", stages.securitiesTradeAuto, reconciliation],
     // Off unless PURCHASE_RECOGNITION_ENABLED is set: then adopted Vpass and
     // MyJCB usage rows become purchase/refund events, each with a rule
     // decision. Right after reconciliation, which reads the same rows as
