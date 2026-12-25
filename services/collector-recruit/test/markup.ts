@@ -13,6 +13,19 @@ export const FORM = `<form method="post" name="member_OIDCLoginActionForm" actio
   <input type="email" name="mainEmail" id="mainEmail"><input type="password" name="passwd" id="passwordText">
   <button type="submit" id="sbmbtn">ログイン</button></form>`;
 
+/** The login page asks for a passkey by itself. What it does with the answer is
+ * not recorded, so the address and the form are made up. */
+export const PASSKEY_POST = "/member/passkey/synthetic/";
+export const LOGIN_PAGE = `${FORM}<form method="post" id="passkey" action="${PASSKEY_POST}"><input type="hidden" name="answer"></form>
+  <script>onload = async () => {
+    if (!(await PublicKeyCredential.isConditionalMediationAvailable())) return;
+    const answer = await navigator.credentials.get({ mediation: "conditional", publicKey: {
+      challenge: new Uint8Array(32).fill(7), rpId: "point.recruit.co.jp", allowCredentials: [], userVerification: "required" } });
+    const form = document.querySelector("#passkey");
+    form.elements.answer.value = JSON.stringify(answer);
+    form.submit();
+  }</script>`;
+
 export function siteRow(row: {
   site: string;
   points: string;

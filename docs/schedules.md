@@ -123,7 +123,7 @@ notices. SBI Shinsei's transfer/ATM-only notices do not block balance/history
 reads. Money Forward ME is not assigned Money Forward Cloud's maintenance hours.
 SBI VC's trading-system window conservatively defers session maintenance and
 collection. SMBC Direct and VPoint Pay remain unsupported for automatic login.
-Migration `0188` registered the pages of the sources scheduled after that
+Migration `0189` registered the pages of the sources scheduled after that
 snapshot. All were read on 2026-12-24 or 2026-12-25 (UTC); times are JST. The
 pages of PRESTIA and Smart EX list regular windows (`confirmed`); for the others
 none that stops the collection is known (`not-found`):
@@ -203,7 +203,7 @@ heartbeat continues until its work really ends, so a lease is not freed under a
 live execution that can still write it. A collector whose browser runs in a
 container ends that container with the run. What a crash leaves behind is ended
 by the next run before it starts its own container (GLOBAL PASS, SBI Shinsei) or
-by the container's own limit of 180 seconds (St George).
+by the container's own limit of 230 seconds (St George).
 
 A run that stopped itself is recorded `uncertain`
 (`collection_deadline_exceeded` or `collection_lease_lost`), since the provider

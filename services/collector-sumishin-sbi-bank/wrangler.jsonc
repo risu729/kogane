@@ -17,6 +17,19 @@
       "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
     },
   ],
+  // The vault finds the owner's passkey by the sign-in page's address (ADR 0160).
+  "services": [
+    {
+      "binding": "LOGIN",
+      "service": "recludat-vault",
+      "entrypoint": "KoganeLogin",
+      "props": {
+        "consumer": "kogane",
+        "url": "https://www.netbk.co.jp/contents/pages/wpl010101E/i010101CT/DI01010240",
+      },
+    },
+  ],
+  "oidc_tokens": [{ "binding": "IDENTITY", "audience": "recludat-vault/kogane-login-v1" }],
   "vars": {
     "RELEASE_SHA": "",
     "COLLECTOR_SCHEMA_VERSION": "sumishin-sbi-bank-collector-v1",

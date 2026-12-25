@@ -628,7 +628,7 @@ describe("serial workflow resumes publication once without bypassing a Container
       }
       if (failureAt) expect(failed).toBe(true);
     }
-    expect(count.size).toBe(23);
+    expect(count.size).toBe(24);
     for (const name of allNames) {
       if (CONTAINER_TARGETS.some((target) => target.name === name)) expect(count.get(name)).toBe(1);
       else {
@@ -1104,6 +1104,34 @@ describe("allocation capture waits only for zero within an absolute deadline", (
     ).rejects.toThrow("publication_pending");
     expect(clock).toBe(30000);
     expect(calls).toBe(6);
+  });
+  test("a managed application that is not created yet is awaited, not bound", async () => {
+    const moving = { ...target, managed: { className: "GlobalPassCollector", appName: "managed" } };
+    const managed = { namespaceId: "9".repeat(32), image: "managed-image" };
+    let clock = 0;
+    const run = (readyAt: number) => {
+      clock = 0;
+      return waitForPublicationCandidate(
+        async () => ({
+          ...state(),
+          snapshot: { ...before, managed: { ...managed, application: clock >= readyAt } },
+        }),
+        {
+          ...options(
+            () => clock,
+            async (ms) => {
+              clock += ms;
+            },
+          ),
+          before: { ...before, managed: null },
+          target: moving,
+        },
+      );
+    };
+    const result = await run(10000);
+    expect(result.snapshot.managed.application).toBe(true);
+    expect(clock).toBe(10000);
+    await expect(run(40000)).rejects.toThrow("publication_pending");
   });
   test("a not-visible read waits inside the same deadline; only admitted 404s qualify", async () => {
     let clock = 0,

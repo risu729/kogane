@@ -305,14 +305,10 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
       }
     },
   );
-  it("the scheduled handler logs one result line per run", async () => {
-    const controller = { scheduledTime: Date.now(), cron: "30 21 * * *", noRetry: vi.fn() };
+  it("a daily run logs one result line", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      await createHandler({ collect: async () => collection() }).scheduled(
-        controller as unknown as ScheduledController,
-        env,
-      );
+      await createHandler({ collect: async () => collection() }).alarmCollection(env);
       const records = log.mock.calls
         .map(([value]) => JSON.parse(String(value)) as Record<string, unknown>)
         .filter((record) => record.event !== "collector-trace");
@@ -323,7 +319,6 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
         persistence: "persisted",
         artifactCount: 1,
       });
-      expect(controller.noRetry).toHaveBeenCalledTimes(1);
     } finally {
       log.mockRestore();
     }

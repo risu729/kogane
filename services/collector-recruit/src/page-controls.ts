@@ -1,8 +1,6 @@
 /** Executed in the page. No runtime imports or Worker closures may be
  * referenced here, even after bundling. Never return input contents. */
-export function loginForm(
-  phase: "empty" | "identified" | "filled" | "submit",
-): "ready" | "challenge" | "unsupported" {
+export function loginForm(): "ready" | "challenge" | "unsupported" {
   const base = "https://point.recruit.co.jp/member/OIDCLogin/";
   if (location.origin + location.pathname !== base + "index/" || window !== window.top)
     return "unsupported";
@@ -53,11 +51,10 @@ export function loginForm(
     form.querySelectorAll('button, input[type="submit"], input[type="image"]').length !== 1 ||
     // Where the provider sends the member after this sign-in.
     new FormData(form).getAll("redirect_uri").join() !== "/member/loginDelegate/done/" ||
-    Boolean(id.value) !== (phase !== "empty") ||
-    Boolean(password.value) !== (phase === "filled" || phase === "submit")
+    Boolean(id.value) ||
+    Boolean(password.value)
   )
     return "unsupported";
-  if (phase === "submit") button.click();
   return "ready";
 }
 

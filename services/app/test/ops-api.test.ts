@@ -669,7 +669,8 @@ describe("the other four operations", () => {
       source_id: "sony-bank",
       parser_name: "ops-fixture",
       parser_version: "1.0.0",
-      target_release: "ops-fixture-release",
+      // The request keeps the release; the plan names only the parser version (ADR 0162).
+      target_release: null,
       fetched_from: "2026-01-01",
       fetched_to: "2026-01-31",
       // Planned, not running: the Processor starts it, and the artifact

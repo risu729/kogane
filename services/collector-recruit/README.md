@@ -26,27 +26,32 @@ Each run opens a fresh desktop browser with the `BROWSER` binding. Browser Run
 handles both the normal sign-in and the page. There is no Container, Durable
 Object, saved login, local session transfer or credential in R2.
 
-The run first reads the Recruit ID and password from Recludat's vault with the
-[shared reader](../../packages/collection/src/recludat-login.ts). The `LOGIN`
-binding's `url` property is the sign-in page, and the `IDENTITY` binding gives a
-new identity token for each read. A temporary failure of the vault is asked
-again once, after 60 seconds. Without exactly one login, or with an ID that is
-not an email address or a control character in the password, the run stops
-before a browser starts, and nothing is sent to the provider.
+The run signs in with the owner's passkey. The login page asks for one by itself
+as soon as it opens, and
+[Recludat's vault signs that request](../../docs/adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets).
+The key never leaves the vault, and the run reads no username or password. The
+`LOGIN` binding's `url` property is the sign-in page, and the `IDENTITY` binding
+gives an identity token for the call. The password form is not used: a sign-in
+with it ended at a second check on
+[2026-12-25](../../docs/sources/recruit-point.md).
 
 1. The run opens the member page. The provider sends a signed-out browser to
-   its login form with the request that leads back to that page.
+   its login form with the request that leads back to that page. The shared
+   [passkey answer](../../packages/collection/src/offered-passkey.ts) holds the
+   page's request.
 2. The Worker checks the origin, the form's name and POST destination, where the
-   provider returns afterwards, and the one enabled button before it fills each
-   field and again before one submit. It records the `recruit-id` sign-in just
-   before the submit. The shared `guardSingleSubmit` lets one login POST leave
-   the browser: a page that reloads itself after the submit would otherwise make
-   Chromium send the password again without end. It also
-   stops one the page sends by itself before the submit, or one that would leave
-   after the run has ended.
-3. It waits up to four seconds for the provider to forward itself to the page.
-   It clicks nothing else. A CAPTCHA, a code request, a notice to accept or any
-   other page ends the run. Nothing at the provider is retried.
+   provider returns afterwards, the one enabled button and that both fields are
+   empty. Then the vault signs, once and without a second attempt. The Worker
+   checks the form again, records the `recruit-id` sign-in and hands the
+   signature to the page. The shared `guardSingleSignature` lets one request
+   with the signature leave the browser, and none once the run has ended. What
+   the page sends is not known, so the guard finds the signature in the usual
+   text forms. Of requests to the provider that it cannot read, one may leave
+   for each address.
+3. It waits up to 30 seconds for the provider to forward itself to the page.
+   It clicks nothing. A CAPTCHA, a code request, a notice to accept or any
+   other page ends the run. Nothing at the provider is retried, and the run
+   never falls back to the password.
 4. It reads the known cells and closes the browser. It opens no link. The
    history pages ask for another identity check and are never opened.
 
@@ -59,10 +64,10 @@ The Processor owns the schedule. CORE 0170 seeds both jobs **disabled**. Manual
 requests use the same `ScheduledCollection` entrypoint, which takes the
 connection from the job's trigger, and a lease per connection. Only
 `GET /health` is public. Each navigation has a 20-second timeout, and the run
-stops waiting for the page 150 seconds after the login was read. The leases do
-not exclude each other: an operator's request can sign in for one connection
-while the other runs. If the provider then ends one session, that run fails and
-the next one starts afresh.
+stops waiting 240 seconds after it began. The leases do not exclude each other:
+an operator's request can sign in for one connection while the other runs. If
+the provider then ends one session, that run fails and the next one starts
+afresh.
 
 ## What gets stored
 
@@ -72,8 +77,11 @@ labels, amounts and dates that the parser reads and nothing else. The page
 returns only recognized cells to the Worker, so no member name, linked program
 or unknown label is stored.
 
-Logs contain counts, codes and a redacted trace. A failed step adds the page's
-address without its query and its title, both redacted
+Logs contain counts, codes and a redacted trace. It names the fields the login
+page reads from the passkey answer (`passkey-read-…`) and what its scripts
+report as an error afterwards (`passkey-error-…`): names from a fixed list,
+never a value. A failed step adds the page's address without its query and its
+title, both redacted
 ([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)).
 
 A failed run stores one of these codes and no artifact, and the job shows as
@@ -81,15 +89,15 @@ failing:
 
 | Code | Meaning |
 | --- | --- |
-| `login-none`, `login-several`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no usable login ([what each means](../collector-yodobashi/README.md#runtime-profile)). No browser was started. |
+| `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no signature ([what each means](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)). Nothing was submitted. |
 | `browser-unavailable` | Browser Run did not start. |
-| `login-form-unsupported` | The login page is not the checked form. Nothing was submitted. |
-| `login-not-submitted` | The login page did not open or could not be filled. Nothing was submitted. |
+| `login-form-unsupported` | The login page is not the checked form, or it did not ask for a passkey. Nothing was submitted. |
+| `login-not-submitted` | The login page did not open, or it no longer waited when the signature came. Nothing was submitted. |
 | `verification-required` | The provider asks for a CAPTCHA, a code or an identity check. |
-| `login-unconfirmed` | The submit did not lead to the member page. |
+| `login-unconfirmed` | The page got the signature, and the member page did not follow. Without a `login-posts` count in the trace no request with it was seen. |
 | `inquiry-unsupported` | The page does not show the known cells, or its totals do not agree. The trace counts the known elements. |
 | `unlisted-balance` | The Recruit page shows a site or a kind of point outside the known ones: the owner started to hold something Kogane does not read. |
-| `run-deadline` | The run took too long. This alone does not say whether the login was submitted; a `login-posts` count in the trace does. |
+| `run-deadline` | The run took too long. This alone does not say whether the signature was submitted. Without a `login-posts` count in the trace it was not. |
 
 Not collected: history, scheduled additions, how many points expire on a
 displayed date, and the other programs both pages show.
@@ -99,13 +107,16 @@ displayed date, and the other programs both pages show.
 1. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
    [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   lists the ID of this Worker, and the vault item carries it in its `kogane`
-   field. A Worker that is deleted and created again has a new ID and needs both
-   again.
+   has to list the ID of this Worker, and the vault item has to release the
+   login to it: `<Worker ID>+passkey` in the field `kogane`. A Worker
+   that is deleted and created again has a new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `recruit-point`, then one for `ponta`. If the
-   provider asks for verification, stop and keep both jobs disabled.
+   and request one `collect` for `recruit-point`, then one for `ponta`. The
+   first one, on 2026-12-25, was
+   [asked for a two-step code](../../docs/sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run),
+   which this collector does not answer. Request no other and keep both jobs
+   disabled until it does.
 3. Check each run's registration, its published parser and its balances in
    READ. Report only counts, stages and closed codes. Then enable the job of
    each connection that passed.

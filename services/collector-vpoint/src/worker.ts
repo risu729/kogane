@@ -1,14 +1,12 @@
 import { logEvent, logFailure, logStage, type CollectionStage } from "./diagnostics";
 import { isCollectorRecipient } from "./email";
 import { VPointSession } from "./session";
-import { awaitingReauthentication } from "./scheduled-result";
 import { persistVPointPayEmailRun } from "./shared-run";
 import {
   parseVPointPayEmail,
   prepareVPointPayEmail,
   shouldForwardToMailbox,
 } from "./vpoint-pay-email";
-import { runCollection, outcomeManifest, runReference } from "./collection-runtime";
 import { vPointTrace } from "./trace";
 export { VPointSession };
 export { runCollection, alarmCollection } from "./collection-runtime";
@@ -23,18 +21,6 @@ export default {
       });
     }
     return Response.json({ error: "Not found" }, { status: 404 });
-  },
-  async scheduled(_controller, env): Promise<void> {
-    const outcome = await runCollection(env);
-    const manifest = outcomeManifest(outcome);
-    if (manifest.status === "failed" && !awaitingReauthentication(manifest)) {
-      throw new Error(`V Point collection failed; ${runReference(outcome)}`);
-    }
-    // A run whose terminal was not written is not a stored run, whatever the
-    // provider outcome was (G1-01).
-    if (!outcome.terminal.persisted) {
-      throw new Error(`V Point run was not persisted; ${runReference(outcome)}`);
-    }
   },
   async email(message, env, _ctx): Promise<void> {
     const emailRunId = crypto.randomUUID();

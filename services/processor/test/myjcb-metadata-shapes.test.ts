@@ -185,7 +185,6 @@ test("an importer-era entry is found by its connection and file name, as before"
     status: "ok",
     output: { mime: null, period: "2026-10", statementState: "confirmed" },
     inputs: [{ artifactId: 9, role: "collector_manifest", rawSha256: MANIFEST_SHA }],
-    inputDigest: "",
     manifestArtifactId: 9,
   });
 });

@@ -77,7 +77,18 @@ async function run(options = {}) {
         async isVisible() {
           return selector !== "#usrId";
         },
+        // The sign-off control, and its header on the page after it.
+        async count() {
+          return selector === "#logoutArea a:visible" ? 1 : 0;
+        },
+        async click() {
+          if (options.logoutFailed) throw new Error("private-signoff-text");
+        },
       };
+    },
+    async waitForURL() {},
+    async waitForResponse() {
+      return { ok: () => true };
     },
     getByRole() {
       return {
@@ -89,9 +100,7 @@ async function run(options = {}) {
             async isVisible() {
               return true;
             },
-            async click() {
-              if (options.logoutFailed) throw new Error("private-signoff-text");
-            },
+            async click() {},
           };
         },
       };

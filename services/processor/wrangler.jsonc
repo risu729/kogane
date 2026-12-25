@@ -27,7 +27,6 @@
     "BALANCE_PROJECTION_ENABLED": "1",
     // Anything but "1" skips the balance READ build. Migration 0042 dropped
     // the CORE projection tables; there is no CORE fallback.
-    "RELEASE_CANDIDATES_ENABLED": "true",
     // U08: the queue, R2 notification rule and ingest-client routes are live.
     // The shared layout is consumed before collectors switch their target.
     "SHARED_R2_INGEST_ENABLED": "true",
@@ -179,6 +178,11 @@
     {
       "binding": "SCHEDULE_YODOBASHI",
       "service": "kogane-yodobashi-collector",
+      "entrypoint": "ScheduledCollection",
+    },
+    {
+      "binding": "SCHEDULE_SUMISHIN_SBI_BANK",
+      "service": "kogane-sumishin-sbi-bank-collector",
       "entrypoint": "ScheduledCollection",
     },
     {

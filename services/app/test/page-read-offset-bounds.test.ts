@@ -54,6 +54,12 @@ const PAGED = [
     route: "/api/v2/portfolio-valuations?detail=full",
   },
   {
+    tool: "kogane.holding-gains.read",
+    argument: "offset",
+    args: { view: "latest" },
+    route: "/api/v2/holding-gains?view=latest",
+  },
+  {
     tool: "kogane.bitcoin-gains.read",
     argument: "offset",
     args: { view: "days" },

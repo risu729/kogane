@@ -16,19 +16,16 @@
 // The legacy predicate `status='ok' AND superseded_by_parse_run_id IS NULL` (gate:comparison)
 // appears in this file on purpose; mise-tasks/_lib/publication-gate-predicates.test.ts
 // allows it only on lines marked `gate:writer` or `gate:comparison`, and only
-// in this file, the worker's supersession batch, the candidate writer, the PoC
-// store writer and the read model's legacy comparison concept. Since migration
-// 0028 the repair selection states none of it: it reads
-// `publication_gate_gaps`, which already excludes candidate results and runs
-// an adoption replaced.
+// in this file, the worker's supersession batch, the PoC store writer and the
+// read model's legacy comparison concept. Since migration 0028 the repair
+// selection states none of it: it reads `publication_gate_gaps`.
 
 import type { D1Like, D1StatementLike } from "../d1.ts";
 
 /** Selection of a run the repair route must publish: a genuine gap left by a
  * writer that predates the gate, as `publication_gate_gaps` (migration 0028)
- * defines it - an `ok`, unsuperseded run the projection does not name, that is
- * neither a candidate result nor a run an adoption replaced. Repair must never
- * publish either of those. `?1` bounds the batch. */
+ * defines it - an `ok`, unsuperseded run the projection does not name. `?1`
+ * bounds the batch. */
 const REPAIR_SELECTION = `SELECT g.parse_run_id AS id FROM publication_gate_gaps g
     WHERE g.mismatch='legacy_only'
       AND NOT EXISTS(SELECT 1 FROM publication_gate_gaps q WHERE q.mismatch='legacy_only'
@@ -112,10 +109,8 @@ export interface PublicationConsistency {
 
 /**
  * Publication gaps: keys the projection and the writers disagree about
- * (`publication_gate_gaps`, migration 0028). Candidate results and runs an
- * activation replaced are excluded on purpose - they are expected `ok`,
- * unsuperseded runs, not gaps. The raw legacy comparison stays available as
- * `publication_gate_mismatches` for the audit path.
+ * (`publication_gate_gaps`, migration 0028; its exclusions of candidates and
+ * adoptions match nothing since ADR 0162).
  */
 export async function publicationConsistency(
   db: D1Like,
@@ -221,7 +216,7 @@ export interface PublishInput {
 }
 
 /**
- * The publish transaction of a successful *adopted* parse, in order: mark the
+ * The publish transaction of a successful parse, in order: mark the
  * run ok (born superseded when a numerically newer success is already current),
  * supersede older successes if this run is current, move the publication
  * projection and record its event (0026, same decision), then close the job.
@@ -232,11 +227,6 @@ export interface PublishInput {
  * nothing either, because the effect the later statements would otherwise
  * key on is already committed. The job close is fenced on this token and
  * `status='running'`, not on the lease's expiry.
- * Candidate results (`parse_run_candidates`, migration 0028) are excluded from
- * supersession in both directions: a candidate must not be turned into
- * replaced history by a later normal publish, and a candidate at a higher
- * version must not supersede the run readers actually use. With the release
- * flag off that table is empty and this batch behaves exactly as before.
  */
 export function publishBatch(db: D1Like, input: PublishInput): D1StatementLike[] {
   const { parseId, token, version, artifactId, parserName, publishedAt, now } = input;
@@ -248,7 +238,6 @@ export function publishBatch(db: D1Like, input: PublishInput): D1StatementLike[]
           WHERE newer.fetch_artifact_id=parse_runs.fetch_artifact_id
             AND newer.parser_name=parse_runs.parser_name AND newer.status='ok'
             AND newer.superseded_by_parse_run_id IS NULL -- gate:writer
-            AND NOT EXISTS(SELECT 1 FROM parse_run_candidates c WHERE c.parse_run_id=newer.id)
             AND (
               json_extract('['||replace(newer.parser_version,'.',',')||']','$[0]'),
               json_extract('['||replace(newer.parser_version,'.',',')||']','$[1]'),
@@ -267,7 +256,7 @@ export function publishBatch(db: D1Like, input: PublishInput): D1StatementLike[]
     // lease supersedes exactly what it did before (test/publish-batch-lease.test.ts).
     db
       .prepare(
-        `UPDATE parse_runs SET superseded_by_parse_run_id=?1 WHERE fetch_artifact_id=?2 AND parser_name=?5 AND id<>?1 AND status='ok' AND superseded_by_parse_run_id IS NULL AND NOT EXISTS(SELECT 1 FROM parse_run_candidates c WHERE c.parse_run_id=parse_runs.id) AND EXISTS(SELECT 1 FROM parse_runs p WHERE p.id=?1 AND p.status='ok' AND p.superseded_by_parse_run_id IS NULL) AND ${LIVE_LEASE}`, // gate:writer
+        `UPDATE parse_runs SET superseded_by_parse_run_id=?1 WHERE fetch_artifact_id=?2 AND parser_name=?5 AND id<>?1 AND status='ok' AND superseded_by_parse_run_id IS NULL AND EXISTS(SELECT 1 FROM parse_runs p WHERE p.id=?1 AND p.status='ok' AND p.superseded_by_parse_run_id IS NULL) AND ${LIVE_LEASE}`, // gate:writer
       )
       .bind(parseId, artifactId, token, now, parserName),
     ...publicationStatements(db, parseId, publishedAt, token, now),

@@ -41,6 +41,7 @@ import {
   type CollectorOperationRequest,
   type OperationConnection,
 } from "../../../../packages/collection/src/operation-rpc.ts";
+import { PARSERS } from "../../../../packages/parsers/src/parsers/registry.ts";
 import { connectionFor, opsDispatchEnabled } from "./collection-targets.ts";
 import { CollectionKeyError, terminalKey } from "../../../../packages/collection/src/keys.ts";
 import { afterMaintenance } from "../../../../packages/collection/src/schedule-model.ts";
@@ -388,6 +389,18 @@ function terminalAddressable(source: string, runId: string): boolean {
   }
 }
 
+interface RequestedPlan {
+  id: number;
+  status: string;
+  parser_name: string;
+  parser_version: string;
+}
+
+const deployed = (plan: Pick<RequestedPlan, "parser_name" | "parser_version">): boolean =>
+  PARSERS.some(
+    (parser) => parser.name === plan.parser_name && parser.version === plan.parser_version,
+  );
+
 /** Starts the replay plan the acceptance created. Starting is not parsing. */
 async function dispatchReplay(
   env: DispatchEnv,
@@ -396,19 +409,41 @@ async function dispatchReplay(
   at: Date,
 ): Promise<OneOutcome> {
   const iso = at.toISOString();
-  const plan = await store.first<{ id: number; status: string }>(
-    "SELECT id,status FROM observation_replay_plans WHERE operation_id=?1",
+  const plan = await store.first<RequestedPlan>(
+    "SELECT id,status,parser_name,parser_version FROM observation_replay_plans WHERE operation_id=?1",
     [receipt.operationId],
   );
   if (!plan) return fail(store, receipt, "replay_plan_missing", at);
+  if (!deployed(plan)) {
+    // Nothing here can run it, also when an operator already started it: it
+    // would never finish and would hold one of the few plans a sweep advances.
+    // It is cancelled before the refusal is recorded, and a dispatch cut off in
+    // between comes back here.
+    await store.batch([
+      {
+        sql: `UPDATE observation_replay_plans SET status='cancelled',updated_at_ms=?2
+              WHERE id=?1 AND status IN ('planned','running','paused')`,
+        binds: [plan.id, at.valueOf()],
+      },
+      {
+        // The unclaimed work of a started plan, as `/replay/cancel` closes it.
+        sql: `UPDATE observation_parse_jobs SET status='failed',last_error_code='replay_cancelled',lease_token=NULL,lease_until_ms=0
+              WHERE replay_plan_id=?1 AND (status='pending' OR (status='running' AND lease_until_ms<=?2))`,
+        binds: [plan.id, at.valueOf()],
+      },
+    ]);
+    return fail(store, receipt, "replay_release_not_deployed", at);
+  }
   // Only a plan still waiting is started; one already running, paused or
   // cancelled keeps the state a person or an earlier dispatch gave it.
-  await store.batch([
-    {
-      sql: "UPDATE observation_replay_plans SET status='running',updated_at_ms=?2 WHERE id=?1 AND status='planned'",
-      binds: [plan.id, at.valueOf()],
-    },
-  ]);
+  if (plan.status === "planned") {
+    await store.batch([
+      {
+        sql: "UPDATE observation_replay_plans SET status='running',updated_at_ms=?2 WHERE id=?1 AND status='planned'",
+        binds: [plan.id, at.valueOf()],
+      },
+    ]);
+  }
   await recordDispatch({
     store,
     operationId: receipt.operationId,

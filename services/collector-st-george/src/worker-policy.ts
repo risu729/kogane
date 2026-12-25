@@ -8,6 +8,14 @@ import type { PersistRunResult, UsageCheckResult } from "../../../packages/colle
 
 import { safeFailureCode, thrownFailureCode, type FailureCode } from "./result";
 import { parseRunDiagnostic, type RunDiagnostic } from "./run-diagnostic";
+import {
+  archiveWith,
+  EMPTY_ARCHIVE,
+  MAX_STATEMENT_BYTES,
+  parseStatementReport,
+  type StatementArchive,
+  type StatementReport,
+} from "./statements";
 
 export function authorized(request: Request, expected: string | undefined): boolean {
   if (!expected || expected.length < 32) return false;
@@ -53,8 +61,20 @@ export function parseCredential(value: string | undefined): Credential {
 }
 
 export type CollectionOutput =
-  | { status: "success"; snapshot: StGeorgeSnapshot; termDeposit?: UsageCheckResult }
+  | {
+      status: "success";
+      snapshot: StGeorgeSnapshot;
+      termDeposit?: UsageCheckResult;
+      statements?: StatementReport;
+    }
   | { status: "failed"; reason: FailureCode; diagnostic?: RunDiagnostic };
+function checkSnapshot(value: unknown): StGeorgeSnapshot {
+  try {
+    return parseStGeorgeSnapshot(value);
+  } catch {
+    throw new Error("invalid-snapshot");
+  }
+}
 export function parseCollectionOutput(value: unknown): CollectionOutput {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new Error("invalid-snapshot");
@@ -67,21 +87,17 @@ export function parseCollectionOutput(value: unknown): CollectionOutput {
       ...(diagnostic ? { diagnostic } : {}),
     };
   }
-  const keys = Object.keys(input).sort().join(",");
+  // A container image from before one of the last two sends none.
+  const known = ["status", "snapshot", "termDeposit", "statements"];
   if (
     input.status !== "success" ||
-    // A container image from before the usage check sends no answer to it.
-    (keys !== "snapshot,status" && keys !== "snapshot,status,termDeposit")
+    input.snapshot === undefined ||
+    Object.keys(input).some((key) => !known.includes(key))
   )
     throw new Error("invalid-snapshot");
   // A rejected payload is an invalid snapshot, including when only a
   // history field is malformed. Never salvage part of a refused account.
-  let snapshot: StGeorgeSnapshot;
-  try {
-    snapshot = parseStGeorgeSnapshot(input.snapshot);
-  } catch {
-    throw new Error("invalid-snapshot");
-  }
+  const snapshot = checkSnapshot(input.snapshot);
   // Bound the complete projection; durable storage splits it into 64 KiB chunks.
   if (new TextEncoder().encode(JSON.stringify(snapshot)).byteLength > 2 * 1024 * 1024)
     throw new Error("invalid-snapshot");
@@ -89,7 +105,15 @@ export function parseCollectionOutput(value: unknown): CollectionOutput {
     input.termDeposit === "unused" || input.termDeposit === "in_use"
       ? input.termDeposit
       : "unreadable";
-  return { status: "success", snapshot, termDeposit };
+  return {
+    status: "success",
+    snapshot,
+    termDeposit,
+    statements: parseStatementReport(
+      input.statements,
+      snapshot.accounts.map(({ accountKey }) => accountKey),
+    ),
+  };
 }
 
 export interface StateStorage {
@@ -119,6 +143,8 @@ type StoredState =
       kind: "pending";
       run: Omit<SharedRunInput, "snapshot">;
       snapshotChunks: number;
+      /** The statement files whose bytes follow the snapshot in the chunks, in order. */
+      files?: { accountKey: string; date: string; byteSize: number }[];
       /** The digest of the credential this run sent, taken when its login was refused. */
       credential?: CredentialDigest;
     };
@@ -214,7 +240,10 @@ export class CollectionCoordinator {
   private active = false;
   constructor(
     private readonly storage: StateStorage,
-    private readonly collect: (runId: string) => Promise<CollectionOutput>,
+    private readonly collect: (
+      runId: string,
+      archive: StatementArchive,
+    ) => Promise<CollectionOutput>,
     private readonly persist: (run: SharedRunInput) => Promise<PersistRunResult>,
     private readonly fingerprint: CredentialFingerprint = async () => null,
     private readonly now: () => number = Date.now,
@@ -274,7 +303,8 @@ export class CollectionCoordinator {
         await this.storage.put("state", { kind: "running" });
         let output: CollectionOutput;
         try {
-          output = parseCollectionOutput(await this.collect(runId));
+          output = await this.collect(runId, await this.archive());
+          if (output.status === "success") checkSnapshot(output.snapshot);
         } catch (error) {
           if (error instanceof Error && error.message === LEASE_REFUSAL) {
             // Another execution holds the source; nothing was contacted.
@@ -297,7 +327,11 @@ export class CollectionCoordinator {
           startedAt,
           completedAt: new Date(this.now()).toISOString(),
           ...(output.status === "success"
-            ? { snapshot: output.snapshot, termDeposit: output.termDeposit ?? "unreadable" }
+            ? {
+                snapshot: output.snapshot,
+                termDeposit: output.termDeposit ?? "unreadable",
+                ...(output.statements ? { statements: output.statements } : {}),
+              }
             : {
                 reason: output.reason,
                 ...(output.diagnostic ? { diagnostic: output.diagnostic } : {}),
@@ -350,7 +384,8 @@ export class CollectionCoordinator {
           terminalKey: result.terminalKey,
         };
       }
-      await this.finishPending(pending);
+      const stored = run.statements && archiveWith(await this.archive(), run.statements);
+      await this.finishPending(pending, undefined, stored);
       return { status: "stored", runId: run.runId, terminalKey: result.terminalKey };
     } finally {
       this.active = false;
@@ -382,6 +417,9 @@ export class CollectionCoordinator {
     const hash = await this.fingerprint(salt);
     return hash === null ? undefined : { salt, hash };
   }
+  private async archive(): Promise<StatementArchive> {
+    return (await this.storage.get<StatementArchive>("statements")) ?? EMPTY_ARCHIVE;
+  }
   private chunkKey(runId: string, index: number): string {
     return `pending:${runId}:${index}`;
   }
@@ -389,16 +427,25 @@ export class CollectionCoordinator {
     run: SharedRunInput,
     credential?: CredentialDigest,
   ): Promise<Extract<StoredState, { kind: "pending" }>> {
-    const { snapshot, ...metadata } = run;
+    const { snapshot, statements, ...metadata } = run;
+    const files = statements?.files ?? [];
     const bytes =
       snapshot === undefined
         ? new Uint8Array()
-        : new TextEncoder().encode(JSON.stringify(snapshot));
+        : joined([
+            new TextEncoder().encode(JSON.stringify(snapshot)),
+            ...files.map((file) => file.bytes),
+          ]);
     const chunkSize = 64 * 1024;
     const pending = {
       kind: "pending" as const,
-      run: metadata,
+      run: { ...metadata, ...(statements ? { statements: { ...statements, files: [] } } : {}) },
       snapshotChunks: Math.ceil(bytes.length / chunkSize),
+      files: files.map(({ accountKey, date, bytes: { byteLength: byteSize } }) => ({
+        accountKey,
+        date,
+        byteSize,
+      })),
       ...(credential ? { credential } : {}),
     };
     // Metadata and all chunks commit atomically; no network request occurs in this transaction.
@@ -420,7 +467,8 @@ export class CollectionCoordinator {
     if (
       !Number.isInteger(pending.snapshotChunks) ||
       pending.snapshotChunks < 0 ||
-      pending.snapshotChunks > 32
+      // 2 MiB of snapshot and the statement files of one run.
+      pending.snapshotChunks > 33 + MAX_STATEMENT_BYTES / (64 * 1024)
     )
       throw new Error("invalid-snapshot");
     const chunks: Uint8Array[] = [];
@@ -430,28 +478,44 @@ export class CollectionCoordinator {
         throw new Error("invalid-snapshot");
       chunks.push(chunk);
     }
-    const bytes = new Uint8Array(chunks.reduce((size, chunk) => size + chunk.length, 0));
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
+    const bytes = joined(chunks);
+    // Absent in a run stored before the statements were collected.
+    const files = pending.files ?? [];
+    let offset = bytes.length - files.reduce((size, { byteSize }) => size + byteSize, 0);
     const snapshot = parseStGeorgeSnapshot(
-      JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
+      JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, offset))),
     );
-    return { ...pending.run, snapshot };
+    const { statements } = pending.run;
+    if (!statements) return { ...pending.run, snapshot };
+    const read = files.map(({ byteSize, ...file }) => ({
+      ...file,
+      bytes: bytes.slice(offset, (offset += byteSize)),
+    }));
+    return { ...pending.run, snapshot, statements: { ...statements, files: read } };
   }
   private async finishPending(
     pending: Extract<StoredState, { kind: "pending" }>,
     state?: StoredState,
+    archive?: StatementArchive,
   ): Promise<void> {
     await this.storage.transaction(async (storage) => {
+      if (archive !== undefined) await storage.put("statements", archive);
       if (state === undefined) await storage.delete("state");
       else await storage.put("state", state);
       for (let index = 0; index < pending.snapshotChunks; index++)
         await storage.delete(this.chunkKey(pending.run.runId, index));
     });
   }
+}
+
+function joined(parts: readonly Uint8Array[]): Uint8Array {
+  const bytes = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    bytes.set(part, offset);
+    offset += part.length;
+  }
+  return bytes;
 }
 
 /** Fixed event names, closed codes, run UUIDs and timestamps only. */

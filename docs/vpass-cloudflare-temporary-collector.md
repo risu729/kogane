@@ -41,25 +41,22 @@ A card run's artifacts are `card-list.json`, `select-card.json`,
 `manifest.json`, sanitized by `vpass-json-sanitizer` v1 before anything is
 stored
 ([collection.md](collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc)).
-The daily Cloudflare Cron Trigger opens one authenticated session, enumerates
-the cards returned by Vpass, and captures them sequentially in the same
-`scheduled()` invocation. All card runs of a daily session carry the session run
-id as `acquisitionSessionRef`. A card that collected nothing writes a `failed`
-terminal with no artifact; the handler still attempts the remaining cards and
-reports the Cron invocation as failed after it has written all available
-evidence.
+The Processor's daily alarm opens one authenticated session, enumerates the
+cards returned by Vpass, and captures them sequentially in the same
+`alarmCollection()` invocation. All card runs of a daily session carry the
+session run id as `acquisitionSessionRef`. A card that collected nothing writes
+a `failed` terminal with no artifact; the handler still attempts the remaining
+cards and returns a failed result after it has written all available evidence.
 
 This deliberately targets Workers Paid. The previous Queue fan-out existed to
 stay below the Workers Free limit of 50 external subrequests per invocation. A
-Paid Worker now receives 10,000 subrequests by default, while a daily Cron
-Trigger has a 15-minute execution window. The live six-card capture was measured
-well below both limits, so Queue fan-out and six independent logins add cost and
-failure surface without providing useful isolation. See Cloudflare's current
-[Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
-and
-[Cron Trigger documentation](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
+Paid Worker now receives 10,000 subrequests by default. The live six-card
+capture was measured well below that limit, so Queue fan-out and six independent
+logins add cost and failure surface without providing useful isolation. See
+Cloudflare's current
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 
-The daily Cron Trigger described above was the scheduler until #430. Today the
+A daily Cron Trigger was the scheduler until #430. Today the
 Processor's `ScheduleAlarm` is the only periodic scheduler: it calls
 `ScheduledCollection.runScheduled` (`src/schedule-entrypoint.ts`), which runs
 the same all-card sequence in one invocation and returns a `failed` result when
@@ -101,7 +98,7 @@ The complete path was verified on 2026-08-26:
 3. The protected enqueue endpoint then published one job per card and every
    Queue consumer stored its two R2 objects. That Free-plan validation is the
    historical baseline; the Paid-plan code removes the Queue and processes the
-   same card sequence directly from `scheduled()`.
+   same card sequence in one scheduled invocation.
 
 Only structural counts were logged during verification. Credentials, cookies,
 card identifiers, public-key bodies, and financial response bodies were not

@@ -86,7 +86,9 @@ export async function extractPortfolio() {
   }
   if (accounts.length < 1) fail();
   // An account shown elsewhere on the page. The page observed on 2026-12-25 had
-  // no table outside the cards; its links offered to open a term deposit.
+  // no table outside the cards; its links offered to open a term deposit. Its
+  // own labels there were the header's, which every page has, and one beside an
+  // icon (`dt.ico`), about the last transaction.
   const outside = (selector) =>
     Array.from(document.querySelectorAll(selector)).filter(
       (item) => visible(item) && !cards.some((card) => card.contains(item)),
@@ -114,12 +116,21 @@ export async function extractPortfolio() {
   const seen = Object.entries({
     card: termDeposit === "in_use",
     label: outside(labels.map((label) => "dt." + label).join()).length > 0,
-    table: outside("table,dt").length > 0,
+    table: outside("table").length > 0,
+    value: outside("dt").some(
+      (item) =>
+        term.test(clean(item)) ||
+        (/\$|\d\.\d{2}(?!\d|\s*%)/.test(clean(item.nextElementSibling)) &&
+          !(item.matches(".ico") && /transaction/i.test(clean(item)))),
+    ),
     amount: mentions.some((text) => amount.test(text)),
     mention: mentions.length > 0,
   }).flatMap(([name, found]) => (found ? [name] : []));
   if (seen.includes("label")) termDeposit = "in_use";
-  else if (termDeposit === "unused" && (seen.includes("table") || seen.includes("amount")))
+  else if (
+    termDeposit === "unused" &&
+    ["table", "value", "amount"].some((name) => seen.includes(name))
+  )
     termDeposit = "unreadable";
   if (new Set(accounts.map((account) => account.accountKey)).size !== accounts.length) fail();
   return { accounts, termDeposit, seen };

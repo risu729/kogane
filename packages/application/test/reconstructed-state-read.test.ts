@@ -155,7 +155,8 @@ describe("refusals", () => {
     expect(refusal(await ask({ from: "2025-03-01" }))).toBe("range_too_long");
     expect(refusal(await ask({ from: "2025-03-30" }))).toBe("answered");
     expect(refusal(await ask({ to: "2026-05-01" }))).toBe("range_in_future");
-    expect(refusal(await ask({ basis: "trade-date" }))).toBe("basis_unsupported");
+    expect(refusal(await ask({ basis: "settlement-date" }))).toBe("basis_unsupported");
+    expect(refusal(await ask({ basis: "trade-date" }))).toBe("answered");
     expect(refusal(await ask({ basis: "cash" }))).toBe("answered");
   });
 
@@ -365,7 +366,7 @@ describe("refusals read nothing, bounds are refused, and today is Tokyo's", () =
       [{ ...base, from: WORLD_TO, to: WORLD_FROM }, "invalid_range"],
       [{ ...base, from: "2025-01-01" }, "range_too_long"],
       [{ ...base, to: "2026-05-01" }, "range_in_future"],
-      [{ ...base, basis: "trade-date" }, "basis_unsupported"],
+      [{ ...base, basis: "settlement-date" }, "basis_unsupported"],
       [{ ...base, cut: { coreEpoch: "core-epoch-1", commitSeq: 0 } }, "invalid_cut"],
       [
         { ...base, cut: { coreEpoch: "core-epoch-1", instant: "2026-05-01T00:00:00Z" } },

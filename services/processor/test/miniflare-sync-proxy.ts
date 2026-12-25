@@ -25,6 +25,14 @@
 // empty past `REPLY_WAIT_MS` is an error that names the cause rather than a
 // silent hang. Installed once per process by the bunfig preload and by
 // `harness.ts`; installing twice is a no-op.
+//
+// The second guard is on the call. The helper sends each call with Bun's own
+// `fetch`, which keeps the connection for the next one, and the runtime closes
+// a connection it has not used for 15 seconds (5 in the Miniflare of 2026-11).
+// A call sent in the millisecond of that close failed with `ECONNRESET`
+// (#1337: three times in CI since 2026-11-15; 4 of 72 calls sent 15.000 to
+// 15.002 s after the last). Each call therefore asks for a connection of its
+// own and leaves none behind for the next. No call is sent twice.
 import "./miniflare-http-proxy.ts";
 import "./miniflare-d1-lifetime.ts";
 import workerThreads from "node:worker_threads";
@@ -69,10 +77,47 @@ export function miniflareSyncProxyGuarded(): boolean {
   return GUARD in workerThreads.receiveMessageOnPort;
 }
 
-if (!miniflareSyncProxyGuarded())
+/** What `SynchronousFetcher.fetch` posts to its helper; other messages have no `url`. */
+interface Call {
+  readonly id: number;
+  readonly method: string;
+  readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
+const isCall = (message: unknown): message is Call =>
+  typeof message === "object" &&
+  message !== null &&
+  "url" in message &&
+  "method" in message &&
+  "headers" in message;
+
+let ownConnectionCalls = 0;
+/** How many calls this process sent on a connection of their own. */
+export const callsOnOwnConnection = (): number => ownConnectionCalls;
+
+/** Makes every call posted on the channel's first port ask for its own connection. */
+function withOwnConnections(channel: InstanceType<typeof workerThreads.MessageChannel>): void {
+  const post = channel.port1.postMessage.bind(channel.port1);
+  channel.port1.postMessage = (message: unknown, ...rest: []) => {
+    if (!isCall(message)) return post(message, ...rest);
+    ownConnectionCalls += 1;
+    return post({ ...message, headers: { ...message.headers, connection: "close" } }, ...rest);
+  };
+}
+
+if (!miniflareSyncProxyGuarded()) {
   // Miniflare calls it through `require("node:worker_threads")`, this same
   // module object, at every read, so replacing the export is enough.
   workerThreads.receiveMessageOnPort = Object.assign(
     (port: Parameters<Receive>[0]) => receiveQueuedMessage(port),
     { [GUARD]: unguardedReceiveMessageOnPort },
   ) satisfies Guarded;
+  // Miniflare opens one channel to each helper through the same module object.
+  const Channel = workerThreads.MessageChannel;
+  workerThreads.MessageChannel = class extends Channel {
+    constructor() {
+      super();
+      withOwnConnections(this);
+    }
+  };
+}

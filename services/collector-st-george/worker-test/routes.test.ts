@@ -59,15 +59,19 @@ test("health works without credentials; there is no public trigger or resume", a
 test("an operations request reaches the coordinator as the operator's request; the alarm does not", async () => {
   const urls: string[] = [];
   const fetch = vi.fn(async (request: Request) => {
+    expect(request.method).toBe("POST");
     urls.push(request.url);
     return Response.json({ status: "stored", runId: "synthetic-run" });
   });
+  // The object's name holds the stored login block, so it must not change.
+  const idFromName = vi.fn((name: string) => name);
   const env = {
-    SESSION_STATE: { idFromName: () => "test", get: () => ({ fetch }) },
+    SESSION_STATE: { idFromName, get: () => ({ fetch }) },
   } as unknown as Env;
   await alarmCollection(env, "35 21 * * *", 0);
   await alarmCollection(env, "35 21 * * *", 0, { operatorRequested: true });
   expect(urls).toEqual(["https://state/trigger", "https://state/operator-trigger"]);
+  expect(idFromName.mock.calls).toEqual([["st-george"], ["st-george"]]);
 });
 test("the Tamia relay rejects unauthenticated or arbitrary destinations before any socket opens", async () => {
   const env = bindings();
@@ -79,36 +83,4 @@ test("the Tamia relay rejects unauthenticated or arbitrary destinations before a
   expect(
     (await worker.fetch(request({ authorization: `Bearer ${token}` }), env, context)).status,
   ).toBe(403);
-});
-
-test("daily collection disables platform retries before entering the shared coordinator", async () => {
-  for (const status of [200, 409]) {
-    const noRetry = vi.fn();
-    const fetch = vi.fn(async (request: Request) => {
-      expect(noRetry).toHaveBeenCalledOnce();
-      expect(request.url).toBe("https://state/trigger");
-      expect(request.method).toBe("POST");
-      return new Response(null, { status });
-    });
-    const idFromName = vi.fn((name: string) => {
-      expect(noRetry).toHaveBeenCalledOnce();
-      expect(name).toBe("st-george");
-      return "test";
-    });
-    const get = vi.fn((id: string) => {
-      expect(noRetry).toHaveBeenCalledOnce();
-      expect(id).toBe("test");
-      return { fetch };
-    });
-    const env = {
-      ...bindings(),
-      SESSION_STATE: { idFromName, get },
-    } as unknown as Env;
-    const result = worker.scheduled({ noRetry } as unknown as ScheduledController, env);
-    if (status === 200) await expect(result).resolves.toBeUndefined();
-    else await expect(result).rejects.toThrow("st-george-collection-not-completed");
-    expect(idFromName).toHaveBeenCalledOnce();
-    expect(get).toHaveBeenCalledOnce();
-    expect(fetch).toHaveBeenCalledOnce();
-  }
 });

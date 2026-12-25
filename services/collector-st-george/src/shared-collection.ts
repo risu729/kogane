@@ -14,6 +14,7 @@ import {
 } from "../../../packages/parsers/src/st-george-contract";
 import { safeFailureCode, type FailureCode } from "./result";
 import { parseRunDiagnostic, type RunDiagnostic } from "./run-diagnostic";
+import { checkStatementFiles, statementKey, type StatementReport } from "./statements";
 
 /** The terminal's source (the collector id) and its producer, `collector-<collector id>` (ADR 0014). */
 export const ST_GEORGE_SOURCE = "st-george";
@@ -27,6 +28,8 @@ export interface SharedRunInput {
   snapshot?: StGeorgeSnapshot;
   /** The term deposit usage check's answer (ADR 0152), with a snapshot only. */
   termDeposit?: UsageCheckResult;
+  /** The eStatements read this run (#1254), with a snapshot only. */
+  statements?: StatementReport;
   reason?: FailureCode;
   /** A failed browser run's labels and redacted bank notices; never with a snapshot. */
   diagnostic?: RunDiagnostic;
@@ -66,6 +69,23 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
       ),
     );
   }
+  const statements = input.snapshot === undefined ? undefined : input.statements;
+  if (statements !== undefined) {
+    checkStatementFiles(
+      statements.files,
+      input.snapshot!.accounts.map(({ accountKey }) => accountKey),
+    );
+    // The bank's own bytes, kept unchanged and not parsed.
+    for (const file of statements.files)
+      artifacts.push({
+        artifactKey: `statement/${statementKey(file)}.pdf`,
+        sha256: await sha256Hex(file.bytes),
+        byteSize: file.bytes.byteLength,
+        mediaType: "application/pdf",
+        role: "provider_export",
+        body: { kind: "bytes", bytes: file.bytes },
+      });
+  }
   const reason = input.reason === undefined ? undefined : safeFailureCode(input.reason);
   const status = input.snapshot === undefined ? "failed" : "success";
   artifacts.push(
@@ -79,7 +99,7 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
         completedAt: input.completedAt,
         status,
         artifacts: artifacts.map((artifact) => ({
-          dataset: "account-snapshot",
+          dataset: artifact.role === "provider_export" ? "statement-pdf" : "account-snapshot",
           key: artifact.artifactKey,
           mediaType: artifact.mediaType,
           sha256: artifact.sha256,
@@ -115,11 +135,18 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
       units: [],
       ranges: [],
       reports:
-        // A pending run stored before the check had none in its terminal, which may
+        // A pending run stored before a check had none in its terminal, which may
         // already be written.
-        input.snapshot === undefined || input.termDeposit === undefined
+        input.snapshot === undefined
           ? []
-          : [usageCheckReport("term-deposit", input.termDeposit)],
+          : [
+              ...(input.termDeposit === undefined
+                ? []
+                : [usageCheckReport("term-deposit", input.termDeposit)]),
+              ...(statements === undefined
+                ? []
+                : [usageCheckReport("unstored-statement", statements.result)]),
+            ],
       transformations:
         input.snapshot === undefined
           ? []

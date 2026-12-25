@@ -56,13 +56,14 @@ Only five collector read surfaces are allowed.
 1. One complete linked-institutions index HTML
 2. One detail HTML for each account enumerated from that index
 3. Monthly statement HTML fragments for the latest 12 months including current
-   month, per account
+   month, per account; a daily run reads the latest 3 of them
+   ([ADR 0158](../adr/0158-recent-months-daily.md))
 4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
    account, since 2026-12-24
 5. The [list of every link](#every-link-listed-and-refreshed-on-2026-12-24),
    since 2026-12-25
 
-The 12 months are JST calendar months, computed once per run from the run's
+The months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
 same months even when a run crosses a JST month boundary between accounts. Until
 2026-11-21 each account read the clock again, so such a run could ask a later
@@ -76,7 +77,7 @@ stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
 Complete order: accounts index, then each account's detail, its asset history
-(if read) and its 12 monthly fragments, and last the list of links (if read). On
+(if read) and its monthly fragments, and last the list of links (if read). On
 R2 write failure, saved artifacts must be a subsequence of that order and
 failures the exact complement of missing items. Distinguish provider read
 failures from R2 write failures, cross-checking status, failure stages/codes,

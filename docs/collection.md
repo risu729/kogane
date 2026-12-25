@@ -632,11 +632,15 @@ aggregator's underlying provider data is fresh or its full history is retained;
 one `terminal` report carries the outcome, and a successful run adds, per bank,
 the [usage check](#usage-checks-adr-0152) `bank-product`
 ([source notes](sources/moneyforward.md#a-banks-new-product-is-noticed-by-its-kind-2026-12-24));
-`requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
-aggregator currently shows) listing the accounts as `unitKeys`. Every account is
-asked for the same 12 JST calendar months, computed once from the run's
-`startedAt`
-([source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`requestedScope` lists the accounts as `unitKeys`, and its `scopeKind` is
+`full_snapshot` (the run asks for whatever the aggregator currently shows) or
+`unspecified` for a run that skipped older months. Every account is asked for
+the same JST calendar months, computed once from the run's `startedAt`: a
+scheduled run asks for the current month and the two before it, and on the 1st
+and the 15th in Tokyo, and when it is requested, for 12
+([ADR 0158](adr/0158-recent-months-daily.md),
+[source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`range` (`recent` or `all`) is in the `moneyforward-shared-collection` log line.
 
 The unit key is the account identity the parser requires,
 `moneyforward-account-v2-<64 hex>`
@@ -908,7 +912,8 @@ independent unit policy and the limits on accounting use.
 ### JAL Mileage Bank (`services/collector-jal-mileage-bank`, `kogane-jal-mileage-bank-collector`)
 
 The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
-with the owner's passkey in a fresh Browser Run session and reads the
+in a fresh Browser Run session, where Recludat signs the page's passkey request
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)), and reads the
 [mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
 0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
 the run.
@@ -927,10 +932,11 @@ says that no mile expires, the balance is still stored and the run logs
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
-`point.recruit.co.jp` with a fresh Browser Run session each and the login from
-Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170
-seeds two disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05
-JST. Each run submits the normal login form once and stops on any other page.
+`point.recruit.co.jp` with a fresh Browser Run session each
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170 seeds two
+disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
+signs in once with a passkey signature from Recludat and stops on any other
+page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |
@@ -997,11 +1003,11 @@ unit, except that the points need the usage history's way back to the menu
 ### Sumishin SBI Net Bank (`services/collector-sumishin-sbi-bank`, `kogane-sumishin-sbi-bank-collector`)
 
 The [Worker](../services/collector-sumishin-sbi-bank/README.md) signs in once
-with a passkey signature in a fresh Browser Run session, opens the balance,
+in a fresh Browser Run session, where Recludat signs the page's passkey request
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)), opens the balance,
 statement and point pages and keeps the JSON
 [the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
 without the customer number. CORE 0186 seeds a disabled daily job at 07:40 JST.
-Nothing supplies the signature yet, so a run ends as `not-configured`.
 
 Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
 `balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`

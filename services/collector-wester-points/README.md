@@ -81,14 +81,15 @@ failure.
 1. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
    [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   lists the ID of this Worker, and the vault item carries it in its `kogane`
-   field. A Worker that is deleted and created again has a new ID and needs both
-   again.
+   has to list the ID of this Worker, and the vault item has to release the
+   login to it: `<Worker ID>+username+password` in the field `kogane`. A Worker
+   that is deleted and created again has a new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `wester`. Whether a sign-in from a new browser
-   works without a verification step is unknown until then. If the provider asks
-   for one, stop and keep the schedule disabled.
+   and request one `collect` for `wester`. The first one, on 2026-12-25, was
+   [asked for a one-time password](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run),
+   which this collector does not answer. Request no other and keep the schedule
+   disabled until it does.
 3. Check registration, publication and the balance in READ, then enable the
    schedule. Report only counts, stages and closed codes.
 

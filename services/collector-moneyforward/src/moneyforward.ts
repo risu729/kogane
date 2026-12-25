@@ -1,3 +1,4 @@
+import type { ReadRange } from "../../../packages/collection/src/read-range";
 import {
   logEvent,
   MoneyForwardHttpError,
@@ -39,8 +40,11 @@ export interface MoneyForwardCollection {
   linkCount: number | null;
 }
 
-/** How many calendar months, the current JST month included, each account is asked for. */
-const MONTH_WINDOW = 12;
+/**
+ * How many calendar months, the current JST month included, each account is asked
+ * for. The current month and the two before it are the ones seen to change (ADR 0158).
+ */
+const MONTH_WINDOW: Record<ReadRange, number> = { all: 12, recent: 3 };
 
 /** How long one asset history may take, its body included, before the run goes on without it. */
 const ASSET_HISTORY_TIMEOUT_MS = 30_000;
@@ -55,6 +59,8 @@ export async function collectMoneyForward(options: {
    * JST month boundary. Without it, the clock is read once here.
    */
   startedAt?: Date;
+  /** Which months to ask for; every one the window holds unless `recent`. */
+  range?: ReadRange;
   /** Shortened in tests. */
   assetHistoryTimeoutMs?: number;
   linkListTimeoutMs?: number;
@@ -63,7 +69,10 @@ export async function collectMoneyForward(options: {
   /** The list of every link could not be read; the collection goes on without it. */
   onLinkListFailure?: (error: unknown) => void;
 }): Promise<MoneyForwardCollection> {
-  const months = recentMonths(options.startedAt ?? new Date(), MONTH_WINDOW);
+  const months = recentMonths(
+    options.startedAt ?? new Date(),
+    MONTH_WINDOW[options.range ?? "all"],
+  );
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
   const cookies = new CookieJar();
   const onStage = (stage: Stage) => {
