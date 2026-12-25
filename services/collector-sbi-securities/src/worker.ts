@@ -11,6 +11,11 @@ import {
 } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
+import {
+  oldestRecentMonth,
+  readRange,
+  type ReadRange,
+} from "../../../packages/collection/src/read-range";
 import { parseCredential } from "./auth";
 import type { Transport } from "./transport";
 import { parseHandshakeKey } from "./crypto";
@@ -71,6 +76,13 @@ export default {
     return Response.json({ error: "Not found" }, { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+/**
+ * How many months of delivered documents a daily run downloads. A document
+ * appeared at most 6 days after its base date, and none of 81 changed in 22
+ * days (ADR 0158).
+ */
+const RECENT_DOCUMENT_MONTHS = 2;
+
 async function runCollection(
   env: Env,
   scope: CollectionScope,
@@ -79,9 +91,13 @@ async function runCollection(
     to: string;
   },
   onRunPersisted?: (runId: string) => void,
+  /** Which delivered documents to download (ADR 0158). */
+  range: ReadRange = readRange(new Date(), false),
 ): Promise<CollectionOutcome> {
   return withCollectionLease(env, "sbi-securities", async (leaseSignal) => {
-    const startedAt = new Date().toISOString();
+    const started = new Date();
+    const startedAt = started.toISOString();
+    let mailboxRange = range;
     const runId = crypto.randomUUID();
     // Every provider request writes a `collector-trace` line (ADR 0135).
     // A normal run writes about 400 lines, two more per mailbox document, so
@@ -159,7 +175,17 @@ async function runCollection(
                       try {
                         if (leaseSignal.aborted) throw new MailboxError("sbi_mailbox_lease_lost");
                         mailboxProgress = await readMailboxProgress(env.SCHEDULE_DB);
-                        await collect(mailboxProgress.nextIdentity);
+                        const startIdentity = mailboxProgress.nextIdentity;
+                        // A walk that stopped at its bound is finished first,
+                        // whatever the day.
+                        if (startIdentity !== null) mailboxRange = "all";
+                        await collect({
+                          since:
+                            mailboxRange === "all"
+                              ? null
+                              : oldestRecentMonth(started, RECENT_DOCUMENT_MONTHS),
+                          startIdentity,
+                        });
                       } catch (cause) {
                         const error =
                           cause instanceof MailboxError
@@ -301,6 +327,7 @@ async function runCollection(
                       artifacts: mailboxArtifacts,
                       failures: mailboxSafeFailures,
                       mailboxUnits,
+                      mailboxRange,
                     };
                   },
                 }),
@@ -335,6 +362,7 @@ async function runCollection(
           JSON.stringify({
             event: "sbi-collection-persisted",
             runId,
+            mailboxRange,
             scope,
             status: acquisition.status,
             runCount: acquisition.runIds.length,
@@ -427,12 +455,20 @@ function failure(
 export async function alarmCollection(
   env: Env,
   _cron: string,
-  _scheduledTime: number,
+  scheduledTime: number,
+  /** An operator asked for this run, so it reads every document (ADR 0158). */
+  requested = false,
 ): Promise<ScheduledResult> {
   const durableRunIds: string[] = [];
   try {
     return scheduledResult(
-      await runCollection(env, "all", undefined, (runId) => durableRunIds.push(runId)),
+      await runCollection(
+        env,
+        "all",
+        undefined,
+        (runId) => durableRunIds.push(runId),
+        readRange(new Date(scheduledTime), requested),
+      ),
     );
   } catch (error) {
     return scheduledFailure(error, durableRunIds);

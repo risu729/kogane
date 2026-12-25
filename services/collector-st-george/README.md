@@ -281,6 +281,10 @@ transaction ID was observed. The parser identifies repeated captures using a
 derived row fingerprint and occurrence number, keeping identical legitimate rows
 separate, so a row that every run reads again is published once. This is not a
 provider identifier; changed provider text may produce a different fingerprint.
+The bank's search answers without the space the first view has between two parts
+of a description (2026-12-25), so the collector writes the parts apart by one
+space, and the current-transaction read compares the descriptions without spaces
+(`ST_GEORGE_ROW`, `packages/read-model/src/sql.ts`).
 Pending rows have their own tab and are not collected; they appear in the
 history once the bank posts them. AUD is an explicit source configuration, not a
 currency label observed in the DOM.

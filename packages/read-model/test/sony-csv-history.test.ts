@@ -7,6 +7,7 @@ import type { ArtifactMeta, Observation, TransactionObservation } from "../../pa
 import {
   beforeUnitCaptures,
   beforePrestiaDerivedKey,
+  beforeStGeorgeRowKey,
   beforeVpassSlotStart,
   withPublishedCaptureIndex,
 } from "./captures-before-index";
@@ -292,7 +293,9 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
     );
     const currentPlan = explain(
       store.db,
-      beforePrestiaDerivedKey(beforeVpassSlotStart(beforeUnitCaptures(page.sql))),
+      beforePrestiaDerivedKey(
+        beforeVpassSlotStart(beforeUnitCaptures(beforeStGeorgeRowKey(page.sql))),
+      ),
       page.args,
     ).map((step) => step.detail);
     expect(currentPlan.filter((step) => step === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(6);

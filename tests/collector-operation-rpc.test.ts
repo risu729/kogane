@@ -156,6 +156,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-prestia-bank": "this.#run(cron, time, true)",
   // A requested run reads every offered month (ADR 0026).
   "collector-globalpass": "this.#run(cron, time, true)",
+  // Every delivered document (ADR 0158).
+  "collector-sbi-securities": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the history.
   "collector-smart-ex": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the activity.

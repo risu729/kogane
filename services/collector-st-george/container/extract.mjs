@@ -136,6 +136,14 @@ export async function extractAccountDetails(panel = "transaction-all") {
   )
     fail();
   const clean = (element) => element?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  // The first view separates the parts of a description by white space, the
+  // answer of a search only by their elements.
+  const parted = (element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode.data);
+    return texts.join(" ").replace(/\s+/g, " ").trim();
+  };
   const root = document.querySelector("#accountDetailWrap");
   if (!root) fail();
   const bsbText = clean(root.querySelector("dt.bsb-number + dd"));
@@ -186,14 +194,14 @@ export async function extractAccountDetails(panel = "transaction-all") {
       rows.length <= transactionLimit + 2;
     for (const row of rows) {
       if (!valid) break;
-      const cells = Array.from(row.children)
-        .filter((cell) => cell.tagName === "TD")
-        .map(clean);
+      const nodes = Array.from(row.children).filter((cell) => cell.tagName === "TD");
+      const cells = nodes.map(clean);
       if (cells.length !== 6) {
         valid = false;
         break;
       }
-      const [dateText, description, category, debitText, creditText, balanceText] = cells;
+      const [dateText, , category, debitText, creditText, balanceText] = cells;
+      const description = parted(nodes[1]);
       if (
         !dateText &&
         !debitText &&
