@@ -156,7 +156,6 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-globalpass": "this.#run(cron, time, true)",
   // Every delivered document (ADR 0158).
   "collector-sbi-securities": "this.#run(cron, time, true)",
-  // Every report document (ADR 0158).
   // Not a login decision: a requested run reads every month of the history.
   "collector-smart-ex": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the activity.
@@ -191,6 +190,13 @@ describe("collector entrypoints", () => {
     expect(entrypoint).toContain(
       "return alarmCollection(this.env, cron, scheduledTime, requested)",
     );
+  });
+
+  test("the alarms of collectors that read everything on request do not ask for it", () => {
+    for (const workspace of ["collector-sbi-securities", "collector-sony-bank"])
+      expect(
+        readFileSync(join(REPO_ROOT, "services", workspace, "src/schedule-entrypoint.ts"), "utf8"),
+      ).toContain("return this.#run(cron, scheduledTime, false)");
   });
 
   for (const workspace of workspaces)
