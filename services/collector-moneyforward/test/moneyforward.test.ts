@@ -280,6 +280,45 @@ describe("link refresh", () => {
         },
       ],
     })}\n\n`;
+  /**
+   * The account site's sign-in (observed 2026-12-24), or undefined for any other
+   * request. Each step answers only what the step before it handed out.
+   */
+  function siteSignIn(url: URL, init?: RequestInit): Response | undefined {
+    const headers = new Headers(init?.headers);
+    const redirect = (location: string, cookie: string) =>
+      new Response(null, { status: 302, headers: { location, "set-cookie": cookie } });
+    const site = "https://account.moneyforward.com/yushan";
+    switch (`${url.hostname}${url.pathname}`) {
+      case "moneyforward.com/vault":
+        return redirect(
+          `${site}/auth/me?token=synthetic-token&return_url=vpass%3A%2F%2F`,
+          "renewed=by-vault; Domain=moneyforward.com; Path=/; Secure",
+        );
+      case "account.moneyforward.com/yushan/auth/me":
+      case "account.moneyforward.com/yushan/mfid/callback":
+        return new Response("<html></html>");
+      case "api.account.moneyforward.com/mfid/login":
+        expect(headers.get("authorization")).toBe("Bearer synthetic-token");
+        return Response.json({ redirect_url: "https://id.moneyforward.com/oauth/authorize" });
+      // The ID may ask which account to use, as it does before `/accounts`.
+      case "id.moneyforward.com/oauth/authorize":
+        return redirect("https://id.moneyforward.com/account_selector", "chosen=0; Path=/");
+      case "id.moneyforward.com/account_selector":
+        return new Response(
+          `<script>gon.accounts=[{"active":false,"formAction":"/other"},{"active":true,"formAction":"/synthetic-select"}];gon.x=1</script>`,
+        );
+      case "id.moneyforward.com/synthetic-select":
+        return redirect(`${site}/mfid/callback?code=synthetic-code&state=s`, "id=1; Path=/");
+      case "api.account.moneyforward.com/mfid/callback":
+        expect(url.searchParams.get("code")).toBe("synthetic-code");
+        return Response.json(
+          { redirect_url: "vpass://" },
+          { headers: { "set-cookie": "site=signed-in; Path=/; Secure; HttpOnly" } },
+        );
+    }
+    return undefined;
+  }
   async function run(
     answer: (route: string, pressed: boolean) => Response | Promise<Response>,
     options: { secondIndex?: () => Response } = {},
@@ -294,18 +333,14 @@ describe("link refresh", () => {
         const url = new URL(input instanceof Request ? input.url : String(input));
         const route = `${url.hostname}${url.pathname}`;
         const cookie = new Headers(init?.headers).get("cookie") ?? "";
-        if (route === "moneyforward.com/vault") {
+        const signIn = siteSignIn(url, init);
+        if (signIn) {
           expect(init?.signal).toBeInstanceOf(AbortSignal);
-          return new Response(null, {
-            status: 302,
-            headers: {
-              location: "https://account.moneyforward.com/yushan/accounts",
-              "set-cookie": "renewed=by-vault; Domain=moneyforward.com; Path=/; Secure",
-            },
-          });
+          return signIn;
         }
         if (accountHosts.has(url.hostname)) {
           expect(init?.signal).toBeInstanceOf(AbortSignal);
+          expect(cookie).toContain("site=signed-in");
           const response = answer(route, pressed);
           if (init?.method === "POST") {
             pressed = true;
@@ -356,8 +391,15 @@ describe("link refresh", () => {
     for (const answer of [
       () => new Response("denied", { status: 403 }),
       () => Promise.reject(new DOMException("timed out", "TimeoutError")),
-    ])
-      expect(await run(answer)).toEqual(["index", "failure", "detail", "detail"]);
+    ]) {
+      const asked: string[] = [];
+      const steps = await run((route) => {
+        asked.push(route);
+        return answer();
+      });
+      expect(steps).toEqual(["index", "failure", "detail", "detail"]);
+      expect(asked).toEqual(["api.account.moneyforward.com/accounts"]);
+    }
   });
 
   test("an index that cannot be read again leaves the one already read", async () => {
@@ -388,11 +430,8 @@ describe("link refresh", () => {
         init?: RequestInit,
       ) => {
         const url = new URL(input instanceof Request ? input.url : String(input));
-        if (url.pathname === "/vault")
-          return new Response(null, {
-            status: 302,
-            headers: { location: "https://account.moneyforward.com/yushan/accounts" },
-          });
+        const signIn = siteSignIn(url, init);
+        if (signIn) return signIn;
         if (init?.method === "POST" && url.hostname === "api.account.moneyforward.com") {
           presses.push(url.pathname);
           return new Response(null, { status: 403 });
@@ -426,7 +465,7 @@ describe("link refresh", () => {
           ? [{ status: "completed", listed: 1, due: 1, pressed: 0, refused: 1, finished: 0 }]
           : [],
       );
-      expect(lines.join("\n")).not.toMatch(/link-1|エポス/u);
+      expect(lines.join("\n")).not.toMatch(/link-1|エポス|synthetic-(?:token|code)/u);
     }
   });
 });
