@@ -181,14 +181,16 @@ export async function runCollection(
   return withCollectionLease(env, "prestia-globalpass", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
-    const container = managedContainer(env);
-    endOnAbort(signal, () => container.endRun(runId));
+    // Each end takes a stub of its own: one whose call failed, for example
+    // because the object restarted, may not work again.
+    const endRun = () => managedContainer(env).endRun(runId);
+    endOnAbort(signal, endRun);
     const diagnostics = createDiagnostics("prestia-globalpass", runId);
     try {
       const result = await collectWithContainer(
         env,
         mode,
-        container,
+        managedContainer(env),
         startedAt,
         runId,
         diagnostics,
@@ -203,9 +205,7 @@ export async function runCollection(
       throw error;
     } finally {
       try {
-        const { destroyed } = await diagnostics.step("container-destroy", () =>
-          container.endRun(runId),
-        );
+        const { destroyed } = await diagnostics.step("container-destroy", endRun);
         logEvent(
           "log",
           JSON.stringify({

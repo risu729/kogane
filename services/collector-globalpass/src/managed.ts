@@ -73,7 +73,7 @@ export class GlobalPassCollector extends DurableObject<Env> {
 
   /** Stops a container past its limit. */
   override async alarm(): Promise<void> {
-    // The release before this one may have left a request for its check.
+    // Only the release before this one asked for a check; one left is dropped.
     await this.#container.alarm(async () => undefined);
   }
 }

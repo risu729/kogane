@@ -110,15 +110,14 @@ test("the run that began reaches the container, through a relay to the provider'
   expect(setup.running()).toBe(false);
 });
 
-test("the alarm stops a container past its limit, and skips the check of the release before", async () => {
+test("the alarm stops a container past its limit, also after a check the release before left", async () => {
   capture();
   const setup = collector(() => Response.json({}));
-  await setup.object.beginRun(start);
   setup.stored.set("managed-check", "worker-version");
-  await setup.object.alarm();
-  expect(setup.requests).toEqual([]);
+  await setup.object.beginRun(start);
   expect(setup.running()).toBe(true);
   await setup.object.alarm();
+  expect(setup.requests).toEqual([]);
   expect(setup.running()).toBe(false);
 });
 

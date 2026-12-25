@@ -1063,7 +1063,9 @@ describe("the container that collected before never has a browser beside this on
     const [first, second] = calls as [unknown[], unknown[]];
     expect(first[0]).toBe("stand-aside");
     expect(second).toEqual(["begin", first[1]]);
-    expect(named).toEqual([["prestia-globalpass", { locationHint: "apac-ne" }]]);
+    // The end takes a stub of its own, of the same object.
+    const object = ["prestia-globalpass", { locationHint: "apac-ne" }];
+    expect(named).toEqual([object, object]);
   });
   test("a container that cannot be stopped fails the run before any login", async () => {
     let started = 0;

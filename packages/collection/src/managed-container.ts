@@ -162,7 +162,9 @@ export class ManagedContainer {
     const image = container.images["collector"];
     if (image === undefined) throw new Error("container_image_missing");
     const began = Date.now();
-    // Before the start, so nothing can leave a container without its limit.
+    // Before the start, so nothing can leave a container without its limit. A
+    // check still waiting for its alarm would use that alarm up.
+    await this.ctx.storage.delete(ALARM_KEY);
     await this.ctx.storage.setAlarm(began + this.options.hardLimitMs);
     await container.interceptOutboundHttp(this.options.relayHost, this.options.relay(run) as never);
     // Another run may have taken over during the two calls above.
