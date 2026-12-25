@@ -63,7 +63,6 @@ export function delegationExecutionReadiness(
   if (
     capability.startsWith("commands.decide.") ||
     capability === "schedules.job.update" ||
-    capability === "schedules.survey.decide" ||
     capability === "operations.collection.request" ||
     capability === "operations.session.refresh"
   )
