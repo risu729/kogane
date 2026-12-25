@@ -296,7 +296,7 @@ rename, because that would make the move unreviewable.
       account id already recorded in `infra/resources.json`.
 
 Bank credentials stay per source and are never placed in GitHub. The deploy
-Action's `secrets-json` input sends only the four values in
+Action's `secrets-json` input sends only the three values in
 [Worker secrets](ci-cd.md#worker-secrets), and a test fails on any other
 (G5-17). What this does **not** remove: whoever can deploy a collector can
 deploy code that reads that collector's secrets at runtime (plan 12 §5). CI and

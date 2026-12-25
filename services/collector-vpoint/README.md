@@ -19,9 +19,9 @@ routes/scripts were retired on 2026-09-13
 
 - **Browser: none.** It uses neither Cloudflare Browser Run, Container
   Chrome/Chromium nor existing browser cookies.
-- Worker `fetch` follows the first-party form chain, an Email Worker receives
-  authentication codes, and a SQLite Durable Object retains short-lived sessions
-  for JSON-API capture.
+- Worker `fetch` follows the first-party form chain, Fumi offers the
+  authentication codes it receives, and a SQLite Durable Object retains
+  short-lived sessions for JSON-API capture.
 - Kogane Capture Chrome was used only for owner verification of
   endpoints/schemas; the production collector starts no browser.
 
@@ -102,15 +102,17 @@ In the production PoC, a single SQLite Durable Object instance retains:
 A run without a session, or receiving `0010`, requests a new authentication
 email. The `kogane-vpoint-auth` Email Routing rule delivers the target address
 to Fumi, which offers the code to this Worker's `FumiOffer` entrypoint (see
-below). Once the Durable Object completes login, its alarm collects again. This
-Worker's `email()` handler no longer reads authentication codes
+below). Once the Durable Object completes login, its alarm collects again. The
+Worker has no `email()` handler: no mail is delivered to it directly
 ([ADR 0111](../../docs/adr/0111-fumi-vpoint-owner-offers.md), amendments
-2026-12-11).
+2026-12-11, and
+[ADR 0115](../../docs/adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-25).
 
 Cookies, member numbers, authentication codes, email bodies and challenge state
 are stored in neither source, logs, R2 nor manifests. Every provider request,
-login operation, failed collection, unwritten terminal and failed `email()`
-stage also writes a `collector-trace` line
+login operation, failed collection, unwritten terminal and notice that could not
+be stored also writes a `collector-trace` line
 ([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)); those values and the
 e-mail addresses are registered with it first, so a line never holds them.
 Cookies, pending challenge state and the briefly queued owner OTP remain only in
@@ -213,12 +215,10 @@ Required Cloudflare resources/secrets:
 - SQLite Durable Object: `VPointSession`
 - Email Routing rule: `kogane-vpoint-auth` (delivers only the
   `VPOINT_EMAIL_RECIPIENT` address to Fumi, which offers it to `FumiOffer`)
-- Email Routing rule: `kogane-vpoint-pay` (delivers only the
-  `VPOINT_PAY_EMAIL_RECIPIENT` address to the same Worker)
+- The `VPOINT_PAY_EMAIL_RECIPIENT` address has no rule of its own: the domain's
+  catch-all delivers it to Fumi, which offers the notices to `FumiOffer`
 - secret: `VPOINT_MEMBER_NUMBER`
 - secret: `VPOINT_EMAIL_RECIPIENT`
-- secret: `VPOINT_EMAIL_FORWARD_TO`; its source is GitHub
-  ([Worker secrets](../../docs/ci-cd.md#worker-secrets))
 - D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (execution lease, and the
   `provider_logins` row written before each code submission,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
@@ -229,9 +229,8 @@ Required Cloudflare resources/secrets:
   `15 21 * * *` UTC (daily 06:15 JST). The Worker has no Cron Trigger
   (`triggers.crons` is empty).
 
-Public manual triggers are retired (404). Private RPC, the Fumi owner offer, V
-Point Pay notification-email storage and forwarding remain. `GET /health`
-returns neither secrets nor account data.
+Public manual triggers are retired (404). Private RPC and the Fumi owner offer
+remain. `GET /health` returns neither secrets nor account data.
 
 The historical outbox in the old source bucket (V Point manifests and V Point
 Pay notification-email pairs) was copied to central DATA, verified and then
@@ -264,13 +263,12 @@ artifacts and failure 0.
 
 Treat the following as a unit when removing the verification environment.
 
-1. Email Routing rule `kogane-vpoint-pay`.
-2. Fumi's Service Binding to the `FumiOffer` entrypoint (owned by Fumi; the
+1. Fumi's Service Binding to the `FumiOffer` entrypoint (owned by Fumi; the
    `kogane-vpoint-auth` rule that delivers to Fumi is Fumi's too).
-3. Worker `kogane-vpoint-collector-poc` (including secrets and the
+2. Worker `kogane-vpoint-collector-poc` (including secrets and the
    `VPointSession` namespace).
 
-Remove/disable the rule and the binding first, then remove the Worker. The
+Remove the binding first, then remove the Worker. The
 catch-all rule and shared DATA used by other collectors and the Processor are
 excluded from removal.
 
@@ -292,34 +290,13 @@ sanitized schemas.
 
 ## V Point Pay notification-email import and reconciliation
 
-Notices that Fumi receives come through the owner offer described
-[above](#private-fumi-owner-adapter). This section is the older path: while the
-Email Routing rule `kogane-vpoint-pay` exists, it delivers the address to this
-Worker, which archives the notifications itself. Forwarding target notifications
-from Gmail to the `VPOINT_PAY_EMAIL_RECIPIENT` address sends originals as inline
-`message/rfc822` attachments. The handler separates inner originals with
-`forceRfc822Attachments` and imports only when the inner From is
-`info@prepaid.smbc-card.com` and subject is one of:
-
-- `ご利用のお知らせ` ("usage notification").
-- `チャージ受付のお知らせ` ("top-up acceptance notification").
-- `プリペイド残高加算のお知らせ` ("prepaid balance addition notification").
-- `ご利用不可のお知らせ／カードがご利用頂けませんでした` ("unavailable-use
-  notification / your card could not be used").
-
-Original `notification.eml` and normalized `normalized-event.json` are
-content-addressed in shared DATA as 1 run per 1 notification, followed last by
-terminal `runs/v-point-pay-email/<original-sha256>/terminal.json`. The run ID is
-the original hash. An identical delivery with the same terminal digest yields
-`already_persisted`. A different digest for that message yields `conflict` and
-leaves the original evidence intact. Notifications forwarded
-from Gmail as `message/rfc822` attachments already exist in Gmail and are not
-sent back by the Worker. Official-sender notifications delivered directly to the
-`VPOINT_PAY_EMAIL_RECIPIENT` address are forwarded to the existing Gmail
-destination after DATA storage. Other mail, such as OTPs or forwarding-address
-confirmations, is also forwarded as before. This distinction lets Gmail continue
-displaying notifications after the registered V Point Pay address changes to the
-alias, while Gmail backfill avoids forwarding loops.
+Notices come only through the owner offer described
+[above](#private-fumi-owner-adapter): usage (`ご利用のお知らせ`), charge
+(`チャージ受付のお知らせ`) and balance addition
+(`プリペイド残高加算のお知らせ`). One notice is one run in shared DATA,
+`fumi-offer-input.json` and `normalized-event.json`, followed last by
+`runs/v-point-pay-email/<original-sha256>/terminal.json`. The run id is the
+SHA-256 of the original message, which stays in Fumi's archive.
 
 A numeric field must contain a single integer in the expected unit, either
 ungrouped or with three-digit groups. Real usage and charge notices state the
@@ -327,38 +304,22 @@ balance under a heading, `＜ご利用後の残高＞` (balance after use) or
 `＜チャージ後の残高＞` (balance after the charge), with a blank line and then
 the yen value. The next non-blank line must be that value alone. Each heading
 counts only in its own type of notice. Duplicate or malformed figures stay
-unknown. A notification missing its required amount retains the original mail
-and fails the downstream parser. A stated balance is an observation at message
-time. See the
+unknown. A notice without its required amount is left to Fumi's own rules. A
+stated balance is an observation at message time. See the
 [scope table and holder procedure](../../docs/sources/v-point-pay.md#scope-checked-on-2026-12-21)
 for gaps including current wallet balance and full statements.
 
-Existing-email backfill procedure:
+### Until 2026-12-24: mail delivered to this Worker
 
-1. Search Gmail with:
-
-   ```text
-   from:info@prepaid.smbc-card.com (subject:"ご利用のお知らせ" OR subject:"チャージ受付のお知らせ" OR subject:"プリペイド残高加算のお知らせ" OR subject:"ご利用不可のお知らせ" OR subject:"カードがご利用頂けませんでした") -in:spam -in:trash
-   ```
-
-2. Forward results with original attachments intact to the
-   `VPOINT_PAY_EMAIL_RECIPIENT` address. Gmail API use must preserve
-   `message/rfc822`, splitting requests at a maximum of 10 messages per 1
-   request.
-
-3. Each forwarded notification is saved to DATA as a `v-point-pay-email` run.
-   Forward only missing messages. A different wrapper, provenance or revised
-   normalization can conflict with the stored terminal. The handler stores
-   notifications only when the
-   envelope recipient is `VPOINT_PAY_EMAIL_RECIPIENT`; notifications forwarded
-   to the `VPOINT_EMAIL_RECIPIENT` address are not stored.
-
-The `VPOINT_EMAIL_RECIPIENT` address is solely for V Point Web authentication
-emails; the `VPOINT_PAY_EMAIL_RECIPIENT` address is the V Point Pay app
-registration address, official-notification destination and
-historical-notification backfill destination. Both routes reach the same Worker,
-but the latter is not used for code extraction. Keep the ordinary catch-all
-forwarding rule.
+The Email Routing rule `kogane-vpoint-pay` delivered the
+`VPOINT_PAY_EMAIL_RECIPIENT` address to an `email()` handler here. It stored the
+message itself (`notification.eml`) with the event, and passed direct mail on to
+Gmail. Older notices were backfilled by forwarding them from Gmail as
+`message/rfc822` attachments. The rule was
+[deleted on 2026-12-24](https://github.com/risu729/infra/pull/694) and the
+handler and its forwarding were removed afterwards. The stored runs stay and are
+read as before. The last version of the handler is in
+[26f5a7d5](https://github.com/risu729/kogane/blob/26f5a7d5/services/collector-vpoint/src/worker.ts).
 
 The collector's email reconciliation report depended on old source-bucket
 `raw/v-point-pay-email/` listings, so none has been generated since retirement
@@ -404,12 +365,10 @@ are logged individually; runId remains in logs even if the manifest itself
 cannot be saved.
 
 `vpoint-auth-step` distinguishes reauthentication email requests, code
-submission and session checks. Notification emails have independent runIds for
-parsing, storage and forwarding traces. Post-authentication collection links to
+submission and session checks. `vpoint-pay-notice-offer` records the answer to
+each offered notice. Post-authentication collection links to
 the accepted offer's job through `vpoint-post-auth-collection` parentRunId.
 
 Exception messages/stacks, response bodies, URLs, cookies, tokens,
 authentication codes, email addresses and email bodies do not enter logs.
-Official raw-data R2 storage, failed/partial outcomes and email-reforward
-prevention remain. The V Point Pay app API Worker is stopped separately; this
-Worker's notification-email capture continues.
+Official raw-data R2 storage and failed/partial outcomes remain.

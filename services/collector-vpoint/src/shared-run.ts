@@ -1,6 +1,6 @@
 // Shared DATA-bucket persistence for this Worker's two sources (unified plan
 // U09, chapter 03, decisions D7/D12): the V Point ledger run and the V Point
-// Pay notification mail the Email route receives.
+// Pay notices Fumi offers.
 //
 // With `COLLECTION_TARGET=shared` the legacy path is skipped entirely — no
 // per-source bucket write, no importer call — and the run is written through
@@ -25,7 +25,6 @@ import {
   sha256Hex,
 } from "../../../packages/collection/src/index";
 import type { RawArtifact } from "./types";
-import type { PreparedVPointPayEmail } from "./vpoint-pay-email";
 import type { PreparedVPointPayOffer } from "./vpoint-pay-offer";
 
 export const VPOINT_SOURCE = "v-point";
@@ -162,48 +161,13 @@ export async function persistVPointRun(
 }
 
 /**
- * One delivered notification is one run of `v-point-pay-email`.
- *
- * Every field is derived from the message, so a redelivery of the same mail
- * produces the same terminal digest and `persistRun` answers
- * `already_persisted` instead of conflicting — the shared-target equivalent of
- * the legacy duplicate check. The run window is the message's own date for the
- * same reason; the importer already treats that instant as the fetch time.
- */
-export async function vPointPayEmailRunPlan(
-  prepared: PreparedVPointPayEmail,
-  producerVersion: string,
-  identity?: { readonly operationId?: string },
-): Promise<PersistRunPlan> {
-  const eml: PersistArtifact = {
-    artifactKey: "notification.eml",
-    sha256: prepared.rawSha256,
-    byteSize: prepared.raw.byteLength,
-    mediaType: "message/rfc822",
-    // The message is evidence produced outside this collector and its sender
-    // is not cryptographically verified here, exactly as the central
-    // descriptor records it today.
-    role: "user_capture",
-    unitKey: EMAIL_UNIT_KEY,
-    body: { kind: "bytes", bytes: prepared.raw },
-  };
-  return notificationRunPlan({
-    source: eml,
-    // The message is stored as it arrived; nothing derived it.
-    sourceTransformations: [],
-    prepared,
-    outerMessageSha256: prepared.outerMessageSha256,
-    transformerVersion: prepared.transformerVersion ?? prepared.event.schemaVersion,
-    producerVersion,
-    ...(identity?.operationId === undefined ? {} : { operationId: identity.operationId }),
-  });
-}
-
-/**
- * One notice Fumi offered is one run of `v-point-pay-email` too (ADR 0115,
+ * One notice Fumi offered is one run of `v-point-pay-email` (ADR 0115,
  * amendment 2026-12-23). Fumi holds the original message, so the source
  * artifact is the offered input, re-encoded by this collector from what Fumi
  * decoded: its step names no input, as for a V Point response (ADR 0021).
+ *
+ * Every field is derived from the offer, so the same offer produces the same
+ * terminal digest and `persistRun` answers `already_persisted`.
  */
 export function vPointPayOfferRunPlan(
   prepared: PreparedVPointPayOffer,
@@ -218,30 +182,6 @@ export function vPointPayOfferRunPlan(
     unitKey: EMAIL_UNIT_KEY,
     body: { kind: "bytes", bytes: prepared.offerInput },
   };
-  return notificationRunPlan({
-    source: offerInput,
-    sourceTransformations: [reencoding(offerInput.artifactKey, producerVersion)],
-    prepared,
-    outerMessageSha256: prepared.event.id,
-    transformerVersion: prepared.transformerVersion,
-    producerVersion,
-  });
-}
-
-function notificationRunPlan(options: {
-  readonly source: PersistArtifact;
-  readonly sourceTransformations: readonly TerminalTransformation[];
-  readonly prepared: {
-    readonly event: { readonly id: string; readonly occurredAt: string };
-    readonly normalized: Uint8Array;
-    readonly normalizedSha256: string;
-  };
-  readonly outerMessageSha256: string;
-  readonly transformerVersion: string;
-  readonly producerVersion: string;
-  readonly operationId?: string;
-}): PersistRunPlan {
-  const { source, prepared } = options;
   const normalized: PersistArtifact = {
     artifactKey: "normalized-event.json",
     sha256: prepared.normalizedSha256,
@@ -254,11 +194,10 @@ function notificationRunPlan(options: {
   const fields: TerminalRunFields = {
     source: VPOINT_PAY_EMAIL_SOURCE,
     producer: VPOINT_PAY_EMAIL_PRODUCER,
-    producerVersion: options.producerVersion,
+    producerVersion,
     runId: prepared.event.id,
     attemptId: `message-${prepared.event.id}`,
-    ...(options.operationId === undefined ? {} : { operationId: options.operationId }),
-    acquisitionSessionRef: emailSessionRef(options.outerMessageSha256),
+    acquisitionSessionRef: emailSessionRef(prepared.event.id),
     requestedScope: {
       scopeKind: "unspecified",
       startValue: null,
@@ -281,27 +220,18 @@ function notificationRunPlan(options: {
     ranges: [],
     reports: [],
     transformations: [
-      ...options.sourceTransformations,
+      reencoding(offerInput.artifactKey, producerVersion),
       {
         transformationId: "normalized-event",
         stepKind: "extracted",
         transformerId: EMAIL_PARSER_ID,
-        transformerVersion: options.transformerVersion,
-        inputArtifactKeys: [source.artifactKey],
+        transformerVersion: prepared.transformerVersion,
+        inputArtifactKeys: [offerInput.artifactKey],
         outputArtifactKey: normalized.artifactKey,
       },
     ],
   };
-  return { run: fields, artifacts: [source, normalized] };
-}
-
-export async function persistVPointPayEmailRun(
-  bucket: R2BucketLike,
-  prepared: PreparedVPointPayEmail,
-  producerVersion: string,
-  identity?: { readonly operationId?: string },
-): Promise<PersistRunResult> {
-  return await persistRun(bucket, await vPointPayEmailRunPlan(prepared, producerVersion, identity));
+  return { run: fields, artifacts: [offerInput, normalized] };
 }
 
 export async function persistVPointPayOfferRun(

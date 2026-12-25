@@ -1,5 +1,5 @@
 import { VPOINT_EMAIL_SUBJECT } from "./email";
-import { OFFERED_NOTICE_SUBJECTS, VPOINT_PAY_SENDER } from "./vpoint-pay-email";
+import { OFFERED_NOTICE_SUBJECTS, VPOINT_PAY_SENDER } from "./vpoint-pay-notice";
 
 export const FUMI_PLUGIN_ID = "kogane-vpoint-otp";
 export const FUMI_MANIFEST_VERSION = "1.1.0";

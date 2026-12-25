@@ -446,7 +446,10 @@ for current behavior.
 - [ADR 0115: V Point Pay notification provenance: the parser checks the sender, the collector checks the recipient](0115-v-point-pay-email-sender-and-recipient-checks.md)
   — accepted; recipient compared only by the collector at receipt, recorded as a
   mailbox by the parser; provenance v2 records the stored message's From so the
-  parser checks the sender in both delivery forms
+  parser checks the sender in both delivery forms; amendment 2026-12-23
+  (accepted, #2143): the notices come from Fumi's owner offer; amendment
+  2026-12-25 (accepted): the `email()` handler and its Gmail forwarding are
+  removed without waiting for the first offered notice
 - [ADR 0116: Reconstruct a scope of up to 20 accounts in one answer, at one cut, never totalled](0116-reconstructed-state-account-scope.md)
   — accepted (#1392); `account` or `accounts` on the route, tool and page, one
   cut, one selector load, one dated read per date and one fold, the status and

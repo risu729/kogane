@@ -741,9 +741,9 @@ gives it a 1.1.0 job like every other stored artifact and it is read then,
 with no operator step. Tests:
 `packages/parsers/test/v-point-pay-refusals.test.ts`,
 `packages/parsers/test/parser-digests.test.ts`,
-`experiments/observation-pipeline-local/test/v-point-pay-parser.test.ts`,
-`services/collector-vpoint/test/vpoint-pay-email.test.ts` and
-`services/collector-vpoint/worker-test/vpoint-pay-recipient.test.ts`.
+`experiments/observation-pipeline-local/test/v-point-pay-parser.test.ts`. The
+collector's side of the check is in
+`services/collector-vpoint/worker-test/vpoint-pay-offer.test.ts`.
 
 ## Sony Bank: only CSV history transactions are current
 

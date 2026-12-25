@@ -277,3 +277,67 @@ id is an identifier and keeps its name.
   the same result as v1 for all four fixtures, and any changed value is refused.
 - `services/processor/test/collector-plans.test.ts`: an offered notice registers
   and seals, and the parser reads the collector's own bytes.
+
+## Amendment 2026-12-25: remove the `email()` handler
+
+- Status: accepted
+- Date: 2026-12-25 UTC
+- Decided by: agent, under the owner's instruction to remove implementations
+  that are no longer used (2026-12-24 18:06 UTC)
+- Carried by: `services/collector-vpoint/src/worker.ts`,
+  `services/collector-vpoint/src/vpoint-pay-notice.ts`
+
+### Context
+
+The amendment of 2026-12-23 kept the `email()` handler and its Gmail forwarding
+until a notice had arrived through Fumi. The Email Routing rule
+`kogane-vpoint-pay` was
+[deleted on 2026-12-24 at 13:14 UTC](https://github.com/risu729/infra/pull/694),
+so no mail reaches the handler any more. A notice is sent only for a real
+payment or charge, and none has arrived since. Nobody knows when the next one
+comes.
+
+### Options considered
+
+1. Keep waiting for a notice. Not chosen: the handler protects nothing while no
+   rule delivers mail to it. Using it again needs a new rule in risu729/infra,
+   and that change can come with a revert of this one.
+2. Remove the handler now. Chosen.
+
+### Decision
+
+The Worker has no `email()` handler. The code that parsed, stored and forwarded
+a delivered message, the `VPOINT_EMAIL_FORWARD_TO` requirement, its place among
+the [secrets a release sends](../ci-cd.md#worker-secrets) and the `postal-mime`
+dependency are removed. What reads the figures of an offered
+notice stays.
+
+### Consequences
+
+- The path through Fumi is still not confirmed with a real notice. If Kogane
+  answers `not_applicable`, Fumi's own rules handle the mail. If storing fails,
+  the answer is `retryable_error`. In both cases the original stays in Fumi's
+  archive. A `not_applicable` answer is final for that message.
+- The first real notice is still to be checked: the log line
+  `vpoint-pay-notice-offer` should say `handled`, and the `v-point-pay-email`
+  run should exist. If it was not stored, the logged reason says what to correct
+  in the offer path. To record the missed message itself, revert this change,
+  add the rule `kogane-vpoint-pay` again in risu729/infra, and forward the
+  original from Fumi's archive to the address as a `message/rfc822` attachment,
+  the form the handler stored.
+- Runs stored by the handler (`notification.eml`, provenance v1 and v2) stay,
+  and the Processor and the parser accept them as before.
+- Old notices can no longer be backfilled by forwarding them from Gmail.
+- A deploy does not delete a secret, so `VPOINT_EMAIL_FORWARD_TO` stays on the
+  live Worker, unused, until it is deleted separately. The same holds for a copy
+  in GitHub's `production` environment, if one was set. After that, a rollback
+  to a commit that still requires it is refused at upload.
+
+### Verification
+
+- `services/collector-vpoint/test/vpoint-pay-notice.test.ts`: the figures of
+  each offered notice type, and every malformed or borrowed value refused.
+- `services/collector-vpoint/worker-test/vpoint-pay-offer.test.ts`: the
+  recipient and sender checks against the configured binding.
+- `services/processor/test/collector-plans.test.ts`: a run in the handler's form
+  still registers and seals.

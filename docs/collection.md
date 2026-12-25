@@ -1290,7 +1290,7 @@ the original mail. There is no schedule: a run exists only when a mail arrives,
 so a day without one says nothing. The collection quality summary still counts
 the days since the last run and calls the source `stale` after three.
 
-### `v-point-pay-email` (Fumi offer and Email route of `services/collector-vpoint`)
+### `v-point-pay-email` (Fumi offer to `services/collector-vpoint`)
 
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
@@ -1298,7 +1298,7 @@ path the notice took.
 | Artifact key            | Role                | Bytes                                                                     |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `notification.eml`      | `user_capture`      | Email route, until 2026-12-24: the notification message as it arrived     |
 | `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
@@ -1313,8 +1313,11 @@ is a `reencoded` step with no input (ADR 0021), and `normalized-event.json` is
 extracted from it. Each offer logs `vpoint-pay-notice-offer` with the answer, a
 closed reason and the terminal key.
 
-**Email route.** The rest of this section describes mail that the
-`kogane-vpoint-pay` rule delivers to the Worker's `email()` handler.
+**Email route, until 2026-12-24.** The rest of this section describes the runs
+stored while the `kogane-vpoint-pay` rule delivered mail to the Worker's
+`email()` handler. The rule and the handler are gone
+([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-25); the runs stay and are read as before.
 
 Sanitizer: the envelope recipient must match `VPOINT_PAY_EMAIL_RECIPIENT` (this
 is the only recipient check; the parser records the recipient but does not
@@ -1356,9 +1359,8 @@ the `vpoint-pay-email-persisted` log line records `terminalOutcome: conflict`
 and the existing `terminalKey`, and the failed delivery needs no repair.
 
 `acquisitionSessionRef` is `email-<sha256 of the message as it arrived>` on the
-notification run, and the same value on the V Point run that the same delivered
-mail triggers through the email-code path. One session, two sources, two runs,
-neither merged into the other (G1-16, 03 §3).
+notification run. A V Point run that an authentication mail started carries the
+same form of that mail (G1-16, 03 §3).
 
 ### `mobile-suica` (`services/collector-mobile-suica`)
 

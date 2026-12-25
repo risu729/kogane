@@ -3,7 +3,7 @@ import { leaseLostBy } from "../../../packages/collection/test/fake-container";
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 
 mock.module("cloudflare:workers", () => ({ DurableObject: class {} }));
-const { default: worker, runCollection } = await import("../src/worker");
+const { runCollection } = await import("../src/worker");
 afterEach(() => mock.restore());
 
 const RUN_ID = /^[0-9a-f-]{36}$/u;
@@ -60,31 +60,6 @@ describe("V Point collector-trace lines", () => {
     expect(lines.every((line) => RUN_ID.test(String(line.runId)))).toBe(true);
     const text = JSON.stringify(lines);
     for (const value of ["synthetic-cookie-7781", "abc-xyz"]) expect(text).not.toContain(value);
-  });
-
-  test("a failed mail forward writes its first line with every address masked", async () => {
-    const lines = captureTrace();
-    const env = Object.assign({} as Env, {
-      VPOINT_EMAIL_RECIPIENT: "collector@example.invalid",
-      VPOINT_PAY_EMAIL_RECIPIENT: "pay@example.invalid",
-      VPOINT_EMAIL_FORWARD_TO: "owner-mailbox@example.invalid",
-    });
-    const message = Object.assign({} as ForwardableEmailMessage, {
-      from: "sender@example.invalid",
-      to: "other@example.invalid",
-      forward: async () => {
-        throw new Error("forward to owner-mailbox@example.invalid refused");
-      },
-    });
-    await expect(worker.email(message, env, {} as unknown as ExecutionContext)).rejects.toThrow(
-      "stage=email-forward",
-    );
-    const failed = lines.filter((line) => line.outcome === "failed");
-    expect(failed).toHaveLength(1);
-    expect(failed[0]).toMatchObject({ stage: "email-forward", op: "email-forward" });
-    expect(String(failed[0]?.message)).toContain("refused");
-    const text = JSON.stringify(lines);
-    for (const value of ["owner-mailbox@", "sender@", "other@"]) expect(text).not.toContain(value);
   });
 
   test("a failure message holding the cookie or member number shows them as <secret>", async () => {

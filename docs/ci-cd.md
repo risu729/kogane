@@ -290,15 +290,13 @@ overwrites the Worker's value with the one set there.
 | `GLOBALPASS_RELAY_TOKEN` | `kogane-globalpass-collector-poc` | `RELAY_TOKEN` |
 | `SBI_SHINSEI_RELAY_TOKEN` | `kogane-sbi-shinsei-collector-poc` | `RELAY_TOKEN` |
 | `ST_GEORGE_RELAY_TOKEN` | `kogane-st-george-collector` | `RELAY_TOKEN` |
-| `VPOINT_EMAIL_FORWARD_TO` | `kogane-vpoint-collector-poc` | `VPOINT_EMAIL_FORWARD_TO` |
 
 - **Unset:** the release sends nothing and the Worker keeps its value. No value
   was copied when this started (owner, 2026-12-25 05:25 UTC).
 - **Change:** `gh secret set <name> --repo risu729/kogane --env production`. The
   next merge sends it. Running `Deploy` again for a commit that is already
   recorded deploys nothing, so it sends nothing either. A relay token needs at
-  least 32 characters, and the forwarding address must be a verified Email
-  Routing destination.
+  least 32 characters.
 - **Remove:** delete it in GitHub, then on the Worker with
   `wrangler secret delete NAME --name WORKER`. Leaving it out of a release never
   deletes it.
@@ -338,7 +336,7 @@ beside a cf build, which the job makes for every Worker, so the job had to
 remove that Worker's `.cloudflare/output` first
 ([#2219](https://github.com/risu729/kogane/pull/2219)). All of it is undone.
 
-Until the Action can pass `--force`, set a secret that is not one of the four
+Until the Action can pass `--force`, set a secret that is not one of the three
 [Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
 `wrangler`, not `dash` (read from the versions API on 2026-12-24). What it
@@ -905,7 +903,7 @@ The integrator cannot create any of these. The repository owner must, once:
    release stopped at it until it was taken out.
    No Workers Previews, KV, Tail, zone, R2 object or account-settings permission
    is granted by this setup. A Worker's runtime secrets remain out of band,
-   except the four in [Worker secrets](#worker-secrets).
+   except the three in [Worker secrets](#worker-secrets).
 
 3. **Environment (or repository) variable** `CLOUDFLARE_ACCOUNT_ID` — the
    account id, already recorded in `infra/resources.json`.
@@ -941,7 +939,7 @@ that stopped inheriting, looks like from inside the job.
    operation or any evidence route.
 
 Bank credentials stay where they are, per source, and are never placed in
-GitHub. The deploy Action's `secrets-json` input sends only the four values in
+GitHub. The deploy Action's `secrets-json` input sends only the three values in
 [Worker secrets](#worker-secrets), and a test fails on any other (G5-17). Note
 what this does _not_ remove: whoever can deploy a collector can deploy code that
 reads that collector's secrets at runtime (plan 12 §5). These changes remain
