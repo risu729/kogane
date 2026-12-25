@@ -13,7 +13,7 @@ export class ScheduledCollection extends WorkerEntrypoint<Env> {
    * session refresh is the operator's decision to log in again now: a failed
    * keepalive is followed by a passkey login without the alarm's cooldown
    * (ADR 0069, 2026-11-08 amendment). A requested collection reads every
-   * document again, not only the recent months' (ADR 0155).
+   * document again, not only the recent months' (ADR 0158).
    */
   async runOperation(request: unknown): Promise<ScheduledResult> {
     return runCollectorOperation(request, "collector-sbi-vc-trade", (cron, time, accepted) =>

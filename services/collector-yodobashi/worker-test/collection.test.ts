@@ -1,0 +1,93 @@
+import { env } from "cloudflare:test";
+import { expect, test, vi } from "vitest";
+import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture";
+import { type MemberSession, YodobashiFailure } from "../src/collection";
+import { createHandler } from "../src/worker";
+
+function member(overrides: Partial<MemberSession> = {}): MemberSession {
+  return {
+    signIn: async () => {},
+    readBalance: async () => yodobashiFixture(),
+    readHistory: async () => "empty",
+    close: async () => {},
+    ...overrides,
+  };
+}
+
+async function stored(runId: string | undefined) {
+  const terminal = await readTerminal(env.DATA, "yodobashi", runId!);
+  if (terminal.outcome !== "found") throw new Error("missing-yodobashi-terminal");
+  return terminal.manifest;
+}
+
+test("the health response carries no binding or credential", async () => {
+  const response = await createHandler().fetch(new Request("https://worker.test/health"), env);
+  expect(await response.json()).toEqual({
+    ok: true,
+    source: "yodobashi",
+    schemaVersion: "yodobashi-collector-v1",
+    releaseSha: "0".repeat(40),
+  });
+  expect(
+    (await createHandler().fetch(new Request("https://worker.test/health?collect=true"), env))
+      .status,
+  ).toBe(404);
+});
+
+test("stores one balance and logs the history state without any value", async () => {
+  const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const result = await createHandler({
+      launch: async () => member({ readHistory: async () => "activity" }),
+    }).alarmCollection(env);
+    expect(result.status).toBe("completed");
+    const manifest = await stored(result.runIds[0]);
+    expect(manifest).toMatchObject({ providerOutcome: "success", source: "yodobashi" });
+    expect(manifest.artifacts).toHaveLength(1);
+    await verifyReferencedObjects(env.DATA, manifest);
+    // The run id is random hexadecimal, so it can hold any short amount by chance.
+    const printed = JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
+    expect(printed).toContain('\\"history\\":\\"activity\\"');
+    expect(printed).not.toMatch(/1200|2096年|synthetic@|syntheticpassword/u);
+  } finally {
+    logs.mockRestore();
+  }
+});
+
+test("an unconfigured Worker cannot start a browser or attempt a login", async () => {
+  const launch = vi.fn(async () => member());
+  for (const key of ["YODOBASHI_MEMBER_ID", "YODOBASHI_PASSWORD"]) {
+    const result = await createHandler({ launch }).alarmCollection({ ...env, [key]: "" });
+    expect(result.status).toBe("failed");
+    expect(launch).not.toHaveBeenCalled();
+    const manifest = await stored(result.runIds[0]);
+    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual(["not-configured"]);
+    expect(manifest.artifacts).toHaveLength(0);
+  }
+});
+
+test("a challenge leaves a failed terminal without artifacts", async () => {
+  const result = await createHandler({
+    launch: async () =>
+      member({
+        signIn: async () => {
+          throw new YodobashiFailure("verification-required");
+        },
+      }),
+  }).alarmCollection(env);
+  expect(result).toMatchObject({ status: "failed", failureCode: "collection_failed" });
+  const manifest = await stored(result.runIds[0]);
+  expect(manifest.providerOutcome).toBe("failed");
+  expect(manifest.artifacts).toHaveLength(0);
+});
+
+test("a write failure yields no reference to an unwritten terminal", async () => {
+  const result = await createHandler({
+    launch: async () => member(),
+    persist: async () => {
+      throw new Error("private");
+    },
+  }).alarmCollection(env);
+  expect(result).toEqual({ status: "failed", runIds: [], failureCode: "collection_failed" });
+});

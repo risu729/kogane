@@ -942,3 +942,71 @@ acceptance condition in \#1301 that a scheduled receipt succeeds after refresh
 is not established by these production observations; the verified success was
 the separate email follow-up. The issue remains open for that distinction and
 any required later scheduled-success observation.
+
+## 2026-12-24: what the displayed expiry follows
+
+A read-only comparison of every stored My Page run (108 runs, each with a
+balance and all history pages; counts only) settles part of the four points
+above.
+
+- **One common bucket, `point_type` 0.** All 108 runs show exactly one, with an
+  expiry. Between consecutive runs that expiry moved 25 times, always later. A
+  fixed expiry is not extended by activity (section 4.1), so the bucket holds
+  regular points. No other `point_type` was seen in the balance, so none is
+  named.
+- **The last usable day is the day before the anniversary.** In 89 of 108 runs
+  the displayed expiry is exactly one year after the newest listed movement,
+  minus one day.
+- **The history does not list every activity that counts.** In the other 19 runs
+  (6 separate stretches) the displayed expiry is 1 to 11 days later than the
+  listed movements give. No run lists a row on the day it implies, and the
+  balance did not move. What the activity was is not known.
+- **History rows.** 150 different rows: earning and use with `point_type` 0 (124
+  and 22 rows), cancellations (`point_div` 5, two rows), and one earning and one
+  expiry with `point_type` 1. Both dates are always present. The posting date
+  follows the use date by up to 9 days on 17 earnings. In every run the newest
+  use date and the newest posting date were the same day, so the runs do not
+  show which one the provider counts from.
+
+Kogane therefore reads the bucket as regular and names the newest listed
+movement as its basis, but computes no date from it: the reason stays
+`history_completeness_unknown`. The displayed expiry is the one to rely on: in
+these runs the date the list gives was never later, and what a cancellation of
+an earlier movement does to the expiry was not seen. The labels of `point_div`
+and `point_type` in the history are the ones the page's public bundle uses.
+Still open: which date column counts, what the unlisted activity is, and how a
+change of the terms treats an earlier anchor.
+
+## Exchange offers
+
+Public pages read signed out on 2026-12-24 UTC. CORE 0176 stores two offers,
+version `2026-12-24` ([rewards](../rewards.md#seeded-exchange-offers)).
+
+- `offer:v-point:paypay-points`, from
+  [the V Point page](https://t-point.tsite.jp/store/list/paypay/):
+  `Vポイント1pt → PayPayポイント 1pt`, `交換回数：1日1回`,
+  `最低交換ポイント数：100pt`, `交換上限：30,000pt/月`,
+  `有効期限が近いVポイントから利用されます`, `年中受付`,
+  `交換完了後のキャンセルはできません`.
+  [PayPay's help](https://paypay.ne.jp/help/c0521/) gives the same terms and an
+  arrival of `即時`; both pages warn that it can take longer to show. No page
+  states a unit; the member types the number of points, so the stored unit is 1.
+  The monthly cap is stored as the maximum of one request and as a shared quota.
+  How much of it is used is not observed.
+- `offer:v-point:ana-mileage-club`, from
+  [the V Point page](https://t-point.tsite.jp/store/list/ana/):
+  `500ポイント→ANA250マイル`,
+  `500ポイント以上から、500ポイント単位で交換できます`, `年中受付`,
+  `一度ANAのマイルに交換したポイントはVポイントに戻すことはできません`.
+  [FAQ 42194](https://ssl.help.tsite.jp/faq/show/42194?site_domain=qa-tsite)
+  gives the arrival: `2～3日程度かかります`. Holders of an ANA card issued by
+  三井住友カード use that company's own route instead.
+  [Its page](https://www.smbc-card.com/mem/cardinfo/pop/cardinfo4010442.jsp)
+  states `1P→0.6マイル` and `5ポイント以上5ポイント単位`; that offer is not
+  stored, because Kogane does not know whether the member holds such a card.
+
+Store-limited points (`ストア限定`) have their own places of use, so neither
+offer accepts them. Not stored: V Point to V Point Pay, whose
+[page](https://www.smbc-card.com/mem/for_vpointapp/howto/exchangepoints.jsp)
+states `1P=1円` but no minimum, unit or maximum, and WESTER points, for which no
+official page with the terms was found.

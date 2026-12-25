@@ -217,6 +217,7 @@ function balance(
     ref,
     accountId,
     metricId: "bank.ledger-balance",
+    providerMetric: "ledger_balance",
     measurementKind: "stock",
     signMeaning: "asset-positive",
     quantity: q("JPY", amount),

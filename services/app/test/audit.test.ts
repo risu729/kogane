@@ -582,21 +582,7 @@ describe("the schedule settings routes (ui)", () => {
     });
     expect(page.response.status).toBe(200);
     expect(await recordsOf(page.requestId)).toEqual([]);
-    // A rejection changes no rule: its refusal is recorded under R1, an acceptance under R2.
-    for (const [decision, risk] of [
-      ["reject", "R1"],
-      ["accept", "R2"],
-    ] as const) {
-      const decided = await settings(
-        "/proposals/9",
-        () => Response.json({ error: "proposal_already_decided" }, { status: 409 }),
-        { body: { decision } },
-      );
-      expect(
-        (await recordsOf(decided.requestId)).map((row) => [row["result_code"], row["risk_class"]]),
-      ).toEqual([["proposal_already_decided", risk]]);
-    }
-    const lost = await settings("/proposals/7", () => {
+    const lost = await settings("/maintenance", () => {
       throw new Error("synthetic");
     });
     expect(lost.response.status).toBe(503);
@@ -606,7 +592,7 @@ describe("the schedule settings routes (ui)", () => {
         row["result"],
         row["result_code"],
       ]),
-    ).toEqual([["schedules.survey.decide", "failed", "upstream_unavailable"]]);
+    ).toEqual([["schedules.maintenance.update", "failed", "upstream_unavailable"]]);
   });
 });
 

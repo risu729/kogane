@@ -131,11 +131,10 @@ describe.if(runnable)("collection quality browser", () => {
             source: { kind: "central-store", classification: "financial" },
             capabilities: CENTRAL_STORE_CAPABILITIES,
           });
-        if (url.pathname === "/api/collection-quality" && url.search === "?view=status")
+        if (url.pathname === "/api/collection-quality" && url.search === "?view=status&detail=full")
           return Response.json(await queryCollectionQualityStatus(executor, { asOf: AS_OF }));
         // The page reads the full summary, cells and account view; the routes'
         // default is the summary (ADR 0123 and its amendment of 2026-11-20).
-        // The status view, matched above, takes no `detail`.
         if (
           url.pathname.startsWith("/api/collection-quality") &&
           url.searchParams.get("detail") !== "full"
@@ -314,7 +313,7 @@ describe.if(runnable)("collection quality browser", () => {
   test("the status table says which uncollected data is now in use, and links its issue", async () => {
     const page = await browser.newPage();
     try {
-      await page.route("**/api/collection-quality?view=status", async (route) => {
+      await page.route("**/api/collection-quality?view=status&detail=full", async (route) => {
         const answer = (await (await route.fetch()).json()) as CollectionStatus;
         const line = answer.sources.find((entry) => entry.job === "sony-bank")!;
         await route.fulfill({
@@ -376,7 +375,7 @@ describe.if(runnable)("collection quality browser", () => {
       await region.waitFor();
       expect(
         requests.slice(before).filter((request) => request.path.includes("view=status")),
-      ).toEqual([{ path: "/api/collection-quality?view=status", method: "GET" }]);
+      ).toEqual([{ path: "/api/collection-quality?view=status&detail=full", method: "GET" }]);
       // Vpass's newest receipt failed with no stored code and nothing recovered it.
       const vpass = region.locator('tr[data-state="failing"]').filter({
         has: page.getByRole("rowheader", { name: "vpass", exact: true }),

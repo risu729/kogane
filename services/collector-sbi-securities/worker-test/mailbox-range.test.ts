@@ -1,4 +1,4 @@
-// Which delivered documents each kind of run asks for (ADR 0155), from the two
+// Which delivered documents each kind of run asks for (ADR 0158), from the two
 // service-binding methods down to the mailbox terminal. Provider modules are
 // replaced, so nothing is contacted.
 import { createExecutionContext, env } from "cloudflare:test";
@@ -48,8 +48,9 @@ vi.mock("../src/main-site", () => ({
 const connection = OPERATION_CONNECTIONS.find((entry) => entry.connectionId === "sbi-securities")!;
 
 /** Runs one entrypoint method and returns the walk it asked for and what its terminal states. */
-async function collect(at: string, requested: boolean, cursor: string | null = null) {
-  vi.setSystemTime(new Date(at));
+async function collect(due: string, requested: boolean, cursor: string | null = null) {
+  // Two days late: the range follows the day the run was due.
+  vi.setSystemTime(new Date(Date.parse(due) + 2 * 86_400_000));
   const db = {
     prepare: () => ({
       bind: () => ({
@@ -73,7 +74,7 @@ async function collect(at: string, requested: boolean, cursor: string | null = n
         action: connection.action,
         requestedAtMs: 0,
       })
-    : await entrypoint.runScheduled(connection.cron, 0);
+    : await entrypoint.runScheduled(connection.cron, Date.parse(due));
   const runId = result.runIds.find((id) => id.endsWith("-mailbox"))!;
   const read = await readTerminal(env.DATA, "sbi-securities", runId);
   if (read.outcome !== "found") throw new Error("terminal_missing");
@@ -96,8 +97,8 @@ test("the alarm asks for recent documents, and for every one on the 1st and 15th
     walk: { since: "2026-12", startIdentity: null },
     scopeKind: "unspecified",
   });
-  for (const at of ["2026-12-31T21:00:00Z", "2027-01-14T21:00:00Z"])
-    expect(await collect(at, false)).toEqual({
+  for (const due of ["2026-12-31T21:00:00Z", "2027-01-14T21:00:00Z"])
+    expect(await collect(due, false)).toEqual({
       walk: { since: null, startIdentity: null },
       scopeKind: "full_snapshot",
     });

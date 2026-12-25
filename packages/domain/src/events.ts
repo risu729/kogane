@@ -58,6 +58,7 @@ export const ECONOMIC_EVENT_KINDS = [
   "card_settlement",
   "fee",
   "platform_payout",
+  "trade",
   "unknown",
 ] as const;
 export type EconomicEventKind = (typeof ECONOMIC_EVENT_KINDS)[number];
@@ -75,6 +76,8 @@ export const EVENT_STATE_FAMILIES = {
   card_settlement: ["requested", "debited", "credited", "returned", "unknown"],
   platform_payout: ["requested", "debited", "in-transit", "credited", "returned", "unknown"],
   fee: ["proposed", "confirmed", "canceled", "unknown"],
+  // No provider row states a cancelled or a settled execution (ADR 0157).
+  trade: ["executed", "unknown"],
   unknown: ["unknown"],
 } as const satisfies Record<EconomicEventKind, readonly string[]>;
 
@@ -92,6 +95,7 @@ export const EVENT_STATES = [
   "credited",
   "returned",
   "confirmed",
+  "executed",
   "unknown",
 ] as const;
 export type EventState = (typeof EVENT_STATES)[number];
@@ -141,6 +145,7 @@ const EVENT_TRANSITIONS: Record<EconomicEventKind, Partial<Record<EventState, Ev
     confirmed: ["unknown"],
     unknown: ["proposed", "confirmed", "canceled"],
   },
+  trade: { executed: ["unknown"], unknown: ["executed"] },
   unknown: { unknown: [] },
 };
 

@@ -50,7 +50,7 @@ test("the registration path makes no Service Binding call", () => {
   );
   expect(processor).toHaveLength(1);
   expect(processor[0]!.name).toBe("kogane-observation-pipeline");
-  expect(processor[0]!.serviceBindings).toHaveLength(14);
+  expect(processor[0]!.serviceBindings).toHaveLength(20);
   expect(processor[0]!.serviceBindings).toContainEqual({
     binding: "SCHEDULE_PRESTIA_BANK",
     service: "kogane-prestia-bank-collector",
@@ -59,11 +59,30 @@ test("the registration path makes no Service Binding call", () => {
     binding: "SCHEDULE_EPOS",
     service: "kogane-epos-collector",
   });
-  // A binding to a Worker that was never deployed fails the Processor's own
-  // deploy, so Recruit is bound in the PR that adds it to the release.
-  expect(processor[0]!.serviceBindings.map((binding) => binding.binding)).not.toContain(
-    "SCHEDULE_RECRUIT",
-  );
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_JAL_MILEAGE_BANK",
+    service: "kogane-jal-mileage-bank-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_RECRUIT",
+    service: "kogane-recruit-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_WESTER_POINTS",
+    service: "kogane-wester-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_YODOBASHI",
+    service: "kogane-yodobashi-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_SMART_EX",
+    service: "kogane-smart-ex-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_MUFG_CARD",
+    service: "kogane-mufg-card-collector",
+  });
   expect(
     processor[0]!.serviceBindings.every((binding) => binding.binding.startsWith("SCHEDULE_")),
   ).toBe(true);

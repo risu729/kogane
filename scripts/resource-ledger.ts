@@ -291,12 +291,23 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-jal-mileage-bank": {
+    source: "JAL Mileage Bank mileage detail page, ADR 0151",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-jal-mileage-bank",
+    requiredVerification:
+      "Verify the first passkey sign-in from Browser Run and the registered dataset before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
   "services/collector-recruit": {
     source: "Recruit ID point pages, ADR 0142 and ADR 0146",
     proposedAction: "promote-service",
     proposedTarget: "services/collector-recruit",
     requiredVerification:
       "Verify the first Browser Run collection of each connection, the challenge stop and registered datasets before enabling the schedules",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
   },
   "services/collector-wester-points": {
     source: "WESTER Points inquiry, ADR 0145",
@@ -304,6 +315,33 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     proposedTarget: "services/collector-wester-points",
     requiredVerification:
       "Verify the first Browser Run collection, challenge stop and registered dataset before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
+  "services/collector-yodobashi": {
+    source: "Yodobashi Gold Point, ADR 0144",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-yodobashi",
+    requiredVerification:
+      "Verify the first Browser Run sign-in, its single submit and the stored balance before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
+  "services/collector-smart-ex": {
+    source: "Smart EX points, ADR 0153",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-smart-ex",
+    requiredVerification:
+      "Verify the first Browser Run sign-in, its single submit and the registered datasets before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
+  "services/collector-mufg-card": {
+    source: "My Digital Connect card inquiry, ADR 0148",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-mufg-card",
+    requiredVerification:
+      "Verify the first Browser Run collection, challenge stop and registered datasets before enabling the schedule",
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },

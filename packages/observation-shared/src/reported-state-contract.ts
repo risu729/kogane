@@ -1,7 +1,9 @@
 // The wire shape of `GET /api/v2/reported-state` (docs/reported-state.md).
-// Shape only: the client recalculates nothing, and an answer that adds a
-// figure the contract does not name (a total, a subtotal, a net worth), claims
-// complete liabilities or drops its coverage is refused rather than displayed.
+// An answer that adds a figure the contract does not name (another total, a net
+// worth), claims complete liabilities or drops its coverage is refused rather
+// than displayed. The one figure it names, the known net, is computed again from
+// the listed rows and refused when it differs.
+import { KNOWN_NET_POLICY, knownNet } from "../../domain/src/known-net.ts";
 import {
   FRESHNESS_STATES,
   IDENTITY_STATUSES,
@@ -14,6 +16,7 @@ import {
   SCHEDULED_PAYMENT_KINDS,
   SCHEDULED_PAYMENTS_LISTING,
   STATEMENTS_BEFORE_WINDOW_REASONS,
+  type ReportedState,
 } from "../../domain/src/reported-state.ts";
 import {
   AGGREGATION_RULES,
@@ -207,6 +210,7 @@ function validPayable(value: unknown): boolean {
       "sourceId",
       "sourceAccount",
       "accountId",
+      "identityStatus",
       "period",
       "capturedAt",
       "paymentDate",
@@ -218,6 +222,7 @@ function validPayable(value: unknown): boolean {
     text(value.sourceId) &&
     text(value.sourceAccount) &&
     nullableText(value.accountId) &&
+    member(IDENTITY_STATUSES)(value.identityStatus) &&
     nullableText(value.period) &&
     validInstantText(value.capturedAt) &&
     nullableText(value.paymentDate) &&
@@ -423,7 +428,11 @@ function validManifest(value: unknown): boolean {
     list(
       value.statementAccounts,
       (entry) =>
-        Array.isArray(entry) && entry.length === 2 && ref(entry[0]) && nullableText(entry[1]),
+        Array.isArray(entry) &&
+        entry.length === 3 &&
+        ref(entry[0]) &&
+        nullableText(entry[1]) &&
+        member(IDENTITY_STATUSES)(entry[2]),
     ) &&
     list(value.settlementRefs, text) &&
     list<Record<string, unknown>>(
@@ -506,6 +515,24 @@ function countsAgree(coverage: unknown, manifest: unknown): boolean {
   );
 }
 
+/** The known net is exactly what the domain rule gives for the rows listed. */
+function netAgrees(body: Record<string, unknown>): boolean {
+  try {
+    return sameJson(body["knownNet"], knownNet(body as unknown as ReportedState));
+  } catch {
+    // A balance whose capture its account does not list.
+    return false;
+  }
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((entry, index) => sameJson(entry, b[index]));
+  if (record(a) && record(b))
+    return exactKeys(a, Object.keys(b)) && Object.keys(b).every((key) => sameJson(a[key], b[key]));
+  return a === b;
+}
+
 /** The API body: `apiVersion` 2 and the reported state, nothing else. */
 export function validReportedState(value: unknown): boolean {
   return (
@@ -521,6 +548,7 @@ export function validReportedState(value: unknown): boolean {
       "accounts",
       "payables",
       "scheduledPayments",
+      "knownNet",
       "coverage",
       "manifest",
       "contextId",
@@ -539,7 +567,9 @@ export function validReportedState(value: unknown): boolean {
     list(value.payables, validPayable) &&
     list(value.scheduledPayments, validScheduledCapture) &&
     validCoverage(value.coverage) &&
+    netAgrees(value) &&
     validManifest(value.manifest) &&
+    (value.manifest as { policies: string[] }).policies.includes(KNOWN_NET_POLICY) &&
     countsAgree(value.coverage, value.manifest) &&
     scheduledAgree(value) &&
     // The manifest pins the filters the body was answered under.

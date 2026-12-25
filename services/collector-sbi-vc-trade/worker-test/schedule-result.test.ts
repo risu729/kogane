@@ -375,7 +375,7 @@ test.each(["state_failure", "terminal_persistence_failed", "collection_busy_or_u
   },
 );
 
-test("a requested collection reads every document again; the alarm's does not ask for it", async () => {
+test("a requested collection reads every document, a scheduled one by the day it was due", async () => {
   const stub = env.SESSION_STATE.getByName("singleton");
   const healthy: HealthState = {
     ...health,
@@ -384,11 +384,11 @@ test("a requested collection reads every document again; the alarm's does not as
     consecutiveFailures: 0,
     lastReauthErrorCode: null,
   };
-  const asked: boolean[] = [];
+  const asked: unknown[] = [];
   await runInDurableObject(stub, async (instance) => {
     vi.spyOn(instance, "runKeepAlive").mockResolvedValue(healthy);
-    vi.spyOn(instance, "runCollection").mockImplementation(async (requested = false) => {
-      asked.push(requested);
+    vi.spyOn(instance, "runCollection").mockImplementation(async (range) => {
+      asked.push(range);
       return {
         runId: "run",
         status: "success",
@@ -402,7 +402,9 @@ test("a requested collection reads every document again; the alarm's does not as
   const connection = OPERATION_CONNECTIONS.find(
     (entry) => entry.connectionId === "sbi-vc-trade" && entry.action === "collect",
   )!;
-  await entrypoint.runScheduled(connection.cron, 0);
+  // Due at 06:05 on the 15th and on the 16th in Tokyo; both start later than that.
+  await entrypoint.runScheduled(connection.cron, Date.parse("2026-10-14T21:05:00Z"));
+  await entrypoint.runScheduled(connection.cron, Date.parse("2026-10-15T21:05:00Z"));
   await entrypoint.runOperation({
     version: COLLECTOR_OPERATION_VERSION,
     operationId: `op_${"a".repeat(64)}`,
@@ -411,5 +413,5 @@ test("a requested collection reads every document again; the alarm's does not as
     action: connection.action,
     requestedAtMs: 0,
   });
-  expect(asked).toEqual([false, true]);
+  expect(asked).toEqual(["all", "recent", "all"]);
 });

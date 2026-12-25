@@ -10,10 +10,16 @@ import {
 } from "./instrument-coverage-contract.ts";
 import { validRewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
 import { validRewardProviderExpirySection } from "../../domain/src/reward-expiry-observations.ts";
+import {
+  EXCHANGE_CANDIDATE_STATES,
+  EXCHANGE_CONDITIONS,
+  type ExchangeCandidate,
+} from "../../domain/src/reward-exchange.ts";
 import { validQuantity } from "../../domain/src/values.ts";
 import { validTemporalValue, validInstantText, validLocalDateText } from "../../domain/src/time.ts";
 import type {
   RewardBucketRow,
+  RewardExchange,
   RewardHoldingRow,
   RewardExpiryRow,
   RewardReadExpiryRow,
@@ -1384,6 +1390,42 @@ const pointHistoryCoverage: Check<PointHistoryCoverage> = (value): value is Poin
     observedAt: nullable(text),
     sourceFactRefs: array(text),
   })(value) && (value.state === "current") === (value.reasonCode === null);
+const exchangeCandidateShape = object<ExchangeCandidate>({
+  offerId: text,
+  version: text,
+  destinationProgramRef: text,
+  fromUnitRef: text,
+  toUnitRef: text,
+  ratio: object<ExchangeCandidate["ratio"]>({ from: text, to: text }),
+  minimum: text,
+  increment: text,
+  maximumPerRequest: nullableText,
+  state: literal(...EXCHANGE_CANDIDATE_STATES),
+  use: nullableText,
+  receive: nullableText,
+  remainder: nullableText,
+  assumedBucketRefs: array(text),
+  excluded: array(
+    object<ExchangeCandidate["excluded"][number]>({ bucketRef: text, reasonCode: text }),
+  ),
+  earliestDisplayedExpiry: nullable(validTemporalValue),
+  creditExpectedBy: nullable(validLocalDateText),
+  reasonCodes: array(text),
+  conditions: array(literal(...EXCHANGE_CONDITIONS)),
+  evidenceRefs: array(text),
+});
+/** A quantity is given exactly when the candidate was computed (INV05). */
+const exchangeCandidate: Check<ExchangeCandidate> = (value): value is ExchangeCandidate =>
+  exchangeCandidateShape(value) &&
+  [value.use, value.receive, value.remainder, value.creditExpectedBy].every(
+    (part) => (part !== null) === (value.state === "conditional"),
+  );
+const rewardExchange = object<RewardExchange>({
+  appliedOn: validLocalDateText,
+  zone: text,
+  candidates: array(exchangeCandidate),
+  reasonCode: nullable(literal("no_stored_offer", "offer_set_too_large", "offer_terms_unreadable")),
+});
 const rewardHolding = object<RewardHoldingRow>({
   pointHistoryCoverage: optional(pointHistoryCoverage),
   programId: text,
@@ -1432,6 +1474,7 @@ const rewardHolding = object<RewardHoldingRow>({
     cashLikeRedemptionEstimate: (v): v is null => v === null,
     reasonCode: text,
   }),
+  exchange: optional(rewardExchange),
 });
 const rewardState = literal("computed", "partial", "conflict", "needs-rule-verification");
 const rewardBasis = literal("provider-observed", "policy-estimated", "unknown");
