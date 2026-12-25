@@ -68,7 +68,9 @@ coverage are separate claims. Historical acceptance records are linked from the
   the release, with a disabled schedule. It reads its login from
   [Recludat](adr/0160-collector-logins-from-recludat.md), which worked in two
   production runs on 2026-12-25. Both ended before a sign-in, because
-  [the provider does not answer Browser Run](sources/yodobashi.md#browser-run-visits-2026-12-25-utc).
+  [the provider does not answer Browser Run](sources/yodobashi.md#browser-run-visits-2026-12-25-utc)
+  under its own name. The collector now uses an ordinary Chrome name, and the
+  owner allowed one sign-in attempt with it.
   Synthetic cases cover one dated point balance and its reward
   holding. A fresh unattended sign-in, production ingestion and READ are
   unverified, and point history rows have

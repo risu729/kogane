@@ -32,9 +32,11 @@ let visitor: Answer;
 let history: Answer;
 let form = FORM;
 let posts: { url: string; body: string }[] = [];
+let userAgents = new Set<string>();
 const lines: string[] = [];
 
-const run = browserRun((method, url, body) => {
+const run = browserRun((method, url, body, userAgent) => {
+  if (new URL(url).hostname === new URL(ACCOUNT).hostname) userAgents.add(userAgent);
   // Chromium's own services post too, to other hosts and without the password.
   if (
     method === "POST" &&
@@ -59,6 +61,7 @@ beforeEach(() => {
   history = { html: EMPTY_HISTORY };
   form = FORM;
   posts = [];
+  userAgents = new Set();
   lines.length = 0;
 });
 
@@ -102,6 +105,8 @@ test("one submit reaches the dated balance and the empty history", async () => {
   await run.closed();
   expect(recorded).toBe(1);
   expect(posts.map((post) => post.url)).toEqual([LOGIN_POST]);
+  // One name for the whole visit, without the word the provider does not answer.
+  expect([...userAgents]).toEqual([expect.stringMatching(/^Mozilla\/5\.0 .* Chrome\/[\d.]+ /u)]);
   const sent = new URLSearchParams(posts[0]!.body);
   expect(Object.fromEntries(sent)).toEqual({
     postToken: "synthetic-token",
