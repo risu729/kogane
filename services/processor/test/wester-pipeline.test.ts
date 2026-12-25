@@ -56,6 +56,33 @@ test("WESTER publishes one member snapshot with exact dated parts and rejects a 
     });
   await seed(820, sample);
   expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
+  // The dated rows are the basic points; the total and the zero are not added.
+  expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 1, promoted: 2, skipped: 0 });
+  const buckets = [
+    ["row-1", "480", "2096-03-31"],
+    ["row-2", "720", "2097-03-31"],
+  ].map(([row, quantity, value]) => ({
+    program_id: "program:wester",
+    holding_ref: "program:wester:member",
+    bucket_ref: `program:wester:wester:member:points:basic:${row}`,
+    unit_ref: "points:wester",
+    bucket_kind: "regular",
+    quantity_coefficient: quantity,
+    observed_expiry_json: JSON.stringify({
+      kind: "local-date",
+      value,
+      zone: "Asia/Tokyo",
+      basis: "provider",
+    }),
+  }));
+  const claims = () =>
+    db
+      .query(
+        `SELECT program_id,holding_ref,bucket_ref,unit_ref,bucket_kind,quantity_coefficient,observed_expiry_json
+         FROM reward_bucket_claims_v2 ORDER BY id`,
+      )
+      .all();
+  expect(claims()).toEqual(buckets);
   await identitySweep(env.DB, resolveIdentity, 40);
   expect(
     db.query("SELECT count(*) AS n FROM source_accounts WHERE source_id='wester'").get(),
@@ -91,7 +118,18 @@ test("WESTER publishes one member snapshot with exact dated parts and rejects a 
   ).toEqual([{ fetch_artifact_id: 820, parser_name: "wester-points-balance" }]);
   expect(await latest()).toEqual(first);
   expect(await reader.listTransactions({ source, offset: 0 })).toHaveLength(0);
-  expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0 });
+  expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 0, promoted: 0 });
+  // The next good capture replaces each row's bucket, also when its day moved.
+  const next = westerFixture();
+  next.sections[1]!.rows[1] = ["2097/03/31 までの有効ポイント", "720ポイント"];
+  next.sections[1]!.rows[2] = ["2098/03/31 までの有効ポイント", "480ポイント"];
+  await seed(822, next);
+  expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
+  expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 1, promoted: 2 });
+  expect(claims().slice(2)).toMatchObject([
+    { bucket_ref: buckets[0]!.bucket_ref, quantity_coefficient: "720" },
+    { bucket_ref: buckets[1]!.bucket_ref, quantity_coefficient: "480" },
+  ]);
 });
 
 test("a collector run registers under wester and publishes, and a failed one keeps its code", async () => {
@@ -145,6 +183,11 @@ test("a collector run registers under wester and publishes, and a failed one kee
       reader.listLatestBalances({ source: "wester", offset: 0, limit: PAGE_LIMIT });
     const balances = await latest();
     expect(balances).toHaveLength(3);
+    const usage = () =>
+      db.query("SELECT source_id,check_name,scope,answer FROM usage_check_state").all();
+    expect(usage()).toEqual([
+      { source_id: "wester", check_name: "limited-points", scope: "", answer: "unused" },
+    ]);
     // A first campaign point: nothing is parsed, the last balance stays, and the
     // run says why in the column the collection-quality read shows.
     expect(
@@ -161,9 +204,9 @@ test("a collector run registers under wester and publishes, and a failed one kee
         )
         .get(),
     ).toEqual({ provider_outcome: "failed", provider_failure_code: "limited-points" });
-    expect(
-      db.query("SELECT source_id,check_name,scope,answer FROM usage_check_state").all(),
-    ).toEqual([{ source_id: "wester", check_name: "limited-points", scope: "", answer: "in_use" }]);
+    expect(usage()).toEqual([
+      { source_id: "wester", check_name: "limited-points", scope: "", answer: "in_use" },
+    ]);
   } finally {
     db.close();
     read.sqlite.close();

@@ -259,7 +259,8 @@ dataset `points-balance`. It emits `displayed_wester_total`,
 All resolve to one member and stay outside net assets. The basic amount
 includes the quantities valid through each displayed day. Keep their
 original labels and civil dates in `_kogane.validThroughRows`. They carry
-no separate award, transaction time or account identity.
+no separate award, transaction time or account identity. Each becomes one
+[reward claim](rewards.md) with its through-day.
 
 ## EX point balance and history
 

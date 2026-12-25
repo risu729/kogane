@@ -121,3 +121,42 @@ the three hosts, the form guards, a rejected sign-in, a verification request and
 the layouts listed in the test as unread. Worker tests check the terminal, its
 codes and the log. A Processor test registers and publishes a run of this
 collector.
+
+## Amendment 2026-12-25 UTC — through-days in the expiry list
+
+- Status: proposed
+- Scope: showing the dated basic rows in the reward expiry list. The history
+  stays out.
+
+**Context.** The collector publishes the balance since 2026-12-25. The two
+through-days are stored only in the metadata of the basic observation, so the
+expiry list and `kogane.rewards.read` do not show them.
+
+**Options considered.**
+
+- One claim for the basic subtotal. It has no single through-day, so the list
+  would show no date or a wrong one for a part.
+- A balance observation for each dated row. This needs a new parser version, new
+  metrics and a new snapshot policy for facts that are already stored.
+- One claim for each dated row, taken from the stored metadata.
+
+**Decision.** The third option. The reward promotion writes the two rows as
+`regular` buckets of the holding `program:wester:member`, each with its quantity
+and its through-day as the observed expiry. The rows are named by their place on
+the page, `row-1` and `row-2`, so the next capture replaces both, whatever days
+it shows. Both claims of one observation are written in one batch, because an
+observation with a claim is not read again. If the metadata is not two readable
+rows, nothing is promoted and the lane counts the observation. The total and the
+limited subtotal are not promoted. `rule:wester:validity` stays unsupported, so
+no deadline is computed. The promotion release is unchanged, because no earlier
+WESTER claim exists.
+
+**Consequences.** A place on the page is not an award: the same place can hold
+another day in the next capture. A reader that later accepts fewer rows must
+write an explicit zero for the place that is gone, or the list keeps its old
+amount. While an inquiry is refused, the list keeps the last accepted rows with
+their older capture time, like the balance.
+
+**Verification.** A sealed-run test checks the two claims, that a refused
+inquiry adds none, and that the next capture replaces both places. A read-model
+test checks that the list shows both days and computes none.

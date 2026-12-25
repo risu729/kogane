@@ -283,7 +283,11 @@ unsupported with `needs-rule-verification`. No claim promotion is enabled.
 shows remaining basic amounts by through-day. It cannot establish
 individual grants, activity order or a top-up-only balance. Keep
 `rule:wester:validity` unsupported with `needs-rule-verification`.
-No promotion of these observations is enabled.
+The basic subtotal `wester:member:points:basic` in `WESTER_POINT` becomes
+one `regular` claim per dated row, with the displayed through-day as its
+observed expiry. The rows add up to the subtotal, and the total and the
+limited subtotal are not promoted, so nothing is counted twice. No deadline is
+computed.
 
 [CORE 0152](adr/0144-yodobashi-gold-point.md) registers
 `program:yodobashi` in `points:yodobashi`.

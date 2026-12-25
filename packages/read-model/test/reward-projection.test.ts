@@ -239,6 +239,35 @@ describe("the stored buckets against the seeded rules", () => {
     ]);
   });
 
+  test("WESTER lists each dated part of the basic points under its own day", () => {
+    const dated = [
+      ["row-1", "480", "2096-03-31"],
+      ["row-2", "720", "2097-03-31"],
+    ] as const;
+    const rows = projection(
+      rules,
+      "2096-01-01T00:00:00.000Z",
+      dated.map(([row, coefficient, value]) =>
+        bucketRow(
+          "program:wester",
+          "program:wester:member",
+          `wester:member:points:basic:${row}`,
+          "regular",
+          { coefficient, scale: 0 },
+          { kind: "local-date", value, zone: "Asia/Tokyo", basis: "provider" },
+        ),
+      ),
+    ).filter((entry) => entry.programId === "program:wester");
+    expect(rows.map((row) => [row.bucketRef, row.expiresOn])).toEqual(
+      dated.map(([row, , value]) => [`program:wester:wester:member:points:basic:${row}`, value]),
+    );
+    for (const row of rows)
+      expect(row).toMatchObject({
+        ruleId: "rule:wester:validity",
+        expiryBasis: { computed: { reasonCode: "rule_not_verified" } },
+      });
+  });
+
   test("Ponta infers no renewal from an aggregate display or assumed membership linkage", () => {
     const rows = projection(rules, "2096-01-01T00:00:00.000Z", [
       bucketRow(
