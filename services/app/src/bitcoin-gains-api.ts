@@ -5,8 +5,7 @@
 // signed-in subject already has over the other GET routes;
 // `kogane.bitcoin-gains.read` answers the same reader (ADR 0081).
 import {
-  coinDays,
-  coinTrades,
+  coinHistory,
   type CoinDay,
   type SpotTrade,
   type TradeResult,
@@ -14,8 +13,10 @@ import {
 import { isOneOf } from "../../../packages/domain/src/guards.ts";
 import { providerYen } from "../../../packages/domain/src/portfolio-value.ts";
 import {
-  decimalLiteral,
+  compareDecimals,
+  decimalFromString,
   decimalToString,
+  integerDecimal,
   type ExactDecimal,
 } from "../../../packages/domain/src/values.ts";
 import {
@@ -61,26 +62,42 @@ function parse(params: URLSearchParams) {
   return { view, offset };
 }
 
-/** The parser refuses an execution without any of these, so a gap here is a broken row. */
+const decimal = (value: string | null): ExactDecimal | null => {
+  const read = value === null ? null : decimalFromString(value);
+  return read?.ok ? read.value : null;
+};
+
+/**
+ * A price or commission the row lacks (an older parser kept such rows), or a
+ * trade the exchange corrected, leaves its yen unknown. Without a direction or
+ * a quantity no trade behind it has a cost either, so the read is refused.
+ */
 function trade(row: SpotTradeRow): SpotTrade {
-  if (!isOneOf(["buy", "sell"] as const)(row.direction))
-    throw new Error("bitcoin_trade_unreadable");
+  const quantity = decimal(row.quantity);
+  if (
+    !isOneOf(["buy", "sell"] as const)(row.direction) ||
+    quantity === null ||
+    compareDecimals(quantity, integerDecimal(0)) <= 0
+  )
+    throw new HttpError(409, "bitcoin_record_unreadable");
   return {
     observationId: row.id,
     parseRunId: row.parse_run_id,
     executedAt: row.executed_at,
     direction: row.direction,
-    quantity: decimalLiteral(row.quantity ?? ""),
-    price: decimalLiteral(row.price ?? ""),
-    commission: decimalLiteral(row.commission ?? ""),
+    quantity,
+    price: decimal(row.price),
+    commission: row.corrected === 1 ? null : decimal(row.commission),
   };
 }
 
 function balance(row: BitcoinBalanceRow) {
+  const quantity = decimal(row.quantity);
+  if (quantity === null) throw new HttpError(409, "bitcoin_record_unreadable");
   const yen = providerYen(row.yen_text);
   return {
     capturedAt: row.captured_at,
-    quantity: decimalLiteral(row.quantity ?? ""),
+    quantity,
     value: yen?.value.status === "exact" ? yen.value.value : null,
   };
 }
@@ -106,11 +123,12 @@ const tradeAnswer = (result: TradeResult): BitcoinTrade => ({
   heldQuantity: text(result.heldQuantity),
   heldCost: text(result.heldCost),
   realisedGain: text(result.realisedGain),
+  reasonCode: result.reasonCode,
   fills: result.fills.map((fill) => ({
     ref: `transaction:${fill.observationId}`,
     quantity: decimalToString(fill.quantity),
-    price: decimalToString(fill.price),
-    commission: decimalToString(fill.commission),
+    price: text(fill.price),
+    commission: text(fill.commission),
   })),
 });
 
@@ -128,16 +146,22 @@ export async function readBitcoinGains(
   // A history cut at the bound would give another cost: refused, never cut.
   if (tradeRows.length > BITCOIN_ROWS_MAX || balanceRows.length > BITCOIN_ROWS_MAX)
     throw new HttpError(413, "result_limit_exceeded");
-  const trades = coinTrades(tradeRows.map(trade));
-  const days = coinDays(trades, balanceRows.map(balance)).map((day, index) =>
-    dayAnswer(day, balanceRows[index]!),
-  );
+  // Two accounts are two books; one was ever seen, so more is refused, not mixed.
+  if (new Set([...tradeRows, ...balanceRows].map((row) => row.account)).size > 1)
+    throw new HttpError(409, "several_accounts");
+  const history = coinHistory(tradeRows.map(trade), balanceRows.map(balance));
+  const { trades } = history;
+  const days = history.days.map((day, index) => dayAnswer(day, balanceRows[index]!));
   const head = {
     apiVersion: 2,
     source: "sbi-vc-trade",
     instrument: "BTC",
     method: "moving-average",
     capturedAt: days.at(-1)?.capturedAt ?? null,
+    tradesCapturedAt: tradeRows.reduce<string | null>(
+      (newest, row) => (newest === null || row.captured_at > newest ? row.captured_at : newest),
+      null,
+    ),
     view,
   };
   if (view === "summary") {
@@ -145,12 +169,11 @@ export async function readBitcoinGains(
     return {
       ...head,
       trades: {
-        count: tradeRows.length,
+        count: trades.length,
+        fills: tradeRows.length,
         first: trades[0]?.executedAt ?? null,
         last: last?.executedAt ?? null,
       },
-      heldQuantity: text(last?.heldQuantity ?? null),
-      heldCost: text(last?.heldCost ?? null),
       realisedGain: text(last?.realisedGain ?? null),
       days: { count: days.length, withoutGain: days.filter((day) => day.gain === null).length },
       latest: days.at(-1) ?? null,

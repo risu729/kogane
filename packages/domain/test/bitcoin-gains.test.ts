@@ -1,11 +1,12 @@
 // The cost and gain of synthetic BTC trades: the yen the exchange books, the
 // moving average, sales of one second, and every case that must stay unknown.
 import { describe, expect, test } from "bun:test";
-import { coinDays, coinTrades, type SpotTrade } from "../src/bitcoin-gains.ts";
+import { coinHistory, type SpotTrade, type StatedCoinBalance } from "../src/bitcoin-gains.ts";
 import { decimalLiteral, decimalToString, type ExactDecimal } from "../src/values.ts";
 
 const d = decimalLiteral;
 const text = (value: ExactDecimal | null) => (value === null ? null : decimalToString(value));
+const coinTrades = (trades: SpotTrade[]) => coinHistory(trades, []).trades;
 let id = 0;
 const trade = (
   at: string,
@@ -32,7 +33,7 @@ const read = (trades: SpotTrade[]) =>
     realised: text(one.realisedGain),
   }));
 
-describe("coinTrades", () => {
+describe("trades", () => {
   test("books a purchase up to a whole yen and a sale down to one, with the commission it pays", () => {
     const trades = [
       trade("01-02T10:00:00", "buy", "0.3", "1000001"), // 300,000.3
@@ -115,18 +116,19 @@ describe("coinTrades", () => {
   test("no trade is no result", () => expect(coinTrades([])).toEqual([]));
 });
 
-describe("coinDays", () => {
-  const trades = coinTrades([
+const day = (at: string, quantity: string, value: string | null): StatedCoinBalance => ({
+  capturedAt: `2099-${at}Z`,
+  quantity: d(quantity),
+  value: value === null ? null : d(value),
+});
+
+describe("days", () => {
+  const trades = [
     trade("01-02T10:00:00", "buy", "1", "100"),
     trade("01-04T10:00:00", "buy", "1", "200"),
-  ]);
-  const day = (at: string, quantity: string, value: string | null) => ({
-    capturedAt: `2099-${at}Z`,
-    quantity: d(quantity),
-    value: value === null ? null : d(value),
-  });
+  ];
   const result = (balance: ReturnType<typeof day>) => {
-    const [one] = coinDays(trades, [balance]);
+    const [one] = coinHistory(trades, [balance]).days;
     return [text(one!.cost), text(one!.gain), one!.reasonCode];
   };
 
@@ -152,9 +154,81 @@ describe("coinDays", () => {
   });
 
   test("an unknown cost gives no gain", () => {
-    const unknown = coinTrades([trade("01-02T10:00:00", "buy", "1", "100", "1")]);
-    expect(coinDays(unknown, [day("01-05T00:00:00", "1", "500")])[0]!.reasonCode).toBe(
-      "cost_unknown",
+    const unknown = [trade("01-02T10:00:00", "buy", "1", "100", "1")];
+    const { days } = coinHistory(unknown, [day("01-05T00:00:00", "1", "500")]);
+    expect(days[0]!.reasonCode).toBe("cost_unknown");
+  });
+});
+
+describe("a balance the trades do not explain", () => {
+  const trades = [
+    trade("01-02T10:00:00", "buy", "2", "100"),
+    trade("01-04T10:00:00", "sell", "1", "300"),
+    trade("01-06T10:00:00", "sell", "1", "300"),
+    trade("01-08T10:00:00", "buy", "1", "400"),
+    trade("01-09T10:00:00", "sell", "1", "500"),
+  ];
+  const read = (balances: StatedCoinBalance[]) => {
+    const history = coinHistory(trades, balances);
+    return {
+      gains: history.trades.map((one) => text(one.gain)),
+      costs: history.trades.map((one) => text(one.heldCost)),
+      reasons: history.trades.map((one) => one.reasonCode),
+      realised: text(history.trades.at(-1)!.realisedGain),
+      days: history.days.map((one) => one.reasonCode),
+    };
+  };
+  const doubted = "balance_not_explained_by_trades";
+
+  test("leaves every trade since the last explained balance without a cost, and every later one", () => {
+    expect(
+      read([
+        day("01-03T00:00:00", "2", "200"),
+        day("01-05T00:00:00", "2", "200"), // One came in some time after the 3rd.
+        day("01-07T00:00:00", "1", "200"),
+      ]),
+    ).toEqual({
+      gains: [null, null, null, null, null],
+      costs: ["200", null, null, null, null],
+      reasons: [null, doubted, doubted, doubted, doubted],
+      realised: null,
+      days: [null, doubted, doubted],
+    });
+  });
+
+  test("is not forgiven when a later balance happens to agree", () => {
+    const { reasons, days } = read([
+      day("01-03T00:00:00", "3", "200"),
+      day("01-05T00:00:00", "1", "200"),
+    ]);
+    expect(reasons.every((reason) => reason === doubted)).toBe(true);
+    expect(days).toEqual([doubted, "cost_unknown"]);
+  });
+
+  test("ends at an explained balance of zero, but the total stays unknown", () => {
+    expect(
+      read([
+        day("01-05T00:00:00", "2", "200"),
+        day("01-07T00:00:00", "0", "0"),
+        day("01-08T12:00:00", "1", "450"),
+      ]),
+    ).toEqual({
+      gains: [null, null, null, null, "100"],
+      costs: [null, null, null, "400", "0"],
+      reasons: [doubted, doubted, doubted, null, null],
+      realised: null,
+      days: [doubted, null, null],
+    });
+  });
+
+  test("a trade that does not state its yen says so", () => {
+    const history = coinHistory(
+      [{ ...trade("01-02T10:00:00", "buy", "1", "100"), commission: null }, trades[1]!],
+      [],
     );
+    expect(history.trades.map((one) => one.reasonCode)).toEqual([
+      "trade_yen_unknown",
+      "cost_unknown",
+    ]);
   });
 });

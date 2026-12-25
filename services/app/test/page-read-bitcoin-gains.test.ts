@@ -27,7 +27,7 @@ type Trade = [
   direction: "buy" | "sell",
   quantity: string,
   price: string,
-  commission: string,
+  commission: string | null,
 ];
 /** 120 purchases of 0.01 BTC, one an hour, so the trades take two pages. */
 const MANY = Array.from({ length: 120 }, (_, index): Trade => [
@@ -61,7 +61,12 @@ async function parseOf(at: string, dataset: string, parser: string): Promise<num
   }
 }
 
-async function executions(at: string, view: string, trades: Trade[], pair = "BTC/JPY") {
+async function executions(
+  at: string,
+  view: string,
+  trades: Trade[],
+  { pair = "BTC/JPY", corrected = false, account = "1" } = {},
+) {
   const parse = await parseOf(at, `executions-${view}-page-0001`, "sbi-vc-executions");
   const [base, quote] = pair.split("/");
   await env.DB.batch(
@@ -75,12 +80,14 @@ async function executions(at: string, view: string, trades: Trade[], pair = "BTC
         asOf,
         `json:$.body.list[${index}]`,
         JSON.stringify({
+          fxAccountId: account,
+          isCorrectedOrderExec: corrected,
           _kogane: {
             sourceView: view,
             direction,
             quantity: { text: quantity },
             price: { text: price },
-            commission: { text: commission },
+            ...(commission === null ? {} : { commission: { text: commission } }),
             currencyPair: { base, quote },
           },
         }),
@@ -105,7 +112,10 @@ async function balance(at: string, quantity: string, yen: string | null) {
         amount!,
         amount!.split(".")[1]?.length ?? 0,
         `json:$.${coin}`,
-        JSON.stringify(value === null ? {} : { baseCurrencyAmount: value }),
+        JSON.stringify({
+          fxAccountId: "1",
+          ...(value === null ? {} : { baseCurrencyAmount: value }),
+        }),
       ),
     ),
   );
@@ -129,7 +139,7 @@ beforeAll(async () => {
     "2026-11-03T00:00:00Z",
     "historical",
     [["e1", "2026-11-01T10:00:00+09:00", "buy", "1", "500000", "0"]],
-    "ETH/JPY",
+    { pair: "ETH/JPY" },
   );
   await balance("2026-10-01T00:00:00Z", "1.2", "1,300,000");
   // Two captures on one Tokyo day: 14:59 UTC is still the 1st, 15:00 is the 2nd.
@@ -156,9 +166,8 @@ describe(TOOL, () => {
     // 1.2 BTC for 1,200,000 yen; 0.2 of it sold for 2 × 150,000 (cut from
     // 150,000.5) and the commissions the exchange paid.
     expect(summary).toMatchObject({
-      trades: { count: 122, first: MANY[0]![1], last: LATER[0]![1] },
-      heldQuantity: "1",
-      heldCost: "1000000",
+      trades: { count: 121, fills: 122, first: MANY[0]![1], last: LATER[0]![1] },
+      tradesCapturedAt: "2026-11-03T00:00:00.000Z",
       realisedGain: "100021",
       days: { count: 4, withoutGain: 2 },
       latest: { date: "2026-11-04", reasonCode: "balance_not_explained_by_trades" },
@@ -199,6 +208,9 @@ describe(TOOL, () => {
       yen: "300021",
       soldCost: "200000",
       gain: "100021",
+      heldQuantity: "1",
+      heldCost: "1000000",
+      reasonCode: null,
       fills: [{ commission: "10" }, { commission: "11" }],
     });
   });
@@ -214,5 +226,55 @@ describe(TOOL, () => {
     }
     expect((await page.route(PATH)).status).toBe(400);
     expect((await page.route(`${PATH}?view=days&from=2026-01-01`)).status).toBe(400);
+  });
+
+  // These add rows, so they stay last: each leaves its own on the store.
+  it("takes the newest capture of an execution, whatever order it was parsed in", async () => {
+    const [id, at, direction, quantity] = MANY[0]!;
+    await executions("2026-11-06T00:00:00Z", "historical", [
+      [id, at, direction, quantity, "2000000", "0"],
+    ]);
+    await executions("2026-10-03T00:00:00Z", "historical", [
+      [id, at, direction, quantity, "3000000", "0"],
+    ]);
+    const trades = await body({ view: "trades", offset: 120 });
+    expect(trades["items"]).toMatchObject([{ yen: "20000", fills: [{ price: "2000000" }] }]);
+    expect(trades["tradesCapturedAt"]).toBe("2026-11-06T00:00:00.000Z");
+  });
+
+  it("leaves the yen of a row without a commission, or of a corrected one, unknown", async () => {
+    await executions("2026-11-07T00:00:00Z", "recent", [
+      ["u1", "2026-11-06T10:00:00+09:00", "buy", "0.01", "1000000", null],
+    ]);
+    await executions(
+      "2026-11-07T00:00:00Z",
+      "recent",
+      [["u2", "2026-11-06T11:00:00+09:00", "buy", "0.01", "1000000", "0"]],
+      { corrected: true },
+    );
+    const { items } = await body({ view: "trades" });
+    expect(items.slice(0, 2)).toMatchObject([
+      { yen: null, fills: [{ price: "1000000", commission: null }] },
+      { yen: null, fills: [{ price: "1000000", commission: null }] },
+    ]);
+  });
+
+  it("refuses two accounts, and a trade without a quantity, instead of mixing or skipping", async () => {
+    const refused = async (code: string) => {
+      const answer = await page.expectSameAnswer(`${PATH}?view=summary`, TOOL, { view: "summary" });
+      expect(answer).toMatchObject({ status: 409, body: { error: code } });
+    };
+    await executions(
+      "2026-11-08T00:00:00Z",
+      "recent",
+      [["a1", "2026-11-07T10:00:00+09:00", "buy", "0.01", "1000000", "0"]],
+      { account: "synthetic-2" },
+    );
+    await refused("several_accounts");
+    await executions("2026-11-09T00:00:00Z", "recent", [
+      ["a1", "2026-11-07T10:00:00+09:00", "buy", "0.01", "1000000", "0"],
+      ["z1", "2026-11-07T11:00:00+09:00", "buy", "0", "1000000", "0"],
+    ]);
+    await refused("bitcoin_record_unreadable");
   });
 });

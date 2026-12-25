@@ -6,12 +6,15 @@
 // yen of a sale is cut to a whole yen, the yen of a purchase raised to one, and
 // the commission it states on a sale is yen it pays (docs/sources/
 // sbi-vc-trade.md, "Yen of a spot trade"). A commission in any other shape was
-// not observed, so that trade's yen, and every cost behind it, stays unknown.
+// not observed, so that trade's yen stays unknown: for a purchase the cost of
+// what is held too, for a sale its gain and the running total.
 //
-// The cost holds for a balance only while the trades explain that balance
-// exactly. BTC that came or went another way has no cost here, so a day whose
-// balance differs has no gain, never a guessed one. Nothing here is a tax
-// result: another cost method gives other gains from the same trades.
+// A cost holds only while the trades explain every stated balance exactly. BTC
+// that came or went another way has no cost here, and it may have done so at any
+// time after the last balance that was explained: from there on no trade has a
+// cost or a gain and no day has a gain, until a balance of zero that the trades
+// explain starts anew. Nothing here is a tax result: another cost method gives
+// other gains from the same trades.
 import type { ExactDecimal, Quantity } from "./values.ts";
 import {
   addDecimals,
@@ -39,8 +42,9 @@ export interface SpotTrade {
   executedAt: string;
   direction: "buy" | "sell";
   quantity: ExactDecimal;
-  price: ExactDecimal;
-  commission: ExactDecimal;
+  /** Null when the row does not state what the exchange books. */
+  price: ExactDecimal | null;
+  commission: ExactDecimal | null;
 }
 
 /** The balance the exchange stated at one capture, with its own yen amount. */
@@ -56,7 +60,7 @@ export interface TradeResult {
   direction: SpotTrade["direction"];
   fills: SpotTrade[];
   quantity: ExactDecimal;
-  /** The yen paid for a purchase or received for a sale; null when its commission is of an unobserved shape. */
+  /** The yen paid for a purchase or received for a sale; null when what is booked is not known. */
   yen: ExactDecimal | null;
   /** The part of the cost a sale took away; null for a purchase or an unknown cost. */
   soldCost: ExactDecimal | null;
@@ -65,7 +69,16 @@ export interface TradeResult {
   heldCost: ExactDecimal | null;
   /** Every sale's gain up to here; null once one is unknown. */
   realisedGain: ExactDecimal | null;
+  /** Why the cost, or a sale's gain, is unknown; null when both are known. */
+  reasonCode: CoinTradeReason | null;
 }
+
+export const COIN_TRADE_REASONS = [
+  "balance_not_explained_by_trades",
+  "trade_yen_unknown",
+  "cost_unknown",
+] as const;
+export type CoinTradeReason = (typeof COIN_TRADE_REASONS)[number];
 
 export const COIN_DAY_REASONS = [
   "balance_not_explained_by_trades",
@@ -112,6 +125,7 @@ function byInstant(a: string, b: string): number {
 
 /** The yen the exchange books for one trade, or null for a commission shape it was not seen to book. */
 function bookedYen(trade: SpotTrade): ExactDecimal | null {
+  if (trade.price === null || trade.commission === null) return null;
   const sale = trade.direction === "sell";
   const sign = compareDecimals(trade.commission, ZERO);
   if (sign < 0 || (sign > 0 && !sale)) return null;
@@ -177,8 +191,8 @@ function lotInput(fills: readonly SpotTrade[], quantity: ExactDecimal, yen: Exac
   } satisfies LotInput;
 }
 
-/** Every trade with the cost and gain it leaves, oldest first. */
-export function coinTrades(trades: readonly SpotTrade[]): TradeResult[] {
+/** Every trade with the cost and gain it leaves by the trades alone, oldest first. */
+function tradesAlone(trades: readonly SpotTrade[]): TradeResult[] {
   const groups = grouped(trades).map((fills) => ({
     fills,
     quantity: sum(fills.map((fill) => fill.quantity))!,
@@ -227,19 +241,38 @@ export function coinTrades(trades: readonly SpotTrade[]): TradeResult[] {
       heldQuantity: held,
       heldCost: cost,
       realisedGain: realised,
+      reasonCode:
+        cost !== null && (first.direction === "buy" || gain !== null)
+          ? null
+          : yen === null
+            ? "trade_yen_unknown"
+            : "cost_unknown",
     };
   });
 }
 
-/** What each stated balance cost and gained, in the order given. */
-export function coinDays(
-  trades: readonly TradeResult[],
+/**
+ * Every trade and every stated balance with its cost and gain. The balances are
+ * in the order of their captures; the trades may come in any order.
+ */
+export function coinHistory(
+  trades: readonly SpotTrade[],
   balances: readonly StatedCoinBalance[],
-): CoinDay[] {
-  return balances.map((balance): CoinDay => {
-    const last = trades
-      .filter((trade) => byInstant(trade.executedAt, balance.capturedAt) <= 0)
-      .at(-1);
+): { trades: TradeResult[]; days: CoinDay[] } {
+  const results = tradesAlone(trades);
+  /** Trades whose cost a balance contradicts. */
+  const contradicted = new Set<number>();
+  let broken = false;
+  /** Trades before the last explained balance: nothing unseen came between them. */
+  let settled = 0;
+  let next = 0;
+  const contradictUntil = (end: number) => {
+    for (; settled < end; settled += 1) contradicted.add(settled);
+  };
+  const days = balances.map((balance): CoinDay => {
+    while (next < results.length && byInstant(results[next]!.executedAt, balance.capturedAt) <= 0)
+      next += 1;
+    const last = results[next - 1];
     const held = last === undefined ? ZERO : last.heldQuantity;
     const refused = (cost: ExactDecimal | null, reasonCode: CoinDayReason): CoinDay => ({
       ...balance,
@@ -247,12 +280,42 @@ export function coinDays(
       gain: null,
       reasonCode,
     });
+    const explained = held !== null && decimalEquals(held, balance.quantity);
+    // Nothing is held and nothing is missing: no earlier cost reaches past here.
+    if (explained && isZeroDecimal(held)) {
+      if (broken) contradictUntil(next);
+      broken = false;
+    }
+    if (held !== null && !explained) broken = true;
+    if (broken) contradictUntil(next);
+    else if (explained) settled = next;
     if (held === null) return refused(null, "cost_unknown");
-    if (!decimalEquals(held, balance.quantity))
-      return refused(null, "balance_not_explained_by_trades");
+    if (!explained) return refused(null, "balance_not_explained_by_trades");
+    if (broken) return refused(null, "cost_unknown");
     const cost = last === undefined ? ZERO : last.heldCost;
     if (cost === null) return refused(null, "cost_unknown");
     if (balance.value === null) return refused(cost, "provider_value_missing");
     return { ...balance, cost, gain: subtractDecimals(balance.value, cost), reasonCode: null };
   });
+  if (broken) contradictUntil(results.length);
+
+  let realised: ExactDecimal | null = ZERO;
+  return {
+    trades: results.map((result, index): TradeResult => {
+      const doubted = contradicted.has(index);
+      const gain = doubted ? null : result.gain;
+      if (result.direction === "sell") realised = sum([realised, gain]);
+      if (!doubted) return { ...result, realisedGain: realised };
+      return {
+        ...result,
+        soldCost: null,
+        gain,
+        heldQuantity: null,
+        heldCost: null,
+        realisedGain: realised,
+        reasonCode: "balance_not_explained_by_trades",
+      };
+    }),
+    days,
+  };
 }

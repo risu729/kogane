@@ -27,9 +27,11 @@ disposals to lots for investment analysis over a provisional input contract
 [ADR 0051](adr/0051-provisional-lot-engine.md)). An adapter from the
 knowledge selector's adopted revisions exists
 ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md)), but no writer
-adopts a security-quantity movement, so it answers `unsupported` and nothing
-real reaches the engine: there is no transfer handling, no persistence, no
-realized or unrealized P&L calculated by Kogane.
+adopts a security-quantity movement, so it answers `unsupported`. The BTC
+at SBI VC Trade is the one real input the engine gets, from a caller of its own
+([gains over time](#gains-over-time)). There is no transfer handling, no
+persistence, and no realized or unrealized P&L of securities calculated by
+Kogane.
 
 The [roadmap](roadmap.md) separates the remaining work: price/FX acquisition and
 as-of valuation can start from reported holdings; lots and disposal allocation
@@ -86,8 +88,9 @@ exchange states none
 ([ADR 0051, amendment of 2026-12-25](adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade),
 `GET /api/v2/bitcoin-gains` and `kogane.bitcoin-gains.read`): the cost of what
 is held under the moving average, the gain of each sale, and for each day the
-exchange's own yen amount beside the balance minus that cost. A day whose
-balance the trades do not explain has no gain and says why. Another cost method
+exchange's own yen amount beside the balance minus that cost. From a
+balance the trades do not explain on, no trade and no day has a cost or a gain,
+and each says why. Another cost method
 gives other gains.
 
 ## 1. A price is an observation with a basis

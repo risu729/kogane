@@ -307,9 +307,10 @@ Kogane computes itself.
 
 **Inputs.** The stored `sbi-vc-executions` rows of BTC/JPY from every published
 capture, one row per execution id, because a page lists only a part of the
-history. The caller (`packages/domain/src/bitcoin-gains.ts`) builds
-`provisional-lot-input-v0` inputs from them directly instead of through the C
-adapter ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)), which needs
+history; the newest capture's row stands for an id. The caller
+(`packages/domain/src/bitcoin-gains.ts`) builds `provisional-lot-input-v0`
+inputs from them directly instead of through the C adapter
+([ADR 0059](0059-lot-adapter-from-selected-revisions.md)), which needs
 security-quantity claims that nothing writes. The engine is unchanged.
 
 **Policy.** `moving-average`, `trade-date`, purpose `investment-analysis`, a
@@ -321,8 +322,11 @@ the engine still refuses.
 
 **Yen of a trade.** What the exchange books, not quantity × price:
 [Yen of a spot trade](../sources/sbi-vc-trade.md#2026-12-25-yen-of-a-spot-trade).
-A commission of a shape that was not observed (negative, or on a purchase)
-leaves that trade's yen, and every cost behind it, unknown.
+It stays unknown (`trade_yen_unknown`) for a commission of a shape that was not
+observed (negative, or on a purchase), for a row that states no price or
+commission, and for one the exchange marks `isCorrectedOrderExec`, which was not
+seen either. An unknown purchase makes the cost of what is held unknown, an
+unknown sale only its own gain; both end the running total of gains.
 
 **Trades of one second.** Two sales in one second are an order tie to the
 engine. All trades of one direction in one second are therefore one input with
@@ -331,12 +335,22 @@ the sum of their quantities and yen, and one item of the answer with its
 on is unknown.
 
 **A day's gain.** The yen amount the exchange states beside the last balance of
-a Tokyo day, minus the cost of what the trades up to that capture leave. It is
-given only while those trades explain the balance exactly. BTC that came or went
-another way has no cost here, so the day keeps its value and says
-`balance_not_explained_by_trades`; the other reasons are `cost_unknown` and
-`provider_value_missing`. A day without a balance is not listed and breaks the
-line on the page.
+a Tokyo day, minus the cost of what the trades up to that capture leave. A day
+without a yen amount says `provider_value_missing`. A day without a balance is
+not listed and breaks the line on the page; the exchange lists a coin it holds
+none of as zero.
+
+**A balance the trades do not explain.** BTC that came or went another way has
+no cost here, and it may have done so at any time since the last balance that
+was explained. From that balance on, every trade loses its cost and gain and
+every day its gain (`balance_not_explained_by_trades`, `cost_unknown`), also
+when a later balance happens to agree. An explained balance of zero starts anew;
+the running total of gains stays unknown. A transfer in and out again between
+two balances, or before the first stored one, cannot be noticed.
+
+**Refused as a whole.** More than one account (`409 several_accounts`; one was
+ever seen, and two are two books) and a stored row without a readable quantity
+or direction (`409 bitcoin_record_unreadable`).
 
 **Where.** `GET /api/v2/bitcoin-gains?view=summary|days|trades`,
 `kogane.bitcoin-gains.read`, and the BTC panels of the page 損益の推移. Nothing

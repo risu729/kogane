@@ -1957,7 +1957,10 @@ against yen.
   `COMMISSION` cash flow has the same amount with a plus sign, on every sale
   seen. Purchases had a commission of zero.
 - A negative commission, and a commission on a purchase, were not seen.
-- The sum of the signed quantities equalled the reported BTC balance exactly.
+- The sum of the signed quantities up to each stored balance equalled that BTC
+  balance exactly. A coin with nothing held is listed as zero.
+- `isCorrectedOrderExec` was false on every row; what a correction does is not
+  known.
 - The profit and loss fields of the executions were all zero, so the exchange
   states no gain.
 

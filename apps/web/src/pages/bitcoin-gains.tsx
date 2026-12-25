@@ -3,7 +3,10 @@
 // sale. Every amount comes computed from `GET /api/v2/bitcoin-gains`; the page
 // adds nothing up.
 import type { ReactNode } from "react";
-import type { CoinDayReason } from "../../../../packages/domain/src/bitcoin-gains.ts";
+import type {
+  CoinDayReason,
+  CoinTradeReason,
+} from "../../../../packages/domain/src/bitcoin-gains.ts";
 import { civilDateOfInstant } from "../../../../packages/domain/src/civil-date.ts";
 import type {
   BitcoinDay,
@@ -17,9 +20,10 @@ import { Link } from "../router.tsx";
 import { tokyoTime } from "../tokyo-time.ts";
 import { EmptyState, Notice, Nullable, Panel, QueryBoundary } from "../ui.tsx";
 
-const REASONS: Record<CoinDayReason, string> = {
+const REASONS: Record<CoinDayReason | CoinTradeReason, string> = {
   balance_not_explained_by_trades: "残高が売買の記録と合いません",
   cost_unknown: "買った値段を計算できません",
+  trade_yen_unknown: "この売買の円の金額が分かりません",
   provider_value_missing: "円の金額の記録がありません",
 };
 /** A day without a balance leaves a gap: what was held between is not known. */
@@ -216,7 +220,11 @@ function Trades({ data }: { data: BitcoinGains }): ReactNode {
           <tbody>
             {[...trades].reverse().map((trade) => {
               const bought = trade.direction === "buy";
-              const missing = bought ? "なし" : "計算できません";
+              const missing = bought
+                ? "なし"
+                : trade.reasonCode === null
+                  ? "計算できません"
+                  : REASONS[trade.reasonCode];
               return (
                 <tr key={trade.fills[0]!.ref}>
                   <th scope="row">{tokyoTime(trade.executedAt)}</th>

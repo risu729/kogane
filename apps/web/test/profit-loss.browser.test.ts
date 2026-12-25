@@ -126,6 +126,7 @@ const COIN_TRADES = [
     heldQuantity: "0.5",
     heldCost: "500000",
     realisedGain: "50007",
+    reasonCode: null,
     fills: [fill(22, "0.2", "3"), fill(23, "0.3", "4")],
   },
   {
@@ -138,6 +139,7 @@ const COIN_TRADES = [
     heldQuantity: "1",
     heldCost: "1000000",
     realisedGain: "0",
+    reasonCode: null,
     fills: [fill(21, "1")],
   },
 ];
@@ -224,7 +226,14 @@ describe.if(runnable)("gains over time", () => {
           const view = url.searchParams.get("view")!;
           const trades = COIN_TRADES.map((trade, index) =>
             unknownCost && index === 0
-              ? { ...trade, soldCost: null, gain: null, heldCost: null, realisedGain: null }
+              ? {
+                  ...trade,
+                  soldCost: null,
+                  gain: null,
+                  heldCost: null,
+                  realisedGain: null,
+                  reasonCode: "balance_not_explained_by_trades",
+                }
               : trade,
           );
           const answer = {
@@ -238,6 +247,7 @@ describe.if(runnable)("gains over time", () => {
               : replaced && view === "trades"
                 ? "2099-12-30T12:05:00Z"
                 : "2099-12-30T12:00:00Z",
+            tradesCapturedAt: empty ? null : "2099-12-30T12:00:00Z",
             view,
             ...paged(empty ? [] : view === "days" ? COIN_DAYS : trades, url, 100),
           };
@@ -382,6 +392,10 @@ describe.if(runnable)("gains over time", () => {
     const page = await open();
     await page.getByText("損益を計算できない売却があるため").waitFor();
     expect(await page.getByRole("slider", { name: /^BTC を売って確定した/u }).count()).toBe(0);
+    const trades = page.getByRole("region", { name: "BTC の売買の一覧" });
+    expect(await trades.getByRole("row").nth(1).innerText()).toContain(
+      "残高が売買の記録と合いません",
+    );
     await page.close();
   });
 

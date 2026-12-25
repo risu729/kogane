@@ -155,9 +155,13 @@ export function useBitcoinGains() {
         wholeList(BITCOIN_GAINS_PATH, { view: "days" }, validBitcoinDaysPage, signal),
         wholeList(BITCOIN_GAINS_PATH, { view: "trades" }, validBitcoinTradesPage, signal),
       ]);
-      const { capturedAt } = days[0]!;
+      const { capturedAt, tradesCapturedAt } = days[0]!;
       // A capture that lands in between would move a page's rows or pair two states.
-      if ([...days, ...trades].some((page) => page.capturedAt !== capturedAt))
+      if (
+        [...days, ...trades].some(
+          (page) => page.capturedAt !== capturedAt || page.tradesCapturedAt !== tradesCapturedAt,
+        )
+      )
         throw new ApiError(409, CHANGED);
       return {
         days: days.flatMap((page) => page.items).reverse(),

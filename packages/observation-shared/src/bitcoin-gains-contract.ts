@@ -4,7 +4,12 @@
 // the exchange states beside it. Amounts are exact decimal text, in yen or BTC;
 // one that is not known is null and never a zero.
 import { hasExactKeys, isOneOf, isRecord, isSafeInt } from "../../domain/src/guards.ts";
-import { COIN_DAY_REASONS, type CoinDayReason } from "../../domain/src/bitcoin-gains.ts";
+import {
+  COIN_DAY_REASONS,
+  COIN_TRADE_REASONS,
+  type CoinDayReason,
+  type CoinTradeReason,
+} from "../../domain/src/bitcoin-gains.ts";
 import { validInstantText, validLocalDateText } from "../../domain/src/time.ts";
 import { decimalFromString } from "../../domain/src/values.ts";
 import { validPagedFields, type PagedFields } from "./paging-contract.ts";
@@ -30,9 +35,9 @@ export interface BitcoinDay {
 export interface BitcoinFill {
   ref: string;
   quantity: string;
-  price: string;
+  price: string | null;
   /** As the exchange states it: on a sale, yen it pays. */
-  commission: string;
+  commission: string | null;
 }
 /** The trades of one direction in one second. */
 export interface BitcoinTrade {
@@ -46,6 +51,8 @@ export interface BitcoinTrade {
   heldQuantity: string | null;
   heldCost: string | null;
   realisedGain: string | null;
+  /** Why the cost, or a sale's gain, is unknown; null when both are known. */
+  reasonCode: CoinTradeReason | null;
   fills: BitcoinFill[];
 }
 
@@ -56,12 +63,13 @@ interface AnswerBase {
   method: "moving-average";
   /** When the newest balance was captured; null when none is stored. */
   capturedAt: string | null;
+  /** The same for the trades, which are captured apart. */
+  tradesCapturedAt: string | null;
 }
 export type BitcoinGainsSummary = AnswerBase & {
   view: "summary";
-  trades: { count: number; first: string | null; last: string | null };
-  heldQuantity: string | null;
-  heldCost: string | null;
+  /** `count` items of `view: trades`, made of `fills` executions. */
+  trades: { count: number; fills: number; first: string | null; last: string | null };
   realisedGain: string | null;
   days: { count: number; withoutGain: number };
   latest: BitcoinDay | null;
@@ -72,7 +80,15 @@ export type BitcoinTradesPage = AnswerBase & {
   items: BitcoinTrade[];
 } & PagedFields;
 
-const BASE = ["apiVersion", "source", "instrument", "method", "capturedAt", "view"];
+const BASE = [
+  "apiVersion",
+  "source",
+  "instrument",
+  "method",
+  "capturedAt",
+  "tradesCapturedAt",
+  "view",
+];
 const decimal = (value: unknown): boolean =>
   typeof value === "string" && decimalFromString(value).ok;
 const amount = (value: unknown): boolean => value === null || decimal(value);
@@ -109,11 +125,21 @@ function validTrade(value: unknown): value is BitcoinTrade {
   const amounts = ["yen", "soldCost", "gain", "heldQuantity", "heldCost", "realisedGain"];
   return (
     isRecord(value) &&
-    hasExactKeys(value, ["executedAt", "direction", "quantity", ...amounts, "fills"]) &&
+    hasExactKeys(value, [
+      "executedAt",
+      "direction",
+      "quantity",
+      ...amounts,
+      "reasonCode",
+      "fills",
+    ]) &&
     validInstantText(value["executedAt"]) &&
     isOneOf(["buy", "sell"] as const)(value["direction"]) &&
     decimal(value["quantity"]) &&
     amounts.every((key) => amount(value[key])) &&
+    (value["reasonCode"] === null
+      ? value["heldCost"] !== null && (value["direction"] === "buy" || value["gain"] !== null)
+      : value["gain"] === null && isOneOf(COIN_TRADE_REASONS)(value["reasonCode"])) &&
     Array.isArray(value["fills"]) &&
     value["fills"].length > 0 &&
     value["fills"].every(
@@ -121,7 +147,8 @@ function validTrade(value: unknown): value is BitcoinTrade {
         isRecord(fill) &&
         hasExactKeys(fill, ["ref", "quantity", "price", "commission"]) &&
         ref("transaction", fill["ref"]) &&
-        [fill["quantity"], fill["price"], fill["commission"]].every(decimal),
+        decimal(fill["quantity"]) &&
+        [fill["price"], fill["commission"]].every(amount),
     )
   );
 }
@@ -134,36 +161,30 @@ function validBase(value: unknown, view: BitcoinGainsView): value is Record<stri
     value["instrument"] === "BTC" &&
     value["method"] === "moving-average" &&
     value["view"] === view &&
-    instant(value["capturedAt"])
+    instant(value["capturedAt"]) &&
+    instant(value["tradesCapturedAt"])
   );
 }
 
 export function validBitcoinGainsSummary(value: unknown): value is BitcoinGainsSummary {
   if (
     !validBase(value, "summary") ||
-    !hasExactKeys(value, [
-      ...BASE,
-      "trades",
-      "heldQuantity",
-      "heldCost",
-      "realisedGain",
-      "days",
-      "latest",
-    ])
+    !hasExactKeys(value, [...BASE, "trades", "realisedGain", "days", "latest"])
   )
     return false;
   const { trades, days } = value;
   return (
     isRecord(trades) &&
-    hasExactKeys(trades, ["count", "first", "last"]) &&
+    hasExactKeys(trades, ["count", "fills", "first", "last"]) &&
     isSafeInt(trades["count"], 0) &&
+    isSafeInt(trades["fills"], 0) &&
     instant(trades["first"]) &&
     instant(trades["last"]) &&
     isRecord(days) &&
     hasExactKeys(days, ["count", "withoutGain"]) &&
     isSafeInt(days["count"], 0) &&
     isSafeInt(days["withoutGain"], 0) &&
-    [value["heldQuantity"], value["heldCost"], value["realisedGain"]].every(amount) &&
+    amount(value["realisedGain"]) &&
     (value["latest"] === null || validDay(value["latest"]))
   );
 }

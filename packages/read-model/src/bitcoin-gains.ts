@@ -9,30 +9,37 @@ export const BITCOIN_ROWS_MAX = 5_000;
 export interface SpotTradeRow {
   id: number;
   parse_run_id: number;
+  /** Tells two accounts apart; it is never shown. */
+  account: string;
+  captured_at: string;
   executed_at: string;
   direction: string | null;
   quantity: string | null;
   price: string | null;
   commission: string | null;
+  /** 1 when the exchange marks the execution corrected, a case not seen yet. */
+  corrected: number | null;
 }
 
 /**
  * Every spot execution of BTC against yen, once. An execution is final and
  * each capture repeats it, in the recent and in the historical view, so the
- * newest published row of its id stands for all of them. The list is the union
+ * newest capture's row of its id stands for all of them. The list is the union
  * of every capture: a capture may hold recent executions only.
  */
 export const BITCOIN_TRADES_SQL = `WITH ranked AS (
- SELECT t.id,t.parse_run_id,t.as_of AS executed_at,t.extra_json,
-  row_number() OVER(PARTITION BY t.source_account,t.external_id ORDER BY t.id DESC) AS position
+ SELECT t.id,t.parse_run_id,t.as_of AS executed_at,t.extra_json,fa.fetched_at AS captured_at,
+  t.source_account||'/'||coalesce(json_extract(t.extra_json,'$.fxAccountId'),'') AS account,
+  row_number() OVER(PARTITION BY t.source_account,t.external_id ORDER BY fa.fetched_at DESC,t.id DESC) AS position
  FROM ${activeStateProjection.observationChain("transaction_observations", "t")}
  WHERE ${activeStateProjection.predicate} AND fa.source_id='sbi-vc-trade' AND p.parser_name='sbi-vc-executions'
 )
-SELECT id,parse_run_id,executed_at,
+SELECT id,parse_run_id,account,captured_at,executed_at,
  json_extract(extra_json,'$._kogane.direction') AS direction,
  json_extract(extra_json,'$._kogane.quantity.text') AS quantity,
  json_extract(extra_json,'$._kogane.price.text') AS price,
- json_extract(extra_json,'$._kogane.commission.text') AS commission
+ json_extract(extra_json,'$._kogane.commission.text') AS commission,
+ json_extract(extra_json,'$.isCorrectedOrderExec') AS corrected
 FROM ranked
 WHERE position=1 AND json_extract(extra_json,'$._kogane.currencyPair.base')='BTC'
  AND json_extract(extra_json,'$._kogane.currencyPair.quote')='JPY'
@@ -40,6 +47,7 @@ ORDER BY executed_at,id LIMIT ${BITCOIN_ROWS_MAX + 1}`;
 
 export interface BitcoinBalanceRow {
   id: number;
+  account: string;
   day: string;
   captured_at: string;
   quantity: string | null;
@@ -47,14 +55,19 @@ export interface BitcoinBalanceRow {
   yen_text: string | null;
 }
 
-/** The last BTC balance captured on each Tokyo day, oldest first. */
-export const BITCOIN_DAYS_SQL = `WITH ranked AS (
+/**
+ * The last BTC balance captured on each Tokyo day, oldest first. The exchange
+ * lists a coin it holds none of as zero, so a day without BTC is a day not read.
+ */
+export const BITCOIN_DAYS_SQL = `WITH listed AS (
  SELECT b.id,date(fa.fetched_at,'+9 hours') AS day,fa.fetched_at AS captured_at,b.amount_text AS quantity,b.extra_json,
-  row_number() OVER(PARTITION BY date(fa.fetched_at,'+9 hours') ORDER BY fa.fetched_at DESC,b.id DESC) AS position
+  b.source_account||'/'||coalesce(json_extract(b.extra_json,'$.fxAccountId'),'') AS account
  FROM ${activeStateProjection.observationChain("balance_observations", "b")}
  WHERE ${activeStateProjection.predicate} AND fa.source_id='sbi-vc-trade' AND p.parser_name='sbi-vc-cash-balances'
   AND b.metric='cash_balance' AND b.instrument='BTC'
+), latest AS (
+ SELECT *,row_number() OVER(PARTITION BY account,day ORDER BY captured_at DESC,id DESC) AS position FROM listed
 )
-SELECT id,day,captured_at,quantity,
+SELECT id,account,day,captured_at,quantity,
  CASE WHEN json_type(extra_json,'$.baseCurrencyAmount')='text' THEN json_extract(extra_json,'$.baseCurrencyAmount') END AS yen_text
-FROM ranked WHERE position=1 ORDER BY day LIMIT ${BITCOIN_ROWS_MAX + 1}`;
+FROM latest WHERE position=1 ORDER BY captured_at,id LIMIT ${BITCOIN_ROWS_MAX + 1}`;

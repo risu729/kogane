@@ -1698,13 +1698,19 @@ or sale. The gain is before tax; Kogane does not calculate tax
 `GET /api/v2/bitcoin-gains` (ADR 0051, amendment of 2026-12-25): what the BTC at
 SBI VC Trade cost and gained in yen, computed from every stored spot trade under
 the moving average, which every answer names in `method`. `view: summary`,
-unpaged, gives the trade count, the held quantity and cost, the realised gain
-and the latest day; `offset` with it is `400 invalid_query`. `view: days` lists
-the last balance of each Tokyo day with the exchange's yen amount, the cost and
-the gain not yet taken, or the `reasonCode` for none. `view: trades` lists the
-trades with the yen, the cost a sale took, its gain, the running totals and the
-`fills`. Both lists are newest first, 100 a page, continued by `next.arguments`.
-It is not a tax result: another cost method gives other gains.
+unpaged, gives the trade counts (`count` items made of `fills` executions), the
+realised gain and the latest day with what is held and its cost; `offset` with
+it is `400 invalid_query`. `view: days` lists the last balance of each Tokyo day
+with the exchange's yen amount, the cost and the gain not yet taken, or the
+`reasonCode` for none. `view: trades` lists the trades with the yen, the cost a
+sale took, its gain, the running totals and the `fills`. From a balance the
+trades do not explain on, costs and gains are null with that `reasonCode`. Both
+lists are newest first, 100 a page, continued by `next.arguments`; `capturedAt`
+is the newest balance's capture and `tradesCapturedAt` the newest trade's, and
+pages with different ones are of different states. More than one account is
+`409 several_accounts`, an unreadable stored row
+`409 bitcoin_record_unreadable`. It is not a tax result: another cost method
+gives other gains.
 
 `kogane.reported-holdings-change.read` takes `{ from, to, source?, account?,
 detail?, limit?, cursor? }`, the route's parameters
