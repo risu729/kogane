@@ -205,7 +205,7 @@ accounts:
 `0c5f4dc1-65b3-49cd-bbbe-1b717093b958`): the login and two account pages took 45
 seconds, both histories 42, both eStatement forms 35, and one list with its two
 files 19. The second account's list would have ended after about 175 seconds,
-past the run's limit of that day, which is why the limit was raised.
+past the 160 at which further pages stopped then, so both limits were raised.
 
 The daily run collects this history
 ([collector README](../../services/collector-st-george/README.md#evidence-and-coverage)).
