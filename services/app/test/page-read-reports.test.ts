@@ -682,5 +682,36 @@ describe("the audit rows of the report and collection quality reads", () => {
         status.body.data.coverage.truncated,
       ),
     ]);
+
+    // With more jobs than a page holds, the page's lines are counted and more follow.
+    await env.DB.batch(
+      Array.from({ length: 60 }, (_, index) =>
+        env.DB.prepare(
+          `INSERT INTO collection_schedules(id,source,kind,enabled,supported,timezone,pattern_json,updated_at,updated_by)
+           VALUES(?,NULL,'processor',0,1,'UTC','{"kind":"interval","minutes":60}','2099-01-01T00:00:00.000Z','synthetic')`,
+        ).bind(`synthetic-${index}`),
+      ),
+    );
+    onTestFinished(async () => {
+      await env.DB.prepare("DELETE FROM collection_schedules WHERE updated_by='synthetic'").run();
+    });
+    const page1 = await page.mcp(QUALITY, { view: "status" });
+    expect(page1.body.data.sources).toHaveLength(50);
+    expect(page1.body.data.coverage).toMatchObject({ truncated: true, nextOffset: 50 });
+    const page2 = await page.mcp(QUALITY, { view: "status", offset: 50 });
+    expect(page2.body.data.coverage).toMatchObject({ truncated: false, nextOffset: null });
+    expect(page1.body.data.sources.length + page2.body.data.sources.length).toBe(
+      page1.body.data.coverage.lines,
+    );
+    expect(
+      (
+        await env.DB.prepare(
+          "SELECT diff_json FROM audit_records ORDER BY rowid DESC LIMIT 2",
+        ).all<{ diff_json: string }>()
+      ).results.map((record) => JSON.parse(record.diff_json)),
+    ).toEqual([
+      { kind: "read", rows: page2.body.data.sources.length, truncated: false },
+      { kind: "read", rows: 50, truncated: true },
+    ]);
   });
 });

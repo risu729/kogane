@@ -480,6 +480,14 @@ const notPublishing = z.strictObject({
   ),
 });
 
+/** By dataset name, each once. */
+const notPublishingList = z.array(notPublishing).check(
+  z.maxLength(COLLECTION_QUALITY_BOUND),
+  z.refine((values) =>
+    values.every((value, index) => index === 0 || values[index - 1]!.dataset < value.dataset),
+  ),
+);
+
 /** At most this many links of one aggregator are listed (the parser's row bound). */
 export const PROVIDER_LINK_BOUND = 64;
 const PROVIDER_LINK_UNIT = /^moneyforward-account-v2-[a-f0-9]{64}$/u;
@@ -559,6 +567,31 @@ const uncollectedUse = z
   })
   .check(z.refine((value) => value.state === "overdue" || value.checkedAt !== null));
 
+/** By check name; two sources of a job may each have a check of one name. */
+const uncollectedUseList = z.array(uncollectedUse).check(
+  z.maxLength(COLLECTION_QUALITY_BOUND),
+  z.refine((values) =>
+    values.every((value, index) => index === 0 || values[index - 1]!.check <= value.check),
+  ),
+);
+
+/** Whether a line's link keys fit its job: an enabled one, read from one index, within the bound. */
+function linksHold(value: {
+  job: string;
+  state: CollectionStatusState;
+  providerLinksCapturedAt?: string | null | undefined;
+  providerLinkErrors?: readonly unknown[] | undefined;
+  providerLinkUpdates?: readonly unknown[] | undefined;
+}): boolean {
+  if (value.providerLinksCapturedAt !== undefined && value.state === "disabled") return false;
+  if (value.providerLinkUpdates !== undefined && value.job !== "moneyforward-me") return false;
+  const links = (value.providerLinkUpdates?.length ?? 0) + (value.providerLinkErrors?.length ?? 0);
+  return (
+    links <= PROVIDER_LINK_BOUND &&
+    (links === 0 || typeof value.providerLinksCapturedAt === "string")
+  );
+}
+
 /** Whether what a line says besides its failures allows its `state` (the rule of COLLECTION_STATUS_STATES). */
 function stateHolds(value: {
   state: CollectionStatusState;
@@ -590,25 +623,13 @@ const statusRow = z
     failuresSinceSuccess: z.union([count, z.literal(FAILURES_BEYOND_WINDOW)]),
     failureCode: z.nullable(code),
     state: z.enum(COLLECTION_STATUS_STATES),
-    notPublishing: z.array(notPublishing).check(
-      z.maxLength(COLLECTION_QUALITY_BOUND),
-      z.refine((values) =>
-        values.every((value, index) => index === 0 || values[index - 1]!.dataset < value.dataset),
-      ),
-    ),
+    notPublishing: notPublishingList,
     /**
      * Only on a job whose sources have usage checks: those that do not read
      * `unused`, by name. Empty when every check does. A disabled job keeps its
      * list, without checks no run ever answered, and its state.
      */
-    uncollectedUse: z.optional(
-      z.array(uncollectedUse).check(
-        z.maxLength(COLLECTION_QUALITY_BOUND),
-        z.refine((values) =>
-          values.every((value, index) => index === 0 || values[index - 1]!.check <= value.check),
-        ),
-      ),
-    ),
+    uncollectedUse: z.optional(uncollectedUseList),
     /**
      * Both only on an enabled job that collects an aggregator whose accounts
      * index is read (`moneyforward-me`): the capture of the newest index with
@@ -634,19 +655,9 @@ const statusRow = z
         (value.providerLinkErrors === undefined)
       )
         return false;
-      if (
-        value.providerLinkUpdates !== undefined &&
-        (value.job !== "moneyforward-me" || value.providerLinkErrors === undefined)
-      )
+      if (value.providerLinkUpdates !== undefined && value.providerLinkErrors === undefined)
         return false;
-      const linkCount =
-        (value.providerLinkUpdates?.length ?? 0) + (value.providerLinkErrors?.length ?? 0);
-      if (
-        linkCount > PROVIDER_LINK_BOUND ||
-        (value.providerLinksCapturedAt === null && linkCount > 0)
-      )
-        return false;
-      if (value.providerLinkErrors !== undefined && value.state === "disabled") return false;
+      if (!linksHold(value)) return false;
       if ((value.state === "disabled") === value.enabled) return false;
       return stateHolds({
         state: value.state,
@@ -1389,10 +1400,12 @@ export const COLLECTION_STATUS_URGENCY: readonly CollectionStatusState[] = [
 
 /**
  * One job of the status view's summary (ADR 0045, amendment 2026-12-25): the
- * full line without what it leaves at its default. An absent key says so:
- * `source` is the job's own id, no failure is counted, every dataset
- * publishes, no usage check has anything to report, no link is listed. The
- * full line's `enabled` is `state` other than `disabled`.
+ * full line without the keys that hold their default or an empty list. No
+ * `source` means the job's own id; no other key means the full line lists or
+ * counts nothing there, which for a disabled job's `notPublishing` is because
+ * its datasets are not read. The full line's `enabled` is `state` other than
+ * `disabled`. Only `full` tells a job whose checks all read unused from one
+ * without checks.
  */
 const statusLine = z
   .strictObject({
@@ -1403,49 +1416,41 @@ const statusLine = z
     lastSuccessAt: z.nullable(instant),
     failuresSinceSuccess: z.optional(z.union([id, z.literal(FAILURES_BEYOND_WINDOW)])),
     failureCode: z.optional(code),
-    notPublishing: z.optional(
-      z.array(notPublishing).check(z.minLength(1), z.maxLength(COLLECTION_QUALITY_BOUND)),
-    ),
-    /** The checks some run has answered; those none ever did are only named, in `neverAnswered`. */
+    notPublishing: z.optional(notPublishingList.check(z.minLength(1))),
+    /** The checks some run could tell; those none ever could are only named, in `neverConclusive`. */
     uncollectedUse: z.optional(
-      z.array(uncollectedUse).check(
+      uncollectedUseList.check(
         z.minLength(1),
-        z.maxLength(COLLECTION_QUALITY_BOUND),
         z.refine((values) => values.every((value) => value.checkedAt !== null)),
       ),
     ),
     /** The `check` names of the full line's `overdue` checks with no `checkedAt`. */
-    neverAnswered: z.optional(
-      z
-        .array(uncollectedUse.shape.check)
-        .check(z.minLength(1), z.maxLength(COLLECTION_QUALITY_BOUND)),
+    neverConclusive: z.optional(
+      z.array(uncollectedUse.shape.check).check(
+        z.minLength(1),
+        z.maxLength(COLLECTION_QUALITY_BOUND),
+        z.refine((values) =>
+          values.every((value, index) => index === 0 || values[index - 1]! <= value),
+        ),
+      ),
     ),
     providerLinksCapturedAt: z.optional(z.nullable(instant)),
-    providerLinkErrors: z.optional(
-      z.array(providerLinkError).check(z.minLength(1), z.maxLength(PROVIDER_LINK_BOUND)),
-    ),
-    providerLinkUpdates: z.optional(
-      z.array(providerLinkUpdate).check(z.minLength(1), z.maxLength(PROVIDER_LINK_BOUND)),
-    ),
+    providerLinkErrors: z.optional(z.array(providerLinkError).check(z.minLength(1))),
+    providerLinkUpdates: z.optional(z.array(providerLinkUpdate).check(z.minLength(1))),
   })
   .check(
     z.refine((value) => value.source !== value.job),
     z.refine(
       (value) => (value.failuresSinceSuccess === undefined) === (value.failureCode === undefined),
     ),
-    z.refine((value) => value.neverAnswered === undefined || value.state !== "disabled"),
-    z.refine(
-      (value) =>
-        (value.providerLinkErrors === undefined && value.providerLinkUpdates === undefined) ||
-        typeof value.providerLinksCapturedAt === "string",
-    ),
+    z.refine(linksHold),
     z.refine((value) =>
       stateHolds({
         state: value.state,
         failing: value.failuresSinceSuccess !== undefined,
         notPublishing: value.notPublishing ?? [],
         uses:
-          value.neverAnswered !== undefined ||
+          value.neverConclusive !== undefined ||
           (value.uncollectedUse?.some(usageCheckDegrades) ?? false),
       }),
     ),

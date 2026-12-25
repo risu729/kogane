@@ -180,7 +180,7 @@ function statusSummaryLine(row: CollectionStatusRow): CollectionStatusLine {
       : { failuresSinceSuccess: row.failuresSinceSuccess, failureCode: row.failureCode }),
     ...(row.notPublishing.length === 0 ? {} : { notPublishing: row.notPublishing }),
     ...(answered.length === 0 ? {} : { uncollectedUse: answered }),
-    ...(never.length === 0 ? {} : { neverAnswered: never }),
+    ...(never.length === 0 ? {} : { neverConclusive: never }),
     ...(row.providerLinksCapturedAt === undefined
       ? {}
       : { providerLinksCapturedAt: row.providerLinksCapturedAt }),

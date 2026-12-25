@@ -929,7 +929,7 @@ function pages(answer: CollectionStatus): CollectionStatusSummary[] {
   return out;
 }
 
-/** The full line a summary line stands for, its never answered checks by name only. */
+/** The full line a summary line stands for, its never conclusive checks by name only. */
 function expanded(line: CollectionStatusSummary["sources"][number]) {
   return {
     job: line.job,
@@ -942,7 +942,7 @@ function expanded(line: CollectionStatusSummary["sources"][number]) {
     state: line.state,
     notPublishing: line.notPublishing ?? [],
     uses: line.uncollectedUse ?? [],
-    never: line.neverAnswered ?? [],
+    never: line.neverConclusive ?? [],
     capturedAt: line.providerLinksCapturedAt,
     errors: line.providerLinkErrors ?? [],
     updates: line.providerLinkUpdates ?? [],
@@ -1060,8 +1060,8 @@ describe("the summary is held to 8 KB (ADR 0045, amendment 2026-12-25)", () => {
     expect(answer.sources.some((entry) => entry.notPublishing.length > 0)).toBe(true);
     const summary = pages(answer);
     const lines = summary.flatMap((page) => page.sources);
-    // Every job is on one line, the ones that need somebody first, and
-    // nothing the full answer says is lost.
+    // Every job is on one line, the ones that need somebody first, with
+    // everything the full answer lists.
     expect(lines.map((line) => line.state)).toEqual(
       COLLECTION_STATUS_URGENCY.flatMap((state) =>
         answer.sources.filter((entry) => entry.state === state).map(() => state),
@@ -1097,13 +1097,13 @@ describe("the summary is held to 8 KB (ADR 0045, amendment 2026-12-25)", () => {
       .map((entry) => entry.check);
     const summary = pages(answer);
     const page = summary[0]!;
-    const named = page.sources.flatMap((line) => line.neverAnswered ?? []);
+    const named = page.sources.flatMap((line) => line.neverConclusive ?? []);
     expect(summary).toHaveLength(1);
     expect(named.length).toBeGreaterThan(0);
     expect(named.every((name) => names.includes(name))).toBe(true);
     expect(page.sources.flatMap((line) => line.uncollectedUse ?? [])).toEqual([]);
     console.log(
-      `status summary: ${page.sources.length} jobs, ${named.length} never answered, ${pageReadAnswerBytes(page)} bytes`,
+      `status summary: ${page.sources.length} jobs, ${named.length} never conclusive, ${pageReadAnswerBytes(page)} bytes`,
     );
     // Room for about twice the jobs and checks of today.
     expect(pageReadAnswerBytes(page)).toBeLessThan(COLLECTION_QUALITY_SUMMARY_BYTES * 0.75);
@@ -1179,9 +1179,84 @@ describe("the summary is held to 8 KB (ADR 0045, amendment 2026-12-25)", () => {
     );
   });
 
+  test("a disabled job keeps an answered check in its line", () => {
+    const answer: CollectionStatus = {
+      apiVersion: 1,
+      view: "status",
+      asOf: AS_OF,
+      sources: [
+        {
+          job: "myjcb",
+          source: "myjcb",
+          enabled: false,
+          lastRun: null,
+          lastSuccessAt: null,
+          failuresSinceSuccess: 0,
+          failureCode: null,
+          state: "disabled",
+          notPublishing: [],
+          uncollectedUse: [
+            {
+              check: "gift-card",
+              type: "reward_balance",
+              issue: 1251,
+              state: "in_use",
+              checkedAt: at(9),
+            },
+          ],
+        },
+      ],
+    };
+    expect(validCollectionStatus(answer)).toBe(true);
+    expect(pages(answer)[0]!.sources).toEqual([
+      {
+        job: "myjcb",
+        state: "disabled",
+        lastRun: null,
+        lastSuccessAt: null,
+        uncollectedUse: answer.sources[0]!.uncollectedUse!,
+      },
+    ]);
+    // A requested run that could not tell: named, and still not late.
+    answer.sources[0]!.uncollectedUse![0] = {
+      ...answer.sources[0]!.uncollectedUse![0]!,
+      state: "overdue",
+      checkedAt: null,
+    };
+    expect(validCollectionStatus(answer)).toBe(true);
+    expect(pages(answer)[0]!.sources).toEqual([
+      {
+        job: "myjcb",
+        state: "disabled",
+        lastRun: null,
+        lastSuccessAt: null,
+        neverConclusive: ["gift-card"],
+      },
+    ]);
+  });
+
   test("the wire check refuses a page that contradicts itself", async () => {
     const page = collectionStatusSummary(await status(new QualityStore()));
     const [first, second] = page.sources;
+    const ok = page.sources.findIndex((line) => line.state === "ok");
+    const off = page.sources.findIndex((line) => line.state === "disabled");
+    expect(Math.min(ok, off)).toBeGreaterThanOrEqual(0);
+    const changed = (index: number, change: object) => ({
+      ...page,
+      sources: page.sources.map((line, at) => (at === index ? { ...line, ...change } : line)),
+    });
+    const entry = (dataset: string) => ({
+      dataset,
+      units: 1,
+      newestParsedCapture: null,
+      ageDays: 0,
+      reasons: ["parse_pending"],
+    });
+    // The two helpers' unchanged and in-order cases pass.
+    expect(validCollectionStatusSummary(changed(ok, {}))).toBe(true);
+    expect(
+      validCollectionStatusSummary(changed(ok, { notPublishing: [entry("a"), entry("b")] })),
+    ).toBe(true);
     for (const wrong of [
       { ...page, detail: "full" },
       { ...page, sources: [second, first, ...page.sources.slice(2)] },
@@ -1189,7 +1264,17 @@ describe("the summary is held to 8 KB (ADR 0045, amendment 2026-12-25)", () => {
       { ...page, coverage: { ...page.coverage, truncated: true, nextOffset: 1 } },
       { ...page, sources: [{ ...first, source: first!.job }, ...page.sources.slice(1)] },
       { ...page, sources: [{ ...first, failuresSinceSuccess: 1 }, ...page.sources.slice(1)] },
-      { ...page, sources: [{ ...first, neverAnswered: [] }, ...page.sources.slice(1)] },
+      { ...page, sources: [{ ...first, neverConclusive: [] }, ...page.sources.slice(1)] },
+      changed(ok, { neverConclusive: ["gift-card"] }),
+      changed(ok, { failuresSinceSuccess: 1, failureCode: "collection_failed" }),
+      changed(ok, { notPublishing: [entry("b"), entry("a")] }),
+      changed(off, { providerLinksCapturedAt: at(9) }),
+      // Past the bytes a client shows, though each line is valid.
+      changed(ok, {
+        notPublishing: Array.from({ length: 90 }, (_, index) =>
+          entry(`dataset-${String(index).padStart(3, "0")}`),
+        ),
+      }),
     ])
       expect(validCollectionStatusSummary(wrong)).toBe(false);
   });

@@ -835,7 +835,7 @@ line per job" of about 4.6 KB. With 24 configured jobs, the MoneyForward link
 lines and the usage checks of ADR 0152 it answers about 8,050 bytes in
 production, and an MCP client shows 8,192 ([ADR
 0123](0123-summary-detail-for-large-reads.md)). The next collector's ten usage
-checks alone add about 1 KB while no run has answered them, and more
+checks alone add about 1 KB while no run could tell, and more
 collectors get checks. Past the limit the client cuts the answer, and the jobs
 at its end are lost without a word.
 
@@ -863,34 +863,44 @@ at its end are lost without a word.
    `validCollectionStatusSummary`):
    `{ apiVersion, view, detail, asOf, states, sources, coverage }`, derived from
    the full answer alone.
-   - `states` counts every configured job by state, on every page, so the first
-     page answers whether anything is stuck.
+   - `states` counts every configured job by state, on every page, so any page
+     answers whether anything is stuck.
    - `sources` holds one line per job in the order `needs-owner`, `failing`,
      `degraded`, `ok`, `disabled`, and by id within a state.
    - A line always has `job`, `state`, `lastRun` and `lastSuccessAt`. The other
-     keys of the full line are there only when they say something: `source` when
-     it is not the job's id (null for the Processor tick),
+     keys of the full line are there only when they hold something: `source`
+     when it is not the job's id (null for the Processor tick),
      `failuresSinceSuccess` and `failureCode` when a failure is counted, and
      `notPublishing`, `uncollectedUse`, `providerLinkErrors` and
      `providerLinkUpdates` when not empty. `enabled` is left out: it is every
      state but `disabled`.
-   - A usage check no run ever answered (`overdue` with no `checkedAt`) says
-     nothing but its name, so the line names those together in `neverAnswered`;
-     `full` has each one's data type and issue. The job is `degraded` as before.
+   - A usage check whose `checkedAt` is null (`overdue`: no run could ever tell,
+     most because none has run) says nothing but its name, so the line names
+     those together in `neverConclusive`; `full` has each one's data type and
+     issue. The job is `degraded` as before.
+   - Two things only `full` tells: a job whose usage checks all read unused
+     from one without checks, and that a disabled job's datasets are not read
+     (its `notPublishing` is empty in both).
    - `coverage` is `{ lines, limit, offset, truncated, nextOffset }`.
 3. **Pages.** Up to 50 lines (`COLLECTION_STATUS_LINE_PAGE`), fewer when the
    next would carry the tool's answer past 8,192 bytes
    (`COLLECTION_QUALITY_SUMMARY_BYTES`), by the same function as the other
-   summaries. A line no page can hold is `413 result_limit_exceeded`, never cut;
-   `full` serves it.
-4. **Audit.** The record counts the page's job lines and is truncated while more
+   summaries. A line no page can hold is `413 result_limit_exceeded` with
+   `retryWith: { detail: "full" }`, never cut.
+4. **Paging fields.** `coverage.nextOffset` alone, like the tool's other
+   summaries. `next` and `paging` of [ADR 0128](0128-one-paging-contract.md)
+   come to all of them together, in its slice S4.
+5. **Audit.** The record counts the page's job lines and is truncated while more
    follow.
 
 ### Consequences
 
 - A caller that read every job from one answer must follow
-  `coverage.nextOffset`, or ask for `full`. The jobs that need somebody are on
-  the first page.
+  `coverage.nextOffset`, or ask for `full`. The jobs that need somebody come
+  first, and `states` says how many there are when they run onto the next page.
+- About 26 MoneyForward links in error make that job's line too long for a
+  page. A page that starts at it is `413`; the lines before and after it, and
+  `full`, are still served.
 - Each page reads the whole view again, at its own instant. A job that changes
   state between two pages can move across them; `states` and `asOf` of the
   pages then differ.
@@ -900,7 +910,7 @@ at its end are lost without a word.
 ### Verification
 
 - `packages/application/test/collection-quality-status.test.ts`: every page is
-  valid and within the bytes; the pages together say everything `full` says,
+  valid and within the bytes; the pages together list everything `full` lists,
   with failures, unpublished datasets and links in error; every usage check of
   the repository unanswered at once stays on one page, under three quarters of
   the limit; a longer answer continues on the next page, urgent jobs first; a

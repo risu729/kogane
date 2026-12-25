@@ -354,10 +354,10 @@ the collection quality page shows it as a table at its top). The default answer
 is a summary held to 8 KB a page
 ([amendment of 2026-12-25](adr/0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)):
 `states` counts every job by state, the lines come `needs-owner`, `failing`,
-`degraded`, `ok`, `disabled`, a line leaves out what has nothing to report, and
-`coverage.nextOffset` is where the next page starts. `detail: "full"` is every
-line whole, in job order and unpaged; the fields below are its. The rules, as
-the code applies them:
+`degraded`, `ok`, `disabled`, a line leaves out empty keys (and `source` when it
+is the job's id), and `coverage.nextOffset` is where the next page starts.
+`detail: "full"` is every line whole, in job order and unpaged; the fields below
+are its. The rules, as the code applies them:
 
 - A receipt that `failed`, was `uncertain` or `not_dispatched` is
   **recovered** when a visible successful fetch run (`success` with no
@@ -391,8 +391,9 @@ the code applies them:
   `in_use` (until a run reads it as unused), `unreadable` (the newest run could
   not tell), or `overdue` (none could tell for more than 35 Asia/Tokyo days, or
   ever), with `checkedAt` and the issue to take up. The summary names the checks
-  no run ever answered in `neverAnswered` instead. A disabled job stays
-  `disabled` and leaves out a check that no run ever answered.
+  no run could ever tell (`checkedAt` null) in `neverConclusive` instead. A
+  disabled job stays `disabled` and leaves out a check that no run ever
+  answered.
 - `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` on
   an enabled job that collects `moneyforward-me`, read the newest accounts index
   with a published `moneyforward-link-status` parse
@@ -419,8 +420,9 @@ the code applies them:
   2026-11-29): the job keeps `ok` or `failing` from its own runs. While the
   newest index's parse is pending, the previous read index is shown, with its
   own capture time. Each listed link adds about 310 bytes to the job's line. A
-  line too long for a page (about 25 links) is `413 result_limit_exceeded` in
-  the summary; `detail: "full"` serves it.
+  line too long for a page (about 26 links in error) is
+  `413 result_limit_exceeded` in the summary, with `retryWith` naming
+  `detail: "full"`, which serves it.
 
 Limits: a recovery is seen only within the source's newest 100 runs; a
 keepalive is reported on its own line; a disabled job's datasets are not read.

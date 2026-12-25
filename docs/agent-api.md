@@ -1344,8 +1344,8 @@ same list without `from` and `to` returns them.
 Five reads answer one short line per row by default
 ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)), on the route and the
 tool alike: `kogane.balances.read`, `kogane.schedules.read`,
-`kogane.collection-quality.read` (its summary, `view: "cells"` and
-`view: "accounts"`), `kogane.store.read` with `view: "overview"` and
+`kogane.collection-quality.read` (its summary and its views `cells`, `accounts`
+and `status`), `kogane.store.read` with `view: "overview"` and
 `kogane.observations.list` with `kind: "balances"` take `detail`, `summary` (the
 default) or `full`, as does the route (`?detail=`). `full` is the answer these
 reads gave before their summaries merged (2026-11-20, #1458 and #1471; the
@@ -1761,23 +1761,24 @@ read, never an account (a summary page is truncated while more lines follow).
 `GET /api/collection-quality?view=status`: whether anything is stuck, one line
 per configured job. Its summary counts every job in `states`, lists the jobs
 that need somebody first (`needs-owner`, `failing`, `degraded`, `ok`,
-`disabled`), leaves out a key with nothing to report, and is paged by `offset`
-like the other summaries: up to 50 lines and 8,192 bytes, `coverage.nextOffset`
-for the next page. `detail: "full"` is every line whole, unpaged (`offset` with
-it is `400 invalid_request`), which the collection quality page asks for. A line
-has `lastRun` (`at`, `status`, `failureCode`, and `recovered` when a successful
-fetch run of the job's source completed after the failed receipt and before the
-next one, whether or not its parses have published yet), `lastSuccessAt`,
-`failuresSinceSuccess` (from the newest 100 receipts, else `"100+"`),
-`failureCode`, a closed `state` (`ok`, `degraded`, `failing`, `needs-owner`,
-`disabled`) and `notPublishing` (each dataset whose newest capture has no
-published parse, with its units, newest parsed capture, age and the cells'
-reasons). A job whose source has
+`disabled`), leaves out `source` when it is the job's id and any other key that
+is empty, and is paged by `offset` like the other summaries: up to 50 lines and
+8,192 bytes, `coverage.nextOffset` for the next page. `detail: "full"` is every
+line whole, unpaged (`offset` with it is `400 invalid_request`), which the
+collection quality page asks for. A line has `lastRun` (`at`, `status`,
+`failureCode`, and `recovered` when a successful fetch run of the job's source
+completed after the failed receipt and before the next one, whether or not its
+parses have published yet), `lastSuccessAt`, `failuresSinceSuccess` (from the
+newest 100 receipts, else `"100+"`), `failureCode`, a closed `state` (`ok`,
+`degraded`, `failing`, `needs-owner`, `disabled`) and `notPublishing` (each
+dataset whose newest capture has no published parse, with its units, newest
+parsed capture, age and the cells' reasons). A job whose source has
 [usage checks](collection.md#usage-checks-adr-0152) also carries
 `uncollectedUse`: the data Kogane does not collect that is `in_use`, or whose
 check is `unreadable` or `overdue`, with the issue to take up. The summary names
-the checks no run ever answered in `neverAnswered` instead, and a disabled job
-leaves them out. Its audit record counts the page's job lines. The rules are
+the checks no run could ever tell (`checkedAt` null in `full`) in
+`neverConclusive` instead. A disabled job leaves out a check that no run ever
+answered. Its audit record counts the page's job lines. The rules are
 [ADR 0045's amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job),
 accepted in [#1451](https://github.com/risu729/kogane/pull/1451), and the
 [amendment of 2026-12-25](adr/0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default).

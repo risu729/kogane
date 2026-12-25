@@ -99,7 +99,17 @@ export async function readCollectionQuality(
           throw new HttpError(400, "invalid_query");
         const offset = offsetOf(url.searchParams);
         const status = await queryCollectionQualityStatus(d1Executor(env.DB), { asOf });
-        return detail === "full" ? status : collectionStatusSummary(status, offset);
+        if (detail === "full") return status;
+        try {
+          return collectionStatusSummary(status, offset);
+        } catch (error) {
+          // The page's first line alone passes the bytes; the full answer has it.
+          if (error instanceof CollectionQualityLimitError)
+            throw new HttpError(413, "result_limit_exceeded", [], {
+              retryWith: { detail: "full" },
+            });
+          throw error;
+        }
       }
       // The full summary is unpaged; its summary lines are paged by `offset`
       // and held to 8 KB a page (ADR 0123, amendment 2026-11-21).

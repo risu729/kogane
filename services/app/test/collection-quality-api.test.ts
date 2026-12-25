@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { validApiResponse } from "../../../packages/observation-shared/src/api-validation";
 import { collectionQualityApi, collectionQualityAvailable } from "../src/collection-quality-api";
 import * as agentApi from "../src/agent-api";
+import * as statusQuery from "../../../packages/application/src/query/collection-quality-status";
 import { queryCollectionQualitySummary } from "../../../packages/application/src/query/collection-quality";
 import { d1Executor } from "../../../packages/read-model/src/d1";
 import worker from "../src/worker";
@@ -394,6 +395,42 @@ describe("collection quality", () => {
     expect((await call(path, { method: "POST" })).status).toBe(405);
     expect((await call(path, { schema: false })).status).toBe(404);
     expect(await counts()).toEqual(before);
+  });
+
+  it("refuses a status page whose first line alone passes 8 KB, naming detail full, which serves it", async () => {
+    vi.spyOn(statusQuery, "queryCollectionQualityStatus").mockResolvedValue({
+      apiVersion: 1,
+      view: "status",
+      asOf: "2099-01-20T00:00:00.000Z",
+      sources: [
+        {
+          job: "sony-bank",
+          source: "sony-bank",
+          enabled: true,
+          lastRun: null,
+          lastSuccessAt: null,
+          failuresSinceSuccess: 0,
+          failureCode: null,
+          state: "ok",
+          notPublishing: Array.from({ length: 90 }, (_, index) => ({
+            dataset: `dataset-${String(index).padStart(3, "0")}`,
+            units: 1,
+            newestParsedCapture: null,
+            ageDays: 0,
+            reasons: ["parse_pending"],
+          })),
+        },
+      ],
+    });
+    const refused = await call(`${PATH}?view=status`);
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toMatchObject({
+      error: "result_limit_exceeded",
+      retryWith: { detail: "full" },
+    });
+    const full = await call(`${PATH}?view=status&detail=full`);
+    expect(full.status).toBe(200);
+    expect(validApiResponse(PATH, await full.json(), "full")).toBe(true);
   });
 
   it("is behind Access, GET-only, and absent from a store without the scheduling tables", async () => {

@@ -98,6 +98,6 @@ took the view past the 8 KB an MCP client shows. A disabled job now leaves out a
 check that no run ever answered. Once a requested run answers, also when it
 could not tell, the check is listed as before. The state of a job is unchanged.
 
-Since 2026-12-25 the view's summary names the checks of an enabled job that no
-run ever answered in one list, `neverAnswered`, and is held to 8 KB a page
+Since 2026-12-25 the view's summary names the checks that no run could ever tell
+(`checkedAt` null) in one list, `neverConclusive`, and is held to 8 KB a page
 ([ADR 0045](0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)).
