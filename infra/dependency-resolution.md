@@ -112,7 +112,7 @@ resolves from its own `package-lock.json`. Aligning them is a separate change.
 
 | dependency | resolved versions | by package (declared range → resolved) |
 | --- | --- | --- |
-| `typescript` | 6.0.3, 7.1.2 | apps/web: `7.1.2` → 7.1.2<br>experiments/cloudflare-browser-run: `7.1.2` → 7.1.2<br>experiments/cloudflare-runtime-probe: `7.1.2` → 7.1.2<br>experiments/d1-conformance: `7.1.2` → 7.1.2<br>experiments/observation-pipeline-local: `7.1.2` → 7.1.2<br>experiments/st-george-automation: `7.1.2` → 7.1.2<br>experiments/tamia-tcp-bridge: `7.1.2` → 7.1.2<br>packages/application: `7.1.2` → 7.1.2<br>packages/collection: `7.1.2` → 7.1.2<br>packages/collector-diagnostics: `7.1.2` → 7.1.2<br>packages/domain: `7.1.2` → 7.1.2<br>packages/evidence-contract: `7.1.2` → 7.1.2<br>packages/identity: `7.1.2` → 7.1.2<br>packages/observation-shared: `7.1.2` → 7.1.2<br>packages/parsers: `7.1.2` → 7.1.2<br>packages/read-model: `7.1.2` → 7.1.2<br>packages/sbi-vc-trade-client: `7.1.2` → 7.1.2<br>packages/storage-d1: `7.1.2` → 7.1.2<br>services/app: `7.1.2` → 7.1.2<br>services/collector-epos: `7.1.2` → 7.1.2<br>services/collector-globalpass: `6.0.3` → 6.0.3<br>services/collector-jal-mileage-bank: `7.1.2` → 7.1.2<br>services/collector-mizuho: `7.1.2` → 7.1.2<br>services/collector-mobile-suica: `7.1.2` → 7.1.2<br>services/collector-moneyforward: `7.1.2` → 7.1.2<br>services/collector-mufg-card: `7.1.2` → 7.1.2<br>services/collector-myjcb: `7.1.2` → 7.1.2<br>services/collector-prestia-bank: `7.1.2` → 7.1.2<br>services/collector-recruit: `7.1.2` → 7.1.2<br>services/collector-sbi-securities: `7.1.2` → 7.1.2<br>services/collector-sbi-shinsei: `7.1.2` → 7.1.2<br>services/collector-sbi-vc-trade: `7.1.2` → 7.1.2<br>services/collector-smart-ex: `7.1.2` → 7.1.2<br>services/collector-smbc-direct: `7.1.2` → 7.1.2<br>services/collector-sony-bank: `7.1.2` → 7.1.2<br>services/collector-st-george: `7.1.2` → 7.1.2<br>services/collector-vpass: `7.1.2` → 7.1.2<br>services/collector-vpoint: `7.1.2` → 7.1.2<br>services/collector-wester-points: `7.1.2` → 7.1.2<br>services/collector-yodobashi: `7.1.2` → 7.1.2<br>services/processor: `7.1.2` → 7.1.2 |
+| `typescript` | 6.0.3, 7.1.2 | apps/web: `7.1.2` → 7.1.2<br>experiments/d1-conformance: `7.1.2` → 7.1.2<br>experiments/observation-pipeline-local: `7.1.2` → 7.1.2<br>experiments/st-george-automation: `7.1.2` → 7.1.2<br>packages/application: `7.1.2` → 7.1.2<br>packages/collection: `7.1.2` → 7.1.2<br>packages/collector-diagnostics: `7.1.2` → 7.1.2<br>packages/domain: `7.1.2` → 7.1.2<br>packages/evidence-contract: `7.1.2` → 7.1.2<br>packages/identity: `7.1.2` → 7.1.2<br>packages/observation-shared: `7.1.2` → 7.1.2<br>packages/parsers: `7.1.2` → 7.1.2<br>packages/read-model: `7.1.2` → 7.1.2<br>packages/sbi-vc-trade-client: `7.1.2` → 7.1.2<br>packages/storage-d1: `7.1.2` → 7.1.2<br>services/app: `7.1.2` → 7.1.2<br>services/collector-epos: `7.1.2` → 7.1.2<br>services/collector-globalpass: `6.0.3` → 6.0.3<br>services/collector-jal-mileage-bank: `7.1.2` → 7.1.2<br>services/collector-mizuho: `7.1.2` → 7.1.2<br>services/collector-mobile-suica: `7.1.2` → 7.1.2<br>services/collector-moneyforward: `7.1.2` → 7.1.2<br>services/collector-mufg-card: `7.1.2` → 7.1.2<br>services/collector-myjcb: `7.1.2` → 7.1.2<br>services/collector-prestia-bank: `7.1.2` → 7.1.2<br>services/collector-recruit: `7.1.2` → 7.1.2<br>services/collector-sbi-securities: `7.1.2` → 7.1.2<br>services/collector-sbi-shinsei: `7.1.2` → 7.1.2<br>services/collector-sbi-vc-trade: `7.1.2` → 7.1.2<br>services/collector-smart-ex: `7.1.2` → 7.1.2<br>services/collector-smbc-direct: `7.1.2` → 7.1.2<br>services/collector-sony-bank: `7.1.2` → 7.1.2<br>services/collector-st-george: `7.1.2` → 7.1.2<br>services/collector-sumishin-sbi-bank: `7.1.2` → 7.1.2<br>services/collector-vpass: `7.1.2` → 7.1.2<br>services/collector-vpoint: `7.1.2` → 7.1.2<br>services/collector-wester-points: `7.1.2` → 7.1.2<br>services/collector-yodobashi: `7.1.2` → 7.1.2<br>services/processor: `7.1.2` → 7.1.2 |
 
 ## Declared dependencies and resolved versions
 
@@ -134,30 +134,7 @@ Lockfile: `bun.lock`.
 | `react-dom` | dependencies | `19.3.1` | 19.3.1 |
 | `shiki` | dependencies | `4.8.2` | 4.8.2 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
-| `vite` | devDependencies | `8.4.5` | 8.4.5 |
-
-### `experiments/cloudflare-browser-run` — `@kogane/cloudflare-browser-run`
-
-Lockfile: `bun.lock`.
-
-| dependency | kind | declared | resolved |
-| --- | --- | --- | --- |
-| `@cloudflare/puppeteer` | dependencies | `3.0.0` | 3.0.0 |
-| `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
-| `typescript` | devDependencies | `7.1.2` | 7.1.2 |
-| `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
-
-### `experiments/cloudflare-runtime-probe` — `@kogane/cloudflare-runtime-probe`
-
-Lockfile: `bun.lock`.
-
-| dependency | kind | declared | resolved |
-| --- | --- | --- | --- |
-| `@cloudflare/containers` | dependencies | `0.3.7` | 0.3.7 |
-| `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
-| `impit` | dependencies | `0.14.12` | 0.14.12 |
-| `typescript` | devDependencies | `7.1.2` | 7.1.2 |
-| `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
+| `vite` | devDependencies | `8.4.6` | 8.4.6 |
 
 ### `experiments/d1-conformance` — `@kogane/d1-conformance`
 
@@ -196,16 +173,6 @@ Lockfile: `bun.lock`.
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
 | `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
-
-### `experiments/tamia-tcp-bridge` — `@kogane/tamia-tcp-bridge`
-
-Lockfile: `bun.lock`.
-
-| dependency | kind | declared | resolved |
-| --- | --- | --- | --- |
-| `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
-| `typescript` | devDependencies | `7.1.2` | 7.1.2 |
-| `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
 
 ### `packages/application` — `@kogane/application`
 
@@ -388,7 +355,7 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `devtools-protocol` | devDependencies | `0.0.1781000` | 0.0.1781000 |
+| `devtools-protocol` | devDependencies | `0.0.1781925` | 0.0.1781925 |
 | `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -423,7 +390,7 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `devtools-protocol` | devDependencies | `0.0.1781000` | 0.0.1781000 |
+| `devtools-protocol` | devDependencies | `0.0.1781925` | 0.0.1781925 |
 | `iconv-lite` | dependencies | `0.7.3` | 0.7.3 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -637,6 +604,24 @@ Lockfile: `package-lock.json`.
 | `playwright` | dependencies | `1.66.1` | 1.66.1 |
 | `ws` | dependencies | `8.23.4` | 8.23.4 |
 
+### `services/collector-sumishin-sbi-bank` — `@kogane/collector-sumishin-sbi-bank`
+
+Lockfile: `bun.lock`.
+
+| dependency | kind | declared | resolved |
+| --- | --- | --- | --- |
+| `@cloudflare/puppeteer` | dependencies | `3.0.0` | 3.0.0 |
+| `@cloudflare/vitest-plugin` | devDependencies | `1.13.2` | 1.13.2 |
+| `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
+| `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
+| `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
+| `cf` | devDependencies | `1.4.0` | 1.4.0 |
+| `devtools-protocol` | devDependencies | `0.0.1781925` | 0.0.1781925 |
+| `playwright` | devDependencies | `1.66.1` | 1.66.1 |
+| `typescript` | devDependencies | `7.1.2` | 7.1.2 |
+| `vitest` | devDependencies | `5.1.2` | 5.1.2 |
+| `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
+
 ### `services/collector-vpass` — `@kogane/poc-vpass-json`
 
 Lockfile: `bun.lock`.
@@ -731,7 +716,7 @@ resolves its own from its `package-lock.json`.
 
 | package | versions | resolved by |
 | --- | --- | --- |
-| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/cloudflare-browser-run: 0.3.9<br>experiments/cloudflare-runtime-probe: 0.3.9<br>experiments/d1-conformance: 0.3.9<br>experiments/tamia-tcp-bridge: 0.3.9<br>packages/collection: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-jal-mileage-bank: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-mufg-card: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smart-ex: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
+| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/d1-conformance: 0.3.9<br>packages/collection: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-jal-mileage-bank: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-mufg-card: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smart-ex: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-sumishin-sbi-bank: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
 | `entities` | 6.0.1, 9.0.0 | packages/parsers: 9.0.0<br>services/collector-mizuho: 9.0.0<br>services/collector-moneyforward: 9.0.0<br>services/collector-myjcb: 9.0.0<br>services/collector-prestia-bank: 9.0.0<br>services/collector-sbi-securities: 9.0.0<br>services/collector-smbc-direct: 9.0.0<br>services/collector-vpoint: 6.0.1<br>services/processor: 9.0.0 |
 
 ## Closure digest per package
@@ -742,16 +727,13 @@ closure; a changed one means a package in that closure changed version, appeared
 
 | package | lockfile | packages | closure sha256 |
 | --- | --- | --- | --- |
-| `apps/web` | bun.lock | 130 | `6f64a0dea7caf9728718811566d78fa26e0498cefbb1e675a44c40080520ed54` |
-| `experiments/cloudflare-browser-run` | bun.lock | 129 | `90b6a871ee05f1dbdf6388faa05e657d16d35c48ad71d30421fd53e30358b65e` |
-| `experiments/cloudflare-runtime-probe` | bun.lock | 135 | `aacc0a448eb356da3f57a9d7868fe6f993954b78200bd13c7bd1b0bcab7a94ad` |
+| `apps/web` | bun.lock | 130 | `c7bc043071b2f686856cc3b820d6fcee40f15a4087cf0e7b8cb553e6b45f43a1` |
 | `experiments/d1-conformance` | bun.lock | 125 | `0bda6e35ef52ca0fd4f54d1b66425dbe1a9c18d9ce35ae84aca380e71b85381c` |
 | `experiments/mizuho-direct` | bun.lock | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | `experiments/observation-pipeline-local` | bun.lock | 29 | `378640fec57f73110072675d889e2ba48cb2b857ea1691bbf95e97a8cdb72178` |
 | `experiments/st-george-automation` | bun.lock | 28 | `c35aba7cc81e0c2869b8406094332160063f922bc53c8bae7eb27bd4bffb02ab` |
-| `experiments/tamia-tcp-bridge` | bun.lock | 123 | `43cd029807eede79d07afafcd2974650e33092d3ea84622c9a24e42943f65246` |
 | `packages/application` | bun.lock | 27 | `5f5f27830b005b3ffa06e1f9a632046106b1d0689d77c978e1a2f56adb3ba5f2` |
-| `packages/collection` | bun.lock | 186 | `49e12d60abd0a1e37e16d1677be94467cd7b5fcbad51ba091d52a8cd4fb113fa` |
+| `packages/collection` | bun.lock | 186 | `daea682dcb3f7c561490ad25858623fe0954280bac9247d7cc8b07a5934df2a5` |
 | `packages/collector-diagnostics` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/domain` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/evidence-contract` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
@@ -761,29 +743,30 @@ closure; a changed one means a package in that closure changed version, appeared
 | `packages/read-model` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/sbi-vc-trade-client` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/storage-d1` | bun.lock | 27 | `b073e73fa0bfa0469cfc1ae8c97cf4a4537d7cdb38cda466d3d1826ef7abfcb7` |
-| `services/app` | bun.lock | 215 | `91baa03db4c8dc70c416d02584ee1a616765d09245ee81ebef81e8b10b59b38d` |
-| `services/collector-epos` | bun.lock | 210 | `e86d31ba5f241020f8a97887bfe43d3c0fd4660a35ed9b3822282ab3b6ec47a1` |
-| `services/collector-globalpass` | bun.lock | 182 | `bbac7d0da478c0ccb6ca7a16769304e371dcf32bff934a45108759c74f72aa4e` |
+| `services/app` | bun.lock | 215 | `041253abfd80f18a324409fb6558a869d64c6b70ea27e393329d086c845ddf75` |
+| `services/collector-epos` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
+| `services/collector-globalpass` | bun.lock | 182 | `0ffda8288a6181f7be25892b5574e46d9d14af3331c541509ef6c3f34d191510` |
 | `services/collector-globalpass/container` | package-lock.json | 5 | `acaf955cf2cacfe8b6f31a00d74be04a392a794f07513671ac1b2fa7ef06569b` |
-| `services/collector-jal-mileage-bank` | bun.lock | 210 | `d20ff0b1075ef12dc927fefeae9c5358e0ffbe33523164978b025d106f5d09bb` |
-| `services/collector-mizuho` | bun.lock | 206 | `43fe2514d57f060d7a08bdea2511154e114347e07b10325c280e91076615578d` |
-| `services/collector-mobile-suica` | bun.lock | 210 | `cbecc848afd561a434999eaf9729abd193815313c45306acee14efb8261c6bd5` |
+| `services/collector-jal-mileage-bank` | bun.lock | 210 | `b1ac92ff7f6201ee4ce15a2bf1b2bfa4995d45a1bebe7ac941a0a185b56b9d38` |
+| `services/collector-mizuho` | bun.lock | 206 | `b4142931aa811c658bd341017effaa338872969a32f8f2ed9bf501aa9c218825` |
+| `services/collector-mobile-suica` | bun.lock | 210 | `8a0f20694735693695b1699e6d6d1d62663059c172525a1007f4190c79df5e1f` |
 | `services/collector-moneyforward` | bun.lock | 131 | `7fc249b4265886cd8712c01b058b2af7ec2a0c4120b5f5b7d4af626003673b4a` |
-| `services/collector-mufg-card` | bun.lock | 210 | `e86d31ba5f241020f8a97887bfe43d3c0fd4660a35ed9b3822282ab3b6ec47a1` |
+| `services/collector-mufg-card` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-myjcb` | bun.lock | 137 | `428df5ab3ef235b1432c93b42162f6b1c35ec09ce4e849666bd9349341918abf` |
-| `services/collector-prestia-bank` | bun.lock | 204 | `ba023bf54750f4ad560f02ee5addef6f7ab72222847029e353c5b40daeda4f32` |
-| `services/collector-recruit` | bun.lock | 210 | `e86d31ba5f241020f8a97887bfe43d3c0fd4660a35ed9b3822282ab3b6ec47a1` |
-| `services/collector-sbi-securities` | bun.lock | 205 | `dc24e216204561fc18e5871af92f4e31860ee2328b99de7ddf41631741ca3b3a` |
-| `services/collector-sbi-shinsei` | bun.lock | 203 | `0de469b6a300531f84564e98c09f2f2352cc3ff4cd3b5e34389d2dd0e99c1c6d` |
+| `services/collector-prestia-bank` | bun.lock | 204 | `5e5a74e6b132dde3a247577a64c94c02addf0265279d7f921b60ca5373dc3699` |
+| `services/collector-recruit` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
+| `services/collector-sbi-securities` | bun.lock | 205 | `55949e71e2f5020700800bae66d9d00b194904f7dcfe7e0823ca8fddf8be4cb9` |
+| `services/collector-sbi-shinsei` | bun.lock | 203 | `4023a2639963bcf7fac049570a5233ce45ff12359abfa00fc5169e42830c8fa1` |
 | `services/collector-sbi-shinsei/container` | package-lock.json | 3 | `fe736f8d8fe78acc0515a30478c1f720a1b61c5307de98a2d86b7e0b0e306460` |
-| `services/collector-sbi-vc-trade` | bun.lock | 202 | `609016345e713bbad161e47943458439004696bae9383df57eb6f32f95816858` |
-| `services/collector-smart-ex` | bun.lock | 210 | `e86d31ba5f241020f8a97887bfe43d3c0fd4660a35ed9b3822282ab3b6ec47a1` |
-| `services/collector-smbc-direct` | bun.lock | 208 | `520faea8228eb6a500b33b78c1a3a6c3c7141380537ce25ae93e8230b687a994` |
+| `services/collector-sbi-vc-trade` | bun.lock | 202 | `f37b1dafe18acf3e28f8c18d049b9dfe99d20322dd606ac2df229fc1e0a880e3` |
+| `services/collector-smart-ex` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
+| `services/collector-smbc-direct` | bun.lock | 208 | `50ccbb49ff2d64a2b05a5b1df58384113de7a6c28fd6c459e66664da1d1d8a09` |
 | `services/collector-sony-bank` | bun.lock | 129 | `d813c70ba7650989165ab8d44e9c4f61d0cbe7d258b3402b6bbd070cf18d17f0` |
-| `services/collector-st-george` | bun.lock | 203 | `a799472ad65d90658c6a73700dfa0f062066bdcb349120fe6708b9bb1d2c6f7b` |
+| `services/collector-st-george` | bun.lock | 203 | `197a2a54ac32c3947a11cfd954b0303817c2f6990b32311d21795a208ac983ba` |
 | `services/collector-st-george/container` | package-lock.json | 3 | `fe736f8d8fe78acc0515a30478c1f720a1b61c5307de98a2d86b7e0b0e306460` |
+| `services/collector-sumishin-sbi-bank` | bun.lock | 210 | `b1ac92ff7f6201ee4ce15a2bf1b2bfa4995d45a1bebe7ac941a0a185b56b9d38` |
 | `services/collector-vpass` | bun.lock | 147 | `2aa22965f83d9014d99813f0edeccc701baf7f843eae958e60300bb9b157ae89` |
-| `services/collector-vpoint` | bun.lock | 224 | `136ab03581c5ee2555a52da6749f6107c5d6ae74d4823e8d21f946f49b194903` |
-| `services/collector-wester-points` | bun.lock | 210 | `e86d31ba5f241020f8a97887bfe43d3c0fd4660a35ed9b3822282ab3b6ec47a1` |
-| `services/collector-yodobashi` | bun.lock | 210 | `e86d31ba5f241020f8a97887bfe43d3c0fd4660a35ed9b3822282ab3b6ec47a1` |
-| `services/processor` | bun.lock | 132 | `b99a049047b8f2fed8499d9276d853069b87885271cbc23499b08021381b26b6` |
+| `services/collector-vpoint` | bun.lock | 224 | `f08cb98fc48e4a839452f903491b7ac5810ba23bbddbb21bbf026954120466ff` |
+| `services/collector-wester-points` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
+| `services/collector-yodobashi` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
+| `services/processor` | bun.lock | 131 | `f9e1c6742513f5ba85fc0ebd09f63a3052b64a0f144da19826328fcf938db76e` |

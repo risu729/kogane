@@ -1,7 +1,9 @@
 import { parseStGeorgeSnapshot, stGeorgeDate, stGeorgeMinor } from "../st-george-contract.ts";
+import type { CoverageClaim } from "../../../../packages/domain/src/coverage.ts";
+import type { StGeorgeAccount, StGeorgeSnapshot } from "../st-george-contract.ts";
 import type { ArtifactMeta, Observation, Parser, ParseResult } from "../types.ts";
 import { decodeUtf8, unitScopeAdmitted } from "./util.ts";
-import { containerClaim } from "./coverage.ts";
+import { ParseDiagnostics, containerClaim } from "./coverage.ts";
 import { stableFingerprint } from "./sbi-strict.ts";
 
 function amount(value: string) {
@@ -25,10 +27,73 @@ function inputSnapshot(bytes: Uint8Array) {
   }
 }
 
+/** Whether the rows add up from the balance before the range to the one after it. */
+function balanced({
+  openingBalanceText: opening,
+  closingBalanceText: closing,
+  transactions,
+}: StGeorgeAccount): boolean {
+  if (opening === null || closing === null) return false;
+  const sum = transactions.reduce(
+    (total, row) =>
+      total +
+      (row.debitText
+        ? -BigInt(stGeorgeMinor(row.debitText))
+        : BigInt(stGeorgeMinor(row.creditText))),
+    BigInt(stGeorgeMinor(opening)),
+  );
+  return sum === BigInt(stGeorgeMinor(closing));
+}
+
+/**
+ * The coverage of the posted rows. The bank keeps seven years and the search
+ * asks for all of them, so rows that add up are every row of that window. The
+ * pending rows are not read (#450). A capture from before the search
+ * (2026-12-25) had the first view only.
+ */
+function historyClaim(
+  snapshot: StGeorgeSnapshot,
+  observedCount: number,
+  diagnostics: ParseDiagnostics,
+): CoverageClaim {
+  const { accounts } = snapshot;
+  const before = accounts.every(({ historyFrom }) => historyFrom === undefined);
+  let failureCause: CoverageClaim["failureCause"] = null;
+  for (const [index, account] of before ? [] : accounts.entries()) {
+    const missing = typeof account.historyFrom !== "string";
+    if (!missing && balanced(account)) continue;
+    failureCause ??= missing ? "page_missing" : "container_unreadable";
+    diagnostics.report({
+      code: "container_unreadable",
+      locator: "json:$.accounts[" + index + "].transactions",
+      severity: "warning",
+      impact: "membership",
+      message: missing
+        ? "The history search gave nothing; the rows are those of the first view."
+        : "The history does not add up from its opening to its closing balance.",
+    });
+  }
+  const complete = !before && failureCause === null;
+  return {
+    claimId: "st-george-account-projection",
+    scopeKey: "st-george/account-snapshot",
+    mode: complete ? "window" : "evidence-only",
+    completeness: complete ? "complete" : "partial",
+    membershipComplete: false,
+    observedCount,
+    expectedCount: null,
+    evidenceRefs: ["json:$.accounts"],
+    policyVersion: "coverage-v1",
+    failureCause,
+    absenceMeaning:
+      observedCount > 0 ? "not-applicable" : failureCause === null ? "unknown" : "not-observed",
+  };
+}
+
 function createParser(kind: "balance" | "transaction"): Parser {
   return {
     name: kind === "balance" ? "st-george-balances" : "st-george-transactions",
-    version: "1.0.1",
+    version: "1.1.0",
     accepts(artifact: ArtifactMeta) {
       return (
         artifact.sourceId === "st-george" &&
@@ -118,41 +183,31 @@ function createParser(kind: "balance" | "transaction"): Parser {
         }
       }
       const selected = observations.filter((observation) => observation.kind === kind);
+      if (kind === "balance")
+        return {
+          observations: selected,
+          warnings: [],
+          issues: [],
+          coverage: [
+            containerClaim({
+              artifact,
+              issues: [],
+              observedCount: selected.length,
+              expectedCount: snapshot.accounts.length * 2,
+              evidenceRefs: ["json:$.accounts"],
+            }),
+          ],
+        };
+      const diagnostics = new ParseDiagnostics();
+      const claim = historyClaim(snapshot, selected.length, diagnostics);
       return {
         observations: selected,
-        warnings:
-          kind === "balance"
-            ? []
-            : [
-                "This account projection has unverified history coverage and pending rows; AUD is source configured.",
-              ],
-        issues: [],
-        coverage:
-          kind === "balance"
-            ? [
-                containerClaim({
-                  artifact,
-                  issues: [],
-                  observedCount: selected.length,
-                  expectedCount: snapshot.accounts.length * 2,
-                  evidenceRefs: ["json:$.accounts"],
-                }),
-              ]
-            : [
-                {
-                  claimId: "st-george-account-projection",
-                  scopeKey: "st-george/account-snapshot",
-                  mode: "evidence-only",
-                  completeness: "partial",
-                  membershipComplete: false,
-                  observedCount: selected.length,
-                  expectedCount: null,
-                  evidenceRefs: ["json:$.accounts"],
-                  policyVersion: "coverage-v1",
-                  failureCause: null,
-                  absenceMeaning: selected.length > 0 ? "not-applicable" : "unknown",
-                },
-              ],
+        warnings: [
+          "This account projection leaves out pending rows; AUD is source configured.",
+          ...diagnostics.warnings,
+        ],
+        issues: diagnostics.issues,
+        coverage: [claim],
       };
     },
   };

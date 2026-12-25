@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseStGeorgeSnapshot, type StGeorgeSnapshot } from "../src/st-george-contract.ts";
 import { stGeorgeBalances, stGeorgeTransactions } from "../src/parsers/st-george.ts";
+import { coverageClaimViolations } from "../../domain/src/coverage.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 
@@ -83,6 +84,35 @@ describe("St.George provider projection contract", () => {
     const input = snapshot();
     input.accounts[0]!.transactions[0]!.creditText = "1.00";
     expect(() => parseStGeorgeSnapshot(input)).toThrow();
+  });
+});
+
+describe("St.George searched range", () => {
+  const withRange = (range: object, rows = 1) => {
+    const input = snapshot();
+    const account = input.accounts[0]!;
+    const transactions = Array.from({ length: rows }, () => account.transactions[0]!);
+    return { ...input, accounts: [{ ...account, transactions, ...range }] };
+  };
+  const range = { historyFrom: "2019-09-13", historyTo: "2026-09-13" };
+  test("keeps the days searched and up to 5,000 transactions", () => {
+    for (const input of [
+      withRange(range, 5_000),
+      withRange({ historyFrom: null, historyTo: null }),
+    ])
+      expect(parseStGeorgeSnapshot(input)).toEqual(input);
+    expect(() => parseStGeorgeSnapshot(withRange(range, 5_001))).toThrow();
+  });
+  test("rejects half a range, one that runs backwards and impossible days", () => {
+    for (const bad of [
+      { historyFrom: "2019-09-13" },
+      { ...range, historyTo: null },
+      { ...range, historyFrom: "2026-09-14" },
+      { ...range, historyFrom: "2019-02-30" },
+      { ...range, historyFrom: "13/09/2019" },
+      { ...range, historyState: "unknown", transactions: [] },
+    ])
+      expect(() => parseStGeorgeSnapshot(withRange(bad))).toThrow("invalid-st-george-snapshot");
   });
 });
 
@@ -174,6 +204,57 @@ describe("St.George downstream parsers", () => {
       completeness: "partial",
       absenceMeaning: "unknown",
     });
+  });
+  test("a searched history that adds up is a complete window without membership", () => {
+    const input = snapshot();
+    Object.assign(input.accounts[0]!, { historyFrom: "2019-09-13", historyTo: "2026-09-13" });
+    const parsed = stGeorgeTransactions.parse(bytes(input), meta());
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.coverage?.[0]).toMatchObject({
+      mode: "window",
+      completeness: "complete",
+      membershipComplete: false,
+      observedCount: 1,
+      failureCause: null,
+      absenceMeaning: "not-applicable",
+    });
+    // The rows the first view published keep their identity.
+    expect(parsed.observations).toEqual(stGeorgeTransactions.parse(bytes(), meta()).observations);
+  });
+  test("a history that failed or does not add up says so and stays partial", () => {
+    const searched = { historyFrom: "2019-09-13", historyTo: "2026-09-13" };
+    for (const [change, cause] of [
+      [{ historyFrom: null, historyTo: null }, "page_missing"],
+      [{ ...searched, openingBalanceText: "1,246.91" }, "container_unreadable"],
+      [{ ...searched, openingBalanceText: null }, "container_unreadable"],
+    ] as const) {
+      const input = snapshot();
+      input.accounts.push({ ...input.accounts[0]!, ...searched, accountKey: "b".repeat(64) });
+      Object.assign(input.accounts[0]!, change);
+      const parsed = stGeorgeTransactions.parse(bytes(input), meta());
+      expect(parsed.observations).toHaveLength(2);
+      expect(parsed.issues).toMatchObject([
+        { impact: "membership", locator: "json:$.accounts[0].transactions" },
+      ]);
+      expect(parsed.coverage).toHaveLength(1);
+      expect(parsed.coverage![0]).toMatchObject({
+        mode: "evidence-only",
+        completeness: "partial",
+        failureCause: cause,
+      });
+      expect(coverageClaimViolations(parsed.coverage![0]!)).toEqual([]);
+      expect(stGeorgeBalances.parse(bytes(input), meta()).coverage?.[0]).toMatchObject({
+        completeness: "complete",
+      });
+    }
+    const none = snapshot();
+    Object.assign(none.accounts[0]!, {
+      ...{ historyFrom: null, historyTo: null, historyState: "unknown", transactions: [] },
+      ...{ openingBalanceText: null, closingBalanceText: null },
+    });
+    const claim = stGeorgeTransactions.parse(bytes(none), meta()).coverage![0]!;
+    expect(claim.absenceMeaning).toBe("not-observed");
+    expect(coverageClaimViolations(claim)).toEqual([]);
   });
   test("failed acquisition cannot publish a valid-looking projection", () => {
     expect(() => stGeorgeBalances.parse(bytes(), meta({ runStatus: "failed" }))).toThrow(

@@ -28,6 +28,7 @@ import {
   REPORTED_HOLDINGS_CHANGE_PATH,
 } from "./reported-holdings-change-api";
 import { portfolioValuationsApi } from "./portfolio-valuations-api";
+import { bitcoinGainsApi } from "./bitcoin-gains-api";
 import { investmentIncomeApi } from "./investment-income-api";
 import { ASSET_VALUE_PATH, assetValueApi } from "./asset-value-api";
 import { reconstructedStateApi, RECONSTRUCTED_STATE_PATH } from "./reconstructed-state-api";
@@ -175,6 +176,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   // Reader authority and read-only: SBI証券's reported dividends and sales (ADR 0106).
   const incomeResponse = await catalogue(() => investmentIncomeApi(request, env, url, subject));
   if (incomeResponse) return incomeResponse;
+  // The same authority: the cost and gain of the BTC at SBI VC Trade (ADR 0051).
+  const bitcoinResponse = await catalogue(() => bitcoinGainsApi(request, env, url, subject));
+  if (bitcoinResponse) return bitcoinResponse;
   const reconstructedResponse = await catalogue(() =>
     reconstructedStateApi(request, env, url, subject),
   );

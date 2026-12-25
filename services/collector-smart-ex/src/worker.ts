@@ -1,4 +1,9 @@
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
+import {
+  LoginReadFailure,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -7,13 +12,50 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
-import { collect, SmartExFailure } from "./collection";
+import { collect, SmartExFailure, type Collection } from "./collection";
 import { persistSmartExRun, SMART_EX_SOURCE } from "./storage";
-import { requestedTargets } from "./targets";
+import { requestedTargets, type Target } from "./targets";
 
 interface Dependencies {
   launch: typeof openSession;
   persist: typeof persistSmartExRun;
+}
+
+/** Reads the login before anything contacts the provider (ADR 0160). */
+async function signInAndCollect(
+  env: Env,
+  targets: readonly Target[],
+  signal: AbortSignal,
+  trace: ReturnType<typeof createTrace>,
+  launch: typeof openSession,
+): Promise<Collection> {
+  const login = await readPasswordLogin({
+    // The generated type knows the binding, not the other repository's entrypoint.
+    vault: env.LOGIN as unknown as RecludatVault,
+    identity: env.IDENTITY,
+    trace,
+    signal,
+  }).catch((error: unknown) => {
+    if (error instanceof LoginReadFailure) return error;
+    throw error;
+  });
+  const beforeLogin = async () => {
+    signal.throwIfAborted();
+    await recordProviderLogin(env.SCHEDULE_DB, SMART_EX_SOURCE, "smart-ex-web");
+    signal.throwIfAborted();
+  };
+  // The time limit of the collection starts here: waiting for the vault uses none of it.
+  return collect(
+    new Date().toISOString(),
+    targets,
+    async () => {
+      if (login instanceof LoginReadFailure) throw new SmartExFailure(login.code);
+      const { username: memberId, password } = login;
+      return launch(env.BROWSER, { memberId, password, beforeLogin }, trace);
+    },
+    Date.now,
+    signal,
+  );
 }
 
 async function execute(
@@ -26,30 +68,8 @@ async function execute(
     const runId = crypto.randomUUID();
     const trace = createTrace(SMART_EX_SOURCE, runId);
     const startedAt = new Date().toISOString();
-    const data = await collect(
-      startedAt,
-      requestedTargets(startedAt, everyMonth),
-      () => {
-        // The Worker is deployed before the owner sets either secret.
-        const { SMART_EX_ID: memberId, SMART_EX_PASSWORD: password } = env;
-        if (!memberId || !password) throw new SmartExFailure("not-configured");
-        return launch(
-          env.BROWSER,
-          {
-            memberId,
-            password,
-            beforeLogin: async () => {
-              signal.throwIfAborted();
-              await recordProviderLogin(env.SCHEDULE_DB, SMART_EX_SOURCE, "smart-ex-web");
-              signal.throwIfAborted();
-            },
-          },
-          trace,
-        );
-      },
-      Date.now,
-      signal,
-    );
+    const targets = requestedTargets(startedAt, everyMonth);
+    const data = await signInAndCollect(env, targets, signal, trace, launch);
     signal.throwIfAborted();
     const errors = data.results.flatMap((result) => ("error" in result ? [result.error] : []));
     const artifactCount = data.results.length - errors.length;

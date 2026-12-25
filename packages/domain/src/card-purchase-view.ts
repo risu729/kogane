@@ -8,6 +8,7 @@ import type {
   CardUsageExclusion,
   CardUsageUnrecognizedReason,
 } from "./card-purchase.ts";
+import type { CardUseNoticeList } from "./card-use-notice-view.ts";
 import type { EventState, SourceFactRef, UnknownStateReason } from "./events.ts";
 import type {
   PendingPostedAction,
@@ -174,6 +175,13 @@ export interface CardPurchasePage {
     /** Accepting a card settlement never adds purchase expense. */
     settlementAddsPurchaseExpense: false;
   };
+  /**
+   * Uses the issuer has mailed and no statement row shows yet (ADR 0159), with
+   * a subtotal of their own that no figure above includes. Only the first page
+   * of the whole list has them; a statement period, one event or a later page
+   * is null.
+   */
+  notices: CardUseNoticeList | null;
   coverage: {
     scope: "card-purchase-recognition";
     completeTransactionHistory: false;

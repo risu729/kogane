@@ -525,7 +525,7 @@ describe("holders, identity and shapes", () => {
       eventId: "ev-1",
       revision: 1,
       seq: 1,
-      claims: [{ key: KEY, book: "security-quantity" }, { key: "not-a-key" }],
+      claims: [{ key: KEY, book: "later" }, { key: "not-a-key" }],
     });
     h.seals[0]!.timeCount = 1;
     h.seals[0]!.effectCount = 1;

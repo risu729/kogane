@@ -41,6 +41,7 @@ import {
   valuationRow,
 } from "./mappers";
 import {
+  type ContextRecords,
   type ObservationReader,
   type ParsingHealth,
   type PublicationMarks,
@@ -84,6 +85,7 @@ import {
   PUBLICATION_MARKS_SQL,
   RAW_DOWNLOAD_SQL,
   SOURCE_FETCH_RUN_COUNTS_SQL,
+  SOURCE_IDS_SQL,
   SOURCE_PARSE_RUNS_SQL,
   SOURCE_PUBLICATION_MARKS_SQL,
   transactionsSql,
@@ -132,7 +134,24 @@ export function createObservationReader(
     return (await list<UnitUpdateSqlRow>(UNIT_UPDATES_SQL)).map(unitUpdateSummary);
   }
 
+  async function countedSources(): Promise<Overview["sources"]> {
+    return (await list<OverviewSourceSqlRow>(OVERVIEW_SOURCES_SQL)).map(overviewSource);
+  }
+
+  async function readParseRuns(): Promise<Overview["parseRuns"]> {
+    return (await list<OverviewParseRunSqlRow>(OVERVIEW_PARSE_RUNS_SQL)).map(overviewParseRun);
+  }
+
   return {
+    async contextRecords(): Promise<ContextRecords> {
+      return {
+        sources: await list<{ id: string }>(SOURCE_IDS_SQL),
+        parseRuns: await readParseRuns(),
+      };
+    },
+
+    countedSources,
+
     async overview(): Promise<Overview> {
       const counts = await Promise.all(
         COUNTED_RELATIONS.map(async ([table, relation]) => ({
@@ -140,13 +159,11 @@ export function createObservationReader(
           rows: (await one<{ n: number }>(countSql(relation)))!.n,
         })),
       );
-      const sources = (await list<OverviewSourceSqlRow>(OVERVIEW_SOURCES_SQL)).map(overviewSource);
+      const sources = await countedSources();
       const fetchRuns = (await list<OverviewFetchRunSqlRow>(OVERVIEW_FETCH_RUNS_SQL)).map(
         overviewFetchRun,
       );
-      const parseRuns = (await list<OverviewParseRunSqlRow>(OVERVIEW_PARSE_RUNS_SQL)).map(
-        overviewParseRun,
-      );
+      const parseRuns = await readParseRuns();
       // Absent, not empty, while every dataset is on the run scope: the
       // response shape of today's datasets is unchanged (D13/PR-14).
       const unitUpdates = await readUnitUpdates();

@@ -9,7 +9,7 @@ import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { guardSingleSubmit } from "./single-submit.mjs";
 import { openFurtherPages } from "./further-pages.mjs";
-import { createStructureReader, stepLine } from "./structure.mjs";
+import { createStructureReader, lineOf, stepLine } from "./structure.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
@@ -20,7 +20,7 @@ const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
 const RUN_TIMEOUT_MS = 180_000;
 // Further pages end this long after the run's start, well before its deadline,
 // so that looking at them can never cost the accounts already read.
-const FURTHER_PAGES_UNTIL_MS = 140_000;
+const FURTHER_PAGES_UNTIL_MS = 160_000;
 const PROXY_HOSTS = new Set([
   "ibanking.stgeorge.com.au",
   "www.stgeorge.com.au",
@@ -415,7 +415,8 @@ export async function collectFromPage(
   onNotices = () => {},
   trace = undefined,
   onStructure = async () => {},
-  onCollected = async () => {},
+  onCollected = async () => [],
+  onTermDeposit = () => {},
 ) {
   // Named waits write `collector-trace` lines with the page they ended on
   // (ADR 0135); without a trace they run as before.
@@ -535,11 +536,14 @@ export async function collectFromPage(
     // Before the extraction: a card it refuses is the one worth describing.
     await onStructure(page, { page: "portfolio" });
     stage("portfolio-extract");
-    const { accounts: portfolio, ...answer } = await wait("portfolio-extract", () =>
-      page.evaluate(extractors.extractPortfolio),
-    );
+    const {
+      accounts: portfolio,
+      seen: termDepositSeen,
+      ...answer
+    } = await wait("portfolio-extract", () => page.evaluate(extractors.extractPortfolio));
     // The answer of the term deposit usage check (ADR 0152).
     let { termDeposit } = answer;
+    onTermDeposit(termDepositSeen);
     stage("portfolio-result-state");
     const portfolioState = await check();
     if (portfolioState.route !== "portfolio" || !portfolioState.portfolio) fail("unexpected-route");
@@ -591,6 +595,9 @@ export async function collectFromPage(
         pendingState: projected.pendingState,
         openingBalanceText: projected.openingBalanceText,
         closingBalanceText: projected.closingBalanceText,
+        // Of the history search below, or null when it gave nothing.
+        historyFrom: null,
+        historyTo: null,
       });
     }
     stage("snapshot-validate");
@@ -601,9 +608,17 @@ export async function collectFromPage(
       currencyEvidence: "source-configured",
       accounts,
     };
-    if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) fail("snapshot-limit");
-    // Whatever happens on a further page, the accounts above are the result.
-    await onCollected(page, opened).catch(() => {});
+    const fits = (value) => Buffer.byteLength(JSON.stringify(value)) <= MAX_SNAPSHOT_BYTES;
+    if (!fits(snapshot)) fail("snapshot-limit");
+    // Whatever happens on a further page, the accounts above are the result;
+    // a history found there takes the place of the first view's rows.
+    const histories = (await onCollected(page, opened).catch(() => [])) ?? [];
+    for (const [index, account] of accounts.entries()) {
+      const history = histories[index];
+      if (history?.accountKey !== account.accountKey) continue;
+      accounts[index] = { ...account, ...history };
+      if (!fits(snapshot)) accounts[index] = account;
+    }
     return { status: "success", snapshot, termDeposit };
   } catch (error) {
     await keepNotices(page, onNotices, loginSubmitted);
@@ -776,12 +791,17 @@ export async function runBrowserCollection(input) {
       createStructureReader(run),
       (current, opened) =>
         openFurtherPages(current, opened, {
+          extract: extractors.extractAccountDetails,
           inspect: (opening) => opening.evaluate(readState),
           // A reader each: one slow page must not hide the next.
           read: (opening, where) => createStructureReader(run)(opening, where),
           report: (step) => console.log(stepLine(run, step)),
           deadlineAt: startedAt + FURTHER_PAGES_UNTIL_MS,
         }),
+      (seen) =>
+        console.log(
+          lineOf({ ...run, page: "portfolio" }, { part: "term-deposit", items: seen ?? [] }),
+        ),
     );
     if (expired) fail("deadline-exceeded");
     return result;

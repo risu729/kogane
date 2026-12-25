@@ -1028,6 +1028,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       balance("sbi-shinsei-bank", "sbi-shinsei-top-balances-and-activity", ["account_balance"]),
       balance("smbc-bank", "smbc-direct-balance", ["account_balance"]),
       balance("mizuho-bank", "mizuho-account-list", ["account_balance"]),
+      balance("sumishin-sbi-bank", "sumishin-sbi-bank-balance", ["account_balance"]),
     ],
     {
       metricId: "deposit.balance",
@@ -1275,6 +1276,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       transaction("mizuho-bank", "mizuho-ordinary-history"),
       transaction("sbi-shinsei-bank", "sbi-shinsei-top-balances-and-activity"),
       transaction("sbi-shinsei-bank", "sbi-shinsei-savings-activity"),
+      transaction("sumishin-sbi-bank", "sumishin-sbi-bank-activity"),
       transaction("sbi-vc-trade", "sbi-vc-cashflows"),
       transaction("mobile-suica", "mobile-suica-sf-history"),
       transaction("prestia", "prestia-bank-activity"),

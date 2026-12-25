@@ -1,9 +1,14 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture";
 import { type MemberSession, YodobashiFailure } from "../src/collection";
 import { createHandler } from "../src/worker";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 
 function member(overrides: Partial<MemberSession> = {}): MemberSession {
   return {
@@ -46,8 +51,8 @@ test("stores one balance and logs the history state without any value", async ()
     expect(manifest).toMatchObject({ providerOutcome: "success", source: "yodobashi" });
     expect(manifest.artifacts).toHaveLength(1);
     await verifyReferencedObjects(env.DATA, manifest);
-    // The run id is random hexadecimal, so it can hold any short amount by chance.
-    const printed = JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
+    // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
+    const printed = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
     expect(printed).toContain('\\"history\\":\\"activity\\"');
     expect(printed).not.toMatch(/1200|2096年|synthetic@|syntheticpassword/u);
   } finally {
@@ -55,16 +60,50 @@ test("stores one balance and logs the history state without any value", async ()
   }
 });
 
-test("an unconfigured Worker cannot start a browser or attempt a login", async () => {
+test("signs in with the login that the vault gives for the sign-in page", async () => {
   const launch = vi.fn(async () => member());
-  for (const key of ["YODOBASHI_MEMBER_ID", "YODOBASHI_PASSWORD"]) {
-    const result = await createHandler({ launch }).alarmCollection({ ...env, [key]: "" });
-    expect(result.status).toBe("failed");
-    expect(launch).not.toHaveBeenCalled();
-    const manifest = await stored(result.runIds[0]);
-    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual(["not-configured"]);
-    expect(manifest.artifacts).toHaveLength(0);
+  const result = await createHandler({ launch }).alarmCollection(env);
+  expect(result.status).toBe("completed");
+  expect(launch).toHaveBeenCalledOnce();
+  expect(launch.mock.calls[0]).toMatchObject([
+    env.BROWSER,
+    { memberId: "synthetic@example.invalid", password: "syntheticpassword" },
+    {},
+  ]);
+});
+
+test("the time spent on reading the login is not taken from the collection", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const slow: OidcTokenBinding = {
+      getToken: async () => {
+        vi.setSystemTime(Date.now() + 170_000);
+        return "synthetic-token";
+      },
+    };
+    const signIn = vi.fn(async () => {});
+    const result = await createHandler({ launch: async () => member({ signIn }) }).alarmCollection({
+      ...env,
+      IDENTITY: slow,
+    });
+    expect(result.status).toBe("completed");
+    expect(signIn).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
   }
+});
+
+test("a login that is not given starts no browser and leaves a failed run", async () => {
+  const launch = vi.fn(async () => member());
+  const result = await createHandler({ launch }).alarmCollection({
+    ...env,
+    IDENTITY: identity("another-token"),
+  });
+  expect(result).toMatchObject({ status: "failed", failureCode: "collection_failed" });
+  expect(launch).not.toHaveBeenCalled();
+  const manifest = await stored(result.runIds[0]);
+  expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual(["login-refused"]);
+  expect(manifest.artifacts).toHaveLength(0);
 });
 
 test("a challenge leaves a failed terminal without artifacts", async () => {

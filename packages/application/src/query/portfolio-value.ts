@@ -91,6 +91,7 @@ const VALUED_BALANCE_CONTAINERS: readonly (readonly [string, string])[] = [
   ["smbc-bank", "smbc-direct-balance"],
   ["smbc-bank", "smbc-foreign-ordinary-balance"],
   ["st-george", "st-george-balances"],
+  ["sumishin-sbi-bank", "sumishin-sbi-bank-balance"],
 ];
 
 function feedsItems(entry: { sourceId: string; parserName: string }): boolean {

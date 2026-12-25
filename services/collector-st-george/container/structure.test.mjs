@@ -160,6 +160,66 @@ test("each account card keeps its own labels, so another product stands out", as
   assert.deepEqual(parts.links, [
     { in: "acctSummaryList", card: 2, shown: true, routes: [{ path: "/ibank/term.action" }] },
   ]);
+  assert.equal(parts.labels, undefined);
+});
+
+test("a label outside the account cards stands out", async () => {
+  const { parts, text } = await describe(
+    `<ul id="acctSummaryList"><li><dl><dt class="account-balance">Balance</dt><dd>$1.00</dd></dl></li></ul>
+    <dl><dt class="total-row">Total balance Shop A</dt><dd>$1.00</dd></dl>`,
+    { page: "portfolio" },
+  );
+  assert.deepEqual(parts.labels, [{ classes: ["total-row"], words: ["balance"] }]);
+  assert.ok(!text.includes("Shop") && !text.includes("1.00"));
+});
+
+test("a request that held the page up is named by its route", () => {
+  const lines = structureLines(
+    {
+      slow: [
+        { host: "", path: "/ibank/wait.action", query: ["id"], seconds: 10 },
+        { host: "tracker.example", path: "/x", query: [], seconds: 4 },
+        { host: "www.stgeorge.com.au", path: "/a.js", query: [], seconds: "4 Shop" },
+      ],
+    },
+    { ...run, page: "portfolio" },
+  );
+  assert.deepEqual(JSON.parse(lines[0]).items, [
+    { route: { path: "/ibank/wait.action", query: ["id"] }, seconds: 10 },
+    { route: { host: "other" }, seconds: 4 },
+    { route: { host: "www.stgeorge.com.au", path: "/a.js" } },
+  ]);
+});
+
+test("the page's own slow answer and a slow script are measured", async () => {
+  const context = await browser.newContext();
+  try {
+    await context.route("**/*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3_100));
+      const script = route.request().url().endsWith("slow.js");
+      await route.fulfill(
+        script
+          ? { contentType: "text/javascript", body: "" }
+          : { contentType: "text/html", body: '<script src="/ibank/slow.js"></script>' },
+      );
+    });
+    const page = await context.newPage();
+    await page.goto(origin + "/ibank/accountDetails.action?index=0");
+    const lines = [];
+    await createStructureReader(run, (line) => lines.push(JSON.parse(line)))(page, {
+      page: "portfolio",
+    });
+    const slow = lines.find(({ part }) => part === "slow").items;
+    assert.deepEqual(
+      slow.map(({ route, seconds }) => [route.path, seconds]),
+      [
+        ["/ibank/accountDetails.action", 3],
+        ["/ibank/slow.js", 3],
+      ],
+    );
+  } finally {
+    await context.close();
+  }
 });
 
 test("a history of 500 rows does not hide a later link, and row ids repeat as one", async () => {

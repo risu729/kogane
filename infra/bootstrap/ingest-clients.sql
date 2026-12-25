@@ -12,6 +12,13 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_clients WHERE id = 'processor-shared-r2')
 UPDATE ingest_clients SET active = 1
 WHERE id = 'processor-shared-r2' AND active <> 1;
 INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-card-use-notice', 'collector', 'Shared-R2 collector collector-card-use-notice'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-card-use-notice');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-card-use-notice'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-card-use-notice');
+INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-epos', 'collector', 'Shared-R2 collector collector-epos'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-epos');
 INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
@@ -138,6 +145,13 @@ SELECT 'processor-shared-r2', 'collector-st-george'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-st-george');
 INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-sumishin-sbi-bank', 'collector', 'Shared-R2 collector collector-sumishin-sbi-bank'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-sumishin-sbi-bank');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-sumishin-sbi-bank'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sumishin-sbi-bank');
+INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-v-point', 'collector', 'Shared-R2 collector collector-v-point'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-v-point');
 INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
@@ -179,6 +193,15 @@ INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
 SELECT 'processor-shared-r2', 'collector-yodobashi'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-yodobashi');
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-card-use-notice', 'card-use-notice'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-card-use-notice' AND source_id = 'card-use-notice');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-card-use-notice', 'card-use-notice', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-card-use-notice' AND source_id = 'card-use-notice');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-card-use-notice' AND source_id = 'card-use-notice' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-epos', 'epos'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-epos' AND source_id = 'epos');
@@ -341,6 +364,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-st-george' AND source_id = 'st-george');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-st-george' AND source_id = 'st-george' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-sumishin-sbi-bank', 'sumishin-sbi-bank'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-sumishin-sbi-bank' AND source_id = 'sumishin-sbi-bank');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-sumishin-sbi-bank', 'sumishin-sbi-bank', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sumishin-sbi-bank' AND source_id = 'sumishin-sbi-bank');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sumishin-sbi-bank' AND source_id = 'sumishin-sbi-bank' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-v-point', 'v-point'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-v-point' AND source_id = 'v-point');

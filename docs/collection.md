@@ -603,8 +603,7 @@ was contacted and no production bucket was read or written.
 | `account-detail-NN.html`        | `provider_response`  |
 | `account-NN-month-YYYY-MM.html` | `provider_response`  |
 | `account-NN-asset-history.js`   | `provider_response`  |
-| `link-list-before.json`         | `provider_response`  |
-| `link-list-after.json`          | `provider_response`  |
+| `link-list.json`                | `provider_response`  |
 | `manifest.json`                 | `collector_manifest` |
 
 Sanitizer: none is applied to the pages — the retired legacy path stored
@@ -623,14 +622,16 @@ Terminal fields: `producer: collector-moneyforward-me`; one unit per account
 [asset history](sources/moneyforward.md#daily-asset-history-observed-2026-12-24)
 (evidence only: no parser, and a run without it is still complete) — the
 run-wide `accounts.html` index and the
-[lists of every link](sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)
+[list of every link](sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)
 (evidence only, as the asset history) belong to no unit; `declared_coverage`
 month ranges cover only consecutive monthly fragments actually captured for each
 account. One contiguous interval retains `months-<unit>`; gaps split it into
 `months-<unit>-<start-month>` intervals. A missing month inside the outer bounds
 is not declared captured. These manifest-based ranges do not prove the
 aggregator's underlying provider data is fresh or its full history is retained;
-one `terminal` report carries the outcome;
+one `terminal` report carries the outcome, and a successful run adds, per bank,
+the [usage check](#usage-checks-adr-0152) `bank-product`
+([source notes](sources/moneyforward.md#a-banks-new-product-is-noticed-by-its-kind-2026-12-24));
 `requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
 aggregator currently shows) listing the accounts as `unitKeys`. Every account is
 asked for the same 12 JST calendar months, computed once from the run's
@@ -926,9 +927,10 @@ says that no mile expires, the balance is still stored and the run logs
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
-`point.recruit.co.jp` with a fresh Browser Run session each. CORE 0170 seeds two
-disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
-submits the normal login form once and stops on any other page.
+`point.recruit.co.jp` with a fresh Browser Run session each and the login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170
+seeds two disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05
+JST. Each run submits the normal login form once and stops on any other page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |
@@ -943,8 +945,9 @@ one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
 
 ### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
 
-The [Worker](../services/collector-wester-points/README.md) signs in once with a
-fresh Browser Run session and reads the
+The [Worker](../services/collector-wester-points/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
 CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
 the run.
@@ -958,8 +961,9 @@ something the collector does not know, the run fails with `limited-points` or
 
 ### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
 
-The [Worker](../services/collector-yodobashi/README.md) signs in once with a
-fresh Browser Run session and reads the
+The [Worker](../services/collector-yodobashi/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session and reads the
 [account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
 disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
 sign-in stops the run, and the form is never submitted a second time.
@@ -972,8 +976,9 @@ page still shows no activity. Its rows are not collected
 
 ### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
 
-The [Worker](../services/collector-smart-ex/README.md) signs in once with a
-fresh Browser Run session, reads the
+The [Worker](../services/collector-smart-ex/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session, reads the
 [usage history](sources/smart-ex.md#usage-history-2026-12-24-utc), then opens
 the travel site from the member menu and reads the two
 [EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
@@ -988,6 +993,24 @@ Source `smart-ex` and producer `collector-smart-ex` publish `usage-history`
 requested run the 12 the page offers. A page in another form fails only its own
 unit, except that the points need the usage history's way back to the menu
 ([ADR 0153](adr/0153-smart-ex-points.md#collection)).
+
+### Sumishin SBI Net Bank (`services/collector-sumishin-sbi-bank`, `kogane-sumishin-sbi-bank-collector`)
+
+The [Worker](../services/collector-sumishin-sbi-bank/README.md) signs in once
+with a passkey signature in a fresh Browser Run session, opens the balance,
+statement and point pages and keeps the JSON
+[the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
+without the customer number. CORE 0186 seeds a disabled daily job at 07:40 JST.
+Nothing supplies the signature yet, so a run ends as `not-configured`.
+
+Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
+`balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`
+(`activity/JPY/YYYY-MM.json`,
+[ADR 0161](adr/0161-sumishin-sbi-bank-deposit.md)), and `points`
+(`points.json`), which no parser reads. A scheduled run reads three months and a
+requested run the 13 the page offers. The
+[usage checks](#usage-checks-adr-0152) `term-deposit` and `other-balance` watch
+the balance page for products no parser reads.
 
 ### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
 
@@ -1269,6 +1292,25 @@ listing the legacy `raw/v-point-pay-email/` prefix, and those notifications
 are now content-addressed runs that no prefix enumerates, so the collector no
 longer produces it. Cross-source reconciliation belongs to the Processor,
 which reads terminals (03 §4).
+
+### `card-use-notice` (`FumiCardUseNotice` of `services/processor`)
+
+One mail in which SMBC Card or JCB reports a card use, handed over by Fumi
+([ADR 0159](adr/0159-card-use-notice-mails.md)). It is stored when the sender
+and the subject are one of the two notices and Fumi authenticated the issuer's
+domain. The text is not read here.
+
+| Artifact key            | Role                | Bytes                                                         |
+| ----------------------- | ------------------- | ------------------------------------------------------------- |
+| `fumi-offer-input.json` | `collector_derived` | the exact offered input, source identity and manifest version |
+
+Terminal: `source: card-use-notice`, `producer: collector-card-use-notice`,
+`runId` Fumi's operation id, `attemptId: request-<request digest>`, run window
+Fumi's receipt time, one unit (the issuer, `vpass` or `myjcb`, of kind
+`message`) and one `reencoded` step with no input (ADR 0021), because Fumi keeps
+the original mail. There is no schedule: a run exists only when a mail arrives,
+so a day without one says nothing. The collection quality summary still counts
+the days since the last run and calls the source `stale` after three.
 
 ### `v-point-pay-email` (Fumi offer and Email route of `services/collector-vpoint`)
 

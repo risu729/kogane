@@ -1,13 +1,18 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import {
   readTerminal,
   usageCheckAnswers,
   verifyReferencedObjects,
 } from "../../../packages/collection/src/index";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { westerFixture } from "../../../packages/parsers/test/wester-fixture";
 import { WesterFailure } from "../src/collection";
 import worker, { alarmCollection } from "../src/worker";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 
 const launched = async () => ({
   signIn: async () => {},
@@ -47,10 +52,9 @@ test("stores one verifiable balance and logs no value", async () => {
       { check: "limited-points", scope: "", result: "unused" },
     ]);
     await verifyReferencedObjects(env.DATA, manifest);
-    // The run id is random hexadecimal, so it can hold any short amount by chance.
-    expect(JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "")).not.toMatch(
-      /900000000001|syntheticpassword|1200|480|2096/u,
-    );
+    // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
+    const printed = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
+    expect(printed).not.toMatch(/900000000001|syntheticpassword|1200|480|2096/u);
   } finally {
     logs.mockRestore();
   }
@@ -84,18 +88,46 @@ test("a first limited point fails the run under its own code", async () => {
   }
 });
 
-test("an unconfigured Worker starts no browser", async () => {
+test("signs in with the login that the vault gives for the sign-in page", async () => {
   const launch = vi.fn(launched);
-  for (const key of ["WESTER_ID", "WESTER_PASSWORD"]) {
-    const result = await alarmCollection({ ...env, [key]: "" }, "", 0, { launch });
-    expect(result.status).toBe("failed");
-    const manifest = await terminalOf(result);
-    expect(manifest.safeErrorCode).toBe("not-configured");
-    expect(usageCheckAnswers(manifest)).toEqual([
-      { check: "limited-points", scope: "", result: "unreadable" },
-    ]);
+  const result = await alarmCollection(env, "", 0, { launch });
+  expect(result.status).toBe("completed");
+  expect(launch).toHaveBeenCalledOnce();
+  expect(launch.mock.calls[0]).toMatchObject([
+    env.BROWSER,
+    { westerId: "900000000001", password: "syntheticpassword" },
+    {},
+  ]);
+});
+
+test("the time spent on reading the login is not taken from the collection", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const slow: OidcTokenBinding = {
+      getToken: async () => {
+        vi.setSystemTime(Date.now() + 170_000);
+        return "synthetic-token";
+      },
+    };
+    const result = await alarmCollection({ ...env, IDENTITY: slow }, "", 0, { launch: launched });
+    expect(result.status).toBe("completed");
+  } finally {
+    vi.useRealTimers();
   }
+});
+
+test("a login that is not given starts no browser and leaves a failed run", async () => {
+  const launch = vi.fn(launched);
+  const result = await alarmCollection({ ...env, IDENTITY: identity("another-token") }, "", 0, {
+    launch,
+  });
+  expect(result.status).toBe("failed");
   expect(launch).not.toHaveBeenCalled();
+  const manifest = await terminalOf(result);
+  expect(manifest.safeErrorCode).toBe("login-refused");
+  expect(usageCheckAnswers(manifest)).toEqual([
+    { check: "limited-points", scope: "", result: "unreadable" },
+  ]);
 });
 
 test("a write failure yields no reference to an unwritten terminal", async () => {

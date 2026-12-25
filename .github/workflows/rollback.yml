@@ -52,10 +52,10 @@ jobs:
     # (docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows,
     # "Environment secrets cannot be passed from the caller workflow";
     # actions/runner#4453). The called workflow lives in this repository and is
-    # read from the default branch; it references exactly one secret, and a
-    # test asserts which of its steps may read it (G5-17). Its preflight step
-    # fails the run before anything is applied if the token or the account id
-    # is still empty. arbitre's `secrets-inherit` finding is
+    # read from the default branch, and a test limits the secrets it may read
+    # (G5-17). Its preflight step fails the run before anything is applied if
+    # the token or the account id is still empty. arbitre's `secrets-inherit`
+    # finding is
     # ignored on the `uses:` line above.
     secrets: inherit
     with:

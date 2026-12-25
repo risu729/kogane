@@ -786,8 +786,7 @@ for (const native of [false, true])
       expect(packed.status).toBe(0);
       const zip = resolve(shared, "prepared.zip");
       execFileSync("python3", [
-        "-c",
-        "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w'); z.write(sys.argv[2],'prepared.tar'); z.close()",
+        resolve(REPO_ROOT, "mise-tasks/_lib/release-resume-zip.py"),
         zip,
         resolve(temp, "prepared.tar"),
       ]);

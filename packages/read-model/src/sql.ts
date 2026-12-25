@@ -150,6 +150,9 @@ export const OVERVIEW_SOURCES_SQL = `SELECT s.id, s.provider, s.ingestion,
   GROUP BY s.id, s.provider, s.ingestion
   ORDER BY s.id`;
 
+/** The ids of `OVERVIEW_SOURCES_SQL` in its order, without reading an artifact. */
+export const SOURCE_IDS_SQL = `SELECT s.id FROM ${visibleEvidence.sources} s ORDER BY s.id`;
+
 export const OVERVIEW_FETCH_RUNS_SQL = `SELECT id, source_id, tool, external_run_id, status, started_at, completed_at
   FROM ${visibleEvidence.fetchRuns} ORDER BY id DESC LIMIT ${PAGE_LIMIT}`;
 
@@ -657,6 +660,19 @@ const PRESTIA_KEY_OF_1_0_0 = `(CASE WHEN length(t.source_account) = length('pres
                             AND earlier.as_of = t.as_of AND ${prestiaAmountOf("earlier")} = ${prestiaAmountOf("t")}))`;
 
 /**
+ * A St.George row states no provider id, so its external id is a digest of what
+ * it says. The bank's two views of one history differ by a space inside the
+ * description: the search (2026-12-25) wrote two parts of it without one, and
+ * the rows of both stood side by side. The row is therefore known by the same
+ * facts without the spaces, and by its place among equal rows, the last part of
+ * that id.
+ */
+const ST_GEORGE_ROW = `json_array(fa.source_id, t.source_account, p.parser_name, t.as_of, t.amount_minor,
+                        json_extract(t.extra_json, '$.balanceAfterMinor'), replace(t.description, ' ', ''),
+                        json_extract(t.extra_json, '$.category'),
+                        substr(t.external_id, length('st-george-derived:') + 34))`;
+
+/**
  * Current transactions: one row per provider transaction identity. Sources
  * whose exports overlap are ranked so the historical/official witness wins;
  * container datasets keep only their latest complete capture, and
@@ -678,6 +694,8 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                         json_extract(t.extra_json, '$._kogane.movementKey'))
                     WHEN p.parser_name = 'prestia-bank-activity' AND p.parser_version = '1.0.0'
                       THEN json_array(fa.source_id, 'prestia-deposit-movement', ${PRESTIA_KEY_OF_1_0_0})
+                    WHEN p.parser_name = 'st-george-transactions'
+                      THEN ${ST_GEORGE_ROW}
                     WHEN p.parser_name IN (
                            'sbi-vc-executions',
                            'sbi-vc-cashflows',
@@ -692,12 +710,12 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                            'sony-bank-history-csv',
                            'sony-bank-wallet-history',
                            'smbc-direct-transactions',
-                           'st-george-transactions',
                            'prestia-bank-activity',
                            'sbi-shinsei-top-balances-and-activity',
                            'sbi-shinsei-savings-activity',
                            'epos-payment-history',
                            'mizuho-ordinary-history',
+                           'sumishin-sbi-bank-activity',
                            'v-point-pay-notification-event',
                            'mercari-sales-history',
                            'prestia-bank-statement',

@@ -213,8 +213,8 @@ closed `cf_do_…` code, and an unexpected error prints `cf_do_internal_error`.
 Pending DO lifecycle work requires a separate Wrangler rollout. Every
 full-deploy step explicitly consents to trigger synchronization, which
 `cf deploy` performs itself: Processor keeps its Queue consumer settings and its
-declared workersDev:false, the App its declared workersDev:true and Custom
-Domain under the Action's domain guard, and the collectors workers.dev (on by
+declared workersDev:false, the App its declared workersDev:true (it declares no
+[hostname](#app-hostname)), and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
 23 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
@@ -277,6 +277,42 @@ rechecked before the first upload. Every cf Worker publishes it with
 No preview lane, route/domain addition or bank-secret synchronization
 is introduced.
 
+### Worker secrets
+
+The GitHub `production` environment is the source of the Worker secrets below,
+as in the
+[handbook](https://github.com/risu729/handbook/blob/main/development/worker-settings.md)
+(owner, 2026-12-25 03:16 UTC, for every repository at 06:20 UTC). Each release
+overwrites the Worker's value with the one set there.
+
+| Environment secret | Worker | Worker secret |
+| --- | --- | --- |
+| `GLOBALPASS_RELAY_TOKEN` | `kogane-globalpass-collector-poc` | `RELAY_TOKEN` |
+| `SBI_SHINSEI_RELAY_TOKEN` | `kogane-sbi-shinsei-collector-poc` | `RELAY_TOKEN` |
+| `ST_GEORGE_RELAY_TOKEN` | `kogane-st-george-collector` | `RELAY_TOKEN` |
+| `VPOINT_EMAIL_FORWARD_TO` | `kogane-vpoint-collector-poc` | `VPOINT_EMAIL_FORWARD_TO` |
+
+- **Unset:** the release sends nothing and the Worker keeps its value. No value
+  was copied when this started (owner, 2026-12-25 05:25 UTC).
+- **Change:** `gh secret set <name> --repo risu729/kogane --env production`. The
+  next merge sends it. Running `Deploy` again for a commit that is already
+  recorded deploys nothing, so it sends nothing either. A relay token needs at
+  least 32 characters, and the forwarding address must be a verified Email
+  Routing destination.
+- **Remove:** delete it in GitHub, then on the Worker with
+  `wrangler secret delete NAME --name WORKER`. Leaving it out of a release never
+  deletes it.
+- **Other ways to set one,** such as `wrangler secret put`, last only until the
+  next release while GitHub has the value. A rollback sends the current value
+  too, except through the retained Wrangler steps.
+
+Everything else stays out of GitHub: the logins of banks, cards and other
+providers, including passkeys, saved sessions, member numbers and the address
+that receives a login code, and the keys that encrypt stored sessions, because
+replacing one makes the stored sessions unreadable. `RELEASE_SECRETS` in
+`mise-tasks/_lib/deploy-order.ts` is the list, and a test refuses any other
+`secrets-json` (G5-17).
+
 ### A Worker last edited in the dashboard
 
 Saving a secret or a variable in the Cloudflare dashboard uploads a new version
@@ -292,19 +328,29 @@ and a rollback leaves a Worker already at its recorded commit alone. Only
 This happened on 2026-12-24 at 14:36 UTC, after both EPOS secrets were saved in
 the dashboard
 ([run 51603940622](https://github.com/risu729/kogane/actions/runs/51603940622)).
-To replace the mark, the `epos-worker` ledger entry is without `deployBackend`
-and `productionStrategy` for one release. It then goes through the retained
-Wrangler step (`wrangler-deploy-action` v1), whose `wrangler deploy` prints the
-same warning and continues in CI; Wrangler keeps the secrets the configuration
-does not name. The build leaves a cf build beside every Worker, and Wrangler
-4.177.0 refuses to deploy next to one, so the job removes the EPOS one first
-([run 51620227703](https://github.com/risu729/kogane/actions/runs/51620227703)
-failed on it). A later PR puts both fields back.
+To replace the mark, `deployBackend` and `productionStrategy` were taken out of
+the Worker's entry in `infra/deploy-order.json` for one release
+([#2206](https://github.com/risu729/kogane/pull/2206)). The Worker then went
+through the retained Wrangler step (`wrangler-deploy-action` v1). Its
+`wrangler deploy` prints the same warning and continues in CI, and keeps the
+secrets the configuration does not name. Wrangler 4.177.0 also refuses to deploy
+beside a cf build, which the job makes for every Worker, so the job had to
+remove that Worker's `.cloudflare/output` first
+([#2219](https://github.com/risu729/kogane/pull/2219)). All of it is undone.
 
-Until the Action can pass `--force`, set a secret with
+Until the Action can pass `--force`, set a secret that is not one of the four
+[Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
-`wrangler`, not `dash` (read from the versions API on 2026-12-24), and
-`cf deploy` checks only a Worker marked `dash` or `api`.
+`wrangler`, not `dash` (read from the versions API on 2026-12-24). What it
+leaves in the field below has not been read yet.
+
+`cf deploy` 1.4.0 decides from the Worker's `last_deployed_from`, not from the
+source of its newest version. For `dash` it compares the configurations as
+above; for `api` it stops every run in CI (read from its source). Changing a
+secret does not always change that field: deleting one through the API on
+2026-12-24 and 2026-12-25 made a version with the source `api` on 12 Workers,
+and the field stayed `cf_cli`. Nine of them had been released again by
+2026-12-25 00:04 UTC, all without a stop.
 
 ### What the release job does, in order
 
@@ -331,7 +377,8 @@ Until the Action can pass `--force`, set a secret with
    later step reads. A run with nothing left to do stops here, successfully,
    having changed nothing; a run that finds the ledger cannot account for some
    Workers deploys exactly those.
-5. **Installs the rest of the toolchain**, then `mise run install`, stamps the
+5. **Installs the rest of the toolchain**, then `mise run install`, drops
+   the [App hostname](#app-hostname) an older commit declares, stamps the
    release sha into the App and Processor configurations, and runs
    `mise run bundle` and `mise run dry-run`. Everything is built and validated
    before any credential exists in the job (G5-09). `mise run dry-run` covers
@@ -857,8 +904,8 @@ The integrator cannot create any of these. The repository owner must, once:
    2026-12-23 the EPOS Worker was merged without the first two steps and every
    release stopped at it until it was taken out.
    No Workers Previews, KV, Tail, zone, R2 object or account-settings permission
-   is granted by this setup. A Worker's runtime secrets remain out of band;
-   workflows never synchronize them.
+   is granted by this setup. A Worker's runtime secrets remain out of band,
+   except the four in [Worker secrets](#worker-secrets).
 
 3. **Environment (or repository) variable** `CLOUDFLARE_ACCOUNT_ID` — the
    account id, already recorded in `infra/resources.json`.
@@ -894,11 +941,11 @@ that stopped inheriting, looks like from inside the job.
    operation or any evidence route.
 
 Bank credentials stay where they are, per source, and are never placed in
-GitHub. The deploy Action's `secrets-json` input is not used anywhere in this
-repository and a test fails if it appears (G5-17). Note what this does _not_
-remove: whoever can deploy a collector can deploy code that reads that
-collector's secrets at runtime (plan 12 §5). These changes remain subject to CI
-and the existing branch rules.
+GitHub. The deploy Action's `secrets-json` input sends only the four values in
+[Worker secrets](#worker-secrets), and a test fails on any other (G5-17). Note
+what this does _not_ remove: whoever can deploy a collector can deploy code that
+reads that collector's secrets at runtime (plan 12 §5). These changes remain
+subject to CI and the existing branch rules.
 
 ### Enabling it the first time, under supervision
 
@@ -954,7 +1001,8 @@ Verified in CI on every commit, with synthetic data only:
   input on the release path, that every caller inherits the environment secrets,
   that the credentials are checked before anything is applied, the absence of a
   preview lane or a second environment, and the absence of any collector secret
-  name in an Actions file (`mise-tasks/_lib/deploy-order.test.ts`);
+  name in an Actions file outside `RELEASE_SECRETS`
+  (`mise-tasks/_lib/deploy-order.test.ts`);
 - that every collector directory is a CD target with a bundle task that
   exists, that exactly one health route is authenticated and the Access token
   reaches exactly one step (`mise-tasks/_lib/deploy-order.test.ts`);
@@ -995,7 +1043,7 @@ contracts remain in the release and workflow tests.
 | G5-14      | Tests: explicit RPC dependencies are ordered and the workflow deploy steps follow them (ADR 0039).                                                                                                                                                                                      |
 | G5-15      | Tests: every ledger entry still carries the Wrangler `name` its configuration declares, so a directory move cannot create a new resource.                                                                                                                                               |
 | G5-16      | Tests: the trusted pre-checkout floor rejects pre-retirement targets and API failures; rollback also refuses a target that is not an ancestor or whose migration list is not a prefix; its record keeps the deployed migration list and is per target. No workflow restores a database. |
-| G5-17      | Tests: only the credential preflight, the migration steps, the ingest client step and the deploy steps reference the Cloudflare token, `secrets-json` is never used, and no collector secret name appears in an Actions file.                                                                                   |
+| G5-17      | Tests: only the credential preflight, the migration steps, the ingest client step and the deploy steps reference the Cloudflare token, `secrets-json` sends only `RELEASE_SECRETS`, and no other collector secret name appears in an Actions file.                                                                                   |
 | G5-18      | Completed: legacy Workers and notification paths were retired after archival and empty-backlog verification; see legacy-retirement.md.                                                                                                                                                  |
 
 ## Issue labels
@@ -1033,12 +1081,22 @@ The trusted workflow refuses pre-alarm release/rollback targets before checkout
 and before any production mutation. Removing the ScheduleAlarm class requires a
 separate retirement migration; it is not an ordinary old-commit rollback.
 
-## App hostname reconciliation
+## App hostname
 
-The owner selected routine App trigger synchronization on 2026-11-11 13:40 UTC.
-The cf App deployment now reconciles its existing Custom Domain and declared URL
-settings after version readback. The shared action rejects known domain
-conflicts before publication and verifies the resulting attachment. Other
-Workers retain their existing trigger settings. See the
-[ADR amendment](adr/0047-mcp-client-connection.md#amendment-reconcile-the-app-domain-in-normal-delivery)
-for the permission and non-atomic concurrency boundaries.
+infra manages `kogane-mcp.takuk.me`: its DNS and how it reaches the App. No
+configuration here declares it
+([ADR 0047 amendment](adr/0047-mcp-client-connection.md#amendment-infra-manages-the-app-hostname-2026-12-25)).
+A release neither attaches nor detaches it: `cf deploy` leaves domains and
+routes alone when none are declared.
+
+- `workersDev: true` stays explicit in both App configurations. cf turns
+  workers.dev on for a Worker that declares no hostname, route or setting, so
+  the default would be the same today, but the web pages, the release postcheck
+  and the schedule alarm bootstrap depend on that address.
+- **Older commits.** Commits before 2026-12-25 declare the hostname. A run that
+  deploys one, a rollback or not, first deletes that line from both App
+  configurations of its checkout, so the App can still go back to them. A
+  declaration in another form is refused before any production write.
+- The postcheck uses the workers.dev address, so it does not show whether
+  `/mcp` answers on its hostname. After a change to the hostname, make the
+  [unauthenticated discovery](agent-api.md#connecting-an-mcp-client) request.

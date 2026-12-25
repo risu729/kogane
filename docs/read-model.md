@@ -72,10 +72,12 @@ scope (`source`, `account`, `instrument`, `metric`, `from`/`to`, `q`,
 | Method                  | Reads                                                                               | Current means                                                                 | Filter vs grouping                                                                                                                                                                             | Order                                               | Limit                               |
 | ----------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- |
 | `overview`              | every `visibleEvidence` relation, counted under the contract table names            | recorded (parse runs list includes failed and superseded)                     | none                                                                                                                                                                                           | fetch runs / parse runs by id desc                  | 501 each                            |
+| `contextRecords`        | `overview`'s source ids and parse runs, none of its counts                          | as `overview`                                                                 | none                                                                                                                                                                                           | sources by id; parse runs by id desc                | 501 parse runs                      |
+| `countedSources`        | `overview`'s sources, each with its number of visible fetch artifacts               | visible                                                                       | none                                                                                                                                                                                           | source id                                           | one row per source                  |
 | `fetchRunCounts`        | `observation_fetch_runs` of the listed sources only (`SOURCE_FETCH_RUN_COUNTS_SQL`) | visible                                                                       | **Filter first, then group.** The listed sources are one bound JSON array applied before counting; one row per listed source with a run.                                                       | source id                                           | one row per listed source           |
 | `parsingHealth`         | `observation_parse_jobs`, `parse_runs`; probes `observation_fetch_artifacts`        | job repaired by a newer published parse                                       | none                                                                                                                                                                                           | —                                                   | —                                   |
 | `globalPassEmptyMonths` | the GLOBAL PASS snapshot CTEs, probing `transaction_observations` by run and month  | the month's current snapshot is empty and an older eligible snapshot had rows | none; a notice, not a visibility rule                                                                                                                                                          | source, month desc                                  | 100 months, plus one for truncation |
-| `listTransactions`      | `transaction_observations` via `activeStateProjection`                              | published + successful run + per-source current page/container                | **Group first, then filter.** Duplicates within (source, account, parser family, external id) are ranked over the whole active set and rank 1 kept; the filter applies to that derived result. | `COALESCE(as_of,'') DESC, id DESC`                  | 501                                 |
+| `listTransactions`      | `transaction_observations` via `activeStateProjection`                              | published + successful run + per-source current page/container                | **Group first, then filter.** Duplicates within (source, account, parser family, external id; for St.George the row's facts, `ST_GEORGE_ROW`) are ranked over the whole active set and rank 1 kept; the filter applies to that derived result. | `COALESCE(as_of,'') DESC, id DESC`                  | 501                                 |
 | `undatedTransactions`   | the same derived set as `listTransactions`                                          | as `listTransactions`                                                         | **Group first, then filter**, as `listTransactions`, with `source`, `account` and `q` only, then the rows whose `as_of` starts with no calendar date, counted per source account.              | `source_id, source_account`                         | 5,000 bound                         |
 | `listLatestBalances`    | `balance_observations` via `activeStateProjection` + `completeSnapshotCandidates`   | as above, plus current complete snapshot, MyJCB and V Point windows           | **Group first, then filter.** Latest witness per (source, parser family, unit, account, metric, instrument) is ranked over the whole active set; the filter applies after.                     | `source_id, source_account, metric, instrument, id` | 501, or 5001 for the candidate set  |
 | `listBalanceHistory`    | `balance_observations` via `visibleEvidence.parseRuns`                              | recorded: failed, superseded and partial-run rows included, marked            | No grouping; filter, order, page.                                                                                                                                                              | `COALESCE(as_of, observed_at,'') DESC, id DESC`     | 501                                 |
@@ -180,10 +182,28 @@ complete-CORE stores never analyzed): the plan searches
 run's seal, terminal report, session and exclusion by key; it scans no table,
 builds no automatic index and sorts nothing. Rows read grow with the listed
 sources' own run history; a whole-store scope reads every visible run once,
-which `overview`'s own `COUNT(*)` of `fetch_runs` already does on each call.
+which `overview`'s own `COUNT(*)` of `fetch_runs` also does.
 The same file is the differential: on 8 random stores inside the window it
 returns the window's count for every scope, and on 8 random stores and a
 fixed one past it the exact count, unmoved by an unlisted source's runs.
+
+### The records a context is opened from
+
+`kogane.financial.query` (and `GET /api/v2/query`), `kogane.context.open`,
+`kogane.explain` and `kogane.reconcile.propose` open a query context on each
+call. A context needs the source ids and the newest parse runs, which
+`contextRecords` reads: about 3,500 D1 rows in production on 2026-12-25. Until
+then these calls read the whole `overview` and dropped the rest of it: nine
+whole-relation counts of about 6 million rows together, and each source's
+artifact count, another 180,500. Both grow with the history, and on 2026-12-25 a
+few minutes of such calls overloaded CORE.
+
+The answers are the same. The `coverage` intent alone reports artifact counts,
+so it alone reads `countedSources`, which still scans every visible artifact.
+`packages/read-model/test/read-model.test.ts` holds `contextRecords` to its two
+statements, and `services/app/test/context-records.test.ts` holds each call to
+no count it does not report. The operator's overview page and
+`kogane.store.read` with `view: "overview"` show the counts and still read them.
 
 ### Latest witness ranking
 
