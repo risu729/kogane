@@ -239,7 +239,15 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       "sanitized_provider_capture",
     ),
   ],
-  "jal-mileage-bank": jsonByName(["miles-balance"], "sanitized_provider_capture"),
+  "jal-mileage-bank": [
+    ...jsonByName(["miles-balance"], "sanitized_provider_capture"),
+    {
+      key: /^miles-activity\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "miles-activity",
+    },
+  ],
   "recruit-point": jsonByName(["balances"], "sanitized_provider_capture"),
   ponta: jsonByName(["balance"], "sanitized_provider_capture"),
   "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),

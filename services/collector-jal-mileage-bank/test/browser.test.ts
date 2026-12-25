@@ -4,7 +4,7 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { chromium } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
-import { jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
+import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
 import { capture, type JmbFailure } from "../src/collection";
 import { readPasskey } from "../src/passkey";
 import { detailPage, LOGIN_PAGE, OTP_SCREEN } from "./markup";
@@ -134,7 +134,7 @@ const code = (task: Promise<unknown>) =>
     (error: JmbFailure) => error.code,
   );
 
-test("one passkey sign-in reads the balance and nothing beside it", async () => {
+test("one passkey sign-in reads the balance and the activity and nothing beside them", async () => {
   let recorded = 0;
   const session = await open(async () => {
     expect(posts).toEqual([]);
@@ -143,6 +143,7 @@ test("one passkey sign-in reads the balance and nothing beside it", async () => 
   await session.signIn();
   const value = await session.read();
   expect(value).toEqual(jmbFixture());
+  expect(await session.readActivity(false)).toEqual(jmbActivityTable());
   await session.close();
   expect(recorded).toBe(1);
   expect(posts).toHaveLength(2);
@@ -154,8 +155,68 @@ test("one passkey sign-in reads the balance and nothing beside it", async () => 
   expect(closed).toBe(1);
   const log = lines.join("\n");
   expect(log).toContain("CnfMlg_ja.do");
-  expect(log).not.toMatch(/900000001|one-time-value|架空|1,?200/u);
+  expect(log).not.toMatch(/900000001|one-time-value|架空|1,?200|AA0001/u);
 });
+
+const WHOLE = DETAIL + "?code=another-value&state=another-value";
+const AUTHORIZE = "https://jallogin.jal.co.jp/authorize";
+const signedIn = async (pages: Record<string, Reply>) => {
+  const session = await open();
+  await session.signIn();
+  answers = { ...answers, ...pages };
+  return session;
+};
+
+test("the whole period is one more form through the sign-in host", async () => {
+  const session = await signedIn({
+    [DETAIL]: { path: AUTHORIZE },
+    [AUTHORIZE]: { path: WHOLE },
+    [WHOLE]: { html: detailPage(jmbFixture(), true) },
+  });
+  expect(await session.readActivity(false)).toEqual(jmbActivityTable());
+  expect(relayed).toBe(0);
+  expect(await session.readActivity(true)).toEqual(jmbActivityTable(true));
+  expect([relayed, posts.length]).toEqual([1, 2]);
+  expect(answered).not.toContain("repeat-stopped");
+  await session.close();
+  expect(lines.join("\n")).not.toMatch(/another-value|架空|AA0001|2095/u);
+});
+
+test("a period that sends its form again is stopped", async () => {
+  const session = await signedIn({
+    [DETAIL]: { html: "<h1>x</h1><script>location.reload()</script>" },
+  });
+  expect(await code(session.readActivity(true))).toBe("activity-unavailable");
+  expect(relayed).toBe(1);
+  expect(answered).toContain("repeat-stopped");
+  await session.close();
+});
+
+test("a verification request behind the whole period ends it", async () => {
+  const session = await signedIn({ [DETAIL]: { path: LOGIN }, [LOGIN]: { html: OTP_SCREEN } });
+  expect(await code(session.readActivity(true))).toBe("verification-required");
+  expect(posts).toHaveLength(2);
+  await session.close();
+});
+
+for (const [name, from, to] of [
+  ["without that choice", "まとめて表示", "すべて"],
+  ["whose choice names no range", "20950301-20960301", ""],
+  ["whose form leads elsewhere", 'action="/JmbWeb/JR/CnfMlg_ja.do"', 'action="/JmbWeb/other"'],
+  ["whose choice is disabled", "<select ", "<select disabled "],
+] as [string, string, string][]) {
+  test(`a page ${name} is left as it is`, async () => {
+    const html = detailPage().replace(from, to);
+    expect(html).not.toBe(detailPage());
+    answers = { ...answers, [RETURN]: { html } };
+    const session = await open();
+    await session.signIn();
+    expect(await code(session.readActivity(true))).toBe("activity-unsupported");
+    expect(relayed).toBe(0);
+    expect(await session.readActivity(false)).toEqual(jmbActivityTable());
+    await session.close();
+  });
+}
 
 for (const [name, first, then, reason, count] of [
   ["a rejected passkey", { json: { resultCode: "CO-AT5000" } }, null, "login-rejected", 1],

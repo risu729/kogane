@@ -45,6 +45,9 @@ describe("non-SBI account identification", () => {
     expect(
       otherIdentity(input("jal", slot, { ...scope, kind: "transaction" })).account.status,
     ).toBe("unresolved");
+    // The activity rows name their unit as the currency of the same account.
+    const activity = { kind: "transaction", currency: "JMB_MILE", instrument: null } as const;
+    expect(otherIdentity(input("jal", slot, activity)).account).toEqual(reward.account);
     for (const instrument of ["JPY", "JAL_PAY_POINT", "FLY_ON"])
       expect(otherIdentity(input("jal", slot, { ...scope, instrument })).account.status).toBe(
         "unresolved",

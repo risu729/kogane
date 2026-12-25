@@ -168,6 +168,11 @@ test("another page, label or amount is never valid mileage", () => {
 });
 
 test("only a successful signed-in balance inquiry can replace the previous snapshot", () => {
+  const partial = { runStatus: "partial", runFailureCount: 1 } as const;
+  // A month of the activity failed beside a complete balance.
+  expect(
+    parse(jmbFixture(), { ...partial, unitScopeEligibility: "unit-independent-v1" }).observations,
+  ).toHaveLength(1);
   for (const change of [
     { sourceId: "jal-pay" },
     { dataset: "balance" },
@@ -181,7 +186,7 @@ test("only a successful signed-in balance inquiry can replace the previous snaps
     { runFailureCount: 1 },
     { runStatus: "failed" },
     { runWindow: { from: "2096-01-01", to: "2096-12-31" } },
-    { runStatus: "partial", runFailureCount: 1, unitScopeEligibility: "unit-independent-v1" },
+    partial,
   ] as const)
     expect(() => parse(jmbFixture(), change)).toThrow("jmb_mileage_unit_ineligible");
   for (const bytes of [new Uint8Array([0xff]), new Uint8Array([123])])

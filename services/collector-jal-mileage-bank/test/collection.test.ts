@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { capture, collect, JmbFailure, type MemberSession } from "../src/collection";
 import { usageCheckAnswers } from "../../../packages/collection/src/index";
 import { jalMileageBankRunPlan } from "../src/storage";
-import { jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
+import { requestedMonths } from "../src/activity";
+import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
 
 const startedAt = "2096-03-01T00:00:00.000Z";
 const clock = () => Date.parse(startedAt);
@@ -15,18 +16,26 @@ const props = {
 const session: MemberSession = {
   async signIn() {},
   read: async () => jmbFixture(),
+  readActivity: async (whole) => jmbActivityTable(whole),
   async close() {},
 };
-const run = (over: Partial<MemberSession>, now = clock, signal?: AbortSignal) =>
-  collect(startedAt, async () => ({ ...session, ...over }), now, signal);
+const recent = { months: requestedMonths(startedAt, false), whole: false };
+const every = { months: requestedMonths(startedAt, true), whole: true };
+const run = (over: Partial<MemberSession>, now = clock, signal?: AbortSignal, asked = recent) =>
+  collect(startedAt, asked, async () => ({ ...session, ...over }), now, signal);
 
 describe("one JAL Mileage Bank inquiry", () => {
   test("becomes one complete run with the exact projection", async () => {
     const plan = await jalMileageBankRunPlan({ ...props, ...(await run({})) });
     expect(plan.run).toMatchObject({ providerOutcome: "success", coverageStatus: "complete" });
     expect(plan.run).not.toHaveProperty("safeErrorCode");
-    expect(plan.run.transformations).toHaveLength(1);
-    expect(plan.artifacts).toHaveLength(1);
+    expect(plan.run.transformations).toHaveLength(4);
+    expect(plan.artifacts.map(({ artifactKey, unitKey }) => [artifactKey, unitKey])).toEqual([
+      ["miles-balance.json", "miles-balance"],
+      ["miles-activity/2096-03.json", "miles-activity:2096-03"],
+      ["miles-activity/2096-02.json", "miles-activity:2096-02"],
+      ["miles-activity/2096-01.json", "miles-activity:2096-01"],
+    ]);
     const [artifact] = plan.artifacts;
     expect(artifact).toMatchObject({
       artifactKey: "miles-balance.json",
@@ -39,9 +48,9 @@ describe("one JAL Mileage Bank inquiry", () => {
   });
 
   test("carries its closed reason on the run, the unit and the report", async () => {
-    for (const code of ["detail-unsupported", "login-rejected", "verification-required"] as const) {
+    for (const code of ["login-rejected", "verification-required"] as const) {
       const data = await run({
-        read: async () => {
+        signIn: async () => {
           throw new JmbFailure(code);
         },
       });
@@ -52,7 +61,9 @@ describe("one JAL Mileage Bank inquiry", () => {
         coverageStatus: "unknown",
         safeErrorCode: code,
       });
-      expect(manifest.units[0]).toMatchObject({ artifactCount: 0, safeErrorCode: code });
+      expect(manifest.units).toHaveLength(4);
+      for (const unit of manifest.units)
+        expect(unit).toMatchObject({ artifactCount: 0, safeErrorCode: code });
       expect(manifest.reports[0]).toMatchObject({ outcome: "failed", safeErrorCode: code });
     }
   });
@@ -76,9 +87,105 @@ describe("one JAL Mileage Bank inquiry", () => {
       jalMileageBankRunPlan({
         ...props,
         result: { body: " " + body, expiryDisplay },
+        activity: [],
         closeFailed: false,
       }),
     ).rejects.toThrow("noncanonical-jmb-capture");
+  });
+
+  test("a requested run shows the whole period once and stores all 13 months", async () => {
+    const shown: boolean[] = [];
+    const readActivity = async (whole: boolean) => {
+      shown.push(whole);
+      return jmbActivityTable(whole);
+    };
+    const data = await run({ readActivity }, clock, undefined, every);
+    expect(shown).toEqual([false, true]);
+    expect(data.activity).toHaveLength(13);
+    const months = data.activity.map((row) => {
+      if (!("body" in row)) throw new Error("body");
+      return JSON.parse(row.body) as { month: string; opening: string; rows: string[][] };
+    });
+    expect(months.map(({ month, opening, rows }) => [month, opening, rows.length])).toEqual([
+      ["2096-03", "1,500", 1],
+      ["2096-02", "1,000", 3],
+      ...["2096-01", "2095-12", "2095-11", "2095-10", "2095-09", "2095-08", "2095-07"].map(
+        (month) => [month, "1,000", 0],
+      ),
+      ["2095-06", "900", 1],
+      ...["2095-05", "2095-04", "2095-03"].map((month) => [month, "900", 0]),
+    ]);
+    const { run: manifest } = await jalMileageBankRunPlan({ ...props, ...data });
+    expect(manifest).toMatchObject({ providerOutcome: "success", coverageStatus: "complete" });
+  });
+
+  test("neither the balance nor the activity is lost with the other", async () => {
+    const fails = (code: "detail-unsupported" | "activity-unavailable") => async () => {
+      throw new JmbFailure(code);
+    };
+    const outcome = async (over: Partial<MemberSession>, asked = recent) => {
+      const data = await run(over, clock, undefined, asked);
+      const { run: manifest, artifacts } = await jalMileageBankRunPlan({ ...props, ...data });
+      expect(manifest).toMatchObject({ providerOutcome: "partial", coverageStatus: "partial" });
+      return [artifacts.length, manifest.safeErrorCode];
+    };
+    expect(await outcome({ read: fails("detail-unsupported") })).toEqual([3, "detail-unsupported"]);
+    expect(await outcome({ readActivity: async () => null })).toEqual([1, "activity-unsupported"]);
+    // The months the page opened with stay when the whole period doesn't come.
+    const readActivity = async (whole: boolean) =>
+      whole ? fails("activity-unavailable")() : jmbActivityTable();
+    expect(await outcome({ readActivity }, every)).toEqual([5, "activity-unavailable"]);
+    // The page came back with the period it opens with.
+    expect(await outcome({ readActivity: async () => jmbActivityTable() }, every)).toEqual([
+      5,
+      "activity-unavailable",
+    ]);
+    // A later answer replaces the reason of an earlier one.
+    const late = await run(
+      { readActivity: async (whole) => (whole ? jmbActivityTable() : null) },
+      clock,
+      undefined,
+      every,
+    );
+    expect(late.activity.at(-1)).toEqual({ month: "2095-03", error: "activity-unavailable" });
+  });
+
+  test("a table that lost a row, or shows another form, stores no month", async () => {
+    const table = jmbActivityTable();
+    const [opening, ...rows] = table.rows as [string[], ...string[][]];
+    for (const value of [
+      { ...table, headings: table.headings.toReversed() },
+      { ...table, headings: table.headings.slice(1) },
+      { ...table, title: "private" },
+      { ...table, balance: ["（2096年03月01日現在）", "1,201マイル"] },
+      { ...table, balance: ["2096年03月01日", "1,200マイル"] },
+      { ...table, balance: ["（2096年02月28日現在）", "1,200マイル"] },
+      { ...table, rows: [] },
+      { ...table, rows },
+      { ...table, rows: [opening, ...rows.slice(1)] },
+      { ...table, rows: [opening, ...rows.slice(0, -1)] },
+      { ...table, rows: [opening, ...rows, ["private"]] },
+      { ...table, rows: [opening.with(1, "～2095年12月14日まで"), ...rows] },
+      { ...table, rows: [opening.with(1, "～2095年11月31日まで"), ...rows] },
+      { ...table, rows: [opening.with(1, "～2096年02月29日まで"), ...rows] },
+      { ...table, rows: [opening.with(5, ""), ...rows] },
+    ]) {
+      const { activity } = await run({ readActivity: async () => value });
+      expect(activity.map((row) => "error" in row && row.error)).toEqual(
+        Array(3).fill("activity-unsupported"),
+      );
+      expect(JSON.stringify(activity)).not.toContain("private");
+    }
+  });
+
+  test("the months a run asks for are months in Japan", () => {
+    expect(requestedMonths("2095-12-31T14:59:59.999Z", false)).toEqual([
+      "2095-12",
+      "2095-11",
+      "2095-10",
+    ]);
+    expect(requestedMonths("2095-12-31T15:00:00.000Z", true).at(-1)).toBe("2095-01");
+    expect(() => requestedMonths("", false)).toThrow("invalid-jmb-start");
   });
 
   test("a page that shows expiring miles keeps its balance and says that they are unread", async () => {
@@ -160,6 +267,7 @@ describe("one JAL Mileage Bank inquiry", () => {
     let time = clock();
     const slow = await collect(
       startedAt,
+      recent,
       async (proceed) => ({
         ...session,
         ...over,

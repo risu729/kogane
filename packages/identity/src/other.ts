@@ -335,8 +335,8 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
     case "jal":
       if (
         a === "jal-mileage-bank:member:miles" &&
-        input.kind === "balance" &&
-        input.instrument === "JMB_MILE"
+        ((input.kind === "balance" && input.instrument === "JMB_MILE") ||
+          (input.kind === "transaction" && input.currency === "JMB_MILE"))
       ) {
         account("reward-account", "provider-member-jmb");
         plan.account.label = "JALマイレージバンク";

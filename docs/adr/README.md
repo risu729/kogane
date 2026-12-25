@@ -699,3 +699,6 @@ for current behavior.
 - [ADR 0155 – Read the Smart EX usage history as the merchant's own list](0155-smart-ex-usage-history.md)
   — proposed until the PR merges. Purchases, cancellations and refund fees get a
   stable id and no event, because the card statement records the charge.
+- [ADR 0156 – Read the JMB mileage activity by month](0156-jmb-mileage-activity.md)
+  — proposed until the PR merges. A month captured again replaces its rows,
+  because JAL can revise a row, and the running balance shows a lost one.

@@ -1,5 +1,5 @@
-// The JMB mileage detail page (docs/sources/jal.md). The member number, the
-// activity rows and the lifetime figures beside the balance are never read.
+// The balance of the JMB mileage detail page (docs/sources/jal.md). The member
+// number and the lifetime figures are never read; `jmb-activity.ts` has the rows.
 import { hasExactKeys, isRecord } from "./guards.ts";
 import { parseLocalDate } from "./time.ts";
 import { DECIMAL_DIGIT_LIMIT } from "./values.ts";
