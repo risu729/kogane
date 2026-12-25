@@ -257,6 +257,14 @@ internal relay and the tunnel, and stops it. The relay entrypoint is given that
 one host, so the check cannot reach the provider. The switch needs checks that
 passed in production; they also record the start time and the location.
 
+### GLOBAL PASS: switch
+
+Every collection runs in `GlobalPassCollector`. Its relay leads to the three
+hosts of a collection, and the check is gone, because each collection now proves
+more. The container image is the one that was checked. The earlier container
+stays deployed and stands aside for each run, so a revert of the pull request is
+enough to go back.
+
 ### Release guard
 
 `cf-container-release.mjs` assumed one `default` application with a known ID per

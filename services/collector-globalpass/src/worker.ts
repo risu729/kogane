@@ -11,6 +11,7 @@ import {
   endOnAbort,
   type ContainerRun,
 } from "../../../packages/collection/src/container-run";
+import { MANAGED_RELAY_HOST } from "../../../packages/collection/src/managed-check";
 import { Container, getContainer } from "@cloudflare/containers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
@@ -62,25 +63,27 @@ import {
 const GLOBALPASS_HOST = "www.debit.vpass.ne.jp";
 const TURNSTILE_HOST = "challenges.cloudflare.com";
 const TURNSTILE_HELPER_HOST = "brunhild.challenges.cloudflare.com";
-/** This Worker's own public host, the only one a relay check may reach. */
-export const PROBE_EGRESS_HOST = "kogane-globalpass-collector-poc.takuanimal.workers.dev";
-const RELAY_HOSTS = new Set([
-  GLOBALPASS_HOST,
-  TURNSTILE_HOST,
-  TURNSTILE_HELPER_HOST,
-  PROBE_EGRESS_HOST,
-]);
+const PROBE_EGRESS_HOST = "kogane-globalpass-collector-poc.takuanimal.workers.dev";
+/** Every host a collection reaches. */
+export const COLLECTION_HOSTS = [GLOBALPASS_HOST, TURNSTILE_HOST, TURNSTILE_HELPER_HOST];
+const RELAY_HOSTS = new Set([...COLLECTION_HOSTS, PROBE_EGRESS_HOST]);
 const MAX_NDJSON_LINE_BYTES = 3 * 1024 * 1024;
 const CONTAINER_ID = "prestia-globalpass-read-only-v20";
 /** The Durable Object-managed container's name (`managed.ts`). */
 const MANAGED_CONTAINER_ID = "prestia-globalpass";
+/** Its relay: a host that only the container's own Worker answers. */
+const INTERNAL_RELAY_URL = `ws://${MANAGED_RELAY_HOST}/tcp`;
 /**
- * The container that will take over the collection (ADR 0043, amendment of
- * 2026-12-24). It has no region constraint; this only asks for one.
+ * The container that collects (ADR 0043, amendment of 2026-12-24). It has no
+ * region constraint; this only asks for one.
  */
-export function managedContainer(env: Env) {
+function managedContainer(env: Env) {
   return env.COLLECTOR.getByName(MANAGED_CONTAINER_ID, { locationHint: "apac-ne" });
 }
+/**
+ * The container that collected before (application
+ * `kogane-globalpass-collector-poc`). It only stands aside, until its removal.
+ */
 export class GlobalPassCollectorContainer extends Container<Env> {
   override defaultPort = 8080;
   override requiredPorts = [8080];
@@ -102,7 +105,7 @@ export class GlobalPassCollectorContainer extends Container<Env> {
         JSON.stringify({ event: "globalpass-container-replaced", runId: run.runId }),
       );
   }
-  /** Stops the container for a run that collects through the managed one. */
+  /** Stops the container for a run, which collects through the managed one. */
   async standAside(run: ContainerRun): Promise<void> {
     await this.#owner.standAside(run);
   }
@@ -178,7 +181,7 @@ export async function runCollection(
   return withCollectionLease(env, "prestia-globalpass", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
-    const container = getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID);
+    const container = managedContainer(env);
     endOnAbort(signal, () => container.endRun(runId));
     const diagnostics = createDiagnostics("prestia-globalpass", runId);
     try {
@@ -229,7 +232,7 @@ export async function runCollection(
 async function collectWithContainer(
   env: Env,
   mode: CollectionMode,
-  container: DurableObjectStub<GlobalPassCollectorContainer>,
+  container: ReturnType<typeof managedContainer>,
   startedAt: string,
   runId: string,
   diagnostics: ReturnType<typeof createDiagnostics>,
@@ -301,13 +304,12 @@ async function collectWithContainer(
       // Never a browser in both containers: this fails the run before a login
       // if the other one cannot be stopped (ADR 0085).
       try {
-        await managedContainer(env).standAside({ runId, startedAt });
+        await getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID).standAside({ runId, startedAt });
       } catch (error) {
         logEvent(
           "error",
           JSON.stringify({
-            event: "globalpass-managed-container",
-            phase: "stand-aside-failed",
+            event: "globalpass-container-stand-aside-failed",
             runId,
             ...safeErrorDetails(error),
           }),
@@ -327,8 +329,7 @@ async function collectWithContainer(
             mode,
             user: requiredSecret(env.GLOBALPASS_ID, "GLOBALPASS_ID"),
             password: requiredSecret(env.GLOBALPASS_PASSWORD, "GLOBALPASS_PASSWORD"),
-            relayToken: requiredSecret(env.RELAY_TOKEN, "RELAY_TOKEN"),
-            relayUrl: withRunId(env.RELAY_PUBLIC_URL, runId),
+            relayUrl: withRunId(INTERNAL_RELAY_URL, runId),
           }),
         }),
       );
