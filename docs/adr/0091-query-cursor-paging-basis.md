@@ -94,7 +94,8 @@ intent or filter, or a stated knowledge cutoff that differs.
   sources (`contextInputs` in `services/app/src/agent-service.ts`), so a
   publication change that does not move it keeps the same basis: a release
   activation onto candidate runs older than the newest visible run, or a
-  rollback to an earlier run ([release adoption](../release-adoption.md)).
+  rollback to an earlier run (neither has existed since
+  [ADR 0162](0162-remove-release-candidates.md)).
   A page read after such a change can repeat or skip rows of the page before
   it. The old binding did not detect this either; it only made every later
   page `stale_context`. `contextId` pins the same marker. A marker that moves

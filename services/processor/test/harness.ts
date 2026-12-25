@@ -80,8 +80,7 @@ export async function applyMigration(db: D1Database, name: string): Promise<void
 
 /** `migrations` defaults to every Layer B migration; an upgrade test passes
  * the subset that represents the deployed schema and applies the rest later.
- * `vars` are Worker configuration variables - `RELEASE_CANDIDATES_ENABLED` is
- * the A04 flag, absent by default exactly as in production. */
+ * `vars` are Worker configuration variables. */
 export async function startPipeline(
   migrations: readonly string[] = layerBMigrations(),
   vars: Record<string, string> = {},

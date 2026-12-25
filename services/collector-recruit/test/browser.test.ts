@@ -250,6 +250,20 @@ test("a script that sends the signature twice is stopped", async () => {
   expect(posts).toEqual([ORIGIN + "/member/passkey/first/"]);
 }, 60_000);
 
+test("a page can put its own toJSON on the answer, as @github/webauthn-json does", async () => {
+  pages[LOGIN] = LOGIN_PAGE.replace(
+    "const form =",
+    `(function () { "use strict"; const { id, response } = answer; answer.toJSON = () => ({
+      id, signature: btoa(String.fromCharCode(...new Uint8Array(response.signature))) }); })();
+    const form =`,
+  );
+  const session = await open("ponta");
+  await session.signIn();
+  await session.close();
+  expect(posts).toEqual([LOGIN_POST]);
+  expect(lines.join()).toContain('"login-posts"');
+}, 60_000);
+
 test("a page whose script fails with the answer says where, without a value", async () => {
   pages[LOGIN] = LOGIN_PAGE.replace(
     "const form =",

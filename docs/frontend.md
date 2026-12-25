@@ -163,7 +163,10 @@ flight. Waiting is `aria-disabled` and ignores a press rather than `disabled`
 (`BusyButton`, as for the plan buttons and the retries), so a button the owner
 pressed, or sits on during a background read, keeps the focus; a button with
 nowhere to go (no earlier page, no more rows) is `disabled`. The 監査ログ,
-依頼の一覧, latest balance and evidence browser lists use it.
+依頼の一覧, latest balance, evidence browser and 振替・売買の記録 lists use it.
+振替・売買の記録 also keeps the page shown until the next one is read, and a
+later page that cannot be read offers 最初のページから読み直す: a cursor the
+server refuses is refused again on a retry.
 
 The 口座・銘柄 lists the server pages by offset name the rows a page shows
 (1–2件); these reads count no total. A page with no rows says 表示なし, and only

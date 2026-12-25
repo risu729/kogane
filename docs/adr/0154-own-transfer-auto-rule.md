@@ -163,8 +163,11 @@ a refused batch writes nothing.
   next capture, or at the next ownership or mapping.
 - A pair whose counterpart row is not stored yet is counted
   `counterpart_missing` and read again when either row is captured again.
-- The proposal stays listed with its event; no screen lists own transfers yet.
-  The list and its undo form are the next PR of #549.
+- The proposal stays listed with its event. The page 振替・売買の記録
+  (`/activity`) lists the recorded transfers and offers the form that plans a
+  withdrawal; it reads `GET /api/v2/activity` narrowed to the kind `transfer`,
+  the answer `kogane.events.read` gives
+  ([ADR 0081, amendment of 2026-12-24](0081-ui-parity-through-mcp.md#amendment-one-event-kind-the-trade-date-basis-and-a-page-2026-12-24)).
 
 ## Verification
 

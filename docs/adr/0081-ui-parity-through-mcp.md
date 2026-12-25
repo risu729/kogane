@@ -1009,6 +1009,9 @@ identifier's namespace, scope and value stay out of the graph.
 
 - Status: proposed
 - Date: 2026-12-05
+- Superseded in part by the
+  [2026-12-25 amendment](#amendment-an-overloaded-read-is-repeated-once-2026-12-25):
+  one repeat instead of two.
 
 ### Context
 
@@ -1086,3 +1089,105 @@ raised refusal is answered at once without a log line.
 `packages/collection/test/error-kind.test.ts` maps D1's documented error
 messages to their classes. `services/app/test/agent-read-store-failure.test.ts`
 still finds no failure text in any answer, log line or record.
+
+## Amendment: one event kind, the trade-date basis, and a page (2026-12-24)
+
+- Status: accepted (decided by an agent on merit, within the design of
+  [ADR 0154](0154-own-transfer-auto-rule.md) and
+  [ADR 0157](0157-trade-events.md) the owner approved on 2026-12-24)
+- Date: 2026-12-24
+- Tracking: [issue 549](https://github.com/risu729/kogane/issues/549)
+
+### Context
+
+Two rules now record events nobody confirmed one by one: transfers between the
+owner's accounts and securities trades. The owner has to be able to see them
+and take a wrong transfer back. `GET /api/v2/activity` and
+`kogane.events.read` already answer recorded events with their legs, evidence
+and decision, but a list of the transfers also held every card settlement, and
+a trade was not listed at all: its leg is on the basis `trade-date`.
+
+### Options considered
+
+1. **A new route and tool for own transfers.** A second answer for rows the
+   activity list already holds, and a third one for trades.
+2. **The page reads the whole activity list and hides the other kinds.** Its
+   pages would hold a varying number of transfers, and its counts would be
+   wrong.
+3. **One more filter and one more basis on the existing list (chosen).**
+
+### Decision
+
+1. `basis` also takes `trade-date`. The bases are still never mixed.
+2. `kind` narrows the filtered list to one event kind (`ECONOMIC_EVENT_KINDS`).
+   It is tested first, on the row the walk already holds, so a revision of
+   another kind reads no leg. A kind that does not exist is
+   `400 invalid_query` with `kind:format`; the tool's schema refuses it before.
+   Cursors are bound to it. A filtered cursor issued before this change is
+   refused with `cursor_mismatch`; it only has to be read from the start.
+3. The page 振替・売買の記録 (`/activity`, `apps/web/src/pages/Activity.tsx`)
+   lists one kind at a time: transfers with their two accounts and the amount,
+   trades with the quantity bought or sold, each with links to the provider's
+   own rows. It sorts within one page, says so when there are several, and adds
+   nothing up. A transfer has a form that plans `economic-event.withdraw`; the
+   confirmation page approves and commits it. A trade has none, because its rule
+   follows the provider's list (ADR 0157).
+4. Names of accounts and securities come from the first page of the identity
+   lists. A row without a name there shows its id.
+
+### Verification
+
+`packages/read-model/test/events-filters.test.ts` (the filter against the
+shipped list narrowed in memory),
+`services/processor/test/events-filters-cost.test.ts` (the plan and the rows
+read), `services/app/test/page-read-events-filters.test.ts` (route and tool
+alike, the page's own check of the answer) and
+`apps/web/test/activity.browser.test.ts`.
+
+## Amendment: an overloaded read is repeated once (2026-12-25)
+
+- Status: accepted (owner, 2026-12-25 12:05 UTC)
+- Date: 2026-12-25
+
+### Context
+
+On 2026-12-25 between 06:53 and 06:56 UTC a run of MCP calls read about 290
+million rows of CORE in four minutes. 51 UI and MCP reads of that day failed as
+`overloaded`, most of them in these minutes, and lanes of the 06:50 Processor
+tick failed too. Each of those calls counted whole relations first, which
+[#2302](https://github.com/risu729/kogane/pull/2302) removed. The repeats made
+it worse: `catalogue` runs the whole operation again, the statements that had
+already answered included, so one call could read its rows three times, and most
+when the store was busiest. On the five days before, 0 to 6 reads a day failed
+this way.
+
+### Options considered
+
+1. Keep two repeats, after 0.5 and 2 s.
+2. **One repeat, after 2 to 3 s (chosen).** D1 judges its load over 10 seconds,
+   so the later repeat has the better chance; neither is sure to pass.
+3. Repeat only the statement that was refused. It would touch about 70 read
+   paths, for little gain once the opening counts are gone.
+4. Refuse expensive MCP reads by a limit. It would refuse the owner's own
+   questions.
+
+### Decision
+
+Option 2: `OVERLOADED_READ_RETRY_DELAYS_MS` is one wait of 2,000 ms plus up to
+half again at random. What is repeated, the answer and the log line are
+unchanged; `attempts` is now at most 2. The owner's daily check of production, a
+scheduled agent task outside this repository, reports a day in which CORE read
+more than 700 million rows or more than 10 reads failed as overloaded.
+
+### Consequences
+
+- A read adds at most one more run of itself to a busy store.
+- An overload that only the second repeat would have outlasted now fails.
+- A read that fails does so 2 to 3 s and one run after the first refusal, not
+  2.5 to 3.75 s and two runs.
+
+### Verification
+
+`services/app/test/catalogue-retry.test.ts`: an overloaded read answers on its
+second run after a wait within the bounds, and a lasting overload answers `503`
+after two runs with one closed log line.

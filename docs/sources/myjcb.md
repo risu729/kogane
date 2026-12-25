@@ -1902,11 +1902,11 @@ collector, and extractor are unchanged (ADR 0004).
 
 Counts-only replay also selects MyJCB, passes the latest completed
 (`ok`/`absent`) metadata projection's state/period from the extractor release
-read by the processor (`active_releases` row, or `legacy-metadata-v1` if absent)
-to the parser, and outputs skip-page structure: h1 count, as-of-heading count,
-children of each `detail-list-01`, head children/whether the three cells match
-expectations, and structure/count of each `content` row. Tags use a closed list,
-classes only those read by the reader; no text/attribute values are output.
+read by the processor (`legacy-metadata-v1`) to the parser, and outputs
+skip-page structure: h1 count, as-of-heading count, children of each
+`detail-list-01`, head children/whether the three cells match expectations, and
+structure/count of each `content` row. Tags use a closed list, classes only
+those read by the reader; no text/attribute values are output.
 
 Observation requested from the owner (one execution; output only codes,
 booleans, counts, closed names):

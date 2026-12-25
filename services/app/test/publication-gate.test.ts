@@ -1,7 +1,6 @@
-// Candidate invisibility proof (D03, PR-05 step 4 preparation). A successful
-// parse run that is not in the publication projection, and that superseded
-// nothing, is what a future candidate result looks like. Every reader path
-// of the evidence browser must leave it out, while the consistency view of
+// Publication proof (D03, PR-05). The fixture holds a "candidate": a successful
+// parse run that is not in the publication projection and that superseded
+// nothing. Every reader path of the evidence browser must leave it out, while the consistency view of
 // migration 0026 lists it for the audit path. Publishing it through the same
 // pointer move the writer performs is what makes it visible, and only that.
 import { d1Executor } from "../../../packages/read-model/src/d1.ts";

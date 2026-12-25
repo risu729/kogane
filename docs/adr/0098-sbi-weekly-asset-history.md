@@ -198,3 +198,38 @@ the tool give the same summary (170 points each, the missing week named),
 narrowing by metric, category and week range, a two-page `full` walk that
 lists every point once by following only `next.arguments`, and the closed
 refusal codes.
+
+## Amendment 2026-12-24: month-end values of SBI VCトレード in the same read
+
+SBI VCトレード's monthly report states each currency's balance, rate and yen
+value on the last day of the month and their total
+([#1249](https://github.com/risu729/kogane/issues/1249)). The parser
+`sbi-vc-month-end-valuations` publishes them as valuations, with subjects
+`portfolio:month-end:<currency>` and `portfolio:month-end:ALL`.
+
+The route and the MCP read take `source`: `sbi-securities` (the default, the
+answer above unchanged) or `sbi-vc-trade`. A second route and tool would have
+had the same authority, paging and point shape. The two are never added or
+listed together: one is weekly and in categories, the other monthly and in
+currencies.
+
+- Only `sbi-vc-trade` takes `currency`; only `sbi-securities` takes `profile`,
+  `category` and `metric`. The other source refuses them with
+  `400 invalid_query`, so a filter is never ignored.
+- A month is taken as a whole from its latest report with a published parse, not
+  point by point as for the weekly history. A report is complete for its month,
+  so a currency that only an older copy names was corrected away, and the rows
+  listed always belong to the total beside them.
+- The summary has a line per currency. A currency with a zero balance has no
+  point, so a gap in its line while `ALL` has the month means none was held.
+- Every daily run stores every report again, so the ranked rows grow with runs
+  times months. Only the reports' `ALL` rows are ranked (one per report, found
+  through the index on account and subject), and
+  the other rows are read by parse for the reports that won. The read is on
+  demand, no screen or lane calls it, and the summary walks at most 20 pages, as
+  above. On a synthetic SQLite store of 365 runs with 48 months and 15
+  currencies a page took under half a second.
+
+Verification: the same test file seeds a month stored three times (the newest
+copy with a failed parse), a month without a report and a month without one
+currency, and checks the summary, the points, `currency`, and the refusals.

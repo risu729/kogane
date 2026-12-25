@@ -96,11 +96,16 @@ export function passkeyBridge(
       const waiting = (answer: Answer) => {
         if (!answer) return reject(refused());
         const field = (name: string) => decode(answer[name] ?? "");
+        // Writable as in the browser's own answer: @github/webauthn-json puts its
+        // `toJSON` on it.
         const own = (prototype: object, values: Record<string, unknown>) =>
           Object.create(
             prototype,
             Object.fromEntries(
-              Object.entries(values).map(([key, value]) => [key, { value, enumerable: true }]),
+              Object.entries(values).map(([key, value]) => [
+                key,
+                { value, enumerable: true, configurable: true, writable: true },
+              ]),
             ),
           );
         const id = answer["credentialId"]!;

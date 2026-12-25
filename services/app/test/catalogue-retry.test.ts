@@ -1,6 +1,6 @@
 // A read the store refuses as overloaded is repeated before it becomes
 // `503 catalogue_read_failed`, and a read that fails is logged as one closed
-// line (ADR 0081, amendment of 2026-12-05).
+// line (ADR 0081, amendments of 2026-12-05 and 2026-12-25).
 import { afterEach, expect, it, vi } from "vitest";
 import { HttpError } from "../src/http";
 import { catalogue, catalogueTool, OVERLOADED_READ_RETRY_DELAYS_MS } from "../src/read";
@@ -31,18 +31,16 @@ function failingTimes(times: number, message: string) {
 it("repeats an overloaded read after a jittered backoff and answers it", async () => {
   const log = vi.spyOn(console, "error");
   const { waits, wait } = recordingWait();
-  const read = failingTimes(2, OVERLOADED);
+  const read = failingTimes(1, OVERLOADED);
   expect(await catalogue(read.read, wait)).toBe("answered");
-  expect(read.calls()).toBe(3);
-  expect(waits).toHaveLength(2);
-  OVERLOADED_READ_RETRY_DELAYS_MS.forEach((delay, index) => {
-    expect(waits[index]).toBeGreaterThanOrEqual(delay);
-    expect(waits[index]).toBeLessThan(delay * 1.5);
-  });
+  expect(read.calls()).toBe(2);
+  expect(waits).toHaveLength(1);
+  expect(waits[0]).toBeGreaterThanOrEqual(2_000);
+  expect(waits[0]).toBeLessThan(3_000);
   expect(log).not.toHaveBeenCalled();
 });
 
-it("answers catalogue_read_failed once the repeats are spent, with one closed log line", async () => {
+it("answers catalogue_read_failed once the one repeat is spent, with one closed log line", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const { waits, wait } = recordingWait();
   const read = failingTimes(Infinity, OVERLOADED);
@@ -57,7 +55,7 @@ it("answers catalogue_read_failed once the repeats are spent, with one closed lo
         event: "catalogue_read_failed",
         errorName: "Error",
         errorKind: "overloaded",
-        attempts: 3,
+        attempts: 2,
       }),
     ],
   ]);

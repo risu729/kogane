@@ -130,6 +130,8 @@ export type Route =
   | { name: "reportedState" }
   /** One account's balances reconstructed from adopted events beside the reported ones. */
   | { name: "reconstructedState" }
+  /** The transfers and securities trades recorded by rule (ADR 0154, ADR 0157). */
+  | { name: "activity" }
   | { name: "identities" }
   /** The instrument candidate review (ADR 0055). */
   | { name: "instrumentCandidates" }
@@ -207,6 +209,7 @@ export function matchRoute(path: string): Route {
     if (first === "profit-loss") return { name: "profitLoss" };
     if (first === "state") return { name: "reportedState" };
     if (first === "reconstruction") return { name: "reconstructedState" };
+    if (first === "activity") return { name: "activity" };
     if (first === "identities") return { name: "identities" };
     if (first === "rewards") return { name: "rewards" };
     if (first === "reconciliation") return { name: "reconciliation" };

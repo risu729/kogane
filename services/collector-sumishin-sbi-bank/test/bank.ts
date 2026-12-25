@@ -9,7 +9,15 @@ export const CUSTOMER_NUMBER = "9900000001";
 const API = "https://api.www.netbk.co.jp/web/";
 const HOME = "/contents/pages/wpl010002/i010002CT/DI01000200?CallerScreen=1";
 
-/** The page also asks by itself when it opens, as an offer beside its form. */
+const call = (name: string) => `fetch("${API}login/v1/${name}", { method: "POST", body: "{}" })`;
+
+/** The link and the two calls of the login page, without a passkey request. */
+export const loginLink = (pressed = "") =>
+  `<a href="#" onclick='${call("doPasskeyLogin")};${pressed}'>パスキーでログイン</a>` +
+  `<script>${call("doAutoFilLogin")}</script>`;
+
+/** The page also asks by itself when it opens, as an offer beside its form. A
+ * press before that is lost. */
 export const LOGIN_PAGE = `<h1>ログイン</h1><a href="#" id="passkey"> パスキーで
 ログイン </a><script>
 const get = (extra) => navigator.credentials.get({
@@ -18,11 +26,16 @@ const get = (extra) => navigator.credentials.get({
   }, ...extra,
 });
 const offer = new AbortController();
-get({ mediation: "conditional", signal: offer.signal }).catch((error) => { window.offered = error.name; });
-document.querySelector("#passkey").onclick = async (event) => {
-  event.preventDefault();
+setTimeout(async () => {
+  await ${call("doAutoFilLogin")};
+  get({ mediation: "conditional", signal: offer.signal }).catch((error) => { window.offered = error.name; });
+  document.querySelector("#passkey").onclick = signIn;
+}, 500);
+async function signIn(event) {
+  event?.preventDefault();
   offer.abort();
   try {
+    await ${call("doPasskeyLogin")};
     const credential = await get();
     if (!(credential instanceof PublicKeyCredential) || !(credential.response instanceof AuthenticatorAssertionResponse)) throw Error();
     const text = new TextDecoder();
@@ -31,7 +44,7 @@ document.querySelector("#passkey").onclick = async (event) => {
     const response = await fetch("${API}login", { method: "POST", body: JSON.stringify(sent) });
     location.href = (await response.json()).next;
   } catch { document.body.append("ログインできません"); }
-};
+}
 </script>`;
 
 /** Loads one address when it opens and draws nothing. */

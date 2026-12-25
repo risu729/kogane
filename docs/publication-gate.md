@@ -1,15 +1,15 @@
 # Publication gate: adopted parse results as an explicit projection
 
-Design-review finding D03 (PR-05 / A05), steps 1-3 of the migration order
-the review calls "the most dangerous trap": readers decided what is current
-from `parse_runs.status = 'ok' AND superseded_by_parse_run_id IS NULL`, so any
+Design-review finding D03 (PR-05 / A05), steps 1-3 of the migration order the
+review calls "the most dangerous trap": readers decided what is current from
+`parse_runs.status = 'ok' AND superseded_by_parse_run_id IS NULL`, so any
 successful parse run that superseded nothing became visible the moment it was
-written. A shadow or candidate run could never have existed safely. This
-change makes adoption an explicit, atomically maintained pointer, moves every
-normal reader onto it, and proves that a successful run outside the pointer
-is invisible. It does **not** add candidate runs, releases, activation or
-fingerprints; those are steps 4 and 5, added by A04 behind
-`RELEASE_CANDIDATES_ENABLED` and documented in `docs/release-adoption.md`.
+written. This change makes adoption an explicit, atomically maintained pointer,
+moves every normal reader onto it, and proves that a successful run outside the
+pointer is invisible. Steps 4 and 5, unpublished results that are compared and
+then activated, were added by A04 and removed again on 2026-12-25 without having
+been used ([ADR 0162](adr/0162-remove-release-candidates.md)). What A04 records
+about the code behind a result is in [parser releases](release-adoption.md).
 
 Nothing here changes Layer A/B evidence, parser versions, supersession
 maintenance, response shapes or the set of rows readers see today. Verified
@@ -21,7 +21,7 @@ locally with synthetic data only; no production claim is made.
 | --------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Execution attempt     | Did the parser run; where did it fail?                     | `parse_runs` (`pending` / `ok` / `error`), `observation_parse_jobs`. Append-only once terminal, as before.                                                                 |
 | Transformation result | What did this input and this parser version produce?       | `parse_runs` row plus its observation rows. Immutable.                                                                                                                     |
-| Adopted release       | Which result do normal reads use for this artifact/parser? | `published_parse_runs` (pointer, mutable through the writer only) with `publication_events` (append-only history). `release_id` is NULL until an activation sets it (A04). |
+| Adopted release       | Which result do normal reads use for this artifact/parser? | `published_parse_runs` (pointer, mutable through the writer only) with `publication_events` (append-only history). `release_id` is always NULL (only an activation set it).  |
 | Read snapshot         | Which evidence did one report actually use?                | Unchanged: the complete-snapshot CTEs still choose the latest complete capture, now over published runs only.                                                              |
 
 Success and adoption are two facts. For the compatibility period they still
@@ -33,9 +33,9 @@ transaction; but a reader can no longer confuse them.
 `published_parse_runs` — one row per `(fetch_artifact_id, parser_name)`:
 
 - `parse_run_id` names the adopted run; `parser_version`, `published_at`,
-  `publication_kind` (`normal` | `activation` | `rollback`) and `release_id`
-  (NULL for a normal publication; set by an A04 activation) describe the
-  pointer.
+  `publication_kind` and `release_id` describe the pointer. Every row is
+  `normal` with a NULL `release_id`; the schema still allows the kinds
+  `activation` and `rollback`, which nothing writes.
 - Triggers: a row may only name a run of the same artifact and parser with
   `status = 'ok'` (insert and update); rows are never deleted. A unique index
   on `parse_run_id` means a run is adopted only under its own key.
@@ -44,8 +44,8 @@ transaction; but a reader can no longer confuse them.
 
 `publication_events` — append-only: `fetch_artifact_id`, `parser_name`,
 `previous_parse_run_id` (NULL for a first publication), `new_parse_run_id`,
-`kind` (`normal` | `activation` | `rollback` | `backfill` | `repair`),
-`actor` (`pipeline`, `migration:0026`, or an operator id), `reason`,
+`kind` (`normal` | `activation` | `rollback` | `backfill` | `repair`), `actor`
+(`pipeline`, `migration:0026`, `migration:0188`, or an operator id), `reason`,
 `occurred_at`. A trigger requires the new run to be `ok`.
 
 ### Event self-reference guard (migration 0036)
@@ -185,42 +185,37 @@ the replay-plan estimate and `/status` freshness kept reading
   records: the read model's legacy concept (1),
   `packages/storage-d1/src/atomic/publication.ts` (6: the projection writer,
   its note and the supersession batch that moved there from `worker.ts`), the
-  candidate writer in `services/processor/src/release-adoption.ts` (1), the
   PoC `store.ts` (4). One more occurrence fails until the number is changed in
   review;
 - `packages/storage-d1/migrations/core/*.sql` may state it only up to 0026, the
-  migration that introduced the projection and backfilled it from that rule;
+  migration that introduced the projection and backfilled it from that rule, and
+  in 0188, which published the remaining unpublished results;
 - `status = 'ok'` outside tests appears only in the reviewed writers and the
   named concept, again with exact counts: it is the execution-attempt fact,
   never the publication fact.
 
-## Candidate invisibility (step 4)
+## A successful run outside the pointer is invisible
 
-`services/app/test/publication-gate.test.ts` seeds a published
-parse, then an `ok` run of the same artifact and parser that is neither
-published nor superseded (what a future candidate looks like), plus a later
-capture of the same snapshot dataset whose only parse is such a run, plus a
-sealed identity interpretation of the candidate. It asserts that the
+`services/app/test/publication-gate.test.ts` seeds a published parse, then an
+`ok` run of the same artifact and parser that is neither published nor
+superseded, plus a later capture of the same snapshot dataset whose only parse
+is such a run, plus a sealed identity interpretation of it. It asserts that the
 transaction, balance, position, balance-history, overview, artifact,
 artifact-list, observation-detail, filter-option, snapshot-selection, identity
 coverage/accounts, `current_identity_observations` and organization paths all
 leave it out, and that `publication_gate_mismatches` lists it. Adopting it
 through the same pointer move the writer performs flips exactly those paths.
 
-`publication_gate_mismatches` treats such a run as `legacy_only`. That is
-correct for the compatibility period, when every `ok` unsuperseded run is a
-normal publication an old writer may have left without a pointer - and it is
-why a distinct candidate state had to exist before any candidate was written.
-
-Migration 0028 adds that state (`parse_run_candidates`) and, with it,
-`publication_gate_gaps`, defined over this view: the same comparison minus
-candidate results and minus runs an adoption replaced, which are expected `ok`
-unsuperseded runs rather than gaps. Defining it over the view rather than
-restating the rule is what keeps the two from drifting.
-`/publication/consistency` and `/publication/repair` read the gaps view, so the
-repair route can never publish a candidate; the mismatch view keeps its original
-meaning as the audit path. `release-candidates.test.ts` in the evidence browser
-proves both halves with the rows the candidate lane actually writes.
+`/publication/consistency` and `/publication/repair` read
+`publication_gate_gaps` (migration 0028): the same comparison minus the rows of
+`parse_run_candidates` and minus runs an activation replaced. No activation was
+ever made, and no writer of this build stores a candidate, so a run that a
+writer left out is `legacy_only` there and the repair publishes it. The
+exception is a result that a build with the candidate code stores after
+migration 0188 ran, in the minutes before the new Processor is live or after a
+rollback: neither route shows it.
+`SELECT count(*) FROM parse_run_candidates WHERE state<>'adopted'` finds it, and
+the migration that drops the table settles it first.
 
 ## Operations
 
@@ -232,8 +227,7 @@ proves both halves with the rows the candidate lane actually writes.
   `limit` (default 200, max 1000) gap runs the pointer does not name, one
   `repair` event each with the operator id; returns `repaired` and
   `remaining`. Idempotent; `actor` must match `^[a-z0-9][a-z0-9._:@-]{0,99}$`
-  and may not be `pipeline`. It never publishes a candidate result and never
-  re-publishes a run an activation replaced, because neither is a gap.
+  and may not be `pipeline`.
 - `scripts/status.ts` prints the mismatch counts next to coverage.
 
 ## Deploy order
@@ -256,23 +250,13 @@ production Worker rollback.
 
 ## Rollback
 
-- Before candidates were enabled (`services/processor/wrangler.jsonc` now
-  declares `RELEASE_CANDIDATES_ENABLED: "true"`, so this case is historical):
-  the previous evidence-browser and observation-pipeline builds still read and
-  write the legacy rule, and the projection is kept consistent by the writer or
-  by repair, so rolling either Worker back is safe. Rolling back the migration
-  is not needed and not supported: the tables are additive and nothing depends
-  on their absence.
-- **Forbidden once candidates are enabled** (A04,
-  `RELEASE_CANDIDATES_ENABLED = "true"`): rolling back to a build that does not
-  know the gate, because its readers would show every `ok` unsuperseded run,
-  candidates included. A build between this change and A04 is also unsafe once
-  candidates exist, because its publish batch supersedes them, which turns a
-  candidate into replaced history that the browser's history views do show.
-  **Minimum rollback build from the first time the flag is "true": the A04
-  build.** Turning the flag off is safe and is the first step of any incident
-  response. Pointer rollback (`publication_kind = 'rollback'` events) and
-  Worker rollback stay separate runbooks; see `docs/release-adoption.md`.
+- Worker rollback targets must know the publication gate and must be at or above
+  the [rollback floor](ci-cd.md). A build that still has the candidate code
+  finds every candidate settled and marked `adopted`, so it changes nothing a
+  reader sees until somebody requests a replay, whose results it would again
+  keep unpublished.
+- Rolling back the migration is neither needed nor supported: the tables are
+  additive and nothing depends on their absence.
 
 ## Invariants kept and how they were verified
 

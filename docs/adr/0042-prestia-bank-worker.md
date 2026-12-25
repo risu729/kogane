@@ -340,20 +340,23 @@ would change its description and lose its rate when its statement appears).
 
 Consequences: activity parser 1.1.0 states the key, and stored activity pages
 are published at 1.0.0, without it. The public replay operation was requested
-for them on 2026-12-24, but its results are release candidates
-([observation lanes](../observation-lanes.md)), and the normal lanes skip an
-artifact that has a result at the version, so those pages stay at 1.0.0 until
-the release is [activated](../release-adoption.md) or a later parser version
-reads them. The current-transaction read therefore derives the key of a 1.0.0
-row from its account, currency, date, amount and its index among the capture's
-equal rows, which is what 1.1.0 writes, and ranks it as an activity row. That
-branch stays while a page is published at 1.0.0. Two 7-digit accounts with the
-same last three digits would share keys, because the statements do not tell them
-apart; one statement holding both is refused, and the contract has one such
-account. Two equal movements on one day have no order both pages share, so the
-pairing of descriptions within such a pair is not certain; the count and the sum
-are. Money Forward stays a separate source, as for the other banks. Statement
-rows are bank movements; no event is written from them.
+for them on 2026-12-24, when its results still became release candidates
+([observation lanes](../observation-lanes.md#bounded-operator-replay)), and the
+normal lanes skip an artifact that has a result at the version, so those 48
+pages stayed at 1.0.0 until migration 0188 published those results
+([ADR 0162](0162-remove-release-candidates.md)). Nothing was missing: on
+2026-12-25 both versions held the same rows, with the same amounts, dates and
+descriptions and the same derived key. The current-transaction read therefore
+derives the key of a 1.0.0 row from its account, currency, date, amount and its
+index among the capture's equal rows, which is what 1.1.0 writes, and ranks it
+as an activity row. That branch stays while a page is published at 1.0.0. Two
+7-digit accounts with the same last three digits would share keys, because the
+statements do not tell them apart; one statement holding both is refused, and
+the contract has one such account. Two equal movements on one day have no order
+both pages share, so the pairing of descriptions within such a pair is not
+certain; the count and the sum are. Money Forward stays a separate source, as
+for the other banks. Statement rows are bank movements; no event is written from
+them.
 
 Verification: parser tests on synthetic PDFs with the observed positions, a
 read-model test of the preference, and a Processor test from run plan to one

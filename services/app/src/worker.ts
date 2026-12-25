@@ -170,7 +170,7 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   // The yen value of a date's assets; served where the reported state is (ADR 0056).
   const assetValueResponse = await catalogue(() => assetValueApi(request, env, url, subject));
   if (assetValueResponse) return assetValueResponse;
-  // Reader authority and read-only: the weekly portfolio valuation points (ADR 0098).
+  // Reader authority and read-only: the portfolio valuations two providers state (ADR 0098).
   const valuationsResponse = await catalogue(() =>
     portfolioValuationsApi(request, env, url, subject),
   );

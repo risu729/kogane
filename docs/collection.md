@@ -951,9 +951,10 @@ one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
 
 ### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
 
-The [Worker](../services/collector-wester-points/README.md) reads its login from
-Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
-with a fresh Browser Run session and reads the
+The [Worker](../services/collector-wester-points/README.md) signs in once with a
+passkey signature from Recludat
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)) in a fresh Browser Run
+session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
 CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
 the run.
@@ -2045,7 +2046,8 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   Tokyo year; annual zero is explicit complete-empty index evidence. Each listed
   annual report is stored in its own unit under the key
   `annual-report-YYYYMMDD-<sha256>.pdf`, registered without a dataset or parser.
-  Daily reports and valuation history remain uncollected.
+  Daily reports remain uncollected. The month-end values in the monthly PDFs are
+  the only valuation history read; the P&L CSV's prices are not.
   `report-month-list-YYYY-page-NNNN`, `report-pnl-list-YYYY`,
   `report-annual-list-page-0001` and the P&L comparison JSON stay raw evidence.
   The document datasets are `monthly-report-pdf` and `pnl-data-zip`, with

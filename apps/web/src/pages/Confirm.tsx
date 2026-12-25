@@ -35,6 +35,7 @@ import { CardSettlementDetails } from "../reconciliation-display.tsx";
 import { BusyButton } from "../busy-button.tsx";
 import { Link } from "../router.tsx";
 import { Badge, EmptyState, Kv, KvRow, Notice, Nullable, Panel, QueryBoundary } from "../ui.tsx";
+import { WithdrawnTransfer } from "../withdrawn-transfer.tsx";
 import {
   COMMAND_KIND_LABELS,
   CommandError,
@@ -47,6 +48,9 @@ import {
   type ReceiptView,
   type SimulationReportView,
 } from "../command-api.ts";
+
+/** What a plan names a recorded event by. */
+const EVENT_SUBJECT = "economic-event:";
 
 const RECEIPT_STATE: Record<string, { tone: "ok" | "warn" | "bad"; label: string; note: string }> =
   {
@@ -233,6 +237,14 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
     settlementRevisionMatches &&
     settlementActionAllowed;
 
+  // Taking a recorded transfer back cannot be undone: the screen names it.
+  const withdrawnTransferId =
+    report.data?.simulation.kind === "economic-event.withdraw"
+      ? (report.data.simulation.targets
+          .find((target) => target.subjectRef.startsWith(EVENT_SUBJECT))
+          ?.subjectRef.slice(EVENT_SUBJECT.length) ?? null)
+      : null;
+
   // A pending-to-posted review (relation.accept / relation.reject carrying
   // the proposal marker): the candidate is read back from the purchases the
   // plan pinned (whichever lists it), and approval waits until every pin is
@@ -327,7 +339,12 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
       setReceipt(value);
       // Read the item the plan reviewed again, so its panel shows it after
       // the decision rather than the answer read before it.
-      for (const queryKey of [["card-settlements"], ["card-ownership"], ["card-purchases"]])
+      for (const queryKey of [
+        ["card-settlements"],
+        ["card-ownership"],
+        ["card-purchases"],
+        ["activity"],
+      ])
         void client.invalidateQueries({ queryKey });
     },
   });
@@ -626,6 +643,12 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
               </Panel>
             ) : null}
 
+            {withdrawnTransferId === null ? null : (
+              <Panel id="withdrawn-transfer" title="取り消す振替">
+                <WithdrawnTransfer eventId={withdrawnTransferId} decided={checksDone} />
+              </Panel>
+            )}
+
             <Panel id="plan-targets" title="対象" count={data.simulation.targets.length}>
               {data.simulation.targets.length === 0 ? (
                 <div className="panel-body">
@@ -684,7 +707,9 @@ export function ConfirmPage({ planId }: { planId: string }): ReactNode {
                   ? "変更計画には件数と対象の識別子を記録します。照合の金額は上の原本・決済情報で確認します。"
                   : requiresPurchaseLink
                     ? "変更計画には件数と対象の識別子を記録します。明細の金額は上の取得元の表示で確認します。"
-                    : "件数と対象の識別子のみです。金額はこの画面では扱いません。"
+                    : withdrawnTransferId !== null
+                      ? "変更計画には件数と対象の識別子を記録します。振替の金額は上の「取り消す振替」で確認します。"
+                      : "件数と対象の識別子のみです。金額はこの画面では扱いません。"
               }
             >
               <div className="panel-body">

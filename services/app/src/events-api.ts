@@ -9,7 +9,7 @@
 //
 // The activity list takes optional filters (ADR 0081, amendment of
 // 2026-11-20): `since` and `before` on when a revision was recorded,
-// `account` and `source`. Without a filter it is the shipped list, paged by
+// `account`, `source` and `kind`. Without a filter it is the shipped list, paged by
 // `offset`, byte for byte. With one it is the same list narrowed, paged by a
 // keyset `cursor` bound to the basis and the filters; each page walks a
 // fixed number of live revisions (`ACTIVITY_FILTER_WALK`).
@@ -23,6 +23,7 @@ import {
   createEventsReader,
   d1Executor,
   isActivityBasis,
+  isActivityKind,
   type ActivityBasis,
 } from "../../../packages/read-model/src/index";
 import { offsetPagedFields } from "../../../packages/observation-shared/src/paging-contract.ts";
@@ -34,7 +35,7 @@ const DEFAULT_ACTIVITY_BASIS: ActivityBasis = "cash-movement";
 export const EVENTS_PAGE_SIZE = 200;
 
 /** The activity filters, in the order they are checked and echoed. */
-const ACTIVITY_FILTER_KEYS = ["since", "before", "account", "source"] as const;
+const ACTIVITY_FILTER_KEYS = ["since", "before", "account", "source", "kind"] as const;
 /**
  * The arguments a filtered activity cursor is bound to, by
  * `kogane.events.read`'s names (the route's path is `view`): a cursor
@@ -75,8 +76,8 @@ function offsetOf(url: Pick<URL, "searchParams">): number {
 /**
  * The activity filters of this query in their compared form, or null when
  * none is given. A malformed value is `400 invalid_query` naming it
- * (`since:format`, `before:format`, `account:format`, `source:format`), and
- * a window with no instant in it is `window:empty`.
+ * (`since:format`, `before:format`, `account:format`, `source:format`,
+ * `kind:format`), and a window with no instant in it is `window:empty`.
  */
 function activityFilters(params: URLSearchParams): ActivityFilters | null {
   if (!ACTIVITY_FILTER_KEYS.some((key) => params.has(key))) return null;
@@ -98,10 +99,13 @@ function activityFilters(params: URLSearchParams): ActivityFilters | null {
   if (accountText !== null && account === null) refused.push("account:format");
   const source = text("source");
   if (source !== null && !SOURCE.test(source)) refused.push("source:format");
+  const kindText = text("kind");
+  const kind = kindText !== null && isActivityKind(kindText) ? kindText : null;
+  if (kindText !== null && kind === null) refused.push("kind:format");
   if (refused.length === 0 && since !== null && before !== null && since >= before)
     refused.push("window:empty");
   if (refused.length > 0) throw new HttpError(400, "invalid_query", refused);
-  return { since, before, account, source };
+  return { since, before, account, source, kind };
 }
 
 /** What a filtered activity cursor is bound to: the route, the basis and every filter. */

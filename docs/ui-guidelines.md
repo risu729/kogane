@@ -96,7 +96,8 @@ page passes when:
   user would meet the answer, a refusal included, back at the top of the
   page. One component, `BusyButton` (`apps/web/src/busy-button.tsx`), does
   this for the review pages' plan buttons (口座の対応候補, 銘柄の同一性の候補,
-  請求と引落の照合候補, 口座の保有者を確認 and カード利用の説明), every
+  請求と引落の照合候補, 口座の保有者を確認, カード利用の説明 and
+  振替・売買の記録), every
   `Pagination` button (the cursor pagers on 監査ログ, 依頼の一覧, the latest
   balances and the evidence browser's lists, their read-again buttons, and
   the offset pagers built on it), and a failed read's 再試行 (`ErrorState` and

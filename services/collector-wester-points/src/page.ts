@@ -2,12 +2,10 @@
 // import or Worker closure may be referenced, even after bundling, and none
 // returns page text other than the inquiry's known labels and numbers.
 
-/** Checks the sign-in form of one phase; `submit` then presses its button. */
-export function loginForm(
-  phase: "empty" | "identified" | "filled" | "submit",
-): "ready" | "challenge" | "unsupported" {
+/** Checks that the page is the observed sign-in form and that nothing is typed.
+ * The form itself is never submitted. */
+export function loginForm(): "ready" | "challenge" | "unsupported" {
   if (location.href !== "https://auth.westjr.co.jp/web/v1/login") return "unsupported";
-  // A challenge can load after the form did, so every phase looks again.
   if (
     Array.from(
       document.querySelectorAll(
@@ -29,40 +27,15 @@ export function loginForm(
     password.type !== "password" ||
     id.name !== "westerId" ||
     password.name !== "password" ||
-    id.readOnly ||
-    password.readOnly ||
-    id.disabled ||
-    password.disabled ||
     !id.getClientRects().length ||
     !password.getClientRects().length ||
     !id.form ||
     password.form !== id.form ||
     id.form.id !== "loginForm" ||
-    id.form.method.toLowerCase() !== "post" ||
-    id.form.enctype !== "application/x-www-form-urlencoded" ||
-    id.form.target ||
-    // The page sets the action when the button is pressed. It never leaves
-    // this origin.
-    new URL(id.form.action).origin !== location.origin ||
-    Boolean(id.value) !== (phase !== "empty") ||
-    Boolean(password.value) !== (phase === "filled" || phase === "submit")
+    id.value ||
+    password.value
   )
     return "unsupported";
-  // The EX and JR Kyushu buttons beside it take other member numbers.
-  const buttons = Array.from(id.form.querySelectorAll("button")).filter(
-    (element) =>
-      element.getClientRects().length && element.innerText.replace(/\s+/gu, "") === "ログイン",
-  );
-  const button = buttons[0];
-  if (
-    buttons.length !== 1 ||
-    !button ||
-    button.type !== "button" ||
-    button.disabled ||
-    button.getAttribute("onclick") !== "loginAction()"
-  )
-    return "unsupported";
-  if (phase === "submit") button.click();
   return "ready";
 }
 
