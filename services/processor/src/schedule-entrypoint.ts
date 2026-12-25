@@ -1,12 +1,12 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker, { meteredInvocation, runScheduled } from "./worker";
+import { LOGIN_NOTICE_MANIFEST_JSON, loginNoticeOffer, loginNoticeReceipt } from "./login-notice";
 import {
-  LOGIN_NOTICE_MANIFEST_JSON,
-  loginNoticeOffer,
-  loginNoticeReceipt,
-  sha256Hex,
-  type OwnerReceipt,
-} from "./login-notice";
+  CARD_USE_NOTICE_MANIFEST_JSON,
+  cardUseNoticeOffer,
+  cardUseNoticeReceipt,
+} from "./card-use-notice";
+import { sha256Hex, type OwnerReceipt } from "./fumi-offer";
 export { ScheduleAlarm } from "./schedule-alarm";
 export class ScheduledPipeline extends WorkerEntrypoint<Env> {
   async runTick(): Promise<void> {
@@ -32,6 +32,25 @@ export class FumiLoginNotice extends WorkerEntrypoint<Env> {
   }
   async receipt(request: unknown): Promise<OwnerReceipt> {
     return loginNoticeReceipt(this.env.DB, request);
+  }
+}
+/**
+ * Fumi hands this entrypoint a copy of each card-use notice (ADR 0159). It
+ * claims nothing: Fumi's own rules still decide what happens to the mail.
+ * Private capability like `FumiLoginNotice`.
+ */
+export class FumiCardUseNotice extends WorkerEntrypoint<Env> {
+  async manifest(): Promise<{ json: string; sha256: string }> {
+    return {
+      json: CARD_USE_NOTICE_MANIFEST_JSON,
+      sha256: await sha256Hex(CARD_USE_NOTICE_MANIFEST_JSON),
+    };
+  }
+  async offer(request: unknown): Promise<OwnerReceipt> {
+    return cardUseNoticeOffer(this.env.DATA, request);
+  }
+  async receipt(request: unknown): Promise<OwnerReceipt> {
+    return cardUseNoticeReceipt(this.env.DATA, request);
   }
 }
 export default worker;
