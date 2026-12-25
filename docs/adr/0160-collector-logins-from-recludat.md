@@ -1,11 +1,13 @@
 # ADR 0160 – Collectors read their login from Recludat at sign-in
 
-- Status: proposed until the PR merges. The owner chose the main points of
-  decision 1 on 2026-12-25: at 03:38 UTC a Worker binding with the address in
-  Kogane's configuration and no list of sites in Recludat, and at 05:17 UTC a
-  check of the calling Worker. How the caller is checked (Cloudflare's identity
-  token), the entrypoint's name, its other properties, decisions 2 to 8 and the
-  order are an agent's design. Nothing is built yet.
+- Status: accepted (merged 2026-12-25 in
+  [#2279](https://github.com/risu729/kogane/pull/2279)). The owner chose the
+  main points of decision 1 on 2026-12-25: at 03:38 UTC a Worker binding with
+  the address in Kogane's configuration and no list of sites in Recludat, and at
+  05:17 UTC a check of the calling Worker. How the caller is checked
+  (Cloudflare's identity token), the entrypoint's name, its other properties,
+  decisions 2 to 8 and the order are an agent's design. Yodobashi's collector is
+  the first to use it.
 - Date: 2026-12-25 UTC
 - Scope: how a collector gets a provider's username, password or passkey
   signature. Session keys, relay tokens and device identifiers stay Worker
@@ -121,20 +123,19 @@ owner's approval for that deletion.
   compares a digest of its login before it takes the lease. The PRs that move
   them say how they meet decisions 4 and 8.
 
-## Open before any code
+## Open until the first production run
 
-- The entrypoint does not exist. Recludat's own project decides on building it,
-  and the closed statuses are settled there too.
+- [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+  is live since 2026-12-25 08:32 UTC and lists the IDs of the Yodobashi, WESTER,
+  Recruit and Smart EX Workers. No Worker of Kogane has called it yet.
 - Kogane's release has not been tried with this binding. Its deploy token gets
-  no rights on the vault Worker.
-- The check of the calling Worker depends on a test by Recludat's project,
-  because identity tokens are in beta. If it fails, the owner decides on another
-  way, and no shared key is added before that. No collector gets the binding
-  until then.
-- If the binding can't be deployed that way, or needs more than decision 1 says,
-  the owner decides again.
+  no rights on the vault Worker. If the binding can't be deployed that way, or
+  needs more than decision 1 says, the owner decides again.
+- Identity tokens are in beta. If the check of the calling Worker fails in use,
+  the owner decides on another way, and no shared key is added before that.
 
 ## Verification
 
-Docs only; nothing was run. The claims about today's collectors were checked
-against the code. Each collector's PR records its first run through Recludat.
+The shared reader and Yodobashi's collector are tested with a synthetic vault
+only. The claims about the other collectors were checked against the code. Each
+collector's PR records its first run through Recludat.

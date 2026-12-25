@@ -5,8 +5,9 @@
 // (https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/).
 // The retired Vpass importer spent that limit on every central call of a
 // registration (issue #87). Its successor registers in process: the Processor
-// holds the whole registration and calls no other Worker, and no collector
-// calls any Worker at all. This guard reads the service-binding graph from the
+// holds the whole registration and calls no other Worker. A collector calls at
+// most one, Recludat's vault for its login (ADR 0160), at most twice before
+// it contacts the provider. This guard reads the service-binding graph from the
 // resource ledger — which `resource-ledger.test.ts` keeps equal to the
 // Wrangler configs on disk — and fails when that stops being true, so a new
 // binding is a decision that has to revisit the invocation arithmetic rather
@@ -14,6 +15,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
+import {
+  LOGIN_READ_ATTEMPTS,
+  RECLUDAT_LOGIN_AUDIENCE,
+} from "../packages/collection/src/recludat-login.ts";
+import { parseJsonc } from "./jsonc.ts";
 import { LEDGER_JSON_PATH, REPO_ROOT } from "./resource-ledger.ts";
 
 interface LedgerWorker {
@@ -34,6 +40,9 @@ for (const worker of workers) {
   for (const binding of worker.serviceBindings) targets.add(binding.service);
   edges.set(worker.name, targets);
 }
+
+/** The collectors that read their login from Recludat instead of a Worker secret. */
+const READ_FROM_RECLUDAT = new Set(["kogane-yodobashi-collector"]);
 
 /** The most Worker invocations a request entering at `name` can chain. */
 function longestChain(name: string, seen: readonly string[] = []): number {
@@ -94,20 +103,52 @@ test("the registration path makes no Service Binding call", () => {
   expect(registration).not.toContain("SCHEDULE_");
 });
 
-test("no collector calls another Worker", () => {
+test("a collector calls no Worker other than the vault that holds its login", () => {
   const collectors = workers.filter((worker) => worker.config.startsWith("services/collector-"));
   expect(collectors.length).toBeGreaterThan(10);
   for (const collector of collectors)
-    expect([collector.config, collector.serviceBindings]).toEqual([collector.config, []]);
+    expect([collector.config, collector.serviceBindings]).toEqual([
+      collector.config,
+      READ_FROM_RECLUDAT.has(collector.name)
+        ? [{ binding: "LOGIN", service: "recludat-vault" }]
+        : [],
+    ]);
 });
 
-test("no request can chain more than three Worker invocations, far below the documented 32", () => {
+test("each login binding names one sign-in page and the audience that the vault accepts", () => {
+  for (const { config } of workers.filter((worker) => READ_FROM_RECLUDAT.has(worker.name))) {
+    const { services, oidc_tokens } = parseJsonc(
+      readFileSync(join(REPO_ROOT, config), "utf8"),
+      config,
+    ) as {
+      services: { entrypoint: string; props: { consumer: string; url: string } }[];
+      oidc_tokens: unknown[];
+    };
+    expect(oidc_tokens).toEqual([{ binding: "IDENTITY", audience: RECLUDAT_LOGIN_AUDIENCE }]);
+    const { entrypoint, props } = services[0]!;
+    expect([entrypoint, props.consumer]).toEqual(["KoganeLogin", "kogane"]);
+    // The vault compares some saved addresses as plain text, so it refuses any
+    // other spelling, such as a missing slash after the host.
+    const url = new URL(props.url);
+    expect([url.protocol, url.href]).toEqual(["https:", props.url]);
+  }
+});
+
+test("no request can chain more than four Worker invocations, and 29 with a login read", () => {
   const chains = [...edges.keys()].map((name) => [name, longestChain(name)] as const);
   const longest = Math.max(...chains.map(([, length]) => length));
-  expect(longest).toBe(3);
-  expect(longest).toBeLessThan(32);
-  // The only chains of two end at the Processor: the App's `PIPELINE`
-  // binding and the local operations configuration's.
+  expect(longest).toBe(4);
+  // The only chains into the Processor start at the App's `PIPELINE` binding
+  // and the local operations configuration's.
+  const entries = ["kogane-evidence-browser", "kogane-observation-ops-local"];
   for (const [name, length] of chains)
-    if (length === 3) expect([...(edges.get(name) ?? [])]).toEqual(["kogane-observation-pipeline"]);
+    if (length === longest) {
+      expect(entries).toContain(name);
+      expect([...(edges.get(name) ?? [])]).toEqual(["kogane-observation-pipeline"]);
+    }
+  // The vault calls other Workers of Recludat for each read, which are not in
+  // this ledger. Recludat's project counted 4 to 13 invocations in its code:
+  // Cloudflare does not say whether a method of a returned object counts.
+  const readAtMost = 13;
+  expect(longest - 1 + LOGIN_READ_ATTEMPTS * readAtMost).toBe(29);
 });

@@ -214,8 +214,8 @@ test.each([
   ["no password", { password: "" }],
   ["a line break after the member id", { memberId: MEMBER.memberId + "\n" }],
   ["a tab in the password", { password: "synthetic\tpassword" }],
-])("%s is not configured, and no browser starts", async (_name, credentials) => {
-  expect(await code(open(credentials))).toBe("not-configured");
+])("%s is unsupported, and no browser starts", async (_name, credentials) => {
+  expect(await code(open(credentials))).toBe("login-unsupported");
   expect(lines).toEqual([]);
 });
 

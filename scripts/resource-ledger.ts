@@ -516,6 +516,7 @@ const EXTRACTED_KEYS = new Set([
   "exports",
   "kv_namespaces",
   "migrations",
+  "oidc_tokens",
   "queues",
   "r2_buckets",
   "secrets",
@@ -606,6 +607,8 @@ export interface WorkerResources {
   browserBinding?: string;
   vpcNetworks: { binding: string; tunnelId?: string; networkId?: string }[];
   serviceBindings: { binding: string; service: string }[];
+  /** Tokens that name this Worker to another service; absent where none is bound. */
+  identityTokens?: { binding: string; audience: string }[];
   assets?: { directory: string; binding?: string };
   varNames: string[];
   requiredSecretNames: string[];
@@ -749,6 +752,14 @@ function readWorker(root: string, configPath: string): WorkerResources {
       binding: text(entry["binding"]) ?? "",
       service: text(entry["service"]) ?? "",
     })),
+    ...(array(config["oidc_tokens"]).length === 0
+      ? {}
+      : {
+          identityTokens: array(config["oidc_tokens"]).map((entry) => ({
+            binding: text(entry["binding"]) ?? "",
+            audience: text(entry["audience"]) ?? "",
+          })),
+        }),
     ...(text(object(config["assets"])["directory"]) === undefined
       ? {}
       : {
@@ -1152,6 +1163,10 @@ export function renderResourceMarkdown(ledger: ResourceLedger): string {
       lines.push(
         `- Service bindings: ${list(worker.serviceBindings.map((entry) => `${entry.binding} → ${entry.service}`))}`,
       );
+      if (worker.identityTokens !== undefined)
+        lines.push(
+          `- Identity tokens: ${list(worker.identityTokens.map((entry) => `${entry.binding} → ${entry.audience}`))}`,
+        );
       lines.push(`- Crons: ${list(worker.crons.map((cron) => `\`${cron}\``))}`);
       if (worker.customDomains !== undefined)
         lines.push(
@@ -1255,6 +1270,11 @@ export function resourceIdentityLines(ledger: ResourceLedger, root = REPO_ROOT):
           ),
         )}`,
         `services=${list(worker.serviceBindings.map((item) => `${item.binding}>${item.service}`))}`,
+        ...(worker.identityTokens === undefined
+          ? []
+          : [
+              `identity-tokens=${list(worker.identityTokens.map((item) => `${item.binding}>${item.audience}`))}`,
+            ]),
         `assets=${worker.assets === undefined ? "-" : `${worker.assets.directory}>${worker.assets.binding ?? "-"}`}`,
         ...(worker.customDomains === undefined
           ? []

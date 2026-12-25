@@ -955,8 +955,9 @@ something the collector does not know, the run fails with `limited-points` or
 
 ### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
 
-The [Worker](../services/collector-yodobashi/README.md) signs in once with a
-fresh Browser Run session and reads the
+The [Worker](../services/collector-yodobashi/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session and reads the
 [account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
 disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
 sign-in stops the run, and the form is never submitted a second time.
