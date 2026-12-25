@@ -365,12 +365,12 @@ test("an answer is described by its keys and kinds, never a value", () => {
       { ...run },
       { page: "date-range-1y", ordinal: 0, path: "/ibank/x.action", ...given },
     );
-  const secret = { Qx7LkpTzRwvBnM2sYhUd: "J Smith", 12345678: "$5.00", when: "3 Jun 2024" };
+  const secret = { Qx7LkpTzRwvBnM2sYhUd: "J Smith", 12345678: "$5.00", date: "3 Jun 2024" };
   const [request, answer] = describe({
     status: 200,
     type: "application/json",
     sent: "refTk=Qx7LkpTzRwvBnM2sYhUd&index=0&selectedAmountFrom=",
-    body: JSON.stringify({ rows: [secret], markup: "<b>Smith</b>", none: null, rate: 1.25 }),
+    body: JSON.stringify({ rows: [secret], html: "<b>Smith</b>", nextPage: null, rate: 1.25 }),
   }).map((line) => JSON.parse(line));
   assert.deepEqual(request.items, [
     "refTk: text 1",
@@ -380,10 +380,31 @@ test("an answer is described by its keys and kinds, never a value", () => {
   assert.deepEqual(answer.items, [
     "rows[]: row 1",
     "rows[].other: money 1, text 1",
-    "rows[].when: date 1",
-    "markup: html 1",
-    "none: null 1",
+    "rows[].date: date 1",
+    "html: html 1",
+    "nextPage: null 1",
     "rate: decimal 1",
+  ]);
+  // An object keyed by data, not by its developer.
+  const payees = { Smith: 1, smith: 1, "john-smith": 2, WOOLWORTHS: "$5.00", "J.Smith": 3 };
+  const [, data] = describe({
+    status: 200,
+    type: "json",
+    sent: "Smith",
+    body: JSON.stringify({
+      ...payees,
+      k9Qz2x: 1,
+      Jun24: 1,
+      tranDate: "",
+      tran_id2: "a",
+      trandate: "",
+    }),
+  }).map((line) => JSON.parse(line));
+  assert.deepEqual(data.items, [
+    "other: integer 6, money 1",
+    "tranDate: empty 1",
+    "tran_id#: text 1",
+    "trandate: empty 1",
   ]);
   // A page, a file or a broken answer is only named.
   const [file] = describe({ status: 200, type: "application/pdf", sent: null, body: "Smith" });

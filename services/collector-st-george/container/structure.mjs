@@ -382,6 +382,28 @@ function valueKind(value) {
   if (/^(?:true|false)$/iu.test(text)) return "boolean";
   return text.startsWith("<") ? "html" : "text";
 }
+// Names an answer's keys use besides WORDS.
+const KEY_WORDS = new Set([
+  ...WORDS,
+  ...(
+    "acct accounts amt attributes bal code content count currency data dates desc detail details " +
+    "error errors header html id index item items key label limit list message messages method name " +
+    "narrative number offset payload record records ref reference response result results row rows " +
+    "sign size status success text time title token total totals tran trans transactions txn txns value"
+  ).split(" "),
+]);
+/**
+ * A key as its developer wrote it, else `other`. An object may be keyed by data
+ * (a payee, a category), so one word must be a known one; a name of several
+ * parts (`tranDate`, `tran_date`) is kept as it is.
+ */
+function keyOf(key) {
+  const known =
+    KEY_WORDS.has(key) ||
+    /^[a-z]+\d*(?:(?:[A-Z][a-z]*|_[a-z]+)\d*)+$/u.test(key) ||
+    /^[a-z]*(?:account|amount|balance|date|description|transaction)[a-z]*$/u.test(key);
+  return (known && nameOf(key)) || "other";
+}
 /** `rows[].amount: money 12, empty 3`: the keys of a value, with the kinds under each. */
 function keysOf(value) {
   const found = new Map();
@@ -400,7 +422,7 @@ function keysOf(value) {
     if (kind === "row") for (const entry of item) visit(entry, path, depth + 1);
     else if (kind === "object")
       for (const [key, entry] of Object.entries(item))
-        visit(entry, `${path}${path && "."}${nameOf(key) ?? "other"}`, depth + 1);
+        visit(entry, `${path}${path && "."}${keyOf(key)}`, depth + 1);
   };
   visit(value, "", 0);
   return [...found].map(

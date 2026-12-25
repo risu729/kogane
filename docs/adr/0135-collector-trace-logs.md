@@ -51,8 +51,11 @@ or description is written.
 
 The first such run (2026-12-25) showed that the history search asks in the
 background. Its answer and the eStatement form's are therefore described as
-well: the names of the keys sent and received, under the same rule as other
-names, with the kinds and counts of their values, never a value.
+well: the names of the keys sent and received, with the kinds and counts of
+their values, never a value. An answer may be keyed by data, such as a payee, so
+a key is written only when it is a word of a fixed list, contains a word such as
+`date`, or has several parts as code names do (`tranDate`). A payee written like
+that would pass; the log is private to the account.
 
 ## Context
 

@@ -43,6 +43,7 @@ const statementForm = (view = "View eStatement") => `
 const backgroundSearch = `<a href="#" onclick="
   fetch('/ibank/showTransactionHistory.action', { method: 'POST', body: new URLSearchParams(new FormData(this.closest('form'))) })
     .then((answer) => answer.json())
+    .then(async (given) => { await new Promise((done) => setTimeout(done, 300)); return given; })
     .then(({ list }) => { document.querySelector('#txnHistoryTable tbody').innerHTML =
       list.map((item) => '<tr><td>' + item.date + '</td><td>' + item.desc + '</td><td>' + item.debit + '</td></tr>').join(''); });
   return false">Search</a>`;
@@ -159,9 +160,10 @@ test("an order, another site and an unknown address are never loaded", () => {
     ["GET", "/ibank/openTermDeposit.action", false],
     ["GET", "/ibank/processLogoff.html", false],
     ["POST", "/ibank/disputeCCTransaction.html", false],
-    ["POST", "/ibank/viewStmt_processSubmit.action?token=pay", true],
+    ["POST", "/ibank/viewStmt_processSubmit.action?token=x7Pay2", true],
     ["GET", "/ibank/viewStmt_processSubmit.action", false],
     ["POST", "/ibank/viewStmt_processSubmit.action?confirm=1", false],
+    ["POST", "/ibank/viewStmt_processSubmit.action?mode=order", false],
     ["POST", "/ibank/orderAccountStatement.do", false],
     ["GET", "/ibank/orderAccountStatement.do", false],
     // The search itself, but only from within the page.
@@ -209,8 +211,8 @@ test("a search that answers inside the page is described by its keys and its row
           "list[].debit: empty 15, money 15",
           "list[].id: integer 30",
           "total: integer 1",
-          "holder.other: boolean 1",
-          "holder.name: text 1",
+          "other.other: boolean 1",
+          "other.name: text 1",
         ],
       ],
     ],
@@ -219,6 +221,43 @@ test("a search that answers inside the page is described by its keys and its row
   assert.equal(table.items[0].rows, 30);
   for (const value of ["Shop", "4.00", "2024", "98765", "Smith", "12345678", "31"])
     assert.ok(!text.replaceAll("31557600", "").includes(value), value);
+});
+
+test("a search refused or sent to the login in the background ends the look", async () => {
+  for (const [answer, outcome] of [
+    [{ status: 429, body: "{}" }, "http-denied"],
+    [{ status: 302, headers: { location: "/ibank/loginPage.action" } }, "session-expired"],
+  ]) {
+    const { requests, steps } = await open(
+      (_method, url) =>
+        url.pathname.endsWith("showTransactionHistory.action")
+          ? answer
+          : { body: details({ search: backgroundSearch }) },
+      { accounts: 2 },
+    );
+    assert.deepEqual(steps, [
+      ["account-details-again", "opened"],
+      ["date-range-1y", outcome],
+    ]);
+    assert.equal(requests.length, 2);
+  }
+});
+
+test("a search is described by its own answers, and by no more than three", async () => {
+  // Every search asks five times; the answer is too long to describe.
+  const asking = backgroundSearch.replace(
+    "fetch(",
+    "for (let n = 0; n < 4; n++) fetch('/ibank/showTransactionHistory.action', { method: 'POST' }); fetch(",
+  );
+  const body = JSON.stringify({ list: [], text: "x".repeat(2_000_001) });
+  const { parsed } = await open((_method, url) =>
+    url.pathname.endsWith("showTransactionHistory.action")
+      ? { contentType: "application/json", body }
+      : { body: details({ search: asking }) },
+  );
+  const answers = parsed.filter(({ page, part }) => page === "date-range-7y" && part === "answer");
+  assert.equal(answers.length, 3);
+  assert.ok(answers.every((line) => line.of !== "answer"));
 });
 
 test("the eStatements of the last two years are asked for with the form's own button", async () => {
@@ -251,7 +290,10 @@ test("the eStatements of the last two years are asked for with the form's own bu
 test("a statement form that is not the observed one is left alone", async () => {
   for (const [form, outcome] of [
     [statementForm().replace("Select a date range", "Order for a period"), "choice-missing"],
+    [statementForm().replace("Select a", "Order statements for a"), "choice-missing"],
     [statementForm().replace("viewStmt_processSubmit", "viewStmt_order"), "view-missing"],
+    [statementForm("Order paper statement"), "view-missing"],
+    [statementForm("View and order an eStatement"), "view-missing"],
     [statementForm().replace('id="stmtToDate"', "disabled"), "date-failed"],
   ]) {
     const { requests, steps } = await open((_method, url) => ({
@@ -386,6 +428,7 @@ test("a search waits for the new page, not for a changed fragment", async () => 
 test("a script's or an inner frame's write is refused and named; its reads pass", async () => {
   const page = `<script>
       fetch("/ibank/saveSearch.action", { method: "POST", body: "x" }).catch(() => {});
+      fetch("/ibank/viewStmt_processSubmit.action", { method: "POST", body: "x" }).catch(() => {});
       fetch("/ibank/rows.action").catch(() => {});
     </script><iframe name="inner"></iframe>
     <form id="f" method="post" target="inner" action="/ibank/order.action"></form>
@@ -393,7 +436,7 @@ test("a script's or an inner frame's write is refused and named; its reads pass"
   const { requests, parsed } = await open(() => ({ body: page + details() }));
   assert.ok(requests.includes("GET /ibank/rows.action"));
   assert.ok(
-    requests.every((request) => !/saveSearch|order/u.test(request)),
+    requests.every((request) => !/saveSearch|processSubmit|order/u.test(request)),
     requests.join(),
   );
   const named = parsed.filter(({ part }) => part === "step").flatMap(({ refused }) => refused);

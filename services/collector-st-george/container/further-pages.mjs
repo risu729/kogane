@@ -19,6 +19,8 @@ const STEP_TIMEOUT_MS = 15_000;
 const INSPECT_TIMEOUT_MS = 5_000;
 // What the page may take to show an answer it received.
 const RENDER_MS = 1_000;
+// A page that asks again and again is described by its first answers.
+const MAX_ANSWERS = 3;
 const MAX_ANSWER_LENGTH = 2_000_000;
 const YEARS_BACK = [1, 7];
 // The eStatement form states a limit of two years.
@@ -40,8 +42,9 @@ function kindOf(raw) {
     return [...url.searchParams.keys()].join() === "index" ? "details" : undefined;
   const query = [...url.searchParams].flat().join();
   if (path === HISTORY || path === STATEMENTS) {
-    // A session token among the values may spell one of the words.
-    if (ORDER.test([...url.searchParams.keys()].join())) return undefined;
+    // A session token may spell one of the words, so a value counts if it is one word.
+    const said = [...url.searchParams].filter(([, value]) => /^[a-z]{1,20}$/iu.test(value)).flat();
+    if (ORDER.test([...url.searchParams.keys(), ...said].join())) return undefined;
     return path === HISTORY ? "history" : "statements";
   }
   return VIEW_PAGE.test(path) && !ORDER.test(path) && !ORDER.test(query) ? "view" : undefined;
@@ -89,20 +92,19 @@ export async function openFurtherPages(
   // Pages refused to the main frame, and requests refused to anything else.
   const refused = [];
   const held = [];
-  // The answers to this step's search, each with its text once it is there.
-  const answers = [];
+  // This step's searches; a late answer to an earlier one is not among them.
+  const asked = [];
+  const onRequest = (request) => {
+    if (asksBank(request) && asked.length < MAX_ANSWERS) asked.push(request);
+  };
   const onResponse = (response) => {
+    const request = response.request();
     if (
       [401, 403, 429].includes(response.status()) &&
-      response.request().isNavigationRequest() &&
-      response.frame() === page.mainFrame()
+      (asksBank(request) ||
+        (request.isNavigationRequest() && response.frame() === page.mainFrame()))
     )
       denied = true;
-    if (
-      response.request().method() === "POST" &&
-      ["history", "statements"].includes(kindOf(response.url()))
-    )
-      answers.push(answerOf(response));
   };
   // The session below sees this tab only: another tab sends nothing at all, and
   // a frame with a process of its own is held to the same rule.
@@ -125,13 +127,19 @@ export async function openFurtherPages(
   const steps = async () => {
     session = await page.context().newCDPSession(page);
     const { frameTree } = await session.send("Page.getFrameTree");
+    page.on("request", onRequest);
     page.on("response", onResponse);
+    // The search's own requests: one sent on to the login says the session is over.
+    const searches = new Set();
     await page.context().route("**/*", others);
-    session.on("Fetch.requestPaused", ({ requestId, frameId, resourceType, request }) => {
+    session.on("Fetch.requestPaused", (paused) => {
+      const { requestId, redirectedRequestId, frameId, resourceType, request } = paused;
       const main = resourceType === "Document" && frameId === frameTree.frame.id;
       const allowed = (main ? mayLoad : maySend)(request.method, request.url);
       if (!allowed) (main ? refused : held).push(request.url);
-      if (main && SIGNED_OUT.test(request.url)) signedOut = true;
+      if (kindOf(request.url) === "history") searches.add(requestId);
+      if ((main || searches.has(redirectedRequestId)) && SIGNED_OUT.test(request.url))
+        signedOut = true;
       const goesOn = allowed && !stopped && !denied && !signedOut;
       void session
         .send(
@@ -145,7 +153,7 @@ export async function openFurtherPages(
       if (stopped) return false;
       refused.length = 0;
       held.length = 0;
-      answers.length = 0;
+      asked.length = 0;
       let outcome;
       try {
         outcome = (await action()) ?? "opened";
@@ -168,8 +176,8 @@ export async function openFurtherPages(
         }
       }
       report({ ...where, outcome, routes: [...refused, ...held] });
-      for (const given of await within(Promise.all(answers), INSPECT_TIMEOUT_MS, []))
-        answer({ ...where, ...given });
+      const given = asked.map((request) => within(answerTo(request), INSPECT_TIMEOUT_MS));
+      for (const found of await Promise.all(given)) if (found) answer({ ...where, ...found });
       if (stopped || refused.length > 0) return false;
       // Also after a search that could not be made: the page says why.
       await read(page, where);
@@ -214,6 +222,7 @@ export async function openFurtherPages(
   } finally {
     stopped = true;
     clearTimeout(timer);
+    page.off?.("request", onRequest);
     page.off?.("response", onResponse);
   }
 }
@@ -226,16 +235,22 @@ async function within(promise, ms, otherwise) {
   });
   return Promise.race([promise.catch(() => otherwise), late]).finally(() => clearTimeout(timer));
 }
-/** One answer, with its text when it is no page of its own. */
-async function answerOf(response) {
-  const request = response.request();
+const asksBank = (request) =>
+  request.method() === "POST" && ["history", "statements"].includes(kindOf(request.url()));
+/** What a request was answered, with its text when that is no page of its own. */
+async function answerTo(request) {
+  const response = await request.response();
+  if (!response) return undefined;
   const type = response.headers()["content-type"] ?? "";
   const text = request.isNavigationRequest() ? "" : await response.text().catch(() => "");
   return {
     path: new URL(response.url()).pathname.split(";")[0],
     status: response.status(),
     type,
-    sent: request.postData() ?? "",
+    // Only a form or JSON has names to tell.
+    sent: /json|urlencoded/iu.test(request.headers()["content-type"] ?? "")
+      ? (request.postData() ?? "")
+      : "",
     body: text.length <= MAX_ANSWER_LENGTH ? text : "",
   };
 }
@@ -298,7 +313,7 @@ async function listStatements(page, at) {
     const label = await choice.evaluate((node) =>
       [...(node.labels ?? [])].map((item) => item.textContent).join(" "),
     );
-    if (/date\s+range/iu.test(label)) choices.push(choice);
+    if (/date\s+range/iu.test(label) && !ORDER.test(label)) choices.push(choice);
   }
   if (choices.length !== 1) throw new StepEnd("choice-missing");
   await named("choice-failed", choices[0].check(options));
@@ -312,10 +327,18 @@ async function listStatements(page, at) {
   }
   const views = [];
   for (const button of await page.locator("a:visible,button:visible,input:visible").all()) {
-    const target = await button.evaluate((node) =>
-      ["href", "onclick", "formaction"].map((name) => node.getAttribute(name) ?? "").join(" "),
-    );
-    if (target.includes("viewStmt_processSubmit.action")) views.push(button);
+    const { target, label } = await button.evaluate((node) => ({
+      target: ["href", "onclick", "formaction"]
+        .map((name) => node.getAttribute(name) ?? "")
+        .join(" "),
+      label: node.textContent?.trim() || node.value || "",
+    }));
+    if (
+      target.includes("viewStmt_processSubmit.action") &&
+      /^view\b.*\be-?statements?\b/isu.test(label) &&
+      !ORDER.test(label)
+    )
+      views.push(button);
   }
   if (views.length !== 1) throw new StepEnd(views.length === 0 ? "view-missing" : "view-ambiguous");
   return press(page, views[0], "view-failed");
@@ -326,23 +349,21 @@ async function listStatements(page, at) {
  * shows inside itself (`stayed`).
  */
 async function press(page, button, failure) {
-  const wait = (promise) =>
-    promise.then(
-      () => true,
-      () => false,
-    );
+  const wait = { timeout: STEP_TIMEOUT_MS };
   // A new document, not a changed fragment: `href="#"` only moves within the page.
-  const loaded = wait(page.waitForEvent("domcontentloaded", { timeout: STEP_TIMEOUT_MS }));
-  const replied = wait(
-    page.waitForResponse((response) => kindOf(response.url()) === "history", {
-      timeout: STEP_TIMEOUT_MS,
-    }),
+  const loaded = page.waitForEvent("domcontentloaded", wait).then(
+    () => "opened",
+    () => "unanswered",
   );
+  const replied = page
+    .waitForRequest((request) => kindOf(request.url()) === "history", wait)
+    .then((request) => request.response())
+    .then(
+      (response) => (response ? "stayed" : loaded),
+      () => loaded,
+    );
   await named(failure, button.click({ timeout: 3_000, noWaitAfter: true }));
-  const first = await Promise.race([
-    loaded.then((done) => done && "opened"),
-    replied.then((done) => done && "stayed"),
-  ]);
-  if (first !== "opened") await new Promise((resolve) => setTimeout(resolve, RENDER_MS));
-  return first || "unanswered";
+  const outcome = await Promise.race([loaded, replied]);
+  if (outcome === "stayed") await new Promise((resolve) => setTimeout(resolve, RENDER_MS));
+  return outcome;
 }
