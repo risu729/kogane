@@ -31,8 +31,8 @@ export const sbiShinseiSavingsActivity: Parser = {
     const diagnostics = new ParseDiagnostics();
     for (const [index, row] of result.rows.entries()) {
       const rawLocator = `json:$.response.responseParam.activity.responseParam.activityDetails[${index}]`;
-      // The bank's balance does not hold this row yet. A later answer lists it
-      // again inside the period, under the same reference, and is read then.
+      // Not a movement of this period. An answer whose period reaches the date
+      // lists it again, and it is read then.
       if (result.notYetPosted.has(row.txnReferenceNo)) {
         diagnostics.report({
           code: "row_unreadable",

@@ -18,9 +18,10 @@ export interface SavingsPeriodRow {
   tradeTypeCode: string;
 }
 /**
- * How far past the period's end a row may be dated. The bank already lists a
- * movement under its next business day's date (issue 2027). The longest run of
- * bank holidays so far was ten days; a later date is a wrong answer.
+ * How far past the period's end a row may be dated. On a weekend the bank seems
+ * to list a movement under its next business day's date already, inferred from
+ * the order of its references (issue 2027). The longest run of bank holidays so
+ * far was ten days; a later date is a wrong answer.
  */
 const NOT_YET_POSTED_DAYS = 14;
 /** True for a row dated after the period's end (both `YYYY-MM-DD`), within that limit. */

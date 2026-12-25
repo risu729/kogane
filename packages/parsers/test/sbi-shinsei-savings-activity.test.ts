@@ -73,6 +73,19 @@ test("a row dated after the period's end is left for the run that has it posted"
     asOf: "2099-01-15",
   });
 
+  // Nothing posted in the period: complete and empty, with an issue per row.
+  const none = await fixture();
+  for (const row of none.response.responseParam.activity.responseParam.activityDetails)
+    row.postingDate = "2099/01/18";
+  const empty = parse(none);
+  expect(empty.observations).toEqual([]);
+  expect(empty.issues).toHaveLength(31);
+  expect(empty.coverage?.[0]).toMatchObject({
+    completeness: "complete",
+    observedCount: 0,
+    absenceMeaning: "complete-empty",
+  });
+
   // A date no run of bank holidays explains is a wrong answer.
   rows[0].postingDate = "2099/01/30";
   expect(() => parse(input)).toThrow();

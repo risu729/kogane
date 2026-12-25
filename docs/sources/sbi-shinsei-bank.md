@@ -1455,22 +1455,33 @@ refuse the same answers. Neither the raw answer nor any amount, account number
 or description is logged, and the stored manifest still carries only
 `provider_response_invalid`.
 
-A row can be dated after the period's end: on a weekend the bank already lists
-some credits and debits of a yen account under the next business day's date.
-Read from the stored answers on 2026-12-25
-([issue 2027](https://github.com/risu729/kogane/issues/2027)): one account has
-five rows of one kind whose `txnReferenceNo` is lower than that of a row with
-an earlier date, so each was issued before its own posting date. Two of them
-are from the time this history is collected, and the three runs that refused
-the account's history (12-11, 12-18 and 12-19, 21:00 UTC, all on a weekend in
-Japan) are exactly those between such a row's issue and its date. The refused
-answers were not kept, so the row has not been seen in one. In one of those
-runs the account's balance in the top overview did not hold the row yet.
+A row can be dated after the period's end. This is inferred, not seen: on a
+weekend the bank seems to list some movements of a yen account under the next
+business day's date already
+([issue 2027](https://github.com/risu729/kogane/issues/2027)). The refused
+answers were not kept, and they are older than the closed check names above.
+The stored answers read on 2026-12-25 show:
+
+- One account has five rows of one kind whose `txnReferenceNo` is lower than
+  that of a row with an earlier date, so each was issued before its own posting
+  date. No other account has one.
+- Two of the five are from the time this history is collected. Each of the
+  three refused runs, all on a weekend in Japan, falls between such a row's
+  issue and its date. The one other scheduled run in those spans failed as a
+  whole for another reason, and a weekend without such a row had no refusal.
+- In one of the refused runs the account's balance in the top overview did not
+  hold the row yet.
 
 The contract therefore accepts a row dated up to 14 days after the end
-(`isNotYetPosted`; the longest run of bank holidays was ten days), and the
-parser leaves it out with a `row_unreadable` issue of impact `none`. The run
-whose period reaches the date lists the same reference, and it is read then.
+(`isNotYetPosted`; the longest run of bank holidays was ten days). The raw
+answer keeps the row, and the parser leaves it out with a `row_unreadable`
+issue of impact `none`. A run whose period reaches the date lists it again, and
+it is read then. An answer that holds only such rows is complete and empty:
+nothing is posted in its period.
+
+The top page's latest ten rows state no end date, so
+`sbi-shinsei-top-balances-and-activity` can still read such a row early, under
+its coming date. It covers one account, whose history has no such row.
 
 The account-coverage view currently attributes cells from observation rows only.
 A complete-empty savings history has no transaction observation, so this cell
