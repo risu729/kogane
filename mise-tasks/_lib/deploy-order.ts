@@ -377,8 +377,9 @@ function releaseSecretSteps(text: string): number {
 
 /**
  * Violations in how a workflow uses the `secrets` context. It works on the
- * text, so that a key in another place, quoting or letter case (Actions ignores
- * the case of input and secret names) cannot hide one.
+ * text, so that it also sees a key in another place, quoting or letter case
+ * (Actions ignores the case of input and secret names). It is there for
+ * mistakes: YAML escapes or aliases can still hide a use from it.
  */
 function secretUseViolations(file: string, text: string): string[] {
   const errors: string[] = [];
