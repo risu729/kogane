@@ -261,9 +261,11 @@ export class ChangesWorld {
           ? "observed"
           : kind === "fee"
             ? "confirmed"
-            : kind === "unknown"
-              ? "unknown"
-              : "debited";
+            : kind === "trade"
+              ? "executed"
+              : kind === "unknown"
+                ? "unknown"
+                : "debited";
     this.exec(
       `INSERT INTO economic_event_revisions(event_id,revision,kind,state,unknown_reason,effective_time_json,basis,evidence_support_json,decision_revision_id,superseded_by,created_at)
        VALUES(?,?,?,?,?,'{"kind":"local-date","value":"2099-01-01","zone":null,"basis":"provider"}','cash-movement',

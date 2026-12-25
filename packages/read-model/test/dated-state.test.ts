@@ -423,6 +423,30 @@ describe("statements as of the cutoff", () => {
     expect(statements(store, "2026-09-04")).toEqual([]);
   });
 
+  test("each names its account with the status of the mapping, or neither", () => {
+    const store = new DatedStore();
+    for (const status of ["identified", "aggregate", "unresolved", null] as const) {
+      const capture = store.statement({
+        card: `card-${status}`,
+        period: "2026-09",
+        paymentDate: "2026-09-26",
+        minor: 1_000,
+        fetchedAt: "2026-09-05T01:00:00Z",
+      });
+      if (status !== null) store.identify(capture, "vpass", `acct-${status}`, status);
+    }
+    expect(
+      statements(store, "2026-09-10")
+        .map((row) => [row.account_id, row.account_status])
+        .sort(),
+    ).toEqual([
+      [null, null],
+      ["acct-aggregate", "aggregate"],
+      ["acct-identified", "identified"],
+      ["acct-unresolved", "unresolved"],
+    ]);
+  });
+
   test("with a bound past every capture it is card_statement_facts, unchanged", () => {
     const store = new DatedStore();
     for (const [period, day, paymentDate] of [

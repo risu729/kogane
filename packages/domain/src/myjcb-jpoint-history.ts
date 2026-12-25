@@ -4,6 +4,11 @@ import { exactQuantity, integerDecimal, sumQuantities } from "./values.ts";
 
 export const JPOINT_HISTORY_SCHEMA = "myjcb-jpoint-history-v1";
 export const JPOINT_HISTORY_MAX_ROWS = 500;
+/** The page's own closed list of row statuses, and `-` for an empty bucket. */
+const ROW_STATUSES = ["-", "集計中", "有効", "期限迫る", "当月失効"] as const;
+type JPointRowStatus = (typeof ROW_STATUSES)[number];
+export const isJPointRowStatus = (value: unknown): value is JPointRowStatus =>
+  ROW_STATUSES.some((status) => status === value);
 export interface JPointAcquisitionRow {
   acquiredOn: string;
   paymentText: string;
@@ -15,7 +20,7 @@ export interface JPointAcquisitionRow {
   preferential: string;
   bonus: string;
   expiryMonth: string | null;
-  status: "-" | "有効";
+  status: JPointRowStatus;
 }
 export interface JPointHistory {
   schemaVersion: typeof JPOINT_HISTORY_SCHEMA;
@@ -76,7 +81,7 @@ export function readJPointHistory(value: unknown): JPointHistory {
       !integer(value.normal) ||
       !integer(value.preferential) ||
       !integer(value.bonus) ||
-      (value.status !== "-" && value.status !== "有効") ||
+      !isJPointRowStatus(value.status) ||
       (value.expiryMonth !== null &&
         (typeof value.expiryMonth !== "string" ||
           !/^\d{4}-(?:0[1-9]|1[0-2])$/u.test(value.expiryMonth)))
@@ -86,7 +91,7 @@ export function readJPointHistory(value: unknown): JPointHistory {
     dates.add(value.acquiredOn);
     if (value.expiryMonth === null && value.remaining !== "0")
       return jpointHistoryFailure("positive_expiry_missing");
-    if (value.remaining !== "0" && value.status !== "有効")
+    if (value.remaining !== "0" && value.status === "-")
       return jpointHistoryFailure("positive_status_unobserved");
     const earned = sumQuantities(
       "points:j-point",

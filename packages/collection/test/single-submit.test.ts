@@ -3,7 +3,7 @@ import { guardSingleSubmit } from "../src/single-submit";
 
 const LOGIN = "https://provider.example/login";
 
-async function guarded() {
+async function guarded(allowed?: () => boolean) {
   const seen: string[] = [];
   const counts = { sent: 0, blocked: 0 };
   let listener: (request: object) => void = () => {};
@@ -16,6 +16,7 @@ async function guarded() {
     },
     LOGIN,
     {
+      ...(allowed && { allowed }),
       onSubmit: (sent) => (counts.sent = sent),
       onRepeat: (blocked) => (counts.blocked = blocked),
     },
@@ -47,6 +48,17 @@ test("only the first login POST leaves the page", async () => {
   expect(page.request("POST", LOGIN)).toBe("aborted");
   expect(page.request("POST", LOGIN + "?again=1")).toBe("aborted");
   expect(page.request("GET", LOGIN)).toBe("sent");
+  expect(page.counts).toEqual({ sent: 1, blocked: 2 });
+});
+
+test("a login POST outside the run's own submit is stopped", async () => {
+  let armed = false;
+  const page = await guarded(() => armed);
+  expect(page.request("POST", LOGIN)).toBe("aborted");
+  expect(page.request("POST", "https://provider.example/history")).toBe("sent");
+  armed = true;
+  expect(page.request("POST", LOGIN)).toBe("sent");
+  expect(page.request("POST", LOGIN)).toBe("aborted");
   expect(page.counts).toEqual({ sent: 1, blocked: 2 });
 });
 

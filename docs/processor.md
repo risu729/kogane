@@ -94,9 +94,11 @@ nothing:
 
 Such an answer costs three operations of the invocation's budget (the terminal
 read, the conditional insert and the row read) for a registered or blocked run,
-four for a corrupt terminal already recorded (it reads the bytes twice), and
+two for an oversized terminal already recorded (the lookup finds its row), and
 five for a retryable run within its interval (two stage reads more); it writes
-nothing. A page of 25 such terminals costs at most 125 of the 500, plus the
+nothing. The same oversized bytes stored again under another etag are the one
+exception: they are hashed once more, for six operations, and gain a stage row.
+A page of 25 judged terminals costs at most 125 of the 500, plus the
 scan's own four (the list, the pending read, the state read and the state
 write), so a page of 25 judged terminals finishes in one tick and the cursor
 moves on even when nothing registered. The retry interval is
@@ -168,7 +170,7 @@ the terminal already is, so one capture is never parsed twice (§3.4).
 | Manifest CORE would refuse at the seal (a sanitized capture with no `redacted` step, a derived artifact with no lineage)        | blocked with the derivation's safe code, no seal   | `registered` blocked; the derivation checks CORE's rules before any port call                     |
 | Referenced object missing or resized                                                                                            | blocked with the object's reason code, **no seal** | `registered` blocked (G1-14)                                                                      |
 | Seal refused by CORE's completeness trigger (a unit or the run declares another artifact count than it holds)                   | blocked `run_inventory_incomplete`, **unsealed**   | `registered` blocked naming the fetch run left unsealed (ADR 0024, amendment of 2026-09-26)       |
-| Terminal too large, not JSON, not a valid manifest, of another identity, not canonical, or not the digest its metadata declares | blocked with the reader's reason code              | a run row under the digest of the stored bytes, `persisted` blocked; the scan continues (G1-13)   |
+| Terminal too large, not JSON, not a valid manifest, of another identity, not canonical, or not the digest its metadata declares | blocked with the reader's reason code              | a run row under one digest per stored object (below), `persisted` blocked; the scan continues (G1-13) |
 | Terminal whose bytes R2 failed to return (`terminal_unreadable` from the reader)                                                | not judged: the call throws, like an R2 failure    | nothing; the scan counts it in `failed` and the next attempt reads it again (§2)                  |
 | Processor's ingest client or route absent                                                                                       | **retryable**, not blocked                         | `registered` retryable, one row per change of state or per attempt 24 h after the last (ADR 0024) |
 | Operation budget spent (§3.3)                                                                                                   | pending, **unsealed**                              | `registered` pending naming the fetch run; the next call does only what is missing (G1-10)        |
@@ -195,7 +197,7 @@ collectors are what keeps a seal refusal from happening at all
 ([ADR 0021](adr/0021-collector-registration-contract.md),
 [collection: the registration contract](collection.md#shared-data-bucket-per-source-u09)):
 `services/processor/test/collector-plans.test.ts` registers every collector's
-real `*RunPlan` output against the whole CORE schema and the operator
+real `*RunPlan` output against the whole CORE schema and the ingest
 bootstrap (`infra/bootstrap/ingest-clients.sql`), and fails on any block, any
 retryable stage or any unsealed run.
 
@@ -206,29 +208,32 @@ the manifest schema allows converges over as many invocations as it needs.
 Every port operation is idempotent on its own key, so a call that re-runs one
 anyway is a no-op rather than a conflict.
 
-A terminal the reader refuses is recorded under the SHA-256 of its stored
-bytes. The reader does not hand those bytes back, so registration reads the
-object a second time and hashes its body as it streams (`sha256HexOfStream`
-in `packages/collection/src/stream-digest.ts`: Cloudflare's
-`crypto.DigestStream` in Workers, `Bun.CryptoHasher` under Bun). The body is
-never buffered. A terminal refused as `terminal_too_large` (over 8 MiB) can be
-any size R2 stores, larger than the Worker's memory, and buffering it would end
-the invocation at `collection_scan` on every tick, skip every later lane and
-leave the cursor where it was. The streamed digest is the value the earlier
-buffered read computed for the same bytes, so a run recorded before keeps its
-identity (`services/processor/test/collection-oversized-terminal.test.ts`, and
-the Workers path against real R2 in
-`packages/collection/worker-test/r2-terminal.test.ts`). The reader itself
-cancels the body of a terminal it refuses for its size, unread.
+A terminal the reader refuses after reading it is recorded under the SHA-256 of
+the bytes it read. One it refuses as `terminal_too_large` (over 8 MiB) is not
+read at all: the reader cancels its body and hands back the object's size, etag
+and the SHA-256 R2 keeps, if any. Such an object can be any size R2 stores, so
+registration reads its bytes last
+([ADR 0024](adr/0024-collection-scan-judged-terminals.md#amendment-2026-12-24-an-oversized-terminal-is-hashed-once-per-object-and-only-up-to-64-mib)):
 
-Streaming bounds the memory, not the time, and this is an open limit. The hash
-reads every byte, so its CPU and wall time grow with the object's size, with no
-byte cap. The digest is computed before the conditional insert, so every walk
-of the `runs/` prefix that reaches the terminal hashes it again, even when its
-block is already recorded. An object large enough to pass the invocation's CPU
-limit (`limits.cpu_ms`, 300 s) or its wall-clock limit would still end the
-invocation at `collection_scan`. Whether to cap that work, and under what
-identity a capped terminal is recorded, is an owner decision not yet made.
+1. A block already recorded for this run and this object (same size and etag)
+   answers, and no byte is read.
+2. The SHA-256 R2 keeps, because the writer declared it on the put, is recorded.
+3. Up to 64 MiB (`MAX_HASHED_TERMINAL_BYTES`), the body is hashed as it streams
+   (`sha256HexOfStream` in `packages/collection/src/stream-digest.ts`:
+   Cloudflare's `crypto.DigestStream` in Workers, `Bun.CryptoHasher` under Bun),
+   one chunk in memory at a time.
+4. Over that, the digest is the SHA-256 of the text
+   `r2-metadata-v1:<size>:<etag>`.
+
+The run's `persisted` `blocked` stage says in `evidence_ref` which it is:
+`r2-object-v1:<size>:<etag>` for a SHA-256 of the content (2 and 3), and the
+hashed text itself for 4. **A row whose stage names `r2-metadata-v1` proves
+nothing about the object's content**, although its `terminal_digest` looks like
+any other. An object replaced between the refusal and the hash is not recorded:
+the call throws `terminal_changed` and the next attempt judges the new object
+(`services/processor/test/collection-oversized-terminal.test.ts`, and the
+Workers path against real R2 in
+`packages/collection/worker-test/r2-terminal.test.ts`).
 
 ### 3.1 Collector ids, CORE source ids and producers
 
@@ -536,14 +541,13 @@ a v2 row. Then, for a terminal v1 already registered:
   run in the same session over the same objects whose artifacts carry the
   dataset, and is parsed. Its v1 artifacts had no dataset, which no parser but
   Mizuho's reads (Mizuho is not in the table), so the capture is parsed once;
-- **its descriptors do not change** (Mizuho, St George, Vpass, every source
-  the table does not name): it is carried over — the v2 row is linked to the
-  existing fetch run with a completed `registered` stage naming it, and the
-  call answers `already_registered`. Registering it again would parse the
-  capture twice, and Mizuho history rows, which have no provider identity in
-  the transaction list, would be listed twice. Unchanged means every artifact
-  is catalogued in that run with the same sha256 and the descriptor digest v2
-  derives for it there, and nothing else is;
+- **its descriptors do not change** (Mizuho, St George, Vpass, every source the
+  table does not name): it is carried over — the v2 row is linked to the
+  existing fetch run with a completed `registered` stage naming it, and the call
+  answers `already_registered`. Registering it again would parse the capture
+  twice, and its balances would show twice in the balance history. Unchanged
+  means every artifact is catalogued in that run with the same sha256 and the
+  descriptor digest v2 derives for it there, and nothing else is;
 - **it was blocked, retryable or unfinished under v1**: it is attempted afresh
   under v2. A refusal about the terminal's own bytes blocks again;
 - **its terminal was overwritten after v1 registered it** (a different
@@ -629,9 +633,9 @@ contract in `packages/collection/src/stages.ts`, before this table is reached.
 ```text
 observation_sweep → collection_scan → identity_sweep → instrument_auto_adoption
   → account_connection_review → balance_projection → reconciliation_sweep → card_debit_account_sweep → card_settlement_sweep
-  → card_settlement_auto → purchase_recognition
+  → card_settlement_auto → own_transfer_auto → purchase_recognition
   → reward_claims_sweep → reward_read_projection → price_promotion
-  → report_job → maintenance_survey → operation_dispatch → decision_outbox
+  → report_job → operation_dispatch → decision_outbox
   → audit_overflow
 ```
 
@@ -671,18 +675,6 @@ about and withdraws its own acceptances the reviews no longer pin, at most
 UTC day that has ended into one `overflow` audit record and deletes the row in
 the same batch ([audit log](audit-log.md#daily-caps)); with no ended day it
 writes nothing.
-
-`maintenance_survey` runs only while `MAINTENANCE_SURVEY_ENABLED` is `"1"` or
-`"true"` (not declared in `wrangler.jsonc`, so off). It re-reads the official
-maintenance pages `config/maintenance-survey.json` allows, at most two a tick
-on each page's cadence, keeps each fetch's provenance and body, and appends
-proposals for windows that differ from the current rules. It never writes a
-rule, a schedule or an alarm; an operator's acceptance does, through the
-maintenance writer ([schedules](schedules.md#official-site-re-survey),
-[ADR 0050](adr/0050-maintenance-survey-proposals.md)). Every page ships
-disabled, so even with the flag on it fetches nothing until the owner
-confirms pages. It keeps fetch records and cursors of its own, and records
-its ticks too: a tick with no page due leaves no fetch record.
 
 `price_promotion` has no flag. It promotes provider prices already stored as
 observations to `price_observations` by the closed rule list of
@@ -728,6 +720,13 @@ reads only what changed since its cursor (`card_settlement_auto_cursor`,
 migration 0129;
 [card-settlements.md](card-settlements.md#automatic-acceptance),
 [ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)).
+
+`own_transfer_auto` shares the same flag and runs next: rule
+`own-transfer-auto-v1` adopts a transfer between two of the owner's SBI Shinsei
+accounts whose rows name each other, reading only what changed since its cursor
+(`own_transfer_auto_cursor`, migration 0168;
+[economic events](economic-events.md#automatic-own-transfers),
+[ADR 0154](adr/0154-own-transfer-auto-rule.md)).
 
 `purchase_recognition` runs only while `PURCHASE_RECOGNITION_ENABLED` is `"1"`
 or `"true"` (`"true"` in production since 2026-09-24); it turns adopted
@@ -803,12 +802,12 @@ the plan includes per month):
 - the later ticks of that hour skip the lanes that recompute from stored state
   (`identity_sweep`, `instrument_auto_adoption`, `account_connection_review`,
   `balance_projection`, `reconciliation_sweep`, `card_debit_account_sweep`,
-  `card_settlement_sweep`, `card_settlement_auto`, `purchase_recognition`,
-  `reward_claims_sweep`, `reward_read_projection`, `price_promotion`,
-  `report_job`, `decision_outbox`),
-  each with a `{"event":<lane>,"skipped":"read_budget"}` line and no tick
-  record. Collection, parsing, operation dispatch, the maintenance survey and
-  the audit overflow keep their cadence;
+  `card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto`,
+  `purchase_recognition`, `reward_claims_sweep`, `reward_read_projection`,
+  `price_promotion`, `report_job`, `decision_outbox`), each with a
+  `{"event":<lane>,"skipped":"read_budget"}` line and no tick record.
+  Collection, parsing, operation dispatch and the audit overflow keep their
+  cadence;
 - the identity sweep is the exception while it drains a backlog: when its
   latest tick record is from the last 15 minutes, ran, made progress (sealed a
   run or identified an observation) and took a full page
@@ -877,10 +876,10 @@ each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 | `card_debit_account_sweep`  | `scanned`, `read`, `refused`, `written`                                                                                                                                                                                             |
 | `card_settlement_sweep`     | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
 | `card_settlement_auto`      | `assessed`, `wouldAccept`, `accepted`, `withdrawn`, `refused`, `truncated` ([card-settlements.md](card-settlements.md#automatic-acceptance))                                                                                        |
+| `own_transfer_auto`         | `read` (unclaimed transfer rows), `pairs`, `adopted`, `refused`, `skipped` by reason ([economic-events.md](economic-events.md#automatic-own-transfers))                                                              |
 | `purchase_recognition`      | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
 | `reward_claims_sweep`       | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
 | `price_promotion`           | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |
-| `maintenance_survey`        | `targets`, `due`, `extracted`, `failed`, `windows`, `unchanged`, `proposed`, `reviewPending`, `known`, `failures` (closed failure codes, ADR 0050)                                                                                  |
 | `operation_dispatch`        | `claimed`, `dispatched`, `retried`, `failed` (including imports whose registration threw, §7), `awaiting`, `started`, `declined`, `tracked`, `published`, `unpublished`, `abandoned`                                                |
 | `decision_outbox`           | `claimed`, `processed`, `failed`, `waiting`, `blocked`, `published` (not the open-ended `outcomes` map)                                                                                                                             |
 | `audit_overflow`            | `counters`, `written`                                                                                                                                                                                                               |
@@ -913,11 +912,10 @@ an `error_code` and `counts_json`:
 
 A lane whose stage is not wired at all records nothing. Only counts, flags and
 the closed code maps above (`purchase_recognition`'s exclusion codes,
-`card_settlement_sweep`'s unmatched codes, `maintenance_survey`'s failure
-codes) are copied, by field name; the 0049 trigger refuses any text value, so
-no amount, key, account label or provider wording can be stored. A tick killed
-mid-lane (a Worker limit) leaves no row for that lane, and the gap is the
-signal.
+`card_settlement_sweep`'s unmatched codes) are copied, by field name; the 0049
+trigger refuses any text value, so no amount, key, account label or provider
+wording can be stored. A tick killed mid-lane (a Worker limit) leaves no row for
+that lane, and the gap is the signal.
 
 The table is bounded: each insert deletes that lane's rows beyond the latest 288
 (one day of the five-minute alarm) in the same batch. Rows are never updated. It
@@ -934,9 +932,10 @@ report the latest tick of each lane as `laneTicks`; reading them is in
 
 Seven lanes write rule decisions, economic commits or proposals:
 `instrument_auto_adoption`, `account_connection_review`, `reconciliation_sweep`,
-`card_settlement_sweep`, `card_settlement_auto`, `purchase_recognition` and
-`maintenance_survey`. Each tick of one of them that wrote any also appends one
-`lane` record to the common audit log (`src/lane-audit.ts`,
+`card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto` and
+`purchase_recognition`. Each tick of one of them that
+wrote any also appends one `lane` record to the common audit log
+(`src/lane-audit.ts`,
 [audit log](audit-log.md#the-processors-own-records-alarm-and-lane),
 [ADR 0064](adr/0064-common-audit-log.md#amendment-the-alarm-and-lane-writers-slice-s7-2026-11-06)):
 principal `lane:<lane>` (hyphens for underscores), operation `lane.tick`,
@@ -1057,15 +1056,13 @@ or old-bucket binding in the Processor.
 
 ## 9. Flags
 
-| Flag                                 | Default   | What it gates                                                                                             |
-| ------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------- |
-| `SHARED_R2_INGEST_ENABLED`           | `"false"` | the Queue consumer **and** the `collection_scan` lane                                                     |
-| `OPS_DISPATCH_ENABLED`               | `"false"` | the `operation_dispatch` lane                                                                             |
+| Flag                       | Default   | What it gates                                         |
+| -------------------------- | --------- | ----------------------------------------------------- |
+| `SHARED_R2_INGEST_ENABLED` | `"false"` | the Queue consumer **and** the `collection_scan` lane |
+| `OPS_DISPATCH_ENABLED`     | `"false"` | the `operation_dispatch` lane                         |
 
 Only `"1"` and `"true"` enable. An absent, empty or misspelled value leaves
-the Processor doing what it does today. `MAINTENANCE_SURVEY_ENABLED` gates
-the `maintenance_survey` lane the same way; it is not declared, so it is off
-(ADR 0050). A flag that is off is not a completed
+the Processor doing what it does today. A flag that is off is not a completed
 scan: nothing is recorded and the scan cursor does not move.
 
 Supporting vars: `COLLECTION_DATA_BUCKET` (`kogane-raw-evidence`),
@@ -1091,19 +1088,17 @@ account needs:
    declared in `config/ingest-clients.json` and rendered by
    `mise run bootstrap:ingest-clients` to `infra/bootstrap/ingest-clients.sql`
    (committed; a test fails when it is stale). The file is idempotent —
-   insert-if-absent for every row, `active` converged — so it is applied, and
-   re-applied after any change to the declaration, with:
-
-   ```sh
-   wrangler d1 execute kogane-raw-evidence --remote --file infra/bootstrap/ingest-clients.sql --config services/processor/wrangler.jsonc
-   ```
-
-   It is not a migration: it creates no schema, and it is applied by an
-   operator, not by CD. No token is generated — the client registers in process
-   through `directRegistrationPort` and cannot authenticate to the retired HTTP
-   ingest Worker. To retire a route, set its `active` to `false`, re-render and
-   re-apply; the Processor then answers `retryable` with `inactive_ingest_route`
-   for that source.
+   insert-if-absent for every row, `active` converged — and every release
+   applies it right after the CORE migrations
+   ([CI and CD](ci-cd.md#what-the-release-job-does-in-order)), so merging a
+   change to the declaration is all it takes. It is not a migration: it creates
+   no schema. No token is generated — the client registers in process through
+   `directRegistrationPort` and cannot authenticate to the retired HTTP ingest
+   Worker. To retire a route, set its `active` to `false`, re-render, name the
+   exception in `scripts/config-bootstrap.test.ts`, which expects every
+   collector's route to be active, and release; the Processor then answers
+   `retryable` with `inactive_ingest_route` for that source. A flag changed
+   directly in D1 lasts only until the next release.
 
 Until (1) exists, the consumer has nothing to consume; until (3) exists,
 registration answers `retryable` with `inactive_ingest_client` and records it
@@ -1225,7 +1220,10 @@ primary key.
 
 Manifest `1.2.0` also matches the exact EPOS Net login notice. It first
 looks for a recorded `epos-net` attempt in the stated minute through
-receipt. With no such attempt it checks the latest MoneyForward run and
+receipt, then an unclaimed press of MoneyForward's 更新 that its collector
+recorded from four minutes before that minute
+([ADR 0140](adr/0140-login-notice-correlation.md#amendment-2026-12-24--a-recorded-press-explains-the-notice)).
+With neither it checks the latest MoneyForward run and
 the published account index in the claim transaction. A single fresh
 successful institution minute must agree with the notice and a verified
 v2 provider on the same run's detail. Missing, late, contradictory and

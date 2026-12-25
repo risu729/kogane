@@ -33,6 +33,7 @@ import worker from "../src/worker";
 import { CONTINUATION_INPUTS, PAGING_WAITING, PAGING_WALKED } from "./paging-registry";
 import { HOLDING_CHANGE_STATUSES } from "../../../packages/domain/src/holdings-change.ts";
 import { HOLDINGS_CHANGE_SUMMARY_PAGE_SIZES } from "../../../packages/domain/src/holdings-change-summary.ts";
+import { MEASURE_VIEWS } from "../../../packages/observation-shared/src/api-schema.ts";
 import { VALUE_STATUSES } from "../../../packages/domain/src/values.ts";
 import {
   OPERATION_CATALOGUE,
@@ -138,6 +139,10 @@ const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   "/api/v2/rewards/holdings": ["kogane.rewards.read"],
   "/api/v2/rewards/expiry": ["kogane.rewards.read"],
   "/api/v2/reported-holdings-change": ["kogane.reported-holdings-change.read"],
+  "/api/v2/asset-value": ["kogane.asset-value.read"],
+  // The 損益の推移 page: the weekly points, and the dividends and sales.
+  "/api/v2/portfolio-valuations": ["kogane.portfolio-valuations.read"],
+  "/api/v2/investment-income": ["kogane.investment-income.read"],
   "/api/v2/reports": ["kogane.reports.read"],
   "/api/v2/reports/:id": ["kogane.reports.read"],
   "/api/v2/reports/:id/explanation": ["kogane.reports.read"],
@@ -148,12 +153,8 @@ const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   "/api/evidence/v1/sources/:source/runs": ["kogane.evidence.read"],
   "/api/evidence/v1/runs/:run/artifacts": ["kogane.evidence.read"],
   "/api/evidence/v1/runs/:run/artifacts/:artifact": ["kogane.evidence.read"],
-  // The jobs and leases, the maintenance window and the re-survey section.
-  "/api/ops/v1/schedules": [
-    "kogane.schedules.read",
-    "kogane.schedules.maintenance.read",
-    "kogane.schedules.survey.read",
-  ],
+  // The jobs and leases, and the maintenance windows.
+  "/api/ops/v1/schedules": ["kogane.schedules.read", "kogane.schedules.maintenance.read"],
   "/api/raw/:sha256": ["kogane.evidence.raw.read"],
   "/api/evidence/v1/runs/:run/artifacts/:artifact/raw": ["kogane.evidence.raw.read"],
   // The 依頼の一覧 page: one page of every principal's requests, from
@@ -183,8 +184,6 @@ const TOOLS_WITHOUT_UI_ROUTE: Readonly<Record<string, string>> = {
   "kogane.reconcile.propose": "an agent's relation proposal; no screen offers it",
   "kogane.events.read":
     "GET /api/v2/activity and /api/v2/obligations, which no screen reads (ADR 0072); plan D19",
-  "kogane.portfolio-valuations.read":
-    "GET /api/v2/portfolio-valuations, the weekly portfolio valuation points, which no screen reads (ADR 0098, amendment of 2026-12-09)",
   "kogane.audit.get":
     "one audit record by id (readAuditRecordForGrant); the audit page reads pages only (readAuditPage, kogane.audit.search)",
 };
@@ -379,6 +378,7 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
       "providerLinkErrors",
       "providerLinksCapturedAt",
       "providerLinkUpdates",
+      "uncollectedUse",
       "directJob",
       "lastFetchedAt",
       "independent of standing",
@@ -559,10 +559,55 @@ describe("one paging contract across the published tools (ADR 0128)", () => {
   });
 });
 
+describe("one name per selector across the published tools (ADR 0128, amendment 2026-11-22)", () => {
+  /** Every named property of an input schema, at any depth, with its own schema. */
+  function namedInputs(schema: unknown): [string, Record<string, unknown>][] {
+    if (Array.isArray(schema)) return schema.flatMap(namedInputs);
+    if (schema === null || typeof schema !== "object") return [];
+    return Object.entries(schema).flatMap(([keyword, value]) =>
+      keyword === "properties"
+        ? [
+            ...(Object.entries(value as object) as [string, Record<string, unknown>][]),
+            ...Object.values(value as object).flatMap(namedInputs),
+          ]
+        : namedInputs(value),
+    );
+  }
+
+  it("picks what a tool answers with `view` and the measure with `measure`, never another name", async () => {
+    const tools = (await publishedDefinitions()) as unknown as {
+      name: string;
+      inputSchema: unknown;
+    }[];
+    const measured: string[] = [];
+    for (const tool of tools)
+      for (const [name, schema] of namedInputs(tool.inputSchema)) {
+        expect(["collection", "page"], tool.name).not.toContain(name);
+        const isMeasure = MEASURE_VIEWS.some((value) =>
+          ((schema["enum"] ?? []) as readonly unknown[]).includes(value),
+        );
+        if (name === "view") expect(isMeasure, tool.name).toBe(false);
+        if (name === "measure") {
+          expect(schema["enum"], tool.name).toEqual([...MEASURE_VIEWS]);
+          measured.push(tool.name);
+        }
+      }
+    // Every tool whose rows have a measure, so the loop above saw them.
+    expect(measured.sort()).toEqual([
+      "kogane.balances.read",
+      "kogane.context.open",
+      "kogane.financial.query",
+      "kogane.observations.list",
+      "kogane.store.read",
+    ]);
+  });
+});
+
 describe("change kinds the lifecycle plans are decided over MCP (ADR 0081, point 1)", () => {
   // A kind is plannable once its planner exists; the card purchase review and
-  // economic-event kinds are refused `unsupported_semantics` to every caller
-  // until theirs is registered, so they are not screen operations yet.
+  // the economic-event kinds but the withdrawal (ADR 0154) are refused
+  // `unsupported_semantics` to every caller until theirs is registered, so
+  // they are not screen operations yet.
   const plannable = CHANGE_KINDS.filter((kind) =>
     isCardReviewKind(kind)
       ? REVIEW_PLANNERS[kind] !== undefined

@@ -4,6 +4,10 @@
   [#1282](https://github.com/risu729/kogane/pull/1282))
 - Date: 2026-11-10
 - Issue: [#1236](https://github.com/risu729/kogane/issues/1236)
+- Amended: 2026-12-24,
+  [a history over 30 rows is read page by page](#amendment-2026-12-24-a-history-over-30-rows-is-read-page-by-page)
+- Amended: 2026-12-25,
+  [an HTTP route and an MCP read](#amendment-2026-12-25-an-http-route-and-an-mcp-read)
 
 ## Context
 
@@ -127,3 +131,113 @@ fresh initialization, repeated reopening, repair of one missing policy while
 preserving an operator alternative, and the two histories' complete-empty
 replacement. Their coverage fixtures keep this behavior separate from existing
 coverage policies that retain old rows on empty.
+
+## Amendment 2026-12-24: a history over 30 rows is read page by page
+
+- Status: accepted
+- Date: 2026-12-24
+- Issue: [#1236](https://github.com/risu729/kogane/issues/1236)
+
+### Context
+
+The decision above refuses more than 30 rows, because continuation was
+unobserved. The account's payments are close to that limit, and the first
+payment over it would stop the whole income history. The continuation was
+observed on 2026-12-24
+([source notes](../sources/sbi-securities.md#2026-12-24-my-assets-rows-continue-by-row-offset)):
+`offset` is the 1-based number of the first row, and rows of one day have no
+stated order.
+
+### Options considered
+
+1. **Ask for more rows at once** (`limit=100` was answered in full).
+   Rejected: it only moves the limit, and the site's own page never sends it.
+2. **Split the retention into date ranges of at most 30 rows.** Rejected: more
+   requests and more code, and a day with over 30 rows would still fail.
+3. **Walk the row offset until the summary's count is reached.** Chosen.
+
+### Decision
+
+- Read `offset=1`, then `31`, `61` and so on, as many pages as the summary's
+  count asks for and at most 100. The first page is always read, so a short
+  history makes the same requests as before.
+- Every page but the last must hold 30 rows and the last one the rest. The
+  counts per category must match as before.
+- Rows of one day can change places between two requests, so a page could repeat
+  one row and lose another without changing any count, and a row that appears
+  after the summary was read pushes the oldest one off a full page. From 30 rows
+  on, the received amounts of each category (in yen, or in USD for US stock)
+  must therefore add up to the category's own total, and the gains to theirs.
+- One page keeps the bundle `sbi-provider-income-history-v1` and its source
+  keys. More pages give `sbi-provider-income-history-v2`, which adds
+  `nextRowsTexts`; each page is its own source artifact
+  (`...-rows-page-NNNN-source.json`). Parsers 0.1.4 read both, and migration
+  0167 moves the two snapshot-policy pins.
+- Realised gains use the same walk. Only one sale exists, so the meaning of
+  their offset is not observed; a different meaning fails the checks above and
+  keeps the last complete history.
+
+### Consequences
+
+A history over 3,000 rows is refused with
+`sbi_income_history_pagination_unobserved`. A row lost for another one of the
+same category and the same received amount (for gains, the same gain) would not
+be noticed until the next run: a swap between two pages, or a new row while the
+count is a multiple of 30.
+
+### Verification
+
+`packages/parsers/test/sbi-income-history.test.ts` (pages, short and repeated
+pages, totals), `services/collector-sbi-securities/test/income-history.test.ts`
+(requests, sources, inventory),
+`services/collector-sbi-securities/test/asset-history.test.ts` (the offsets the
+main-site walk sends) and `services/processor/test/sbi-income-history.test.ts`
+(publication and current read of two pages).
+
+## Amendment (2026-12-25): an HTTP route and an MCP read
+
+- Status: accepted
+- Date: 2026-12-25
+- Issue: [#557](https://github.com/risu729/kogane/issues/557)
+
+### Context
+
+The payments and sales were stored but nothing served them. The owner asked on
+2026-12-25 for gains as a graph over time, and for the fixed numbers to be
+readable over MCP so that an agent does not work them out each time
+([no tax calculation](../calculation-and-reports.md#no-tax-calculation)).
+
+### Options considered
+
+1. **Let an agent list the observations.** Rejected: one payment is five
+   observations, and every capture repeats all of them, so each caller would
+   have to find the latest complete history and add it up itself.
+2. **Add the dividends to the weekly valuation points.** Rejected: a gain not
+   yet taken, a sale and a payment are different things with different dates.
+3. **One read over the reader this ADR already has.** Chosen.
+
+### Decision
+
+- `GET /api/v2/investment-income?view=dividends|sales` and
+  `kogane.investment-income.read` answer the latest complete history, one item
+  per payment or sale with the amounts the provider states.
+- `detail=summary` (the default) gives the exact sums per calendar year and
+  currency. This is the only place where the rows are added up, and it adds one
+  metric of one history in one currency: a payment never enters a total beside a
+  cash movement or a trade, so the metrics stay non-additive everywhere else.
+- `detail=full` lists the items newest first, 100 a page (ADR 0128).
+- An amount the provider does not state is null, and so is a sum it belongs to.
+- The page 損益の推移 reads `detail=full` and draws the running totals.
+
+### Consequences
+
+`capturedAt` is null when no row is found. That covers both a history never
+captured and one that lists nothing, so it is never shown as "no dividend".
+Every answer walks the whole history, at most 10,000 rows, and refuses a longer
+one instead of cutting it.
+
+### Verification
+
+`services/app/test/page-read-investment-income.test.ts` (sums, missing amounts,
+pages, refusals, the route and the tool giving one answer) and
+`apps/web/test/profit-loss.browser.test.ts` (the page).

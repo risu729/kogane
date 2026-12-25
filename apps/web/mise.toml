@@ -26,17 +26,36 @@ description = "Start the local Vite development server."
 run = "./node_modules/.bin/vite"
 
 [tasks."browser"]
-description = "Install the locked Playwright Chromium in CI; never downloads locally."
+# No `--with-deps`: the hosted runner image already has Chromium's libraries, and
+# the fonts that flag adds through apt once took 19 minutes. The image has no
+# Japanese font, and the layout tests need the real width of Japanese text, so
+# one pinned font is installed (docs/ci.md).
+description = "Install the locked Playwright Chromium and a Japanese font in CI; never downloads locally."
 hide = true
 skip_if = '[ "${CI:-}" != "true" ] || [ -n "${CHROMIUM_PATH:-}" ]'
-run = "node node_modules/playwright/cli.js install --with-deps chromium"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+node node_modules/playwright/cli.js install chromium
+fonts="${HOME}/.local/share/fonts"
+mkdir -p "${fonts}"
+curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+  --output "${fonts}/NotoSansJP-Regular.otf" \
+  https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf
+echo "dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073  ${fonts}/NotoSansJP-Regular.otf" |
+  sha256sum --check
+# The font must be the one the browser finds for Japanese text.
+matched=$(fc-match sans-serif:lang=ja family)
+echo "Japanese text uses ${matched}"
+[[ ${matched} == *"Noto Sans JP"* ]]
+'''
 
 [tasks."test"]
 description = "Run the web client's unit and browser tests."
 depends = ["//apps/web:build", "//apps/web:build-evidence", "//apps/web:build-production", "//apps/web:browser"]
 # One heavy suite at a time: each already uses every CPU (docs/ci.md).
 wait_for = ["//services/app:test"]
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --no-isolate"
 
 [tasks."ci"]
 description = "Every check CI runs for apps/web."

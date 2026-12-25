@@ -122,7 +122,7 @@ const scenarios: Scenario[] = [
   {
     name: "income-over-thirty",
     unit: "income-history-income",
-    code: "sbi_income_history_pagination_unobserved",
+    code: "sbi_income_history_count",
   },
   { name: "weekly-ideco", unit: "weekly-assets", code: "sbi_asset_history_schema" },
   { name: "weekly-gap", unit: "weekly-assets", code: "sbi_asset_history_weekly_gap" },

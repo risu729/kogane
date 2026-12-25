@@ -328,8 +328,8 @@ describe("the Processor's own records (plan slice S7)", () => {
         decisionRevisions: 0,
         commits: 0,
         proposals: [
-          { kind: "maintenance-survey-new", count: 1 },
-          { kind: "maintenance-survey-new", count: 2 },
+          { kind: "card-settlement-candidate", count: 1 },
+          { kind: "card-settlement-candidate", count: 2 },
         ],
       }),
     ).toThrow("audit_record_invalid:diff_json");
@@ -338,7 +338,7 @@ describe("the Processor's own records (plan slice S7)", () => {
         kind: "lane",
         decisionRevisions: 0,
         commits: 0,
-        proposals: [{ kind: "maintenance-survey-new", count: 0 }],
+        proposals: [{ kind: "card-settlement-candidate", count: 0 }],
       }),
     ).toThrow("audit_record_invalid:diff_json");
   });
@@ -378,27 +378,27 @@ describe("the Processor's own records (plan slice S7)", () => {
       ],
     });
     const proposalsOnly = laneTickRecord(
-      "maintenance_survey",
+      "card_settlement_sweep",
       {
         decisions: null,
         commits: null,
-        proposals: [{ kind: "maintenance-survey-changed", count: 1, from: 4, to: 4 }],
+        proposals: [{ kind: "card-settlement-candidate", count: 1, from: 4, to: 4 }],
       },
       { result: "failed", code: "TypeError" },
       AT,
       CORRELATION,
     )!;
     expect(proposalsOnly).toMatchObject({
-      principal: "lane:maintenance-survey",
+      principal: "lane:card-settlement-sweep",
       risk_class: "R1",
       result: "failed",
       result_code: "lane_failed",
     });
     expect(
       laneTickRecord(
-        "maintenance_survey",
+        "card_settlement_sweep",
         { decisions: null, commits: null, proposals: [] },
-        { result: "failed", code: "survey_failed" },
+        { result: "failed", code: "sweep_failed" },
         AT,
         CORRELATION,
       ),

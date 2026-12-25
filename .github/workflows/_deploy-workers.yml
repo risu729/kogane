@@ -8,9 +8,9 @@ name: Deploy Workers
 # job that calls a reusable workflow cannot declare an environment. That is also
 # why both callers pass `secrets: inherit`: an environment secret is not
 # reachable from a called workflow any other way. The Cloudflare credentials are
-# read by the preflight, migration and deploy steps only (unified plan 12 §5,
-# acceptance G5-17); no bank secret is ever synchronised from CD, and the
-# Action's `secrets-json` input is not used anywhere in this repository.
+# read by the preflight, migration, ingest client and deploy steps only (unified
+# plan 12 §5, acceptance G5-17); no bank secret is ever synchronised from CD,
+# and the Action's `secrets-json` input is not used anywhere in this repository.
 #
 # What this job deploys is decided per Worker, never by an input: a release
 # always covers every Worker the deployment ledger marks `deploy`, and the
@@ -266,9 +266,9 @@ jobs:
       - name: Install node
         # The checkout is a commit on the release branch, confirmed above, so
         # its mise configuration and the scripts below are reviewed code.
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.0
         with:
-          version: 2026.12.15
+          version: 2026.12.16
           # No tool cache anywhere in this job: its cache scope is shared with
           # pull request CI, which runs pull request code, so a restored archive
           # is not a trusted source of the interpreter that decides whether this
@@ -341,9 +341,9 @@ jobs:
             --plan "${RUNNER_TEMP}/release-plan.json"
       - name: Install the rest of the toolchain
         if: ${{ steps.decide.outputs.proceed == 'true' }}
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.0
         with:
-          version: 2026.12.15
+          version: 2026.12.16
           cache: false
       - name: Install the locked dependencies
         if: ${{ steps.decide.outputs.proceed == 'true' }}
@@ -720,6 +720,32 @@ jobs:
           ./node_modules/.bin/wrangler d1 migrations list "${DATABASE}" \
             --remote \
             --config "${CONFIG}" | tee -a "${GITHUB_STEP_SUMMARY}"
+      - name: Register the declared ingest clients
+        id: ingest-clients
+        # A source whose rows are missing collects but never registers, so the
+        # declaration goes out with the release that carries it. The file only
+        # inserts absent rows and converges `active`, so every release applies
+        # it. `--file` would use the D1 import, which blocks the database.
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' && inputs.mode == 'release'
+          }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DATABASE: ${{ steps.select.outputs.core-database }}
+          CONFIG: ${{ steps.select.outputs.core-config }}
+        run: |-
+          # The `=` keeps the leading SQL comment from being read as an option.
+          sql="$(< infra/bootstrap/ingest-clients.sql)"
+          result="${RUNNER_TEMP}/ingest-clients.json"
+          ./node_modules/.bin/wrangler d1 execute "${DATABASE}" \
+            --remote \
+            --config "${CONFIG}" \
+            --json \
+            --command="${sql}" > "${result}" || { cat "${result}"; exit 1; }
+          changed="$(jq '[.[].meta.changes // 0] | add' "${result}")"
+          echo "Ingest client rows changed: ${changed}" \
+            | tee -a "${GITHUB_STEP_SUMMARY}"
       - name: Apply the READ migrations
         id: migrate-read
         # Skipped while no READ database is declared in infra/deploy-order.json.
@@ -1418,6 +1444,204 @@ jobs:
           mode: production
           working-directory: services/collector-epos
           worker: kogane-epos-collector
+          build-mode: production
+          production-strategy: deploy
+          deploy-triggers: 'true'
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the JAL Mileage Bank collector
+        id: deploy-jal-mileage-bank-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'jal-mileage-bank-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'jal-mileage-bank-worker') }}
+        uses: risu729/wrangler-deploy-action@v1.2.0
+        with:
+          mode: production
+          working-directory: services/collector-jal-mileage-bank
+          config: wrangler.jsonc
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the JAL Mileage Bank collector with cf
+        id: cf-deploy-jal-mileage-bank-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'jal-mileage-bank-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'jal-mileage-bank-worker') }}
+        uses: risu729/wrangler-deploy-action@v4.2.0
+        with:
+          mode: production
+          working-directory: services/collector-jal-mileage-bank
+          worker: kogane-jal-mileage-bank-collector
+          build-mode: production
+          production-strategy: deploy
+          deploy-triggers: 'true'
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Recruit and Ponta collector
+        id: deploy-recruit-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'recruit-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'recruit-worker') }}
+        uses: risu729/wrangler-deploy-action@v1.2.0
+        with:
+          mode: production
+          working-directory: services/collector-recruit
+          config: wrangler.jsonc
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Recruit and Ponta collector with cf
+        id: cf-deploy-recruit-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'recruit-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'recruit-worker') }}
+        uses: risu729/wrangler-deploy-action@v4.2.0
+        with:
+          mode: production
+          working-directory: services/collector-recruit
+          worker: kogane-recruit-collector
+          build-mode: production
+          production-strategy: deploy
+          deploy-triggers: 'true'
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the WESTER Points collector
+        id: deploy-wester-points-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'wester-points-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'wester-points-worker') }}
+        uses: risu729/wrangler-deploy-action@v1.2.0
+        with:
+          mode: production
+          working-directory: services/collector-wester-points
+          config: wrangler.jsonc
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the WESTER Points collector with cf
+        id: cf-deploy-wester-points-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'wester-points-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'wester-points-worker') }}
+        uses: risu729/wrangler-deploy-action@v4.2.0
+        with:
+          mode: production
+          working-directory: services/collector-wester-points
+          worker: kogane-wester-collector
+          build-mode: production
+          production-strategy: deploy
+          deploy-triggers: 'true'
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Yodobashi collector
+        id: deploy-yodobashi-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'yodobashi-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'yodobashi-worker') }}
+        uses: risu729/wrangler-deploy-action@v1.2.0
+        with:
+          mode: production
+          working-directory: services/collector-yodobashi
+          config: wrangler.jsonc
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Yodobashi collector with cf
+        id: cf-deploy-yodobashi-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'yodobashi-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'yodobashi-worker') }}
+        uses: risu729/wrangler-deploy-action@v4.2.0
+        with:
+          mode: production
+          working-directory: services/collector-yodobashi
+          worker: kogane-yodobashi-collector
+          build-mode: production
+          production-strategy: deploy
+          deploy-triggers: 'true'
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Smart EX collector
+        id: deploy-smart-ex-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'smart-ex-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'smart-ex-worker') }}
+        uses: risu729/wrangler-deploy-action@v1.2.0
+        with:
+          mode: production
+          working-directory: services/collector-smart-ex
+          config: wrangler.jsonc
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Smart EX collector with cf
+        id: cf-deploy-smart-ex-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'smart-ex-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'smart-ex-worker') }}
+        uses: risu729/wrangler-deploy-action@v4.2.0
+        with:
+          mode: production
+          working-directory: services/collector-smart-ex
+          worker: kogane-smart-ex-collector
+          build-mode: production
+          production-strategy: deploy
+          deploy-triggers: 'true'
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the My Digital Connect collector
+        id: deploy-mufg-card-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'mufg-card-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'mufg-card-worker') }}
+        uses: risu729/wrangler-deploy-action@v1.2.0
+        with:
+          mode: production
+          working-directory: services/collector-mufg-card
+          config: wrangler.jsonc
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the My Digital Connect collector with cf
+        id: cf-deploy-mufg-card-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'mufg-card-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'mufg-card-worker') }}
+        uses: risu729/wrangler-deploy-action@v4.2.0
+        with:
+          mode: production
+          working-directory: services/collector-mufg-card
+          worker: kogane-mufg-card-collector
           build-mode: production
           production-strategy: deploy
           deploy-triggers: 'true'

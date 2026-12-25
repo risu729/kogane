@@ -52,7 +52,6 @@ const ALL_FLAGS = {
   REWARD_READ_PROJECTION_ENABLED: "true",
   REPORTS_ENABLED: "true",
   OPS_DISPATCH_ENABLED: "true",
-  MAINTENANCE_SURVEY_ENABLED: "true",
 };
 const withFlags = (flags: Record<string, string | undefined>) =>
   ({ ...env, ...flags }) as unknown as Env;
@@ -170,18 +169,6 @@ const RESULTS = {
     published: 1,
     outcomes: { "blocked:synthetic_code": 0 },
   },
-  maintenanceSurvey: {
-    targets: 2,
-    due: 2,
-    extracted: 1,
-    failed: 1,
-    windows: 3,
-    unchanged: 2,
-    proposed: 0,
-    reviewPending: 1,
-    known: 0,
-    failures: { timeout: 1, not_a_code: 4 },
-  },
   auditOverflow: { counters: 2, written: 2 },
   settlementAuto: {
     assessed: 3,
@@ -190,6 +177,13 @@ const RESULTS = {
     withdrawn: 0,
     refused: 1,
     truncated: 0,
+  },
+  ownTransferAuto: {
+    read: 6,
+    pairs: 4,
+    adopted: 2,
+    refused: 1,
+    skipped: { ownership_unresolved: 1 },
   },
 } satisfies Record<keyof ScheduledStages, object>;
 
@@ -229,10 +223,10 @@ const RECORDED = [
   "card_debit_account_sweep",
   "card_settlement_sweep",
   "card_settlement_auto",
+  "own_transfer_auto",
   "purchase_recognition",
   "reward_claims_sweep",
   "price_promotion",
-  "maintenance_survey",
   "operation_dispatch",
   "decision_outbox",
   "audit_overflow",
@@ -271,12 +265,12 @@ test("a tick records one row per recorded lane with exactly the counts its log l
     "card_debit_account_sweep",
     "card_settlement_sweep",
     "card_settlement_auto",
+    "own_transfer_auto",
     "purchase_recognition",
     "reward_claims_sweep",
     "reward_read_projection",
     "price_promotion",
     "report_job",
-    "maintenance_survey",
     "operation_dispatch",
     "decision_outbox",
     "audit_overflow",
@@ -299,6 +293,7 @@ test("a tick records one row per recorded lane with exactly the counts its log l
   // Only the closed unmatched codes of the settlement sweep are kept.
   expect(counts["card_settlement_sweep"]).toEqual(SETTLEMENT_COUNTS);
   expect(counts["card_settlement_auto"]).toEqual(RESULTS.settlementAuto);
+  expect(counts["own_transfer_auto"]).toEqual(RESULTS.ownTransferAuto);
   expect(counts["card_debit_account_sweep"]).toEqual(RESULTS.debitAccounts);
   expect(counts["identity_sweep"]).toEqual(RESULTS.identity);
   expect(counts["instrument_auto_adoption"]).toEqual(RESULTS.instrumentAutoAdoption);
@@ -335,11 +330,6 @@ test("a tick records one row per recorded lane with exactly the counts its log l
     published: 1,
   });
   expect(counts["audit_overflow"]).toEqual({ counters: 2, written: 2 });
-  // Only the closed failure codes of the survey are kept (ADR 0050).
-  expect(counts["maintenance_survey"]).toEqual({
-    ...RESULTS.maintenanceSurvey,
-    failures: { timeout: 1 },
-  });
   const stored = rows.map((row) => row.counts_json).join("\n");
   for (const text of ["reward-promotion-v1", "812", "synthetic_code", "report-synthetic"])
     expect(stored).not.toContain(text);
@@ -492,7 +482,6 @@ test("a lane whose flag is off records `skipped-by-flag`, is not run and still l
     "settlementAuto",
     "purchases",
     "rewards",
-    "maintenanceSurvey",
   ])
     expect(calls[stage]).toBeUndefined();
   const rows = await ticks();
@@ -504,10 +493,10 @@ test("a lane whose flag is off records `skipped-by-flag`, is not run and still l
     ["card_debit_account_sweep", "skipped-by-flag"],
     ["card_settlement_sweep", "skipped-by-flag"],
     ["card_settlement_auto", "skipped-by-flag"],
+    ["own_transfer_auto", "skipped-by-flag"],
     ["purchase_recognition", "skipped-by-flag"],
     ["reward_claims_sweep", "skipped-by-flag"],
     ["price_promotion", "ran"],
-    ["maintenance_survey", "skipped-by-flag"],
     ["operation_dispatch", "skipped-by-flag"],
     ["decision_outbox", "ran"],
     ["audit_overflow", "ran"],

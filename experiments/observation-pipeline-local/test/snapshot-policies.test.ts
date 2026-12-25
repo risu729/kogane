@@ -435,6 +435,7 @@ describe("dataset_snapshot_policies seed", () => {
           "vpass-credit-snapshot",
           "myjcb-jpoint-history",
           "d-point-balance",
+          "jal-mileage-bank-miles-balance",
           "smart-ex-points-balance",
           "epos-monthly-usage",
           "epos-payments",
@@ -820,7 +821,7 @@ test("local document policy repair preserves every operator alternative", () => 
     ["credit-csv", "credit-ofx", "credit-pdf"].map((dataset) => ({
       dataset,
       unit_scope: "unit",
-      required_parser_version: "1.0.1",
+      required_parser_version: "1.0.2",
       snapshot_selection: 0,
       replaces_previous_on_complete_empty: 0,
     })),
@@ -837,7 +838,7 @@ test("local document policy repair preserves every operator alternative", () => 
       ["credit-csv", "credit-ofx", "credit-pdf"].map((dataset) => ({
         dataset,
         unit_scope: dataset === "credit-csv" ? "run" : "unit",
-        required_parser_version: dataset === "credit-csv" ? "9.0.0" : "1.0.1",
+        required_parser_version: dataset === "credit-csv" ? "9.0.0" : "1.0.2",
         snapshot_selection: 0,
         replaces_previous_on_complete_empty: 0,
       })),

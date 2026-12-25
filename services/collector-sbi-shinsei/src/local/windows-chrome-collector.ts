@@ -12,6 +12,8 @@ import type {
   RawArtifact,
   SbiShinseiCredential,
 } from "../types";
+import { termDepositUsage } from "../term-deposit-usage";
+import type { TerminalReport } from "../../../../packages/collection/src/index";
 import type { BrowserCollectionHandoff } from "../browser-page";
 
 const MAX_HELPER_OUTPUT_BYTES = 10 * 1024 * 1024;
@@ -20,6 +22,8 @@ export interface ChromeContextCollectorResult {
   artifacts: RawArtifact[];
   normalized?: NormalizedSnapshot;
   failures: CollectionFailure[];
+  /** This run's usage check answers (ADR 0152). */
+  usageChecks: TerminalReport[];
 }
 
 const RESPONSE_PLAN = [
@@ -144,6 +148,7 @@ export function parseCollectionHandoff(
       ...(partial ? ["failure"] : []),
       ...(Object.hasOwn(input, "history") ? ["history"] : []),
       ...(Object.hasOwn(input, "documents") ? ["documents"] : []),
+      ...(Object.hasOwn(input, "termDeposits") ? ["termDeposits"] : []),
     ],
     "collector",
   );
@@ -273,6 +278,10 @@ export function parseCollectionHandoff(
         : []),
     ],
     failures,
+    usageChecks: termDepositUsage(
+      root.termDeposits,
+      validated.find(({ plan }) => plan.key === "yenDeposit")?.response.data,
+    ),
   };
 }
 

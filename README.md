@@ -32,7 +32,7 @@ Collection, parsing and adoption are separate outcomes. A saved capture or an
 empty view does not prove complete source coverage. Vpass collector statement
 pages remain withheld from parsing pending card-identity continuity. Full
 transaction matching, reconstructed state, portfolio valuation, lots, cost
-basis, P&L and tax outputs are incomplete.
+basis and P&L are incomplete. Kogane does not calculate tax.
 
 The operator HTTP API can edit schedules and maintenance. Research is not
 automatically refreshed. MCP query/explanation/proposal tools,
@@ -50,7 +50,7 @@ expense, works for the representative cases (done 2026-11-08). Phase 3's
 done-when (coverage, collection requests and telling resolved from unresolved
 accounts and instruments) held on 2026-11-09; no account is resolved across
 sources yet. The next milestone is **non-card events and dated state**.
-Valuation, lots/P&L and tax follow; rewards can progress in parallel. See
+Valuation and lots/P&L follow; rewards can progress in parallel. See
 [current status](docs/current-status.md) for the bounded implementation
 assessment and [roadmap](docs/roadmap.md) for the delivery order and acceptance
 criteria.
@@ -88,9 +88,10 @@ CI uses the same `hk check` entry point, and what to do when adding a workspace.
 
 Each source implementation lives under `services/collector-<source>`. Twelve
 have daily automatic jobs; SMBC Direct and V Point Pay automatic login remain
-unsupported, and the PRESTIA bank and EPOS jobs are seeded disabled. Their
-presence below does not claim unattended collection. The runtime each of them
-needs, and why, is in the
+unsupported, and the PRESTIA bank, Smart EX, EPOS, WESTER Points, Yodobashi, two
+Recruit ID, JAL Mileage Bank and My Digital Connect jobs are seeded disabled.
+Their presence below does not claim unattended collection. The runtime each of
+them needs, and why, is in the
 [collector runtime inventory](docs/collector-runtime-profiles.md).
 
 - [SMCC Vpass](services/collector-vpass/README.md)
@@ -103,6 +104,12 @@ needs, and why, is in the
 - [St.George](services/collector-st-george/README.md)
 - [三井住友銀行 SMBCダイレクト](services/collector-smbc-direct/README.md)
 - [EPOS Net](services/collector-epos/README.md) (card, points and Visa prepaid)
+- [JAL Mileage Bank](services/collector-jal-mileage-bank/README.md)
+- [Recruit ID](services/collector-recruit/README.md) (Recruit points and Ponta)
+- [WESTER Points](services/collector-wester-points/README.md)
+- [Yodobashi Gold Point](services/collector-yodobashi/README.md)
+- [Smart EX](services/collector-smart-ex/README.md) (EX points)
+- [My Digital Connect](services/collector-mufg-card/README.md) (MUFG card)
 - [PRESTIA GLOBAL PASS](services/collector-globalpass/README.md)
 - [PRESTIA bank](services/collector-prestia-bank/README.md) (see
   [ADR 0042](docs/adr/0042-prestia-bank-worker.md))

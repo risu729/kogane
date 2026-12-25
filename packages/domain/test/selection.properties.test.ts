@@ -8,7 +8,7 @@ import { selectAdopted } from "../src/knowledge-selector.ts";
 import {
   PROVISIONAL_EVENT_CONTRACT,
   reconstructState,
-  RECONSTRUCTION_FOLD_V1,
+  RECONSTRUCTION_FOLD_V2,
   selectKnowledge,
   type ProvisionalAdoptedEventSet,
   type ProvisionalEventRevision,
@@ -217,6 +217,7 @@ function balance(
     ref,
     accountId,
     metricId: "bank.ledger-balance",
+    providerMetric: "ledger_balance",
     measurementKind: "stock",
     signMeaning: "asset-positive",
     quantity: q("JPY", amount),
@@ -270,7 +271,7 @@ describe("reconstructState over random event sets", () => {
         if (!selection.ok) return null;
         const result = reconstructState({
           request: asked,
-          policy: RECONSTRUCTION_FOLD_V1,
+          policy: RECONSTRUCTION_FOLD_V2,
           start: from,
           end: to,
           selection: selection.selection,

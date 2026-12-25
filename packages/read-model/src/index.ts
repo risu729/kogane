@@ -249,6 +249,12 @@ export {
   type SavedSimulationSqlRow,
 } from "./reward-projection";
 export {
+  currentVPointActivitySql,
+  V_POINT_ACTIVITY_BOUND,
+  V_POINT_ACTIVITY_WINDOW,
+  type VPointActivitySqlRow,
+} from "./v-point-activity";
+export {
   CARD_USAGE_PAGE_LIMIT,
   CARD_USAGE_TEXT_BOUND,
   type CardUsageDisplayState,
@@ -303,3 +309,4 @@ export {
   type PortfolioValuationHistoryRow,
   portfolioValuationHistorySql,
 } from "./portfolio-valuation-history";
+export type { SbiIncomeHistoryQuery, SbiIncomeHistoryRow } from "./sbi-income-history";

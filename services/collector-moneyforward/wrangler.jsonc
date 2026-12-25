@@ -23,6 +23,7 @@
   ],
   "vars": {
     "COLLECTOR_SCHEMA_VERSION": "moneyforward-worker-poc-v1",
+    "LINK_REFRESH_ENABLED": "1",
   },
   "triggers": {
     "crons": [],

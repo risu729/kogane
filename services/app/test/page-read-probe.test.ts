@@ -37,7 +37,7 @@ const PROBED = [
     tool: "kogane.events.read",
     table: "economic_event_revisions",
     route: "/api/v2/activity",
-    args: { collection: "activity" },
+    args: { view: "activity" },
     listedAlone: true,
   },
   {
@@ -61,11 +61,18 @@ const PROBED = [
     args: { from: "2026-01-01", to: "2026-01-02" },
     listedAlone: false,
   },
+  {
+    tool: "kogane.asset-value.read",
+    table: "dataset_snapshot_policies",
+    route: "/api/v2/asset-value?date=2026-01-01",
+    args: { date: "2026-01-01" },
+    listedAlone: false,
+  },
 ] as const;
 
 const harnesses = PROBED.map((probed) => ({
   ...probed,
-  page: pageReadHarness(`probe-${probed.table.replaceAll("_", "-")}`, {
+  page: pageReadHarness(`probe-${probed.tool.replaceAll(".", "-")}`, {
     get DB() {
       return failingProbe(env.DB, probed.table);
     },

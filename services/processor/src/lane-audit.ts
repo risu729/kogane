@@ -12,9 +12,8 @@
 //
 // What a reference names is defined here (`resolveLaneRef`): the rows of one
 // table between two positions, inclusive, that pass the lane's own predicate.
-// The positions are the commit sequence of `economic_commit_log`, the integer
-// key of `maintenance_survey_proposals`, and the rowid of the TEXT-keyed
-// `decision_revisions`, `reconciliation_proposals` and
+// The positions are the commit sequence of `economic_commit_log` and the rowid
+// of the TEXT-keyed `decision_revisions`, `reconciliation_proposals` and
 // `card_settlement_candidates`, which the repository already orders by (for
 // example `entity_relations` in the card-ownership read). These tables are
 // append-only, so a position is never reused while the table is not rebuilt
@@ -27,6 +26,7 @@ import { ACCOUNT_CONNECTION_AUTO_ACTOR } from "../../../packages/domain/src/acco
 import { CARD_PURCHASE_ACTOR } from "../../../packages/domain/src/card-purchase.ts";
 import { CARD_SETTLEMENT_AUTO_ACTOR } from "../../../packages/domain/src/card-setting-automation.ts";
 import { INSTRUMENT_AUTO_ADOPTION_ACTOR } from "../../../packages/domain/src/instrument-auto-adoption.ts";
+import { OWN_TRANSFER_AUTO_ACTOR } from "../../../packages/domain/src/own-transfer-proposals.ts";
 import {
   auditInsertWrite,
   auditInstant,
@@ -58,8 +58,7 @@ export const LANE_AUDIT_SQL = {
   (SELECT coalesce(max(rowid),0) FROM decision_revisions) AS decisions,
   (SELECT coalesce(max(commit_seq),0) FROM economic_commit_log WHERE core_epoch=e.core_epoch) AS commits,
   (SELECT coalesce(max(rowid),0) FROM reconciliation_proposals) AS reconciliation,
-  (SELECT coalesce(max(rowid),0) FROM card_settlement_candidates) AS settlement,
-  (SELECT coalesce(max(id),0) FROM maintenance_survey_proposals) AS survey
+  (SELECT coalesce(max(rowid),0) FROM card_settlement_candidates) AS settlement
   FROM core_source_revision e WHERE e.id=1`,
   decisions: `SELECT count(*) AS n,min(rowid) AS lo,max(rowid) AS hi FROM decision_revisions
                 WHERE rowid>?1 AND actor_id=?2 AND method='rule'`,
@@ -69,15 +68,11 @@ export const LANE_AUDIT_SQL = {
       WHERE rowid>?1 AND method='rule' GROUP BY +kind ORDER BY +kind`,
   settlementCandidates: `SELECT 'candidate' AS kind,count(*) AS n,min(rowid) AS lo,max(rowid) AS hi
       FROM card_settlement_candidates WHERE rowid>?1 HAVING count(*)>0`,
-  maintenanceSurveyProposals: `SELECT kind,count(*) AS n,min(id) AS lo,max(id) AS hi FROM maintenance_survey_proposals
-      WHERE id>?1 GROUP BY kind`,
   decisionsRef: `SELECT id FROM decision_revisions WHERE rowid>=?1 AND rowid<=?2 AND actor_id=?3 AND method='rule' ORDER BY rowid`,
   commitsRef: `SELECT commit_seq FROM economic_commit_log WHERE core_epoch=?1 AND commit_seq>=?2 AND commit_seq<=?3 AND principal=?4 ORDER BY commit_seq`,
   reconciliationRef: `SELECT id FROM reconciliation_proposals WHERE rowid>=?1 AND rowid<=?2 AND method='rule' AND +kind=?3 ORDER BY rowid`,
   settlementRef:
     "SELECT id FROM card_settlement_candidates WHERE rowid>=?1 AND rowid<=?2 ORDER BY rowid",
-  surveyRef:
-    "SELECT id FROM maintenance_survey_proposals WHERE id>=?1 AND id<=?2 AND kind=?3 ORDER BY id",
 } as const;
 
 /** The proposal tables a lane may write, each with the closed kinds it maps to. */
@@ -94,11 +89,6 @@ const PROPOSAL_TABLES = {
     sql: LANE_AUDIT_SQL.settlementCandidates,
     kind: () => "card-settlement-candidate",
   },
-  // Written by the maintenance re-survey only.
-  "maintenance-survey": {
-    sql: LANE_AUDIT_SQL.maintenanceSurveyProposals,
-    kind: (raw: string) => `maintenance-survey-${raw}`,
-  },
 } as const;
 type ProposalTable = keyof typeof PROPOSAL_TABLES;
 
@@ -114,8 +104,7 @@ export interface LaneAuditSpec {
 /**
  * The lanes that write decisions, proposals or settings, and how their own
  * rows are told apart. No lane writes a setting (a schedule or a maintenance
- * rule) today: the re-survey only proposes, and the operator's acceptance is
- * a `ui` record. A lane not listed here records nothing.
+ * rule). A lane not listed here records nothing.
  */
 export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
   // Stage A proposals, and the automatic acceptance of a provider-linked pair.
@@ -135,6 +124,13 @@ export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
     commitPrincipal: CARD_SETTLEMENT_AUTO_ACTOR,
     proposals: [],
   },
+  // Rule `own-transfer-auto-v1`'s adoptions, each a rule decision with its
+  // commit row (ADR 0154); the proposal it stores is part of the same batch.
+  own_transfer_auto: {
+    decisionActor: OWN_TRANSFER_AUTO_ACTOR,
+    commitPrincipal: OWN_TRANSFER_AUTO_ACTOR,
+    proposals: [],
+  },
   // Rule decisions, each with its commit row (ADR 0054), and the
   // pending-to-posted candidates; a provider-linked pair is merged by rule.
   purchase_recognition: {
@@ -142,8 +138,6 @@ export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
     commitPrincipal: CARD_PURCHASE_ACTOR,
     proposals: ["reconciliation"],
   },
-  // Proposals only; never a rule, a schedule or an alarm (ADR 0050).
-  maintenance_survey: { proposals: ["maintenance-survey"] },
 };
 
 /** The positions every audited table had before a lane ran. */
@@ -153,7 +147,6 @@ export interface LaneAuditMark {
   commits: number;
   reconciliation: number;
   "card-settlement": number;
-  "maintenance-survey": number;
 }
 
 /** The high-water mark before a lane runs: one statement, each part a seek on its key. */
@@ -164,7 +157,6 @@ async function laneAuditMark(db: D1Database): Promise<LaneAuditMark> {
     commits: number;
     reconciliation: number;
     settlement: number;
-    survey: number;
   }>();
   if (!row) throw new Error("lane_audit_mark_unavailable");
   return {
@@ -173,7 +165,6 @@ async function laneAuditMark(db: D1Database): Promise<LaneAuditMark> {
     commits: row.commits,
     reconciliation: row.reconciliation,
     "card-settlement": row.settlement,
-    "maintenance-survey": row.survey,
   };
 }
 
@@ -354,13 +345,6 @@ export async function resolveLaneRef(
       .bind(from, to)
       .all<{ id: string }>();
     return rows.results.map((row) => row.id);
-  }
-  if (kind.startsWith("maintenance-survey-") && spec.proposals.includes("maintenance-survey")) {
-    const rows = await db
-      .prepare(LANE_AUDIT_SQL.surveyRef)
-      .bind(from, to, kind.slice("maintenance-survey-".length))
-      .all<{ id: number }>();
-    return rows.results.map((row) => String(row.id));
   }
   return null;
 }

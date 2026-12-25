@@ -246,7 +246,9 @@ UTC.
   `account-connection-auto-v1` in
   [ADR 0133](docs/adr/0133-processor-account-connection-reviews.md#amendment-2026-11-29-rule-account-connection-auto-v1-accepts-the-pinned-accounts),
   `card-settlement-auto-v1` in
-  [ADR 0139](docs/adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers))
+  [ADR 0139](docs/adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
+  `own-transfer-auto-v1` in
+  [ADR 0154](docs/adr/0154-own-transfer-auto-rule.md))
   ([change lifecycle](docs/change-lifecycle.md#grants),
   [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access, the
   operator list, secrets and deployment (R4) are never operations
@@ -264,14 +266,14 @@ UTC.
 - Nothing is counted twice (INV06): one live holder per recognition key
   ([ADR 0002](docs/adr/0002-card-purchase-recognition.md)).
 - Missing, unconfirmed or partial values are reasons, never zero (INV05).
-- Logs and stored operational records carry counts and closed codes only,
-  never provider text or amounts
-  ([processor §6.1](docs/processor.md#61-tick-records),
+- Logs and stored operational records carry counts and closed codes only, never
+  provider text or amounts ([processor §6.1](docs/processor.md#61-tick-records),
   [observation lanes](docs/observation-lanes.md)). The one exception is a
   collector's `collector-trace` lines: they may carry redacted provider text
-  (URL host and path, page title, notice text, an exception's first line) and
-  never a secret; their text is not copied verbatim into the repository, PRs
-  or issues ([ADR 0135](docs/adr/0135-collector-trace-logs.md)).
+  (URL host and path, page title, notice text, an exception's first line, names
+  from a page's markup) and never a secret; their text is not copied verbatim
+  into the repository, PRs or issues
+  ([ADR 0135](docs/adr/0135-collector-trace-logs.md)).
 - Provider semantics nobody has observed and the owner has not confirmed stay
   unsupported, never guessed
   ([ADR 0004](docs/adr/0004-payment-type-shapes-from-evidence.md)).

@@ -10,13 +10,12 @@
 // line, bounded to one day per lane.
 //
 // What a row may hold is decided here, per lane, by name: counts, flags and
-// the closed reason-code maps of `purchase_recognition`,
-// `card_settlement_sweep` and `maintenance_survey`. A field a lane adds later
-// is not recorded until it is listed, and no text value is ever copied (the
-// 0049 trigger refuses one anyway).
+// the closed reason-code maps of `purchase_recognition` and
+// `card_settlement_sweep`. A field a lane adds later is not recorded until it
+// is listed, and no text value is ever copied (the 0049 trigger refuses one
+// anyway).
 import { CARD_USAGE_EXCLUSIONS } from "../../../packages/domain/src/card-purchase.ts";
 import { PENDING_LINK_REFUSALS } from "../../../packages/domain/src/card-purchase-pending-link.ts";
-import { SURVEY_FAILURE_CODES } from "../../../packages/collection/src/maintenance-survey-model.ts";
 import type { OutboxDispatchResult } from "../../../packages/storage-d1/src/core/decision-outbox.ts";
 import type { identitySweep } from "../../../packages/storage-d1/src/core/identity-store.ts";
 import {
@@ -30,6 +29,7 @@ import type { CardPurchaseSweepResult } from "./card-purchase-job.ts";
 import { safeFailureCode } from "./collection/failure-code.ts";
 import type { CardDebitAccountSweepResult } from "./card-debit-account-job.ts";
 import type { CardSettlementAutoResult } from "./card-settlement-auto.ts";
+import { OWN_TRANSFER_AUTO_SKIPS, type OwnTransferAutoResult } from "./own-transfer-auto.ts";
 import {
   CARD_SETTLEMENT_UNMATCHED_CODES,
   type CardSettlementSweepResult,
@@ -37,7 +37,6 @@ import {
 import type { DispatchSummary } from "./operations/dispatch.ts";
 import type { InstrumentAutoAdoptionResult } from "./instrument-auto-adoption.ts";
 import type { AccountConnectionReviewResult } from "./account-connection-review.ts";
-import type { MaintenanceSurveyResult } from "./maintenance-survey/lane.ts";
 import type { AuditOverflowResult } from "./audit-overflow.ts";
 import type { PricePromotionResult } from "./price-promotion-job.ts";
 import type { ReconciliationSweepResult } from "./reconciliation-job.ts";
@@ -141,6 +140,9 @@ export const LANE_TICK_COUNTS = {
     "refused",
     "truncated",
   ]),
+  own_transfer_auto: countsOf<OwnTransferAutoResult>(["read", "pairs", "adopted", "refused"], {
+    skipped: OWN_TRANSFER_AUTO_SKIPS,
+  }),
   purchase_recognition: countsOf<CardPurchaseSweepResult>(
     [
       "scanned",
@@ -176,20 +178,6 @@ export const LANE_TICK_COUNTS = {
     "stage_pending",
     "written",
   ]),
-  maintenance_survey: countsOf<MaintenanceSurveyResult>(
-    [
-      "targets",
-      "due",
-      "extracted",
-      "failed",
-      "windows",
-      "unchanged",
-      "proposed",
-      "reviewPending",
-      "known",
-    ],
-    { failures: SURVEY_FAILURE_CODES },
-  ),
   operation_dispatch: countsOf<DispatchSummary>([
     "claimed",
     "dispatched",

@@ -25,6 +25,7 @@ export * from "./knowledge-selector.ts";
 export * from "./reconstruction-adapter.ts";
 export * from "./market-data.ts";
 export * from "./valuation-on-date.ts";
+export * from "./portfolio-value.ts";
 export * from "./holdings-change.ts";
 export * from "./economic-contract.ts";
 export * from "./economic-event-commands.ts";
@@ -40,5 +41,6 @@ export {
 } from "./guards.ts";
 export type { Guard, UnknownRecord } from "./guards.ts";
 export * from "./own-transfer-proposals.ts";
+export * from "./stated-counterpart.ts";
 export * from "./card-settlement-allocation.ts";
 export * from "./instrument-temporal.ts";

@@ -101,6 +101,20 @@ describe("config/ingest-clients.json", () => {
     expect(registry(db)).toEqual(first);
   });
 
+  test("every release applies the committed SQL after the CORE migrations", () => {
+    const workflow = readFileSync(join(REPO_ROOT, ".github/workflows/_deploy-workers.yml"), "utf8");
+    const steps = workflow.split(/^ {6}- (?=name:)/mu);
+    const at = steps.findIndex((step) => step.includes(OUTPUT_PATH));
+    const step = steps[at] ?? "";
+    // A rollback carries an older declaration, and applying it could reopen a route.
+    expect(step).toContain("inputs.mode == 'release'");
+    // Unlike a migration, it also goes out when the schema did not change.
+    expect(step).not.toContain("core-apply");
+    expect(step).toContain("steps.select.outputs.core-database");
+    expect(at).toBeGreaterThan(steps.findIndex((other) => other.includes("id: migrate-core")));
+    expect(at).toBeLessThan(steps.findIndex((other) => /id: deploy-/u.test(other)));
+  });
+
   test("a flag turned off in the declaration converges on the next apply", () => {
     const db = freshCore();
     db.exec(sql);

@@ -1,7 +1,9 @@
 # ADR 0050: Re-survey official maintenance pages as proposals an operator accepts
 
-- Status: accepted (production use waits for the owner's confirmation of each
-  page, see Consequences)
+- Status: accepted, and superseded by its
+  [2026-12-24 amendment](#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24):
+  the lane, its proposals and its MCP tools are removed. The text before that
+  amendment describes code that no longer exists.
 - Date: 2026-10-08
 - Issue: #561; builds on [ADR 0039](0039-alarm-schedule-management.md) and
   consumes the maintenance writer of #560 (ADR 0046, merged in PR #564)
@@ -398,3 +400,87 @@ steps and the capability. `services/app/test/schedule-tools.test.ts` covers the
 read's scope, listing and records.
 `services/processor/test/schedule-agent-maintenance.test.ts` pins that only the
 writer and the private survey route name `surveyProposal`.
+
+## Amendment: an agent re-reads the pages twice a month; the lane is removed (2026-12-24)
+
+- Status: accepted (owner, 2026-12-24 18:06 UTC)
+- Date: 2026-12-24
+- Decided by: the owner, 2026-12-24 18:06 UTC, on #561: the daily check reads
+  the pages twice a month (option A below), and the lane that is not needed any
+  more is removed rather than kept switched off
+- Supersedes: the Decision above and its three amendments, except the one
+  maintenance writer (`writeMaintenanceRevision`, now ADR 0046's alone)
+
+**Context.** The lane never read a page in production: every page stayed
+`disabled`, the flag was never set, and its four tables are empty (checked
+2026-12-24). Before asking the owner to enable pages, the lane's reader was run
+by hand on the official pages of the collected providers, from a development
+machine and not from the production Worker. It did not hold up:
+
+- Sony Bank: five windows proposed, one of them relevant to signing in, and the
+  Sony Bank WALLET window missed;
+- MyJCB and SBI Securities: 31 and 33 windows, most for services the collectors
+  do not use;
+- SMBC: the page's character set was not decoded (repairable);
+- Mizuho, PRESTIA, SBI Shinsei and Mobile Suica: `403`.
+
+Deciding whether a window stops a collector needs knowledge of what that
+collector uses, which the closed grammar does not have. An agent with that
+knowledge already runs every morning.
+
+**Options considered.** (A) The daily check reads the pages on the 1st and the
+15th, and a source's page on a day its collection failed, and records the
+windows that matter without a confirmation per change. (B) Enable the lane for
+Sony Bank only: it reads daily, but one provider, and proposes wrong changes.
+(C) Read a page only when a collection failed: no effort, but every announced
+window costs one failed run. A mix, the lane reading and the daily check
+deciding, is no better than A because the lane can read so few of the pages. The
+owner chose A.
+
+**Decision.**
+
+1. The procedure is
+   [schedules](../schedules.md#re-reading-the-official-pages). It writes only
+   through `kogane.schedules.maintenance.update`, with that tool's reasons,
+   seven-day and 31-day envelopes, daily count and audit record
+   ([ADR 0046](0046-agent-maintenance-windows.md),
+   [ADR 0084](0084-mcp-operator-authority-without-delegation.md)). No new
+   authority is added.
+2. A page that could not be read is reported as such, and is never a reason to
+   disable or shorten a rule (INV05).
+3. Removed: the `maintenance_survey` lane, its flag, allowlist, reader and
+   store; the private route `/internal/delegated-survey`; the page's
+   公式サイトの再調査 section, its `POST …/proposals/:id` route and the
+   snapshot's `survey` part; `kogane.schedules.survey.read` and
+   `kogane.schedules.survey.decide`; the `maintenance-survey.proposal` line of
+   `kogane.decisions.pending`; the writer's `surveyProposal` option; and the
+   `chrono-node` dependency.
+4. The tables of CORE 0069 (`maintenance_survey_fetches`, `_proposals`,
+   `_decisions`, `_cursors`) are dropped by a later migration, not here:
+   migrations are applied before the Workers deploy, so the Processor still
+   running would fail on missing tables. The lane's rows in
+   `processor_lane_ticks` go with them.
+5. Kept as history: CORE 0078's CHECK still admits the reason
+   `maintenance-survey-proposal-accepted`, which no revision carries and no code
+   writes; audit records of the two removed operations stay readable under their
+   names.
+
+**Consequences.** When a page was last read is on #561 and no longer on the
+schedules page, whose thirty-day flag counts from the reference's last revision:
+an unchanged page read on time is still flagged. Page text now reaches an agent
+that can write, which the first options above rejected. What bounds it: the
+procedure treats page text as data, a write is one closed revision on the
+source's registered host within the tool's envelopes and daily count, it can
+only move a collection, and it is audited and reversible. A read is an agent's
+judgement, so two runs can differ; the comment on #561 states what was read and
+why a window was skipped. No page body is kept. A window announced and over
+between two runs is missed until a collection fails and the daily check reads
+the page.
+
+**Verification.** Every reference to the lane is removed or named above as kept.
+`services/processor/test/schedule-agent-maintenance.test.ts` checks that the
+writer refuses the retired reason and its reference from the operator and from a
+delegated principal; `services/app/test/schedules.test.ts` and
+`services/processor/test/schedule-write-refusal.test.ts` keep the remaining
+schedule writes; `packages/application/test/pending-decisions.test.ts` pins the
+remaining lines. The procedure itself is not tested by code.
