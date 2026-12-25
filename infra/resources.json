@@ -1579,7 +1579,7 @@
         "source": "poc_disposition.csv",
         "proposedAction": "promote-service",
         "proposedTarget": "services/collector-vpoint",
-        "requiredVerification": "keep the Email route and the DO class/tag/storage",
+        "requiredVerification": "keep the DO class/tag/storage",
         "executionStatus": "EXECUTED_U04",
         "planLiveResourceStatus": "NOT_VERIFIED",
         "liveResourceStatus": "LIVE(workers=kogane-vpoint-collector-poc; buckets=kogane-raw-evidence)"
@@ -1592,7 +1592,7 @@
           "role": "deployed",
           "liveWorker": true,
           "crons": [],
-          "emailHandler": true,
+          "emailHandler": false,
           "d1": [
             {
               "binding": "SCHEDULE_DB",
@@ -1632,7 +1632,6 @@
             "VPOINT_PAY_EMAIL_RECIPIENT"
           ],
           "requiredSecretNames": [
-            "VPOINT_EMAIL_FORWARD_TO",
             "VPOINT_EMAIL_RECIPIENT",
             "VPOINT_MEMBER_NUMBER"
           ],
@@ -2228,9 +2227,7 @@
         ]
       }
     ],
-    "emailWorkers": [
-      "kogane-vpoint-collector-poc"
-    ],
+    "emailWorkers": [],
     "liveWorkersWithoutConfig": [],
     "liveBucketsWithoutConfig": []
   }

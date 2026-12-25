@@ -288,7 +288,7 @@ describe("v-point-pay notification events refuse drift", () => {
 
   test("schema-v2 records the recipient as a mailbox but does not compare it", () => {
     // The collector refuses mail sent to another mailbox before storing it
-    // (services/collector-vpoint/worker-test/vpoint-pay-recipient.test.ts);
+    // (services/collector-vpoint/worker-test/vpoint-pay-offer.test.ts);
     // the parser takes no configuration to compare against (ADR 0115).
     for (const envelopeTo of [
       RECIPIENT,

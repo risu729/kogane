@@ -14,7 +14,7 @@ import {
   VPOINT_PAY_SENDER,
   type OfferedNoticeType,
   type VPointPayNoticeFields,
-} from "./vpoint-pay-email";
+} from "./vpoint-pay-notice";
 
 const VPOINT_PAY_DOMAIN = "prepaid.smbc-card.com";
 const OFFER_INPUT_SCHEMA = "vpoint-pay-fumi-offer-input-v1";
@@ -95,7 +95,7 @@ export async function prepareVPointPayOffer(
   if (!isCollectorRecipient(envelopeTo, [expectedRecipient]))
     return { declined: "recipient_mismatch" };
   const subject = (input.subject ?? "").trim();
-  const { fields } = readNotice(eventType, input.text ?? "");
+  const fields = readNotice(eventType, input.text ?? "");
   if (!bounded(subject, MAX_SUBJECT) || !readable(fields)) return { declined: "body_unsupported" };
   const event: VPointPayOfferEvent = {
     schemaVersion: EVENT_SCHEMA_V2,

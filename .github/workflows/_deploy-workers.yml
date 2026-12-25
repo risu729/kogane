@@ -1777,10 +1777,6 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          secrets-json: >-
-            ${{ secrets.VPOINT_EMAIL_FORWARD_TO &&
-            format('{{"VPOINT_EMAIL_FORWARD_TO":{0}}}',
-            toJSON(secrets.VPOINT_EMAIL_FORWARD_TO)) }}
       - name: Deploy the Processor
         id: deploy-processor
         # `deploy-<ledger name>`: `release-ledger.mjs progress` reads this id

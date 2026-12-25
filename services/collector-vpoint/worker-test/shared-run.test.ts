@@ -14,14 +14,7 @@ import {
   verifyReferencedObjects,
   type R2BucketLike,
 } from "../../../packages/collection/src/index";
-import {
-  emailSessionRef,
-  persistVPointPayEmailRun,
-  persistVPointRun,
-  vPointPayEmailRunPlan,
-  type VPointSharedRun,
-} from "../src/shared-run";
-import { parseVPointPayEmail, prepareVPointPayEmail } from "../src/vpoint-pay-email";
+import { emailSessionRef, persistVPointRun, type VPointSharedRun } from "../src/shared-run";
 import type { RawArtifact } from "../src/types";
 
 const PRODUCER_VERSION = "vpoint-worker-poc-v2";
@@ -62,34 +55,6 @@ function run(overrides: Partial<VPointSharedRun> = {}): VPointSharedRun {
     ],
     ...overrides,
   };
-}
-
-function notification(text: string): Uint8Array {
-  return new TextEncoder().encode(
-    [
-      "From: V Point Pay <info@prepaid.smbc-card.com>",
-      "To: synthetic-vpoint-pay@example.invalid",
-      `Subject: =?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode("【VポイントPay】ご利用のお知らせ")))}?=`,
-      "Date: Sun, 31 Aug 2026 12:00:00 +0900",
-      "Message-ID: <synthetic@example.invalid>",
-      "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=UTF-8",
-      "Content-Transfer-Encoding: 8bit",
-      "",
-      text,
-    ].join("\r\n"),
-  );
-}
-
-async function prepareNotification() {
-  const parsed = await parseVPointPayEmail(notification("◇利用金額：1円"));
-  if (!parsed) throw new Error("fixture_not_parsed");
-  return await prepareVPointPayEmail({
-    parsed,
-    envelopeFrom: "info@prepaid.smbc-card.com",
-    envelopeTo: "synthetic-vpoint-pay@example.invalid",
-    expectedRecipient: "synthetic-vpoint-pay@example.invalid",
-  });
 }
 
 /** `env.DATA` with one object key that refuses to be written. */
@@ -233,80 +198,13 @@ describe("G1-01 a failed object write writes no terminal", () => {
   });
 });
 
-describe("G1-16 one delivered mail, two sources, one session", () => {
-  it("persists the notification pair as its own run derived from the message", async () => {
-    const prepared = await prepareNotification();
-    const result = await persistVPointPayEmailRun(env.DATA, prepared, PRODUCER_VERSION);
-    expect(result.outcome).toBe("persisted");
-
-    const read = await readTerminal(env.DATA, "v-point-pay-email", prepared.event.id);
-    if (read.outcome !== "found") throw new Error("terminal_missing");
-    const manifest = read.manifest;
-    expect(manifest.source).toBe("v-point-pay-email");
-    expect(manifest.producer).toBe("collector-v-point-pay-email");
-    expect(manifest.runId).toBe(prepared.event.id);
-    expect(manifest.providerOutcome).toBe("success");
-    expect(
-      manifest.artifacts.map((entry) => [entry.artifactKey, entry.role, entry.mediaType]),
-    ).toEqual([
-      ["normalized-event.json", "collector_derived", "application/json"],
-      ["notification.eml", "user_capture", "message/rfc822"],
-    ]);
-    expect(manifest.units).toEqual([
-      {
-        unitKey: "notification",
-        unitKind: "message",
-        artifactCount: 2,
-        coverageStatus: "complete",
-      },
-    ]);
-    expect(manifest.transformations).toEqual([
-      {
-        transformationId: "normalized-event",
-        stepKind: "extracted",
-        transformerId: "vpoint-pay-email-parser",
-        transformerVersion: "vpoint-pay-email-event-v2",
-        inputArtifactKeys: ["notification.eml"],
-        outputArtifactKey: "normalized-event.json",
-      },
-    ]);
-    expect(await verifyReferencedObjects(env.DATA, manifest, { streamHash: true })).toMatchObject({
-      outcome: "ok",
-      checked: 2,
-      problems: [],
-    });
-
-    // The message bytes are kept exactly as they arrived.
-    const eml = manifest.artifacts.find((entry) => entry.artifactKey === "notification.eml")!;
-    const stored = await env.DATA.get(eml.storageRef.key);
-    expect(new Uint8Array((await stored!.arrayBuffer()) as ArrayBuffer)).toEqual(prepared.raw);
-  });
-
-  it("answers a redelivery of the same message as a resend", async () => {
-    const prepared = await prepareNotification();
-    await persistVPointPayEmailRun(env.DATA, prepared, PRODUCER_VERSION);
-    const again = await persistVPointPayEmailRun(
-      env.DATA,
-      await prepareNotification(),
-      PRODUCER_VERSION,
-    );
-    expect(again.outcome).toBe("already_persisted");
-  });
-
-  it("gives the V Point run of the same mail the same acquisition session ref", async () => {
-    const prepared = await prepareNotification();
-    const plan = await vPointPayEmailRunPlan(prepared, PRODUCER_VERSION);
-    const sessionRef = emailSessionRef(prepared.outerMessageSha256);
-    expect(plan.run.acquisitionSessionRef).toBe(sessionRef);
-
+describe("G1-16 a run started by a delivered mail names that mail's session", () => {
+  it("keeps the acquisition session ref in the terminal", async () => {
+    const sessionRef = emailSessionRef("a".repeat(64));
     const input = run({ acquisitionSessionRef: sessionRef });
     await persistVPointRun(env.DATA, input);
     const ledger = await readTerminal(env.DATA, "v-point", input.runId);
     expect(ledger.outcome === "found" && ledger.manifest.acquisitionSessionRef).toBe(sessionRef);
-    // Same session, still two runs of two sources.
-    expect(ledger.outcome === "found" && ledger.manifest.source).toBe("v-point");
-    expect(plan.run.source).toBe("v-point-pay-email");
-    expect(plan.run.runId).not.toBe(input.runId);
   });
 });
 

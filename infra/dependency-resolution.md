@@ -650,7 +650,6 @@ Lockfile: `bun.lock`.
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
 | `cheerio` | dependencies | `1.2.0` | 1.2.0 |
 | `iconv-lite` | dependencies | `0.7.3` | 0.7.3 |
-| `postal-mime` | dependencies | `4.3.0` | 4.3.0 |
 | `set-cookie-parser` | dependencies | `4.1.1` | 4.1.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -765,7 +764,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `services/collector-st-george/container` | package-lock.json | 3 | `fe736f8d8fe78acc0515a30478c1f720a1b61c5307de98a2d86b7e0b0e306460` |
 | `services/collector-sumishin-sbi-bank` | bun.lock | 210 | `b1ac92ff7f6201ee4ce15a2bf1b2bfa4995d45a1bebe7ac941a0a185b56b9d38` |
 | `services/collector-vpass` | bun.lock | 147 | `2aa22965f83d9014d99813f0edeccc701baf7f843eae958e60300bb9b157ae89` |
-| `services/collector-vpoint` | bun.lock | 224 | `f08cb98fc48e4a839452f903491b7ac5810ba23bbddbb21bbf026954120466ff` |
+| `services/collector-vpoint` | bun.lock | 223 | `e7d5b0d486602078367bbe4157948c06b326fc24112a5cc23c0c615f0aa4cc16` |
 | `services/collector-wester-points` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-yodobashi` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/processor` | bun.lock | 131 | `f9e1c6742513f5ba85fc0ebd09f63a3052b64a0f144da19826328fcf938db76e` |

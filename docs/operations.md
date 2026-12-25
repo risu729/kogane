@@ -601,11 +601,11 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   written; in the session Durable Object,
   every request of the e-mail login inside the `email-challenge-request` and
   `email-auth-complete` operations, under the run's id, whose failed line
-  carries the reason the login stopped; in the `email()` handler, a failed
-  line for each failed stage, V Point Pay notification mail included. The
+  carries the reason the login stopped, and a failed line for an offered V
+  Point Pay notice that could not be stored. The
   session cookie (and each cookie value in it), the member number, the
-  e-mailed code, the challenge's cookie values and every e-mail address the
-  handler holds are registered before the first line. The login screens'
+  e-mailed code, the challenge's cookie values and every e-mail address
+  involved are registered before the first line. The login screens'
   seven-digit ids are masked like an account number except their last two
   digits (`STKIp**45.do`). A full history walk (at most 200 pages of each
   history) stays under the default cap. In the Durable Object's alarm, a

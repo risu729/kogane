@@ -356,7 +356,7 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     source: "poc_disposition.csv",
     proposedAction: "promote-service",
     proposedTarget: "services/collector-vpoint",
-    requiredVerification: "keep the Email route and the DO class/tag/storage",
+    requiredVerification: "keep the DO class/tag/storage",
     executionStatus: "EXECUTED_U04",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
