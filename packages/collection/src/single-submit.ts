@@ -38,12 +38,14 @@ export interface SingleSubmitOptions {
 const decoded = (base64: string) =>
   atob(base64.replace(/-/gu, "+").replace(/_/gu, "/").replace(/=+$/u, ""));
 
-/** Finds a base64url signature in a text: as base64, hexadecimal or a list of
- * bytes, also when the page wrapped the whole answer in base64. */
+/** Finds a base64url signature in a text: as base64, hexadecimal, a list of
+ * bytes or the object that JSON makes of a `Uint8Array`, also when the page
+ * wrapped the whole answer in base64. */
 export function signatureFinder(signature: string): (text: string) => boolean {
   const bytes = Array.from(decoded(signature), (character) => character.charCodeAt(0));
   const hex = bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
   const list = bytes.join(",");
+  const numbered = bytes.map((byte, index) => `${index}:${byte}`).join(",");
   // Forms and addresses escape a text with percent signs, and JSON can write a
   // slash with a backslash.
   const plain = (text: string) =>
@@ -51,10 +53,15 @@ export function signatureFinder(signature: string): (text: string) => boolean {
       .replace(/%([\da-f]{2})/giu, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
       .replaceAll("\\/", "/");
   const base64url = (text: string) => text.replaceAll("+", "-").replaceAll("/", "_");
-  const holds = (text: string) =>
-    base64url(text).includes(signature) ||
-    text.toLowerCase().includes(hex) ||
-    text.replace(/\s/gu, "").includes(list);
+  const holds = (text: string) => {
+    const bare = text.replace(/[\s"\\]/gu, "");
+    return (
+      base64url(text).includes(signature) ||
+      text.toLowerCase().includes(hex) ||
+      bare.includes(list) ||
+      bare.includes(numbered)
+    );
+  };
   return (text) => {
     const written = plain(text);
     return (
