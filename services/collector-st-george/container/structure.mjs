@@ -398,6 +398,7 @@ const KEY_WORDS = new Set([
  * parts (`tranDate`, `tran_date`) is kept as it is.
  */
 function keyOf(key) {
+  if (key.length > 80) return "other";
   const known =
     KEY_WORDS.has(key) ||
     /^[a-z]+\d*(?:(?:[A-Z][a-z]*|_[a-z]+)\d*)+$/u.test(key) ||

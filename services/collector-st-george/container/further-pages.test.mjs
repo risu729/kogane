@@ -49,7 +49,16 @@ const backgroundSearch = `<a href="#" onclick="
   return false">Search</a>`;
 
 /** Opens the further pages of a synthetic bank whose pages `answer` writes. */
-async function open(answer, { accounts = 1, until = 30_000, onRead } = {}) {
+async function open(
+  answer,
+  {
+    accounts = 1,
+    until = 30_000,
+    onRead,
+    sentOn,
+    inspect = (page) => page.evaluate(readState),
+  } = {},
+) {
   const context = await browser.newContext();
   try {
     const requests = [];
@@ -65,6 +74,22 @@ async function open(answer, { accounts = 1, until = 30_000, onRead } = {}) {
       });
     });
     const page = await context.newPage();
+    if (sentOn) {
+      // Playwright's routes do not see where a redirect leads.
+      const bank = await context.newCDPSession(page);
+      bank.on("Fetch.requestPaused", ({ requestId }) => {
+        const responseHeaders = Object.entries(sentOn.headers ?? {}).map(([name, value]) => ({
+          name,
+          value,
+        }));
+        void bank.send("Fetch.fulfillRequest", {
+          requestId,
+          responseCode: sentOn.status,
+          responseHeaders,
+        });
+      });
+      await bank.send("Fetch.enable", { patterns: [{ urlPattern: "*/error.action*" }] });
+    }
     const lines = [];
     await openFurtherPages(
       page,
@@ -73,7 +98,7 @@ async function open(answer, { accounts = 1, until = 30_000, onRead } = {}) {
         (_, index) => `${origin}/ibank/accountDetails.action?index=${index}`,
       ),
       {
-        inspect: (current) => current.evaluate(readState),
+        inspect,
         read: async (current, where) => {
           await createStructureReader(run, (line) => lines.push(line))(current, where);
           await onRead?.(current, where);
@@ -164,6 +189,8 @@ test("an order, another site and an unknown address are never loaded", () => {
     ["GET", "/ibank/viewStmt_processSubmit.action", false],
     ["POST", "/ibank/viewStmt_processSubmit.action?confirm=1", false],
     ["POST", "/ibank/viewStmt_processSubmit.action?mode=order", false],
+    ["POST", "/ibank/viewStmt_processSubmit.action?mode=order_paper1", false],
+    ["POST", "/ibank/viewStmt_processSubmit.action?mode=requestPaperStatementNow", false],
     ["POST", "/ibank/orderAccountStatement.do", false],
     ["GET", "/ibank/orderAccountStatement.do", false],
     // The search itself, but only from within the page.
@@ -224,16 +251,22 @@ test("a search that answers inside the page is described by its keys and its row
 });
 
 test("a search refused or sent to the login in the background ends the look", async () => {
-  for (const [answer, outcome] of [
-    [{ status: 429, body: "{}" }, "http-denied"],
-    [{ status: 302, headers: { location: "/ibank/loginPage.action" } }, "session-expired"],
+  const to = (location) => ({ status: 302, headers: { location } });
+  for (const [answers, outcome] of [
+    [{ search: { status: 429, body: "{}" } }, "http-denied"],
+    [{ search: to("/ibank/loginPage.action") }, "session-expired"],
+    [
+      { search: to("/ibank/error.action"), error: to("/ibank/loginPage.action") },
+      "session-expired",
+    ],
+    [{ search: to("/ibank/error.action"), error: { status: 403, body: "" } }, "http-denied"],
   ]) {
     const { requests, steps } = await open(
       (_method, url) =>
         url.pathname.endsWith("showTransactionHistory.action")
-          ? answer
+          ? answers.search
           : { body: details({ search: backgroundSearch }) },
-      { accounts: 2 },
+      { accounts: 2, sentOn: answers.error },
     );
     assert.deepEqual(steps, [
       ["account-details-again", "opened"],
@@ -244,10 +277,11 @@ test("a search refused or sent to the login in the background ends the look", as
 });
 
 test("a search is described by its own answers, and by no more than three", async () => {
-  // Every search asks five times; the answer is too long to describe.
+  // Every search asks five times, four of them without a form; the answer is
+  // too long to describe.
   const asking = backgroundSearch.replace(
     "fetch(",
-    "for (let n = 0; n < 4; n++) fetch('/ibank/showTransactionHistory.action', { method: 'POST' }); fetch(",
+    "for (let n = 0; n < 4; n++) fetch('/ibank/showTransactionHistory.action', { method: 'POST', body: 'date=1' }); fetch(",
   );
   const body = JSON.stringify({ list: [], text: "x".repeat(2_000_001) });
   const { parsed } = await open((_method, url) =>
@@ -257,7 +291,7 @@ test("a search is described by its own answers, and by no more than three", asyn
   );
   const answers = parsed.filter(({ page, part }) => page === "date-range-7y" && part === "answer");
   assert.equal(answers.length, 3);
-  assert.ok(answers.every((line) => line.of !== "answer"));
+  assert.ok(answers.every((line) => line.of === undefined));
 });
 
 test("the eStatements of the last two years are asked for with the form's own button", async () => {
@@ -448,6 +482,14 @@ test("an eStatement link that leads nowhere is not taken for the list", async ()
     body: details({ links: '<a id="acctDetEStatement" href="#">View</a>' }),
   }));
   assert.deepEqual(steps[3], ["statements", "link-unexpected"]);
+});
+
+test("a page check that hangs does not hold up the next step", async () => {
+  const { steps } = await open(() => ({ body: "<h1>Page</h1>" }), {
+    inspect: () => new Promise(() => {}),
+    until: 7_000,
+  });
+  assert.deepEqual(steps, [["account-details-again", "opened"]]);
 });
 
 test("the look ends at its deadline and never throws", async () => {

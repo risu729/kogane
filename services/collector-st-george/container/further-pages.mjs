@@ -42,8 +42,8 @@ function kindOf(raw) {
     return [...url.searchParams.keys()].join() === "index" ? "details" : undefined;
   const query = [...url.searchParams].flat().join();
   if (path === HISTORY || path === STATEMENTS) {
-    // A session token may spell one of the words, so a value counts if it is one word.
-    const said = [...url.searchParams].filter(([, value]) => /^[a-z]{1,20}$/iu.test(value)).flat();
+    // A session token, whose letters are mixed with digits, may spell one of the words.
+    const said = [...url.searchParams.values()].filter((value) => !/[a-z]\d+[a-z]/iu.test(value));
     if (ORDER.test([...url.searchParams.keys(), ...said].join())) return undefined;
     return path === HISTORY ? "history" : "statements";
   }
@@ -101,7 +101,7 @@ export async function openFurtherPages(
     const request = response.request();
     if (
       [401, 403, 429].includes(response.status()) &&
-      (asksBank(request) ||
+      (fromSearch(request) ||
         (request.isNavigationRequest() && response.frame() === page.mainFrame()))
     )
       denied = true;
@@ -129,7 +129,7 @@ export async function openFurtherPages(
     const { frameTree } = await session.send("Page.getFrameTree");
     page.on("request", onRequest);
     page.on("response", onResponse);
-    // The search's own requests: one sent on to the login says the session is over.
+    // The search and where it is sent on to: the login says the session is over.
     const searches = new Set();
     await page.context().route("**/*", others);
     session.on("Fetch.requestPaused", (paused) => {
@@ -137,9 +137,9 @@ export async function openFurtherPages(
       const main = resourceType === "Document" && frameId === frameTree.frame.id;
       const allowed = (main ? mayLoad : maySend)(request.method, request.url);
       if (!allowed) (main ? refused : held).push(request.url);
-      if (kindOf(request.url) === "history") searches.add(requestId);
-      if ((main || searches.has(redirectedRequestId)) && SIGNED_OUT.test(request.url))
-        signedOut = true;
+      if (kindOf(request.url) === "history" || searches.has(redirectedRequestId))
+        searches.add(requestId);
+      if ((main || searches.has(requestId)) && SIGNED_OUT.test(request.url)) signedOut = true;
       const goesOn = allowed && !stopped && !denied && !signedOut;
       void session
         .send(
@@ -237,6 +237,9 @@ async function within(promise, ms, otherwise) {
 }
 const asksBank = (request) =>
   request.method() === "POST" && ["history", "statements"].includes(kindOf(request.url()));
+/** Whether a request is a search or what one was sent on to. */
+const fromSearch = (request) =>
+  Boolean(request) && (asksBank(request) || fromSearch(request.redirectedFrom()));
 /** What a request was answered, with its text when that is no page of its own. */
 async function answerTo(request) {
   const response = await request.response();

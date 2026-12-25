@@ -413,22 +413,26 @@ test("an answer is described by its keys and kinds, never a value", () => {
     [200, "pdf", undefined],
   );
   // Deep, wide and long answers stay within Workers Logs' line.
-  const wide = Object.fromEntries(
-    Array.from({ length: 5_000 }, (_, index) => [
-      "key".repeat(20) + "abcdefghij"[index % 10] + (index % 97),
-      { a: [index] },
-    ]),
+  const parts = "Alpha Bravo Carol Delta Eagle Fancy Giant Hotel India Joker".split(" ");
+  const names = Array.from(
+    { length: 1_000 },
+    (_, index) =>
+      `tran${[...String(index)].map((digit) => parts[digit]).join("")}${"Field".repeat(10)}`,
   );
-  let deep = {};
-  for (let level = 0; level < 500; level++) deep = { deep: [deep] };
-  for (const body of [wide, deep]) {
-    const lines = describe({
-      status: 200,
-      type: "json",
-      sent: "",
-      body: JSON.stringify({ body }).slice(0, 5e6),
-    });
-    assert.ok(lines.length <= 12);
-    assert.ok(lines.every((line) => Buffer.byteLength(line) < 4_096));
-  }
+  const wide = Object.fromEntries(names.map((name) => [name, 1]));
+  const long = Object.fromEntries(
+    names.map((name) => [name, { [name]: { [name]: { [name]: { [name]: { [name]: 1 } } } } }]),
+  );
+  let deep = { date: 1 };
+  for (let level = 0; level < 500; level++) deep = { list: [deep] };
+  const linesOf = (body) => describe({ status: 200, type: "json", body: JSON.stringify(body) });
+  const lines = [wide, long, deep].map(linesOf);
+  assert.ok(lines[0].length > 1 && lines[0].length < 12);
+  assert.equal(lines[1].length, 12);
+  assert.equal(JSON.parse(lines[2].at(-1)).items.length, 4);
+  assert.ok(lines.flat().every((line) => Buffer.byteLength(line) < 4_096));
+  // A key too long to be a name is not looked at.
+  const started = performance.now();
+  linesOf({ [`${"date".repeat(100_000)}1`]: 1 });
+  assert.ok(performance.now() - started < 1_000);
 });
