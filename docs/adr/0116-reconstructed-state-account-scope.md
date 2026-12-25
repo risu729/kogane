@@ -157,10 +157,10 @@ The three deferral reasons, re-read against the code:
   each account's own read still has one.
 - A scope whose union passes a bound is refused as a whole, even when a subset
   would fit.
-- Still open: positions are not folded (trades are recorded since
-  [ADR 0157](0157-trade-events.md#the-writer)), no producer
-  declares coverage, so no account is `complete`, and nothing is totalled
-  (#551).
+- Holdings are answered by trade date since
+  [ADR 0157](0157-trade-events.md#holdings-by-trade-date). Still open: no
+  producer declares coverage, so no account is `complete`, and nothing is
+  totalled (#551).
 
 ## Verification
 

@@ -17,15 +17,15 @@ export function tokyoToday(now: number = Date.now()): string {
   return new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
 }
 
-/** The reported state on `date` (`YYYY-MM-DD`), once the server advertises it. */
-export function useReportedState(date: string) {
+/** The reported state on `date` (`YYYY-MM-DD`; null reads nothing), once the server advertises it. */
+export function useReportedState(date: string | null) {
   const features = useFeatures();
   return useQuery({
     queryKey: ["reported-state", date],
-    enabled: features.known && features.reportedStateOnDate,
+    enabled: date !== null && features.known && features.reportedStateOnDate,
     queryFn: ({ signal }) =>
       getJson<ReportedState & { apiVersion: 2 }>(
-        `${REPORTED_STATE_PATH}?${new URLSearchParams({ date })}`,
+        `${REPORTED_STATE_PATH}?${new URLSearchParams({ date: date! })}`,
         signal,
       ),
     retry: false,

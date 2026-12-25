@@ -17,6 +17,8 @@ export interface ReconstructedStateQuery {
   accounts: string[];
   from: string;
   to: string;
+  /** Balances by posting date, or holdings by trade date. */
+  basis: ReconstructedStateResult["basis"];
   cut:
     | { kind: "latest" }
     | { kind: "sequence"; coreEpoch: string; commitSeq: string }
@@ -29,6 +31,7 @@ export function reconstructedStateSearch(query: ReconstructedStateQuery): URLSea
   for (const account of query.accounts) params.append("account", account);
   params.set("from", query.from);
   params.set("to", query.to);
+  params.set("basis", query.basis);
   if (query.cut.kind === "sequence") {
     params.set("coreEpoch", query.cut.coreEpoch);
     params.set("commitSeq", query.cut.commitSeq);
