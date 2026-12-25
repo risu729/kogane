@@ -175,16 +175,17 @@ First production runs, 2026-12-25, before that change:
 
 Recludat's project changed
 [the entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-again, on the owner's decision of 2026-12-25 at 13:05 UTC, recorded there. The
-rest is an agent's design.
+again, on the
+owner's decisions of 2026-12-25 at 13:05 and 13:40 UTC. The rest is an agent's
+design.
 
-- **What is released.** The Worker's ID alone in an item's `kogane` field gives
-  that Worker the username. `+password`, `+totp`, `+passkey` or `+` and the name
-  of a custom field each release one thing more. The binding's `fields` property
-  is gone, so a binding sends `consumer` and `url` only. A collector that needs
-  a password that the item does not release ends as `login-missing` before it
-  submits anything. A passkey that is not released is found only when the site
-  asks for it.
+- **What is released.** An item's `kogane` field names what the Worker gets, and
+  the Worker's ID alone gives nothing. `+username`, `+password`, `+totp`,
+  `+passkey` or `+` and the name of a custom field each release one thing. The
+  binding's `fields` property is gone, so a binding sends `consumer` and `url`
+  only. A collector that needs a username or password that the item does not
+  release ends before it submits anything. A passkey that is not released is
+  found only when the site asks for it.
 - **Signature.** Decision 3 is the entrypoint's `assertion` call. It takes the
   page's own request (challenge, relying party, allowed credentials and user
   verification) and answers with one signature. The vault takes the origin from

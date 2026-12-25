@@ -99,8 +99,9 @@ first of them. A run is `partial` when only the balance or some months failed:
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
    [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
    has to list the ID of this Worker, and the vault item has to release the
-   passkey to it: `<Worker ID>+passkey` in the field `kogane`. A Worker that is
-   deleted and created again has a new ID and needs both again.
+   number and the passkey to it: `<Worker ID>+username+passkey` in the field
+   `kogane`. A Worker that is deleted and created again has a new ID and needs
+   both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `jal`. Whether JAL accepts the passkey from
