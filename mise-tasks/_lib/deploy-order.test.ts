@@ -655,17 +655,21 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
   });
 
   describe("the secrets a release sends", () => {
-    const step = (worker: string, input: string) =>
-      [
+    const step = (worker: string, input: string, deployed = worker) => {
+      const target = order.workers.find((candidate) => candidate.name === deployed)!;
+      return [
         "      - name: Deploy",
         `        id: cf-deploy-${worker}`,
         "        uses: risu729/wrangler-deploy-action@v4.2.0",
         "        with:",
         "          mode: production",
+        `          working-directory: ${target.path}`,
+        `          worker: ${target.worker}`,
         "          secrets-json: >-",
         `            ${input}`,
         "",
       ].join("\n");
+    };
     const check = (steps: string, file = ".github/workflows/_deploy-workers.yml") =>
       automationViolations([{ file, text: `jobs:\n  release:\n    steps:\n${steps}` }], secrets);
     const relay = releaseSecretInput(RELEASE_SECRETS["st-george-worker"]!);
@@ -691,8 +695,9 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
 
     test("the exact input passes only in that Worker's step of the release workflow", () => {
       expect(check(allowed)).toEqual([]);
-      expect(check(step("globalpass-worker", relay))).toHaveLength(1);
-      expect(check(step("vpass-json", relay))).toHaveLength(1);
+      expect(check(step("globalpass-worker", relay))).not.toEqual([]);
+      expect(check(step("vpass-json", relay))).not.toEqual([]);
+      expect(check(step("st-george-worker", relay, "sbi-shinsei-worker"))).not.toEqual([]);
       expect(check(allowed, "x.yml")).not.toEqual([]);
     });
 
@@ -706,10 +711,21 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
       ],
       ["under a quoted key", `${allowed}      - with:\n          "secrets-json": ${login}\n`],
       ["in another letter case", `${allowed}          Secrets-JSON: ${login.toLowerCase()}\n`],
+      [
+        "on a # line of a script",
+        `${allowed}      - run: |\n          # ${login}\n          true\n`,
+      ],
       ["through an index", `${allowed}          x: \${{ secrets['ST_GEORGE_CREDENTIAL_JSON'] }}\n`],
       ["with every other secret", `${allowed}          x: \${{ toJSON(secrets) }}\n`],
     ])("a login %s is refused", (_, steps) => {
       expect(check(steps)).not.toEqual([]);
+    });
+
+    test("a release secret read anywhere else is refused", () => {
+      const elsewhere = `${allowed}          x: \${{ secrets.ST_GEORGE_RELAY_TOKEN }}\n`;
+      expect(check(elsewhere)).toEqual([
+        ".github/workflows/_deploy-workers.yml: reads a release secret outside its Worker's secrets-json",
+      ]);
     });
 
     test("a literal value is refused", () => {

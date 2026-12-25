@@ -350,17 +350,28 @@ const WORKFLOW_SECRETS = new Set([
   "CF_ACCESS_CLIENT_SECRET",
 ]);
 
-/** Deploy steps whose `secrets-json` is exactly the one their Worker may send. */
+/**
+ * Deploy steps whose `secrets-json` is exactly the one their Worker may send,
+ * and that deploy that Worker.
+ */
 function releaseSecretSteps(text: string): number {
   const workflow = Bun.YAML.parse(text) as {
     jobs?: Record<string, { steps?: { id?: string; with?: Record<string, unknown> }[] }>;
   } | null;
+  const ledger = readDeployOrder().workers;
   return Object.values(workflow?.jobs ?? {})
     .flatMap((job) => job.steps ?? [])
     .filter((step) => {
       const worker = /^cf-deploy-(.+)$/u.exec(step.id ?? "")?.[1] ?? "";
       const secret = Object.hasOwn(RELEASE_SECRETS, worker) ? RELEASE_SECRETS[worker] : undefined;
-      return secret !== undefined && step.with?.["secrets-json"] === releaseSecretInput(secret);
+      const entry = ledger.find((candidate) => candidate.name === worker);
+      return (
+        secret !== undefined &&
+        entry !== undefined &&
+        step.with?.["worker"] === entry.worker &&
+        step.with["working-directory"] === entry.path &&
+        step.with["secrets-json"] === releaseSecretInput(secret)
+      );
     }).length;
 }
 
@@ -371,17 +382,23 @@ function releaseSecretSteps(text: string): number {
  */
 function secretUseViolations(file: string, text: string): string[] {
   const errors: string[] = [];
-  const release = file === DEPLOY_WORKFLOW;
-  const code = text.replaceAll(/^[ \t]*#.*$/gmu, "");
-  const inputs = [...code.matchAll(/secrets-json/giu)].length;
-  if (inputs > 0 && inputs !== (release ? releaseSecretSteps(text) : 0))
+  // A `#` line of a block scalar is content, and Actions still expands it.
+  const code = text.replaceAll(/^[ \t]*#(?!.*\$\{\{).*$/gmu, "");
+  const approved = file === DEPLOY_WORKFLOW ? releaseSecretSteps(text) : 0;
+  if ([...code.matchAll(/secrets-json/giu)].length !== approved)
     errors.push(`${file}: a secrets-json input sends something RELEASE_SECRETS does not name`);
-  const allowed = new Set(WORKFLOW_SECRETS);
-  if (release) for (const { source } of Object.values(RELEASE_SECRETS)) allowed.add(source);
+  const sources = new Set(Object.values(RELEASE_SECRETS).map(({ source }) => source));
+  let released = 0;
   // `secrets:` is the key that hands them to a called workflow.
-  for (const [, use = ""] of code.matchAll(/(?<![\w-])secrets(?![\w:-])(\.\w+)?/giu))
-    if (!allowed.has(use.slice(1)))
+  for (const [, use = ""] of code.matchAll(/(?<![\w-])secrets(?![\w:-])(\.\w+)?/giu)) {
+    const name = use.slice(1);
+    if (sources.has(name)) released += 1;
+    else if (!WORKFLOW_SECRETS.has(name))
       errors.push(`${file}: reads secrets${use}, which no Actions file may read`);
+  }
+  // `releaseSecretInput` reads its source twice.
+  if (released !== 2 * approved)
+    errors.push(`${file}: reads a release secret outside its Worker's secrets-json`);
   return errors;
 }
 
