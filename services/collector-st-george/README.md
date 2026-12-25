@@ -124,7 +124,8 @@ Wrangler generates binding types. Secret names are declared in `env.d.ts`:
   `password`. Provision through the existing secret-management workflow; never
   place credentials in the repository, terminal arguments, reports or logs.
 - `RELAY_TOKEN`: separate bearer token of at least 32 characters for the
-  constrained TCP relay.
+  constrained TCP relay. Its source is GitHub
+  ([Worker secrets](../../docs/ci-cd.md#worker-secrets)).
 
 Non-secret settings are `COLLECTOR_SCHEMA_VERSION`, `EGRESS_MODE` and
 `RELAY_PUBLIC_URL`. The Worker has no Cron Trigger (`triggers.crons` is empty in

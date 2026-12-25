@@ -326,15 +326,95 @@ export function credentialWiringViolations(
 const ALLOWED_MODES = new Set(["dry-run", "production"]);
 
 /**
+ * The only Worker secrets a release sends, by deploy-order name: the Worker's
+ * name for the value and the `production` environment's. Bank and card logins
+ * never belong here, nor does a value that identifies one, such as a member
+ * number or a login's email address (docs/ci-cd.md, "Worker secrets").
+ */
+export const RELEASE_SECRETS: Readonly<Record<string, { name: string; source: string }>> = {
+  "globalpass-worker": { name: "RELAY_TOKEN", source: "GLOBALPASS_RELAY_TOKEN" },
+  "sbi-shinsei-worker": { name: "RELAY_TOKEN", source: "SBI_SHINSEI_RELAY_TOKEN" },
+  "st-george-worker": { name: "RELAY_TOKEN", source: "ST_GEORGE_RELAY_TOKEN" },
+  "vpoint-worker": { name: "VPOINT_EMAIL_FORWARD_TO", source: "VPOINT_EMAIL_FORWARD_TO" },
+};
+
+/** `secrets-json` for one release secret: empty while GitHub does not have it. */
+export function releaseSecretInput({ name, source }: { name: string; source: string }): string {
+  return `\${{ secrets.${source} && format('{{"${name}":{0}}}', toJSON(secrets.${source})) }}`;
+}
+
+/** The other secrets an Actions file may read; none belongs to a collector. */
+const WORKFLOW_SECRETS = new Set([
+  "CLOUDFLARE_API_TOKEN",
+  "CF_ACCESS_CLIENT_ID",
+  "CF_ACCESS_CLIENT_SECRET",
+]);
+
+/**
+ * Deploy steps whose `secrets-json` is exactly the one their Worker may send,
+ * and that deploy that Worker.
+ */
+function releaseSecretSteps(text: string): number {
+  const workflow = Bun.YAML.parse(text) as {
+    jobs?: Record<string, { steps?: { id?: string; with?: Record<string, unknown> }[] }>;
+  } | null;
+  const ledger = readDeployOrder().workers;
+  return Object.values(workflow?.jobs ?? {})
+    .flatMap((job) => job.steps ?? [])
+    .filter((step) => {
+      const worker = /^cf-deploy-(.+)$/u.exec(step.id ?? "")?.[1] ?? "";
+      const secret = Object.hasOwn(RELEASE_SECRETS, worker) ? RELEASE_SECRETS[worker] : undefined;
+      const entry = ledger.find((candidate) => candidate.name === worker);
+      return (
+        secret !== undefined &&
+        entry !== undefined &&
+        step.with?.["worker"] === entry.worker &&
+        step.with["working-directory"] === entry.path &&
+        step.with["secrets-json"] === releaseSecretInput(secret)
+      );
+    }).length;
+}
+
+/**
+ * Violations in how a workflow uses the `secrets` context. It works on the
+ * text, so that it also sees a key in another place, quoting or letter case
+ * (Actions ignores the case of input and secret names). It is there for
+ * mistakes: YAML escapes or aliases can still hide a use from it.
+ */
+function secretUseViolations(file: string, text: string): string[] {
+  const errors: string[] = [];
+  // A `#` line of a block scalar is content, and Actions still expands it.
+  const code = text.replaceAll(/^[ \t]*#(?!.*\$\{\{).*$/gmu, "");
+  const approved = file === DEPLOY_WORKFLOW ? releaseSecretSteps(text) : 0;
+  if ([...code.matchAll(/secrets-json/giu)].length !== approved)
+    errors.push(`${file}: a secrets-json input sends something RELEASE_SECRETS does not name`);
+  const sources = new Set(Object.values(RELEASE_SECRETS).map(({ source }) => source));
+  let released = 0;
+  // `secrets:` is the key that hands them to a called workflow.
+  for (const [, use = ""] of code.matchAll(/(?<![\w-])secrets(?![\w:-])(\.\w+)?/giu)) {
+    const name = use.slice(1);
+    if (sources.has(name)) released += 1;
+    else if (!WORKFLOW_SECRETS.has(name))
+      errors.push(`${file}: reads secrets${use}, which no Actions file may read`);
+  }
+  // `releaseSecretInput` reads its source twice.
+  if (released !== 2 * approved)
+    errors.push(`${file}: reads a release secret outside its Worker's secrets-json`);
+  return errors;
+}
+
+/**
  * No workflow may build a preview deployment or name an environment other than
  * `production` (unified plan 11 §1, acceptance G5-10), and no workflow or
- * automation script may name a collector secret (plan 12 §5, G5-17).
+ * automation script may name a collector secret (plan 12 §5, G5-17). The only
+ * exception is `RELEASE_SECRETS`, each in the exact input of its own Worker.
  */
 export function automationViolations(
   files: readonly { file: string; text: string }[],
   secretNames: readonly string[],
 ): string[] {
   const errors: string[] = [];
+  const released = new Set(Object.values(RELEASE_SECRETS).map((secret) => secret.name));
   for (const { file, text } of files) {
     // The YAML shape rules apply to workflows; the secret rule applies to every
     // file an Actions run executes, scripts included.
@@ -352,10 +432,10 @@ export function automationViolations(
         if (match[1] !== "production")
           errors.push(`${file}: environment ${String(match[1])} is not part of this repository`);
       }
-      if (/^[ \t]*secrets-json[ \t]*:/mu.test(text))
-        errors.push(`${file}: the deploy Action's secrets-json input must not be used`);
     }
+    if (workflow) errors.push(...secretUseViolations(file, text));
     for (const name of secretNames) {
+      if (file === DEPLOY_WORKFLOW && released.has(name)) continue;
       if (new RegExp(`\\b${name}\\b`, "u").test(text))
         errors.push(`${file}: names the collector secret ${name}; CD never synchronises one`);
     }
