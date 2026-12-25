@@ -99,9 +99,11 @@ The owner runs it. Do not set the secret in the dashboard.
    Browser Run is unknown until then. If the provider asks for more
    verification, stop and keep the schedule disabled.
 3. Check registration, publication, the balance and the 13 months in READ.
-   Request a second run, and check that the owner can still sign in with the
-   same passkey: only repeated use shows whether JAL objects to a passkey whose
-   counter stays 0.
+   If only the older months are missing and `loginAnswers` has
+   `repeat-stopped`, the site came back with a second form post to the page,
+   which was not expected ([sign-in limit](#runtime-profile)). Request a second
+   run, and check that the owner can still sign in with the same passkey: only
+   repeated use shows whether JAL objects to a passkey whose counter stays 0.
 4. Then enable the schedule. Report only counts, stages and closed codes.
 
 ## Local verification

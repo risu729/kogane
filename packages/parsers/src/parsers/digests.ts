@@ -21,7 +21,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/jmb-activity.ts":
       "783e57f08cc7a80bc994877cc3bcd712dc468e666ba07a4e351dc76352e5d8e2",
     "packages/domain/src/jmb.ts":
-      "dea67642d4d68d1afde1cd22165c8e197f044dc07378de181ef8438c38a2ab7d",
+      "1de37d748d65a35fde1c5e665c9f78c4d82d60b2a875c2cc839f5135c12525e6",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/merpay.ts":
@@ -31,7 +31,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/moppy.ts":
       "08a52e90c11a9199d665eea2104282dab2c027d4286321858640e2f5699b4f0a",
     "packages/domain/src/mufg-card.ts":
-      "0cb6f820034123e5fc3b41aff7aecd482d984155a9bd4612a09e77303765bd21",
+      "ee830b709465abe39fdb10b8afb610182c38e84a29ef3b62bf45d51882597845",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
@@ -115,7 +115,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/moppy.ts":
       "a1f0025217b1e055f8f4829509b65fb24f1f8eb85ccde079fb1e4ac6417d12f5",
     "poc/observation-pipeline/src/parsers/mufg-card.ts":
-      "127a55c327abe1e56543e205ea1087cbb52f5b13f25f62d041856de2520f3f8a",
+      "3988b6c5dc86ed7a573a5f482576343a0122839ed458a7a0d9cdea60e087dfe5",
     "poc/observation-pipeline/src/parsers/myjcb-debit.ts":
       "c55431525a42a27280dbf5c0d907118a0e673fdde627f60d144c1794c1cbca91",
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
@@ -407,7 +407,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "jal-mileage-bank-miles-balance": {
       version: "2.1.0",
-      codeDigest: "f02f6058a507a99ef4412b1bf3cfde452d30b1bd4dab36c4f2a22d5b8fc5af60",
+      codeDigest: "02b6ca1e696e33dd5a54725b14f65692122206e188c46af15489f3b7f7e5c9e3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -578,8 +578,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-billing-overview": {
-      version: "1.0.0",
-      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      version: "1.0.1",
+      codeDigest: "85376379483c3e5b6548049b50552093dbfcd74b230884ee0c4d787033845698",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -596,8 +596,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-confirmed-usage": {
-      version: "1.0.0",
-      codeDigest: "f1a8393f78f319a3cd61beae1e2a7bbd4af2a2c8e4fed06cac9ae5b88e10bc08",
+      version: "1.0.1",
+      codeDigest: "85376379483c3e5b6548049b50552093dbfcd74b230884ee0c4d787033845698",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

@@ -503,6 +503,14 @@
   min-width: 52rem;
 }
 
+.reward-exchange-table {
+  min-width: 60rem;
+}
+
+.reward-block > .table-scroll + * {
+  margin-top: var(--space-3);
+}
+
 .reward-block + .reward-block {
   margin-top: var(--space-5);
 }

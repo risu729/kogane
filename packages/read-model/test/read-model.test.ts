@@ -44,6 +44,14 @@ const D_POINT_UNIT_POLICIES = ["balance", "history"].map((dataset) => ({
   snapshot_selection: dataset === "balance" ? 1 : 0,
 }));
 
+const JMB_UNIT_POLICIES = ["miles-activity", "miles-balance"].map((dataset) => ({
+  source_id: "jal",
+  parser_name: "jal-mileage-bank-" + dataset,
+  dataset,
+  unit_scope: "unit",
+  snapshot_selection: dataset === "miles-balance" ? 1 : 0,
+}));
+
 const SMART_EX_UNIT_POLICIES = ["points-balance", "points-history", "usage-history"].map(
   (dataset) => ({
     source_id: "smart-ex",
@@ -577,6 +585,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...JMB_UNIT_POLICIES,
         ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
@@ -744,6 +753,11 @@ describe("named concepts in the final SQL", () => {
         ({ parser_name, dataset, unit_scope }) => ({ parser_name, dataset, unit_scope }),
       ),
       {
+        parser_name: "jal-mileage-bank-miles-balance",
+        dataset: "miles-balance",
+        unit_scope: "unit",
+      },
+      {
         parser_name: "mufg-card-billing-overview",
         dataset: "billing-overview",
         unit_scope: "unit",
@@ -856,6 +870,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...JMB_UNIT_POLICIES,
         ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {

@@ -30,7 +30,7 @@ so a stored row can later be wrong.
 
 ## Decision
 
-CORE 0176 registers `jal-mileage-bank-miles-activity` version 1.0.0 for the
+CORE 0178 registers `jal-mileage-bank-miles-activity` version 1.0.0 for the
 dataset `miles-activity` of the source `jal`, with unit eligibility and no
 snapshot selection. It reads `miles-activity/YYYY-MM.json` from the unit
 `miles-activity:YYYY-MM`: the month's rows as displayed and the valid miles

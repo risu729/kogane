@@ -134,7 +134,7 @@ test("a month captured again replaces its rows, also when JAL revised one of the
     await identitySweep(env.DB, resolveIdentity, 40);
     const reader = createD1ObservationReader(env.DB);
     const rows = await reader.listTransactions({ source: "jal", offset: 0 });
-    expect(rows.map((row) => [row.as_of, row.status, row.amount_text]).toSorted()).toEqual([
+    expect(rows.map((row) => [row.as_of, row.status, row.amount_text]).sort()).toEqual([
       ["2096-02-03", "reported-increase", "300"],
       ["2096-02-10", "reported-increase", "50"],
       ["2096-02-10", "reported-increase", "50"],

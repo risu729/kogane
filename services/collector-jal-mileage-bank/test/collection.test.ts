@@ -140,6 +140,14 @@ describe("one JAL Mileage Bank inquiry", () => {
       5,
       "activity-unavailable",
     ]);
+    // A later answer replaces the reason of an earlier one.
+    const late = await run(
+      { readActivity: async (whole) => (whole ? jmbActivityTable() : null) },
+      clock,
+      undefined,
+      every,
+    );
+    expect(late.activity.at(-1)).toEqual({ month: "2095-03", error: "activity-unavailable" });
   });
 
   test("a table that lost a row, or shows another form, stores no month", async () => {
