@@ -126,7 +126,10 @@ owner's approval for that deletion.
   and the closed statuses are settled there too.
 - Kogane's release has not been tried with this binding. Its deploy token gets
   no rights on the vault Worker.
-- Identity tokens are in beta. They are tried with the first collector.
+- The check of the calling Worker depends on a test by Recludat's project,
+  because identity tokens are in beta. If it fails, the owner decides on another
+  way, and no shared key is added before that. No collector gets the binding
+  until then.
 - If the binding can't be deployed that way, or needs more than decision 1 says,
   the owner decides again.
 
