@@ -1082,6 +1082,10 @@
             {
               "name": "COLLECTOR_CONTAINER",
               "className": "SbiShinseiCollectorContainer"
+            },
+            {
+              "name": "COLLECTOR",
+              "className": "SbiShinseiCollector"
             }
           ],
           "durableObjectExports": [],
@@ -1092,6 +1096,13 @@
                 "SbiShinseiCollectorContainer"
               ],
               "newClasses": []
+            },
+            {
+              "tag": "v2",
+              "newSqliteClasses": [
+                "SbiShinseiCollector"
+              ],
+              "newClasses": []
             }
           ],
           "containers": [
@@ -1100,6 +1111,11 @@
               "image": "./Dockerfile",
               "instanceType": "basic",
               "maxInstances": 2
+            },
+            {
+              "className": "SbiShinseiCollector",
+              "image": "./Dockerfile",
+              "managedApplication": "kogane-sbi-shinsei-collector"
             }
           ],
           "vpcNetworks": [
@@ -2081,6 +2097,12 @@
         "worker": "kogane-observation-pipeline",
         "className": "ScheduleAlarm",
         "tag": "alarm-v1",
+        "storage": "sqlite"
+      },
+      {
+        "worker": "kogane-sbi-shinsei-collector-poc",
+        "className": "SbiShinseiCollector",
+        "tag": "v2",
         "storage": "sqlite"
       },
       {

@@ -7,7 +7,7 @@ COPY container/chrome-install.mjs container/chrome-manifest.json ./
 RUN node chrome-install.mjs install && rm chrome-install.mjs chrome-manifest.json
 COPY container/package.json container/package-lock.json ./
 RUN npm ci --omit=dev
-COPY container/connect-relay.mjs ./
+COPY container/connect-relay.mjs container/relay-access.mjs container/collect-request.mjs ./
 COPY container/stage-diagnostics.mjs container/collector-trace.mjs ./
 COPY container/child-lifecycle.mjs ./
 COPY container/browser-launch.mjs ./

@@ -764,3 +764,28 @@ test("a CONNECT Chrome resets before any answer is counted as abandoned", async 
   assert.equal(summary.upstreamTimeout, 0);
   assert.equal(summary.upstreamFailed, 0);
 });
+
+test("only the public relay is sent a token", async (t) => {
+  const relayServer = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+  await once(relayServer, "listening");
+  t.after(() => relayServer.close());
+  const seen = [];
+  relayServer.on("connection", (_peer, request) =>
+    seen.push(request.headers.authorization ?? null),
+  );
+  for (const relayToken of ["synthetic-token", undefined]) {
+    const proxy = await startConnectRelay({
+      relayToken,
+      relayUrl: `ws://127.0.0.1:${relayServer.address().port}/tcp`,
+      allowedHosts: new Set(["allowed.invalid"]),
+    });
+    const socket = net.connect(proxy.port, "127.0.0.1");
+    socket.on("error", () => undefined);
+    const connected = once(relayServer, "connection");
+    socket.write("CONNECT allowed.invalid:443 HTTP/1.1\r\nHost: allowed.invalid\r\n\r\n");
+    await connected;
+    socket.destroy();
+    await proxy.close();
+  }
+  assert.deepEqual(seen, ["Bearer synthetic-token", null]);
+});

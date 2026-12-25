@@ -393,7 +393,8 @@ than the time between two runs.
 
 ## Amendment 2026-12-24: one source with two containers
 
-- Status: proposed (accepted once its PR merges)
+- Status: accepted (merged 2026-12-25 in
+  [#2355](https://github.com/risu729/kogane/pull/2355))
 - Decided by: the owner, 2026-12-24 14:38 UTC, with the design in
   [ADR 0043](0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)
 
@@ -408,7 +409,7 @@ an interrupted run left in the other container.
    login. This holds in both directions, so also when a switch is reverted.
 2. The managed container (`packages/collection/src/managed-container.ts`) has a
    stored alarm, set before each start, that destroys a container still running
-   at its hard limit (GLOBAL PASS: 15 minutes). The platform's inactivity
+   at its hard limit (15 minutes). The platform's inactivity
    timeout is set as well, but it is lost when the Durable Object restarts.
 3. St.George, which gives each run its own container, gets one fixed name and
    `ContainerRunOwner` when it moves, because a run cannot stop a container it
@@ -481,7 +482,8 @@ collection running then ends as `uncertain`.
 
 ## Amendment 2026-12-24: a rollout waits for a running collection
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2248](https://github.com/risu729/kogane/pull/2248))
 - Decided by: an agent, after the failed St George run described here
 
 **What was wrong.** Every release replaces the containers of GLOBAL PASS, SBI

@@ -1,6 +1,9 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { CONTAINER_RUN_HEADER } from "../../../packages/collection/src/container-run";
-import { FakeContainer } from "../../../packages/collection/test/fake-container";
+import {
+  FakeContainer,
+  fakeManagedContext,
+} from "../../../packages/collection/test/fake-container";
 
 mock.module("@cloudflare/containers", () => ({
   Container: FakeContainer,
@@ -33,50 +36,18 @@ const capture = () => {
 };
 
 function collector(answer: (path: string) => Response) {
-  const stored = new Map<string, unknown>();
-  const requests: { path: string; body: unknown }[] = [];
-  let running = false;
   const relayProps: unknown[] = [];
-  const ctx = {
-    container: {
-      get running() {
-        return running;
-      },
-      images: { collector: `registry.invalid/x@sha256:${"a".repeat(64)}` },
-      start: () => void (running = true),
-      monitor: () => new Promise<void>(() => undefined),
-      destroy: async () => {
-        running = false;
-      },
-      getTcpPort: () => ({
-        fetch: async (url: string, init?: RequestInit) => {
-          const path = new URL(url).pathname;
-          if (init?.body) requests.push({ path, body: JSON.parse(String(init.body)) });
-          return answer(path);
-        },
-      }),
-      setInactivityTimeout: async () => undefined,
-      interceptOutboundHttp: async () => undefined,
+  const { ctx, ...fake } = fakeManagedContext(answer, {
+    GlobalPassRelay: (options: { props: unknown }) => {
+      relayProps.push(options.props);
+      return {};
     },
-    storage: {
-      get: async (key: string) => stored.get(key),
-      put: async (key: string, value: unknown) => void stored.set(key, value),
-      delete: async (key: string) => stored.delete(key),
-      setAlarm: async () => undefined,
-    },
-    abort: () => undefined,
-    exports: {
-      GlobalPassRelay: (options: { props: unknown }) => {
-        relayProps.push(options.props);
-        return {};
-      },
-    },
-  };
+  });
   const object = new GlobalPassCollector(
     ctx as never,
     { CF_VERSION_METADATA: { id: "object-version" } } as never,
   );
-  return { object, requests, relayProps, stored, running: () => running };
+  return { object, relayProps, ...fake };
 }
 const start = { runId: "run-1", startedAt: "2026-01-01T00:00:01.000Z" };
 const collectRequest = (runId: string) =>

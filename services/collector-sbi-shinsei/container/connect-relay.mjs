@@ -296,7 +296,8 @@ function parseConnectAuthority(authority) {
 
 /**
  * A local HTTP CONNECT proxy for Chrome that carries each allowed tunnel over
- * an authenticated WebSocket to the Worker's `/tcp` relay.
+ * a WebSocket to the Worker's `/tcp` relay. The public relay needs the token;
+ * the internal one (`relay-access.mjs`) has none.
  *
  * Every local socket keeps an `error` listener for its whole life. The HTTP
  * server removes its own listener when it hands a CONNECT socket over, so a
@@ -389,7 +390,7 @@ export function startConnectRelay({
     const relay = new RelayWebSocket(
       target,
       {
-        headers: { authorization: `Bearer ${relayToken}` },
+        headers: relayToken === undefined ? {} : { authorization: `Bearer ${relayToken}` },
       },
       diagnostic,
     );

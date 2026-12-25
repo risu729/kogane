@@ -5,6 +5,7 @@ import {
   endOnAbort,
   type ContainerRun,
 } from "../../../packages/collection/src/container-run";
+import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -42,8 +43,17 @@ const RELAY_HOSTS = new Set([
   "diproxy.cafisbrain.com",
   "platform-websdk.transmitsecurity.io",
 ]);
+/** This Worker's own public host, the only one a relay check may reach. */
+export const OWN_HOST = "kogane-sbi-shinsei-collector-poc.takuanimal.workers.dev";
 /** One container for the source, so a run finds and ends what an interrupted one left. */
 const CONTAINER_ID = "sbi-shinsei-collection";
+/**
+ * The container that will take over the collection (`managed.ts`, ADR 0043,
+ * amendment of 2026-12-24). It has no region constraint; this only asks for one.
+ */
+export function managedContainer(env: Env) {
+  return env.COLLECTOR.getByName("sbi-shinsei", { locationHint: "apac-ne" });
+}
 export class SbiShinseiCollectorContainer extends Container<Env> {
   override defaultPort = 8080;
   override requiredPorts = [8080];
@@ -61,6 +71,10 @@ export class SbiShinseiCollectorContainer extends Container<Env> {
     const { replaced } = await this.#owner.begin(run);
     if (replaced)
       emitDiagnostic("warn", { event: "sbi-shinsei-container-replaced", runId: run.runId });
+  }
+  /** Stops the container for a run that collects through the managed one. */
+  async standAside(run: ContainerRun): Promise<void> {
+    await this.#owner.standAside(run);
   }
   /** Destroys the container unless another run has taken it over. */
   async endRun(runId: string): Promise<{ destroyed: boolean }> {
@@ -148,7 +162,23 @@ export async function runCollection(
             collectHandoff: async (credentialJson) => {
               stage = "container-start";
               signal.throwIfAborted();
-              await diagnostic.step(stage, () => container.beginRun({ runId, startedAt }));
+              await diagnostic.step(stage, async () => {
+                // Never a browser in both containers: this fails the run before a
+                // login if the other one cannot be stopped (ADR 0085).
+                try {
+                  await managedContainer(env).standAside({ runId, startedAt });
+                } catch (error) {
+                  emitDiagnostic("error", {
+                    event: "sbi-shinsei-managed-container",
+                    phase: "stand-aside-failed",
+                    runId,
+                    ...safeErrorDetails(error),
+                  });
+                  throw error;
+                }
+                signal.throwIfAborted();
+                await container.beginRun({ runId, startedAt });
+              });
               signal.throwIfAborted();
               stage = "container-request";
               const relayUrl = new URL(env.RELAY_PUBLIC_URL);
@@ -357,9 +387,18 @@ async function relayTcp(
   if (!(await validRelayBearer(request, env.RELAY_TOKEN))) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
+  return openRelay(env, ctx, url, RELAY_HOSTS);
+}
+/** Opens the tunnel a relay request names, if it leads to one of `hosts`. */
+export function openRelay(
+  env: Env,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+  url: URL,
+  hosts: ReadonlySet<string>,
+): Response {
   const hostname = url.searchParams.get("host") ?? "";
   const port = Number(url.searchParams.get("port"));
-  if (!RELAY_HOSTS.has(hostname) || port !== 443) {
+  if (!hosts.has(hostname) || port !== 443) {
     return Response.json({ error: "Target denied" }, { status: 403 });
   }
   // Only the collector-generated UUID is eligible for correlation, never a URL/token.

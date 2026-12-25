@@ -47,6 +47,7 @@ export const CONTAINER_TARGETS = [
     appName: "kogane-sbi-shinsei-collector-poc-sbishinseicollectorcontainer",
     appId: "a03d0e7f-2b1f-4650-a8e6-b78123d53aa5",
     maxInstances: 2,
+    managed: { className: "SbiShinseiCollector", appName: "kogane-sbi-shinsei-collector" },
   },
   {
     name: "st-george-worker",

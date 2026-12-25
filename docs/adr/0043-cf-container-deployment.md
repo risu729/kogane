@@ -211,7 +211,9 @@ and
 
 ## Amendment 2026-12-24: move each collector to a Durable Object-managed application
 
-- Status: proposed (accepted once its PR merges)
+- Status: accepted (merged 2026-12-25 in
+  [#2348](https://github.com/risu729/kogane/pull/2348) and
+  [#2355](https://github.com/risu729/kogane/pull/2355))
 - Decided by: the owner, 2026-12-24 14:38 UTC, on the design for
   [#1977](https://github.com/risu729/kogane/issues/1977),
   [#988](https://github.com/risu729/kogane/issues/988) and
@@ -248,14 +250,19 @@ source may switch after three such days. A login that the provider refuses is
 never retried. Deleting the old applications and classes cannot be undone and
 needs its own owner approval.
 
-### GLOBAL PASS: prepare
+### Prepare
 
-`GlobalPassCollector` (application `kogane-globalpass-collector`) runs the same
-image as the collecting container. After a collection ran, its alarm starts it,
-lets the collection's browser open this Worker's own `/health` through the
-internal relay and the tunnel, and stops it. The relay entrypoint is given that
+The new class runs the same image as the collecting container. After a run that
+was stored, its alarm starts it, lets the collection's browser open this
+Worker's own `/health` through the internal relay and the tunnel, and stops it
+(`packages/collection/src/managed-check.ts`). The relay entrypoint is given that
 one host, so the check cannot reach the provider. The switch needs checks that
 passed in production; they also record the start time and the location.
+
+| Source      | Class                 | Application                    |
+| ----------- | --------------------- | ------------------------------ |
+| GLOBAL PASS | `GlobalPassCollector` | `kogane-globalpass-collector`  |
+| SBI Shinsei | `SbiShinseiCollector` | `kogane-sbi-shinsei-collector` |
 
 ### GLOBAL PASS: switch
 
