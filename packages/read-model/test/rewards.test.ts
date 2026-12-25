@@ -424,7 +424,6 @@ describe("reward mappers", () => {
         offerRef: "offer:synthetic@v1",
         offerId: "offer:synthetic",
         version: "v1",
-        sourceProgramRef: "program:a",
         reasonCode: OFFER_TERMS_UNREADABLE,
       },
     };
@@ -504,14 +503,12 @@ describe("reward reader", () => {
         offerRef: "offer:b@v1",
         offerId: "offer:b",
         version: "v1",
-        sourceProgramRef: "program:a",
         reasonCode: "offer_terms_unreadable",
       },
       {
         offerRef: "offer:c@v1",
         offerId: "offer:c",
         version: "v1",
-        sourceProgramRef: "program:a",
         reasonCode: "offer_terms_unreadable",
       },
     ]);
