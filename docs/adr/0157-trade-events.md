@@ -49,8 +49,8 @@ For the rebuild:
    its yen amount is known.
 2. **Migration 0180** adds the kind and the state, and nothing else. It writes
    no event and keeps every row, rowid, index, trigger, view and foreign key.
-   The book `security-quantity` stays refused until the writer lands.
-3. **The writer** (next pull request) is a rule over SBI Securities' domestic
+   The book `security-quantity` stays refused until the writer lands (0181).
+3. **[The writer](#the-writer)** is a rule over SBI Securities' domestic
    cash buys and sells and foreign buys. It writes the quantity, the trade date
    and the settlement date. It writes no cost basis: whether the settlement
    amount includes the fees is not confirmed. A row's id is made from its
@@ -64,12 +64,11 @@ For the rebuild:
 
 - A later kind or state needs another rebuild of the table, which this migration
   shows how to do without touching its children.
-- `lot-adapter-c-v1` already names the kind `trade` and the state `executed`
-  ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)); it holds a trade
-  while its book has no admitted writer. Its state `settled` has no counterpart
-  here.
+- The lot adapter names the kind `trade` and the state `executed`
+  ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)); its state `settled`
+  has no counterpart here.
 - `reconstruction-fold-v1` applies an `executed` event, as it does `confirmed`.
-  No stored result changes, since no event has the state yet.
+  No stored result changed with 0180: no event had the state then.
 - The positional event counts of `kogane.changes.since` gain one entry before
   `unknown`. The answer names the kinds in order, and the web page accepts only
   the order it was built with: a tab opened before the deploy refuses the new
@@ -80,7 +79,94 @@ For the rebuild:
   stored, and the migration-prefix check does not refuse it later. The writer's
   pull request states this limit in its rollback section.
 
+## The writer
+
+Rule `securities-trade-auto-v1` (Processor lane `securities_trade_auto`, actor
+`rule:securities-trade-auto-v1`), migration 0181. What a row says and which run
+decides is `packages/domain/src/securities-trade.ts`, the lane
+`services/processor/src/securities-trade-auto.ts`, one revision's batch
+`packages/storage-d1/src/atomic/securities-trade.ts`.
+
+**What it reads.** The rows of `sbi-domestic-trade-records` and
+`sbi-foreign-trade-records` that `collector-sbi-securities` stored. The retired
+importer's rows are the same executions under other keys, so they are not read.
+Side: 株式現物買 and `TRADE_BUY` increase, 株式現物売 decreases; no foreign sale
+has been collected, so its code is not mapped, and a row of any other type is
+counted and left alone.
+
+**The account.** The trade table prints the custody as a label (特定, NISA(成))
+and the holdings page as a code. The event uses the account of the holdings, so
+that a trade and the holding it changes are on one account: 特定 is code `0`,
+NISA(成) is code `H`. In production on 2026-12-24 every traded security was held
+under exactly the code this table gives. Another label is counted
+(`custody_unmapped`), not guessed.
+
+**The listing that decides.** For each trade date, the newest run whose
+requested windows cover that date, the day before and the day after. A row of
+that run is an execution. Nothing is added or withdrawn for a date no run covers
+that way, or when one of those windows of the newest run cannot be read (not
+published, a parse warning, not identified yet). An older run does not decide in
+its place: it may list the row that the newest one replaced.
+
+The day on either side is there because it is not stated whether the foreign
+list selects a period by the trade date it prints; it also keeps today, which is
+not over, from being decided.
+
+**The days are Japan's, in both lists.** In production on 2026-12-24 each of the
+31 distinct foreign rows settles on the second Japanese business day after its
+trade day, and none of those days is a weekend or a Japanese holiday. An
+execution in New York is therefore listed under a later day here, and the
+holdings show it before that day.
+
+**A row that is gone.** An event whose row the deciding run does not list is
+withdrawn when the same date lists at least as many new rows as it misses. A
+missing row alone proves little: the collector skips a table row whose shape it
+does not know, and a provider can keep less than it was asked for. Then the
+event stays, is counted (`unlisted`), and its date takes no new event, since a
+new row there may be the same execution. An execution the provider really takes
+back therefore stays until someone looks at the count.
+
+Rejected: **withdraw whatever the deciding run does not list** (one changed
+table layout would withdraw every domestic trade), and
+**match a changed row to its old event by date, security and quantity** (two
+equal executions of one day are ordinary, and nothing says which one changed).
+
+**One event per row.** The event id is a digest of the row's key. A row that
+disappears and comes back continues the same event. Withdrawals are written
+before anything else, and nothing is recognised in a run that could not write
+one, so a changed row never stands beside its old event. That is why a claim
+carries no alias class.
+
+**When it writes.** The wanted content (side, quantity, days, account, security,
+mapping revisions, identity epoch) is compared with the digest the live revision
+is sealed under; an equal one needs no write, however often the row is captured.
+At most ten revisions a run. A batch whose inputs moved after the read writes
+nothing, and the next run reads again. A new publication of a listing is
+noticed as well as a new identity, so activating or rolling back a parser
+release is read at once.
+
+**Migration 0181** lets the book `security-quantity` hold a claim of a `trade`
+event and of no other kind, and adds the lane's one-row cursor.
+
+**Readers.** `knowledge-selector-v2` reads the book,
+`reconstruction-adapter-b-v4` and `lot-adapter-c-v2` read the trades. The lot
+adapter holds a real trade: no instrument class is recorded, and no amount is
+stated. For an account without a trade it answers an empty book, `limited` by
+`no_trade_recorded`. The reconstruction page does not fold holdings yet.
+
+**Limits.** A listing older than the newest 300 of its market is not read, so
+its dates are then not decided. The event of a row no deciding run lists is not
+written again when its account, its security or the identity epoch gets a new
+revision; the selector then reports it `identity_changed`. A changed row that
+also moves to another trade date would leave both events; none is known. An
+execution the provider lists under two ids in one run would be two events; none
+is known. There is no command to withdraw a trade by hand.
+
 ## Verification
+
+The writer: `packages/domain/test/securities-trade.test.ts` (rows, deciding run,
+digest) and `services/processor/test/securities-trade-auto.test.ts` (the lane on
+the complete CORE schema and the real identity policy, races and query plans).
 
 `packages/storage-d1/test/trade-event-kind-migration.test.ts`: on a store with
 rows in the table and in all five tables that reference it, every row, rowid,

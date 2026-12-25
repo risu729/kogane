@@ -342,6 +342,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "bounded own-transfer scan progress",
   },
+  // ADR 0157 (0181): what securities-trade-auto-v1 has judged by, one row of
+  // rowid marks; its events move the revision on their own.
+  securities_trade_cursor: {
+    classification: "operational-mutable",
+    planRow: "bounded securities trade scan progress",
+  },
   // 0060 (ADR 0032): the card provider's own statement of the debit account,
   // read from stored MyJCB pages, and what it says about each settlement
   // candidate. Both append-only evidence; neither is lane state.

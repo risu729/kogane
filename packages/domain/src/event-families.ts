@@ -34,8 +34,9 @@ import { hasExactKeys, isOneOf, isRecord, isText } from "./guards.ts";
  * v8 (ADR 0149) records Mercari seller reports without a cash or wallet event.
  * v9 (ADR 0155) records Smart EX purchases and refunds as the merchant's own
  * list; the card statement stays the record of the charge.
+ * v10 (ADR 0157) states the writer of SBI Securities executions.
  */
-export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v9";
+export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v10";
 
 /**
  * The closed list of economic-event families.
@@ -234,7 +235,7 @@ export const FAMILY_SUPPORT: Readonly<Record<TransactionFamily, FamilySupport>> 
     reasons: ["no_event_writer", "semantics_unobserved", "writer_guard_pending"],
   },
   "securities-order": { writer: "unsupported", reasons: ["no_event_writer", "not_collected"] },
-  "securities-execution": { writer: "unsupported", reasons: PENDING },
+  "securities-execution": { writer: "supported", reasons: [] },
   "securities-settlement-cash": { writer: "unsupported", reasons: PENDING },
   "crypto-execution": { writer: "unsupported", reasons: PENDING },
   "crypto-fiat-remittance": { writer: "unsupported", reasons: PENDING },
@@ -495,22 +496,16 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
   },
   {
     // `record.id` is the collector's fingerprint of the table cells plus an
-    // occurrence, recorded under `_kogane.externalIdOrigin`; the trade type is
-    // raw text; the collector record carries a value date.
+    // occurrence, recorded under `_kogane.externalIdOrigin`; the collector
+    // record carries a value date. Rule `securities-trade-auto-v1` (ADR 0157)
+    // reads 株式現物買 and 株式現物売; any other trade type stays unmapped.
     sourceId: "sbi-securities",
     parserName: "sbi-domestic-trade-records",
     observationKinds: ["transaction"],
     identity: identity("collector_fingerprint", "externalIdOrigin"),
     statuses: ABSENT,
     providerLinks: ["value_date"],
-    families: [
-      unsupported(
-        "securities-execution",
-        "identity_fingerprint_only",
-        "identity_origin_unrecorded",
-        "direction_code_unmapped",
-      ),
-    ],
+    families: [supported("securities-execution")],
   },
   {
     sourceId: "sbi-securities",
@@ -538,7 +533,7 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
   },
   {
     // Trade-field fingerprint + occurrence (1.1.0: no name, RIC or listing
-    // status); `tradeRecordTypeCode` unmapped;
+    // status); of `tradeRecordTypeCode` only TRADE_BUY is mapped (ADR 0157);
     // amount in the settlement currency, price in the trade currency, value
     // date; no fee field and no order id.
     sourceId: "sbi-securities",
@@ -547,9 +542,7 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
     statuses: POSTED,
     providerLinks: ["value_date", "settlement_amount"],
-    families: [
-      unsupported("securities-execution", "identity_fingerprint_only", "direction_code_unmapped"),
-    ],
+    families: [supported("securities-execution")],
   },
   {
     // The provider `did` is the row id; no origin is recorded; `payDepKbn`

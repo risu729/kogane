@@ -2120,6 +2120,17 @@
         }
       ],
       "sha256": "f00c4b7f2c8dc7b4b4b105b6f74e59e5fc34cae0bc194f095ca37853ba8e7b51"
+    },
+    {
+      "file": "0181_securities_trades.sql",
+      "statementCount": 4,
+      "insertStatements": [
+        {
+          "table": "securities_trade_cursor",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "246f113965b6447d85a3da5881f7c0aa7f78cfbc95e056d08b2796d7ff8788dd"
     }
   ],
   "tables": [
@@ -18689,6 +18700,74 @@
       "sqlSha256": "25972c3a4c40aefd"
     },
     {
+      "name": "securities_trade_cursor",
+      "classification": "operational-mutable",
+      "planRow": "bounded securities trade scan progress",
+      "strict": true,
+      "withoutRowid": false,
+      "columns": [
+        {
+          "name": "singleton",
+          "type": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "seals",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "publications",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "accounts",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "instruments",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "epoch",
+          "type": "INTEGER",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "reads",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "singleton"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "3101f3fae0199357"
+    },
+    {
       "name": "settlement_relations",
       "classification": "core-keep",
       "planRow": "economic events",
@@ -21749,7 +21828,7 @@
       "table": "economic_claims",
       "timing": "BEFORE",
       "event": "INSERT",
-      "sqlSha256": "858b6709305c1d96"
+      "sqlSha256": "543e4561aec1a60b"
     },
     {
       "name": "economic_claims_guard",
@@ -25739,7 +25818,7 @@
     }
   ],
   "summary": {
-    "tableCount": 165,
+    "tableCount": 166,
     "viewCount": 49,
     "triggerCount": 652,
     "explicitIndexCount": 164,
@@ -25903,6 +25982,7 @@
         "reconciliation_scan_cursor",
         "report_job_gates",
         "sbi_mailbox_progress",
+        "securities_trade_cursor",
         "snapshot_selection_containers",
         "snapshot_selection_keys",
         "snapshot_selection_members",
@@ -25976,6 +26056,7 @@
       "report_job_gates",
       "retention_classes",
       "sbi_mailbox_progress",
+      "securities_trade_cursor",
       "settlement_relations",
       "snapshot_selection_containers",
       "snapshot_selection_keys",
@@ -26102,8 +26183,9 @@
       "0176_point_exchange_offers.sql",
       "0178_mufg_card_schedule.sql",
       "0179_jmb_miles_activity.sql",
-      "0180_trade_event_kind.sql"
+      "0180_trade_event_kind.sql",
+      "0181_securities_trades.sql"
     ],
-    "schemaSha256": "f8535e3b0fc77b4af522a6c1f38fd02f337ed6bb2938102ebed1825067fbf3fc"
+    "schemaSha256": "6803f4b6bd4fc3c1cfbcce3a45ffaca18c0b5d16632f38800f81663d8881f448"
   }
 }

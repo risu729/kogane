@@ -520,8 +520,8 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
 - [ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md):
   `adaptSelectionToLots(selection, request)` reads selected revisions with a
   `security-quantity` claim, a leg in a requested instrument unit or a
-  kind of its list (`LOT_ADAPTER_KINDS`: `trade` mapped, a stored event kind
-  since migration 0180 with no writer yet, `transfer` held
+  kind of its list (`LOT_ADAPTER_KINDS`: `trade` mapped, written by rule
+  `securities-trade-auto-v1` (`securities-trade.ts`, ADR 0157), `transfer` held
   `transfer_contract_pending`, `corporate_action` held
   `corporate_action_unsupported`) and maps a `trade` to an acquisition or
   disposal: one security movement, one cash movement with its fee breakdowns
@@ -533,15 +533,14 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
   held revision touches is not fed; the selector's dispositions hold books
   `indeterminate` or `needs_review`; key and alias conflicts among security
   claims are found again here.
-- `lotsOnSelection(selection, request)` runs `computeLots` under the
-  request's policy and returns a status (`unsupported`, `refused`,
-  `indeterminate`, `needs_review`, `limited`, `complete`), every reason
+- `lotsOnSelection(selection, request)` runs `computeLots` under the request's
+  policy and returns a status (`unsupported`, `refused`, `indeterminate`,
+  `needs_review`, `limited`, `complete`), every reason
   (`LOTS_ON_SELECTION_REASONS`), the adaptation, the engine's result and the
   outer manifest with its digest as `contextId`; the cut's standing is pinned
   and echoed, and a provisional cut is at most `limited` (`cut_provisional`).
-  With no security claim the
-  answer is `unsupported` (`security_quantity_writer_missing`), which is every
-  real answer today. No FX rate, snapshot, split or transfer input is
+  With no security claim the answer is an empty book, `limited`
+  (`no_trade_recorded`). No FX rate, snapshot, split or transfer input is
   produced; no gain, no tax.
 
 ## Fixtures

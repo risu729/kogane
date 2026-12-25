@@ -274,10 +274,13 @@ test("a fresh store migrated through 0071 has the same 0070 objects as one stopp
       through0070.exec(migrationSql(CORE_MIGRATIONS_URL, file));
     expect(migrationFiles(CORE_MIGRATIONS_URL)).toContain(MIGRATION);
     expect(objectsNamed(fresh, names)).toEqual(objectsNamed(through0070, names));
-    // Every later migration too: the full store keeps every 0070 object as 0070 made it.
+    // Every later migration too: the full store keeps every 0070 object as 0070 made it,
+    // but for the trigger 0181 replaced when trades got their writer (ADR 0157).
     const full = fullCoreDatabase();
     try {
-      expect(objectsNamed(full, names)).toEqual(objectsNamed(through0070, names));
+      const kept = names.filter((name) => name !== "economic_claims_book_supported");
+      expect(kept).toHaveLength(names.length - 1);
+      expect(objectsNamed(full, kept)).toEqual(objectsNamed(through0070, kept));
     } finally {
       full.close();
     }

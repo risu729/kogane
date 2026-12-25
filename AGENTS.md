@@ -248,7 +248,9 @@ UTC.
   `card-settlement-auto-v1` in
   [ADR 0139](docs/adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
   `own-transfer-auto-v1` in
-  [ADR 0154](docs/adr/0154-own-transfer-auto-rule.md))
+  [ADR 0154](docs/adr/0154-own-transfer-auto-rule.md),
+  `securities-trade-auto-v1` in
+  [ADR 0157](docs/adr/0157-trade-events.md#the-writer))
   ([change lifecycle](docs/change-lifecycle.md#grants),
   [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access, the
   operator list, secrets and deployment (R4) are never operations
