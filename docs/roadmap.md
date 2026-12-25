@@ -448,9 +448,10 @@ usage notices to Fumi at 14:30 UTC. This updates the 2026-11-09 sequencing
 decision. On 2026-12-24 seven collectors were chosen to start, Amazon was
 dropped, and several others wait
 ([route checks and decisions](new-collector-feasibility.md#member-sign-ins-2026-12-24-utc)).
-Continue work on the `partial` and `not_collected` entries of the provider
-data-type catalogue ([ADR 0087](adr/0087-provider-data-type-catalogue.md)),
-tracked under the per-source issues
+One of the seven, JP BANK Card, was put on hold on 2026-12-25. Continue work on
+the `partial` and `not_collected` entries of the provider data-type catalogue
+([ADR 0087](adr/0087-provider-data-type-catalogue.md)), tracked under the
+per-source issues
 [#441](https://github.com/risu729/kogane/issues/441)–[#454](https://github.com/risu729/kogane/issues/454).
 The [existing-collector gaps plan](plans/2026-11-existing-collector-gaps.md)
 (accepted 2026-11-09, 20:21 UTC) orders that work P0 → P3 and names one issue
