@@ -2653,6 +2653,17 @@ are unchanged.
   `createMcpHandler`, both answering one JSON object per request from one
   server definition. No session (`Mcp-Session-Id` is never minted), no SSE
   stream; `GET`, `HEAD` and `DELETE` are `405`, with `Allow: POST`.
+- The `evidence_request` log line of a request that reaches the SDK says which
+  path answered it (`mcpEra`: `legacy` or `stateless`) and its
+  `MCP-Protocol-Version` header (`mcpVersion`: a revision from a closed list,
+  `none` for a request without the header, as an `initialize` usually is, or
+  `other`), never another header or the client's name. The version an
+  `initialize` body asks for is not logged. The line shows whether requests on
+  the initialize-based revisions still arrive
+  ([#2142](https://github.com/risu729/kogane/issues/2142)), not who sends them:
+  traffic through the Portal shows what the Portal sends, not what its clients
+  use. Count answered requests only (`status` 200 or 202), because a refused
+  body can log either path.
 - A client must send `Accept: application/json, text/event-stream` and
   `Content-Type: application/json` (the SDK answers `406` / `415`
   otherwise), as every MCP client does.
