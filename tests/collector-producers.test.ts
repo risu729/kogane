@@ -42,6 +42,7 @@ import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collec
 import * as sbiShinseiHistory from "../services/collector-sbi-shinsei/src/local/history-evidence.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
 import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
+import * as sumishinSbiBank from "../services/collector-sumishin-sbi-bank/src/storage.ts";
 import * as smbcDirect from "../services/collector-smbc-direct/src/shared-collection.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
@@ -215,6 +216,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: smartEx.SMART_EX_SOURCE,
       producerName: "SMART_EX_PRODUCER",
       producer: smartEx.SMART_EX_PRODUCER,
+    },
+  ],
+  "collector-sumishin-sbi-bank": [
+    {
+      file: "src/storage.ts",
+      sourceName: "SUMISHIN_SBI_BANK_SOURCE",
+      source: sumishinSbiBank.SUMISHIN_SBI_BANK_SOURCE,
+      producerName: "SUMISHIN_SBI_BANK_PRODUCER",
+      producer: sumishinSbiBank.SUMISHIN_SBI_BANK_PRODUCER,
     },
   ],
   "collector-smbc-direct": [

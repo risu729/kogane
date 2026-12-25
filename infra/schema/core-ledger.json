@@ -2165,6 +2165,27 @@
         }
       ],
       "sha256": "246f113965b6447d85a3da5881f7c0aa7f78cfbc95e056d08b2796d7ff8788dd"
+    },
+    {
+      "file": "0186_sumishin_sbi_bank_schedule.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "f25ee5376f7968afeb09a68c02427e6fba3e9804baac2bf5fca510582e070be1"
+    },
+    {
+      "file": "0187_unpin_snapshot_policies.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "e210166101f1959c3f8fb6ca4a293d64a2688fc61c68333dc96a7fa3c0a7598d"
     }
   ],
   "tables": [
@@ -26387,7 +26408,8 @@
       "0180_trade_event_kind.sql",
       "0182_card_use_notice_observations.sql",
       "0184_sumishin_sbi_bank.sql",
-      "0185_securities_trades.sql"
+      "0185_securities_trades.sql",
+      "0186_sumishin_sbi_bank_schedule.sql"
     ],
     "schemaSha256": "f8a7af57aa807d11a3a3784d9c603f365fc1731327af189106d79a9ccc1ab914"
   }

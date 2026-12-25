@@ -356,16 +356,17 @@ Transfers and orders have pages of their own.
 
 ### Proposed route
 
-One browser session in Browser Run signs in with a copy of the passkey, as the
-[JAL Mileage Bank collector](../../services/collector-jal-mileage-bank/README.md)
-does, opens the balance, statement and point pages and keeps the JSON the pages
-themselves receive. It calls no API on its own. The official CSV is not planned:
-the JSON has the statement rows and a row number. The two were not compared.
+One browser session in Browser Run signs in with the passkey, opens the balance,
+statement and point pages and keeps the JSON the pages themselves receive. It
+calls no API on its own. The official CSV is not planned: the JSON has the
+statement rows and a row number. The two were not compared.
 
 This replaces the CSV-first, local-browser-first order recommended elsewhere on
 this page. The owner chose this route on 2026-12-25 at 06:59 UTC (15:59 JST): an
-own collector Worker that signs in with the passkey. How the Worker gets the
-passkey follows the shared design for collector sign-ins.
+own collector Worker that signs in with the passkey. The
+[Worker](../../services/collector-sumishin-sbi-bank/README.md) is written. It
+asks for a passkey signature and never holds the key; nothing supplies the
+signature yet.
 
 [ADR 0161](../adr/0161-sumishin-sbi-bank-deposit.md) defines the readers of the
 main account's yen deposit and its statement.

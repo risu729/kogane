@@ -229,7 +229,7 @@ metadata datasets are eligibility-only rows with `unit_scope=unit`,
 
 A capture has one published result per parser, and a newer version replaces it
 when it has read the capture. Until then the older result is used: a policy row
-leaves `required_parser_version` NULL (decided 2026-12-25, CORE 0187).
+leaves `required_parser_version` NULL (decided 2026-12-25 12:03 UTC, CORE 0187).
 
 A pin admits results of exactly that version, so it hides every older result
 from the moment of the release. The repair lane reaches a capture within about
@@ -369,9 +369,12 @@ One definition, `unitScopedEligibilitySql` in
   current snapshot of _its own_ partition.
 
 The local experiment mirrors snapshot membership policies, not all production
-eligibility defaults (scope decision recorded 2026-11-10, 16:53 UTC). Its AUD
+eligibility defaults (scope decision recorded 2026-11-10, 16:53 UTC). It keeps
+the version pins of the migrations it applies and does not apply CORE 0187, so a
+release without a migration hides that parser's local snapshot until
+`src/store.ts` moves the pin. Its AUD
 balance subset of CORE 0096 uses `coverage-v1`, exact version `0.2.0` (CORE
-0112; production has no pin since CORE 0187), `snapshot_selection=1` and no
+0112), `snapshot_selection=1` and no
 empty replacement, while retaining `unit_scope=run`. Reopening uses
 `INSERT OR IGNORE` and preserves every existing operator field. It does not
 import 0096's transaction/history eligibility rows or the production

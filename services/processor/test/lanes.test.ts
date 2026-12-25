@@ -200,6 +200,7 @@ test("harness applies every Layer B migration in order through 0187", () => {
     "0183_st_george_balances_policy_1_1_0.sql",
     "0184_sumishin_sbi_bank.sql",
     "0185_securities_trades.sql",
+    "0186_sumishin_sbi_bank_schedule.sql",
     "0187_unpin_snapshot_policies.sql",
   ]);
   expect([...names].sort()).toEqual(names);
