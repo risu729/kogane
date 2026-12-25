@@ -87,6 +87,14 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "miles-balance",
   },
   {
+    source: "jal-mileage-bank",
+    artifactKey: "miles-activity/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "miles-activity",
+    unitKey: "miles-activity:2099-01",
+  },
+  {
     source: "wester-points",
     artifactKey: "points-balance.json",
     role: "sanitized_provider_capture",
@@ -879,7 +887,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
-  jal: ["miles-balance"],
+  jal: ["miles-activity", "miles-balance"],
   yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
   "recruit-point": ["balances"],

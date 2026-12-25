@@ -378,6 +378,19 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       },
     }),
   ),
+  // The rows add up to the change of the balance, which is read on its own.
+  entry([transaction("jal", "jal-mileage-bank-miles-activity")], {
+    metricId: "jmb.miles-activity",
+    measurementKind: "flow",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "jal-mileage-bank:member:miles",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
   entry([transaction("smart-ex", "smart-ex-points-history")], {
     metricId: "smart-ex.points-activity",
     measurementKind: "flow",

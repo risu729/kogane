@@ -51,9 +51,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_activity: "to_build",
     reward_expiry: "to_build",
   },
-  jal: {
-    reward_activity: "in_use",
-  },
   "mizuho-bank": {
     cash_movement: "to_build",
     term_deposit: "to_build",

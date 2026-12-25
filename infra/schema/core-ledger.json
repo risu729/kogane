@@ -2066,6 +2066,17 @@
         }
       ],
       "sha256": "69619b0ef30a06ced3d976d4f745e091345415892cf302fd7bca475dc2c219d5"
+    },
+    {
+      "file": "0176_jmb_miles_activity.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "357755229b8f0a3a4c477a9a8eb4cf66c8d2282a059d39a75ca9c616c8de93d1"
     }
   ],
   "tables": [
@@ -26044,7 +26055,8 @@
       "0172_yodobashi_schedule.sql",
       "0173_jmb_mileage_detail.sql",
       "0174_smart_ex_schedule.sql",
-      "0175_smart_ex_usage.sql"
+      "0175_smart_ex_usage.sql",
+      "0176_jmb_miles_activity.sql"
     ],
     "schemaSha256": "c9b319e7331e57af330122c0bd50612cfada5ae858442db54efa32aed0ff94b1"
   }

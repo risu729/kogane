@@ -62,6 +62,15 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
       updated_at_ms: 1797811200000,
     }),
   ),
+  ...["miles-activity", "miles-balance"].map((dataset) =>
+    policy("jal", dataset, "jal-mileage-bank-" + dataset, {
+      policy_id: "coverage-v1",
+      required_parser_version: dataset === "miles-balance" ? "2.1.0" : null,
+      replaces_previous_on_complete_empty: 0,
+      snapshot_selection: dataset === "miles-balance" ? 1 : 0,
+      updated_at_ms: 1798156800000,
+    }),
+  ),
   ...["points-balance", "points-history", "usage-history"].map((dataset) =>
     policy("smart-ex", dataset, "smart-ex-" + dataset, {
       policy_id: "coverage-v1",

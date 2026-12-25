@@ -9,7 +9,7 @@
 
 The `kogane-jal-mileage-bank-collector` Worker opens a fresh desktop browser
 with the `BROWSER` binding for the whole collection: one passkey sign-in and one
-read-only page. There is no Container, Durable Object, saved login or stored
+page. There is no Container, Durable Object, saved login or stored
 browser state. The owner supplies the JMB passkey as the Worker secret
 `JMB_PASSKEY_JSON`; without a valid one a run stops before the browser starts.
 
@@ -18,11 +18,13 @@ to the member sign-in on `jallogin.jal.co.jp`. It chooses the passkey form,
 checks it, enters the JMB number stored with the passkey, records the `jmb-web`
 sign-in attempt and presses `ログイン` once. A virtual authenticator holding
 that one passkey answers the request. A one-time password, a CAPTCHA, a rejected
-sign-in or any other page ends the run. Nothing is retried, the password form is
-never used, and no control on the detail page is pressed. The sign-in needs two
-requests to JAL's login API. A third one, or a repeated form post such as a page
-that reloads itself causes, is stopped before it leaves the browser, and the log
-then has `repeat-stopped` among its `loginAnswers`.
+sign-in or any other page ends the run. Nothing is retried, and the password
+form is never used. A scheduled run presses no control on the detail page. A
+requested run chooses `まとめて表示` in the select above the activity once,
+which sends the page's own form. The sign-in needs two requests to JAL's login
+API. A third one, or a repeated form post such as a page that reloads itself
+causes, is stopped before it leaves the browser, and the log then has
+`repeat-stopped` among its `loginAnswers`.
 
 The Processor owns the schedule. CORE 0173 seeds a **disabled** daily job at
 08:10 JST (`10 23 * * *` in UTC). Requests use the same `ScheduledCollection`
@@ -33,13 +35,22 @@ codes and a redacted trace; the member number never leaves the page.
 
 ## What gets stored
 
-One UTF-8 JSON document, `miles-balance.json`, in unit `miles-balance` with role
-`sanitized_provider_capture`: the valid miles with their displayed day, and the
-expiry block, in the
-[projection](../../docs/sources/jal.md#jmb-balance-projection) that
-`jal-mileage-bank-miles-balance` reads. The terminal is written last, under
-`runs/jal-mileage-bank/`, by producer `collector-jal-mileage-bank` for CORE
-source `jal`. The mileage activity is not collected yet.
+UTF-8 JSON documents with role `sanitized_provider_capture`:
+
+- `miles-activity/YYYY-MM.json` in unit `miles-activity:YYYY-MM`, one per month:
+  the rows of the activity table and the valid miles before the first one, which
+  `jal-mileage-bank-miles-activity` reads
+  ([ADR 0156](../../docs/adr/0156-jmb-mileage-activity.md)). A scheduled run
+  stores the current month and the two before it, a requested run all 13 months
+  the page offers.
+- `miles-balance.json` in unit `miles-balance`: the valid miles with their
+  displayed day and the expiry block, in the
+  [projection](../../docs/sources/jal.md#jmb-balance-projection) that
+  `jal-mileage-bank-miles-balance` reads.
+
+The terminal is written last, under `runs/jal-mileage-bank/`, by producer
+`collector-jal-mileage-bank` for CORE source `jal`. The log says how many months
+were stored (`activityCount`), never which rows they hold.
 
 The log line `jal-mileage-bank-scheduled-collection` and the observation carry
 `expiryDisplay`. `none-displayed` means that the page still says that no mile
@@ -51,7 +62,8 @@ Each run also answers the
 
 ## What a failed run says
 
-The run, its unit and its report carry the same `safeErrorCode`:
+Each failed unit and its report carry a `safeErrorCode`, and the run carries the
+first of them. A run is `partial` when only the balance or some months failed:
 
 | Code                                                    | Meaning                                                                    |
 | ------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -60,6 +72,8 @@ The run, its unit and its report carry the same `safeErrorCode`:
 | `login-rejected`                                        | The sign-in page showed an error after the passkey was sent                |
 | `login-unconfirmed`                                     | The passkey may have been sent and the detail page did not open            |
 | `detail-unsupported`                                    | The balance is not there once or not in the observed form                  |
+| `activity-unsupported`                                  | The activity table or its form is not the observed one, or a row is lost    |
+| `activity-unavailable`                                  | The whole period did not open, or the page does not reach back to the month |
 | `not-configured`, `browser-unavailable`, `run-deadline` | No valid secret, no Browser Run session, or out of time                    |
 | `run-failed`                                            | An unexpected error in the Worker                                          |
 
@@ -84,9 +98,10 @@ The owner runs it. Do not set the secret in the dashboard.
    and request one `collect` for `jal`. Whether JAL accepts the passkey from
    Browser Run is unknown until then. If the provider asks for more
    verification, stop and keep the schedule disabled.
-3. Check registration, publication and the balance in READ. Request a second
-   run, and check that the owner can still sign in with the same passkey: only
-   repeated use shows whether JAL objects to a passkey whose counter stays 0.
+3. Check registration, publication, the balance and the 13 months in READ.
+   Request a second run, and check that the owner can still sign in with the
+   same passkey: only repeated use shows whether JAL objects to a passkey whose
+   counter stays 0.
 4. Then enable the schedule. Report only counts, stages and closed codes.
 
 ## Local verification

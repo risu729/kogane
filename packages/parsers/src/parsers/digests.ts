@@ -18,6 +18,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "67a0d48d9f33061c3d266586eee5900de1eb4f499955146291b897d34164a6b6",
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
+    "packages/domain/src/jmb-activity.ts":
+      "783e57f08cc7a80bc994877cc3bcd712dc468e666ba07a4e351dc76352e5d8e2",
     "packages/domain/src/jmb.ts":
       "dea67642d4d68d1afde1cd22165c8e197f044dc07378de181ef8438c38a2ab7d",
     "packages/domain/src/mercari.ts":
@@ -86,8 +88,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3d7af7b4650168811c424f69c7a76cf21ee2c2a04d278064a80a9c7f2e8df74a",
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
+    "poc/observation-pipeline/src/parsers/jmb-activity.ts":
+      "30df6becbf07fad5ac2caa1bee5dc42c26d8f2935766d0be6651bfe909109b8f",
     "poc/observation-pipeline/src/parsers/jmb.ts":
-      "323ec6df2b482b63b949d9a56a5dd9b7ff850541b4dfe5d7fee3fb2a764eb252",
+      "1482fb5265a860f4f388cd91b865565f14b967011e2046aa3c8c8986ea36433c",
     "poc/observation-pipeline/src/parsers/mercari.ts":
       "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
     "poc/observation-pipeline/src/parsers/merpay.ts":
@@ -384,9 +388,26 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/types.ts",
       ],
     },
+    "jal-mileage-bank-miles-activity": {
+      version: "1.0.0",
+      codeDigest: "0295d54adeaabef2e3257c82ff0526712db01309bc3cd1cfd02debc9360e9b59",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/jmb-activity.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/jmb-activity.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "jal-mileage-bank-miles-balance": {
-      version: "2.0.0",
-      codeDigest: "55cd709c228523a195b4ed3ee3fba131ba4730ec6e95000e7ad7a2871002b49d",
+      version: "2.1.0",
+      codeDigest: "f02f6058a507a99ef4412b1bf3cfde452d30b1bd4dab36c4f2a22d5b8fc5af60",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

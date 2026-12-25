@@ -815,11 +815,12 @@ the shipped SMBC request-key, MoneyForward account-month, V Point complete-run
 and MyJCB past-month connection CTEs of `src/current-captures.ts`, or
 `activeStateProjection` with `completeSnapshotCandidates.currentMember`. The
 unit-capture rule has no CTE here. Its unit is part of the cell key, so the
-cell's own rule names the same capture, with two exceptions. A `d-point-history`
-or `smart-ex-points-history` cell whose newest capture is empty names that
-capture (`published_without_observations`), while Transactions still lists the
-older rows. A parser with a container policy is pinned to a version there, so a
-newer version is current in its cell only after the policy names it. CTEs and
+cell's own rule names the same capture, with two exceptions. A
+`d-point-history`, `jal-mileage-bank-miles-activity` or
+`smart-ex-points-history` cell whose newest capture is empty names that capture
+(`published_without_observations`), while Transactions still lists the older
+rows. A parser with a container policy is pinned to a version there, so a newer
+version is current in its cell only after the policy names it. CTEs and
 partition expressions are shared unchanged with Transactions and Balances.
 Request keys and connection prefixes are opaque stored identifiers, not new
 date/account inference; the existing authenticated reader boundary is unchanged.
