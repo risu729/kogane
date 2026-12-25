@@ -875,6 +875,6 @@ const server = http
   .listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
 // Node is PID 1 here, and the kernel ignores a SIGTERM that PID 1 does not
 // handle: without this, a container whose run died never stops when idle.
-// A rollout or host maintenance sends it too, with minutes before the kill, so
-// a collection under way still finishes and answers.
+// A rollout or host maintenance sends it too. A rollout also ended a browser in
+// the middle of a collection, so it waits (activeGracePeriod in the config).
 process.once("SIGTERM", () => server.close(() => process.exit(0)));

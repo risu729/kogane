@@ -1,12 +1,21 @@
-// The parser boundary starts at the sealed run. No collector, dispatch,
-// credential, ingest client or provider connection is registered by this test.
+// The first test starts at a sealed run. The second registers a run written by
+// the collector under the real ingest bootstrap. No provider is contacted.
 import { afterAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
+import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import { jmbFixture } from "../../../packages/parsers/test/jmb-fixture.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
-import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import {
+  coreDatabase,
+  fullCoreDatabase,
+  sqliteD1,
+} from "../../../packages/storage-d1/test/sqlite.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
+import { capture } from "../../collector-jal-mileage-bank/src/collection.ts";
+import { jalMileageBankRunPlan } from "../../collector-jal-mileage-bank/src/storage.ts";
+import { registerCollectionRun } from "../src/collection/index.ts";
 import { identitySweep } from "../src/identity-store.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { sweep } from "../src/worker.ts";
@@ -62,7 +71,7 @@ test("the JMB summary survives a signed-out replacement without wallet or transa
       )
       .all(),
   ).toEqual([{ amount_text: "1200", amount_minor: null, shown: "1,200マイル" }]);
-  await seed(892, { ...sample, signedInLink: "ログイン", rows: [["有効マイル", "0マイル"]] });
+  await seed(892, { ...sample, title: "JAL | 会員ログイン" });
   expect(await sweep(env)).toMatchObject({ parsed: 0, error: 1 });
   expect(
     db
@@ -75,3 +84,65 @@ test("the JMB summary survives a signed-out replacement without wallet or transa
   expect(await reader.listTransactions({ source, offset: 0 })).toHaveLength(0);
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0 });
 });
+
+test("a collector run registers under jal and publishes, and a failed one keeps its code", async () => {
+  const db = fullCoreDatabase();
+  const read = createSqliteReadDatabase();
+  try {
+    db.exec(
+      readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
+    );
+    const bucket = new FakeR2Bucket();
+    const env = {
+      DB: sqliteD1(db),
+      READ: read.d1,
+      EVIDENCE: bucket,
+      DATA: bucket,
+      SHARED_R2_INGEST_ENABLED: "true",
+      COLLECTION_INGEST_CLIENT: "processor-shared-r2",
+    } as unknown as Env;
+    const register = async (
+      runId: string,
+      result: Parameters<typeof jalMileageBankRunPlan>[0]["result"],
+    ) => {
+      const plan = await jalMileageBankRunPlan({
+        runId,
+        version: "jal-mileage-bank-collector-v1",
+        startedAt: "2023-12-31T15:00:00.000Z",
+        completedAt: "2023-12-31T15:00:20.000Z",
+        result,
+        closeFailed: false,
+      });
+      expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
+      return registerCollectionRun(env, { source: "jal-mileage-bank", runId });
+    };
+    expect(await register("jmb-first", capture(jmbFixture()))).toMatchObject({
+      outcome: "registered",
+      artifacts: 1,
+    });
+    expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
+    const latest = () =>
+      createD1ObservationReader(env.DB).listLatestBalances({
+        source: "jal",
+        offset: 0,
+        limit: PAGE_LIMIT,
+      });
+    const balances = await latest();
+    expect(balances.map((row) => row.metric)).toEqual(["displayed_jmb_valid_miles"]);
+    expect(await register("jmb-code", { error: "verification-required" })).toMatchObject({
+      outcome: "blocked",
+      code: "provider_run_failed",
+    });
+    expect(await latest()).toEqual(balances);
+    expect(
+      db
+        .query(
+          "SELECT provider_outcome,provider_failure_code FROM collection_runs WHERE run_id='jmb-code'",
+        )
+        .get(),
+    ).toEqual({ provider_outcome: "failed", provider_failure_code: "verification-required" });
+  } finally {
+    db.close();
+    read.sqlite.close();
+  }
+}, 60_000);

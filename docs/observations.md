@@ -95,14 +95,9 @@ Both totals must reconcile. Its six observations exclude the linked
 program, overlapping usable totals and the additional shopping section.
 The site dates identify the earliest expiries, with quantity unknown.
 
-The
-[experimental member reader](../experiments/observation-pipeline-local/src/recruit-point-inquiry.ts)
-requires an already visible approved desktop member page at the
-[documented route](sources/recruit-point.md). It returns a checked projection or
-`null`. It cannot open pages, authenticate, access browser credentials, submit
-requests, persist observations or upload files. The browser test executes in an
-offline Chromium context with an entirely synthetic page. No hosted collector,
-shared R2 route, production snapshot or history coverage is implied.
+The [Recruit ID collector](../services/collector-recruit/README.md) makes this
+projection and Ponta's from the member pages. Its page reader returns only the
+known cells, and its tests run in an offline Chromium with synthetic pages.
 [Issue 461](https://github.com/risu729/kogane/issues/461) tracks the remaining
 evidence.
 
@@ -150,10 +145,11 @@ malformed labels and a disagreement after a valid historical row.
 ## JMB valid miles
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
-[member summary](sources/jal.md#jmb-balance-projection) from
+[mileage detail projection](sources/jal.md#jmb-balance-projection) from
 `miles-balance`. It yields one `displayed_jmb_valid_miles` in
-`JMB_MILE` and preserves the rendered count in
-`extra._kogane.displayed`. The observation time is the capture time.
+`JMB_MILE` as of the displayed day and preserves the rendered count in
+`extra._kogane.displayed`. `extra._kogane.expiryDisplay` is `none-displayed`
+while the page says that no mile expires and `unread` for any other display.
 No accrual, use, cancellation or expiry rows are established. Keep
 JAL Pay, status, bookings and credit balances separate.
 
@@ -224,6 +220,16 @@ reads one month of earned and expired points by reflection day, with the
 ride day and reservation number kept apart in `_kogane`. Neither enters net
 assets.
 
+## Smart EX usage history
+
+[ADR 0155](adr/0155-smart-ex-usage-history.md) reads the whole range of the
+[usage history](sources/smart-ex.md#usage-history-2026-12-24-utc) from one
+`usage-history.json`. `smart-ex-usage-history` emits `reported-purchase`,
+`reported-cancellation` and `reported-refund-fee` on `smart-ex:member:usage` in
+JPY with the displayed sign, by billing day. `_kogane` keeps the reservation
+number, the ride day (null once cancelled) and the range. The card statement
+holds the same money, so these rows are never spending of their own.
+
 ## Yodobashi Gold Point member balance
 
 [ADR 0144](adr/0144-yodobashi-gold-point.md) limits this inquiry to the
@@ -233,7 +239,8 @@ assets.
 `YODOBASHI_GOLD_POINT`, preserving the displayed through-day in
 `_kogane.displayedExpiry` and the civil date in `_kogane.validThrough`.
 Neither the fetch time nor the displayed day establishes a renewal.
-The balance stays outside net assets and activity.
+The balance stays outside net assets and activity. It becomes one
+[reward holding](rewards.md) with the displayed day as its observed expiry.
 
 ## d POINT CLUB member observations
 

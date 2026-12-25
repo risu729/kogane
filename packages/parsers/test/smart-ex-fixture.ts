@@ -66,3 +66,39 @@ export function smartExMonth() {
 export function smartExEmptyMonth(month = "2096/02") {
   return { month, rows: [], pagerItems: 0, emptyMessage: "参照可能なポイント情報はございません。" };
 }
+
+/** A kept trip above a cancelled one, whose items no longer show a ride day. */
+export function smartExUsage() {
+  const range = "2094年12月1日〜2096年2月29日";
+  return {
+    offered: "照会期間（" + range + "）",
+    range,
+    count: "合計4件",
+    emptyMessage: null as string | null,
+    reservations: [
+      {
+        number: "お預かり番号：0002",
+        rows: [
+          { billedOn: "2096年2月3日", kind: "購入", rideOn: "2096年2月10日", amount: "￥12,340" },
+        ],
+      },
+      {
+        number: "お預かり番号：0001",
+        rows: [
+          { billedOn: "2095年11月20日", kind: "払戻手数料", rideOn: "", amount: "￥560" },
+          { billedOn: "2095年11月20日", kind: "取消", rideOn: "", amount: "￥-7,890" },
+          { billedOn: "2095年11月2日", kind: "購入", rideOn: "", amount: "￥7,890" },
+        ],
+      },
+    ],
+  };
+}
+
+export function smartExEmptyUsage() {
+  return {
+    ...smartExUsage(),
+    count: "合計0件",
+    emptyMessage: "指定された期間の履歴はありません。",
+    reservations: [],
+  };
+}

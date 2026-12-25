@@ -348,6 +348,14 @@ describe("non-SBI account identification", () => {
     expect(otherIdentity(input("smart-ex", member, { currency: "JPY" })).account.status).toBe(
       "unresolved",
     );
+    const purchases = { kind: "transaction", currency: "JPY" } as const;
+    expect(
+      otherIdentity(input("smart-ex", "smart-ex:member:usage", purchases)).account,
+    ).toMatchObject({
+      status: "provider-local",
+      role: "merchant-purchases",
+      label: "スマートEX 利用履歴",
+    });
   });
   test("EPOS card, points and prepaid balances resolve only their own member reference", () => {
     const reward = otherIdentity(

@@ -241,7 +241,7 @@ Rules that hold for every collector below:
 
   `services/processor/test/collector-plans.test.ts` runs every collector's
   real `*RunPlan` function through registration against the whole CORE schema
-  and the operator bootstrap, and fails when any of these is broken.
+  and the ingest bootstrap, and fails when any of these is broken.
 
 - The terminal contract has optional `operationId`/`attemptId` fields. An
   operations-API collection reaches a collector through the same private named
@@ -889,6 +889,88 @@ and UTF-8 JSON media type are checked at registration. No browser state is
 stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
 independent unit policy and the limits on accounting use.
 
+### JAL Mileage Bank (`services/collector-jal-mileage-bank`, `kogane-jal-mileage-bank-collector`)
+
+The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
+with the owner's passkey in a fresh Browser Run session and reads the
+[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
+0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
+the run.
+
+Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
+`collector-jal-mileage-bank` publishes one unit, `miles-balance`, with one
+sanitized JSON projection, `miles-balance.json`. When the page no longer says
+that no mile expires, the balance is still stored and the run logs
+`expiryDisplay: "unread"`. The [usage check](#usage-checks-adr-0152)
+`expiring-miles` reports a month with an amount above zero
+([ADR 0151](adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)).
+
+### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
+
+The [Worker](../services/collector-recruit/README.md) reads two balance pages of
+`point.recruit.co.jp` with a fresh Browser Run session each. CORE 0170 seeds two
+disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
+submits the normal login form once and stops on any other page.
+
+| Source and connection | Producer                  | Unit       | Artifact        |
+| --------------------- | ------------------------- | ---------- | --------------- |
+| `recruit-point`       | `collector-recruit-point` | `balances` | `balances.json` |
+| `ponta`               | `collector-ponta`         | `balance`  | `balance.json`  |
+
+Both artifacts are sanitized projections with the UTF-8 JSON media type. A
+balance of an unknown site or kind on the Recruit page fails that run with
+`unlisted-balance`, so its job shows as failing when the owner starts to hold
+one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
+[ADR 0146](adr/0146-ponta-balance.md).
+
+### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
+
+The [Worker](../services/collector-wester-points/README.md) signs in once with a
+fresh Browser Run session and reads the
+[member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
+CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
+the run.
+
+Terminal source `wester-points` registers under CORE source `wester`. Producer
+`collector-wester-points` publishes one unit, `points-balance`, with one
+sanitized JSON projection, `points-balance.json`. When the page shows
+something the collector does not know, the run fails with `limited-points` or
+`unknown-section`, so a scheduled run reports it
+([ADR 0145](adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
+
+### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
+
+The [Worker](../services/collector-yodobashi/README.md) signs in once with a
+fresh Browser Run session and reads the
+[account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
+disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
+sign-in stops the run, and the form is never submitted a second time.
+
+Source `yodobashi` and producer `collector-yodobashi` publish one unit and
+artifact, `balance` and `balance.json`. The
+[usage check](#usage-checks-adr-0152) `point-history` says whether the history
+page still shows no activity. Its rows are not collected
+([ADR 0144](adr/0144-yodobashi-gold-point.md)).
+
+### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
+
+The [Worker](../services/collector-smart-ex/README.md) signs in once with a
+fresh Browser Run session, reads the
+[usage history](sources/smart-ex.md#usage-history-2026-12-24-utc), then opens
+the travel site from the member menu and reads the two
+[EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
+CORE 0174 seeds a disabled daily job at 08:00 JST. A verification request stops
+the run, and the form is never submitted a second time.
+
+Source `smart-ex` and producer `collector-smart-ex` publish `usage-history`
+(`usage-history.json`, the whole 15 months in every run,
+[ADR 0155](adr/0155-smart-ex-usage-history.md)), `points-balance`
+(`points-balance.json`) and one unit per month, `points-history:YYYY-MM`
+(`points-history/YYYY-MM.json`). A scheduled run reads three months and a
+requested run the 12 the page offers. A page in another form fails only its own
+unit, except that the points need the usage history's way back to the menu
+([ADR 0153](adr/0153-smart-ex-points.md#collection)).
+
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
 Daily reported credit snapshots (ADR 0105) are independent
@@ -1156,11 +1238,11 @@ which reads terminals (03 §4).
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
 
-| Artifact key            | Role                | Bytes                                                              |
-| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| Artifact key            | Role                | Bytes                                                                     |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
 ([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
@@ -1857,16 +1939,18 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
 - Report evidence adds independent year-index, annual-index, per-document and
   CSV-check units. Monthly and P&L indices cover 2018 through the capture's
-  Tokyo year; annual zero is explicit complete-empty index evidence. Unknown
-  annual downloads, daily reports and valuation history remain
-  partial/uncollected. `report-month-list-YYYY-page-NNNN`,
-  `report-pnl-list-YYYY`, `report-annual-list-page-0001` and the P&L comparison
-  JSON stay raw evidence. The document datasets are `monthly-report-pdf` and
-  `pnl-data-zip`, with eight-digit period and hash keys. Native bytes are an
-  `extracted` transformation, never a JSON object mislabeled as PDF/ZIP. Shared
-  CAS objects have MIME-neutral physical storage; terminal and CORE references
-  retain the document MIME. Reacquiring identical period/hash bytes adds no
-  physical object.
+  Tokyo year; annual zero is explicit complete-empty index evidence. Each listed
+  annual report is stored in its own unit under the key
+  `annual-report-YYYYMMDD-<sha256>.pdf`, registered without a dataset or parser.
+  Daily reports and valuation history remain uncollected.
+  `report-month-list-YYYY-page-NNNN`, `report-pnl-list-YYYY`,
+  `report-annual-list-page-0001` and the P&L comparison JSON stay raw evidence.
+  The document datasets are `monthly-report-pdf` and `pnl-data-zip`, with
+  eight-digit period and hash keys. Native bytes are an `extracted`
+  transformation, never a JSON object mislabeled as PDF/ZIP. Shared CAS objects
+  have MIME-neutral physical storage; terminal and CORE references retain the
+  document MIME. Reacquiring identical period/hash bytes adds no physical
+  object.
 - The
   [monthly P&L check](sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
   compares execution IDs and timestamps and counts every occurrence of each

@@ -5,8 +5,10 @@ beside the card statements due around that date and the payments the card
 company's skip-payment page still scheduled. This is phase 8's first slice
 ([roadmap](roadmap.md#layers-8--11--dated-reported-and-reconstructed-state)),
 decided in [ADR 0019](adr/0019-dated-reported-state.md). It is a list of
-provider figures, never a total: nothing is added, converted or netted, and a
-container without a capture is named, never shown as zero.
+provider figures with one figure computed from them, the
+[known net](#known-net): yen deposits minus card bills still to be debited,
+beside everything it leaves out. Nothing else is added, nothing is converted,
+and a container without a capture is named, never shown as zero.
 
 What adopted events imply from a start snapshot, compared with these figures, is
 [reconstructed state](reconstructed-state.md) (served by
@@ -117,20 +119,20 @@ A perimeter container with no snapshot before the cutoff is listed in
   - `balances`: the stored decimal-v1 value (or its absence with a reason, never
     zero), the provider metric and the registry metric with its measurement
     kind, sign meaning, aggregation rule and overlap group. The aggregation rule
-    says whether a balance could be added across disjoint accounts; nothing here
-    adds it.
+    says whether a balance could be added across disjoint accounts; only the
+    [known net](#known-net) adds any.
 
 - `payables`: provider statement totals (`card_statement_facts`' rule restated
   with the cutoff: the newest published capture per statement key before it,
   ties broken as [card settlements](card-settlements.md#a-statements-capture)
   states) due on or after `D − 31` days, or without a readable due date and
   captured in the 45 days before the cutoff, each with the resolved card account
-  (the keyed form of `card_settlement_fact_ownership`) and the settlement review
-  of its (account, source, period), accepted first (the purchases page's
-  `SETTLEMENT_SQL`). A due date is readable when it is a real calendar date
-  `YYYY-MM-DD` (`parseLocalDate`): the window's SQL checks it with
-  `date(payment_date,'+0 days')=payment_date` as `payableStatus` checks it, so a
-  date of that shape that names no day, such as 2026-02-30, is a statement
+  and its mapping status (the keyed form of `card_settlement_fact_ownership`)
+  and the settlement review of its (account, source, period), accepted first
+  (the purchases page's `SETTLEMENT_SQL`). A due date is readable when it is a
+  real calendar date `YYYY-MM-DD` (`parseLocalDate`): the window's SQL checks it
+  with `date(payment_date,'+0 days')=payment_date` as `payableStatus` checks it,
+  so a date of that shape that names no day, such as 2026-02-30, is a statement
   without a readable due date in the window, the count and the status alike.
   Status on `D`:
 
@@ -146,6 +148,9 @@ A perimeter container with no snapshot before the cutoff is listed in
 - `scheduledPayments`: the provider's scheduled card payments as of the
   cutoff, per captured page ([below](#scheduled-payments)), never added and
   never matched with a payable.
+
+- `knownNet`: the [known net](#known-net), with what it counted and what it
+  left out.
 
 - `coverage`: containers without a snapshot, stale snapshots, the excluded
   perimeter and excluded row counts, `liabilitiesCoverage: "partial"` with
@@ -179,8 +184,8 @@ A perimeter container with no snapshot before the cutoff is listed in
   and balance listed or counted as excluded, each as
   `[ref, accountId, accountIdentity, instrumentId, instrumentIdentity]` (the row
   id names its parse run, so a parse activated over the same artifact changes
-  it); the `statementRefs` and `statementAccounts` (`[ref, accountId]`);
-  `settlementRefs`, each review as
+  it); the `statementRefs` and `statementAccounts` (`[ref, accountId]`, with the
+  account's status since v5); `settlementRefs`, each review as
   `card-settlement:<id>@decision:<decision revision id>`, or `@proposed` before
   any decision; and `statementsBeforeWindow`, the statements the window leaves
   out as `{sourceId, accountId, reasonCode, count}` per source, resolved account
@@ -202,7 +207,10 @@ A perimeter container with no snapshot before the cutoff is listed in
   `[artifact:<id>, parse_run:<id>]`, and `scheduledPaymentRefs`, each listed
   payment, both sorted, so a newer page, another parse of the same page or
   another row is a new context id; every reported-state `contextId` changed once
-  more with v4.
+  more with v4. Since `reported-state-v5`
+  ([known net amendment](adr/0019-dated-reported-state.md#known-net-amendment--2026-12-24))
+  `policies` also names `known-net-jpy-v1`, and `statementAccounts` is
+  `[ref, accountId, accountIdentity]`: the figure depends on that status.
 
 `queryDatedState` counts the statements before the window and lists the
 scheduled payments unless it is called with
@@ -222,14 +230,75 @@ without them: they record no input they did not read, and they differ from the
 `/state` answer's `contextId` for the same date and filters. The context
 amendment of 2026-11-19 (`reported-state-v2`) changed them once, as it changed
 every reported-state context id, and `reported-state-v3` and `reported-state-v4`
-each changed them once more: their manifest gains nothing but names the schema
+each changed them once more, and so did `reported-state-v5`: their manifest
+gains nothing but each payable's account status (v5) and names the schema
 version, so those ids, and the context ids of the reads that pin them, are new
 under each. Nothing stores them, so nothing is rebuilt.
 
 `source` narrows accounts, payables, scheduled payments and coverage to one
 source; `account` to one resolved account id, under which no scheduled
-payment is listed. The answer has no total, subtotal or net worth, and the
-wire contract refuses one.
+payment is listed. Beside `knownNet` the answer has no total, subtotal or net
+worth, and the wire contract refuses one.
+
+## Known net
+
+`knownNet` (把握できている範囲の差引 on the page) is `knownNet` in
+`packages/domain/src/known-net.ts` (`known-net-jpy-v1`,
+[ADR 0019, known net amendment](adr/0019-dated-reported-state.md#known-net-amendment--2026-12-24)):
+a pure function of the accounts, payables and scheduled payments the same
+answer lists. It reads no table. It is not a net worth: most assets and debts
+are outside it, and `coverage.netAssets` stays `"not-computed"`.
+
+- **Added** (`deposits`, `depositsTotal`): one JPY `deposit.balance` reading per
+  resolved account of SBI Shinsei Bank, SMBC and Mizuho Bank
+  (`DEPOSIT_INSTITUTIONS`, the banks
+  [ADR 0093](adr/0093-direct-bank-deposit-disjointness.md) found disjoint). An
+  account read by two parsers counts once: the newest reading, and only when
+  those captured together agree.
+- **Subtracted** (`bills`, `billsTotal`): exact JPY payables of zero or more
+  whose account mapping is not `unresolved` and whose debit is after `D`: the
+  status `due_after_date`, or `due_unsettled` with an accepted debit after `D`
+  (a due date on a holiday). Two payables of one card and month that agree on
+  due date and amount are one bill.
+- **Left out** (`notCounted`): the answer's other rows, counted by kind, source
+  and reason, never as zero. Deposits are counted per account and currency, not
+  per reading. Two rows are neither counted nor named, because another row or
+  the balance already says the same: the second of two agreeing bills that are
+  subtracted, and a settled bill debited before the day the oldest counted
+  deposit was read (or any settled bill when no deposit is counted).
+
+| `kind`      | `reasonCode`              | When                                                                                                                                     |
+| ----------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `deposit`   | `other_currency`          | Not JPY; nothing is converted                                                                                                            |
+| `deposit`   | `account_unresolved`      | No resolved account, or an aggregate                                                                                                     |
+| `deposit`   | `readings_disagree`       | Readings captured together state different values                                                                                         |
+| `deposit`   | `amount_not_exact`        | The value is absent or unreadable                                                                                                        |
+| `deposit`   | `capture_stale`           | The newest capture is `stale` (four or more days old)                                                                                    |
+| `deposit`   | `not_reported`            | The answer lists no deposit of that bank                                                                                                 |
+| `balance`   | `not_addable`             | Any other balance (another source, or another metric)                                                                                    |
+| `position`  | `not_valued`              | A holding: no rule values it here                                                                                                        |
+| `bill`      | `debit_unconfirmed`       | Due on or before `D` with no accepted debit                                                                                              |
+| `bill`      | `due_date_unknown`        | No readable due date                                                                                                                     |
+| `bill`      | `debit_after_reading`     | Accepted debit on or before `D`, on or after the day the oldest counted deposit was read                                                 |
+| `bill`      | `bill_listed_twice`       | Another payable of that card and month states another due date or amount                                                                     |
+| `bill`      | `refund_total`            | A total below zero: whether it reaches the bank or the next bill is not observed ([limits](card-settlements.md#upcoming-bills))          |
+| `bill`      | `obligation_not_compared` | A balance row whose metric is an `obligation` (MUFG Card, EPOS, Vpass revolving): nothing compares it with the payables                                   |
+| `bill`      | `other_currency`          | Not JPY                                                                                                                                  |
+| `bill`      | `account_unresolved`      | No account, or one made for an unbound capture: its bill may be listed under its card too                                                |
+| `bill`      | `amount_not_exact`        | The value is absent or unreadable                                                                                                        |
+| `scheduled` | `meaning_unconfirmed`     | A skip payment: whether a later bill carries it is not confirmed (ADR 0004)                                                              |
+
+`reasonCode` is null when a figure is given. `no_deposit_added`: no deposit
+could be added, so `depositsTotal` and `net` are absent, never zero. `filtered`:
+under a `source` or `account` filter, or a read of several accounts, the answer
+is part of the store, so nothing is computed. The wire contract computes the
+figure again from the body's own rows and refuses an answer that differs. The
+page shows the figure above the coverage notes with both lists.
+
+What the answer never lists (unbilled card use, installment remainders, loans,
+statements before the window, aggregator and reward rows) is not in
+`notCounted`: `coverage.liabilitiesMissing`, `coverage.excluded` and
+`coverage.excludedRows` name it, and the panel names the missing liabilities.
 
 ## Scheduled payments
 
@@ -559,12 +628,17 @@ answer under two seconds.
   and the answer does not say a newer page exists. The read scans the
   publication pointers filtered by parser name ([cost](#cost)).
 - Adoption and overlap across sources (`selectAdoptedSet`) are not applied:
-  rows are listed per provider account, which is why nothing is added.
+  rows are listed per provider account, which is why the known net adds only
+  the deposits of banks no other source restates.
   Valuation of the listed positions in a base unit, under an explicit price
   and FX policy, is `queryValuationOnDate`
   ([calculation and reports §2](calculation-and-reports.md#valuation-on-a-date));
   it has no route yet, refuses holdings of `stale` snapshots, and states no
   total across sources.
+- The known net trusts account mappings: one card whose captures two producers
+  mapped to two accounts (a MyJCB root under the legacy and the current
+  collector) would be two bills. Only old captures have the legacy mapping, so
+  no bill still to come does.
 - Nothing is stored: a reported state has no fixed report or
   `calculation_runs` row yet.
 - The holdings-change page compares only up to its own 基準日. A change is what

@@ -91,8 +91,10 @@ Choose option 3.
   form and the error/reason/failure-time pairing). The processor writes it in
   the same pending parse run and refuses the kind from any other parser or
   with any other shape (`linkStatusRows`, `parse_contract_invalid`).
-- No request is added: MoneyForward's 更新 buttons are never used, and fixing
-  a link stays the owner's action in MoneyForward.
+- No request is added: MoneyForward's 更新 buttons are never used (changed by
+  the
+  [amendment of 2026-12-24](#every-healthy-link-updated-before-the-collection-2026-12-24-utc)),
+  and fixing a link stays the owner's action in MoneyForward.
 
 Owner decision (2026-11-29 16:20 UTC): a MoneyForward link error is listed on
 the `moneyforward-me` line of the collection status view, without changing
@@ -159,6 +161,57 @@ fresher. `lastSuccessAt` counts only runs in which every unit succeeded, so a
 partial run with a good balance does not move it. The link's own state, last
 fetch and capture time do not change, and nothing is ranked, suppressed or
 adopted from the comparison.
+
+### Every healthy link updated before the collection (2026-12-24 UTC)
+
+- Status: accepted (merged 2026-12-24 in
+  [#2198](https://github.com/risu729/kogane/pull/2198))
+
+MoneyForward logs in to each linked institution by itself, at a time that
+varies, and the institution then sends the owner a login notice. The owner
+asked Kogane to press 更新 for every link once a day, so that the logins happen
+at a time Kogane records (2026-12-24 13:40 UTC). Until then the pages held
+whatever MoneyForward had last fetched. On the three links Kogane has a history
+for, its own updates were never less than 41.8 hours apart.
+
+The daily `moneyforward-me` run now presses 更新 through the list of every link
+([shape](../sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)),
+which the `/accounts` page does not show in full:
+
+- **Sign-in:** the page of that list belongs to another MoneyForward site. The
+  collector signs in there with the ME session it has, by
+  [the steps the page's own script takes](../sources/moneyforward.md#the-account-site-signs-in-with-a-script-read-2026-12-24).
+- **When:** after the sign-in is proven and before any stored page is read. The
+  index is read again afterwards, so the saved pages are the updated ones.
+- **Which links:** those MoneyForward reports as normal, not suspended, with a
+  next automatic update, whose last attempt is more than 20 hours old. A link
+  that needs the owner, or that MoneyForward never updates by itself, is not
+  pressed: it causes no login notice, and a press could ask the institution for
+  a second factor.
+- **Once:** each link is pressed at most once in a run, two seconds apart. A
+  refused or unanswered press is not sent again. A second run within 20 hours
+  presses nothing that was updated since.
+- **Limits:** no press later than three minutes into the refresh, no wait later
+  than five, 20 seconds for each request, and six minutes for all of it. A link
+  that ends later is saved as updated on the next run; until then its row may
+  still read `更新中`, which the status view lists as unrecognized.
+- **Failure:** a refresh that fails is logged with a closed code and never fails
+  the collection. The run then goes on with the index and the session it had
+  before the refresh, also when only the index could not be read again.
+- **Off switch:** `LINK_REFRESH_ENABLED` other than `"1"`.
+
+The run logs one `moneyforward-link-refresh` line with counts only: links
+listed, due, pressed, refused and finished. No link id or institution name is
+logged or stored. Which notices a press explains is decided in
+[ADR 0140](0140-login-notice-correlation.md#amendment-2026-12-24--a-recorded-press-explains-the-notice).
+
+A press recomputes the next automatic update. All pressed links that ended
+normally on 2026-12-24 were next due 35 hours or more later, so a daily press
+should leave no automatic update in between. A link whose update ended with a
+temporary error is due again about 16 hours later, before the next press, so its
+login notice stays unexplained. If automatic updates of other links still come
+between two presses, the owner's fallback is to compare each notice with the
+link's last fetch at that time instead.
 
 ## Consequences
 
