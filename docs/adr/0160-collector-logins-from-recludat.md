@@ -201,8 +201,8 @@ design.
 - **Order.** JAL Mileage Bank is the first of these. It sends the member number
   before JAL asks for the passkey, so it writes the login record of decision 7
   before the number. A signature that then fails leaves a sign-in that was begun
-  and not finished; it is not repeated in that run. Recruit ID's page asks for
-  the passkey by itself when it opens
-  ([shared answer](../../packages/collection/src/offered-passkey.ts)), so its
-  collector needs no username, and writes the login record once it has the
+  and not finished; it is not repeated in that run. Recruit ID's and WESTER's
+  pages ask for the passkey by themselves when they open
+  ([shared answer](../../packages/collection/src/offered-passkey.ts)), so those
+  collectors need no username, and write the login record once they have the
   signature and before the page gets it.

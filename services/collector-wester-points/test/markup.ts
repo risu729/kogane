@@ -47,3 +47,19 @@ export const FORM = `<form id="loginForm" action="/" method="post">
     function exAction() { submitTo("/web/v1/login/do_login_exid"); }
     function jrKyushuAction() { submitTo("/web/v1/login/do_login_kid"); }
   </script>`;
+
+/** What the page's own script does when it loads. The address is the observed
+ * one; the form that carries the answer is made up. */
+export const LOGIN_PAGE = `${FORM}
+  <form id="passkey" method="post" action="/web/v1/login/do_login_passkey"><input type="hidden" name="answer"></form>
+  <script>
+    const waiting = new AbortController();
+    addEventListener("load", async () => {
+      if (!(await PublicKeyCredential.isConditionalMediationAvailable())) return;
+      const answer = await navigator.credentials.get({ mediation: "conditional", signal: waiting.signal, publicKey: {
+        challenge: new Uint8Array(32).fill(7), rpId: "auth.westjr.co.jp", userVerification: "required" } });
+      const form = document.querySelector("#passkey");
+      form.elements.answer.value = JSON.stringify(answer);
+      form.submit();
+    });
+  </script>`;

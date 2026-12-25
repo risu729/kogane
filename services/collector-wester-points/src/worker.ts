@@ -1,7 +1,8 @@
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import {
   LoginReadFailure,
-  readPasswordLogin,
+  readAssertion,
   type RecludatVault,
 } from "../../../packages/collection/src/recludat-login";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
@@ -12,7 +13,7 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
-import { collect, type Collection } from "./collection";
+import { collect, WesterFailure, type Collection } from "./collection";
 import { persistWesterPointsRun } from "./storage";
 
 interface Dependencies {
@@ -20,36 +21,37 @@ interface Dependencies {
   persist: typeof persistWesterPointsRun;
 }
 
-/** Reads the login before anything contacts the provider (ADR 0160). */
-async function signInAndCollect(
+/** The sign-in form asks for the passkey by itself, and the vault signs that
+ * request (ADR 0160). No WESTER ID or password is read. */
+function signInAndCollect(
   env: Env,
+  startedAt: string,
   signal: AbortSignal,
   trace: ReturnType<typeof createTrace>,
   launch: typeof openSession,
 ): Promise<Collection> {
-  let login: Awaited<ReturnType<typeof readPasswordLogin>>;
-  try {
-    login = await readPasswordLogin({
-      // The generated type knows the binding, not the other repository's entrypoint.
-      vault: env.LOGIN as unknown as RecludatVault,
-      identity: env.IDENTITY,
-      trace,
-      signal,
-    });
-  } catch (error) {
-    if (!(error instanceof LoginReadFailure)) throw error;
-    return { result: { error: error.code }, closeFailed: false };
-  }
-  const { username: westerId, password } = login;
+  const vault = {
+    // The generated type knows the binding, not the other repository's entrypoint.
+    vault: env.LOGIN as unknown as RecludatVault,
+    identity: env.IDENTITY,
+    trace,
+    signal,
+  };
+  const sign: SignPasskey = async ({ request }) => {
+    try {
+      return await readAssertion(vault, request);
+    } catch (error) {
+      throw error instanceof LoginReadFailure ? new WesterFailure(error.code) : error;
+    }
+  };
   const beforeLogin = async () => {
     signal.throwIfAborted();
     await recordProviderLogin(env.SCHEDULE_DB, "wester", "wester-web");
     signal.throwIfAborted();
   };
-  // The time limit of the collection starts here: waiting for the vault uses none of it.
   return collect(
-    new Date().toISOString(),
-    () => launch(env.BROWSER, { westerId, password, beforeLogin }, trace),
+    startedAt,
+    () => launch(env.BROWSER, { sign, beforeLogin }, trace),
     Date.now,
     signal,
   );
@@ -65,7 +67,7 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
     const runId = crypto.randomUUID();
     const trace = createTrace("wester-points", runId);
     const startedAt = new Date().toISOString();
-    const data = await signInAndCollect(env, signal, trace, launch);
+    const data = await signInAndCollect(env, startedAt, signal, trace, launch);
     signal.throwIfAborted();
     const outcome = {
       runId,

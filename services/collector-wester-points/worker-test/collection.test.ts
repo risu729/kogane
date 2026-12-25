@@ -7,6 +7,7 @@ import {
 } from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { westerFixture } from "../../../packages/parsers/test/wester-fixture";
+import type { openSession } from "../src/browser";
 import { WesterFailure } from "../src/collection";
 import worker, { alarmCollection } from "../src/worker";
 
@@ -19,6 +20,27 @@ const launched = async () => ({
   read: async (): Promise<unknown> => westerFixture(),
   close: async () => {},
 });
+const ask = {
+  origin: "https://auth.westjr.co.jp",
+  request: { challenge: "c3ludGhldGlj", rpId: "auth.westjr.co.jp", allowCredentials: [] },
+};
+/** A session whose sign-in asks the vault for the signature, as the page does. */
+const signing =
+  (answers: unknown[]) =>
+  async (...[, { sign, beforeLogin }]: Parameters<typeof openSession>) => ({
+    ...(await launched()),
+    signIn: async () => {
+      answers.push(await sign(ask));
+      await beforeLogin();
+    },
+  });
+/** The sign-ins the Worker wanted to record (ADR 0140). Without a database here,
+ * each one leaves a warning instead. */
+const recorded = (warnings: { mock: { calls: unknown[][] } }) =>
+  warnings.mock.calls
+    .map(([line]) => JSON.parse(String(line)))
+    .filter(({ event }) => event === "provider-login-unrecorded")
+    .map(({ source, channel }) => [source, channel]);
 async function terminalOf(result: { runIds: string[] }) {
   const terminal = await readTerminal(env.DATA, "wester-points", result.runIds[0]!);
   if (terminal.outcome !== "found") throw new Error("missing-wester-terminal");
@@ -39,7 +61,7 @@ test("the health response carries no binding or credential", async () => {
 test("stores one verifiable balance and logs no value", async () => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
-    const result = await alarmCollection(env, "", 0, { launch: launched });
+    const result = await alarmCollection(env, "", 0, { launch: signing([]) });
     expect(result).toMatchObject({ status: "completed", failureCode: null });
     const manifest = await terminalOf(result);
     expect(manifest).toMatchObject({
@@ -54,7 +76,7 @@ test("stores one verifiable balance and logs no value", async () => {
     await verifyReferencedObjects(env.DATA, manifest);
     // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
     const printed = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
-    expect(printed).not.toMatch(/900000000001|syntheticpassword|1200|480|2096/u);
+    expect(printed).not.toMatch(/c3ludGhldGlj|dXNlcg|1200|480|2096/u);
   } finally {
     logs.mockRestore();
   }
@@ -88,41 +110,34 @@ test("a first limited point fails the run under its own code", async () => {
   }
 });
 
-test("signs in with the login that the vault gives for the sign-in page", async () => {
-  const launch = vi.fn(launched);
-  const result = await alarmCollection(env, "", 0, { launch });
-  expect(result.status).toBe("completed");
-  expect(launch).toHaveBeenCalledOnce();
-  expect(launch.mock.calls[0]).toMatchObject([
-    env.BROWSER,
-    { westerId: "900000000001", password: "syntheticpassword" },
-    {},
-  ]);
-});
-
-test("the time spent on reading the login is not taken from the collection", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+test("signs in with the signature that the vault gives for the sign-in page", async () => {
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const answers: unknown[] = [];
   try {
-    const slow: OidcTokenBinding = {
-      getToken: async () => {
-        vi.setSystemTime(Date.now() + 170_000);
-        return "synthetic-token";
-      },
-    };
-    const result = await alarmCollection({ ...env, IDENTITY: slow }, "", 0, { launch: launched });
+    const result = await alarmCollection(env, "", 0, { launch: signing(answers) });
     expect(result.status).toBe("completed");
+    expect(answers).toEqual([
+      {
+        credentialId: "aWQ",
+        clientDataJSON: "c3ludGhldGlj",
+        authenticatorData: "ZGF0YQ",
+        signature: "c2ln",
+        userHandle: "dXNlcg",
+      },
+    ]);
+    expect(recorded(warnings)).toEqual([["wester", "wester-web"]]);
   } finally {
-    vi.useRealTimers();
+    warnings.mockRestore();
   }
 });
 
-test("a login that is not given starts no browser and leaves a failed run", async () => {
-  const launch = vi.fn(launched);
+test("a signature that is not given leaves a failed run with the vault's reason", async () => {
+  const answers: unknown[] = [];
   const result = await alarmCollection({ ...env, IDENTITY: identity("another-token") }, "", 0, {
-    launch,
+    launch: signing(answers),
   });
   expect(result.status).toBe("failed");
-  expect(launch).not.toHaveBeenCalled();
+  expect(answers).toEqual([]);
   const manifest = await terminalOf(result);
   expect(manifest.safeErrorCode).toBe("login-refused");
   expect(usageCheckAnswers(manifest)).toEqual([

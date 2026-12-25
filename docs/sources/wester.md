@@ -513,5 +513,9 @@ and asks for a one-time password
 [each time its passkey page is opened](https://support-faq.westjr.co.jp/westjr/faq/show/2567?site_domain=default).
 Whether a passkey sign-in skips the code is not stated.
 
-Until there is a way to answer the page or to avoid it, no further collection is
-requested and the schedule stays disabled.
+The owner chose the passkey that day. The
+[collector](../../services/collector-wester-points/README.md) answers the
+page's own request with a signature from Recludat
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets))
+and presses nothing. The schedule stays disabled until one run has shown the
+points page.
