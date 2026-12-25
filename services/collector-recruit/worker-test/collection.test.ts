@@ -2,6 +2,7 @@ import { env as bindings } from "cloudflare:test";
 import { afterEach, expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
+import type { openSession } from "../src/browser";
 import { RecruitFailure } from "../src/collection";
 import { INQUIRIES, type Source } from "../src/inquiry";
 import worker, { alarmCollection } from "../src/worker";
@@ -45,9 +46,9 @@ test("each trigger stores its own source's page and logs no value", async () => 
     logs.mockClear();
     const launched: Source[] = [];
     const result = await run(source, {
-      launch: async (_binding, asked) => {
-        launched.push(asked);
-        return session(asked);
+      launch: async (...given) => {
+        launched.push(given[1]);
+        return signing([])(...given);
       },
     });
     expect(launched).toEqual([source]);
@@ -64,7 +65,7 @@ test("each trigger stores its own source's page and logs no value", async () => 
     // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
     log += traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
   }
-  expect(log).not.toMatch(/1,380|1200|synthetic@example|syntheticpassword/u);
+  expect(log).not.toMatch(/1,380|1200|c3ludGhldGlj|dXNlcg/u);
 });
 
 test("a trigger that names no connection starts nothing", async () => {
@@ -77,46 +78,62 @@ test("a trigger that names no connection starts nothing", async () => {
   expect(launch).not.toHaveBeenCalled();
 });
 
-test("each page signs in with the login that the vault gives for the sign-in page", async () => {
+const ask = {
+  origin: "https://point.recruit.co.jp",
+  request: { challenge: "c3ludGhldGlj", rpId: "point.recruit.co.jp", allowCredentials: [] },
+};
+/** A session whose sign-in asks the vault for the signature, as the page does. */
+const signing =
+  (answers: unknown[]) =>
+  async (...[, source, { sign, beforeLogin }]: Parameters<typeof openSession>) => ({
+    ...session(source),
+    signIn: async () => {
+      answers.push(await sign(ask));
+      await beforeLogin();
+    },
+  });
+/** The sign-ins the Worker wanted to record (ADR 0140). Without a database here,
+ * each one leaves a warning instead. */
+const recorded = (warnings: { mock: { calls: unknown[][] } }) =>
+  warnings.mock.calls
+    .map(([line]) => JSON.parse(String(line)))
+    .filter(({ event }) => event === "provider-login-unrecorded")
+    .map(({ source, channel }) => [source, channel]);
+
+test("each page signs in with the signature that the vault gives for the sign-in page", async () => {
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
   for (const source of SOURCES) {
-    const launch = vi.fn(async () => session(source));
-    expect((await run(source, { launch })).status).toBe("completed");
-    expect(launch).toHaveBeenCalledOnce();
-    expect(launch.mock.calls[0]).toMatchObject([
-      env.BROWSER,
-      source,
-      { email: "synthetic@example.invalid", password: "syntheticpassword" },
-      {},
+    const answers: unknown[] = [];
+    expect((await run(source, { launch: signing(answers) })).status).toBe("completed");
+    expect(answers).toEqual([
+      {
+        credentialId: "aWQ",
+        clientDataJSON: "c3ludGhldGlj",
+        authenticatorData: "ZGF0YQ",
+        signature: "c2ln",
+        userHandle: "dXNlcg",
+      },
     ]);
   }
+  expect(recorded(warnings)).toEqual(SOURCES.map((source) => [source, "recruit-id"]));
 });
 
-test("the time spent on reading the login is not taken from the collection", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  try {
-    const slow: OidcTokenBinding = {
-      getToken: async () => {
-        vi.setSystemTime(Date.now() + 170_000);
-        return "synthetic-token";
-      },
-    };
-    const launch = async () => session("ponta");
-    expect((await run("ponta", { launch }, { IDENTITY: slow })).status).toBe("completed");
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test("a login that is not given starts no browser and leaves a failed run", async () => {
+test("a signature that is not given leaves a failed run with the vault's reason", async () => {
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
   for (const source of SOURCES) {
-    const launch = vi.fn(async () => session(source));
-    const result = await run(source, { launch }, { IDENTITY: identity("another-token") });
+    const answers: unknown[] = [];
+    const result = await run(
+      source,
+      { launch: signing(answers) },
+      { IDENTITY: identity("another-token") },
+    );
     expect(result.status).toBe("failed");
-    expect(launch).not.toHaveBeenCalled();
+    expect(answers).toEqual([]);
     const manifest = await terminalOf(source, result.runIds[0]);
     expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual(["login-refused"]);
     expect(manifest.artifacts).toHaveLength(0);
   }
+  expect(recorded(warnings)).toEqual([]);
 });
 
 test("a stopped login and an unlisted balance keep their reasons and no artifact", async () => {
@@ -137,7 +154,6 @@ test("a stopped login and an unlisted balance keep their reasons and no artifact
     const manifest = await terminalOf("recruit-point", result.runIds[0]);
     expect(manifest).toMatchObject({ providerOutcome: "failed", safeErrorCode: reason });
     expect(manifest.artifacts).toHaveLength(0);
-    expect(JSON.stringify(manifest)).not.toMatch(/syntheticpassword|synthetic@example/u);
   }
 });
 

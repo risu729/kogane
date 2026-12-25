@@ -33,6 +33,7 @@ import {
   MAX_QUERY_LIMIT,
   PURCHASES_EXPLAIN_MAX_OFFSET,
   PURCHASES_EXPLAIN_VIEWS,
+  RECONSTRUCTED_STATE_BASES,
   RECONSTRUCTION_ACCOUNTS_MAX,
   RECONSTRUCTED_STATE_ACCOUNT,
   RECONSTRUCTED_STATE_DATE,
@@ -244,8 +245,8 @@ export const PURCHASES_MCP_TOOLS = [
 export const RECONSTRUCTED_STATE_MCP_TOOLS = [
   {
     name: "kogane.reconstructed-state.read",
-    title: "Reconstructed balances of one or several accounts beside the reported ones",
-    description: `The balances of one account (\`account\`) or of a scope of up to ${String(RECONSTRUCTION_ACCOUNTS_MAX)} distinct accounts (\`accounts\`; give exactly one of the two) reconstructed from adopted events over a range (at most 366 days, not after today in Tokyo, cash basis), beside what their providers reported at both ends, at one cut of the economic commit log (default: the latest commit). Returns the status and closed reason codes of the whole scope, each (account, unit) cell's reported and reconstructed figures and their difference with its explanation, the knowledge used (cut, standing, set version, identity epoch) and the manifest. Nothing is added across accounts. Read-only: it adopts nothing, and an unexplained difference stays unexplained.`,
+    title: "Reconstructed balances or holdings of one or several accounts beside the reported ones",
+    description: `The balances or the holdings of one account (\`account\`) or of a scope of up to ${String(RECONSTRUCTION_ACCOUNTS_MAX)} distinct accounts (\`accounts\`; give exactly one of the two) reconstructed from adopted events over a range (at most 366 days, not after today in Tokyo), beside what their providers reported at both ends, at one cut of the economic commit log (default: the latest commit). \`basis\` \`cash\` (default) gives the balances by posting date; \`trade-date\` gives the quantity of each held instrument by trade date, which no balance answer holds. Returns the status and closed reason codes of the whole scope, each (account, unit) cell's reported and reconstructed figures and their difference with its explanation, the knowledge used (cut, standing, set version, identity epoch) and the manifest. Nothing is added across accounts. Read-only: it adopts nothing, and an unexplained difference stays unexplained.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -261,7 +262,7 @@ export const RECONSTRUCTED_STATE_MCP_TOOLS = [
         },
         from: { type: "string", pattern: RECONSTRUCTED_STATE_DATE.source },
         to: { type: "string", pattern: RECONSTRUCTED_STATE_DATE.source },
-        basis: { type: "string", enum: ["cash"] },
+        basis: { type: "string", enum: [...RECONSTRUCTED_STATE_BASES] },
         cut: {
           oneOf: [
             {

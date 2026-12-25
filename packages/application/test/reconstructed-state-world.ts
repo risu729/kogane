@@ -11,6 +11,7 @@
 import type { Grant } from "../src/grants.ts";
 import { KNOWN_WRITER_RELEASES } from "../../domain/src/reconstruction-adapter.ts";
 import { CARD_PURCHASE_WRITER_RELEASE } from "../../domain/src/card-purchase.ts";
+import { SECURITIES_TRADE_WRITER_RELEASE } from "../../domain/src/securities-trade.ts";
 import { DatedStore } from "../../read-model/test/dated-state-fixture.ts";
 import {
   EconomicHistory,
@@ -51,6 +52,8 @@ export const WORLD_NO_GUARD = "acct-no-guard";
  */
 export const WORLD_SCOPE_BANK = "acct-scope-bank";
 export const WORLD_SCOPE_SAVINGS = "acct-scope-savings";
+/** A broker account: 100 units held, 50 bought by an adopted trade, 150 reported at the end. */
+export const WORLD_BROKER = "acct-broker";
 export const WORLD_FROM = "2026-03-01";
 export const WORLD_TO = "2026-03-31";
 
@@ -88,6 +91,60 @@ function bankWorld(account: string, endMinor: number): EconomicHistory {
   });
   store.identify(statement, "vpass", WORLD_CARD, "identified");
   return new EconomicHistory(store);
+}
+
+/** A broker account whose trade carries another identifier of the instrument it holds. */
+function brokerWorld(): EconomicHistory {
+  const store = new DatedStore();
+  for (const [fetchedAt, quantity] of [
+    ["2026-02-28T21:00:00Z", "100"],
+    ["2026-03-30T21:00:00Z", "150"],
+  ] as const) {
+    const capture = store.capture({
+      source: "sbi-securities",
+      dataset: "domestic-cash-positions",
+      parser: "sbi-domestic-cash-positions",
+      fetchedAt,
+      positions: [{ account: "custody-a", code: "9001", quantity }],
+    });
+    store.identify(capture, "sbi-securities", WORLD_BROKER, "identified", ["inst-alpha"]);
+  }
+  const h = new EconomicHistory(store);
+  // `inst-passing` is bought inside March and reported on neither date.
+  h.db.run("INSERT INTO instruments VALUES('inst-passing','security','Synthetic','identified')");
+  for (const [name, amount, date] of [
+    ["alpha", "50", "2026-03-10"],
+    ["passing", "5", "2026-03-11"],
+  ] as const) {
+    h.db.run(
+      `INSERT INTO instrument_identifiers VALUES('ii-trade-${name}','synthetic','t','${name}','{}')`,
+    );
+    h.db.run(
+      `INSERT INTO instrument_mappings VALUES('im-trade-${name}','ii-trade-${name}',1,'inst-${name}','rule','synthetic',1,'2098-01-01','Synthetic','identified')`,
+    );
+    h.adopt({
+      eventId: `ev-buy-${name}`,
+      revision: 1,
+      kind: "trade",
+      state: "executed",
+      legs: [
+        {
+          subject: `account:${WORLD_BROKER}`,
+          unit: `ii-trade-${name}`,
+          amount,
+          role: "increase",
+          basis: "trade-date",
+        },
+      ],
+      times: [
+        ["trade", day(date)],
+        ["settlement", day("2026-03-13")],
+      ],
+      knownAt: "2026-04-01T00:00:00.000Z",
+      writerRelease: SECURITIES_TRADE_WRITER_RELEASE,
+    });
+  }
+  return h;
 }
 
 /** A settlement the way the reviewed writer stores it, with a posting time row. */
@@ -170,6 +227,7 @@ export function reconstructedStateWorlds(): Map<string, EconomicHistory> {
     [WORLD_EMPTY_LOG, emptyLog],
     [WORLD_NO_TIME, noTime],
     [WORLD_NO_GUARD, noGuard],
+    [WORLD_BROKER, brokerWorld()],
   ]);
 }
 

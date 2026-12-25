@@ -3,7 +3,8 @@
 // fetch pool and drops DispatchFetchDispatcher's `reset = true`. A runtime
 // therefore reuses connections that Miniflare explicitly asks to close. CI
 // observed ECONNRESET when a shared fixture resumed after another runtime's
-// test; the precise socket-close race is not reproducible on demand.
+// test: the runtime closes an idle connection after a fixed time, and a call
+// sent in that millisecond is lost (miniflare-sync-proxy.ts has the numbers).
 // Miniflare 5.20261207.0 itself keeps runtime connections alive
 // (reset = false, idempotent = false); the guard still keeps its own
 // dispatcher in charge of them.

@@ -324,10 +324,23 @@ test("st-george: the DOM projection and the run manifest register and seal", asy
     startedAt: STARTED_AT,
     completedAt: COMPLETED_AT,
     snapshot: stGeorgeSnapshot(),
+    statements: {
+      files: [
+        {
+          accountKey: stGeorgeSnapshot().accounts[0]!.accountKey,
+          date: "2026-06-30",
+          bytes: encoder.encode("%PDF-1.4 synthetic"),
+        },
+      ],
+      result: "unused",
+      missing: [],
+      walked: {},
+    },
   });
-  const registered = await registerPlan(plan, 2);
+  const registered = await registerPlan(plan, 3);
   expect(registered.roles).toEqual([
     "collector_manifest/generated/not_applicable",
+    "provider_export/exact/not_applicable",
     "sanitized_provider_capture/transformed/source_not_retained_for_security",
   ]);
 });

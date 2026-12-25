@@ -996,6 +996,37 @@ describe("balance projection builder", () => {
     expect(build.completeness).toBe("partial");
   });
 
+  test("SBI's two buying-power figures of one capture stand beside each other", () => {
+    const figure = (key: string, metric: string, amount: string) =>
+      deposit(key, "scope:sbi:foreign", amount, {
+        sourceId: "sbi-securities",
+        parser: "sbi-foreign-cash-balances@0.2.3",
+        parserName: "sbi-foreign-cash-balances",
+        metric,
+        instrument: "USD",
+      });
+    const build = buildBalanceProjection(
+      [
+        figure("m-1", "buy_possible_amount", "9000"),
+        figure("m-2", "remaining_buy_possible_amount", "8000"),
+        figure("m-3", "transfer_possible_amount", "7000"),
+      ],
+      [],
+    );
+    expect(
+      build.rows.map(({ scopeKey, metricId, state, quantityCoefficient }) => [
+        scopeKey,
+        metricId,
+        state,
+        quantityCoefficient,
+      ]),
+    ).toEqual([
+      ["m-1", "broker.buying-power", "adopted", "9000"],
+      ["m-2", "broker.remaining-buying-power", "adopted", "8000"],
+      ["m-3", "broker.transferable-amount", "adopted", "7000"],
+    ]);
+  });
+
   test("a disagreeing witness bundle stays a conflict and is never collapsed", () => {
     const build = buildBalanceProjection(
       [deposit("m-conflict", "scope:bank:savings", "60000", { witnessConflict: true })],
@@ -1277,6 +1308,8 @@ describe("balance projection builder", () => {
     // and balances restated after a transaction are all excluded.
     for (const excluded of [
       "broker.buying-power",
+      "broker.remaining-buying-power",
+      "broker.transferable-amount",
       "bank.gross-asset-aggregate",
       "card.statement-payment-amount",
       "reward.bucket-balance",

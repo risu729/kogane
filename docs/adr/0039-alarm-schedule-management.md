@@ -403,7 +403,8 @@ alarm that claims its due occurrence without replaying an old stop.
 
 ## Amendment: a daily job may have further runs (2026-12-24)
 
-Status: proposed
+Status: accepted (merged 2026-12-25 in
+[#2263](https://github.com/risu729/kogane/pull/2263))
 Date: 2026-12-24
 
 ### Context

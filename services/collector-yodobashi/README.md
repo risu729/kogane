@@ -23,8 +23,8 @@ sent to the provider:
 | --- | --- |
 | `login-none` | No active vault item matches the sign-in page and carries this Worker's ID in its `kogane` field |
 | `login-several` | More than one item does. This collector is written for one account, so it does not take the first of several |
-| `login-missing` | The item has no username or no password |
-| `login-unsupported` | The vault can't evaluate the item, the `kogane` field of a matching item is hidden, occurs twice or holds anything but Worker IDs, a value has a line break or another control character, or the answer has an unknown form |
+| `login-missing` | The item has no username or password, or does not release both to this Worker |
+| `login-unsupported` | The vault can't evaluate the item, the `kogane` field of a matching item is hidden, occurs twice or [has another form](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane), a value has a line break or another control character, or the answer has an unknown form |
 | `login-refused` | The vault does not accept this Worker or its binding |
 | `login-disconnected` | Recludat has no usable connection to Bitwarden |
 | `login-unavailable` | Both attempts failed: no identity token, no answer within 60 seconds, a failed call or a temporary failure that the vault reported |
@@ -105,9 +105,10 @@ outcome of the balance.
 ## First production check
 
 1. [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   lists the ID of this Worker, and the vault item carries it in its `kogane`
-   field. A Worker that is deleted and created again has a new ID and needs both
-   again. Kogane's release applies the
+   has to list the ID of this Worker, and the vault item has to release the
+   login to it: `<Worker ID>+username+password` in the field `kogane`. A Worker
+   that is deleted and created again has a new ID and needs both again. Kogane's
+   release applies the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)

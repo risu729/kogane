@@ -67,7 +67,7 @@ import {
 export const PROVISIONAL_EVENT_CONTRACT = "provisional-adopted-events-v1";
 export const RECONSTRUCTED_STATE_SCHEMA = "reconstructed-state-v1";
 /** The release of this module's selection and fold mechanics; pinned in every manifest. */
-export const RECONSTRUCTION_ENGINE_RELEASE = "reconstruction-engine-v3";
+export const RECONSTRUCTION_ENGINE_RELEASE = "reconstruction-engine-v4";
 export const RECONSTRUCTION_FOLD_POLICY_ID = "reconstruction-fold-v2";
 /** The civil zone every capture and event time is projected into before placement. */
 export const RECONSTRUCTION_ZONE = "Asia/Tokyo";
@@ -261,6 +261,8 @@ export interface ReconstructionReportedBalance {
   /** The capture instant; projected to Tokyo before any placement. */
   capturedAt: string;
 }
+/** The longest lead a container may declare, in days. */
+const TRADE_DATE_LEAD_MAX_DAYS = 31;
 export interface ReconstructionReportedPosition {
   ref: string;
   accountId: string;
@@ -270,6 +272,12 @@ export interface ReconstructionReportedPosition {
   quantity: Quantity;
   snapshotRef: string;
   capturedAt: string;
+  /**
+   * How many days before a trade's stated trade date its container may already
+   * show it: 0 when a holding moves on that date, null when the basis of the
+   * container is not known (its end is then never compared).
+   */
+  tradeDateLeadDays: number | null;
 }
 /**
  * One reported side (start or end): the reported state of one date, pinned by
@@ -973,7 +981,12 @@ function validReportedPosition(value: unknown): value is ReconstructionReportedP
       "quantity",
       "snapshotRef",
       "capturedAt",
+      "tradeDateLeadDays",
     ]) &&
+    (value.tradeDateLeadDays === null ||
+      (isSafeInt(value.tradeDateLeadDays) &&
+        value.tradeDateLeadDays >= 0 &&
+        value.tradeDateLeadDays <= TRADE_DATE_LEAD_MAX_DAYS)) &&
     isText(value.ref, 512) &&
     isText(value.accountId, 256) &&
     isTextOrNull(value.instrumentId, 256) &&
@@ -1390,6 +1403,8 @@ interface CellFrame {
   unidentifiedRef: string | null;
   start: StartOutcome;
   end: EndOutcome;
+  /** The longest lead of the cell's position rows; null when one is unknown or none is a position. */
+  tradeDateLeadDays: number | null;
 }
 
 const STOCK_SIGNS: readonly SignMeaning[] = ["asset-positive", "liability-positive"];
@@ -1630,11 +1645,26 @@ function placer(
   basis: ReconstructionBasis,
   from: ReconstructionWindowBound,
   to: ReconstructionWindowBound,
+  leadDays: number,
 ): (row: ProvisionalEventRevision) => Placement {
   const role = policy.bases[basis].timeRole;
   const fromValue =
     from.kind === "capture" ? tokyoInstantValue(from.capturedAt) : tokyoDate(from.date);
   const toValue = to.kind === "capture" ? tokyoInstantValue(to.capturedAt) : tokyoDate(to.date);
+  // A capture may already hold what is dated up to `leadDays` days after it.
+  const reach = (bound: ReconstructionWindowBound): TemporalValue | null =>
+    bound.kind === "capture" && leadDays > 0
+      ? tokyoDate(
+          formatLocalDate(addDays(parseLocalDate(captureTokyoDate(bound.capturedAt)!)!, leadDays)),
+        )
+      : null;
+  const fromReach = reach(from);
+  const toReach = reach(to);
+  const within = (time: TemporalValue, bound: TemporalValue | null): boolean => {
+    if (bound === null) return false;
+    const order = compareTemporal(time, bound);
+    return order.kind === "incomparable" ? order.reasonCode === "within_day" : order.order <= 0;
+  };
   return (row) => {
     const times = row.times.filter((time) => time.role === role);
     // No fallback to another role, and two times of one role are not chosen between.
@@ -1648,12 +1678,13 @@ function placer(
     }
     if (before.order < 0) return "outside";
     if (before.order === 0) return from.kind === "capture" ? "boundary-start" : "outside";
+    if (within(time, fromReach)) return "boundary-start";
     const after = compareTemporal(time, toValue);
     if (after.kind === "incomparable") {
       if (after.reasonCode !== "within_day") return "unknown";
       return to.kind === "capture" ? "boundary-end" : "inside";
     }
-    if (after.order > 0) return "outside";
+    if (after.order > 0) return within(time, toReach) ? "boundary-end" : "outside";
     if (after.order === 0) return to.kind === "capture" ? "boundary-end" : "inside";
     return "inside";
   };
@@ -1831,6 +1862,10 @@ function frames(
           (side.balances.get(accountId) ?? []).filter((row) => row.quantity.unitRef === unit),
           (side.positions.get(accountId) ?? []).filter((row) => row.instrumentId === unit),
         );
+      const leads = sides
+        .flatMap((side) => side.positions.get(accountId) ?? [])
+        .filter((row) => row.instrumentId === unit)
+        .map((row) => row.tradeDateLeadDays);
       out.push({
         accountId,
         measure,
@@ -1839,11 +1874,16 @@ function frames(
         unidentifiedRef: null,
         start: pick(startSide),
         end: endOutcome(pick(endSide)),
+        tradeDateLeadDays:
+          leads.length === 0 || leads.includes(null) ? null : Math.max(...(leads as number[])),
       });
     }
+    // Two dates that resolve to one capture list the same row twice.
+    const unidentified = new Set<string>();
     for (const side of sides)
       for (const row of side.positions.get(accountId) ?? [])
-        if (row.instrumentId === null)
+        if (row.instrumentId === null && !unidentified.has(row.ref)) {
+          unidentified.add(row.ref);
           out.push({
             accountId,
             measure: "position",
@@ -1852,7 +1892,9 @@ function frames(
             unidentifiedRef: row.ref,
             start: { kind: "gap", gap: "instrument_not_identified" },
             end: { kind: "unusable" },
+            tradeDateLeadDays: null,
           });
+        }
   }
   return out;
 }
@@ -1876,7 +1918,13 @@ function foldCell(
   legs: LegIndex,
   window: { from: ReconstructionWindowBound; to: ReconstructionWindowBound },
 ): CellFold {
-  const place = placer(policy, request.basis, window.from, window.to);
+  const place = placer(
+    policy,
+    request.basis,
+    window.from,
+    window.to,
+    request.basis === "trade-date" ? (frame.tradeDateLeadDays ?? 0) : 0,
+  );
   const views: CellFold["views"] = [];
   if (frame.unitRef === null) return { views };
   for (const key of [`${frame.accountId}\u0000${frame.unitRef}`, `\u0001${frame.unitRef}`])
@@ -1974,6 +2022,7 @@ export function reconstructStateWithLate(input: ReconstructionInput): Reconstruc
     request.basis,
     { kind: "end-of-date", date: request.startDate },
     { kind: "end-of-date", date: request.endDate },
+    0,
   );
   // Legs outside every cell are recorded here; a leg of a cell is recorded
   // with its cell below, and a leg no account resolves once after the cells
@@ -2091,7 +2140,13 @@ export function reconstructStateWithLate(input: ReconstructionInput): Reconstruc
       from.kind === "capture"
         ? captureTokyoDate(from.capturedAt)!
         : formatLocalDate(addDays(parseLocalDate(from.date)!, 1));
-    const toDate = to.kind === "capture" ? captureTokyoDate(to.capturedAt)! : to.date;
+    // An end capture may hold trades listed up to the lead after it, so the
+    // history has to reach that far too.
+    const lead = request.basis === "trade-date" ? (frame.tradeDateLeadDays ?? 0) : 0;
+    const toDate =
+      to.kind === "capture"
+        ? formatLocalDate(addDays(parseLocalDate(captureTokyoDate(to.capturedAt)!)!, lead))
+        : to.date;
     if (fromDate <= toDate)
       for (const gap of historyGaps(historyByAccount.get(frame.accountId) ?? [], fromDate, toDate))
         gaps.add(gap);
@@ -2166,7 +2221,10 @@ export function reconstructStateWithLate(input: ReconstructionInput): Reconstruc
       reasonCode = "same_capture_as_start";
     } else if (
       frame.end.kind === "unusable" ||
-      request.basis !== "cash" ||
+      !(
+        request.basis === "cash" ||
+        (request.basis === "trade-date" && frame.tradeDateLeadDays !== null)
+      ) ||
       inverted ||
       (startRow !== null && endRow !== null && startRow.metricId !== endRow.metricId)
     ) {

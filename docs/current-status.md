@@ -28,12 +28,12 @@ coverage are separate claims. Historical acceptance records are linked from the
 
 - The [Recruit ID Worker](../services/collector-recruit/README.md) reads the
   Recruit and Ponta balance pages as two connections. It is part of the release,
-  with both schedules disabled, and reads its login from
-  [Recludat](adr/0160-collector-logins-from-recludat.md). The first sign-in from
-  Browser Run, on 2026-12-25, was
-  [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run),
-  which the collector does not answer. Production ingestion and READ are
-  unverified.
+  with both schedules disabled. The first sign-in from Browser Run, on
+  2026-12-25 with the password, was
+  [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run).
+  The Worker now signs in with a passkey signature from
+  [Recludat](adr/0160-collector-logins-from-recludat.md), which is untried.
+  Production ingestion and READ are unverified.
   [Recruit](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
@@ -52,10 +52,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   includes prepaid movements and older statements.
 - The
   [JAL Mileage Bank Worker](../services/collector-jal-mileage-bank/README.md) is
-  part of the release, with a disabled schedule and no secret until its first
-  production check. A synthetic run covers
-  registration and publication of the balance and the monthly mileage activity.
-  Whether JAL accepts the passkey from Browser Run is unknown.
+  part of the release, with a disabled schedule until its first production
+  check. [Recludat](adr/0160-collector-logins-from-recludat.md) signs its
+  passkey request. A synthetic run covers registration and publication of the
+  balance and the monthly mileage activity. Whether JAL accepts the passkey from
+  Browser Run is unknown.
   [The outstanding scope](https://github.com/risu729/kogane/issues/497) includes
   dated miles.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is

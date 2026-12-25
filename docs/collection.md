@@ -912,7 +912,8 @@ independent unit policy and the limits on accounting use.
 ### JAL Mileage Bank (`services/collector-jal-mileage-bank`, `kogane-jal-mileage-bank-collector`)
 
 The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
-with the owner's passkey in a fresh Browser Run session and reads the
+in a fresh Browser Run session, where Recludat signs the page's passkey request
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)), and reads the
 [mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
 0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
 the run.
@@ -931,10 +932,11 @@ says that no mile expires, the balance is still stored and the run logs
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
-`point.recruit.co.jp` with a fresh Browser Run session each and the login from
-Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170
-seeds two disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05
-JST. Each run submits the normal login form once and stops on any other page.
+`point.recruit.co.jp` with a fresh Browser Run session each
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170 seeds two
+disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
+signs in once with a passkey signature from Recludat and stops on any other
+page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |

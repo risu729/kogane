@@ -15,10 +15,10 @@ difference between them is shown, never absorbed.
 the stored event rows at a cut of the economic commit log, the B adapter turns
 its selection into the fold's input, and `queryReconstructedState` composes them
 for a scope of one to 20 accounts
-([ADR 0116](adr/0116-reconstructed-state-account-scope.md)), one range, on the
-cash basis, at one cut. Nothing is added across accounts. One application
-service, `readReconstructedState`, serves it as
-`GET /api/v2/reconstructed-state`, as the agent tool
+([ADR 0116](adr/0116-reconstructed-state-account-scope.md)), one range, on one
+basis (balances by posting date, or holdings by trade date), at one cut. Nothing
+is added across accounts. One application service, `readReconstructedState`,
+serves it as `GET /api/v2/reconstructed-state`, as the agent tool
 `kogane.reconstructed-state.read` and through the `残高の再構成` page
 (`/reconstruction`); see [below](#http-agent-tool-and-page). It is computed per
 request and never stored.
@@ -57,7 +57,8 @@ request and never stored.
 - **Start and end**: one reported side each (`StartSnapshot`, `EndReported`):
   balances with their metric id, measurement kind, sign meaning, decimal-v1
   value or its absence, snapshot ref and capture instant; positions with the
-  instrument id (or none) and quantity; the requested accounts no reported
+  instrument id (or none), quantity and how many days before a trade's date the
+  container may already show it; the requested accounts no reported
   container lists; the reported-state `contextId` (of the dated read without
   the count of statements before the payable window, so not the `/state`
   answer's).
@@ -116,55 +117,58 @@ this; the summary:
 
 ## The query
 
-`queryReconstructedState(sql, { accounts, from, to, basis, cut, now })`:
-one to `RECONSTRUCTION_ACCOUNTS_MAX` (20) distinct accounts, sorted in the
-answer, at most 366 days ending no later than the caller's date, `cash` only.
-The scope is read as one: one cut, one selector load over the closure of
-every account, one `queryDatedState` per end date narrowed to the accounts
-(each account's rows as its one-account read lists them), one read of every
-account's mapped sources (`ACCOUNTS_SOURCES_SQL`) and one fold, whose cells
-are per (account, unit) and whose `accounts` list each account's reported
-containers and cell count. The status and reasons are the scope's: the union
-of every account's reasons under one precedence.
-It answers `unavailable` without CORE 0070 (`economic_guard_missing`)
-or when an account of the scope has no reported container
-(`no_reported_container`; the others are still folded and shown), then
+`queryReconstructedState(sql, { accounts, from, to, basis, cut, now })`: one to
+`RECONSTRUCTION_ACCOUNTS_MAX` (20) distinct accounts, sorted in the answer, at
+most 366 days ending no later than the caller's date, `cash` or `trade-date`. A
+cash answer folds the balances, a trade-date answer the holdings
+([ADR 0157](adr/0157-trade-events.md#holdings-by-trade-date)). The scope is read
+as one: one cut, one selector load over the closure of every account, one
+`queryDatedState` per end date narrowed to the accounts (each account's rows as
+its one-account read lists them), one read of every account's mapped sources
+(`ACCOUNTS_SOURCES_SQL`) and one fold, whose cells are per (account, unit) and
+whose `accounts` list each account's reported containers and cell count. The
+status and reasons are the scope's: the union of every account's reasons under
+one precedence. It answers `unavailable` without CORE 0070
+(`economic_guard_missing`) or when an account of the scope has no reported
+container (`no_reported_container`; the others are still folded and shown), then
 by precedence `indeterminate` (`log_empty`, `cut_before_log_start`,
 `knowledge_unlogged`, `snapshot_boundary_unknown`), `needs_review`
 (`identity_changed`, `claim_conflict`, `alias_conflict`,
 `revision_chain_inconsistent`, `writer_unsupported`, `revision_left_out`),
-`incomplete` (every other cell gap, `nothing_to_reconstruct` when an account
-has no cell, `positions_not_folded`) or `complete`, listing every reason. It
-returns the scope (`accounts`), the
-cut, the selector's diagnostics, both reported context ids (of dated reads
-without the count of statements before the payable window, so not the
-`/state` answer's; [reported state](reported-state.md#the-answer)), the fold's
-state,
-the late part (at the cut of the end capture, when every end balance of the
-scope comes from captures of one instant), and an outer manifest
-(`reconstructed-state-query-v3`) pinning the scope, the releases, the cut, the
-set version, the identity epoch and pins, alias rule versions, the coverage
-producer, both snapshot contexts, each account's mapped sources
-(`accountSources`: the `[accountId, sourceId]` pairs `ACCOUNTS_SOURCES_SQL`
-read, which with the perimeter the snapshot contexts pin decide which account
-no reported container lists) and the fold manifest's digest, with its
-`contextId`. A mapping that adds or removes a source of a scope account moves
-the id even when no capture on either date lists it
+`incomplete` (every other cell gap, `nothing_to_reconstruct` when an account has
+no cell, `positions_not_folded` when a cash answer leaves holdings out,
+`balances_not_folded` when a trade-date answer leaves balances out) or
+`complete`, listing every reason. It returns the scope (`accounts`), the cut,
+the selector's diagnostics, both reported context ids (of dated reads without
+the count of statements before the payable window, so not the `/state` answer's;
+[reported state](reported-state.md#the-answer)), the fold's state, the late part
+(at the cut of the end capture, when every end balance of the scope comes from
+captures of one instant), and an outer manifest (`reconstructed-state-query-v4`)
+pinning the scope, the basis, the releases, the cut, the set version, the
+identity epoch and pins, alias rule versions, the coverage producer, both
+snapshot contexts, each account's mapped sources (`accountSources`: the
+`[accountId, sourceId]` pairs `ACCOUNTS_SOURCES_SQL` read, which with the
+perimeter the snapshot contexts pin decide which account no reported container
+lists), the instrument each trade's stored identifier was restated in
+(`instrumentUnits`), the days each container's holdings may run ahead of a trade
+date (`tradeDateLeads`) and the fold manifest's digest, with its `contextId`. A
+mapping that adds or removes a source of a scope account moves the id even when
+no capture on either date lists it
 ([ADR 0116, amendment of 2026-11-21](adr/0116-reconstructed-state-account-scope.md#amendment-the-context-id-pins-each-accounts-mapped-sources-2026-11-21)).
 
 ## HTTP, agent tool and page
 
-`GET /api/v2/reconstructed-state?account=…&from=YYYY-MM-DD&to=YYYY-MM-DD`,
-with `account` repeated for a scope of up to 20 accounts (the agent tool takes
-`account` or an `accounts` list, exactly one of them), and
-with optional `basis=cash`, a cut (`coreEpoch` with exactly one of
-`commitSeq`, at least 1, or `instant`, a UTC instant) and `setVersion` (the
-set version the answer must still have). GET and HEAD only, under the reader
+`GET /api/v2/reconstructed-state?account=…&from=YYYY-MM-DD&to=YYYY-MM-DD`, with
+`account` repeated for a scope of up to 20 accounts (the agent tool takes
+`account` or an `accounts` list, exactly one of them), and with optional `basis`
+(`cash`, the default, or `trade-date`), a cut (`coreEpoch` with exactly one of
+`commitSeq`, at least 1, or `instant`, a UTC instant) and `setVersion` (the set
+version the answer must still have). GET and HEAD only, under the reader
 authority every signed-in subject has over the GET routes, like
 `/api/v2/reported-state`; no new authentication. It exists, and `/api/meta`
-advertises `reconstructedStateOnDate`, exactly where the reported state's
-views exist (`404` elsewhere); without CORE 0070 it answers `200` with
-`unavailable` (`economic_guard_missing`) and nothing computed. The answer is
+advertises `reconstructedStateOnDate`, exactly where the reported state's views
+exist (`404` elsewhere); without CORE 0070 it answers `200` with `unavailable`
+(`economic_guard_missing`) and nothing computed. The answer is
 `{ apiVersion: 2, ...queryReconstructedState(...) }`.
 
 Refusals, one closed code each (the same codes the agent tool carries as
@@ -180,15 +184,15 @@ Refusals, one closed code each (the same codes the agent tool carries as
 
 The page `残高の再構成` (`/reconstruction`, shown while the capability is) asks
 for one account, or several separated by spaces or commas (at most 20, none
-twice; the accounts reported on the end date are offered), a range and a cut
-(latest, a sequence or an instant). The form validates dates and UTC instants
-with the domain calendar parser and refuses commit sequences above the largest
-safe integer before sending; the service validates them again. Per currency it
-shows the start's and end's reported figures as the fold compares them
-(asset-positive; a liability-positive figure is negated and the provider's
-figure shown beside it with a sign note), the reconstructed balance and the
-difference `reported − reconstructed` with the fold's explanation status and
-reason, the applied, pending, same-day and late-recorded components and the
+twice; the accounts reported on the end date are offered), balances or holdings,
+a range and a cut (latest, a sequence or an instant). The form validates dates
+and UTC instants with the domain calendar parser and refuses commit sequences
+above the largest safe integer before sending; the service validates them again.
+Per currency it shows the start's and end's reported figures as the fold
+compares them (asset-positive; a liability-positive figure is negated and the
+provider's figure shown beside it with a sign note), the reconstructed balance
+and the difference `reported − reconstructed` with the fold's explanation status
+and reason, the applied, pending, same-day and late-recorded components and the
 cell's gaps; then the status and every reason, the knowledge used (requested and
 resolved cut, `known_at`, `final` or `provisional`, set version, identity epoch,
 log coverage, the selector's unlogged, inconsistent, identity, conflict and
@@ -314,17 +318,21 @@ gap makes it `not-computable`. Nothing is totalled across accounts:
 | `consistent_with_boundary_inclusion` | Complete cell, remainder equal to the boundary candidates' total                                                                                                           |
 | `difference_unexplained`             | Otherwise                                                                                                                                                                  |
 
-`snapshot_basis_unknown` covers an end that is not one stock figure with a
-known sign, a different metric from the start, an end captured before the
-start, and every basis but cash: no container states which basis its figure
-reflects (ADR 0004). The remainder `reported − reconstructed` is exact whenever
-both are, an incomplete cell included, and is never written or absorbed. The
-components shown beside it: late-recorded movements (`explainLate`, a diff of
-the selection at the end capture's cut and at the asked cut, when the caller
-supplies that baseline), pending movements and boundary candidates. Boundary
-candidates are tried all in or all out; a subset is never tried, so start and
-end candidates that only partly explain the remainder leave it
-`difference_unexplained`.
+`snapshot_basis_unknown` covers an end that is not one stock figure with a known
+sign, a different metric from the start, an end captured before the start, the
+settlement-date basis, and a holding of a container nobody has read the basis
+of. SBI Securities' domestic holdings move on the trade date; its foreign ones
+were seen to move up to three days before it. A trade dated up to seven days
+after a capture, an allowance that also covers ordinary holidays, is a boundary
+candidate of that capture
+([ADR 0157](adr/0157-trade-events.md#holdings-by-trade-date)). The remainder
+`reported − reconstructed` is exact whenever both are, an incomplete cell
+included, and is never written or absorbed. The components shown beside it:
+late-recorded movements (`explainLate`, a diff of the selection at the end
+capture's cut and at the asked cut, when the caller supplies that baseline),
+pending movements and boundary candidates. Boundary candidates are tried all in
+or all out; a subset is never tried, so start and end candidates that only
+partly explain the remainder leave it `difference_unexplained`.
 
 ## Step 8: the manifest
 
@@ -362,9 +370,8 @@ an assurance of identical output identities across reader versions.
   of CPU per request on Workers Paid (no `limits.cpu_ms` is set) that rest is
   about 2%, and the whole wall time about 6%. 26 D1 statements per answer
   (ADR 0058, amendment of 2026-10-09). Remote D1 is not measured.
-- The page and the route answer a scope of one to 20 accounts and a range; an
-  instrument quantity is never folded (positions are counted), and no
-  valuation is shown. A scope shares one cut, one load and one read per date:
+- The page and the route answer a scope of one to 20 accounts and a range, and
+  no valuation is shown. A scope shares one cut, one load and one read per date:
   on the CI-scale statement store, the six mapped accounts together took
   about as long as the SMBC account alone (about 0.14 s each on `bun:sqlite`
   locally, not asserted); not measured on workerd or remote D1
@@ -406,12 +413,12 @@ an assurance of identical output identities across reader versions.
   card settlements, so their families are not evented.
 - No producer states family or history coverage (`coverage-producer-none-v1`),
   so no real account can be `complete` today.
-- Positions carry provider text only and are counted, never folded; only the
-  cash basis is answered. How a reported holding changed
+- A holding first bought inside the range has no start figure
+  (`no_start_snapshot`), a share split stays an unexplained difference, and only
+  SBI Securities' cash trades are events. How a reported holding changed
   between two dates is the reported state's own comparison
   ([holdings changes between two dates](reported-state.md#holdings-changes-between-two-dates),
-  ADR 0075), not a reconstruction: the `trade` events of
-  [ADR 0157](adr/0157-trade-events.md) are not folded into holdings yet.
+  ADR 0075), not a reconstruction.
 - Selection cost: one load reads the whole history of every touched event;
   measured once on `bun` locally (not asserted), 1,500 events with 4,500
   revisions loaded in 63–76 ms and selected in 198–257 ms; not measured on
@@ -420,8 +427,7 @@ an assurance of identical output identities across reader versions.
   an increase of one exact quantity on two known accounts, applies each side to
   its own account
   ([ADR 0154](adr/0154-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)).
-  Any other revision that moves two own accounts is held; trade and settlement
-  bases are never compared with a provider figure.
+  Any other revision that moves two own accounts is held.
 
 ## Validated fold and late composition (2026-11-12)
 

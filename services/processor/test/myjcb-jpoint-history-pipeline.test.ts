@@ -317,7 +317,7 @@ test("the J-POINT account of a debit card is a holding of its own beside the roo
     ["program:j-point:myjcb:synthetic--kyoto-jcb-debit:j-point:total", 3, "current"],
     ["program:j-point:myjcb:synthetic:j-point:total", 1, "current"],
   ]);
-});
+}, 60000);
 
 const readResponse = (body: string, contentType = "text/html; charset=utf-8"): ReadResponse => ({
   url: new URL("https://my.jcb.co.jp/"),

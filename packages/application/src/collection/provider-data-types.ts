@@ -294,11 +294,13 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("document", ["sony-bank-document-metadata"], 1250),
   ],
   // St.George: account balances and the seven years of posted history the bank
-  // keeps; pending rows, term deposits, eStatements and other account kinds are not
-  // collected (docs/sources/st-george.md, #450). The portfolio of 2026-12-25
-  // held no term deposit (#1244). This catalogue describes offered types, not
-  // live holdings, so term_deposit stays not_collected; a usage check watches
-  // for the first account of another kind (usage-checks.ts).
+  // keeps; pending rows, term deposits and other account kinds are not collected
+  // (docs/sources/st-george.md, #450). The eStatement PDFs are kept unchanged but
+  // not parsed, so `document` names no parser (#1254, as in ADR 0136). The
+  // portfolio of 2026-12-25 held no term deposit (#1244). This catalogue
+  // describes offered types, not live holdings, so term_deposit stays
+  // not_collected; a usage check watches for the first account of another kind
+  // (usage-checks.ts).
   "st-george": [
     collected("balance", ["st-george-balances"]),
     collected("cash_movement", ["st-george-transactions"]),
