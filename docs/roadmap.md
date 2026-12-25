@@ -720,7 +720,7 @@ the unvalued portion and its reasons.
 
 Contract: [calculation policies and reports](calculation-and-reports.md).
 
-### Layer 10 — Usable reward forecasts and conversion simulation
+### Layer 10 — Usable reward expiry forecasts
 
 Run this alongside the main financial sequence. Collect regular, promotional,
 restricted-use and pending buckets, qualifying activity and membership state.
@@ -728,13 +728,12 @@ Version the applicable terms with evidence and effective dates. Keep
 provider-displayed expiry separate from calculated expiry, and preserve unknown
 activity classification or rules.
 
-Populate verified offers with ratio, minimum, increment, cap, membership
-conditions, application deadline, arrival delay and fees. Simulate routes that
-meet a requested use and deadline, respecting shared quotas and availability.
+Exchange offers are not part of this work: the owner decided on 2026-12-25 03:44
+UTC that an agent looks a rate up when one is needed
+([rewards](rewards.md#seeded-exchange-offers)).
 
 **Done when:** actual holdings show near-term expiry and unknown expiry
-separately, and eligible conversion candidates explain expected quantities,
-timing and conditions. Executing a real exchange is outside this milestone.
+separately, on the page and to an agent.
 
 Contract: [rewards](rewards.md).
 
@@ -777,7 +776,7 @@ Contracts: [calculation policies and reports](calculation-and-reports.md),
 
 Use the same application services and results for UI and AI/MCP. Match review
 comes with reconciliation; valuation explanation comes with valuation; expiry
-and offer comparison come with rewards. Do not build separate AI arithmetic.
+comes with rewards. Do not build separate AI arithmetic.
 AI mappings/classifications remain proposals with evidence and model/version
 information, and humans can correct them.
 

@@ -346,21 +346,6 @@ provider display is still returned as an observation. The day boundary is
 recorded and checked but not yet consumed: a computed deadline is a civil date,
 not an instant (a limit). Every seeded reference reads as before.
 
-### Seeded exchange offers
-
-CORE 0176 stored 12 offers as the providers' pages stated them on 2026-12-24:
-ten from J-POINT ([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two
-from V Point ([V Point](sources/v-point.md#exchange-offers)). They fed a table
-of what each holding would become, on the rewards page and in
-`kogane.rewards.read` ([#2214](https://github.com/risu729/kogane/pull/2214)).
-The owner did not want it (2026-12-25): an agent looks a rate up when one is
-needed. The table is removed, and rates are neither added nor kept current.
-
-The 12 rows stay, because `conversion_offers` is append-only. Only the
-`/offers/simulate` query, which names its offer, still reads them. An answer
-from them states the terms of 2026-12-24, so check the provider's page before
-relying on one.
-
 The V Point history parser also retains numeric `point_div` (earning, use,
 expiry, correction, cancellation, etc.) and `point_type` as
 `unmapped-provider-enum`. The READ capture names earning and use from them
@@ -372,6 +357,23 @@ movement as its anchor, so no date is derived. Store-limited buckets under
 deadlines depend only on the provider display. V Point Pay and Mobile Suica SF
 have `rule_not_verified`. This is the intended consequence of not inventing
 expiry from the last transaction date.
+
+### Seeded exchange offers
+
+CORE 0176 stored 12 offers as the providers' pages stated them on 2026-12-24:
+ten from J-POINT ([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two
+from V Point ([V Point](sources/v-point.md#exchange-offers)). They fed a table
+of what each holding would become, on the rewards page and in
+`kogane.rewards.read` ([#2214](https://github.com/risu729/kogane/pull/2214)).
+The owner did not want it (2026-12-25 03:44 UTC): an agent looks a rate up when
+one is needed. The table is removed, and rates are neither added nor kept
+current.
+
+The 12 rows stay, because `conversion_offers` is append-only. `/offers/simulate`
+still reads them, for a named offer and for a goal search, and the READ capture
+carries them in its input; no page or agent tool shows them. An answer from them
+states the terms of 2026-12-24, so check the provider's page before relying on
+one.
 
 <a id="4-simulationの限界"></a>
 
