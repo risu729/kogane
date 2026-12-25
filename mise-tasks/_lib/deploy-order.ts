@@ -326,9 +326,40 @@ export function credentialWiringViolations(
 const ALLOWED_MODES = new Set(["dry-run", "production"]);
 
 /**
+ * The only Worker secrets a release sends, by deploy-order name: the Worker's
+ * name for the value and the `production` environment's. Bank and card logins
+ * never belong here, nor does a value that identifies one, such as a member
+ * number or a login's email address (docs/ci-cd.md, "Worker secrets").
+ */
+export const RELEASE_SECRETS: Readonly<Record<string, { name: string; source: string }>> = {
+  "globalpass-worker": { name: "RELAY_TOKEN", source: "GLOBALPASS_RELAY_TOKEN" },
+  "sbi-shinsei-worker": { name: "RELAY_TOKEN", source: "SBI_SHINSEI_RELAY_TOKEN" },
+  "st-george-worker": { name: "RELAY_TOKEN", source: "ST_GEORGE_RELAY_TOKEN" },
+  "vpoint-worker": { name: "VPOINT_EMAIL_FORWARD_TO", source: "VPOINT_EMAIL_FORWARD_TO" },
+};
+
+/** `secrets-json` for one release secret: empty while GitHub does not have it. */
+export function releaseSecretInput({ name, source }: { name: string; source: string }): string {
+  return `\${{ secrets.${source} && format('{{"${name}":{0}}}', toJSON(secrets.${source})) }}`;
+}
+
+/** A folded `secrets-json` input with its continuation lines. */
+const SECRETS_JSON = /^([ \t]*)secrets-json[ \t]*:[^\n]*(?:\n\1[ \t]+[^\n]*)*/gmu;
+
+/** Whether a step's `secrets-json` is exactly the one its Worker may send. */
+function sendsReleaseSecret(body: string): boolean {
+  const worker = /^cf-deploy-(.+)$/u.exec(field(body, "id"))?.[1] ?? "";
+  const secret = Object.hasOwn(RELEASE_SECRETS, worker) ? RELEASE_SECRETS[worker] : undefined;
+  if (!secret) return false;
+  const [step] = Bun.YAML.parse(body) as { with?: Record<string, unknown> }[];
+  return step?.with?.["secrets-json"] === releaseSecretInput(secret);
+}
+
+/**
  * No workflow may build a preview deployment or name an environment other than
  * `production` (unified plan 11 §1, acceptance G5-10), and no workflow or
- * automation script may name a collector secret (plan 12 §5, G5-17).
+ * automation script may name a collector secret (plan 12 §5, G5-17) outside the
+ * exact inputs of `RELEASE_SECRETS`.
  */
 export function automationViolations(
   files: readonly { file: string; text: string }[],
@@ -352,11 +383,16 @@ export function automationViolations(
         if (match[1] !== "production")
           errors.push(`${file}: environment ${String(match[1])} is not part of this repository`);
       }
-      if (/^[ \t]*secrets-json[ \t]*:/mu.test(text))
-        errors.push(`${file}: the deploy Action's secrets-json input must not be used`);
     }
+    let rest = text;
+    if (file === DEPLOY_WORKFLOW)
+      for (const { body } of workflowSteps(text))
+        if (sendsReleaseSecret(body))
+          rest = rest.replace(body, () => body.replace(SECRETS_JSON, ""));
+    if (workflow && /^[ \t]*secrets-json[ \t]*:/mu.test(rest))
+      errors.push(`${file}: a secrets-json input sends something RELEASE_SECRETS does not name`);
     for (const name of secretNames) {
-      if (new RegExp(`\\b${name}\\b`, "u").test(text))
+      if (new RegExp(`\\b${name}\\b`, "u").test(rest))
         errors.push(`${file}: names the collector secret ${name}; CD never synchronises one`);
     }
   }
