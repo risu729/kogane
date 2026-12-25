@@ -186,8 +186,9 @@ backs `GET /api/v2/portfolio-valuations` and the MCP read
   nothing is added, converted or valued. The reader still selects one latest
   revision per point, so a point is never listed twice.
 
-No screen reads the route (the page 損益の推移 does since 2026-12-25); the
-parity test lists the tool among the reads without a UI route. The catalogue
+No screen read the route when this was decided, and the parity test listed the
+tool among the reads without a UI route; since 2026-12-25 the page 損益の推移
+reads it. The catalogue
 keeps `valuation_history` partial: this read makes the acceptance checkable, it
 does not change what is collected.
 

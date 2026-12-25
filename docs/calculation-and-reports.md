@@ -70,9 +70,15 @@ one number:
 The last two come from SBI Securities' own history
 ([ADR 0106, amendment of 2026-12-25](adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-25-an-http-route-and-an-mcp-read)),
 `GET /api/v2/investment-income` and `kogane.investment-income.read`. A running
-total is not drawn when one of its rows does not state the amount. Every figure
-drawn is also in a table on the page. BTC, funds, foreign currency and sales of
-US stock are not included yet.
+total is not drawn when one of its rows does not state the amount. Every amount
+drawn is also in a table on the page, the running totals too. The page names the
+capture the record was read from; a US stock sale or a fund or bond payment is
+refused by the parser (ADR 0106) and stops newer rows from appearing.
+
+In the stored weeks (checked on 2026-12-25) the stated gain of US stock always
+equals value minus cost; for Japanese stock it differs by less than 100 yen in
+some weeks. The page shows the three stated amounts and derives none. BTC,
+funds, foreign currency and sales of US stock are not included yet.
 
 ## 1. A price is an observation with a basis
 
@@ -389,18 +395,18 @@ it is not in yen; BTC is worth the yen amount SBI VC Trade states beside it. A
 valued item lists each price and rate with its amount, capture time and age. A
 balance of exactly zero is counted in `zeroBalances` and not listed.
 
-| Reason of an unvalued item | When                                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `snapshot_stale`           | its capture is more than 3 days before D                                                |
-| `quantity_unknown`         | the stored amount is not exact                                                          |
-| `instrument_unresolved`    | the security has no current instrument mapping                                          |
-| `price_unavailable`        | no price to use; `detail` is the selection's code (`missing`, `stale`, `disagree`, …)   |
-| `rate_unavailable`         | no rate to use; `detail` is the code (`missing`, `stale`, `unsupported_pair`, …)        |
-| `provider_value_missing`   | the exchange stated no yen amount above zero beside the balance                         |
-| `unit_not_supported`       | a coin other than BTC                                                                   |
-| `balance_negative`         | a balance below zero is a debt, and debts are not part of this answer                   |
-| `balance_repeated`         | one account states the same metric and unit twice                                       |
-| `policy_mismatch`          | a selection of another policy was handed in; never expected                             |
+| Reason of an unvalued item | When                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `snapshot_stale`           | its capture is more than 3 days before D                                              |
+| `quantity_unknown`         | the stored amount is not exact                                                        |
+| `instrument_unresolved`    | the security has no current instrument mapping                                        |
+| `price_unavailable`        | no price to use; `detail` is the selection's code (`missing`, `stale`, `disagree`, …) |
+| `rate_unavailable`         | no rate to use; `detail` is the code (`missing`, `stale`, `unsupported_pair`, …)      |
+| `provider_value_missing`   | the exchange stated no yen amount above zero beside the balance                       |
+| `unit_not_supported`       | a coin other than BTC                                                                 |
+| `balance_negative`         | a balance below zero is a debt, and debts are not part of this answer                 |
+| `balance_repeated`         | one account states the same metric and unit twice                                     |
+| `policy_mismatch`          | a selection of another policy was handed in; never expected                           |
 
 `total` adds the valued items of all sources and its status is always
 `partial`; it is null, not zero, when nothing is valued. `coverage` names what

@@ -17,6 +17,7 @@ import {
 /** The most pages one list is read over; past it the page refuses to draw a part. */
 const MAX_PAGES = 40;
 const UNREADABLE = "受信したデータの形式が対応していません。接続先を確認してください。";
+const CHANGED = "読み込んでいる間に新しい記録が届きました。もう一度読み込んでください。";
 const TOO_LONG = "記録が多すぎて、一度に読み込めません。";
 
 /** Every page of one list, following `next.arguments` only (ADR 0128). */
@@ -118,6 +119,9 @@ function useIncome<T extends DividendPayment | StockSale>(view: "dividends" | "s
         signal,
       );
       if (pages.some((page) => page.view !== view)) throw new ApiError(200, UNREADABLE);
+      // Pages of two captures would list a payment twice or leave one out.
+      if (pages.some((page) => page.capturedAt !== pages[0]!.capturedAt))
+        throw new ApiError(409, CHANGED);
       return {
         items: pages.flatMap((page) => page.items as T[]).reverse(),
         capturedAt: pages[0]!.capturedAt,

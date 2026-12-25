@@ -769,7 +769,7 @@ violation here:
 - No chart library. The page 損益の推移 is the only one with charts (the owner
   asked for them on 2026-12-25): a small SVG component,
   `apps/web/src/line-chart.tsx`, draws amounts of one unit over dates, and every
-  figure it draws is also in a table on the page, where it can be traced.
+  amount it draws is also in a table on the page, where it can be traced.
 - No cross-source identity. `source_account` is shown as the provider
   wrote it, under its own source. Canonical accounts are phase 4.
 

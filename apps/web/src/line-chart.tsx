@@ -1,8 +1,15 @@
 // One line chart without a chart library: amounts of one unit over dates. The
 // readout above the plot is the legend and says the exact amounts of the chosen
 // date, so nothing is told by colour or by hovering alone, and the page lists
-// the same figures in a table.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+// the same amounts in a table.
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { amountTicks, dayOf, monthTicks, nearest, type ChartPoint } from "./chart-scale.ts";
 import { formatDecimal, formatDecimalText } from "./money.ts";
 import { decimalToString } from "../../../packages/domain/src/values.ts";
@@ -42,7 +49,6 @@ export function LineChart({
   const holder = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [chosen, setChosen] = useState<number | null>(null);
-  const readout = useId();
   useEffect(() => {
     const element = holder.current;
     if (element === null) return;
@@ -72,9 +78,11 @@ export function LineChart({
       .map((point, index) => {
         const px = x(dayOf(point.date)).toFixed(1);
         const py = y(Number(point.value)).toFixed(1);
-        const previous = points[index - 1];
-        if (previous === undefined || dayOf(point.date) - dayOf(previous.date) > gapDays)
-          return `M${px} ${py}`;
+        const joined = (one: ChartPoint | undefined) =>
+          one !== undefined && Math.abs(dayOf(point.date) - dayOf(one.date)) <= gapDays;
+        // A point joined to nothing is a dot: the round cap of a line without length.
+        if (!joined(points[index - 1]))
+          return `M${px} ${py}${joined(points[index + 1]) ? "" : "h0"}`;
         return step ? `H${px}V${py}` : `L${px} ${py}`;
       })
       .join("");
@@ -83,13 +91,20 @@ export function LineChart({
   const onKeyDown = (event: KeyboardEvent) => {
     const target = {
       ArrowLeft: at - 1,
+      ArrowDown: at - 1,
       ArrowRight: at + 1,
+      ArrowUp: at + 1,
       Home: 0,
       End: dates.length - 1,
     }[event.key];
     if (target === undefined) return;
     event.preventDefault();
     move(target);
+  };
+  const onPointer = (event: PointerEvent) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const px = ((event.clientX - box.left) / box.width) * width;
+    move(nearest(days, days[0]! + ((px - left) / plotWidth) * spanDays));
   };
   const chosenDate = dates[at]!;
   const amounts = series.map((one) => {
@@ -103,7 +118,7 @@ export function LineChart({
 
   return (
     <div className="line-chart" ref={holder}>
-      <div className="line-chart-readout" id={readout}>
+      <div className="line-chart-readout">
         <span className="line-chart-date">{chosenDate}</span>
         {amounts.map((one) => (
           <span key={one.key} className="line-chart-amount">
@@ -125,11 +140,8 @@ export function LineChart({
         aria-valuenow={at + 1}
         aria-valuetext={`${chosenDate}: ${amounts.map((one) => `${one.label} ${one.text}`).join("、")}`}
         onKeyDown={onKeyDown}
-        onPointerMove={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          const px = ((event.clientX - box.left) / box.width) * width;
-          move(nearest(days, days[0]! + ((px - left) / plotWidth) * spanDays));
-        }}
+        onPointerDown={onPointer}
+        onPointerMove={onPointer}
         onPointerLeave={(event) => {
           // A touch ends with a leave; what it chose stays readable.
           if (event.pointerType === "mouse") setChosen(null);
@@ -158,7 +170,8 @@ export function LineChart({
               className="chart-text"
               x={x(dayOf(day))}
               y={HEIGHT - 6}
-              textAnchor="middle"
+              // A month at the right edge would be cut off if it were centred.
+              textAnchor={x(dayOf(day)) > width - 24 ? "end" : "middle"}
             >
               {day.slice(0, 7).replace("-", "/")}
             </text>

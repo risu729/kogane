@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { auditView } from "./a11y-audit.ts";
 import { CENTRAL_STORE_CAPABILITIES } from "../../../packages/observation-shared/src/api-schema.ts";
 import { validApiResponse } from "../../../packages/observation-shared/src/api-validation.ts";
@@ -21,10 +21,10 @@ if (runnable) browser = await chromium.launch({ executablePath });
 const test = settledTest();
 
 const CAPTURED = "2099-12-30T21:00:00Z";
-/** 48 Saturdays from 2099-01-03; the 21st has no record. */
+/** 48 Saturdays from 2099-01-03; the 21st and the 23rd have no record. */
 const WEEKS = Array.from({ length: 48 }, (_, index) =>
   new Date(Date.UTC(2099, 0, 3 + index * 7)).toISOString().slice(0, 10),
-).filter((_, index) => index !== 20);
+).filter((_, index) => index !== 20 && index !== 22);
 const amounts = (category: string, index: number) => {
   const domestic = { cost: 800_000 + index * 5000, gain: Math.round(Math.sin(index / 6) * 60_000) };
   const us = { cost: 500_000, gain: -40_000 + index * 3500 };
@@ -89,10 +89,12 @@ describe.if(runnable)("gains over time", () => {
   let empty = false;
   let unstated = false;
   let invalid = false;
+  let dollars = false;
+  let replaced = false;
   const requests: URL[] = [];
   beforeEach(() => {
     advertised = true;
-    empty = unstated = invalid = false;
+    empty = unstated = invalid = dollars = replaced = false;
     requests.length = 0;
   });
   /** The page's items behind `offset`, `size` a page, as the server pages them. */
@@ -134,23 +136,25 @@ describe.if(runnable)("gains over time", () => {
         if (url.pathname === "/api/v2/investment-income") {
           requests.push(url);
           const view = url.searchParams.get("view")!;
-          const items: unknown[] = view === "sales" ? SALES : DIVIDENDS;
+          const items: unknown[] = empty
+            ? []
+            : view === "sales"
+              ? [
+                  ...(dollars ? [{ ...sale(13, "2099-10-01", "3.50"), currency: "USD" }] : []),
+                  ...SALES,
+                ]
+              : [...(unstated ? [dividend(9, "2099-12-20", "JPY", null)] : []), ...DIVIDENDS];
+          // Two dividends a page when a capture lands between the first and the second.
+          const size = replaced && view === "dividends" ? 2 : 100;
+          const later = replaced && url.searchParams.has("offset");
           const answer = {
             apiVersion: 2,
             source: "sbi-securities",
             view,
             detail: "full",
             since: "2021-08-01",
-            capturedAt: empty ? null : CAPTURED,
-            ...paged(
-              empty
-                ? []
-                : unstated && view === "dividends"
-                  ? [dividend(9, "2099-12-20", "JPY", null), ...items]
-                  : items,
-              url,
-              100,
-            ),
+            capturedAt: empty ? null : later ? "2099-12-30T21:05:00Z" : CAPTURED,
+            ...paged(items, url, size),
           };
           expect(validApiResponse(url.pathname, answer, "full")).toBe(true);
           return Response.json(answer);
@@ -169,8 +173,8 @@ describe.if(runnable)("gains over time", () => {
     await browser?.close();
     server?.stop(true);
   });
-  async function open(width = 1280) {
-    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+  async function open(given?: Page) {
+    const page = given ?? (await browser.newPage({ viewport: { width: 1280, height: 1000 } }));
     await page.goto(`${origin}/profit-loss`);
     await page.getByRole("heading", { name: "損益の推移", exact: true }).waitFor();
     await page.locator(".skeleton-bar").first().waitFor({ state: "detached" });
@@ -184,11 +188,12 @@ describe.if(runnable)("gains over time", () => {
     const text = await chart.getAttribute("aria-valuetext");
     expect(text).toStartWith(`${WEEKS.at(-1)}: 合計 `);
     expect(text!.replaceAll(",", "")).toContain(`合計 ${last} 円`);
-    // The week without a record breaks each of the three lines in two.
+    // The two weeks without a record break each line, and the week alone between them is a dot.
     const lines = await chart
       .locator("path.chart-line")
-      .evaluateAll((paths) => paths.map((path) => path.getAttribute("d")!.split("M").length - 1));
-    expect(lines).toEqual([2, 2, 2]);
+      .evaluateAll((paths) => paths.map((path) => path.getAttribute("d")!));
+    expect(lines.map((line) => line.split("M").length - 1)).toEqual([3, 3, 3]);
+    for (const line of lines) expect(line.split("M")[2]).toMatch(/^[\d.]+ [\d.]+h0$/u);
     const read = requests.filter((url) => url.pathname.endsWith("portfolio-valuations"));
     expect(new Set(read.map((url) => url.searchParams.get("category")))).toEqual(
       new Set(["ALL", "DOMESTIC_STOCK_SPOT", "FOREIGN_STOCK_US"]),
@@ -213,19 +218,55 @@ describe.if(runnable)("gains over time", () => {
     await page.close();
   });
 
+  test("a tap chooses a week", async () => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await open(await context.newPage());
+    const chart = page.getByRole("slider", { name: /^持っている株の含み損益/u });
+    await chart.scrollIntoViewIfNeeded();
+    const box = (await chart.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    expect(await chart.getAttribute("aria-valuetext")).not.toStartWith(`${WEEKS.at(-1)}: `);
+    await context.close();
+  });
+
   test("adds up sales and each currency's dividends apart", async () => {
     const page = await open();
     const value = (name: RegExp) =>
       page.getByRole("slider", { name }).getAttribute("aria-valuetext");
     // The line runs to the capture's Tokyo day.
-    expect(await value(/^売って確定した損益の積み上げ/u)).toBe(
+    expect(await value(/^売って確定した損益の積み上げ（円、2021年8月1日以降）/u)).toBe(
       "2099-12-31: 売って確定した損益の積み上げ 12,000 円",
     );
-    expect(await value(/^円の配当/u)).toContain("3,500 円");
-    expect(await value(/^ドルの配当/u)).toContain("7.75 USD");
+    expect(await value(/^配当の積み上げ（税引後）（円/u)).toContain("3,500 円");
+    expect(await value(/^配当の積み上げ（税引後）（ドル/u)).toContain("7.75 USD");
     const sales = page.getByRole("region", { name: "売却の一覧" });
     expect(await sales.getByRole("row").nth(1).innerText()).toContain("2099-09-01");
     expect(await sales.innerText()).toContain("1,150.5 円");
+    // The table holds the running total behind each row, and the page names the capture.
+    expect(await sales.getByRole("row").nth(1).innerText()).toContain("12,000 円");
+    expect(await sales.getByRole("row").nth(2).innerText()).toContain("20,000 円");
+    expect(await page.getByText("2099/12/31 6:00 に取得した記録です。").count()).toBe(2);
+    await page.close();
+  });
+
+  test("a sale in another currency has a total of its own", async () => {
+    dollars = true;
+    const page = await open();
+    const value = (name: RegExp) =>
+      page.getByRole("slider", { name }).getAttribute("aria-valuetext");
+    expect(await value(/^売って確定した損益の積み上げ（円/u)).toContain(" 12,000 円");
+    expect(await value(/^売って確定した損益の積み上げ（ドル/u)).toContain(" 3.5 USD");
+    await page.close();
+  });
+
+  test("refuses pages of two captures instead of joining them", async () => {
+    replaced = true;
+    const page = await open();
+    await page.getByText("読み込んでいる間に新しい記録が届きました。").waitFor();
+    expect(await page.getByRole("region", { name: "配当の一覧" }).count()).toBe(0);
     await page.close();
   });
 
@@ -233,8 +274,12 @@ describe.if(runnable)("gains over time", () => {
     unstated = true;
     const page = await open();
     await page.getByText("金額の記録がないものがあるため").waitFor();
-    expect(await page.getByRole("slider", { name: /^円の配当/u }).count()).toBe(0);
-    expect(await page.getByRole("slider", { name: /^ドルの配当/u }).count()).toBe(1);
+    expect(await page.getByRole("slider", { name: /^配当の積み上げ（税引後）（円/u }).count()).toBe(
+      0,
+    );
+    expect(
+      await page.getByRole("slider", { name: /^配当の積み上げ（税引後）（ドル/u }).count(),
+    ).toBe(1);
     await page.close();
   });
 
