@@ -695,3 +695,6 @@ for current behavior.
   — accepted. The bank's text names the other account on
   both sides; the withdrawal is a reviewed command, and the reconstructed state
   applies each side to its own account.
+- [ADR 0155 – Read the Smart EX usage history as the merchant's own list](0155-smart-ex-usage-history.md)
+  — proposed until the PR merges. Purchases, cancellations and refund fees get a
+  stable id and no event, because the card statement records the charge.

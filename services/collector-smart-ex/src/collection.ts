@@ -69,6 +69,26 @@ function projection(target: Target, value: unknown) {
       }),
     };
   }
+  if (target.dataset === "usage-history") {
+    if (!hasExactKeys(value, ["offered", "range", "count", "emptyMessage", "reservations"]))
+      throw new SmartExFailure("inquiry-unsupported");
+    return {
+      offered: cell(value.offered),
+      range: cell(value.range),
+      count: cell(value.count),
+      emptyMessage: value.emptyMessage === null ? null : cell(value.emptyMessage),
+      reservations: list(value.reservations).map((reservation) => {
+        if (!isRecord(reservation) || !hasExactKeys(reservation, ["number", "rows"]))
+          throw new SmartExFailure("inquiry-unsupported");
+        return {
+          number: cell(reservation.number),
+          rows: list(reservation.rows).map((row) =>
+            cells(row, ["billedOn", "kind", "rideOn", "amount"]),
+          ),
+        };
+      }),
+    };
+  }
   if (
     !hasExactKeys(value, ["month", "rows", "pagerItems", "emptyMessage"]) ||
     value.month !== target.month.replace("-", "/") ||

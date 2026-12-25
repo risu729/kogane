@@ -16,12 +16,15 @@ import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
 import { dPointBalance, dPointHistory } from "../src/parsers/d-point.ts";
 import { smartExPointsBalance, smartExPointsHistory } from "../src/parsers/smart-ex.ts";
+import { smartExUsageHistory } from "../src/parsers/smart-ex-usage.ts";
 import { dPointDetails, dPointMonth, dPointEmptyMonth } from "./d-point-fixture.ts";
 import {
   smartExBalance,
   smartExBalanceWithoutLimited,
   smartExEmptyMonth,
+  smartExEmptyUsage,
   smartExMonth,
+  smartExUsage,
 } from "./smart-ex-fixture.ts";
 import {
   eposMonthlyUsage,
@@ -662,6 +665,19 @@ export const CONTRACT_PARSERS: ContractParser[] = [
       "window-rows": json(smartExMonth()),
       "explicit-empty": json(smartExEmptyMonth()),
       "other-month": json(smartExEmptyMonth("2096/01")),
+    },
+  ),
+  cases(
+    smartExUsageHistory,
+    meta("smart-ex", "usage-history", {
+      artifactKey: "usage-history.json",
+      fetchUnitKey: "usage-history",
+      fetchedAt: "2096-03-01T00:00:00.000Z",
+    }),
+    {
+      "window-rows": json(smartExUsage()),
+      "explicit-empty": json(smartExEmptyUsage()),
+      "count-differs": json({ ...smartExUsage(), count: "合計5件" }),
     },
   ),
   cases(

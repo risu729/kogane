@@ -62,11 +62,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   holding. A fresh unattended sign-in, production ingestion and READ are
   unverified, and point history rows have
   [no reader](https://github.com/risu729/kogane/issues/508).
-- The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the EX
-  point balance, its through-days and the monthly history. It is part of the
+- The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
+  usage history (purchases, cancellations and refund fees), the EX point
+  balance, its through-days and the monthly point history. It is part of the
   release, with a disabled schedule and no secrets until its first production
-  check, and a sign-in from Browser Run is unproven. Card charges, refunds and
-  receipts are not collected
+  check, and a sign-in from Browser Run is unproven. Receipts are not collected
   ([issue 460](https://github.com/risu729/kogane/issues/460)).
 - The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers
   sanitized account-summary snapshots separately from GLOBAL PASS.

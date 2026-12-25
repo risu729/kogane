@@ -102,9 +102,8 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     valuation_history: "to_build",
     document: "to_build",
   },
-  // The owner's card charges and receipts are on the usage-history page.
+  // The receipts are issued from the usage history, one press for each.
   "smart-ex": {
-    cash_movement: "in_use",
     document: "in_use",
   },
   "smbc-bank": {

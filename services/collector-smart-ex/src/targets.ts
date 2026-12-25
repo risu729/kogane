@@ -1,5 +1,9 @@
-/** One inquiry of a run: the balance page, or one month of the history. */
-export type Target = { dataset: "points-balance" } | { dataset: "points-history"; month: string };
+/** One inquiry of a run: the usage history, the point balance, or one month of
+ * the point history. */
+export type Target =
+  | { dataset: "usage-history" }
+  | { dataset: "points-balance" }
+  | { dataset: "points-history"; month: string };
 
 /** The history page offers this many months, the current one first. */
 const OFFERED_MONTHS = 12;
@@ -16,9 +20,11 @@ function monthOf(startedAt: string, back: number): string {
     .slice(0, 7);
 }
 
-/** What a run asks for, in reading order. */
+/** What a run asks for, in reading order. The usage history comes first,
+ * because opening the point pages ends the session it needs. */
 export function requestedTargets(startedAt: string, everyMonth: boolean): Target[] {
   return [
+    { dataset: "usage-history" },
     { dataset: "points-balance" },
     ...Array.from({ length: everyMonth ? OFFERED_MONTHS : RECENT_MONTHS }, (_, back) => ({
       dataset: "points-history" as const,

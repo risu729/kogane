@@ -189,6 +189,7 @@ test("harness applies every Layer B migration in order through 0176", () => {
     "0172_yodobashi_schedule.sql",
     "0173_jmb_mileage_detail.sql",
     "0174_smart_ex_schedule.sql",
+    "0175_smart_ex_usage.sql",
     "0176_mufg_card_policy_1_0_1.sql",
   ]);
   expect([...names].sort()).toEqual(names);

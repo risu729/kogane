@@ -220,6 +220,16 @@ reads one month of earned and expired points by reflection day, with the
 ride day and reservation number kept apart in `_kogane`. Neither enters net
 assets.
 
+## Smart EX usage history
+
+[ADR 0155](adr/0155-smart-ex-usage-history.md) reads the whole range of the
+[usage history](sources/smart-ex.md#usage-history-2026-12-24-utc) from one
+`usage-history.json`. `smart-ex-usage-history` emits `reported-purchase`,
+`reported-cancellation` and `reported-refund-fee` on `smart-ex:member:usage` in
+JPY with the displayed sign, by billing day. `_kogane` keeps the reservation
+number, the ride day (null once cancelled) and the range. The card statement
+holds the same money, so these rows are never spending of their own.
+
 ## Yodobashi Gold Point member balance
 
 [ADR 0144](adr/0144-yodobashi-gold-point.md) limits this inquiry to the

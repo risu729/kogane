@@ -2,16 +2,20 @@ import { describe, expect, test } from "bun:test";
 import { coverageClaimViolations, snapshotEligibility } from "../../domain/src/coverage.ts";
 import { resolveMetric } from "../../domain/src/metrics.ts";
 import { readSmartExPointsBalance, readSmartExPointsHistory } from "../../domain/src/smart-ex.ts";
+import { readSmartExUsageHistory } from "../../domain/src/smart-ex-usage.ts";
 import { classifyActivity } from "../../observation-shared/src/activity-semantics.ts";
 import { classifyBalance } from "../../observation-shared/src/balance-semantics.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import { smartExPointsBalance, smartExPointsHistory } from "../src/parsers/smart-ex.ts";
+import { smartExUsageHistory } from "../src/parsers/smart-ex-usage.ts";
 import type { ArtifactMeta, Parser } from "../src/types.ts";
 import {
   smartExBalance,
   smartExBalanceWithoutLimited,
   smartExEmptyMonth,
+  smartExEmptyUsage,
   smartExMonth,
+  smartExUsage,
 } from "./smart-ex-fixture.ts";
 
 function meta(parser: Parser): ArtifactMeta {
@@ -32,9 +36,9 @@ function meta(parser: Parser): ArtifactMeta {
           artifactKey: "points-history/2096-02.json",
         }
       : {
-          dataset: "points-balance",
-          fetchUnitKey: "points-balance",
-          artifactKey: "points-balance.json",
+          dataset: parser.name.slice("smart-ex-".length),
+          fetchUnitKey: parser.name.slice("smart-ex-".length),
+          artifactKey: parser.name.slice("smart-ex-".length) + ".json",
         }),
   };
 }
@@ -46,13 +50,14 @@ const REFUSED = "smart_ex_shape_unsupported";
 for (const [parser, value] of [
   [smartExPointsBalance, smartExBalance()],
   [smartExPointsHistory, smartExMonth()],
+  [smartExUsageHistory, smartExUsage()],
 ] as const) {
   describe(parser.name, () => {
     test("binds the source, dataset, unit, file and month before reading a page", () => {
       expect(PARSERS.filter((candidate) => candidate.accepts(meta(parser)))).toEqual([parser]);
       for (const change of [
         { sourceId: "wester" },
-        { dataset: "usage-history" },
+        { dataset: "receipt" },
         { mime: "text/html" },
         { url: "https://example.invalid" },
         { artifactKey: "other.json" },
@@ -301,4 +306,135 @@ test("a month refuses another month's rows, a second page, an unknown action and
   for (const value of bad)
     expect(() => readSmartExPointsHistory(value, "2096-02")).toThrow(REFUSED);
   expect(() => readSmartExPointsHistory(smartExEmptyMonth("2096/13"), "2096-13")).toThrow(REFUSED);
+});
+
+const usage = (value: unknown, overrides: Partial<ArtifactMeta> = {}) =>
+  parse(smartExUsageHistory, value, overrides);
+const itemIds = (value: unknown, overrides: Partial<ArtifactMeta> = {}) =>
+  usage(value, overrides).observations.map((row) => row.kind === "transaction" && row.externalId);
+
+test("a purchase, its cancellation and the refund fee keep their sign and reservation", () => {
+  const { observations, coverage } = usage(smartExUsage());
+  expect(
+    observations.map((row) => row.kind === "transaction" && [row.status, row.asOf, row.amountText]),
+  ).toEqual([
+    ["reported-purchase", "2096-02-03", "12340"],
+    ["reported-refund-fee", "2095-11-20", "560"],
+    ["reported-cancellation", "2095-11-20", "-7890"],
+    ["reported-purchase", "2095-11-02", "7890"],
+  ]);
+  expect(observations[0]).toMatchObject({
+    sourceAccount: "smart-ex:member:usage",
+    amountMinor: 12340,
+    currency: "JPY",
+    description: "購入",
+    rawLocator: "json:$.reservations[0].rows[0]",
+    extra: {
+      _kogane: {
+        reservationNumber: "0002",
+        rideDate: "2096-02-10",
+        window: { from: "2094-12-01", to: "2096-02-29" },
+      },
+    },
+  });
+  expect(observations[3]).toMatchObject({
+    rawLocator: "json:$.reservations[1].rows[2]",
+    extra: { _kogane: { reservationNumber: "0001", rideDate: null } },
+  });
+  const key = { sourceId: "smart-ex", parserName: smartExUsageHistory.name };
+  expect(classifyActivity({ ...key, status: "reported-cancellation" })).toMatchObject({
+    kind: "unknown",
+    direction: "unknown",
+    statusLabel: "取消の記録",
+    reason: expect.stringContaining("カードの明細だけ"),
+  });
+  // The card statement holds the same money, so nothing may add this to it.
+  expect(
+    resolveMetric({
+      ...key,
+      family: "transaction",
+      metric: null,
+      sourceAccount: "smart-ex:member:usage",
+      amountBasis: "charged-to-card",
+    }),
+  ).toMatchObject({ aggregationRule: "non-additive", netAssetEligible: false });
+  for (const [claim, count] of [
+    [coverage![0]!, 4],
+    [usage(smartExEmptyUsage()).coverage![0]!, 0],
+  ] as const) {
+    expect(coverageClaimViolations(claim)).toEqual([]);
+    expect(claim).toMatchObject({ mode: "window", completeness: "unknown", observedCount: count });
+    expect(snapshotEligibility(claim).replacesPrevious).toBe(false);
+  }
+});
+
+test("an item keeps its id in a later window, also when a cancellation removes its ride day", () => {
+  const [trip, cancelled] = smartExUsage().reservations;
+  const [purchase] = trip!.rows;
+  const range = "2094年12月2日〜2096年3月1日";
+  const later = {
+    ...smartExUsage(),
+    offered: "照会期間（" + range + "）",
+    range,
+    count: "合計6件",
+    reservations: [
+      {
+        ...trip!,
+        rows: [
+          { billedOn: "2096年3月1日", kind: "取消", rideOn: "", amount: "￥-12,340" },
+          { ...purchase!, rideOn: "" },
+          // Equal in every cell: the second one of the same day.
+          { ...purchase!, rideOn: "" },
+        ],
+      },
+      cancelled!,
+    ],
+  };
+  const first = itemIds(smartExUsage());
+  const second = itemIds(later, { fetchedAt: "2096-03-01T23:00:00.000Z" });
+  expect(new Set(second).size).toBe(6);
+  expect(second.filter((id) => first.includes(id))).toEqual(first);
+});
+
+test("the usage history refuses a part of its range, a lost item, an unknown kind and a wrong sign", () => {
+  const shown = smartExUsage(),
+    empty = smartExEmptyUsage();
+  const [trip, cancelled] = shown.reservations;
+  const withRow = (change: object) => ({
+    ...shown,
+    reservations: [{ ...trip!, rows: [{ ...trip!.rows[0]!, ...change }] }, cancelled!],
+  });
+  const reversed = "2096年2月29日〜2094年12月1日";
+  expect(readSmartExUsageHistory(withRow({ kind: "払戻手数料", amount: "￥0" }))).toBeTruthy();
+  const bad = [
+    { ...shown, range: "2096年1月30日〜2096年2月29日" },
+    { ...shown, range: reversed, offered: "照会期間（" + reversed + "）" },
+    { ...shown, count: "合計3件" },
+    { ...shown, emptyMessage: empty.emptyMessage },
+    { ...shown, reservations: [trip!] },
+    { ...shown, reservations: [...shown.reservations, { ...trip!, rows: [] }] },
+    { ...shown, reservations: [{ ...trip!, number: "0002" }, cancelled!] },
+    { ...empty, emptyMessage: null },
+    { ...empty, emptyMessage: "15ヶ月より前の履歴は照会できません。" },
+    ...[
+      { billedOn: "2094年11月30日" },
+      { billedOn: "2096年3月1日" },
+      { billedOn: "2096年2月30日" },
+      { billedOn: "2096年02月3日" },
+      { billedOn: "" },
+      { rideOn: "未定" },
+      { kind: "変更" },
+      { kind: "constructor" },
+      { kind: "取消" },
+      { kind: "取消", amount: "￥-0" },
+      { amount: "￥-12,340" },
+      { amount: "￥1234,0" },
+      { amount: "12,340" },
+      { memberId: "private" },
+    ].map(withRow),
+  ];
+  for (const value of bad) expect(() => readSmartExUsageHistory(value)).toThrow(REFUSED);
+  // The range ends the day before the capture in Japan.
+  expect(() => usage(shown, { fetchedAt: "2096-02-29T14:59:59.000Z" })).toThrow(REFUSED);
+  expect(usage(shown, { fetchedAt: "2096-02-29T15:00:00.000Z" }).observations).toHaveLength(4);
 });

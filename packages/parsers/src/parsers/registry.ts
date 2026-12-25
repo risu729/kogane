@@ -38,6 +38,7 @@ import { myJcbJPointBalance } from "./myjcb-jpoint.ts";
 import { myJcbJPointHistory } from "./myjcb-jpoint-history.ts";
 import { dPointBalance, dPointHistory } from "./d-point.ts";
 import { smartExPointsBalance, smartExPointsHistory } from "./smart-ex.ts";
+import { smartExUsageHistory } from "./smart-ex-usage.ts";
 import {
   eposMonthlyUsage,
   eposPayments,
@@ -110,6 +111,7 @@ export const PARSERS: readonly Parser[] = [
   dPointHistory,
   smartExPointsBalance,
   smartExPointsHistory,
+  smartExUsageHistory,
   eposMonthlyUsage,
   eposPayments,
   eposPaymentHistory,

@@ -82,6 +82,15 @@ export function classifyActivity(input: {
     if (input.status === "reported-expiry") result.statusLabel = "失効の記録";
     result.reason =
       "反映日と乗車日は異なる場合があります。獲得時のポイント数から現在の残高は判断できません。";
+  } else if (key === "smart-ex/smart-ex-usage-history") {
+    result.label = "スマートEX 利用履歴";
+    result.amountLabel = "金額";
+    result.dateLabel = "請求書記載日";
+    if (input.status === "reported-purchase") result.statusLabel = "購入の記録";
+    if (input.status === "reported-cancellation") result.statusLabel = "取消の記録";
+    if (input.status === "reported-refund-fee") result.statusLabel = "払戻手数料の記録";
+    result.reason =
+      "同じ金額は支払ったカードの明細にも載ります。支出としてはカードの明細だけを数えます。";
   } else if (key === "mufg-card/mufg-card-confirmed-usage") {
     result.kind = "card_activity";
     result.label = "三菱UFJニコス 確定明細";
