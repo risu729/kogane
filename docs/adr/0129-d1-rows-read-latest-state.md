@@ -911,10 +911,11 @@ settlement facts and the J-POINT cohort. They are measured again after C.
   tables, triggers and indexes may stay, because nothing else names them.
 - After B the card reads still visit every published MyJCB ledger capture, so
   they keep growing with those.
-- A card-month that never gets a complete capture is walked to its end on every
-  read, and each page walked costs the pages of its card in its run. In
-  production on 2026-12-24 UTC that was 16 of 155 card-months with at most 12
-  pages each.
+- A published card-month that never gets a complete capture is walked to its end
+  on every read, and each page walked costs the pages of its card in its run. In
+  production on 2026-12-24 UTC there was none: all 139 published card-months had
+  a complete capture. The other 16 of the 155 captured ones have no published
+  page, so they are not registered and not walked.
 - A balance slot's walk passes every newer row of its account, metric and
   instrument that is another parser's, source's or unit's, or not current. If
   one of two parsers of the same account stopped, its slot would walk
@@ -969,6 +970,30 @@ In production on 2026-12-24 UTC, before the change, the new valuation bound read
 2 rows, the new ready query 3, and the retirement's selection (without its
 update) 5,030, each with the answer of the shipped text. A count over the reward
 page's new start read 10,209.
+
+### Production after A, B and C (2026-12-24 UTC)
+
+All three parts were live from 12:46 UTC. The busiest hours read 46.3M rows
+(12-23 22:00), 50.2M (12-23 23:00) and 50.6M (12-24 00:00) before, and 25.8M
+(12-24 22:00) and 25.6M (12-24 23:00) after. An hour in which no collection
+runs fell from 2.4M to between 0.8M and 1.1M. Rows per call in the hours from
+20:00 to 24:00 UTC, the day before and that day:
+
+| Read | Before | After |
+| --- | --- | --- |
+| Latest balances | 726,776 | 60,490 |
+| Reward candidate page | 314,520 | 13,390 |
+| Replaced-job retirement | 64,841 | 5,622 |
+| Ready query of a parse lane | 45,331 | 4,002 |
+| Stale purchase keys | 1,546,613 | 1,177,590 |
+
+The stale-key read was then the largest one, 41M rows in 35 calls. Its Vpass
+part is cheap now (about 31,000 rows). Most of the rest was the row-value
+`NOT IN` that compared the 2,251 recognition keys with the revisions holding a
+current key: SQLite reads that whole set again for each key without a match. An
+equivalent `NOT IN` over the production keys read 758,010 rows, and an anti-join
+5,910. The read uses an anti-join since 2026-12-25; the rows it returns are the
+same.
 
 The amendment is done when, over 7 days after C, the guard's 24-hour sum stays
 below 300M and `d1_read_budget_exceeded` is never logged. Otherwise the next
