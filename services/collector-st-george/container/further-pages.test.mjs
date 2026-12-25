@@ -708,17 +708,17 @@ test("a statement that could not be got is asked for again though the walk does 
 });
 
 test("none that cannot be got keeps the others from being asked for again", async () => {
-  // The bank does not list the first and always refuses the second.
-  const gone = "2026-12-01";
+  // The bank does not list the first and always refuses the third.
+  const [gone, near] = ["2026-12-01", "2025-12-31"];
   let archive = {
     stored: keysOf([...YEARLY.slice(1, 3), ...YEARLY.slice(4)]),
-    missing: keysOf([gone, YEARLY[0], YEARLY[3]]),
+    missing: keysOf([gone, near, YEARLY[0], YEARLY[3]]),
     walked: { [KEY]: "2019-12-20" },
   };
-  const bank = statementBank(YEARLY, {
+  const bank = statementBank([YEARLY[0], near, ...YEARLY.slice(1)], {
     file: (day) => (day === YEARLY[0] ? { status: 403 } : pdf),
   });
-  for (const day of [0, 1, 2]) {
+  for (const day of [0, 1, 2, 3]) {
     const { statements } = await open(bank.answer, { archive, clock: at + day * 86_400_000 });
     archive = nextArchive(archive, statements);
     assert.equal(statements.result, "unreadable");

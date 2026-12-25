@@ -370,6 +370,8 @@ export async function openFurtherPages(
             archive.missing.includes(key) === retry,
         );
       if (wanted.length === 0) return true;
+      // The range begins with the one whose turn it is: another may end the run.
+      if (retry) wanted.reverse();
       let ended = false;
       let first;
       // Only one page is opened to see what it is.
