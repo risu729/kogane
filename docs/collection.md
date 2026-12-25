@@ -989,6 +989,24 @@ requested run the 12 the page offers. A page in another form fails only its own
 unit, except that the points need the usage history's way back to the menu
 ([ADR 0153](adr/0153-smart-ex-points.md#collection)).
 
+### Sumishin SBI Net Bank (`services/collector-sumishin-sbi-bank`, `kogane-sumishin-sbi-bank-collector`)
+
+The [Worker](../services/collector-sumishin-sbi-bank/README.md) signs in once
+with a passkey signature in a fresh Browser Run session, opens the balance,
+statement and point pages and keeps the JSON
+[the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
+without the customer number. CORE 0185 seeds a disabled daily job at 07:40 JST.
+Nothing supplies the signature yet, so a run ends as `not-configured`.
+
+Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
+`balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`
+(`activity/JPY/YYYY-MM.json`,
+[ADR 0161](adr/0161-sumishin-sbi-bank-deposit.md)), and `points`
+(`points.json`), which no parser reads. A scheduled run reads three months and a
+requested run the 13 the page offers. The
+[usage checks](#usage-checks-adr-0152) `term-deposit` and `other-balance` watch
+the balance page for products no parser reads.
+
 ### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
 
 The [Worker](../services/collector-mufg-card/README.md) signs in once per login

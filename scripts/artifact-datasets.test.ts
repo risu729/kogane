@@ -79,6 +79,22 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "usage-history",
   },
   {
+    source: "sumishin-sbi-bank",
+    artifactKey: "balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "balance",
+    unitKey: "balance",
+  },
+  {
+    source: "sumishin-sbi-bank",
+    artifactKey: "activity/JPY/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "activity",
+    unitKey: "activity:JPY:2099-01",
+  },
+  {
     source: "jal-mileage-bank",
     artifactKey: "miles-balance.json",
     role: "sanitized_provider_capture",
@@ -986,6 +1002,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   ],
   "smart-ex": ["points-balance", "points-history", "usage-history"],
   "st-george": ["account-snapshot"],
+  "sumishin-sbi-bank": ["activity", "balance"],
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
   vpass: ["statement-page", "credit-snapshot"],
@@ -1002,8 +1019,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["paypay-csv", "paypay"],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
-  ["sumishin-sbi-bank-activity", "sumishin-sbi-bank"],
-  ["sumishin-sbi-bank-balance", "sumishin-sbi-bank"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

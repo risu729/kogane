@@ -29,6 +29,11 @@
         { "source": "sbi-shinsei-bank", "producer": "collector-sbi-shinsei", "active": true },
         { "source": "sbi-vc-trade", "producer": "collector-sbi-vc-trade", "active": true },
         { "source": "smart-ex", "producer": "collector-smart-ex", "active": true },
+        {
+          "source": "sumishin-sbi-bank",
+          "producer": "collector-sumishin-sbi-bank",
+          "active": true
+        },
         { "source": "smbc-bank", "producer": "collector-smbc-direct", "active": true },
         { "source": "sony-bank", "producer": "collector-sony-bank", "active": true },
         { "source": "st-george", "producer": "collector-st-george", "active": true },

@@ -8,7 +8,7 @@ import { parseJsonc } from "./jsonc";
 describe("alarm activation configuration", () => {
   test("all 14 prior jobs are preserved, manual/email sources stay disabled", () => {
     expect(jobs.filter((j) => j.enabled)).toHaveLength(14);
-    expect(new Set(jobs.map((j) => j.id)).size).toBe(25);
+    expect(new Set(jobs.map((j) => j.id)).size).toBe(26);
     for (const job of jobs) {
       expect(validPattern(job.pattern)).toBe(true);
       if (!job.supported) expect(job.enabled).toBe(false);
@@ -60,6 +60,11 @@ describe("alarm activation configuration", () => {
       supported: true,
       pattern: { time: "08:00" },
     });
+    expect(jobs.find((j) => j.id === "sumishin-sbi-bank")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "07:40" },
+    });
     expect(jobs.find((j) => j.id === "mufg-card")).toMatchObject({
       enabled: false,
       supported: true,
@@ -93,6 +98,12 @@ describe("alarm activation configuration", () => {
     db.exec(readFileSync("packages/storage-d1/migrations/core/0174_smart_ex_schedule.sql", "utf8"));
     db.exec(
       readFileSync("packages/storage-d1/migrations/core/0178_mufg_card_schedule.sql", "utf8"),
+    );
+    db.exec(
+      readFileSync(
+        "packages/storage-d1/migrations/core/0185_sumishin_sbi_bank_schedule.sql",
+        "utf8",
+      ),
     );
     const seeded = db
       .query(

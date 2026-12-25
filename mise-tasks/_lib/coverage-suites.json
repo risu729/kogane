@@ -250,6 +250,16 @@
     "partition": "checks"
   },
   {
+    "workspace": "services/collector-sumishin-sbi-bank",
+    "suite": "bun",
+    "partition": "checks"
+  },
+  {
+    "workspace": "services/collector-sumishin-sbi-bank",
+    "suite": "vitest",
+    "partition": "checks"
+  },
+  {
     "workspace": "services/collector-vpass",
     "suite": "bun",
     "partition": "checks"
