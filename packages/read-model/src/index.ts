@@ -46,6 +46,7 @@ export {
   type FilterOptionsKind,
   type FilterOptionsQuery,
   type LatestBalanceQuery,
+  type ContextRecords,
   type ObservationReader,
   type ObservationReference,
   type ParsingHealth,
@@ -309,3 +310,4 @@ export {
   type PortfolioValuationHistoryRow,
   portfolioValuationHistorySql,
 } from "./portfolio-valuation-history";
+export type { SbiIncomeHistoryQuery, SbiIncomeHistoryRow } from "./sbi-income-history";

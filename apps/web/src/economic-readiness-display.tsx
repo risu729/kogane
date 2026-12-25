@@ -35,9 +35,6 @@ const GATES: Record<EconomicGenerationGate, string> = {
     "口座の所有者と操作する本人の対応を確認する仕組みが必要です。",
   writer_not_registered:
     "この診断から銀行の入出金を基に新しい計算用取引を作る機能は、まだ有効になっていません。",
-  security_book_unsupported: "証券の保有数量を増減させる記録には、まだ対応していません。",
-  security_selector_unsupported: "証券取引を指定時点の計算へ取り込む機能が未対応です。",
-  security_event_vocabulary_missing: "証券取引の計算用の表現が、まだ定まっていません。",
   security_class_unknown: "計算に必要な証券の種類が確定していません。",
   wrapper_unknown: "計算に必要な口座区分が確定していません。",
 };

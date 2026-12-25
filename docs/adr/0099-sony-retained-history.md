@@ -277,3 +277,25 @@ Processor's collector-plan test registers a stopped core plan end to end: the
 run registers `partial`, the unit carries `core_wallet_failed`, and the
 parse gate admits none of its artifacts, while the successful plan's
 balance, CSV and statement are admitted.
+
+## Amendment 2026-12-24: all retained history twice a month and on request
+
+- Status: accepted (merged 2026-12-25 in
+  [#2331](https://github.com/risu729/kogane/pull/2331))
+- Date: 2026-12-24
+- Decision: [ADR 0158](0158-recent-months-daily.md)
+
+"Every later successful daily run recovers earlier missed dates" above now holds
+for the 1st and the 15th in Tokyo and for requested runs. A daily run requests
+one closed window, from the first day of the previous JST month through
+yesterday, and stores it under the canonical names. It has no `monthly-*` files,
+because its window already covers them. Closed windows longer than a month have
+been read before: the files stored on 2026-09-03 hold rows 108 and 254 days
+apart.
+
+The two shapes give the same rows. In the CSVs stored from 2026-09-03 to
+2026-12-08, all 35 rows of the closed-window files are in the newest full CSV
+under the same external IDs and with the same text. Rows of one day are
+oldest-first in a closed window and newest-first in the full history (10 of 10
+same-day pairs), which is the difference the parser already reverses. No row of
+an older full CSV was missing from the newest one.

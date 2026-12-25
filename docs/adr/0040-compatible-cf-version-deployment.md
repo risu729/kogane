@@ -283,7 +283,9 @@ nor migrations, and `doLifecycle: "preserve"` with the `cf-do-identity`
 capture and verify still applies. No empty export set is sent. Secrets are
 inherited as before. Crons are empty, so no schedule is written. No routes are
 declared. The App's Custom Domain stays under ADR 0047's 2026-11-11 amendment
-and the Action's domain guard. Processor's Queue consumer options move from
+and the Action's domain guard (since 2026-12-25
+[infra manages the hostname](0047-mcp-client-connection.md#amendment-infra-manages-the-app-hostname-2026-12-25)).
+Processor's Queue consumer options move from
 `cf workers triggers deploy` into `cf deploy`, which uses the same code.
 
 ### Consequences and verification

@@ -15,7 +15,7 @@ import {
   type Rounding,
 } from "./values.ts";
 
-export const METRIC_REGISTRY_RELEASE = "metric-registry-v2";
+export const METRIC_REGISTRY_RELEASE = "metric-registry-v3";
 
 export const MEASUREMENT_KINDS = [
   "stock",
@@ -1028,6 +1028,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       balance("sbi-shinsei-bank", "sbi-shinsei-top-balances-and-activity", ["account_balance"]),
       balance("smbc-bank", "smbc-direct-balance", ["account_balance"]),
       balance("mizuho-bank", "mizuho-account-list", ["account_balance"]),
+      balance("sumishin-sbi-bank", "sumishin-sbi-bank-balance", ["account_balance"]),
     ],
     {
       metricId: "deposit.balance",
@@ -1136,16 +1137,17 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
     sourceAuthority: "provider-reported",
     legacyBalance: LEGACY_DEPOSIT,
   }),
-  entry(
+  // SBI states these beside each other and they can differ, so each is a metric
+  // of its own (#446). What sets the second apart from the first is unverified.
+  ...(
     [
-      balance("sbi-securities", "sbi-foreign-cash-balances", [
-        "buy_possible_amount",
-        "transfer_possible_amount",
-        "remaining_buy_possible_amount",
-      ]),
-    ],
-    {
-      metricId: "broker.buying-power",
+      ["buy_possible_amount", "broker.buying-power"],
+      ["remaining_buy_possible_amount", "broker.remaining-buying-power"],
+      ["transfer_possible_amount", "broker.transferable-amount"],
+    ] as const
+  ).map(([metric, metricId]) =>
+    entry([balance("sbi-securities", "sbi-foreign-cash-balances", [metric])], {
+      metricId,
       measurementKind: "capacity",
       subjectKind: "account",
       unitDimension: "currency",
@@ -1155,7 +1157,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       overlapGroup: "sbi-securities:foreign-cash-vs-capacity",
       sourceAuthority: "provider-reported",
       legacyBalance: LEGACY_CAPACITY,
-    },
+    }),
   ),
   entry([balance("sbi-vc-trade", "sbi-vc-account-margin", ["withdrawal_limit"])], {
     metricId: "exchange.withdrawal-limit",
@@ -1275,6 +1277,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       transaction("mizuho-bank", "mizuho-ordinary-history"),
       transaction("sbi-shinsei-bank", "sbi-shinsei-top-balances-and-activity"),
       transaction("sbi-shinsei-bank", "sbi-shinsei-savings-activity"),
+      transaction("sumishin-sbi-bank", "sumishin-sbi-bank-activity"),
       transaction("sbi-vc-trade", "sbi-vc-cashflows"),
       transaction("mobile-suica", "mobile-suica-sf-history"),
       transaction("prestia", "prestia-bank-activity"),

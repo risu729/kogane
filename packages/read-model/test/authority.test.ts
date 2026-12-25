@@ -51,15 +51,17 @@ describe("source authority policy", () => {
   });
 
   test("every CORE source a collector registers under has a reviewed rank", () => {
+    // A card-use notice is no balance, position or valuation, so there is
+    // nothing its source could witness (ADR 0159).
     const collected = [...new Set(Object.values(COLLECTOR_SOURCE_IDS))]
-      .filter((id) => core.has(id))
+      .filter((id) => core.has(id) && id !== "card-use-notice")
       .sort();
     expect(collected.length).toBeGreaterThan(0);
     expect(collected.filter((id) => authorityRank(id) === AUTHORITY_RANKS.unreviewed)).toEqual([]);
   });
 
   test("the authority policy keeps direct witnesses separate from the aggregator", () => {
-    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v14");
+    expect(AUTHORITY_POLICY_RELEASE).toBe("source-authority-v15");
     expect(authorityRank("jal")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("mercari-family")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("mufg-card")).toBe(AUTHORITY_RANKS.direct);
@@ -68,6 +70,7 @@ describe("source authority policy", () => {
     expect(authorityRank("wester")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("yodobashi")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("smart-ex")).toBe(AUTHORITY_RANKS.direct);
+    expect(authorityRank("sumishin-sbi-bank")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("d-point")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("recruit-point")).toBe(AUTHORITY_RANKS.direct);
     expect(authorityRank("epos")).toBe(AUTHORITY_RANKS.direct);

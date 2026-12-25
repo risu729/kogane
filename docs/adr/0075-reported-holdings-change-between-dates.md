@@ -147,9 +147,10 @@ result. What exists, read from the code on main at `f33b121`:
   (ADR 0019's limit): a later mapping correction or re-parse changes an
   earlier answer and its context id.
 - A change is what the two captures report; it is not attributed to trades,
-  transfers or corporate actions, since no event moves a security quantity
-  yet. Once a securities writer exists, a reconstructed quantity can be set
-  beside it as the fold does for balances.
+  transfers or corporate actions, since no event moves a security quantity yet
+  (since 2026-12-24 SBI Securities' trades do,
+  [ADR 0157](0157-trade-events.md#the-writer)). Once a securities writer exists,
+  a reconstructed quantity can be set beside it as the fold does for balances.
 - A parser renamed between the dates would make one holding two keys, each
   `listed_at_*_only`; parser names have not changed so far.
 - The key holds only what the position row states: the foreign positions

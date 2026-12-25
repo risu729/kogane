@@ -2,16 +2,24 @@
 
 [WESTER Points scope](https://github.com/risu729/kogane/issues/498) ·
 [Member observations](../../docs/sources/wester.md) ·
-[ADR 0145](../../docs/adr/0145-wester-points-balance.md)
+[ADR 0145](../../docs/adr/0145-wester-points-balance.md) ·
+[ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)
 
 ## Runtime profile
 
 The `kogane-wester-collector` Worker opens a fresh desktop browser with the
 `BROWSER` binding for the whole collection: one sign-in and one read-only page.
-There is no Container, Durable Object, saved login or stored browser state. The
-owner supplies `WESTER_ID` and `WESTER_PASSWORD` as Worker secrets; without
-them, or with a line break or another control character in one, a run stops
-before the browser starts.
+There is no Container, Durable Object, saved login or stored browser state.
+
+The run first reads the WESTER ID and password from Recludat's vault with the
+[shared reader](../../packages/collection/src/recludat-login.ts). The `LOGIN`
+binding's `url` property is the sign-in form's address, and the `IDENTITY`
+binding gives a new identity token for each read. A temporary failure of the
+vault is asked again once, after 60 seconds. Without exactly one login, or with
+an ID that is not 12 digits or a control character in the password, the run ends
+with one of the
+[`login-` codes of the read](../collector-yodobashi/README.md#runtime-profile)
+before the browser starts, and nothing is sent to the provider.
 
 The run opens the address behind the `ポイント履歴` link of
 [My Page](https://wester.jr-odekake.net/mypage). Its redirects end at the
@@ -20,7 +28,7 @@ sign-in form on `auth.westjr.co.jp`, and after the sign-in at the points page
 fields, its one `ログイン` button and the absence of a challenge before each
 step, records the `wester-web` sign-in attempt and presses the button once. A
 verification request, a rejected sign-in or any other page ends the run. Nothing
-is retried, and no control on the points page is pressed.
+at the provider is retried, and no control on the points page is pressed.
 
 A page that answers the sign-in with `location.reload()` would make the browser
 send it again. Every later POST to that address is stopped before it leaves
@@ -31,8 +39,8 @@ next address, once. The guard covers this tab and this address only.
 The Processor owns the schedule. CORE 0169 seeds a **disabled** daily job at
 07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 20 seconds, and after 120 seconds neither the sign-in nor the
-reading starts. Logs contain
+is limited to 20 seconds. Later than 120 seconds after the login was read,
+neither the sign-in nor the reading starts. Logs contain
 closed codes and a redacted trace; the member's name never leaves the page.
 
 ## What gets stored
@@ -61,7 +69,7 @@ instead of storing a partial balance:
 | `login-form-unsupported`                                | The form did not open or is not the observed one; nothing was sent                                                                                                                                 |
 | `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                                                        |
 | `navigation-failed`                                     | The sign-in host was left, but the points page did not open                                                                                                                                        |
-| `not-configured`, `browser-unavailable`, `run-deadline` | No secrets, no Browser Run session, or out of time                                                                                                                                                 |
+| `browser-unavailable`, `run-deadline` | No Browser Run session, or out of time                                                                                                                                                 |
 
 Every stored run also reports the usage check `limited-points`
 ([ADR 0152](../../docs/adr/0152-usage-checks.md)): `unused` for the explicit
@@ -71,19 +79,17 @@ failure.
 ## First production check
 
 1. Check that the release applied the
-   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
-   owner set both secrets with
-   `wrangler secret put NAME --name kogane-wester-collector`, not in the
-   dashboard: a secret saved there stops the next release at this Worker. The
-   first deployment declares no required secret, because the pinned CLI refuses
-   a new Worker whose required secrets were never set. Afterwards declare both
-   names in `secrets.required` in `wrangler.jsonc` and as `bindings.secret()` in
-   `cloudflare.config.ts`.
+   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
+   [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+   lists the ID of this Worker, and the vault item carries it in its `kogane`
+   field. A Worker that is deleted and created again has a new ID and needs both
+   again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `wester`. Whether a sign-in from a new browser
-   works without a verification step is unknown until then. If the provider asks
-   for one, stop and keep the schedule disabled.
+   and request one `collect` for `wester`. The first one, on 2026-12-25, was
+   [asked for a one-time password](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run),
+   which this collector does not answer. Request no other and keep the schedule
+   disabled until it does.
 3. Check registration, publication and the balance in READ, then enable the
    schedule. Report only counts, stages and closed codes.
 

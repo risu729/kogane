@@ -80,14 +80,10 @@ describe("only the three admitted Container configurations change deployment bac
     "utf8",
   );
   const steps = workflowSteps(workflow);
-  test("all deployed Workers but EPOS use cf; the Container owners use full deploy and consent to trigger synchronization", () => {
-    // EPOS takes the Wrangler step for one release: docs/ci-cd.md, "A Worker last edited in the
-    // dashboard".
-    expect(
-      order.workers
-        .filter((entry) => entry.deploy && entry.deployBackend !== "cf")
-        .map((entry) => entry.name),
-    ).toEqual(["epos-worker"]);
+  test("all deployed Workers use cf; the Container owners use full deploy and consent to trigger synchronization", () => {
+    expect(order.workers.filter((entry) => entry.deployBackend === "cf")).toHaveLength(
+      order.workers.filter((entry) => entry.deploy).length,
+    );
     // ADR 0040's 2026-11-13 amendment moves every cf Worker to full deploy; after
     // phase 3 none remains on the versions strategy.
     expect(

@@ -1,10 +1,15 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { afterEach, expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { RecruitFailure } from "../src/collection";
 import { INQUIRIES, type Source } from "../src/inquiry";
 import worker, { alarmCollection } from "../src/worker";
 import { sample } from "../test/markup";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 
 const SOURCES = ["recruit-point", "ponta"] as const;
 const session = (source: Source) => ({
@@ -56,8 +61,8 @@ test("each trigger stores its own source's page and logs no value", async () => 
     });
     expect(manifest.artifacts).toHaveLength(1);
     await verifyReferencedObjects(env.DATA, manifest);
-    // The run id is random hexadecimal, so it can hold any short amount by chance.
-    log += JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
+    // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
+    log += traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
   }
   expect(log).not.toMatch(/1,380|1200|synthetic@example|syntheticpassword/u);
 });
@@ -72,16 +77,46 @@ test("a trigger that names no connection starts nothing", async () => {
   expect(launch).not.toHaveBeenCalled();
 });
 
-test("an unconfigured Worker cannot start a browser or attempt a login", async () => {
-  const launch = vi.fn(async () => session("ponta"));
-  for (const key of ["RECRUIT_EMAIL", "RECRUIT_PASSWORD"]) {
-    const result = await run("ponta", { launch }, { [key]: "" });
+test("each page signs in with the login that the vault gives for the sign-in page", async () => {
+  for (const source of SOURCES) {
+    const launch = vi.fn(async () => session(source));
+    expect((await run(source, { launch })).status).toBe("completed");
+    expect(launch).toHaveBeenCalledOnce();
+    expect(launch.mock.calls[0]).toMatchObject([
+      env.BROWSER,
+      source,
+      { email: "synthetic@example.invalid", password: "syntheticpassword" },
+      {},
+    ]);
+  }
+});
+
+test("the time spent on reading the login is not taken from the collection", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const slow: OidcTokenBinding = {
+      getToken: async () => {
+        vi.setSystemTime(Date.now() + 170_000);
+        return "synthetic-token";
+      },
+    };
+    const launch = async () => session("ponta");
+    expect((await run("ponta", { launch }, { IDENTITY: slow })).status).toBe("completed");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a login that is not given starts no browser and leaves a failed run", async () => {
+  for (const source of SOURCES) {
+    const launch = vi.fn(async () => session(source));
+    const result = await run(source, { launch }, { IDENTITY: identity("another-token") });
     expect(result.status).toBe("failed");
-    const manifest = await terminalOf("ponta", result.runIds[0]);
-    expect(manifest.units).toMatchObject([{ unitKey: "balance", safeErrorCode: "not-configured" }]);
+    expect(launch).not.toHaveBeenCalled();
+    const manifest = await terminalOf(source, result.runIds[0]);
+    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual(["login-refused"]);
     expect(manifest.artifacts).toHaveLength(0);
   }
-  expect(launch).not.toHaveBeenCalled();
 });
 
 test("a stopped login and an unlisted balance keep their reasons and no artifact", async () => {

@@ -91,6 +91,34 @@
       "result": "packages/sbi-vc-trade-client",
       "lastCommit": "5fb143e0f77a492ae9cfdbe0266fe77774b8bd30",
       "liveResourceCheck": "no wrangler config of its own; services/collector-sbi-vc-trade links it into the bundle of kogane-sbi-vc-session-poc, so it is promoted rather than retired"
+    },
+    {
+      "source": "experiments/cloudflare-browser-run",
+      "proposedAction": "isolate-or-promote",
+      "result": "docs/research/cloudflare-browser-run.md (code removed)",
+      "lastCommit": "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+      "liveResourceCheck": "2026-12-24: Worker kogane-vpass-browser-run-20260825 absent from the live Workers; it, its secrets and its sessions were deleted on 2026-08-26"
+    },
+    {
+      "source": "experiments/cloudflare-runtime-probe",
+      "proposedAction": "isolate",
+      "result": "docs/research/cloudflare-runtime.md (code removed)",
+      "lastCommit": "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+      "liveResourceCheck": "2026-12-24: Worker kogane-vpass-runtime-probe-20260825 absent from the live Workers; it and its Durable Object namespace were deleted on 2026-08-26, and its container application was never created"
+    },
+    {
+      "source": "experiments/tamia-tcp-bridge",
+      "proposedAction": "promote-service-if-used",
+      "result": "docs/research/tamia-tcp-bridge.md (code removed)",
+      "lastCommit": "0f1e5b1fe3371c203d33830ea11c284d6fceeeec",
+      "liveResourceCheck": "2026-12-24: Worker kogane-tamia-tcp-bridge-20260825 absent from the live Workers; it and its secret were deleted on 2026-08-26, and the shared tamia Tunnel is not the probe's and stays"
+    },
+    {
+      "source": "services/collector-vpoint-pay",
+      "proposedAction": "retire-legacy-service",
+      "result": "docs/legacy-retirement.md (code removed; notices are recorded by services/collector-vpoint)",
+      "lastCommit": "9d3ef4fd6f75e17bca349eed6b2fc213f440e389",
+      "liveResourceCheck": "2026-12-24: Worker kogane-vpoint-pay-collector-poc and its empty Durable Object namespace deleted through risu729/infra PR 748, absence verified at 18:36 UTC; objects in the shared DATA bucket stay"
     }
   ],
   "directories": [
@@ -107,135 +135,6 @@
         "liveResourceStatus": "NO_LIVE_RESOURCE"
       },
       "workers": []
-    },
-    {
-      "directory": "experiments/cloudflare-browser-run",
-      "workspace": "experiments",
-      "disposition": {
-        "source": "poc_disposition.csv (was poc/cloudflare-browser-run)",
-        "proposedAction": "isolate-or-promote",
-        "proposedTarget": "experiments/cloudflare-browser-run (isolated; promote only on a real consumer)",
-        "requiredVerification": "classified as isolate: no services/, packages/, wrangler config, task or asset outside the directory references it",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "NO_LIVE_RESOURCE"
-      },
-      "workers": [
-        {
-          "config": "experiments/cloudflare-browser-run/wrangler.bootstrap.jsonc",
-          "name": "kogane-vpass-browser-run-20260825",
-          "main": "src/bootstrap.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [],
-          "unextractedKeys": []
-        },
-        {
-          "config": "experiments/cloudflare-browser-run/wrangler.jsonc",
-          "name": "kogane-vpass-browser-run-20260825",
-          "main": "src/index.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "browserBinding": "BROWSER",
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [
-            "PROBE_TOKEN",
-            "VPASS_ID",
-            "VPASS_PASSWORD"
-          ],
-          "unextractedKeys": []
-        }
-      ]
-    },
-    {
-      "directory": "experiments/cloudflare-runtime-probe",
-      "workspace": "experiments",
-      "disposition": {
-        "source": "poc_disposition.csv (was poc/cloudflare-runtime-probe)",
-        "proposedAction": "isolate",
-        "proposedTarget": "experiments/cloudflare-runtime-probe",
-        "requiredVerification": "purpose and stop condition recorded in EXPERIMENT.md",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "NO_LIVE_RESOURCE"
-      },
-      "workers": [
-        {
-          "config": "experiments/cloudflare-runtime-probe/wrangler.jsonc",
-          "name": "kogane-vpass-runtime-probe-20260825",
-          "main": "src/index.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [
-            {
-              "name": "PROBE_CONTAINER",
-              "className": "RuntimeProbeContainer"
-            }
-          ],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [
-            {
-              "tag": "v1",
-              "newSqliteClasses": [
-                "RuntimeProbeContainer"
-              ],
-              "newClasses": []
-            }
-          ],
-          "containers": [
-            {
-              "className": "RuntimeProbeContainer",
-              "image": "./Dockerfile",
-              "instanceType": "lite",
-              "maxInstances": 1
-            }
-          ],
-          "vpcNetworks": [
-            {
-              "binding": "TAMIA",
-              "tunnelId": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33"
-            }
-          ],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [],
-          "unextractedKeys": []
-        }
-      ]
     },
     {
       "directory": "experiments/d1-conformance",
@@ -328,74 +227,6 @@
       "workers": []
     },
     {
-      "directory": "experiments/tamia-tcp-bridge",
-      "workspace": "experiments",
-      "disposition": {
-        "source": "poc_disposition.csv (was poc/tamia-tcp-bridge)",
-        "proposedAction": "promote-service-if-used",
-        "proposedTarget": "experiments/tamia-tcp-bridge (not used by any collector; promote to services/tamia-tcp-bridge only when one routes through it)",
-        "requiredVerification": "checked: GLOBAL PASS binds the tamia Tunnel directly by tunnel_id and relays through its own /tcp, no config, binding, var, secret or task names kogane-tamia-tcp-bridge-20260825, and that Worker is not in the account inventory",
-        "executionStatus": "EXECUTED_U04",
-        "planLiveResourceStatus": "NOT_VERIFIED",
-        "liveResourceStatus": "NO_LIVE_RESOURCE"
-      },
-      "workers": [
-        {
-          "config": "experiments/tamia-tcp-bridge/wrangler.bootstrap.jsonc",
-          "name": "kogane-tamia-tcp-bridge-20260825",
-          "main": "src/bootstrap.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [],
-          "unextractedKeys": []
-        },
-        {
-          "config": "experiments/tamia-tcp-bridge/wrangler.jsonc",
-          "name": "kogane-tamia-tcp-bridge-20260825",
-          "main": "src/index.ts",
-          "role": "not-deployed",
-          "liveWorker": false,
-          "crons": [],
-          "emailHandler": false,
-          "d1": [],
-          "r2": [],
-          "kv": [],
-          "queueProducers": [],
-          "queueConsumers": [],
-          "durableObjects": [],
-          "durableObjectExports": [],
-          "durableObjectMigrations": [],
-          "containers": [],
-          "vpcNetworks": [
-            {
-              "binding": "TAMIA",
-              "tunnelId": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33"
-            }
-          ],
-          "serviceBindings": [],
-          "varNames": [],
-          "requiredSecretNames": [
-            "BRIDGE_TOKEN"
-          ],
-          "unextractedKeys": []
-        }
-      ]
-    },
-    {
       "directory": "services/app",
       "workspace": "services",
       "disposition": {
@@ -455,9 +286,6 @@
             "directory": "../../apps/web/dist-production",
             "binding": "ASSETS"
           },
-          "customDomains": [
-            "kogane-mcp.takuk.me"
-          ],
           "varNames": [
             "ACCESS_AUDIENCE",
             "ACCESS_ISSUER",
@@ -585,7 +413,10 @@
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
           ],
-          "requiredSecretNames": [],
+          "requiredSecretNames": [
+            "EPOS_PASSWORD",
+            "EPOS_USER_ID"
+          ],
           "unextractedKeys": []
         }
       ]
@@ -887,8 +718,7 @@
           "vpcNetworks": [],
           "serviceBindings": [],
           "varNames": [
-            "COLLECTOR_SCHEMA_VERSION",
-            "LINK_REFRESH_ENABLED"
+            "COLLECTOR_SCHEMA_VERSION"
           ],
           "requiredSecretNames": [],
           "unextractedKeys": []
@@ -1108,7 +938,18 @@
           "containers": [],
           "browserBinding": "BROWSER",
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
@@ -1361,7 +1202,18 @@
           "containers": [],
           "browserBinding": "BROWSER",
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
@@ -1577,6 +1429,61 @@
       ]
     },
     {
+      "directory": "services/collector-sumishin-sbi-bank",
+      "workspace": "services",
+      "disposition": {
+        "source": "Sumishin SBI Net Bank deposit, ADR 0161",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-sumishin-sbi-bank",
+        "requiredVerification": "Verify the first passkey sign-in from Browser Run and the registered datasets before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-sumishin-sbi-bank/wrangler.jsonc",
+          "name": "kogane-sumishin-sbi-bank-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/collector-vpass",
       "workspace": "services",
       "disposition": {
@@ -1740,7 +1647,18 @@
           "containers": [],
           "browserBinding": "BROWSER",
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
@@ -1795,7 +1713,18 @@
           "containers": [],
           "browserBinding": "BROWSER",
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
@@ -2079,7 +2008,7 @@
     }
   ],
   "summary": {
-    "configCount": 33,
+    "configCount": 29,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -2139,12 +2068,6 @@
         "storage": "sqlite"
       },
       {
-        "worker": "kogane-vpass-runtime-probe-20260825",
-        "className": "RuntimeProbeContainer",
-        "tag": "v1",
-        "storage": "sqlite"
-      },
-      {
         "worker": "kogane-vpoint-collector-poc",
         "className": "VPointSession",
         "tag": "(declared via exports)",
@@ -2176,6 +2099,7 @@
           "kogane-smbc-direct-backfill-poc",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
+          "kogane-sumishin-sbi-bank-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
           "kogane-wester-collector",
@@ -2249,6 +2173,7 @@
           "kogane-smart-ex-collector",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
+          "kogane-sumishin-sbi-bank-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
           "kogane-wester-collector",

@@ -48,6 +48,9 @@ const missing = (type: ProviderDataTypeEntry["type"], issue: number): ProviderDa
 export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   Record<string, readonly ProviderDataTypeEntry[]>
 > = {
+  // Mails about uses of cards that `vpass` and `myjcb` collect. SMBC Card's
+  // return notice has another subject and is not read (ADR 0159).
+  "card-use-notice": [partial("card_usage", ["card-use-notice"], 1979)],
   // EPOS Net only exposes the selected usage months and the visible first
   // points/history pages. There is no proof of an exhaustive transaction feed.
   epos: [
@@ -91,14 +94,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     collected("reward_activity", ["jal-mileage-bank-miles-activity"]),
     missing("reward_expiry", 497),
   ],
-  // みずほダイレクト: accounts and balances; ordinary-account history beyond the
-  // first page, term/foreign/global-account contracts and みずほポイント are
-  // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
+  // みずほダイレクト: accounts, balances and the ordinary-account history the bank
+  // offers; term/foreign/global-account contracts and みずほポイント are not
+  // collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
   // and PDF are kept unchanged as evidence but, by the owner's decision, not
   // parsed, so `document` names no parser (ADR 0136).
   "mizuho-bank": [
     collected("balance", ["mizuho-account-list"]),
-    partial("cash_movement", ["mizuho-ordinary-history"], 1229),
+    collected("cash_movement", ["mizuho-ordinary-history"]),
     // 2026-11-09: registered account lists show no held deposit products; see source notes.
     missing("term_deposit", 1241),
     missing("document", 441),
@@ -137,10 +140,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // MyJCB: credit statements and their ledger, J-POINT balance with its
   // nearest expiry, and observed debit ordinary/difference statements; the
-  // bonus-payment schedule (stored, not parsed), unsupported debit routes and
-  // statuses and actual PDF/CSV/OFX bytes remain unsupported; observed
-  // acquisition-month activity and expiry buckets are collected with the
-  // remaining status gaps recorded below (docs/sources/myjcb.md, #444).
+  // bonus-payment schedule (stored, not parsed) and unsupported debit routes
+  // and statuses remain unsupported. The PDF, CSV and OFX files are kept as
+  // evidence; acquisition-month activity and expiry buckets are collected
+  // (docs/sources/myjcb.md, #444).
   myjcb: [
     partial("card_usage", ["myjcb-credit-ledger", "myjcb-debit-ledger"], 444),
     partial(
@@ -155,12 +158,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       444,
     ),
     // Observed credit CSV/PDF/OFX and debit CSV/PDF originals are retained as
-    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment); full live
-    // archival remains unverified.
-    partial("document", ["myjcb-statement-document-metadata"], 1251),
+    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment). The run of
+    // 2026-12-24 kept every credit file the site offered.
+    collected("document", ["myjcb-statement-document-metadata"]),
     collected("reward_balance", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
     collected("reward_activity", ["myjcb-jpoint-history"]),
-    partial("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"], 1251),
+    collected("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
   // last 180 days of yen and foreign savings activity; product details are not
@@ -200,9 +203,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       ["sbi-account-assets-current", "sbi-account-assets-history", "sbi-realised-gains"],
       1236,
     ),
-    // Scheduled runs archive every row of the current e-delivery mailbox since
-    // 2026-12-02 (#1248, ADR 0108). The legacy archive for documents on or
-    // before 2022-04-22 is out of scope (owner, 2026-12-04 15:26 UTC).
+    // Scheduled runs archive the current e-delivery mailbox since 2026-12-02
+    // (#1248, ADR 0108): recent rows daily, every row twice a month (ADR 0158).
+    // The legacy archive for documents on or before 2022-04-22 is out of scope
+    // (owner, 2026-12-04 15:26 UTC).
     // Multi-file, non-PDF, unknown-kind and multi-group details, never seen on
     // the current list, are refused per document and leave that unit partial,
     // and lists over 999 rows are refused; these are unobserved shapes, not
@@ -289,14 +293,32 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("term_deposit", 1243),
     partial("document", ["sony-bank-document-metadata"], 1250),
   ],
-  // St.George: account balances and the first page of each account's history;
-  // dated history, term deposits, eStatements and other account kinds are not
-  // collected (docs/sources/st-george.md, #450).
+  // St.George: account balances and the seven years of posted history the bank
+  // keeps; pending rows, term deposits and other account kinds are not collected
+  // (docs/sources/st-george.md, #450). The eStatement PDFs are kept unchanged but
+  // not parsed, so `document` names no parser (#1254, as in ADR 0136). The
+  // portfolio of 2026-12-25 held no term deposit (#1244). This catalogue
+  // describes offered types, not live holdings, so term_deposit stays
+  // not_collected; a usage check watches for the first account of another kind
+  // (usage-checks.ts).
   "st-george": [
     collected("balance", ["st-george-balances"]),
-    partial("cash_movement", ["st-george-transactions"], 450),
-    missing("term_deposit", 450),
-    missing("document", 450),
+    collected("cash_movement", ["st-george-transactions"]),
+    missing("term_deposit", 1244),
+    missing("document", 1254),
+  ],
+  // ドコモSMTBネット銀行: the yen ordinary deposit of the main account and the 13
+  // months its statement page offers (ADR 0161). Other deposits and loans are
+  // not read; usage checks watch the balance page for them. The points are
+  // stored without a parser (docs/sources/sumishin-sbi-bank.md).
+  "sumishin-sbi-bank": [
+    partial("balance", ["sumishin-sbi-bank-balance"], 456),
+    collected("cash_movement", ["sumishin-sbi-bank-activity"]),
+    missing("card_usage", 456),
+    missing("term_deposit", 456),
+    missing("reward_balance", 456),
+    missing("reward_activity", 456),
+    missing("reward_expiry", 456),
   ],
   // V Point: balances by kind with expiry, and history pages
   // (docs/sources/v-point.md §4).

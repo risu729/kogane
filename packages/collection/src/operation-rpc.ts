@@ -205,6 +205,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "50 22 * * *",
   },
   {
+    connectionId: "sumishin-sbi-bank",
+    workspace: "collector-sumishin-sbi-bank",
+    source: "sumishin-sbi-bank",
+    terminalSource: "sumishin-sbi-bank",
+    action: "collect",
+    cron: "40 22 * * *",
+  },
+  {
     connectionId: "smart-ex",
     workspace: "collector-smart-ex",
     source: "smart-ex",

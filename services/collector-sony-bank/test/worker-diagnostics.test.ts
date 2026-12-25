@@ -35,7 +35,7 @@ async function trigger(manifestWriteFails = false) {
           },
         },
       } as unknown as Env,
-      { from: "2099-01-01", to: "2099-01-02" },
+      { range: "all", from: "2099-01-01", to: "2099-01-02" },
     );
     return {
       response,
@@ -94,7 +94,7 @@ describe("Sony collector-trace lines (ADR 0135)", () => {
           SONY_BANK_CREDENTIAL_JSON: JSON.stringify(credential),
           DATA: new FakeR2Bucket(),
         } as unknown as Env,
-        { from: "2099-01-01", to: "2099-01-02" },
+        { range: "all", from: "2099-01-01", to: "2099-01-02" },
       );
       expect((response as { status?: string }).status).toBe("failed");
     } finally {

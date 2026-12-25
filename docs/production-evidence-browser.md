@@ -199,7 +199,8 @@ adds it before routing, and workerd parses it again at the user Worker in
 [`worker-factory.c++`](https://github.com/cloudflare/workerd/blob/5cedc7e287e6b3d0563051714569b76c2b7e3701/src/workerd/server/factory/worker-factory.c%2B%2B#L944)).
 
 Structured request logs include a request ID, fixed route name, duration,
-status, and typed error code. Tokens, provider content, full URLs, account
+status, typed error code and, on `/mcp`, the protocol path and revision from a
+closed list. Tokens, provider content, full URLs, account
 identity, and arbitrary exception messages are excluded. Invocation URL logging
 is disabled; detailed application events remain enabled.
 

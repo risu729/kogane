@@ -11,6 +11,8 @@ import {
   readNotices,
   validateRequest,
 } from "./browser.mjs";
+import { parseStGeorgeSnapshot } from "../../../packages/parsers/src/st-george-contract.ts";
+import * as realExtractors from "./extract.mjs";
 import { createServer } from "./server.mjs";
 
 const secret = "SYNTHETIC_PRIVATE_CREDENTIAL_729";
@@ -35,19 +37,23 @@ const login = `<form id="logonAction" method="POST" action="/ibank/logonActionSi
 const portfolio = "<ul id=acctSummaryList><li>synthetic account</li></ul>";
 const extractors = {
   extractPortfolio() {
-    return [
-      {
-        accountKey: "a".repeat(64),
-        label: "Synthetic account",
-        currentBalanceText: "$1.00",
-        availableBalanceText: "$1.00",
-        detailsUrl: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
-      },
-    ];
+    return {
+      accounts: [
+        {
+          accountKey: "a".repeat(64),
+          label: "Synthetic account",
+          currentBalanceText: "$1.00",
+          availableBalanceText: "$1.00",
+          detailsUrl: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
+        },
+      ],
+      termDeposit: "unused",
+    };
   },
   extractAccountDetails() {
     return {
       accountKey: "a".repeat(64),
+      historyTabs: true,
       transactions: [],
       historyState: "unknown",
       pendingState: "unknown",
@@ -115,7 +121,10 @@ after(async () => {
 });
 
 test("validates a fixed egress and never reflects invalid credentials", () => {
-  assert.equal(validateRequest({ credential, egress: "direct" }).egress, "direct");
+  const KEY = "a".repeat(64);
+  const archive = { stored: [`${KEY}/2026-06-30`], missing: [], walked: { [KEY]: "2019-12-25" } };
+  for (const input of [{}, { archive }, { archive: { stored: [], missing: [], walked: {} } }])
+    assert.equal(validateRequest({ credential, egress: "direct", ...input }).egress, "direct");
   for (const input of [
     { credential, egress: "automatic" },
     { credential, egress: "direct", relayToken: secret },
@@ -127,6 +136,10 @@ test("validates a fixed egress and never reflects invalid credentials", () => {
       relayUrl: "wss://other.workers.dev/tcp",
     },
     { credential, egress: "direct", retry: true },
+    { credential, egress: "direct", archive: { ...archive, stored: [`${KEY}/../x`] } },
+    { credential, egress: "direct", archive: { ...archive, missing: [], walked: [KEY] } },
+    { credential, egress: "direct", archive: { ...archive, missing: [], walked: { [KEY]: "x" } } },
+    { credential, egress: "direct", archive: { stored: [] } },
     { credential: { ...credential, token: secret }, egress: "direct" },
   ]) {
     try {
@@ -246,13 +259,116 @@ test("normal form handlers run once and only schema projection leaves the browse
     assert.equal(submits, 1);
     assert.equal(handlersRan, true);
     assert.deepEqual(opened, [
-      "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
+      {
+        accountKey: "a".repeat(64),
+        href: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
+      },
     ]);
+    // The Worker then answers `unreadable`.
+    assert.equal("statements" in result, false);
     assert.equal(detailsGets, 1);
     assert.equal(result.snapshot.accounts[0].historyState, "unknown");
+    assert.equal(result.termDeposit, "unused");
     assert.equal("detailsUrl" in result.snapshot.accounts[0], false);
     assert.equal(JSON.stringify(result).includes(secret), false);
     assert.equal(JSON.stringify(result).includes("devicePrint"), false);
+  } finally {
+    await context.close();
+  }
+});
+
+test("the usage check's answer leaves the browser with the accounts", async () => {
+  const both = (termDeposit, tabs) => ({
+    extractPortfolio: `() => ({ termDeposit: "${termDeposit}", accounts: ["a", "b"].map((key, index) => ({
+      accountKey: key.repeat(64),
+      label: "Synthetic account",
+      currentBalanceText: "$1.00",
+      availableBalanceText: "$1.00",
+      detailsUrl: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=" + index,
+    })) })`,
+    extractAccountDetails: `() => {
+      const index = Number(new URL(location.href).searchParams.get("index"));
+      return {
+        accountKey: "ab"[index].repeat(64),
+        historyTabs: ${JSON.stringify(tabs)}[index],
+        transactions: [],
+        historyState: "unknown",
+        pendingState: "unknown",
+        openingBalanceText: null,
+        closingBalanceText: null,
+      };
+    }`,
+  });
+  for (const [answer, tabs, expected] of [
+    ["unused", [true, true], "unused"],
+    ["in_use", [true, true], "in_use"],
+    ["unreadable", [true, true], "unreadable"],
+    // An account page unlike the others: which kind it is, is not known.
+    ["unused", [false, true], "unreadable"],
+    ["in_use", [false, true], "in_use"],
+  ]) {
+    const context = await offlineContext();
+    try {
+      await routeFixture(context, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: route.request().url().endsWith("/ibank/loginPage.action") ? login : portfolio,
+        }),
+      );
+      const scripts = both(answer, tabs);
+      const result = await collectFromPage(await context.newPage(), credential, {
+        extractPortfolio: `(${scripts.extractPortfolio})()`,
+        extractAccountDetails: `(${scripts.extractAccountDetails})()`,
+      });
+      assert.equal(result.termDeposit, expected);
+      assert.equal(result.snapshot.accounts.length, 2);
+      assert.equal("termDeposit" in result.snapshot, false);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("a portfolio that pauses after its first card is read whole", async () => {
+  const card = (index) => `<li><h2><a href="accountDetails.action?index=${index}">Synthetic</a></h2>
+    <dl><dt class="bsb-number">BSB</dt><dd>123-456</dd><dt class="account-number">No</dt><dd>1234567${index}</dd>
+    <dt class="account-balance">Balance</dt><dd>$1.00</dd><dt class="available-balance">Available</dt><dd>$1.00</dd></dl></li>`;
+  // The parser waits for the script, which answers late.
+  const paused = `<ul id="acctSummaryList">${card(0)}<script src="loginPage.action?late"></script>${card(1)}</ul>`;
+  const context = await offlineContext();
+  try {
+    await routeFixture(context, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.search === "?late") {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        return route.fulfill({ contentType: "text/javascript", body: "" });
+      }
+      const index = url.searchParams.get("index");
+      const body =
+        url.pathname === "/ibank/loginPage.action"
+          ? login
+          : index === null
+            ? paused
+            : `<div id="transhisttabs"></div><div id="accountDetailWrap">${card(index)}</div>`;
+      return route.fulfill({ contentType: "text/html", body });
+    });
+    const page = await context.newPage();
+    // The bank's page can be there before the click has returned.
+    const locator = page.locator.bind(page);
+    page.locator = (selector) => {
+      const found = locator(selector);
+      if (selector === "#logonButton") {
+        const click = found.click.bind(found);
+        found.click = async (options) => {
+          await click(options);
+          await page.waitForURL("**/viewAccountPortfolio.html", { waitUntil: "commit" });
+        };
+      }
+      return found;
+    };
+    const result = await collectFromPage(page, credential, realExtractors);
+    assert.equal(result.snapshot.accounts.length, 2);
+    assert.equal(result.termDeposit, "unused");
   } finally {
     await context.close();
   }
@@ -523,6 +639,64 @@ test("a page evaluation failure after submit is diagnosed at login-result-state"
     assert.equal(JSON.stringify(events).includes(secret), false);
   } finally {
     await context.close();
+  }
+});
+
+test("a history found on a further page replaces the first view's rows of its own account", async () => {
+  const row = (description) => ({
+    dateText: "01/06/2024",
+    description,
+    category: "",
+    debitText: "$1.00",
+    creditText: "",
+    balanceText: "$1.00",
+  });
+  const history = {
+    accountKey: "a".repeat(64),
+    historyState: "observed",
+    openingBalanceText: "$2.00",
+    closingBalanceText: "$1.00",
+    transactions: [row("Synthetic purchase")],
+    historyFrom: "2019-12-25",
+    historyTo: "2026-12-25",
+  };
+  const statements = { files: [], result: "unused", missing: [], walked: {} };
+  for (const [found, replaced] of [
+    [[history], true],
+    [[undefined], false],
+    [undefined, false],
+    [[{ ...history, accountKey: "b".repeat(64) }], false],
+    [[{ ...history, transactions: Array(500).fill(row("x".repeat(5_000))) }], false],
+  ]) {
+    const context = await offlineContext();
+    try {
+      await routeFixture(context, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body:
+            new URL(route.request().url()).pathname === "/ibank/loginPage.action"
+              ? login
+              : portfolio,
+        }),
+      );
+      const result = await collectFromPage(
+        await context.newPage(),
+        credential,
+        extractors,
+        ...Array.from({ length: 6 }),
+        async () => found && { histories: found, statements },
+      );
+      assert.equal(result.status, "success");
+      assert.equal(result.statements, found && statements);
+      const { accounts } = parseStGeorgeSnapshot(result.snapshot);
+      assert.equal(accounts.length, 1);
+      assert.equal(accounts[0].currentBalanceText, "$1.00");
+      assert.equal(accounts[0].historyState, replaced ? "observed" : "unknown");
+      assert.equal(accounts[0].historyFrom, replaced ? "2019-12-25" : null);
+      assert.equal(accounts[0].transactions.length, replaced ? 1 : 0);
+    } finally {
+      await context.close();
+    }
   }
 });
 

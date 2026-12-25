@@ -1,0 +1,146 @@
+{
+  "sumishin-sbi-bank-balance": {
+    "main-yen": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "sumishin-sbi-bank:main:ordinary:JPY",
+          "metric": "account_balance",
+          "amountMinor": 12300,
+          "amountText": "12300",
+          "amountScale": 0,
+          "instrument": "JPY",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.params.mainAccountData[0].bal",
+          "extra": {
+            "pdName": "円普通",
+            "bal": "12300",
+            "crncyCode": "01",
+            "exRate": "-",
+            "excgToYen": "12300",
+            "unsettledAmt": "0",
+            "busCode": "01",
+            "pdType": "001",
+            "payableBal": "12300",
+            "finalTransDate": "20960210",
+            "acctType": "01",
+            "_kogane": {
+              "balanceScope": "main_account_yen_ordinary_deposit"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "yen-row-missing": {
+      "error": true
+    }
+  },
+  "sumishin-sbi-bank-activity": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "sumishin-sbi-bank:main:ordinary:JPY",
+          "externalId": "00000000000000000007",
+          "amountMinor": -200,
+          "amountText": "-200",
+          "amountScale": 0,
+          "currency": "JPY",
+          "description": "架空の取引",
+          "asOf": "2096-02-10",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.params.sbji020201Tr01[0]",
+          "extra": {
+            "irideDetailNo": "00000000000000000007",
+            "accountBalance": "12300",
+            "billTypeAbbreviated": "00",
+            "dpstWthdrwlDate": "20960210",
+            "sumry": "架空の取引",
+            "depositAmount": "0",
+            "withdrawalAmount": "200",
+            "balance": "12300",
+            "ediData": "",
+            "sumryCode": "000",
+            "invoiceFlg": "0",
+            "memoOutput": "",
+            "_kogane": {
+              "identityOrigin": "provider-id",
+              "amountSignSource": "withdrawalAmount"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "sumishin-sbi-bank:main:ordinary:JPY",
+          "externalId": "00000000000000000009",
+          "amountMinor": 1500,
+          "amountText": "1500",
+          "amountScale": 0,
+          "currency": "JPY",
+          "description": "架空の取引",
+          "asOf": "2096-02-03",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.params.sbji020201Tr01[1]",
+          "extra": {
+            "irideDetailNo": "00000000000000000009",
+            "accountBalance": "12300",
+            "billTypeAbbreviated": "00",
+            "dpstWthdrwlDate": "20960203",
+            "sumry": "架空の取引",
+            "depositAmount": "1500",
+            "withdrawalAmount": "0",
+            "balance": "12500",
+            "ediData": "",
+            "sumryCode": "000",
+            "invoiceFlg": "0",
+            "memoOutput": "",
+            "_kogane": {
+              "identityOrigin": "provider-id",
+              "amountSignSource": "depositAmount"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "sumishin-sbi-bank:main:ordinary:JPY",
+          "externalId": "00000000000000000003",
+          "amountMinor": 1500,
+          "amountText": "1500",
+          "amountScale": 0,
+          "currency": "JPY",
+          "description": "架空の取引",
+          "asOf": "2096-02-03",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.params.sbji020201Tr01[2]",
+          "extra": {
+            "irideDetailNo": "00000000000000000003",
+            "accountBalance": "12300",
+            "billTypeAbbreviated": "00",
+            "dpstWthdrwlDate": "20960203",
+            "sumry": "架空の取引",
+            "depositAmount": "1500",
+            "withdrawalAmount": "0",
+            "balance": "11000",
+            "ediData": "",
+            "sumryCode": "000",
+            "invoiceFlg": "0",
+            "memoOutput": "",
+            "_kogane": {
+              "identityOrigin": "provider-id",
+              "amountSignSource": "depositAmount"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "explicit-empty": {
+      "observations": [],
+      "warnings": []
+    },
+    "count-differs": {
+      "error": true
+    }
+  }
+}

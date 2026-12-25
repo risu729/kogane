@@ -35,6 +35,12 @@
   --neg: #a4232a;
   --zero: var(--text-3);
 
+  /* Chart lines: one colour per thing drawn, never by its place in a list */
+  --chart-total: var(--ink);
+  --chart-domestic: #2a78d6;
+  --chart-us: #c2571a;
+  --chart-cost: var(--gold);
+
   /* Status tones; each always accompanies a text label */
   --ok-fg: #12703f;
   --ok-bg: #eaf5ee;

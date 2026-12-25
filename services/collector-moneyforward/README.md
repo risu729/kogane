@@ -4,7 +4,9 @@ A PoC that reads Money Forward ME from a browserless Cloudflare Worker using a
 Money Forward ID passkey. Connected-service lists, account details and detail
 fragments for the latest 12 months available on screen, and each account's daily
 asset history, are stored as unmodified responses in private shared DATA
-(`kogane-raw-evidence`).
+(`kogane-raw-evidence`). A daily run reads the latest 3 months; the 1st and 15th
+in Tokyo and every requested run read all 12
+([ADR 0158](../../docs/adr/0158-recent-months-daily.md)).
 
 ## Runtime profile
 
@@ -20,10 +22,10 @@ asset history, are stored as unmodified responses in private shared DATA
   `ScheduledCollection.runScheduled` accepts only the `moneyforward-me` alarm
   job's cron `15 21 * * *`
   ([`config/alarm-jobs.json`](../../config/alarm-jobs.json)); `runOperation`
-  runs an accepted operations request the same way. Each run holds the
-  `moneyforward-me` execution lease (`withCollectionLease` in `src/worker.ts`,
-  D1 `SCHEDULE_DB`, which also gets the `provider_logins` row written before
-  each passkey login,
+  runs an accepted operations request the same way but for all 12 months. Each
+  run holds the `moneyforward-me` execution lease (`withCollectionLease` in
+  `src/worker.ts`, D1 `SCHEDULE_DB`, which also gets the `provider_logins` row
+  written before each passkey login,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md)) and writes shared
   DATA (`kogane-raw-evidence`) with the terminal last
   (`src/shared-collection.ts`). There is no Cron Trigger.
@@ -47,8 +49,7 @@ asset history, are stored as unmodified responses in private shared DATA
   the whole period Money Forward keeps, which it erases when the link is
   deleted. If it can't be read, the run logs
   `moneyforward-asset-history-unavailable` and goes on.
-- The list of every link with its last and next update, before and after the
-  refresh described under the schedule.
+- The list of every link with its last and next update.
 - A manifest per run (counts, SHA-256, byte sizes, R2 keys and failure stages).
 
 Response HTML contains balances/details, so its body is returned in neither
@@ -106,14 +107,14 @@ The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json), daily at 06:15 JST
 (21:15 UTC). GitHub Actions is not the scheduler.
 
-Before it reads the pages, a run presses Money Forward's 更新 once for each
-healthy link that Money Forward updates by itself and last tried more than 20
-hours ago, and waits for the updates to end, five minutes in all
-(`src/link-refresh.ts`,
-[ADR 0132](../../docs/adr/0132-moneyforward-link-status.md#every-healthy-link-updated-before-the-collection-2026-12-24-utc)).
-`LINK_REFRESH_ENABLED` in `wrangler.jsonc` turns it off. A refresh that fails
-does not fail the run; the `moneyforward-link-refresh` log line has the counts
-or the closed code. What a run saves is still what Money Forward last fetched.
+After the pages, a run signs in to Money Forward's account site and
+stores its list of every link, with each link's last and next update
+(`src/link-list.ts`,
+[ADR 0132](../../docs/adr/0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).
+A list that can't be read does not fail the run; the
+`moneyforward-link-list-unavailable` log line has the closed code. The collector
+does not press Money Forward's 更新, so a run saves what Money Forward last
+fetched.
 
 <a id="中央raw-evidenceへの保存"></a>
 

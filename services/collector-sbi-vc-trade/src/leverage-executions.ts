@@ -89,14 +89,20 @@ export async function collectSbiVcLeverageExecutions(options: {
         const errorCode = safeError(error);
         unit.errorCode = errorCode;
         failures.push({ operation: unitKey, errorCode });
-        stopped =
-          errorCode !== "leverage_execution_invalid_pagination" &&
-          errorCode !== "leverage_execution_rows_unobserved" &&
-          errorCode !== "leverage_execution_transport_unverified";
+        stopped = !isLocalSbiVcLeverageFailure(errorCode);
       }
     }
   }
   return { units, failures };
+}
+
+/** A refusal of the answer's own shape, on a session that still works. */
+export function isLocalSbiVcLeverageFailure(errorCode: string): boolean {
+  return (
+    errorCode === "leverage_execution_invalid_pagination" ||
+    errorCode === "leverage_execution_rows_unobserved" ||
+    errorCode === "leverage_execution_transport_unverified"
+  );
 }
 
 const SAFE_ERRORS = new Set([

@@ -12,7 +12,7 @@ import { monthPeriod } from "../../../domain/src/time.ts";
 const KEY = /^([a-z0-9][a-z0-9-]{0,63})\/jpoint-history\.json$/u;
 export const myJcbJPointHistory: Parser = {
   name: "myjcb-jpoint-history",
-  version: "1.0.2",
+  version: "1.0.3",
   accepts: (a) =>
     a.sourceId === "myjcb" && a.dataset === "jpoint-history" && a.mime === "application/json",
   parse(bytes, artifact) {
@@ -55,7 +55,9 @@ export const myJcbJPointHistory: Parser = {
               sourceView: "point-history-acquisition-month",
               normalizerVersion: JPOINT_HISTORY_HTML_VERSION,
               acquisitionDate: row.acquiredOn,
-              paymentMonthText: row.paymentText,
+              ...(history.paymentTextBasis === "granted"
+                ? { grantMonthText: row.paymentText }
+                : { paymentMonthText: row.paymentText }),
               amountBasis:
                 metric === "remaining"
                   ? "acquisition-bucket-stock"
