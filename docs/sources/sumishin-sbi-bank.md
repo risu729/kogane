@@ -355,6 +355,20 @@ values as text. Every answer seen has the customer number in
 The reads used GET or, for the points, a POST that only carries the period.
 Transfers and orders have pages of their own.
 
+What else the pages do, seen on 2026-12-25 after a sign-in and in their scripts:
+
+- The statement page also loads `GET wpl020201/v1/doShowMonthlyChart` when it
+  opens. Its script can also write and download: `POST
+  wpl020201/v2/doDecideMemoEdit` (a memo), `POST wpl020201/v1/doSetDebit`,
+  `doCSVDownload`, `doPDFDownload` and `doInvoice`.
+- The point address can lead to `wpl021103B/i021103CT/DI02110310`.
+- The pages report their opening and their errors to the older gateway,
+  `/wpl/NBGate/p900517CT` and `/wpl/NBGate`, and ask it for the time
+  (`i900302CT`). A failed report is an error that is reported again.
+- The login page's script names `POST web/login/v1/doPasskeyLogin` and
+  `POST web/login/v1/doAutoFilLogin`. Which one takes the signature was not
+  seen.
+
 ### Proposed route
 
 One browser session in Browser Run signs in with the passkey, opens the balance,

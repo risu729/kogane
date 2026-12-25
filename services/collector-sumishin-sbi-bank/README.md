@@ -19,6 +19,33 @@ to connect it.
 **The sign-in can do more than read.** At this bank a passkey session also makes
 transactions without a further check. The owner chose it knowing that
 ([what each sign-in may do](../../docs/sources/sumishin-sbi-bank.md#what-each-sign-in-may-do)).
+So the Worker limits itself. Once the home page is seen, or the sign-in has
+failed, `src/reads.ts` decides about every request before it leaves the browser:
+
+- To the bank's data host go the five requests by which the three pages load
+  their data, each with its one method, and the browser's question before them
+  (`OPTIONS`). Transfers, settings, memos and downloads are other addresses
+  there and are stopped, as is every other host of the bank.
+- Only the balance, statement and point pages open.
+- The bank's older gateway (`/wpl/` on `www.netbk.co.jp`) gets nothing. The
+  pages report their opening and their errors there, and a report that fails is
+  reported again, so they get an empty answer (204) made in the browser.
+- Files of the bank's site, the script it checks visitors with and requests to
+  other sites pass.
+
+This holds for popups, frames and workers too. A request that did not leave is
+in the trace with its method, address and status 0; a line with 204 for a
+`/wpl/` address is the answer made in the browser. If a page changes and needs
+another address, its read fails and those lines show which one; the trace can
+mask digits in it. Add an address only after checking that it reads.
+
+Three things are not covered:
+
+- Until the home page is seen every address is open, because the addresses the
+  sign-in needs are not recorded.
+- A WebSocket is not seen.
+- Neither is a page that Chromium loads ahead because the bank's page asks for
+  it (speculation rules). In a test only GET requests left that way.
 
 The run opens the login page and presses `パスキーでログイン` ("sign in with a
 passkey"). `src/passkey.ts` puts a script into the page that takes the place of
@@ -29,13 +56,10 @@ the page makes beside its form (`mediation: "conditional"`) stays unanswered.
 The `netbk-web` sign-in attempt is recorded with the signature in hand, before
 the page can send it. The user name and password form is never used.
 
-One request of the tab that carries the signature may leave the browser. A
-second one is stopped, also when a redirect (307 or 308) asks for it; the run
-then ends as `login-unconfirmed`. The address the bank takes it at is not
-recorded, so the Worker looks for the signature in every request, as base64 or
-base64url. It does not see the requests of another site's frame or of a popup.
-Record the address at the first production check and then limit the requests to
-it.
+One request that carries the signature may leave the browser. A second one is
+stopped, also when a redirect (307 or 308) asks for it; the run then ends as
+`login-unconfirmed`. The address the bank takes it at is not recorded, so the
+Worker looks for the signature in every request, as base64 or base64url.
 
 A CAPTCHA, a one-time code or any page other than the home page ends the run, a
 notice of the bank included. Nothing is retried, and no notice is accepted.
@@ -103,7 +127,10 @@ first of them. A run is `partial` when only some units failed:
    shows its passkey link in a browser without a passkey device; without the
    link the run ends as `login-form-unsupported`. If the bank asks for more
    verification, stop and keep the schedule disabled.
-3. Check registration, publication, the balance and the 13 months in READ. Then
+3. Record from the trace which address takes the signature and which requests
+   follow until the home page. Limit the signature to that address and let the
+   limit to reading begin with it.
+4. Check registration, publication, the balance and the 13 months in READ. Then
    enable the schedule. Report only counts, stages and closed codes.
 
 ## Local verification
