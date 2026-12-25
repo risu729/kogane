@@ -137,6 +137,18 @@ export function beforePrestiaDerivedKey(sql: string): string {
   }, sql);
 }
 
+/** The text with the St.George rows known by their external id again. */
+export function beforeStGeorgeRowKey(sql: string): string {
+  const key =
+    /                    WHEN p\.parser_name = 'st-george-transactions'\n[\s\S]*?\+ 34\)\)\n/gu;
+  const listed = "                           'smbc-direct-transactions',\n";
+  if (sql.match(key)?.length !== 1 || sql.split(listed).length !== 2)
+    throw new Error("St.George row key changed");
+  return sql
+    .replace(key, "")
+    .replace(listed, `${listed}                           'st-george-transactions',\n`);
+}
+
 export function beforePublishedCaptureIndex(sql: string, selections: number): string {
   const parts = beforeVpassSlotStart(sql).split(PUBLISHED_CAPTURE);
   if (parts.length !== selections + 1) throw new Error("capture selection count changed");
