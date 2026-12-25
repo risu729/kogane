@@ -132,6 +132,33 @@ describe("the snapshot a cutoff chooses", () => {
     expect(balances(store, "2026-09-10").map((row) => row.amount_text)).toEqual(["1.00"]);
   });
 
+  test("a capture still read by an older parser version counts until it is read again", () => {
+    const store = new DatedStore();
+    const capture = (fetchedAt: string, version: string, minor: number) =>
+      store.capture({
+        ...ST_GEORGE,
+        fetchedAt,
+        version,
+        balances: [{ account: "sg-a", metric: "account_balance", instrument: "AUD", minor }],
+        claim: "complete",
+      });
+    capture("2026-09-08T01:00:00Z", "1.0.1", 100);
+    capture("2026-09-10T01:00:00Z", ST_GEORGE.version, 300);
+    expect(balances(store, "2026-09-09").map((row) => row.amount_text)).toEqual(["1.00"]);
+    expect(balances(store, "2026-09-10").map((row) => row.amount_text)).toEqual(["3.00"]);
+    // The control: the one policy that names a version admits no other.
+    const foreign = {
+      source: "sbi-securities",
+      dataset: "foreign-cash-positions",
+      parser: "sbi-foreign-cash-positions",
+      positions: [{ account: "sbi-f", code: "US1", quantity: "1", currency: "USD" }],
+    } as const;
+    store.capture({ ...foreign, version: "0.2.0", fetchedAt: "2026-09-08T01:00:00Z" });
+    expect(codes(positions(store, "2026-09-10"))).toEqual([]);
+    store.capture({ ...foreign, version: "0.3.1", fetchedAt: "2026-09-09T01:00:00Z" });
+    expect(codes(positions(store, "2026-09-10"))).toEqual(["US1"]);
+  });
+
   test("a complete-empty snapshot removes positions and is still a snapshot", () => {
     const store = new DatedStore();
     store.capture({

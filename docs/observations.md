@@ -3171,7 +3171,9 @@ the artifact is read and parsed again, a new parse run is inserted, and
 new observation rows are written alongside the old ones. The run and all
 of its observations commit in one transaction, so a partially written
 observation set can never sit under a run marked `ok` — which would be
-indistinguishable from a source that really said less.
+indistinguishable from a source that really said less. Until a capture is read
+again its older result stays in use, unless the release
+[pins its version](parser-coverage.md#when-a-release-pins-its-parser-version).
 
 **Supersession is decided by comparing versions, not by insertion order.**
 `compareVersions` in `src/store.ts` compares dotted version strings
