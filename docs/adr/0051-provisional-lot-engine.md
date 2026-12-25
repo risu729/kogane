@@ -298,7 +298,8 @@ wrapper, opening costs, corporate actions, date-only ordering) stay open.
 
 ## Amendment (2026-12-25): the first caller, the BTC at SBI VC Trade
 
-- Status: proposed (accepted once live)
+- Status: accepted (merged 2026-12-25 in
+  [#2293](https://github.com/risu729/kogane/pull/2293))
 - Issue: [#557](https://github.com/risu729/kogane/issues/557)
 
 The owner asked on 2026-12-25 for gains as a graph over time, for figures that
