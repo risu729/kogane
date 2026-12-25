@@ -170,8 +170,8 @@ export async function installPasskeyBridge(
         if (contexts.get(executionContextId) !== context) return;
         await client.send("Runtime.callFunctionOn", {
           executionContextId,
-          functionDeclaration: `function (index, value) { globalThis[${JSON.stringify(ANSWER)}](index, value) }`,
-          arguments: [{ value: index }, { value }],
+          functionDeclaration: "function (name, index, value) { globalThis[name](index, value) }",
+          arguments: [{ value: ANSWER }, { value: index }, { value }],
         });
       })
       .catch(() => {});
