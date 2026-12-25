@@ -22,6 +22,7 @@ const retired = [
   "yodobashi",
   "prestia-bank",
   "smart-ex",
+  "sumishin-sbi-bank",
   "smbc-direct",
   // The last two, retired 2026-11-08 (ADR 0069 amendment).
   "sbi-vc-trade",

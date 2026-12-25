@@ -1202,7 +1202,18 @@
           "containers": [],
           "browserBinding": "BROWSER",
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
@@ -1411,6 +1422,61 @@
             "COLLECTOR_SCHEMA_VERSION",
             "EGRESS_MODE",
             "RELAY_PUBLIC_URL"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
+      "directory": "services/collector-sumishin-sbi-bank",
+      "workspace": "services",
+      "disposition": {
+        "source": "Sumishin SBI Net Bank deposit, ADR 0161",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-sumishin-sbi-bank",
+        "requiredVerification": "Verify the first passkey sign-in from Browser Run and the registered datasets before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-sumishin-sbi-bank/wrangler.jsonc",
+          "name": "kogane-sumishin-sbi-bank-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
           ],
           "requiredSecretNames": [],
           "unextractedKeys": []
@@ -1941,7 +2007,7 @@
     }
   ],
   "summary": {
-    "configCount": 28,
+    "configCount": 29,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -2032,6 +2098,7 @@
           "kogane-smbc-direct-backfill-poc",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
+          "kogane-sumishin-sbi-bank-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
           "kogane-wester-collector",
@@ -2105,6 +2172,7 @@
           "kogane-smart-ex-collector",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
+          "kogane-sumishin-sbi-bank-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
           "kogane-wester-collector",

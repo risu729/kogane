@@ -973,8 +973,9 @@ page still shows no activity. Its rows are not collected
 
 ### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
 
-The [Worker](../services/collector-smart-ex/README.md) signs in once with a
-fresh Browser Run session, reads the
+The [Worker](../services/collector-smart-ex/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session, reads the
 [usage history](sources/smart-ex.md#usage-history-2026-12-24-utc), then opens
 the travel site from the member menu and reads the two
 [EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
@@ -989,6 +990,24 @@ Source `smart-ex` and producer `collector-smart-ex` publish `usage-history`
 requested run the 12 the page offers. A page in another form fails only its own
 unit, except that the points need the usage history's way back to the menu
 ([ADR 0153](adr/0153-smart-ex-points.md#collection)).
+
+### Sumishin SBI Net Bank (`services/collector-sumishin-sbi-bank`, `kogane-sumishin-sbi-bank-collector`)
+
+The [Worker](../services/collector-sumishin-sbi-bank/README.md) signs in once
+with a passkey signature in a fresh Browser Run session, opens the balance,
+statement and point pages and keeps the JSON
+[the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
+without the customer number. CORE 0186 seeds a disabled daily job at 07:40 JST.
+Nothing supplies the signature yet, so a run ends as `not-configured`.
+
+Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
+`balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`
+(`activity/JPY/YYYY-MM.json`,
+[ADR 0161](adr/0161-sumishin-sbi-bank-deposit.md)), and `points`
+(`points.json`), which no parser reads. A scheduled run reads three months and a
+requested run the 13 the page offers. The
+[usage checks](#usage-checks-adr-0152) `term-deposit` and `other-balance` watch
+the balance page for products no parser reads.
 
 ### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
 

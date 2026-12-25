@@ -112,7 +112,7 @@ resolves from its own `package-lock.json`. Aligning them is a separate change.
 
 | dependency | resolved versions | by package (declared range → resolved) |
 | --- | --- | --- |
-| `typescript` | 6.0.3, 7.1.2 | apps/web: `7.1.2` → 7.1.2<br>experiments/d1-conformance: `7.1.2` → 7.1.2<br>experiments/observation-pipeline-local: `7.1.2` → 7.1.2<br>experiments/st-george-automation: `7.1.2` → 7.1.2<br>packages/application: `7.1.2` → 7.1.2<br>packages/collection: `7.1.2` → 7.1.2<br>packages/collector-diagnostics: `7.1.2` → 7.1.2<br>packages/domain: `7.1.2` → 7.1.2<br>packages/evidence-contract: `7.1.2` → 7.1.2<br>packages/identity: `7.1.2` → 7.1.2<br>packages/observation-shared: `7.1.2` → 7.1.2<br>packages/parsers: `7.1.2` → 7.1.2<br>packages/read-model: `7.1.2` → 7.1.2<br>packages/sbi-vc-trade-client: `7.1.2` → 7.1.2<br>packages/storage-d1: `7.1.2` → 7.1.2<br>services/app: `7.1.2` → 7.1.2<br>services/collector-epos: `7.1.2` → 7.1.2<br>services/collector-globalpass: `6.0.3` → 6.0.3<br>services/collector-jal-mileage-bank: `7.1.2` → 7.1.2<br>services/collector-mizuho: `7.1.2` → 7.1.2<br>services/collector-mobile-suica: `7.1.2` → 7.1.2<br>services/collector-moneyforward: `7.1.2` → 7.1.2<br>services/collector-mufg-card: `7.1.2` → 7.1.2<br>services/collector-myjcb: `7.1.2` → 7.1.2<br>services/collector-prestia-bank: `7.1.2` → 7.1.2<br>services/collector-recruit: `7.1.2` → 7.1.2<br>services/collector-sbi-securities: `7.1.2` → 7.1.2<br>services/collector-sbi-shinsei: `7.1.2` → 7.1.2<br>services/collector-sbi-vc-trade: `7.1.2` → 7.1.2<br>services/collector-smart-ex: `7.1.2` → 7.1.2<br>services/collector-smbc-direct: `7.1.2` → 7.1.2<br>services/collector-sony-bank: `7.1.2` → 7.1.2<br>services/collector-st-george: `7.1.2` → 7.1.2<br>services/collector-vpass: `7.1.2` → 7.1.2<br>services/collector-vpoint: `7.1.2` → 7.1.2<br>services/collector-wester-points: `7.1.2` → 7.1.2<br>services/collector-yodobashi: `7.1.2` → 7.1.2<br>services/processor: `7.1.2` → 7.1.2 |
+| `typescript` | 6.0.3, 7.1.2 | apps/web: `7.1.2` → 7.1.2<br>experiments/d1-conformance: `7.1.2` → 7.1.2<br>experiments/observation-pipeline-local: `7.1.2` → 7.1.2<br>experiments/st-george-automation: `7.1.2` → 7.1.2<br>packages/application: `7.1.2` → 7.1.2<br>packages/collection: `7.1.2` → 7.1.2<br>packages/collector-diagnostics: `7.1.2` → 7.1.2<br>packages/domain: `7.1.2` → 7.1.2<br>packages/evidence-contract: `7.1.2` → 7.1.2<br>packages/identity: `7.1.2` → 7.1.2<br>packages/observation-shared: `7.1.2` → 7.1.2<br>packages/parsers: `7.1.2` → 7.1.2<br>packages/read-model: `7.1.2` → 7.1.2<br>packages/sbi-vc-trade-client: `7.1.2` → 7.1.2<br>packages/storage-d1: `7.1.2` → 7.1.2<br>services/app: `7.1.2` → 7.1.2<br>services/collector-epos: `7.1.2` → 7.1.2<br>services/collector-globalpass: `6.0.3` → 6.0.3<br>services/collector-jal-mileage-bank: `7.1.2` → 7.1.2<br>services/collector-mizuho: `7.1.2` → 7.1.2<br>services/collector-mobile-suica: `7.1.2` → 7.1.2<br>services/collector-moneyforward: `7.1.2` → 7.1.2<br>services/collector-mufg-card: `7.1.2` → 7.1.2<br>services/collector-myjcb: `7.1.2` → 7.1.2<br>services/collector-prestia-bank: `7.1.2` → 7.1.2<br>services/collector-recruit: `7.1.2` → 7.1.2<br>services/collector-sbi-securities: `7.1.2` → 7.1.2<br>services/collector-sbi-shinsei: `7.1.2` → 7.1.2<br>services/collector-sbi-vc-trade: `7.1.2` → 7.1.2<br>services/collector-smart-ex: `7.1.2` → 7.1.2<br>services/collector-smbc-direct: `7.1.2` → 7.1.2<br>services/collector-sony-bank: `7.1.2` → 7.1.2<br>services/collector-st-george: `7.1.2` → 7.1.2<br>services/collector-sumishin-sbi-bank: `7.1.2` → 7.1.2<br>services/collector-vpass: `7.1.2` → 7.1.2<br>services/collector-vpoint: `7.1.2` → 7.1.2<br>services/collector-wester-points: `7.1.2` → 7.1.2<br>services/collector-yodobashi: `7.1.2` → 7.1.2<br>services/processor: `7.1.2` → 7.1.2 |
 
 ## Declared dependencies and resolved versions
 
@@ -604,6 +604,24 @@ Lockfile: `package-lock.json`.
 | `playwright` | dependencies | `1.66.1` | 1.66.1 |
 | `ws` | dependencies | `8.23.4` | 8.23.4 |
 
+### `services/collector-sumishin-sbi-bank` — `@kogane/collector-sumishin-sbi-bank`
+
+Lockfile: `bun.lock`.
+
+| dependency | kind | declared | resolved |
+| --- | --- | --- | --- |
+| `@cloudflare/puppeteer` | dependencies | `3.0.0` | 3.0.0 |
+| `@cloudflare/vitest-plugin` | devDependencies | `1.13.2` | 1.13.2 |
+| `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
+| `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
+| `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
+| `cf` | devDependencies | `1.4.0` | 1.4.0 |
+| `devtools-protocol` | devDependencies | `0.0.1781925` | 0.0.1781925 |
+| `playwright` | devDependencies | `1.66.1` | 1.66.1 |
+| `typescript` | devDependencies | `7.1.2` | 7.1.2 |
+| `vitest` | devDependencies | `5.1.2` | 5.1.2 |
+| `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
+
 ### `services/collector-vpass` — `@kogane/poc-vpass-json`
 
 Lockfile: `bun.lock`.
@@ -697,7 +715,7 @@ resolves its own from its `package-lock.json`.
 
 | package | versions | resolved by |
 | --- | --- | --- |
-| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/d1-conformance: 0.3.9<br>packages/collection: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-jal-mileage-bank: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-mufg-card: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smart-ex: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
+| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/d1-conformance: 0.3.9<br>packages/collection: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-jal-mileage-bank: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-mufg-card: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smart-ex: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-sumishin-sbi-bank: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
 | `entities` | 6.0.1, 9.0.0 | packages/parsers: 9.0.0<br>services/collector-mizuho: 9.0.0<br>services/collector-moneyforward: 9.0.0<br>services/collector-myjcb: 9.0.0<br>services/collector-prestia-bank: 9.0.0<br>services/collector-sbi-securities: 9.0.0<br>services/collector-smbc-direct: 9.0.0<br>services/collector-vpoint: 6.0.1<br>services/processor: 9.0.0 |
 
 ## Closure digest per package
@@ -745,6 +763,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `services/collector-sony-bank` | bun.lock | 129 | `d813c70ba7650989165ab8d44e9c4f61d0cbe7d258b3402b6bbd070cf18d17f0` |
 | `services/collector-st-george` | bun.lock | 203 | `197a2a54ac32c3947a11cfd954b0303817c2f6990b32311d21795a208ac983ba` |
 | `services/collector-st-george/container` | package-lock.json | 3 | `fe736f8d8fe78acc0515a30478c1f720a1b61c5307de98a2d86b7e0b0e306460` |
+| `services/collector-sumishin-sbi-bank` | bun.lock | 210 | `b1ac92ff7f6201ee4ce15a2bf1b2bfa4995d45a1bebe7ac941a0a185b56b9d38` |
 | `services/collector-vpass` | bun.lock | 147 | `2aa22965f83d9014d99813f0edeccc701baf7f843eae958e60300bb9b157ae89` |
 | `services/collector-vpoint` | bun.lock | 223 | `e7d5b0d486602078367bbe4157948c06b326fc24112a5cc23c0c615f0aa4cc16` |
 | `services/collector-wester-points` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |

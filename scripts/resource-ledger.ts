@@ -308,6 +308,15 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     executionStatus: "INTEGRATED_UNDEPLOYED",
     planLiveResourceStatus: "NOT_VERIFIED",
   },
+  "services/collector-sumishin-sbi-bank": {
+    source: "Sumishin SBI Net Bank deposit, ADR 0161",
+    proposedAction: "promote-service",
+    proposedTarget: "services/collector-sumishin-sbi-bank",
+    requiredVerification:
+      "Verify the first passkey sign-in from Browser Run and the registered datasets before enabling the schedule",
+    executionStatus: "INTEGRATED_UNDEPLOYED",
+    planLiveResourceStatus: "NOT_VERIFIED",
+  },
   "services/collector-mufg-card": {
     source: "My Digital Connect card inquiry, ADR 0148",
     proposedAction: "promote-service",

@@ -157,9 +157,10 @@ export async function openSession(
   credentials: Credentials,
   trace: Trace,
 ): Promise<MemberSession> {
+  // The vault item can be edited, and another kind of ID would be a wrong sign-in.
   // Typing a line break would press Enter and send the form unguarded.
   if (!/^\d{10}$/u.test(credentials.memberId) || !/^[!-~]+$/u.test(credentials.password))
-    throw new SmartExFailure("not-configured");
+    throw new SmartExFailure("login-unsupported");
   trace.secret(credentials.memberId);
   trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>

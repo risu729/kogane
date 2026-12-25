@@ -64,6 +64,7 @@ const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
   "prestia-globalpass": "利用明細は、サイトで選べるすべての月を取得します。",
   "sbi-vc-trade": "月次報告書と損益計算用データは、掲載されている全期間分を取得します。",
   "smart-ex": "ポイントの履歴は、サイトで選べるすべての月を取得します。",
+  "sumishin-sbi-bank": "入出金明細は、サイトで選べるすべての月を取得します。",
   "jal-mileage-bank": "マイルの履歴は、サイトで選べるすべての月を取得します。",
   "mufg-card": "確定した請求の明細は、サイトで選べるすべての月を取得します。",
 };

@@ -1,6 +1,7 @@
-// The parser boundary starts at the sealed run. No collector, dispatch,
-// credential, ingest client or provider connection is registered by this test.
+// The first test starts at a sealed run, the second at a run of the collector.
+import { readFileSync } from "node:fs";
 import { afterAll, expect, test } from "bun:test";
+import { persistRun } from "../../../packages/collection/src/index.ts";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
@@ -9,7 +10,19 @@ import {
 } from "../../../packages/parsers/test/sumishin-sbi-bank-fixture.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
-import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import {
+  coreDatabase,
+  sqliteD1,
+  fullCoreDatabase,
+} from "../../../packages/storage-d1/test/sqlite.ts";
+import {
+  monthAnswer,
+  balanceAnswer,
+  pointsAnswer,
+} from "../../collector-sumishin-sbi-bank/test/bank.ts";
+import { collect } from "../../collector-sumishin-sbi-bank/src/collection.ts";
+import { sumishinSbiBankRunPlan } from "../../collector-sumishin-sbi-bank/src/storage.ts";
+import { registerCollectionRun } from "../src/collection/index.ts";
 import { runBalanceProjection } from "../src/balance-projection-job.ts";
 import { identitySweep } from "../src/identity-store.ts";
 import { sweep } from "../src/worker.ts";
@@ -108,3 +121,71 @@ test("a month read again as it grows lists each row once, beside one deposit bal
       .all(),
   ).toEqual([{ metric_id: "deposit.balance", quantity_coefficient: "12300", state: "adopted" }]);
 });
+
+test("a collector run registers through the bootstrap, and its points stay stored unread", async () => {
+  const core = fullCoreDatabase();
+  try {
+    core.exec(
+      readFileSync(new URL("../../../infra/bootstrap/ingest-clients.sql", import.meta.url), "utf8"),
+    );
+    const bucket = new FakeR2Bucket();
+    const processor = {
+      DB: sqliteD1(core),
+      READ: read.d1,
+      EVIDENCE: bucket,
+      DATA: bucket,
+      SHARED_R2_INGEST_ENABLED: "true",
+      COLLECTION_INGEST_CLIENT: "processor-shared-r2",
+    } as unknown as Env;
+    const startedAt = "2024-01-31T15:00:00.000Z";
+    const months = ["2024-02", "2024-01"];
+    const collected = await collect(
+      startedAt,
+      months,
+      async () => ({
+        signIn: async () => {},
+        balance: async () => ({ query: {}, body: balanceAnswer() }),
+        async *months(wanted) {
+          for (const month of wanted) {
+            const dspYearMonth = month.replace("-", "");
+            const query = {
+              acctBusPdCode: "0101001",
+              crncyCode: "01",
+              dspYearMonth,
+              scStartKey: "",
+            };
+            yield { month, answer: { query, body: monthAnswer(dspYearMonth) } };
+          }
+        },
+        points: async () => ({ query: {}, body: pointsAnswer() }),
+        close: async () => {},
+      }),
+      () => Date.parse(startedAt),
+    );
+    const plan = await sumishinSbiBankRunPlan({
+      ...collected,
+      runId: "sumishin-first",
+      version: "sumishin-sbi-bank-collector-v1",
+      startedAt,
+      completedAt: "2024-01-31T15:00:40.000Z",
+    });
+    expect((await persistRun(processor.EVIDENCE, plan)).outcome).not.toBe("conflict");
+    expect(
+      await registerCollectionRun(processor, { source, runId: "sumishin-first" }),
+    ).toMatchObject({ outcome: "registered", artifacts: 4 });
+    expect(await sweep(processor)).toMatchObject({ parsed: 3, error: 0 });
+    expect(
+      core
+        .query(`SELECT p.parser_name,r.source_id FROM published_parse_runs p
+           JOIN fetch_artifacts a ON a.id=p.fetch_artifact_id
+           JOIN fetch_runs r ON r.id=a.fetch_run_id ORDER BY p.parser_name`)
+        .all(),
+    ).toEqual([
+      { parser_name: "sumishin-sbi-bank-activity", source_id: source },
+      { parser_name: "sumishin-sbi-bank-activity", source_id: source },
+      { parser_name: "sumishin-sbi-bank-balance", source_id: source },
+    ]);
+  } finally {
+    core.close();
+  }
+}, 60_000);
