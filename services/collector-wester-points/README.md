@@ -86,9 +86,10 @@ failure.
    again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `wester`. Whether a sign-in from a new browser
-   works without a verification step is unknown until then. If the provider asks
-   for one, stop and keep the schedule disabled.
+   and request one `collect` for `wester`. The first one, on 2026-12-25, was
+   [asked for a one-time password](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run),
+   which this collector does not answer. Request no other and keep the schedule
+   disabled until it does.
 3. Check registration, publication and the balance in READ, then enable the
    schedule. Report only counts, stages and closed codes.
 
