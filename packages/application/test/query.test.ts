@@ -308,7 +308,7 @@ async function coverageWith(
   overview: Overview,
   runTotals: Record<string, number>,
 ) {
-  const rows = reader({ runTotals });
+  const rows = reader({ runTotals, sources: overview.sources });
   const opened = await openContext(grantValue, CONTEXT_INPUTS, { query: body });
   const outcome = await executeQuery({
     grant: grantValue,
@@ -1153,7 +1153,7 @@ describe("an empty scope is a reason, never a complete empty answer (INV05)", ()
         grant: grantValue,
         opened,
         request: body,
-        reader: reader(),
+        reader: reader({ sources: empty.sources }),
         overview: empty,
       });
     };
@@ -1174,6 +1174,20 @@ describe("an empty scope is a reason, never a complete empty answer (INV05)", ()
       { reasonCode: "no_artifacts_collected", scopeRef: "source:fixture-a" },
       { reasonCode: "no_artifacts_collected", scopeRef: "source:fixture-unknown" },
     ]);
+  });
+
+  test("coverage leaves out a source registered after its context was opened", async () => {
+    const body = request({ intent: "coverage" });
+    const opened = await openContext(grant(), CONTEXT_INPUTS, { query: body });
+    const outcome = await executeQuery({
+      grant: grant(),
+      opened,
+      request: body,
+      reader: reader(),
+      overview: { sources: [{ id: "fixture-a" }] },
+    });
+    if (!outcome.ok || outcome.result.data.intent !== "coverage") throw new Error("unreachable");
+    expect(outcome.result.data.scopes.map((scope) => scope.sourceRef)).toEqual(["fixture-a"]);
   });
 
   test("coverage filtered to a held source is unchanged", async () => {

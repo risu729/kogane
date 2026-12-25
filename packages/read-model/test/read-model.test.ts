@@ -291,6 +291,7 @@ function everyRead(reader: ObservationReader): Promise<unknown>[] {
     reader.getObservation({ kind: "position", id: 1 }),
     reader.getObservation({ kind: "valuation", id: 1 }),
     reader.getRawDownload({ sha256: "a".repeat(64) }),
+    reader.countedSources(),
     reader.contextRecords(),
   ];
 }
@@ -300,10 +301,11 @@ describe("read model over the production schema", () => {
     const reader = createObservationReader(sqliteExecutor(migratedDatabase()));
     const results = await Promise.all(everyRead(reader));
     const context = results.pop();
+    const countedSources = results.pop();
     const [overview, unitUpdates, health, emptyMonths, ...rest] = results as [
       {
         counts: { table: string; rows: number }[];
-        sources: unknown[];
+        sources: { id: string }[];
         parseRuns: unknown[];
         unitUpdates?: unknown;
       },
@@ -334,7 +336,11 @@ describe("read model over the production schema", () => {
         .map((count) => ({ ...count, rows: 0 })),
     );
     expect(overview.sources.length).toBe(overview.counts[0]!.rows);
-    expect(context).toEqual({ sources: overview.sources, parseRuns: overview.parseRuns });
+    expect(countedSources).toEqual(overview.sources);
+    expect(context).toEqual({
+      sources: overview.sources.map(({ id }) => ({ id })),
+      parseRuns: overview.parseRuns,
+    });
     expect(health).toEqual({ pending: 0, running: 0, failed: 0 });
     expect(emptyMonths).toEqual({ months: [], truncated: false });
     for (const result of rest) {
@@ -365,6 +371,15 @@ describe("read model over the production schema", () => {
     expect(await reader.getRawDownload({ sha256: "b".repeat(64) })).toBeUndefined();
     expect(calls[0]).toMatch(/^SELECT \* FROM \(SELECT a\.id, a\.source_id/);
     expect(calls[0]).toMatch(/LIMIT 5001$/);
+    calls.length = 0;
+    await reader.contextRecords();
+    // The whole cost of opening a context: a statement added here is paid by
+    // every agent call.
+    expect(calls).toEqual(
+      [sql.SOURCE_IDS_SQL, sql.OVERVIEW_PARSE_RUNS_SQL].map(
+        (text) => `SELECT * FROM (${text}) LIMIT 5001`,
+      ),
+    );
   });
 });
 
@@ -391,6 +406,7 @@ describe("named concepts in the final SQL", () => {
     ),
     filterDimensions: sql.filterDimensionsSql(sql.balanceFilterScope(undefined)),
     overviewSources: sql.OVERVIEW_SOURCES_SQL,
+    sourceIds: sql.SOURCE_IDS_SQL,
     overviewFetchRuns: sql.OVERVIEW_FETCH_RUNS_SQL,
     sourceFetchRunCounts: sql.SOURCE_FETCH_RUN_COUNTS_SQL,
     overviewParseRuns: sql.OVERVIEW_PARSE_RUNS_SQL,

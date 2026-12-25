@@ -1,7 +1,8 @@
-// An agent opens a query context on every call. The context needs the sources
-// and the newest parse runs, so no call that opens one counts the store's rows
-// (docs/read-model.md, "The records a context is opened from"): nine counts over
-// the whole store cost millions of D1 rows a call and grow with the history.
+// An agent opens a query context on every call. A context needs the source ids
+// and the newest parse runs, so opening one counts neither the store's rows nor
+// its artifacts (docs/read-model.md, "The records a context is opened from"):
+// the overview's counts read millions of D1 rows a call and grow with the
+// history. Only `coverage` reports artifact counts, and only it reads them.
 import { env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { evidenceReader } from "../src/observations";
@@ -27,8 +28,9 @@ function recorded(db: D1Database): D1Database {
 
 const page = pageReadHarness("context-records", { DB: recorded(env.DB) });
 
-/** The overview's row counts, as `countSql` writes them. */
-const wholeCounts = () => statements.filter((sql) => sql.startsWith("SELECT COUNT(*) AS n FROM"));
+/** The overview's counts: one a relation, and each source's artifacts. */
+const wholeCounts = () => statements.filter((sql) => /^SELECT COUNT\(\*\) AS n FROM/iu.test(sql));
+const artifactCounts = () => statements.filter((sql) => /COUNT\(a\.id\)/iu.test(sql));
 
 let transaction: string;
 beforeAll(async () => {
@@ -52,20 +54,25 @@ beforeEach(() => {
 });
 
 describe("the records a context is opened from", () => {
-  it("are the overview's sources and parse runs", async () => {
+  it("are the overview's source ids and parse runs", async () => {
     const reader = evidenceReader(env.DB);
     const { sources, parseRuns } = await reader.overview();
     expect(sources.length).toBeGreaterThan(0);
     expect(parseRuns.length).toBeGreaterThan(0);
-    expect(await reader.contextRecords()).toEqual({ sources, parseRuns });
+    expect(await reader.countedSources()).toEqual(sources);
+    expect(await reader.contextRecords()).toEqual({
+      sources: sources.map(({ id }) => ({ id })),
+      parseRuns,
+    });
   });
 
   it("the overview still counts every relation it reports", async () => {
     const { counts } = await evidenceReader(recorded(env.DB)).overview();
     expect(wholeCounts()).toHaveLength(counts.length);
+    expect(artifactCounts()).toHaveLength(1);
   });
 
-  for (const { call, tool, args } of [
+  for (const { call, tool, args, artifacts = 0 } of [
     { call: "a context", tool: "kogane.context.open", args: () => ({}) },
     {
       call: "a list query",
@@ -76,6 +83,7 @@ describe("the records a context is opened from", () => {
       call: "a coverage query",
       tool: "kogane.financial.query",
       args: () => ({ intent: "coverage" }),
+      artifacts: 1,
     },
     { call: "an explanation", tool: "kogane.explain", args: () => ({ ref: transaction }) },
   ])
@@ -84,6 +92,7 @@ describe("the records a context is opened from", () => {
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       expect(statements.length).toBeGreaterThan(0);
       expect(wholeCounts()).toEqual([]);
+      expect(artifactCounts()).toHaveLength(artifacts);
     });
 
   it("kogane.reconcile.propose opens its context without counting the store", async () => {
@@ -97,8 +106,9 @@ describe("the records a context is opened from", () => {
       reason: "synthetic proposal",
       method: "ai",
     });
-    expect(answer.status).toBeLessThan(500);
+    expect(answer.status).toBe(422);
     expect(statements.some((sql) => sql.includes("observation_sources"))).toBe(true);
     expect(wholeCounts()).toEqual([]);
+    expect(artifactCounts()).toEqual([]);
   });
 });

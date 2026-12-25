@@ -85,6 +85,7 @@ import {
   PUBLICATION_MARKS_SQL,
   RAW_DOWNLOAD_SQL,
   SOURCE_FETCH_RUN_COUNTS_SQL,
+  SOURCE_IDS_SQL,
   SOURCE_PARSE_RUNS_SQL,
   SOURCE_PUBLICATION_MARKS_SQL,
   transactionsSql,
@@ -133,7 +134,7 @@ export function createObservationReader(
     return (await list<UnitUpdateSqlRow>(UNIT_UPDATES_SQL)).map(unitUpdateSummary);
   }
 
-  async function readSources(): Promise<Overview["sources"]> {
+  async function countedSources(): Promise<Overview["sources"]> {
     return (await list<OverviewSourceSqlRow>(OVERVIEW_SOURCES_SQL)).map(overviewSource);
   }
 
@@ -143,8 +144,13 @@ export function createObservationReader(
 
   return {
     async contextRecords(): Promise<ContextRecords> {
-      return { sources: await readSources(), parseRuns: await readParseRuns() };
+      return {
+        sources: await list<{ id: string }>(SOURCE_IDS_SQL),
+        parseRuns: await readParseRuns(),
+      };
     },
+
+    countedSources,
 
     async overview(): Promise<Overview> {
       const counts = await Promise.all(
@@ -153,7 +159,7 @@ export function createObservationReader(
           rows: (await one<{ n: number }>(countSql(relation)))!.n,
         })),
       );
-      const sources = await readSources();
+      const sources = await countedSources();
       const fetchRuns = (await list<OverviewFetchRunSqlRow>(OVERVIEW_FETCH_RUNS_SQL)).map(
         overviewFetchRun,
       );

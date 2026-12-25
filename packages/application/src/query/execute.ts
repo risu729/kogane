@@ -22,7 +22,6 @@ import type {
 } from "../../../domain/src/result.ts";
 import type {
   BalanceRow,
-  Overview,
   TransactionRow,
 } from "../../../../packages/observation-shared/src/api-contract.ts";
 import {
@@ -50,7 +49,11 @@ import { INTENT_CAPABILITY, type QueryRequest, querySpecDigest, requestedLimit }
 /** The reader methods a query may use. Listing them keeps the surface auditable. */
 export type QueryReader = Pick<
   ObservationReader,
-  "overview" | "fetchRunCounts" | "listLatestBalances" | "listTransactions" | "undatedTransactions"
+  | "countedSources"
+  | "fetchRunCounts"
+  | "listLatestBalances"
+  | "listTransactions"
+  | "undatedTransactions"
 >;
 
 export interface CoverageScope {
@@ -136,8 +139,8 @@ export interface QueryExecution {
    * observation rows behind it or rows that no longer describe the context.
    */
   projection?: HoldingsProjection | undefined;
-  /** The sources the context was opened from; reused so a query reads them once. */
-  overview: Pick<Overview, "sources">;
+  /** The store's sources, as the context was opened from; reused so a query reads them once. */
+  overview: { readonly sources: readonly { readonly id: string }[] };
 }
 
 /**
@@ -523,9 +526,12 @@ export async function executeQuery(input: QueryExecution): Promise<QueryOutcome>
   }
 
   if (request.intent === "coverage") {
-    const inScope = overview.sources.filter(
+    // The only intent that reports artifact counts, so the only one that pays
+    // for a count over the store's artifacts. A source registered since the
+    // context was opened is not in it, so it is not in the answer either.
+    const inScope = (await reader.countedSources()).filter(
       (source) =>
-        grantAllowsSource(grant, source.id) &&
+        visible.includes(source.id) &&
         (sourceScope.sources === null || sourceScope.sources.includes(source.id)),
     );
     if (inScope.length > grant.budget.maxRows)
