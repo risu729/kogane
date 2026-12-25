@@ -6,8 +6,8 @@
 // The retired Vpass importer spent that limit on every central call of a
 // registration (issue #87). Its successor registers in process: the Processor
 // holds the whole registration and calls no other Worker. A collector calls at
-// most one, Recludat's vault for its login (ADR 0160), at most twice before
-// it contacts the provider. This guard reads the service-binding graph from the
+// most one, Recludat's vault for its login (ADR 0160), and at most twice: two
+// attempts to read it, or one read and one signature. This guard reads the service-binding graph from the
 // resource ledger — which `resource-ledger.test.ts` keeps equal to the
 // Wrangler configs on disk — and fails when that stops being true, so a new
 // binding is a decision that has to revisit the invocation arithmetic rather

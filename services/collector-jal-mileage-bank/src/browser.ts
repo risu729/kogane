@@ -110,12 +110,7 @@ async function openWholePeriod(page: Page) {
 }
 
 /** Sends the JMB number. The page then asks for the passkey by itself. */
-async function submitNumber(
-  page: Page,
-  memberNumber: string,
-  beforeLogin: () => Promise<void>,
-  repeatStopped: () => boolean,
-) {
+async function submitNumber(page: Page, memberNumber: string, beforeLogin: () => Promise<void>) {
   const check = async (phase: Parameters<typeof passkeyForm>[0]) => {
     if (!(await page.evaluate(passkeyForm, phase))) throw new JmbFailure("login-form-unsupported");
   };
@@ -123,7 +118,6 @@ async function submitNumber(
   await page.type("#LB_input-jmbnumber", memberNumber);
   await check("filled");
   await beforeLogin();
-  if (repeatStopped()) throw new JmbFailure("login-form-unsupported");
   await check("submit");
 }
 
@@ -141,7 +135,9 @@ export async function openSession(
   trace.secret(entered);
   trace.secret(memberNumber);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
-    puppeteer.launch(binding as unknown as BrowserWorker),
+    // The wait for the signature sends the browser no command, and a session
+    // without one ends after 60 seconds by default.
+    puppeteer.launch(binding as unknown as BrowserWorker, { keep_alive: 120_000 }),
   );
   const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
   let stopped = false;
@@ -159,16 +155,21 @@ export async function openSession(
   let onRefusal: (reason: JmbFailure) => void = () => {};
   const refused = new Promise<never>((_, reject) => (onRefusal = reject));
   refused.catch(() => {});
-  // A signature that comes after the sign-in was given up is not used.
-  let waiting = true;
-  const proceed = () => {
-    if (!waiting || stopped) throw new JmbFailure("login-unconfirmed");
+  // Signed is only what the page asks between the recorded sending of the number
+  // and the end of the sign-in.
+  let phase: "form" | "sent" | "signing" | "signed" | "over" = "form";
+  let early = false;
+  const proceed = (expected: typeof phase) => {
+    if (phase !== expected || stopped) throw new JmbFailure("login-unconfirmed");
   };
   const answer: SignPasskey = async (request) => {
+    early ||= phase === "form";
     try {
-      proceed();
+      proceed("sent");
+      phase = "signing";
       const assertion = await sign(request);
-      proceed();
+      proceed("signing");
+      phase = "signed";
       return assertion;
     } catch (error) {
       const reason = error instanceof JmbFailure ? error : new JmbFailure("login-unconfirmed");
@@ -211,7 +212,12 @@ export async function openSession(
         );
         try {
           await step(trace, "member-login", "login-unconfirmed", () =>
-            submitNumber(page, memberNumber, beforeLogin, () => stopped),
+            submitNumber(page, memberNumber, async () => {
+              await beforeLogin();
+              // The passkey can be asked for once only, so an early request ends it.
+              if (stopped || early) throw new JmbFailure("login-form-unsupported");
+              phase = "sent";
+            }),
           );
           await step(trace, "login-return", "login-unconfirmed", () =>
             Promise.race([
@@ -219,10 +225,14 @@ export async function openSession(
               // The signature is made within this time too.
               settle(page, "detail", "login-unconfirmed", SIGN_IN_TIMEOUT_MS),
               repeated,
-            ]),
+            ]).catch((error: unknown) => {
+              // The page gave up before it had a signature. That is no refusal by JAL.
+              const gaveUp = error instanceof JmbFailure && error.code === "login-rejected";
+              throw gaveUp && phase === "signing" ? new JmbFailure("login-unconfirmed") : error;
+            }),
           );
         } finally {
-          waiting = false;
+          phase = "over";
         }
       },
       read: () => step(trace, "read-detail", "detail-unsupported", () => page.evaluate(readDetail)),

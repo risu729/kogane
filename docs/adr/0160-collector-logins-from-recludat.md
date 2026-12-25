@@ -182,8 +182,9 @@ rest is an agent's design.
   that Worker the username. `+password`, `+totp`, `+passkey` or `+` and the name
   of a custom field each release one thing more. The binding's `fields` property
   is gone, so a binding sends `consumer` and `url` only. A collector that needs
-  something the item does not release ends as `login-missing`, before it submits
-  anything.
+  a password that the item does not release ends as `login-missing` before it
+  submits anything. A passkey that is not released is found only when the site
+  asks for it.
 - **Signature.** Decision 3 is the entrypoint's `assertion` call. It takes the
   page's own request (challenge, relying party, allowed credentials and user
   verification) and answers with one signature. The vault takes the origin from
@@ -192,6 +193,7 @@ rest is an agent's design.
   [bridge](../../packages/collection/src/passkey-bridge.ts) replaces the page's
   `navigator.credentials.get`. It passes on only the first request of the main
   frame at the expected origin, so one browser session signs in once at most.
+  Whether a site accepts this from Browser Run is unproven.
 - **Attempts.** The read and the signature of one run can use 26 of the 32
   invocations. A collector that signs in with a passkey therefore reads its
   username once, without the second attempt of decision 5.

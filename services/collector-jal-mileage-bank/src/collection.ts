@@ -83,7 +83,7 @@ export async function collect(
   now: () => number = Date.now,
   signal?: AbortSignal,
 ): Promise<Collection> {
-  const deadline = Date.parse(startedAt) + 150_000;
+  const deadline = Date.parse(startedAt) + 240_000;
   const proceed = () => {
     signal?.throwIfAborted();
     if (now() >= deadline) throw new JmbFailure("run-deadline");

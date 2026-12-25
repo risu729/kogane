@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
 import type { openSession } from "../src/browser";
+import * as lease from "../../../packages/collection/src/schedule-lease";
 import { JmbFailure } from "../src/collection";
 import worker, { alarmCollection } from "../src/worker";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
@@ -127,6 +128,46 @@ test("the vault gives the member number and signs what the page asks", async () 
     userHandle: "dXNlcg",
   });
   await expect(ask("example.invalid")).rejects.toEqual(new JmbFailure("login-refused"));
+});
+
+test("nothing is signed once the lease is lost", async () => {
+  let asked = 0;
+  const identity: OidcTokenBinding = {
+    getToken: async () => {
+      asked++;
+      return "synthetic-token";
+    },
+  };
+  const lost = new Error("lease-lost");
+  const spy = vi.spyOn(lease, "withCollectionLease").mockImplementation((async (
+    _env: unknown,
+    _source: unknown,
+    run: (signal: AbortSignal) => Promise<unknown>,
+  ) => {
+    const controller = new AbortController();
+    abort = () => controller.abort(lost);
+    return run(controller.signal);
+  }) as never);
+  let abort = () => {};
+  try {
+    const launch = vi.fn(async (...[, { sign }]: Parameters<typeof openSession>) => ({
+      ...(await launched()),
+      signIn: async () => {
+        abort();
+        const request = { challenge: "c3ludGhldGlj", rpId: "jallogin.jal.co.jp" };
+        await sign({
+          origin: "https://jallogin.jal.co.jp",
+          request: { ...request, allowCredentials: [] },
+        });
+      },
+    }));
+    await alarmCollection({ ...env, IDENTITY: identity }, false, { launch });
+    expect(launch).toHaveBeenCalledOnce();
+    // The read of the member number asked for the only token.
+    expect(asked).toBe(1);
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 test("a member number that is not given starts no browser and leaves a failed run", async () => {

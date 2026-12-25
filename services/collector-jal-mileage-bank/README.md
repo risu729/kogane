@@ -28,8 +28,9 @@ checks it, enters the JMB number, records the `jmb-web` sign-in attempt and
 presses `ログイン` once. JAL then asks the browser for the passkey. The
 [bridge](../../packages/collection/src/passkey-bridge.ts) takes that request
 out of the page, Recludat's vault signs it, and the page gets the signature. The
-private key never reaches this Worker or the browser, and only the first request
-of `jallogin.jal.co.jp` is signed. Without a signature nothing more is sent. A
+private key never reaches this Worker or the browser. Only one request of
+`jallogin.jal.co.jp` is signed, and only after the number was sent; an earlier
+one ends the run. Without a signature nothing more is sent. A
 one-time password, a CAPTCHA, a rejected
 sign-in or any other page ends the run. Nothing is retried, and the password
 form is never used. A scheduled run presses no control on the detail page. A
@@ -42,7 +43,7 @@ causes, is stopped before it leaves the browser, and the log then has
 The Processor owns the schedule. CORE 0173 seeds a **disabled** daily job at
 08:10 JST (`10 23 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 30 seconds, 90 for the sign-in with its signature. Later than 150
+is limited to 30 seconds, 90 for the sign-in with its signature. Later than 240
 seconds after the username was read, neither the number is sent nor the reading
 starts. Logs contain closed codes, the provider's sign-in result
 codes and a redacted trace; the member number never leaves the page.
@@ -83,9 +84,9 @@ first of them. A run is `partial` when only the balance or some months failed:
 | ------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `verification-required`                                 | The provider asked for a one-time password or showed a CAPTCHA             |
 | `login-form-unsupported`                                | The passkey form did not open or is not the observed one; nothing was sent |
-| `login-rejected`                                        | The sign-in page showed an error after the passkey was sent                |
+| `login-rejected`                                        | The sign-in page showed an error after the number or the passkey was sent  |
 | `login-unconfirmed`                                     | The passkey may have been sent and the detail page did not open            |
-| `login-none`, `login-several`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no usable username, and no browser was started, or no signature after the number was sent ([what each means](../collector-yodobashi/README.md#runtime-profile)) |
+| `login-none`, `login-several`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no usable username, and no browser was started, or it gave no signature after the number was sent. [Recludat's table](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane) says what each status means. `login-unavailable` is not asked again here |
 | `detail-unsupported`                                    | The balance is not there once or not in the observed form                  |
 | `activity-unsupported`                                  | The activity table or its form is not the observed one, or a row is lost    |
 | `activity-unavailable`                                  | The whole period did not open, or the page does not reach back to the month |
@@ -97,9 +98,9 @@ first of them. A run is `partial` when only the balance or some months failed:
 1. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
    [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   lists the ID of this Worker, and the vault item's `kogane` field carries it
-   with `+passkey`. A Worker that is deleted and created again has a new ID and
-   needs both again.
+   has to list the ID of this Worker, and the vault item has to release the
+   passkey to it: `<Worker ID>+passkey` in the field `kogane`. A Worker that is
+   deleted and created again has a new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `jal`. Whether JAL accepts the passkey from

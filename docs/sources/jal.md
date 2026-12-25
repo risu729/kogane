@@ -438,7 +438,9 @@ Read from the public script of the sign-in page, not observed in a run:
   `ワンタイムパスワード入力`. The other headings that the collector takes for a
   verification request, such as `本人確認`, are guesses.
 
-Still open until the first runs: whether the passkey works from Cloudflare,
+Still open until the first runs: whether the passkey works from Cloudflare with
+a signature made outside the browser, which then reports no platform
+authenticator of its own,
 whether its counter of 0 is accepted repeatedly, and whether the way back to the
 detail page posts more than once to one address.
 

@@ -28,6 +28,7 @@ interface Reply {
 }
 let posts: URLSearchParams[] = [];
 let closed = 0;
+let launched = 0;
 /** Form POSTs that reached the detail host. */
 let relayed = 0;
 let tabFails = false;
@@ -50,6 +51,7 @@ function reply(url: string, method: string, body: string): Reply {
 await mock.module("@cloudflare/puppeteer", () => ({
   default: {
     launch: async () => {
+      launched++;
       const context = await chrome.newContext({ serviceWorkers: "block", offline: true });
       return {
         newPage: async () => {
@@ -105,6 +107,7 @@ beforeEach(() => {
   asked = [];
   relayed = 0;
   closed = 0;
+  launched = 0;
   tabFails = false;
   lines.length = 0;
   answered.length = 0;
@@ -399,10 +402,49 @@ test("a signature that is not given ends the sign-in with its own reason", async
   expect(traceText(lines)).not.toContain("private");
 });
 
+test("a passkey request before the number was sent is not signed and ends the run", async () => {
+  answers = {
+    ...answers,
+    [LOGIN]: {
+      html:
+        LOGIN_PAGE +
+        `<script>document.getElementById("open").addEventListener("click", () =>
+          navigator.credentials.get({ publicKey: { challenge: new Uint8Array(8), allowCredentials: [] } }).catch(() => {}));</script>`,
+    },
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  expect([asked, posts]).toEqual([[], []]);
+});
+
+test("a page that gives up before it has a signature is not taken for a refusal", async () => {
+  answers = {
+    ...answers,
+    [LOGIN]: {
+      html: LOGIN_PAGE.replace(
+        "credentials.get({",
+        "credentials.get({ signal: AbortSignal.timeout(100),",
+      ),
+    },
+  };
+  let done = () => {};
+  const late = new Promise<void>((resolve) => (done = resolve));
+  const session = await open(undefined, async (request) => {
+    await late;
+    return signs(request);
+  });
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  done();
+  await Bun.sleep(100);
+  await session.close();
+  expect(posts).toHaveLength(1);
+});
+
 test("an ID that is not a JMB number starts no browser", async () => {
   for (const value of ["member@example.invalid", "90000000", ""])
     expect(await code(open(undefined, signs, value))).toBe("login-unsupported");
-  expect(closed).toBe(0);
+  expect(launched).toBe(0);
 });
 
 test("an attempt that cannot be recorded sends nothing", async () => {
