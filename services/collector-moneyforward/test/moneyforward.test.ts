@@ -264,7 +264,7 @@ describe("login record", () => {
   });
 });
 
-// The list is read with a copy of the session (ADR 0132, amendment 2026-12-25).
+// The list is read after every page (ADR 0132, amendment 2026-12-25).
 describe("list of every link", () => {
   const list = (fetchedAt: string) =>
     `event: account-list-update\ndata: ${JSON.stringify({
@@ -318,7 +318,7 @@ describe("list of every link", () => {
     }
     return undefined;
   }
-  async function run(answer: (route: string) => Response | Promise<Response>) {
+  async function run(answer: (signal: AbortSignal) => Response | Promise<Response>) {
     const flow = await syntheticProvider();
     const steps: string[] = [];
     const collection = await collectMoneyForward({
@@ -336,14 +336,13 @@ describe("list of every link", () => {
           expect(init?.method ?? "GET").toBe("GET");
           expect(cookie).toContain("site=signed-in");
           steps.push("list");
-          return answer(`${url.hostname}${url.pathname}`);
+          return answer(init!.signal!);
         }
-        // The account site's cookies never reach the session the pages use.
-        expect(cookie).not.toContain("renewed");
         if (url.pathname === "/accounts") steps.push("index");
         if (url.pathname.startsWith("/accounts/show/")) steps.push("detail");
         return flow.fetcher(input, init);
       },
+      linkListTimeoutMs: 50,
       onLinkListFailure: () => steps.push("failure"),
     });
     expect(collection.accountDetailCount).toBe(2);
@@ -351,10 +350,11 @@ describe("list of every link", () => {
     return { steps, collection };
   }
 
-  test("is stored as sent and leaves the session of the pages alone", async () => {
+  test("is read after every page and stored as sent", async () => {
     const sent = list("2040-01-01T00:00:00+09:00");
     const { steps, collection } = await run(() => new Response(sent));
-    expect(steps).toEqual(["index", "list", "detail", "detail"]);
+    expect(steps).toEqual(["index", "detail", "detail", "list"]);
+    expect(collection.artifacts.at(-1)?.dataset).toBe("link-list");
     expect(collection.linkCount).toBe(1);
     expect(collection.artifacts.filter(({ dataset }) => dataset === "link-list")).toEqual([
       {
@@ -366,13 +366,13 @@ describe("list of every link", () => {
     ]);
   });
 
-  test("a list that is refused or gets no answer leaves the collection as it was", async () => {
+  test("a list that is refused or never ends leaves the collection as it was", async () => {
     for (const answer of [
       () => new Response("denied", { status: 403 }),
-      () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+      (signal: AbortSignal) => new Response(stalledBody(signal)),
     ]) {
       const { steps, collection } = await run(answer);
-      expect(steps).toEqual(["index", "list", "failure", "detail", "detail"]);
+      expect(steps).toEqual(["index", "detail", "detail", "list", "failure"]);
       expect(collection.linkCount).toBeNull();
       expect(collection.artifacts.map(({ dataset }) => dataset)).not.toContain("link-list");
     }
@@ -410,6 +410,9 @@ describe("list of every link", () => {
       expect(
         records.filter((record) => record["event"] === "moneyforward-link-list-unavailable"),
       ).toMatchObject(status === 200 ? [] : [{ httpStatus: 403 }]);
+      expect(
+        records.filter((record) => record["kind"] === "count" && record["name"] === "links"),
+      ).toMatchObject(status === 200 ? [{ value: 1 }] : []);
       expect(lines.join("\n")).not.toMatch(/link-1|エポス|synthetic-(?:token|code)/u);
     }
   });
@@ -519,18 +522,6 @@ async function syntheticProvider(
 }
 
 describe("CookieJar", () => {
-  test("a clone's later cookies do not reach the original", () => {
-    const page = new URL("https://moneyforward.com/accounts");
-    const set = (value: string) =>
-      new Response("", { headers: { "set-cookie": `session=${value}; Path=/; Secure` } });
-    const jar = new CookieJar();
-    jar.absorb(page, set("first"));
-    const copy = jar.clone();
-    copy.absorb(page, set("second"));
-    expect(copy.header(page)).toBe("session=second");
-    expect(jar.header(page)).toBe("session=first");
-  });
-
   test("keeps same-name cookies isolated by host and path", () => {
     const jar = new CookieJar();
     jar.absorb(

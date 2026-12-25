@@ -75,8 +75,8 @@ times, status, artifact order, dataset, media type, byte size, SHA-256, failure
 stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
-Complete order: accounts index, the lists of links (if read), then each
-account's detail, its asset history (if read) and its 12 monthly fragments. On
+Complete order: accounts index, then each account's detail, its asset history
+(if read) and its 12 monthly fragments, and last the list of links (if read). On
 R2 write failure, saved artifacts must be a subsequence of that order and
 failures the exact complement of missing items. Distinguish provider read
 failures from R2 write failures, cross-checking status, failure stages/codes,
@@ -404,9 +404,10 @@ Compare it with the run before to see what MoneyForward updated by itself.
 The run of 2026-12-25 09:51 UTC pressed 20 links from the collector's Worker.
 Every `POST /accounts/aggregate/{id}` was answered with 403 and HTML within a
 few milliseconds, while the sign-in and the list on the same host worked in the
-same run. One request without a session, sent from elsewhere, got Cloudflare's
-block page ("Sorry, you have been blocked"), so the refusal comes from
-MoneyForward's security service and not from its API. No link was updated.
+same run. One such request
+without a session, sent from elsewhere, got Cloudflare's block page ("Sorry, you
+have been blocked"). So the refusal most likely comes from a security service in
+front of MoneyForward's API. No press was accepted.
 
 Kogane does not try to get around it. The collector no longer sends presses
 ([ADR 0132](../adr/0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).

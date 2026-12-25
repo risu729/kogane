@@ -2,8 +2,8 @@
 // amendment 2026-12-25).
 //
 // The list states when each link was last updated and when MoneyForward will
-// update it by itself, which `/accounts` shows in full for only a few links. It
-// is an event stream that MoneyForward's own account page reads.
+// next update it by itself. `/accounts` shows the first for a few links and the
+// second for none. It is an event stream that MoneyForward's own page reads.
 import { MoneyForwardHttpError, MoneyForwardProtocolError } from "./diagnostics";
 
 export const LINK_LIST_PAGE = "https://moneyforward.com/vault?return_url=vpass://";

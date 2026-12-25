@@ -47,8 +47,7 @@ asset history, are stored as unmodified responses in private shared DATA
   the whole period Money Forward keeps, which it erases when the link is
   deleted. If it can't be read, the run logs
   `moneyforward-asset-history-unavailable` and goes on.
-- The list of every link with its last and next update, before and after the
-  refresh described under the schedule.
+- The list of every link with its last and next update.
 - A manifest per run (counts, SHA-256, byte sizes, R2 keys and failure stages).
 
 Response HTML contains balances/details, so its body is returned in neither
@@ -106,7 +105,7 @@ The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json), daily at 06:15 JST
 (21:15 UTC). GitHub Actions is not the scheduler.
 
-After the accounts index, a run signs in to Money Forward's account site and
+After the pages, a run signs in to Money Forward's account site and
 stores its list of every link, with each link's last and next update
 (`src/link-list.ts`,
 [ADR 0132](../../docs/adr/0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).

@@ -57,6 +57,7 @@ export async function collectMoneyForward(options: {
   startedAt?: Date;
   /** Shortened in tests. */
   assetHistoryTimeoutMs?: number;
+  linkListTimeoutMs?: number;
   /** Records the login just before the passkey assertion is submitted (ADR 0140); never throws. */
   beforeLogin?: () => Promise<void>;
   /** The list of every link could not be read; the collection goes on without it. */
@@ -173,13 +174,6 @@ export async function collectMoneyForward(options: {
   const accountsHtml = await accounts.response.text();
   if (looksSignedOut(accountsHtml))
     throw new MoneyForwardProtocolError("session-not-authenticated");
-  onStage("link-list");
-  // With a copy of the session, so that this site can't change the one the pages use.
-  const linkList = await accountSiteLinkList(cookies.clone(), fetcher).catch((error: unknown) => {
-    options.onLinkListFailure?.(error);
-    return null;
-  });
-  onStage("accounts-index");
   const detailPaths = extractAccountDetailPaths(accountsHtml);
   const artifacts: RawArtifact[] = [
     {
@@ -188,16 +182,6 @@ export async function collectMoneyForward(options: {
       mediaType: "text/html; charset=utf-8",
       body: accountsHtml,
     },
-    ...(linkList === null
-      ? []
-      : [
-          {
-            dataset: "link-list",
-            filename: "link-list.json",
-            mediaType: "application/json",
-            body: linkList.json,
-          },
-        ]),
   ];
   let monthlyFragmentCount = 0;
   let assetHistoryCount = 0;
@@ -282,6 +266,23 @@ export async function collectMoneyForward(options: {
       monthlyFragmentCount += 1;
     }
   }
+  // Last, because the account site's sign-in uses the session that reads the pages.
+  onStage("link-list");
+  const linkList = await accountSiteLinkList(
+    cookies,
+    fetcher,
+    options.linkListTimeoutMs ?? LINK_LIST_TIMEOUT_MS,
+  ).catch((error: unknown) => {
+    options.onLinkListFailure?.(error);
+    return null;
+  });
+  if (linkList !== null)
+    artifacts.push({
+      dataset: "link-list",
+      filename: "link-list.json",
+      mediaType: "application/json",
+      body: linkList.json,
+    });
   return {
     artifacts,
     accountDetailCount: detailPaths.length,
@@ -352,8 +353,12 @@ const LINK_LIST_REQUEST_TIMEOUT_MS = 20_000;
 /** The site's sign-in and the list together. */
 const LINK_LIST_TIMEOUT_MS = 60_000;
 
-async function accountSiteLinkList(cookies: CookieJar, fetcher: Fetcher): Promise<LinkList> {
-  const whole = AbortSignal.timeout(LINK_LIST_TIMEOUT_MS);
+async function accountSiteLinkList(
+  cookies: CookieJar,
+  fetcher: Fetcher,
+  timeoutMs: number,
+): Promise<LinkList> {
+  const whole = AbortSignal.timeout(timeoutMs);
   const bounded: Fetcher = (input, init) =>
     fetcher(input, {
       ...init,
