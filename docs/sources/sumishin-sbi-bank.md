@@ -296,15 +296,16 @@ From Cloudflare's Browser Rendering API, without signing in, the site's own
 page and script loaded. The API host answered the balance and statement
 addresses with the same JSON refusal (403, code `10002`) that a call without
 the page's own headers got in the signed-in Chrome, not with an Akamai block
-page. The cloud session gets 403 for every file of the site. Whether the bank
+page. A cloud session got 403 for every file it
+tried. Whether the bank
 accepts the passkey from Browser Run is unknown until the first run.
 
 ### Pages and their data
 
-The pages are an Angular application. Each page loads its data as JSON from
-`https://api.www.netbk.co.jp/web/`, all values as text. Every answer has the
-customer number in `params.customerNumber` and the time of the answer in
-`params.transactionDate`.
+The pages are an Angular application. Each page below except the debit card page
+loads its data as JSON from `https://api.www.netbk.co.jp/web/`, with nearly all
+values as text. Every answer seen has the customer number in
+`params.customerNumber` and the time of the answer in `params.transactionDate`.
 
 | Page (`/contents/pages/…`) | Request | Content |
 | --- | --- | --- |
@@ -317,10 +318,9 @@ customer number in `params.customerNumber` and the time of the answer in
 - **Balances.** `mainAccountData` has one row per product and currency of the
   main account, with `pdName`, `bal`, `payableBal`, `crncyCode`, `exRate`,
   `excgToYen`, `unsettledAmt`, `acctType`, `busCode`, `pdType` and
-  `finalTransDate`. Each other product has a list of its own, empty when there
-  is none: `prpsAccountData` (purpose-specific accounts),
-  `etradeSettleAcctBalData` (SBI Hybrid deposit), `yenOrdinaryBalData`,
-  `yenTermDepositBalData`, `yenStructureDepositBalData`,
+  `finalTransDate`. Each other product has a list of its own: `prpsAccountData`
+  (purpose-specific accounts), `etradeSettleAcctBalData` (SBI Hybrid deposit),
+  `yenOrdinaryBalData`, `yenTermDepositBalData`, `yenStructureDepositBalData`,
   `otherOrdinaryBalData` and `otherTermDepositBalData` (foreign currency) and
   `loanData`. `yenOrdinaryBalData` repeats the yen of the accounts by product,
   so the two lists must not be added. The securities lists (`etrade…`,
@@ -330,20 +330,20 @@ customer number in `params.customerNumber` and the time of the answer in
   has a 20-digit `irideDetailNo`, `dpstWthdrwlDate` (`YYYYMMDD`), `sumry` (the
   text), `depositAmount`, `withdrawalAmount`, `balance` after the row,
   `sumryCode`, `ediData`, `memoOutput` and `invoiceFlg`. `ttlNumOfTransDtl` is
-  the number of rows and `scStartKey` was empty; it looks like the key of a
-  further page, which was not seen. Two months asked for at the same moment made
+  the number of rows and `scStartKey` looks like the key of a further
+  page; paging is unverified. Two months asked for at the same moment made
   the page report a client error, so months have to be read one after another.
 - **Statement search.** Periods are the last 100 rows, this or last month, this
   or last year, or two dates. The rows have the same fields, grouped by month
   in `sbji020201Tr02ByMon`. The same page offers CSV and PDF. The seven years
   the bank [promises](#ordinarysbi-hybrid-deposit-statements) were not walked.
-- **Currencies.** The statement page lists yen and nine or more foreign
-  currencies for the main account whether or not they are held.
+- **Currencies.** The statement page lists yen and foreign currencies for the
+  main account; an entry there is not evidence of a holding.
 - **Points.** `totalPoint`, `usuallyPointBalance`, `limitPointBalance`, a list
   `expirationBalanceInfo` for the expiries and `pointDetailInfo` for the
   history, with paging. The page shows three years. The field names inside the
-  two lists were not seen. `docomoPointStatus` says whether a d ACCOUNT is
-  linked.
+  two lists are still to be recorded. `docomoPointStatus` says whether a d
+  ACCOUNT is linked.
 
 The reads used GET or, for the points, a POST that only carries the period.
 Transfers and orders have pages of their own.
@@ -353,8 +353,12 @@ Transfers and orders have pages of their own.
 One browser session in Browser Run signs in with a copy of the passkey, as the
 [JAL Mileage Bank collector](../../services/collector-jal-mileage-bank/README.md)
 does, opens the balance, statement and point pages and keeps the JSON the pages
-themselves receive. It calls no API on its own. The official CSV is not needed:
-the JSON has the same rows and a row number.
+themselves receive. It calls no API on its own. The official CSV is not planned:
+the JSON has the statement rows and a row number. The two were not compared.
+
+This replaces the CSV-first, local-browser-first order recommended elsewhere on
+this page. It waits for the owner's decision
+([order of work](../new-collectors.md#1-order-of-work)).
 
 ## Third-party client code review
 
