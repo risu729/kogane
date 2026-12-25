@@ -82,6 +82,7 @@ import { sbiShinseiExchangeRate } from "./sbi-shinsei-exchange-rate.ts";
 import { sbiShinseiSavingsActivity } from "./sbi-shinsei-savings-activity.ts";
 import { sbiShinseiTopBalancesAndActivity } from "./sbi-shinsei-top-balances-and-activity.ts";
 import { sbiShinseiYenDepositAccount } from "./sbi-shinsei-yen-deposit-account.ts";
+import { sumishinSbiBankActivity, sumishinSbiBankBalance } from "./sumishin-sbi-bank.ts";
 import { vPointBalanceInfo, vPointHistoryPage, vPointSmfgPoint } from "./v-point.ts";
 import { vPointPayNotificationEvent } from "./v-point-pay.ts";
 import { vpassStatementPage } from "./vpass.ts";
@@ -154,6 +155,8 @@ export const PARSERS: readonly Parser[] = [
   sbiShinseiExchangeRate,
   sbiShinseiBalanceSummaryAndStage,
   sbiShinseiMonthlyReport,
+  sumishinSbiBankBalance,
+  sumishinSbiBankActivity,
   vPointBalanceInfo,
   vPointSmfgPoint,
   vPointHistoryPage,

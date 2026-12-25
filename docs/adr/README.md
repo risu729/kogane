@@ -717,3 +717,6 @@ for current behavior.
   — accepted; the owner chose the connection form on 2026-12-25. A Worker
   binding carries the sign-in address, and Recludat checks which Worker calls;
   Kogane will keep no password and no passkey key. Yodobashi moves first.
+- [ADR 0161 – Read the main yen deposit of ドコモSMTBネット銀行 from the JSON of its own pages](0161-sumishin-sbi-bank-deposit.md)
+  — proposed until the PR merges. One deposit balance and its rows by month with
+  the bank's own row number; other products are named by place, not guessed.

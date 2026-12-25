@@ -50,10 +50,9 @@ Do not target direct internal APIs/fully unattended cloud first.
   research.
 - No secrets/account numbers/usernames/personal names/balances retrieved/stored.
 
-Read existing Google Sheet `資産・残高チェックリスト` ("asset/balance
-checklist") through read-only Drive. It separately listed
-primary/purpose-specific/SBI Hybrid/yen time-structured/foreign deposits/points
-as holdings. No personal values copied here.
+The products considered here are the main account, purpose-specific accounts,
+SBI Hybrid deposits, yen time and structured deposits, foreign currency deposits
+and points.
 
 ## Current name
 
@@ -329,10 +328,17 @@ values as text. Every answer seen has the customer number in
   month") goes back twelve more, 13 months in all. Each row of `sbji020201Tr01`
   has a 20-digit `irideDetailNo`, `dpstWthdrwlDate` (`YYYYMMDD`), `sumry` (the
   text), `depositAmount`, `withdrawalAmount`, `balance` after the row,
-  `sumryCode`, `ediData`, `memoOutput` and `invoiceFlg`. `ttlNumOfTransDtl` is
-  the number of rows and `scStartKey` looks like the key of a further
-  page; paging is unverified. Two months asked for at the same moment made
-  the page report a client error, so months have to be read one after another.
+  `sumryCode`, `ediData`, `memoOutput`, `invoiceFlg`, `accountBalance` and
+  `billTypeAbbreviated`. Beside the rows the answer has `accountBalance`,
+  `nefssErrFlag` and `neoBankCode`. The request names the month and the account:
+  `dspYearMonth=YYYYMM`, `crncyCode` (`01` is yen), `acctBusPdCode` (`0101001`
+  is the main account's yen ordinary deposit), `scStartKey` and `procMethod=2`.
+  The month shown when the page opens comes from `wpl020201/v2/doInit` instead;
+  going back and forward once asks for it with `doMonthlyShow`.
+  `ttlNumOfTransDtl` is the number of rows and `scStartKey` looks like the key
+  of a further page; paging is unverified. Two months asked for at the same
+  moment made the page report a client error, so months have to be read one
+  after another.
 - **Statement search.** Periods are the last 100 rows, this or last month, this
   or last year, or two dates. The rows have the same fields, grouped by month
   in `sbji020201Tr02ByMon`. The same page offers CSV and PDF. The seven years
@@ -357,8 +363,12 @@ themselves receive. It calls no API on its own. The official CSV is not planned:
 the JSON has the statement rows and a row number. The two were not compared.
 
 This replaces the CSV-first, local-browser-first order recommended elsewhere on
-this page. It waits for the owner's decision
-([order of work](../new-collectors.md#1-order-of-work)).
+this page. The owner chose this route on 2026-12-25 at 06:59 UTC (15:59 JST): an
+own collector Worker that signs in with the passkey. How the Worker gets the
+passkey follows the shared design for collector sign-ins.
+
+[ADR 0161](../adr/0161-sumishin-sbi-bank-deposit.md) defines the readers of the
+main account's yen deposit and its statement.
 
 ## Third-party client code review
 

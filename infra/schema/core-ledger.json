@@ -2143,6 +2143,17 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "c49c8b84f3e56c483161a73e1b99b70c71b3de250b9ee73787941f874b5fd0cb"
+    },
+    {
+      "file": "0184_sumishin_sbi_bank.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "e8c97829fae9c42e12bf66d5dd4ed1d36835f22cad5e5d0c3218291a8d39922b"
     }
   ],
   "tables": [
@@ -26293,7 +26304,8 @@
       "0178_mufg_card_schedule.sql",
       "0179_jmb_miles_activity.sql",
       "0180_trade_event_kind.sql",
-      "0182_card_use_notice_observations.sql"
+      "0182_card_use_notice_observations.sql",
+      "0184_sumishin_sbi_bank.sql"
     ],
     "schemaSha256": "42a91d729ff1c40a7dac2327b69eec74bda7dd5ca01fb609215192eff0a3e446"
   }

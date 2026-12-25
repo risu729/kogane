@@ -446,6 +446,13 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
       "utf8",
     ),
   );
+  // Adds the balance and statement policies of ドコモSMTBネット銀行 (ADR 0161).
+  db.exec(
+    readFileSync(
+      join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core/0184_sumishin_sbi_bank.sql"),
+      "utf8",
+    ),
+  );
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }
