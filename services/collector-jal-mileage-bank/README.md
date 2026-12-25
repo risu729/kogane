@@ -44,13 +44,15 @@ further one, or a repeated form post such as a page that reloads itself causes,
 is stopped before it leaves the browser, and the log then has
 `repeat-stopped` among its `loginAnswers`.
 
-The Processor owns the schedule. CORE 0173 seeds a **disabled** daily job at
-08:10 JST (`10 23 * * *` in UTC). Requests use the same `ScheduledCollection`
-entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 30 seconds, 90 for the sign-in with its signature. Later than 240
-seconds after the username was read, neither the number is sent nor the reading
-starts. Logs contain closed codes, the provider's sign-in result
-codes and a redacted trace; the member number never leaves the page.
+The Processor owns the schedule: a daily job at 08:10 JST (`10 23 * * *` in
+UTC), which CORE 0173 seeded disabled and which was enabled after the
+[production checks](#production-checks). Requests use the same
+`ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is
+public. Each page wait is limited to 30 seconds, 90 for the sign-in with its
+signature. Later than 240 seconds after the username was read, neither the
+number is sent nor the reading starts. Logs contain closed codes, the provider's
+sign-in result codes and a redacted trace; the member number never leaves the
+page.
 
 ## What gets stored
 
@@ -97,27 +99,25 @@ first of them. A run is `partial` when only the balance or some months failed:
 | `browser-unavailable`, `run-deadline`                   | No Browser Run session, or out of time                                     |
 | `run-failed`                                            | An unexpected error in the Worker                                          |
 
-## First production check
+## Production checks
 
-1. Check that the release applied the
-   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
-   [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   has to list the ID of this Worker, and the vault item has to release the
-   number and the passkey to it: `<Worker ID>+username+passkey` in the field
-   `kogane`. A Worker that is deleted and created again has a new ID and needs
-   both again.
-2. Follow the
-   [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `jal`. Whether JAL accepts the passkey from
-   Browser Run is unknown until then. If the provider asks for more
-   verification, stop and keep the schedule disabled.
-3. Check registration, publication, the balance and the 13 months in READ.
-   If only the older months are missing and `loginAnswers` has
-   `repeat-stopped`, the site came back with a second form post to the page,
-   which was not expected ([sign-in limit](#runtime-profile)). Request a second
-   run, and check that the owner can still sign in with the same passkey: only
-   repeated use shows whether JAL objects to a passkey whose counter stays 0.
-4. Then enable the schedule. Report only counts, stages and closed codes.
+Two requested runs on 2026-12-25, at 18:05 and 18:22 UTC, signed in with the
+passkey, were asked for no code and stored 14 captures each: the balance and 13
+months. All were registered, parsed and published. JAL accepted the passkey
+twice although its counter stays 0, and the same passkey still signed in from
+the owner's own browser at 18:31 UTC. The daily job was then enabled through
+`kogane.schedules.job.update`.
+
+A Worker that is deleted and created again has a new ID.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+then has to list that ID, and the vault item has to release the number and the
+passkey to it: `<Worker ID>+username+passkey` in the field `kogane`.
+
+If the provider asks for more verification, disable the job. If only the older
+months of a requested run are missing and `loginAnswers` has `repeat-stopped`,
+the site came back with a second form post to the page, which was not expected
+([sign-in limit](#runtime-profile)). Report only counts, stages and closed
+codes.
 
 ## Local verification
 

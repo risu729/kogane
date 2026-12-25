@@ -21,9 +21,10 @@ interpreted again under versioned rules without rewriting the original.
   pending-to-posted review, and statement/debit matching with SMBC and SBI
   Shinsei adapters. Decisions retain their history and do not create a second
   expense.
-- **Scheduling:** fourteen Processor-owned alarm jobs cover twelve daily
-  collectors, SBI VC session keepalive and the Processor tick. The management
-  screen connects schedule/maintenance revisions to execution history.
+- **Scheduling:** nineteen Processor-owned alarm jobs cover seventeen daily
+  collector jobs, SBI VC session keepalive and the Processor tick. The
+  management screen connects schedule/maintenance revisions to execution
+  history.
 - **Rewards and calculations:** typed reward buckets, observed expiry, READ
   projections, valuation components and fixed report artifacts exist. Useful
   forecasts and simulations still need verified rules and complete inputs.
@@ -86,12 +87,12 @@ CI uses the same `hk check` entry point, and what to do when adding a workspace.
 
 ## Collectors
 
-Each source implementation lives under `services/collector-<source>`. Twelve
-have daily automatic jobs; SMBC Direct and V Point Pay automatic login remain
-unsupported, and the PRESTIA bank, Smart EX, EPOS, WESTER Points, Yodobashi, two
-Recruit ID, JAL Mileage Bank, Sumishin SBI Net Bank and My Digital Connect jobs
-are seeded disabled. Their presence below does not claim unattended collection.
-The runtime each of them needs, and why, is in the
+Each source implementation lives under `services/collector-<source>`. Sixteen
+have daily automatic jobs, of which Recruit ID has two; SMBC Direct and V Point
+Pay automatic login remain unsupported, and the Smart EX, EPOS, Yodobashi,
+Sumishin SBI Net Bank and My Digital Connect jobs are disabled. Their presence
+below does not claim unattended collection. The runtime each of them needs, and
+why, is in the
 [collector runtime inventory](docs/collector-runtime-profiles.md).
 
 - [SMCC Vpass](services/collector-vpass/README.md)

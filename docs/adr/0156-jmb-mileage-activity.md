@@ -1,6 +1,7 @@
 # ADR 0156 – Read the JMB mileage activity by month
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-25 in
+  [#2258](https://github.com/risu729/kogane/pull/2258))
 - Date: 2026-12-25 UTC
 - Scope: the activity table of
   [JAL Mileage Bank](https://github.com/risu729/kogane/issues/497). Dated miles,

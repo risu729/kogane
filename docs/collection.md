@@ -914,9 +914,9 @@ independent unit policy and the limits on accounting use.
 The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
 in a fresh Browser Run session, where Recludat signs the page's passkey request
 ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), and reads the
-[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
-0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
-the run.
+[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). The
+daily job runs at 08:10 JST, enabled on 2026-12-25 UTC after two requested runs;
+CORE 0173 seeded it disabled. A one-time password request stops the run.
 
 Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
 `collector-jal-mileage-bank` publishes `miles-balance` (`miles-balance.json`)
