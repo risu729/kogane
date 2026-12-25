@@ -3,7 +3,7 @@
 **The infrastructure migration is complete; the financial product roadmap is
 not.** The next objective is to turn collected provider displays into connected
 transactions, explainable assets and liabilities, valuations, and eventually
-cost basis, P&L and tax outputs.
+cost basis and P&L.
 
 The code status was reviewed on 2026-11-06 against main `46246f3`. It
 distinguishes implemented contracts and calculation components from a feature
@@ -386,16 +386,19 @@ price/FX selection policy the owner decided on 2026-12-24
 ### Phase 6 — Lots, cost basis and P&L
 
 Issues: [#556](https://github.com/risu729/kogane/issues/556),
-[#557](https://github.com/risu729/kogane/issues/557).
+[#557](https://github.com/risu729/kogane/issues/557). The owner asked on
+2026-12-25 for gains as a graph over time rather than a table per year. The page
+損益の推移 draws what SBI Securities itself reports
+([gains over time](calculation-and-reports.md#gains-over-time)); BTC and the
+gain per holding follow, then lots.
 
 **Done when:** the layers 12 + 14 criteria hold.
 
-### Phase 7 — Tax for one jurisdiction, period and asset class
+### Phase 7 — Tax (dropped)
 
-Issue: [#558](https://github.com/risu729/kogane/issues/558). The owner names the
-first scope before this phase starts.
-
-**Done when:** the layer 15 criteria hold for that scope.
+Kogane does not calculate tax: the owner decided so on 2026-12-25
+([no tax calculation](calculation-and-reports.md#no-tax-calculation)), and
+[#558](https://github.com/risu729/kogane/issues/558) is closed as not planned.
 
 ### Parallel track R — Rewards
 
@@ -468,11 +471,11 @@ new source touches and the checks common to all of them.
 | 4–5: accounts and instruments           | Provider-local identities, mappings and append-only corrections; instrument candidates on a page and an agent read, decided through the change lifecycle except SBI's bare domestic code onto its listing, adopted by rule `instrument-auto-v1`; per-source counts of their states ([ADR 0055](adr/0055-instrument-candidates.md), [0073](adr/0073-instrument-coverage-per-source.md)); aggregator-to-direct account containment candidates the same way ([ADR 0077](adr/0077-account-connection-candidates.md)) | Evidence-backed resolution across direct providers, aggregators and brokers; review of unresolved identities                                                                                                                                                 |
 | 6–7: reconciliation and economic events | Candidate matching, decisions, event/leg/allocation/obligation/settlement contracts; own-transfer proposals ([ADR 0057](adr/0057-own-transfer-proposals.md)), and a rule that adopts the transfers between SBI Shinsei accounts whose rows name each other ([ADR 0154](adr/0154-own-transfer-auto-rule.md))                                                                                                                                                                                                      | More transaction families and continuous event production from adopted observations                                                                                                                                                                          |
 | 8: reported state snapshots             | Adopted balance measurements, overlap handling and READ snapshots; reported state on a date (positions, provider valuations, balances, card payables, and MyJCB's scheduled skip payments listed beside them, never added); reported holdings changes between two dates, served by a route, an agent read and a panel of the `/state` page ([ADR 0075](adr/0075-reported-holdings-change-between-dates.md))                                                                                                      | Adoption across sources on a date, dated identity, liabilities beyond provider statements                                                                                                                                                                    |
-| 9 + 13: prices and valuation            | Price contracts, pure valuation functions, fixed report artifacts with a list route and a read-only page ([ADR 0072](adr/0072-report-artifact-pages.md)); as-of price/FX selection under the owner's approved policies; the yen value of securities, deposits and BTC on a date                                                                                                                                                                                                                                                                              | Showing the asset value on a page and over MCP; debts; products without a reading                                                                                                                                                     |
+| 9 + 13: prices and valuation            | Price contracts, pure valuation functions, fixed report artifacts with a list route and a read-only page ([ADR 0072](adr/0072-report-artifact-pages.md)); as-of price/FX selection under the owner's approved policies; the yen value of securities, deposits and BTC on a date, with a route, a page and an agent read                                                                                                                                                                                          | Debts; products without a reading                                                                                                                                                                                                                            |
 | 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership                                                                                                                                                                                           |
 | 11: derived balances and positions      | Difference contracts and reconciliation readers; a pure fold from a start snapshot and adopted events, a commit-log knowledge selector, a query of up to 20 accounts at one cut, its route, agent tool, page ([ADR 0052](adr/0052-reconstructed-state-fold.md), [ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md), [ADR 0116](adr/0116-reconstructed-state-account-scope.md))                                                                                                                | Applying adopted events to a starting snapshot to reconstruct balances and quantities                                                                                                                                                                        |
 | 12 + 14: cost basis and P&L             | Input gates, some P&L decomposition functions, a pure lot/disposal-allocation engine over provisional inputs, and an adapter from selected revisions that answers unsupported until a securities writer exists ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md))                                                                                                                                                                                                                                     | A securities writer, transfers with carried cost, fee and FX evidence, persisted results, realized and unrealized P&L                                                                                                                                        |
-| 15: tax                                 | Refusal when required policy or inputs are missing                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Verified rules and tested outputs for a named jurisdiction, period and asset/account class                                                                                                                                                                   |
+| 15: tax                                 | Dropped: Kogane does not calculate tax. The policy gate still refuses a tax purpose                                                                                                                                                                                                                                                                                                                                                                                                                              | None                                                                                                                                                                                                                                                         |
 | 16: AI / MCP                            | Shared query/explanation/proposal service and transports; scoped audit, instrument-history, instrument-coverage, account-candidate, economic-readiness and dated reported-state reads; MCP operations applied by any MCP client Access admits, as itself ([ADR 0063](adr/0063-delegated-ai-operation-path.md), [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md))                                                                                                                                | Complete analysis and correction flows using the same services as the UI                                                                                                                                                                                     |
 
 Current implementation and limits are maintained in
@@ -491,7 +494,6 @@ account/instrument identity and data coverage
   → dated balances, holdings and liabilities
   → price/FX acquisition and valuation
   → lots, cost basis and P&L
-  → jurisdiction-specific tax outputs
 ```
 
 Rewards are a parallel workstream. UI and AI/MCP work accompany every stage.
@@ -756,22 +758,12 @@ from investment performance. Missing cost history prevents an exact result.
 
 Contract: [calculation policies and reports](calculation-and-reports.md).
 
-### Layer 15 — Jurisdiction- and period-specific tax outputs
+### Layer 15 — Tax outputs (dropped)
 
-Begin with one jurisdiction, tax period and asset/account class. Add verified
-rules, required inputs, calculation traces, independent reference examples and
-export together. JP/AU support remains a goal, not a present capability of the
-policy gate. Do not turn an investment P&L export into an implied tax result.
-
-Freeze each output with its inputs and rule versions. Corrections or new rules
-produce a new report that can be compared with the previous one.
-
-**Done when:** a report names its supported scope, traces results to events and
-applied rules, identifies missing information and passes independent expected
-examples for that scope.
-
-Contracts: [calculation policies and reports](calculation-and-reports.md),
-[design](design.md).
+Kogane does not calculate tax
+([no tax calculation](calculation-and-reports.md#no-tax-calculation)). It
+provides the numbers that do not depend on a taxpayer's premises, and an agent
+reads them over MCP.
 
 ### Layer 16 and product UI — Deliver with every stage
 

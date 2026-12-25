@@ -98,6 +98,28 @@ Deploy with its sha instead releases a commit whose own CI never ran: the
 dispatch is checked against `main` through the compare API, not against a CI
 result.
 
+Waiting releases are joined the same way (owner decision, 2026-12-25 05:51 UTC).
+The job in `deploy.yml` that calls the release job is in the concurrency group
+`newest-release` with GitHub's single pending slot, so while one release runs, a
+newer one replaces the one that waits. The replaced run ends as _cancelled_;
+that is not a failure. The newer run releases its commit too, because a release
+compares each Worker with its recorded commit and applies every pending
+migration in order. Two can wait while a rollback, a dispatch or a re-run holds
+`production-deploy`: one inside the group and one outside. On 2026-12-25, with
+about 14 minutes per release, 22 commits took 49 minutes on average from green
+CI to live, and 67 at most.
+
+- To see whether a commit is live, look for a successful Deploy run of that
+  commit or a later one, not for its own run.
+- A change that needs an earlier one to be live first, such as dropping a table
+  that the old code still reads, is merged only after a release with the earlier
+  change has succeeded. Migrations run before the Workers are replaced.
+- If the newer release fails, neither commit is fully live until a later release
+  succeeds. A replaced run can be run again: a re-run, like a dispatch, has a
+  group of its own and is never replaced.
+- CI runs that are run again don't share the group either, so an old commit
+  can't replace a newer one.
+
 The called release job holds the concurrency group `production-deploy` with
 `cancel-in-progress: false` and `queue: max`, so one production change runs at a
 time and queued requests wait instead of interrupting a migration or replacing
@@ -728,6 +750,12 @@ the newer one): a target recorded ahead of the commit is rolled back, one
 already at it is left alone, and one recorded behind it or never recorded at
 all refuses the run, because that would be a roll forward and a roll forward
 goes through `deploy.yml`.
+
+A release that comes after a rollback moves the Workers forward again, bad code
+included. So before dispatching a rollback, stop merging and cancel the Deploy
+run that waits; it does not run first, even when it is older, because it waits
+outside `production-deploy`. Merge the fix or the revert, and only then
+anything else.
 
 Before any target code is checked out, the current trusted workflow also
 requires that the target equal or descend from

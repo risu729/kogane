@@ -32,7 +32,7 @@ Collection, parsing and adoption are separate outcomes. A saved capture or an
 empty view does not prove complete source coverage. Vpass collector statement
 pages remain withheld from parsing pending card-identity continuity. Full
 transaction matching, reconstructed state, portfolio valuation, lots, cost
-basis, P&L and tax outputs are incomplete.
+basis and P&L are incomplete. Kogane does not calculate tax.
 
 The operator HTTP API can edit schedules and maintenance. Research is not
 automatically refreshed. MCP query/explanation/proposal tools,
@@ -50,7 +50,7 @@ expense, works for the representative cases (done 2026-11-08). Phase 3's
 done-when (coverage, collection requests and telling resolved from unresolved
 accounts and instruments) held on 2026-11-09; no account is resolved across
 sources yet. The next milestone is **non-card events and dated state**.
-Valuation, lots/P&L and tax follow; rewards can progress in parallel. See
+Valuation and lots/P&L follow; rewards can progress in parallel. See
 [current status](docs/current-status.md) for the bounded implementation
 assessment and [roadmap](docs/roadmap.md) for the delivery order and acceptance
 criteria.
