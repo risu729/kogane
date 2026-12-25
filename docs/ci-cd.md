@@ -328,14 +328,15 @@ and a rollback leaves a Worker already at its recorded commit alone. Only
 This happened on 2026-12-24 at 14:36 UTC, after both EPOS secrets were saved in
 the dashboard
 ([run 51603940622](https://github.com/risu729/kogane/actions/runs/51603940622)).
-To replace the mark, the `epos-worker` ledger entry is without `deployBackend`
-and `productionStrategy` for one release. It then goes through the retained
-Wrangler step (`wrangler-deploy-action` v1), whose `wrangler deploy` prints the
-same warning and continues in CI; Wrangler keeps the secrets the configuration
-does not name. The build leaves a cf build beside every Worker, and Wrangler
-4.177.0 refuses to deploy next to one, so the job removes the EPOS one first
-([run 51620227703](https://github.com/risu729/kogane/actions/runs/51620227703)
-failed on it). A later PR puts both fields back.
+To replace the mark, `deployBackend` and `productionStrategy` were taken out of
+the Worker's entry in `infra/deploy-order.json` for one release
+([#2206](https://github.com/risu729/kogane/pull/2206)). The Worker then went
+through the retained Wrangler step (`wrangler-deploy-action` v1). Its
+`wrangler deploy` prints the same warning and continues in CI, and keeps the
+secrets the configuration does not name. Wrangler 4.177.0 also refuses to deploy
+beside a cf build, which the job makes for every Worker, so the job had to
+remove that Worker's `.cloudflare/output` first
+([#2219](https://github.com/risu729/kogane/pull/2219)). All of it is undone.
 
 Until the Action can pass `--force`, set a secret that is not one of the four
 [Worker secrets](#worker-secrets) with

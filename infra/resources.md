@@ -218,7 +218,7 @@ No wrangler config.
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
-- Required secrets (names only): —
+- Required secrets (names only): EPOS_PASSWORD<br>EPOS_USER_ID
 
 ### `services/collector-globalpass`
 
