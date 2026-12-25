@@ -148,7 +148,8 @@ domain's `selectPrice` (`packages/domain/src/market-data.ts`) then filters,
 counting each removed row by a closed code (`recorded_after_known_at`,
 `rule_not_admitted`, `kind_not_admitted`, `price_not_positive`,
 `invalid_effective_time`, `basis_not_admitted`, `date_only_excluded`,
-`effective_at_or_after_bound`), and selects one price or refuses with
+`effective_at_or_after_bound`, `outside_capture_window` when the policy names
+the hours a rule's captures count in), and selects one price or refuses with
 `missing`, `sources_overlap` (two admitted rules with prices that could still
 be fresh), `time_incomparable`, `calendar_missing`, `stale` (ids and age
 reported, the price never used) or `disagree` (two prices at the top instant
@@ -337,6 +338,43 @@ total covers the listed holdings and values no cash balance; a holding of a
 `recent` snapshot (1–3 days old) is valued at prices for D; values rounded
 out of the pivot are rounded per holding before they are added; the whole
 query is not measured at scale.
+
+### Asset value on a date
+
+`queryPortfolioValue` (`packages/application/src/query/portfolio-value.ts`)
+answers what the direct sources listed on a date D is worth in yen, under the
+policies the owner approved
+([ADR 0056, amendment of 2026-12-24](adr/0056-as-of-price-fx-selection.md#amendment-2026-12-24-asset-value-on-a-date),
+which has the table of prices and periods). It takes a date and nothing else.
+
+Items are securities (valued by `valueHoldingsOnDate` above) and balances
+(`BALANCE_VALUE_RULES` in `packages/domain/src/portfolio-value.ts`). A deposit
+or cash is worth its stated balance, converted at SBI Shinsei's mid rate when
+it is not in yen; BTC is worth the yen amount SBI VC Trade states beside it. A
+valued item lists each price and rate with its amount, capture time and age. A
+balance of exactly zero is counted in `zeroBalances` and not listed.
+
+| Reason of an unvalued item | When                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `snapshot_stale`           | its capture is more than 3 days before D                                                |
+| `quantity_unknown`         | the stored amount is not exact                                                          |
+| `instrument_unresolved`    | the security has no current instrument mapping                                          |
+| `price_unavailable`        | no price to use; `detail` is the selection's code (`missing`, `stale`, `disagree`, …)   |
+| `rate_unavailable`         | no rate to use; `detail` is the code (`missing`, `stale`, `unsupported_pair`, …)        |
+| `provider_value_missing`   | the exchange stated no yen amount above zero beside the balance                         |
+| `unit_not_supported`       | a coin other than BTC                                                                   |
+| `balance_negative`         | a balance below zero is a debt, and debts are not part of this answer                   |
+| `balance_repeated`         | one account states the same metric and unit twice                                       |
+| `policy_mismatch`          | a selection of another policy was handed in; never expected                             |
+
+`total` adds the valued items of all sources and its status is always
+`partial`; it is null, not zero, when nothing is valued. `coverage` names what
+is never in it (`excluded`), the containers without a capture on D, the captures
+too old to use that listed nothing, the balances a usable capture did not state,
+and the balances no rule reads. Between a trade and its settlement a purchase is
+in the total as shares and as cash, and a sale as neither (the ADR has the
+reason). More than
+500 items is refused, never cut.
 
 ## 3. Rounding and P&L attribution are versioned inputs
 
