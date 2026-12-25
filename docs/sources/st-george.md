@@ -171,6 +171,19 @@ accounts:
 - "View eStatement" was not reached: the collector's search for the button
   waited for links of the date picker that had already gone.
 
+**eStatement list**, from a fourth requested run (09:43 UTC, `runId`
+`63e30cfa-f325-4c88-b890-39cd51acdd11`), of the savings account only:
+
+- The answer of `POST /ibank/viewStmt_processSubmit.action` is the same form,
+  now `#viewStmt_processSubmit`, with a table of one column: a heading, then one
+  row for each statement with its date in words. 23 months gave two.
+- Each statement links
+  `GET /ibank/viewStmt_processStatement.action?newPage&index`. What that answers
+  is not observed yet.
+- Every page of the bank took 10 to 14 seconds until its document was complete,
+  most of it after the bank's own answer had arrived. One account page took
+  over 15 seconds, so that run has no history search for that account.
+
 The daily run collects this history
 ([collector README](../../services/collector-st-george/README.md#evidence-and-coverage)).
 

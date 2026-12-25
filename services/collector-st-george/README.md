@@ -188,7 +188,8 @@ as soon as the page is open and before it is extracted: the forms with their
 method, route and controls, the controls outside a form, the links, buttons and
 elements with a click handler with their route, handler name and account card,
 the tables with their row count and row shapes, each account card with its field
-labels, the account page's field labels and the limits the page states. They
+labels, the field labels outside the cards, the limits the page states and each
+request that took three seconds or more (`slow`, its route and seconds). They
 exist to find how to read what is not collected yet
 ([#1246](https://github.com/risu729/kogane/issues/1246),
 [#1254](https://github.com/risu729/kogane/issues/1254),
@@ -197,18 +198,21 @@ the [source notes](../../docs/sources/st-george.md#page-structure-2026-12-25).
 
 Once every account is read, the run opens further pages
 (`container/further-pages.mjs`, 2026-12-25): first the history of every account
-([below](#evidence-and-coverage)), then the eStatement page and the eStatements
-of the last 23 months, which are only described with the same lines
-([#1254](https://github.com/risu729/kogane/issues/1254)). It follows the bank's
-own view link and presses its history search and its "View eStatement"; the
-browser refuses any other main-page address, any whose name says it requests,
-orders, confirms or changes something, any write by a script or an inner frame
-other than that search, and everything another tab would send. A `part: "step"`
-line says how each ended and names a refused route; the page of a history that
-could not be read is described as well. A login page, an HTTP 401, 403 or 429
-or a request for a code ends these steps. They stop 140 s after the run's start
-(the run may take 180 s), and a step that fails costs the run neither its
-balances nor another account's history.
+([below](#evidence-and-coverage)), beginning with the last, whose page is still
+open. Then come the eStatement page and the eStatements of the last 23 months,
+which are only described with the same lines
+([#1254](https://github.com/risu729/kogane/issues/1254)); of the first one
+listed, the `statement-file` step says whether the bank sends a PDF, and keeps
+nothing of it. It follows the bank's own view link and presses its history
+search and its "View eStatement"; the browser refuses any other main-page
+address, any whose name says it requests, orders, confirms or changes something,
+any write by a script or an inner frame other than that search, and everything
+another tab would send. A `part: "step"` line says how each ended and names a
+refused route; the page of a history that could not be read is described as
+well. A login page, an HTTP 401, 403 or 429 or a request for a code ends these
+steps. They stop 160 s after the run's start (the run may take 180 s), and a
+step that fails costs the run neither its balances nor another account's
+history.
 
 Describing a page makes no request. A line holds the ids, names, classes,
 handler names and routes the page's markup gives, with digits written as `#`; a
