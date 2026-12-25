@@ -195,7 +195,7 @@ test("harness applies every Layer B migration in order through 0181", () => {
     "0178_mufg_card_schedule.sql",
     "0179_jmb_miles_activity.sql",
     "0180_trade_event_kind.sql",
-      "0181_myjcb_jpoint_history_policy_1_0_3.sql",
+    "0181_myjcb_jpoint_history_policy_1_0_3.sql",
   ]);
   expect([...names].sort()).toEqual(names);
 });

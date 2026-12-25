@@ -306,7 +306,7 @@ Its points were collected nowhere, and they expire.
 - **The other three cards** stay `unsupported` without a request: the site
   answers their point pages with an error.
 
-`myjcb-jpoint-history` becomes 1.0.3, and migration 0180 moves its pin.
+`myjcb-jpoint-history` becomes 1.0.3, and migration 0181 moves its pin.
 
 The run of 2026-12-24 21:00 UTC published the root's 27 acquisition months with
 every expiry month, and kept a CSV, PDF and OFX file for each of the nine
