@@ -28,12 +28,12 @@ coverage are separate claims. Historical acceptance records are linked from the
 
 - The [Recruit ID Worker](../services/collector-recruit/README.md) reads the
   Recruit and Ponta balance pages as two connections. It is part of the release,
-  with both schedules disabled, and reads its login from
-  [Recludat](adr/0160-collector-logins-from-recludat.md). The first sign-in from
-  Browser Run, on 2026-12-25, was
-  [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run),
-  which the collector does not answer. Production ingestion and READ are
-  unverified.
+  with both schedules disabled. The first sign-in from Browser Run, on
+  2026-12-25 with the password, was
+  [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run).
+  The Worker now signs in with a passkey signature from
+  [Recludat](adr/0160-collector-logins-from-recludat.md), which is untried.
+  Production ingestion and READ are unverified.
   [Recruit](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
