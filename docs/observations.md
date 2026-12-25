@@ -441,6 +441,30 @@ or margin code keeps its id; a different date, side, quantity, price, trade
 currency, amount, settlement currency, account or security code gives another
 id).
 
+## Card-use notice mails (card-use-notice parser 1.0.0)
+
+2026-12-25. `card-use-notice@1.0.0` reads the mail SMBC Card or JCB sends within
+minutes of a card use ([ADR 0159](adr/0159-card-use-notice-mails.md)) into
+`card_use_notice_observations` (migration 0182), one row per mail:
+
+- `issuer_source_id`: `vpass` or `myjcb`, the source whose statement lists the
+  same use later
+- `notice_kind`: `purchase`, `cancellation` or `return`
+- `card_name` and `merchant` as printed
+- `usage_date` and `used_at`: the printed day, and the printed minute read as
+  Asia/Tokyo
+- `amount_text`, `amount_scale` and `currency`: the exact amount with the sign
+  the mail prints. A cancellation has been seen with either sign.
+- `mail_ref`: the SHA-256 of the original mail, which Fumi keeps
+- `delivered_to`: the address it arrived at
+- `observed_at`: when Fumi received it
+
+A missing, repeated or differently formed line, another kind, or a mail whose
+domain is not authenticated fails the parse with a `card_use_notice_*` code. The
+rows are not transactions, and nothing reads them yet. A published notice counts
+no economic row, so its cell carries `published_without_observations`. Like
+`aggregator_link_status`, the kind is declared outside `types.ts`.
+
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 
 2026-11-29. The owner asked to see MoneyForward's own update errors and when it
@@ -1098,7 +1122,8 @@ function `sbi-shinsei-txn-reference-no-v1`; a row a 0.1.2 run stored records
 none and stays refused (`identity_origin_unrecorded`).
 
 **Deploying is the re-parse.** The release is deployed by the CD release of the
-commit that merges it (`deploy.yml` releases every green CI run on main), so the
+commit that merges it or of a later one
+([joined releases](ci-cd.md#continuous-deployment)), so the
 owner's merge is the deploy decision. Rows of 0.1.2 runs stay refused; once the
 repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible
 instead. The repair lane's cyclic scan creates a 0.1.3 job for every stored

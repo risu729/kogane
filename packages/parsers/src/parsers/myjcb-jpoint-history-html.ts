@@ -32,10 +32,13 @@ const quantity = (node: Element): string => {
     return fail("quantity_unparsed");
   return BigInt(value.replaceAll(",", "")).toString();
 };
+/** The first column of a credit card and of a debit card. */
+const PAYMENT_MONTH = "獲得月（支払月）";
+const GRANT_MONTH = "獲得月（付与月）";
 const HEADERS = [
-  ["獲得月（支払月）", "獲得ポイント", "使用済ポイント", "失効ポイント", "ポイント残高"],
-  ["獲得月（支払月）", "当月獲得ポイント合計", "詳細"],
-  ["獲得月（支払月）", "失効予定ポイント", "失効予定月", "ステータス"],
+  ["獲得ポイント", "使用済ポイント", "失効ポイント", "ポイント残高"],
+  ["当月獲得ポイント合計", "詳細"],
+  ["失効予定ポイント", "失効予定月", "ステータス"],
 ] as const;
 /** Labels break across lines and SPANs in the markup; none contains a space. */
 const headerKey = (values: readonly string[]): string =>
@@ -137,6 +140,7 @@ export function normalizeJPointHistoryHtml(html: string, reportedTotal: string):
   if (panels.some((panel) => all(panel).filter((node) => cls(node, "tab-panel")).length !== 1))
     return fail("tab_nesting_unsupported");
   const tables = new Map<number, Element>();
+  const firstColumns = new Set<string>();
   for (const panel of panels) {
     if (!panel.sourceCodeLocation?.endTag) return fail("panel_incomplete");
     const wrappers = elements(panel).filter((n) => cls(n, "js-scrollable-tbl"));
@@ -153,10 +157,14 @@ export function normalizeJPointHistoryHtml(html: string, reportedTotal: string):
     const headCells = elements(heads[0]);
     if (headCells.some((n) => n.tagName !== "th")) return fail("header_unsupported");
     const key = headerKey(headCells.map(text));
-    const kind = HEADERS.findIndex((headers) => headerKey(headers) === key);
+    const first = [PAYMENT_MONTH, GRANT_MONTH].find((label) => key.startsWith(headerKey([label])));
+    if (first === undefined) return fail("header_unsupported");
+    const kind = HEADERS.findIndex((headers) => headerKey([first, ...headers]) === key);
     if (kind < 0 || tables.has(kind)) return fail("header_unsupported");
+    firstColumns.add(first);
     tables.set(kind, table);
   }
+  if (firstColumns.size !== 1) return fail("header_unsupported");
   const overview = tableRows(tables.get(0)!, 5),
     details = tableRows(tables.get(1)!, 3),
     expiry = tableRows(tables.get(2)!, 4);
@@ -199,5 +207,10 @@ export function normalizeJPointHistoryHtml(html: string, reportedTotal: string):
       status,
     };
   });
-  return readJPointHistory({ schemaVersion: JPOINT_HISTORY_SCHEMA, reportedTotal, rows });
+  return readJPointHistory({
+    schemaVersion: JPOINT_HISTORY_SCHEMA,
+    reportedTotal,
+    ...(firstColumns.has(GRANT_MONTH) ? { paymentTextBasis: "granted" } : {}),
+    rows,
+  });
 }

@@ -284,3 +284,31 @@ The refusal reasons added on 2026-12-21 named three causes in the runs of
 
 `myjcb-jpoint-history` and `myjcb-statement-document-metadata` become 1.0.2, and
 migration 0165 moves their two exact pins.
+
+## Amendment 2026-12-25: a debit card with its own J-POINT account
+
+The Kyoto JCB debit card reached by the display switch
+([ADR 0137](0137-myjcb-in-run-card-switch.md)) has a J-POINT account of its own
+([source observation](../sources/myjcb.md#which-cards-have-j-point-2026-12-25)).
+Its points were collected nowhere, and they expire.
+
+- **Product check.** `isObservedJPointProduct` also admits `京銀JCBデビット`.
+  The total and history become the units `<root>--kyoto-jcb-debit:j-point` and
+  `:j-point-history`, and a holding of their own. Points of two accounts are
+  never added into one holding. Its label is `MyJCB J-POINT（京銀JCBデビット）`;
+  the root's label does not change.
+- **First column.** The page is the one of the credit card, but its first header
+  is `獲得月（付与月）` (month granted) instead of `獲得月（支払月）` (payment
+  month). All three tables must use the same one. The normalized JSON then
+  carries `paymentTextBasis: "granted"`, and the parser publishes the text as
+  `grantMonthText`, never as `paymentMonthText`. Files without the key read as
+  before.
+- **The other three cards** stay `unsupported` without a request: the site
+  answers their point pages with an error.
+
+`myjcb-jpoint-history` becomes 1.0.3, and migration 0181 moves its pin.
+
+The run of 2026-12-24 21:00 UTC published the root's 27 acquisition months with
+every expiry month, and kept a CSV, PDF and OFX file for each of the nine
+card-months that offered them. `reward_expiry` and `document` are therefore
+`collected` in the catalogue.
