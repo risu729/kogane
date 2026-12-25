@@ -998,7 +998,9 @@ with a passkey signature in a fresh Browser Run session, opens the balance,
 statement and point pages and keeps the JSON
 [the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
 without the customer number. CORE 0186 seeds a disabled daily job at 07:40 JST.
-Nothing supplies the signature yet, so a run ends as `not-configured`.
+The [way to sign in](sources/sumishin-sbi-bank.md#what-each-sign-in-may-do) is
+not decided and nothing supplies the signature, so a run ends as
+`not-configured`.
 
 Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
 `balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`
