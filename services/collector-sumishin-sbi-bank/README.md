@@ -62,7 +62,8 @@ user name and password form is never used.
 One request that carries the signature may leave the browser. A second one is
 stopped, also when a redirect (307 or 308) asks for it; the run then ends as
 `login-unconfirmed`. The address the bank takes it at is not recorded, so the
-Worker looks for the signature in every request, as base64 or base64url.
+Worker looks for the signature in every request, in the forms that
+[`signatureFinder`](../../packages/collection/src/single-submit.ts) knows.
 
 A CAPTCHA, a one-time code or any page other than the home page ends the run, a
 notice of the bank included. Nothing is retried, and no notice is accepted.

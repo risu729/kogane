@@ -6,6 +6,7 @@ import puppeteer, {
 } from "@cloudflare/puppeteer";
 import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { installPasskeyBridge } from "../../../packages/collection/src/passkey-bridge";
+import { signatureFinder } from "../../../packages/collection/src/single-submit";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { SbiBankFailure, type Answer, type Failure, type MemberSession } from "./collection";
 import { arrival, control } from "./page";
@@ -44,15 +45,12 @@ function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<
  */
 async function limitRequests(browser: Browser, page: Page, trace: Trace) {
   const client = await browser.target().createCDPSession();
-  let signature: string | undefined;
+  let holds = (_text: string) => false;
   let sent = false;
   let reading = false;
-  // A page may write base64 or base64url, and a form escapes both.
-  const plain = (text: string) => text.replace(/%2B|\+/giu, "-").replace(/%2F|\//giu, "_");
   client.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
     const { method, url } = request;
-    const carries =
-      signature !== undefined && plain(url + (request.postData ?? "")).includes(signature);
+    const carries = holds(url) || holds(request.postData ?? "");
     const next =
       carries && sent
         ? "stop"
@@ -77,8 +75,8 @@ async function limitRequests(browser: Browser, page: Page, trace: Trace) {
   await tab.send("Network.setBypassServiceWorker", { bypass: true });
   await client.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   return {
-    onSignature: (value: string) => {
-      signature = value;
+    onSignature: (signature: string) => {
+      holds = signatureFinder(signature);
     },
     onlyReads: () => {
       reading = true;

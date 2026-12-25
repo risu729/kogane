@@ -11,7 +11,6 @@ import { pageShape, readPontaPoints, readRecruitPoints } from "../src/page-reade
 import { FORM, render, sample, siteRow } from "./markup";
 
 const LOGIN = ORIGIN + "/member/OIDCLogin/index/?client_id=synthetic";
-const SUBMIT = ORIGIN + "/member/OIDCLogin/doAuth";
 const browser = await chromium.launch({
   executablePath: process.env["CHROMIUM_PATH"] ?? chromium.executablePath(),
 });
@@ -44,26 +43,15 @@ async function readHtml(source: Source, html: string) {
   return read(source);
 }
 
-test("only the confirmed public form can submit one ordinary login", async () => {
+test("only the observed form, still empty, counts as the login page", async () => {
   await visit(LOGIN, FORM);
-  expect(await page.evaluate(loginForm, "empty" as const)).toBe("ready");
-  expect(await page.evaluate(loginForm, "submit" as const)).toBe("unsupported");
+  expect(await page.evaluate(loginForm)).toBe("ready");
   await page.locator("#mainEmail").fill("synthetic@example.invalid");
-  expect(await page.evaluate(loginForm, "identified" as const)).toBe("ready");
-  await page.locator("#passwordText").fill("synthetic");
-  expect(await page.evaluate(loginForm, "filled" as const)).toBe("ready");
+  expect(await page.evaluate(loginForm)).toBe("unsupported");
   expect(posts).toEqual([]);
-  const [state] = await Promise.all([
-    page.evaluate(loginForm, "submit" as const),
-    page.waitForURL(SUBMIT),
-  ]);
-  expect(state).toBe("ready");
-  expect(await page.evaluate(loginForm, "submit" as const)).toBe("unsupported");
-  expect(posts).toEqual([SUBMIT]);
 });
 
-test("a changed form or destination and a check are never submitted", async () => {
-  const before = posts.length;
+test("a changed form or destination and a check are recognized", async () => {
   for (const bad of [
     FORM.replace('method="post"', 'method="get"'),
     FORM.replace("doAuth", "unrelated"),
@@ -75,15 +63,15 @@ test("a changed form or destination and a check are never submitted", async () =
     FORM + FORM,
   ]) {
     await visit(LOGIN, bad);
-    expect(await page.evaluate(loginForm, "empty" as const)).toBe("unsupported");
+    expect(await page.evaluate(loginForm)).toBe("unsupported");
   }
   await visit(ORIGIN + "/member/other/", FORM);
-  expect(await page.evaluate(loginForm, "empty" as const)).toBe("unsupported");
+  expect(await page.evaluate(loginForm)).toBe("unsupported");
   for (const check of ['<input autocomplete="one-time-code">', "<p>画像認証</p>"]) {
     await visit(LOGIN, FORM + check);
-    expect(await page.evaluate(loginForm, "empty" as const)).toBe("challenge");
+    expect(await page.evaluate(loginForm)).toBe("challenge");
   }
-  expect(posts.length).toBe(before);
+  expect(posts).toEqual([]);
 });
 
 test("only the requested page without a sign-in or a check counts as signed in", async () => {

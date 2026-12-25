@@ -338,6 +338,9 @@ test("a sign-in that did not succeed leaves only the reads too", async () => {
     LOGIN_PAGE +
     `<input autocomplete="one-time-code"><script>setInterval(() => fetch("${MEMO}", { method: "POST" }), 50)</script>`;
   api["wpl020201/v2/doDecideMemoEdit"] = () => ({});
+  // The page stays: a sign-in that reached the home page before the first look
+  // at the field would have succeeded.
+  api["login"] = () => ({ next: "#" });
   const session = await open();
   expect(await code(session.signIn())).toBe("verification-required");
   arrived = [];
