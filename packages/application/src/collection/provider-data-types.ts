@@ -304,6 +304,19 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("term_deposit", 1244),
     missing("document", 1254),
   ],
+  // ドコモSMTBネット銀行: the yen ordinary deposit of the main account and the 13
+  // months its statement page offers (ADR 0161). Other deposits and loans are
+  // not read; usage checks watch the balance page for them. The points are
+  // stored without a parser (docs/sources/sumishin-sbi-bank.md).
+  "sumishin-sbi-bank": [
+    partial("balance", ["sumishin-sbi-bank-balance"], 456),
+    collected("cash_movement", ["sumishin-sbi-bank-activity"]),
+    missing("card_usage", 456),
+    missing("term_deposit", 456),
+    missing("reward_balance", 456),
+    missing("reward_activity", 456),
+    missing("reward_expiry", 456),
+  ],
   // V Point: balances by kind with expiry, and history pages
   // (docs/sources/v-point.md §4).
   "v-point": [

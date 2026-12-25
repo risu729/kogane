@@ -69,10 +69,10 @@ balance among the readings they lack. Afterwards the balance is part of the
 portfolio value. The known net keeps its own list of three banks and does not
 add this one; that needs a new policy.
 
-An informational issue reaches nobody by itself. The collector's pull request
-decides how rows of other products are reported. If one of the seven lists is
-missing or is no longer a list, the balance is refused. A list with a new name
-is not noticed.
+An informational issue reaches nobody by itself, so the collector also answers
+two [usage checks](0152-usage-checks.md) about rows of other products. If one of
+the seven lists is missing or is no longer a list, the balance is refused. A
+list with a new name is not noticed.
 
 The points page is not parsed yet. The fields of its expiry and history lists
 are not recorded, and the bank can show d POINT instead of its own points, which

@@ -292,6 +292,18 @@
       "productionStrategy": "deploy"
     },
     {
+      "name": "sumishin-sbi-bank-worker",
+      "path": "services/collector-sumishin-sbi-bank",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-sumishin-sbi-bank-collector",
+      "role": "producer",
+      "deploy": false,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "after": []
+    },
+    {
       "name": "smart-ex-worker",
       "path": "services/collector-smart-ex",
       "config": "wrangler.jsonc",

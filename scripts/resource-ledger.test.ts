@@ -271,6 +271,7 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
           "kogane-smart-ex-collector",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
+          "kogane-sumishin-sbi-bank-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
           "kogane-wester-collector",
@@ -481,6 +482,7 @@ describe("G0-06/G0-07/G5-15 a moved directory keeps its resource identities", ()
         "kogane-jal-mileage-bank-collector wrangler.jsonc",
         "kogane-wester-collector wrangler.jsonc",
         "kogane-smart-ex-collector wrangler.jsonc",
+        "kogane-sumishin-sbi-bank-collector wrangler.jsonc",
         "kogane-mufg-card-collector wrangler.jsonc",
         // Prepared only: disabled synthetic conformance, not a live deployment.
         "kogane-d1-conformance-20261009 wrangler.jsonc",
