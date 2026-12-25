@@ -240,7 +240,8 @@ test("a submitted login without an answer is unconfirmed and not sent again", as
   await session.close();
   await run.closed();
   expect(posts).toHaveLength(1);
-});
+  // It waits for the navigation limit, and a trace of a silent page adds more.
+}, 20_000);
 
 test("nothing is submitted once the run may no longer sign in", async () => {
   const session = await open({
