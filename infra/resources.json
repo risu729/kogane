@@ -675,6 +675,61 @@
       ]
     },
     {
+      "directory": "services/collector-jal-mileage-bank",
+      "workspace": "services",
+      "disposition": {
+        "source": "JAL Mileage Bank mileage detail page, ADR 0151",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-jal-mileage-bank",
+        "requiredVerification": "Verify the first passkey sign-in from Browser Run and the registered dataset before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-jal-mileage-bank/wrangler.jsonc",
+          "name": "kogane-jal-mileage-bank-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/collector-mizuho",
       "workspace": "services",
       "disposition": {
@@ -841,6 +896,61 @@
       ]
     },
     {
+      "directory": "services/collector-mufg-card",
+      "workspace": "services",
+      "disposition": {
+        "source": "My Digital Connect card inquiry, ADR 0148",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-mufg-card",
+        "requiredVerification": "Verify the first Browser Run collection, challenge stop and registered datasets before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-mufg-card/wrangler.jsonc",
+          "name": "kogane-mufg-card-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/collector-myjcb",
       "workspace": "services",
       "disposition": {
@@ -961,6 +1071,8 @@
         "proposedAction": "promote-service",
         "proposedTarget": "services/collector-recruit",
         "requiredVerification": "Verify the first Browser Run collection of each connection, the challenge stop and registered datasets before enabling the schedules",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
         "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
       },
       "workers": [
@@ -1198,6 +1310,61 @@
           "serviceBindings": [],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
+      "directory": "services/collector-smart-ex",
+      "workspace": "services",
+      "disposition": {
+        "source": "Smart EX points, ADR 0153",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-smart-ex",
+        "requiredVerification": "Verify the first Browser Run sign-in, its single submit and the registered datasets before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-smart-ex/wrangler.jsonc",
+          "name": "kogane-smart-ex-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
           ],
           "requiredSecretNames": [],
           "unextractedKeys": []
@@ -1584,6 +1751,61 @@
       ]
     },
     {
+      "directory": "services/collector-yodobashi",
+      "workspace": "services",
+      "disposition": {
+        "source": "Yodobashi Gold Point, ADR 0144",
+        "proposedAction": "promote-service",
+        "proposedTarget": "services/collector-yodobashi",
+        "requiredVerification": "Verify the first Browser Run sign-in, its single submit and the stored balance before enabling the schedule",
+        "executionStatus": "INTEGRATED_UNDEPLOYED",
+        "planLiveResourceStatus": "NOT_VERIFIED",
+        "liveResourceStatus": "LIVE(buckets=kogane-raw-evidence)"
+      },
+      "workers": [
+        {
+          "config": "services/collector-yodobashi/wrangler.jsonc",
+          "name": "kogane-yodobashi-collector",
+          "main": "src/schedule-entrypoint.ts",
+          "role": "not-deployed",
+          "liveWorker": false,
+          "crons": [],
+          "emailHandler": false,
+          "d1": [
+            {
+              "binding": "SCHEDULE_DB",
+              "databaseName": "kogane-raw-evidence",
+              "databaseId": "b335a887-250d-45c9-bd72-af83f35fdc60",
+              "live": true
+            }
+          ],
+          "r2": [
+            {
+              "binding": "DATA",
+              "bucket": "kogane-raw-evidence",
+              "live": true
+            }
+          ],
+          "kv": [],
+          "queueProducers": [],
+          "queueConsumers": [],
+          "durableObjects": [],
+          "durableObjectExports": [],
+          "durableObjectMigrations": [],
+          "containers": [],
+          "browserBinding": "BROWSER",
+          "vpcNetworks": [],
+          "serviceBindings": [],
+          "varNames": [
+            "COLLECTOR_SCHEMA_VERSION",
+            "RELEASE_SHA"
+          ],
+          "requiredSecretNames": [],
+          "unextractedKeys": []
+        }
+      ]
+    },
+    {
       "directory": "services/processor",
       "workspace": "services",
       "disposition": {
@@ -1751,6 +1973,30 @@
             {
               "binding": "SCHEDULE_EPOS",
               "service": "kogane-epos-collector"
+            },
+            {
+              "binding": "SCHEDULE_JAL_MILEAGE_BANK",
+              "service": "kogane-jal-mileage-bank-collector"
+            },
+            {
+              "binding": "SCHEDULE_RECRUIT",
+              "service": "kogane-recruit-collector"
+            },
+            {
+              "binding": "SCHEDULE_WESTER_POINTS",
+              "service": "kogane-wester-collector"
+            },
+            {
+              "binding": "SCHEDULE_YODOBASHI",
+              "service": "kogane-yodobashi-collector"
+            },
+            {
+              "binding": "SCHEDULE_SMART_EX",
+              "service": "kogane-smart-ex-collector"
+            },
+            {
+              "binding": "SCHEDULE_MUFG_CARD",
+              "service": "kogane-mufg-card-collector"
             }
           ],
           "varNames": [
@@ -1833,7 +2079,7 @@
     }
   ],
   "summary": {
-    "configCount": 29,
+    "configCount": 33,
     "deployedWorkerCount": 13,
     "crons": [],
     "queues": [
@@ -1913,9 +2159,11 @@
           "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
+          "kogane-jal-mileage-bank-collector",
           "kogane-mizuho-collector",
           "kogane-mobile-suica-collector-poc",
           "kogane-moneyforward-collector-poc",
+          "kogane-mufg-card-collector",
           "kogane-myjcb-collector-poc",
           "kogane-observation-pipeline",
           "kogane-observation-read-diagnostic",
@@ -1924,12 +2172,14 @@
           "kogane-sbi-collector-poc",
           "kogane-sbi-shinsei-collector-poc",
           "kogane-sbi-vc-session-poc",
+          "kogane-smart-ex-collector",
           "kogane-smbc-direct-backfill-poc",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
-          "kogane-wester-collector"
+          "kogane-wester-collector",
+          "kogane-yodobashi-collector"
         ]
       },
       {
@@ -1983,9 +2233,11 @@
           "kogane-epos-collector",
           "kogane-evidence-browser",
           "kogane-globalpass-collector-poc",
+          "kogane-jal-mileage-bank-collector",
           "kogane-mizuho-collector",
           "kogane-mobile-suica-collector-poc",
           "kogane-moneyforward-collector-poc",
+          "kogane-mufg-card-collector",
           "kogane-myjcb-collector-poc",
           "kogane-observation-pipeline",
           "kogane-observation-read-diagnostic",
@@ -1994,11 +2246,13 @@
           "kogane-sbi-collector-poc",
           "kogane-sbi-shinsei-collector-poc",
           "kogane-sbi-vc-session-poc",
+          "kogane-smart-ex-collector",
           "kogane-sony-bank-collector-poc",
           "kogane-st-george-collector",
           "kogane-vpass-collector-poc",
           "kogane-vpoint-collector-poc",
-          "kogane-wester-collector"
+          "kogane-wester-collector",
+          "kogane-yodobashi-collector"
         ]
       }
     ],

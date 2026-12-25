@@ -3,7 +3,7 @@
 --
 -- Idempotent: every INSERT is conditional on its own absence and every UPDATE
 -- converges one `active` flag, so applying this file twice changes nothing.
--- It is applied by an operator, never by a migration (docs/processor.md §10).
+-- Every release applies it after the CORE migrations (docs/processor.md §10).
 
 -- ingest client processor-shared-r2
 INSERT INTO ingest_clients (id, display_name, active)
@@ -18,6 +18,13 @@ INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
 SELECT 'processor-shared-r2', 'collector-epos'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-epos');
+INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-jal-mileage-bank', 'collector', 'Shared-R2 collector collector-jal-mileage-bank'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-jal-mileage-bank');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-jal-mileage-bank'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-jal-mileage-bank');
 INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-mizuho-bank', 'collector', 'Shared-R2 collector collector-mizuho-bank'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-mizuho-bank');
@@ -39,6 +46,13 @@ INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
 SELECT 'processor-shared-r2', 'collector-moneyforward-me'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-moneyforward-me');
+INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-mufg-card', 'collector', 'Shared-R2 collector collector-mufg-card'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-mufg-card');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-mufg-card'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-mufg-card');
 INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-myjcb', 'collector', 'Shared-R2 collector collector-myjcb'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-myjcb');
@@ -96,6 +110,13 @@ SELECT 'processor-shared-r2', 'collector-sbi-vc-trade'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sbi-vc-trade');
 INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-smart-ex', 'collector', 'Shared-R2 collector collector-smart-ex'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-smart-ex');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-smart-ex'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-smart-ex');
+INSERT INTO producers (id, kind, display_name)
 SELECT 'collector-smbc-direct', 'collector', 'Shared-R2 collector collector-smbc-direct'
 WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-smbc-direct');
 INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
@@ -151,6 +172,13 @@ INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
 SELECT 'processor-shared-r2', 'collector-wester-points'
 WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-wester-points');
+INSERT INTO producers (id, kind, display_name)
+SELECT 'collector-yodobashi', 'collector', 'Shared-R2 collector collector-yodobashi'
+WHERE NOT EXISTS (SELECT 1 FROM producers WHERE id = 'collector-yodobashi');
+INSERT INTO ingest_client_producers (ingest_client_id, producer_id)
+SELECT 'processor-shared-r2', 'collector-yodobashi'
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_producers
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-yodobashi');
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-epos', 'epos'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-epos' AND source_id = 'epos');
@@ -160,6 +188,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-epos' AND source_id = 'epos');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-epos' AND source_id = 'epos' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-jal-mileage-bank', 'jal'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-jal-mileage-bank' AND source_id = 'jal');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-jal-mileage-bank', 'jal', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-jal-mileage-bank' AND source_id = 'jal');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-jal-mileage-bank' AND source_id = 'jal' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-mizuho-bank', 'mizuho-bank'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-mizuho-bank' AND source_id = 'mizuho-bank');
@@ -187,6 +224,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-moneyforward-me' AND source_id = 'moneyforward-me');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-moneyforward-me' AND source_id = 'moneyforward-me' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-mufg-card', 'mufg-card'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-mufg-card' AND source_id = 'mufg-card');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-mufg-card', 'mufg-card', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-mufg-card' AND source_id = 'mufg-card');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-mufg-card' AND source_id = 'mufg-card' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-myjcb', 'myjcb'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-myjcb' AND source_id = 'myjcb');
@@ -260,6 +306,15 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-sbi-vc-trade' AND source_id = 'sbi-vc-trade' AND active <> 1;
 INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-smart-ex', 'smart-ex'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-smart-ex' AND source_id = 'smart-ex');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-smart-ex', 'smart-ex', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-smart-ex' AND source_id = 'smart-ex');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-smart-ex' AND source_id = 'smart-ex' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
 SELECT 'collector-smbc-direct', 'smbc-bank'
 WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-smbc-direct' AND source_id = 'smbc-bank');
 INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
@@ -331,3 +386,12 @@ WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
   WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-wester-points' AND source_id = 'wester');
 UPDATE ingest_client_routes SET active = 1
 WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-wester-points' AND source_id = 'wester' AND active <> 1;
+INSERT INTO producer_sources (producer_id, source_id)
+SELECT 'collector-yodobashi', 'yodobashi'
+WHERE NOT EXISTS (SELECT 1 FROM producer_sources WHERE producer_id = 'collector-yodobashi' AND source_id = 'yodobashi');
+INSERT INTO ingest_client_routes (ingest_client_id, producer_id, source_id, active)
+SELECT 'processor-shared-r2', 'collector-yodobashi', 'yodobashi', 1
+WHERE NOT EXISTS (SELECT 1 FROM ingest_client_routes
+  WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-yodobashi' AND source_id = 'yodobashi');
+UPDATE ingest_client_routes SET active = 1
+WHERE ingest_client_id = 'processor-shared-r2' AND producer_id = 'collector-yodobashi' AND source_id = 'yodobashi' AND active <> 1;

@@ -10,7 +10,7 @@ export class ScheduledCollection extends WorkerEntrypoint<Env> {
    * One accepted operations-API request for this collector's connection
    * (ADR 0048): checked against the closed connection table, then run as the
    * connection's alarm runs it, under the same execution lease, except that it
-   * reads all twelve months (ADR 0155).
+   * reads all twelve months (ADR 0158).
    */
   async runOperation(request: unknown): Promise<ScheduledResult> {
     return runCollectorOperation(request, "collector-moneyforward", (cron, time) =>

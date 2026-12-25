@@ -6,7 +6,7 @@ fragments for the latest 12 months available on screen, and each account's daily
 asset history, are stored as unmodified responses in private shared DATA
 (`kogane-raw-evidence`). A daily run reads the latest 3 months; the 1st and 15th
 in Tokyo and every requested run read all 12
-([ADR 0155](../../docs/adr/0155-recent-months-daily.md)).
+([ADR 0158](../../docs/adr/0158-recent-months-daily.md)).
 
 ## Runtime profile
 
@@ -49,6 +49,8 @@ in Tokyo and every requested run read all 12
   the whole period Money Forward keeps, which it erases when the link is
   deleted. If it can't be read, the run logs
   `moneyforward-asset-history-unavailable` and goes on.
+- The list of every link with its last and next update, before and after the
+  refresh described under the schedule.
 - A manifest per run (counts, SHA-256, byte sizes, R2 keys and failure stages).
 
 Response HTML contains balances/details, so its body is returned in neither

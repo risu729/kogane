@@ -57,7 +57,7 @@ export interface DelegatedExecution {
   confirmationDigest?: string;
   /** Exact settings operation and source attenuated by the resolved delegation. */
   schedule?: {
-    operation: "schedules.job.update" | "schedules.maintenance.update" | "schedules.survey.decide";
+    operation: "schedules.job.update" | "schedules.maintenance.update";
     source: string | null;
   };
   commandFamilies: readonly ("plan" | DecisionFamily)[];
@@ -114,11 +114,9 @@ export function validDelegatedExecution(value: unknown): value is DelegatedExecu
         Object.keys(v.schedule).length === 2 &&
         Object.keys(v.schedule).every((k) => ["operation", "source"].includes(k)) &&
         typeof (v.schedule as Record<string, unknown>).operation === "string" &&
-        [
-          "schedules.job.update",
-          "schedules.maintenance.update",
-          "schedules.survey.decide",
-        ].includes((v.schedule as { operation: string }).operation) &&
+        ["schedules.job.update", "schedules.maintenance.update"].includes(
+          (v.schedule as { operation: string }).operation,
+        ) &&
         ((v.schedule as Record<string, unknown>).source === null ||
           (typeof (v.schedule as Record<string, unknown>).source === "string" &&
             /^[a-z0-9-]{1,100}$/u.test((v.schedule as { source: string }).source))))) &&
@@ -136,11 +134,7 @@ export function executionFor(
 ): DelegatedExecution {
   let schedule: DelegatedExecution["schedule"];
   if (operation?.startsWith("schedules.")) {
-    if (
-      !["schedules.job.update", "schedules.maintenance.update", "schedules.survey.decide"].includes(
-        operation,
-      )
-    )
+    if (!["schedules.job.update", "schedules.maintenance.update"].includes(operation))
       throw new DelegatedOperationError("operation_not_delegable");
     delegatedCan(principal, operation as DelegationCapability);
     if (scope && scope.namespace !== "schedule-source")

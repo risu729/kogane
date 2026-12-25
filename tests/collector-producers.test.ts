@@ -32,12 +32,16 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as mufgCard from "../services/collector-mufg-card/src/storage.ts";
+import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
 import * as recruit from "../services/collector-recruit/src/inquiry.ts";
 import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
+import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiShinseiHistory from "../services/collector-sbi-shinsei/src/local/history-evidence.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
+import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
 import * as smbcDirect from "../services/collector-smbc-direct/src/shared-collection.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
@@ -109,6 +113,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       producer: prestiaBank.PRESTIA_BANK_PRODUCER,
     },
   ],
+  "collector-yodobashi": [
+    {
+      file: "src/storage.ts",
+      sourceName: "YODOBASHI_SOURCE",
+      source: yodobashi.YODOBASHI_SOURCE,
+      producerName: "YODOBASHI_PRODUCER",
+      producer: yodobashi.YODOBASHI_PRODUCER,
+    },
+  ],
   "collector-epos": [
     {
       file: "src/storage.ts",
@@ -116,6 +129,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: epos.EPOS_SOURCE,
       producerName: "EPOS_PRODUCER",
       producer: epos.EPOS_PRODUCER,
+    },
+  ],
+  "collector-jal-mileage-bank": [
+    {
+      file: "src/storage.ts",
+      sourceName: "JAL_MILEAGE_BANK_SOURCE",
+      source: jalMileageBank.JAL_MILEAGE_BANK_SOURCE,
+      producerName: "JAL_MILEAGE_BANK_PRODUCER",
+      producer: jalMileageBank.JAL_MILEAGE_BANK_PRODUCER,
     },
   ],
   "collector-recruit": [
@@ -141,6 +163,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: westerPoints.WESTER_POINTS_SOURCE,
       producerName: "WESTER_POINTS_PRODUCER",
       producer: westerPoints.WESTER_POINTS_PRODUCER,
+    },
+  ],
+  "collector-mufg-card": [
+    {
+      file: "src/storage.ts",
+      sourceName: "MUFG_CARD_SOURCE",
+      source: mufgCard.MUFG_CARD_SOURCE,
+      producerName: "MUFG_CARD_PRODUCER",
+      producer: mufgCard.MUFG_CARD_PRODUCER,
     },
   ],
   "collector-sbi-securities": [
@@ -175,6 +206,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: sbiVcTrade.SHARED_SOURCE,
       producerName: "PRODUCER",
       producer: sbiVcTrade.PRODUCER,
+    },
+  ],
+  "collector-smart-ex": [
+    {
+      file: "src/storage.ts",
+      sourceName: "SMART_EX_SOURCE",
+      source: smartEx.SMART_EX_SOURCE,
+      producerName: "SMART_EX_PRODUCER",
+      producer: smartEx.SMART_EX_PRODUCER,
     },
   ],
   "collector-smbc-direct": [

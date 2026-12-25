@@ -298,7 +298,7 @@ describe("Money Forward run counts are reported only when the collection finishe
       // Requested, so that the day the test runs does not change the month count.
       const result = await runSharedCollection(
         fixture(await syntheticProvider(accounts), data),
-        true,
+        "all",
       );
       expect(result.status).toBe("success");
       expect(result).toMatchObject(counts);

@@ -282,7 +282,7 @@ balance, CSV and statement are admitted.
 
 - Status: proposed until the PR merges
 - Date: 2026-12-24
-- Decision: [ADR 0155](0155-recent-months-daily.md)
+- Decision: [ADR 0158](0158-recent-months-daily.md)
 
 "Every later successful daily run recovers earlier missed dates" above now holds
 for the 1st and the 15th in Tokyo and for requested runs. A daily run requests

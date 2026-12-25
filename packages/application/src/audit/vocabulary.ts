@@ -100,9 +100,9 @@ export const AUTOMATIC_PRINCIPAL = {
  * The kinds of proposal a lane writes, as a lane record names them (plan
  * slice S7): the reconciliation proposal kinds of migration 0032 (stage A
  * pairs of the reconciliation sweep, the pending-to-posted candidates of the
- * purchase recognition lane), the card settlement candidates of migration 0044,
- * and the maintenance re-survey proposal kinds of migration 0069. Hyphenated,
- * since neither a reference nor a diff value admits an underscore.
+ * purchase recognition lane) and the card settlement candidates of migration
+ * 0044. Hyphenated, since neither a reference nor a diff value admits an
+ * underscore.
  */
 export const LANE_PROPOSAL_KINDS = [
   "reconciliation-provider-same",
@@ -113,16 +113,13 @@ export const LANE_PROPOSAL_KINDS = [
   "reconciliation-funded-by",
   "reconciliation-statement-covers",
   "card-settlement-candidate",
-  "maintenance-survey-new",
-  "maintenance-survey-changed",
-  "maintenance-survey-absent",
 ] as const;
 export type LaneProposalKind = (typeof LANE_PROPOSAL_KINDS)[number];
 /** An operation name; the closed list is `OPERATION_CATALOGUE`. */
 export const AUDIT_OPERATION = /^[a-z][a-z0-9.-]{0,63}$/u;
 /** A closed result code of the command, operations, schedule or agent API vocabularies. */
 export const AUDIT_RESULT_CODE = /^[a-z][a-z0-9_]{0,63}$/u;
-/** A closed reason code of one operation family (for example the survey decision's). */
+/** A closed reason code of one operation family. */
 export const AUDIT_REASON_CODE = /^[a-z][a-z0-9_-]{0,63}$/u;
 /** The operations API's idempotency key pattern (ADR 0063, section 4.3). */
 export const AUDIT_IDEMPOTENCY_KEY = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
@@ -158,7 +155,6 @@ export const AUDIT_REF_PATTERNS: readonly RegExp[] = [
   /^proposal:[0-9a-f]{32}$/u,
   new RegExp(`^schedule:${SOURCE_ID}(?:@[1-9][0-9]{0,8})?$`, "u"),
   new RegExp(`^maintenance-rule:${SOURCE_ID}(?:@[1-9][0-9]{0,8})?$`, "u"),
-  /^maintenance-survey-proposal:[1-9][0-9]{0,15}$/u,
   new RegExp(`^collection-lease:${SOURCE_ID}$`, "u"),
   new RegExp(`^source:${SOURCE_ID}$`, "u"),
   new RegExp(`^field:${FIELD_PATH}$`, "u"),

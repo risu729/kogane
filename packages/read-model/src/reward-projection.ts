@@ -52,9 +52,15 @@ import {
   type MembershipSqlRow,
   type RewardBucketSqlRow,
 } from "./rewards.ts";
+import {
+  V_POINT_ACTIVITY_WINDOW,
+  V_POINT_PROGRAM,
+  vPointActivityHistory,
+  type VPointActivitySqlRow,
+} from "./v-point-activity.ts";
 
 /** The shape of a stored reward input; a change of shape is a new identity. */
-export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v3";
+export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v4";
 
 /**
  * Bump to rebuild every estimate under new projection rules. v2: every row
@@ -64,9 +70,11 @@ export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v3";
  * bucket inputs are confined to the latest eligible published fetch run.
  * v5 adds the observed acquisition months of the selected J-POINT history
  * to the provider evidence stream. This rebuilds the published answer from
- * the same captured buckets even without a CORE revision change.
+ * the same captured buckets even without a CORE revision change. v6 reads
+ * the V Point history of the same run, so the basis names the newest listed
+ * movement (ADR 0049, amendment of 2026-12-24).
  */
-export const REWARD_PROJECTION_RELEASE = "reward-projection-v5";
+export const REWARD_PROJECTION_RELEASE = "reward-projection-v6";
 
 /** The zone whose day one capture is pinned to; see `REWARD_EVALUATION_CALENDAR`. */
 const EVALUATION_ZONE = "Asia/Tokyo";
@@ -104,13 +112,9 @@ export function rewardEvaluationInstant(now: string): string {
 }
 
 /**
- * The reward activity history the store can classify today: none. The V Point
- * history parser keeps the provider's `point_div` and `point_type` numbers
- * with the meaning `unmapped-provider-enum` (docs/sources/v-point.md §4.2);
- * Public UI labels confirm some enum names, but their qualifying-activity
- * classification and date basis under the terms remain unverified. No observed row is
- * called a qualifying activity, and the computed expiry of a regular bucket is
- * `unavailable` with `no_qualifying_activity_observed` instead of a deadline
+ * The history of a programme whose movements nothing classifies: every one but
+ * V Point (`vPointActivityHistory`). The computed expiry of its regular bucket
+ * is `unavailable` with `no_qualifying_activity_observed`, never a deadline
  * invented from the newest transaction (SC12, ADR 0049).
  */
 export const UNCLASSIFIED_REWARD_HISTORY: ActivityHistory = {
@@ -165,6 +169,8 @@ export interface RewardProjectionInputContent {
   providerSections?: RewardProviderExpirySection[];
   rules: ExpiryRuleSqlRow[];
   buckets: RewardBucketSqlRow[];
+  /** The V Point history rows of the run the V Point buckets came from. */
+  vPointActivity: VPointActivitySqlRow[];
   membership: MembershipSqlRow[];
   offers: ConversionOfferSqlRow[];
   simulations: SavedSimulationSqlRow[];
@@ -241,6 +247,7 @@ export async function rewardProjectionBuildDigest(): Promise<string> {
     conversionSearchRelease: CONVERSION_SEARCH_RELEASE,
     evaluationCalendar: REWARD_EVALUATION_CALENDAR,
     activityWindow: UNCLASSIFIED_REWARD_HISTORY.windowRef,
+    vPointActivityWindow: V_POINT_ACTIVITY_WINDOW,
     contractVersion: REWARD_PROJECTION_CONTRACT_VERSION,
   });
 }
@@ -393,6 +400,7 @@ export function buildRewardProjection(content: RewardProjectionInputContent): Re
   // An offer whose terms cannot be read is withheld, never a thrown build: a
   // simulation that names it is `not_reproducible` with its reason.
   const { offers, withheld } = readConversionOffers(content.offers);
+  const vPointHistory = vPointActivityHistory(content.vPointActivity);
   const estimates: RewardExpiryProjectionRow[] = [];
   const usedRules = new Set<string>();
 
@@ -407,7 +415,7 @@ export function buildRewardProjection(content: RewardProjectionInputContent): Re
       const estimate = estimateExpiry(
         rule,
         holding,
-        UNCLASSIFIED_REWARD_HISTORY,
+        holding.programId === V_POINT_PROGRAM ? vPointHistory : UNCLASSIFIED_REWARD_HISTORY,
         membership,
         clock,
         `context:reward-read:${REWARD_PROJECTION_RELEASE}:${evaluatedAt}`,

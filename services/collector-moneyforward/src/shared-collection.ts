@@ -49,7 +49,7 @@ export interface SharedRunInput {
   readonly startedAt: string;
   readonly completedAt: string;
   readonly status: CollectionManifest["status"];
-  /** Which months the run asked for (ADR 0155); the units' ranges name them. */
+  /** Which months the run asked for (ADR 0158); the units' ranges name them. */
   readonly range?: ReadRange;
   /**
    * Set only from a finished collection; absent, never 0, for a run that

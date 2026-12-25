@@ -12,7 +12,7 @@
 //   1. filter, counting every candidate it removes by a closed exclusion code
 //      (recorded after a known-at instant, rule, kind, a zero or negative
 //      amount, effective-time shape, basis, date-only policy, not strictly
-//      before the bound);
+//      before the bound, outside the policy's capture windows);
 //   2. nothing left                                   → `missing`;
 //   3. more than one admitted rule with a candidate that could still be fresh
 //      (on or after the freshness window's first day), and the policy
@@ -39,7 +39,7 @@
 // whose names say they are proposals. Nothing in production code uses them;
 // ADR 0056 lists the questions the owner has not decided.
 import type { RoundingInputs } from "./calculation.ts";
-import { canonicalZone, civilDateOfInstant } from "./civil-date.ts";
+import { canonicalZone, civilDateOfInstant, clockOfInstant } from "./civil-date.ts";
 import { canonicalDigest } from "./context.ts";
 import { hasExactKeys, isOneOf, isRecord, isRefList, isSafeInt, isText } from "./guards.ts";
 import { PRICE_KINDS, valueAtPrice, type PriceKind, type PriceObservation } from "./metrics.ts";
@@ -103,6 +103,7 @@ export const CANDIDATE_EXCLUSIONS = [
   "date_only_excluded",
   "effective_at_or_after_bound",
   "invalid_effective_time",
+  "outside_capture_window",
 ] as const;
 export type CandidateExclusion = (typeof CANDIDATE_EXCLUSIONS)[number];
 export type ExclusionCounts = Record<CandidateExclusion, number>;
@@ -145,6 +146,20 @@ export interface MarketCalendar {
   evidenceRefs: string[];
 }
 
+/**
+ * When a rule's price may have been captured, by the clock of the policy's
+ * zone: from `from` (inclusive) to `to` (exclusive, `24:00` for the end of the
+ * day) on the ISO weekdays listed. A provider field such as a "current price"
+ * is the closing price only outside the market's session, so a policy that
+ * wants the close names the hours that give it.
+ */
+export interface CaptureWindow {
+  ruleId: PriceRuleId;
+  weekdays: number[];
+  from: string;
+  to: string;
+}
+
 export interface PriceSelectionPolicy {
   policyId: string;
   /** Rules whose prices may be selected. Their order is a priority only under `priority-order`. */
@@ -163,6 +178,12 @@ export interface PriceSelectionPolicy {
    * (the read applies it); `latest-in-window`: any published price.
    */
   candidateScope: "latest-in-window" | "same-snapshot";
+  /**
+   * Absent: any time of day. Present: every admitted rule is named, and a
+   * price outside its rule's windows is not a candidate
+   * (`outside_capture_window`).
+   */
+  captureWindows?: CaptureWindow[];
 }
 
 /** How an amount out of the pivot is rounded: once, at the scale of the target unit. */
@@ -226,10 +247,35 @@ export function validFreshness(value: unknown): value is Freshness {
     : hasExactKeys(value, ["unit", "maxAgeDays", "calendarRef"]) && isText(value.calendarRef, 128);
 }
 
+const WINDOW_START = /^(?:[01]\d|2[0-3]):[0-5]\d$/u;
+const WINDOW_END = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/u;
+
+function validCaptureWindows(value: unknown, rules: readonly PriceRuleId[]): boolean {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 64) return false;
+  return (
+    value.every(
+      (window) =>
+        isRecord(window) &&
+        hasExactKeys(window, ["ruleId", "weekdays", "from", "to"]) &&
+        isOneOf(rules)(window.ruleId) &&
+        Array.isArray(window.weekdays) &&
+        window.weekdays.length > 0 &&
+        window.weekdays.every((day) => isSafeInt(day, 1, 7)) &&
+        new Set(window.weekdays).size === window.weekdays.length &&
+        typeof window.from === "string" &&
+        WINDOW_START.test(window.from) &&
+        typeof window.to === "string" &&
+        WINDOW_END.test(window.to) &&
+        window.from < window.to,
+    ) && rules.every((rule) => value.some((window) => window.ruleId === rule))
+  );
+}
+
 export function validPriceSelectionPolicy(value: unknown): value is PriceSelectionPolicy {
   return (
     isRecord(value) &&
     hasExactKeys(value, [
+      ...(Object.hasOwn(value, "captureWindows") ? ["captureWindows"] : []),
       "policyId",
       "admittedRules",
       "priceKinds",
@@ -248,7 +294,9 @@ export function validPriceSelectionPolicy(value: unknown): value is PriceSelecti
     validFreshness(value.freshness) &&
     isOneOf(DATE_ONLY_MODES)(value.dateOnly) &&
     isOneOf(MULTI_SOURCE_MODES)(value.multiSource) &&
-    isOneOf(CANDIDATE_SCOPES)(value.candidateScope)
+    isOneOf(CANDIDATE_SCOPES)(value.candidateScope) &&
+    (!Object.hasOwn(value, "captureWindows") ||
+      validCaptureWindows(value.captureWindows, value.admittedRules))
   );
 }
 
@@ -317,7 +365,7 @@ export function validMarketCalendar(value: unknown): value is MarketCalendar {
   return dates.every((date, index) => index === 0 || dates[index - 1]! < date);
 }
 
-function deepFrozen<T>(value: T): T {
+export function deepFrozen<T>(value: T): T {
   if (value !== null && typeof value === "object") {
     for (const item of Object.values(value)) deepFrozen(item);
     Object.freeze(value);
@@ -584,6 +632,8 @@ function exclusionOf(
   if (!policy.acceptedBases.includes(time.basis)) return "basis_not_admitted";
   if (time.kind === "local-date") {
     if (policy.dateOnly === "exclude") return "date_only_excluded";
+    // A date states no time of day, so it is in no capture window.
+    if (policy.captureWindows !== undefined) return "outside_capture_window";
     // A date of the policy's zone is wholly before the bound when it is not
     // after the as-of date. A date of another zone, or of none, lies within
     // two days of its value here (D − 2 … D + 2); only one certainly after the
@@ -595,7 +645,26 @@ function exclusionOf(
   }
   const order = instantOrder(time.value, bound.effectiveBefore);
   if (order === null) return "invalid_effective_time";
-  return order < 0 ? null : "effective_at_or_after_bound";
+  if (order >= 0) return "effective_at_or_after_bound";
+  return inCaptureWindow(time.value, candidate.claim.ruleId, policy)
+    ? null
+    : "outside_capture_window";
+}
+
+/** Whether an instant lies in one of the rule's capture windows; every instant does without any. */
+function inCaptureWindow(instant: string, ruleId: string, policy: PriceSelectionPolicy): boolean {
+  if (policy.captureWindows === undefined) return true;
+  const day = civilDateOfInstant(instant, policy.zone);
+  const clock = clockOfInstant(instant, policy.zone);
+  if (day === null || clock === null) return false;
+  const weekday = isoWeekday(civil(day));
+  return policy.captureWindows.some(
+    (window) =>
+      window.ruleId === ruleId &&
+      window.weekdays.includes(weekday) &&
+      window.from <= clock &&
+      clock < window.to,
+  );
 }
 
 const ZERO: ExactDecimal = { coefficient: "0", scale: 0 };

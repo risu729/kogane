@@ -114,7 +114,7 @@ Responses are bounded before buffering (256 KiB HTML, 2 MiB JSON and 4 MiB per
 PDF). A daily run downloads the documents of the current and previous month. The
 1st and the 15th in Tokyo, a requested run and a run that finds an unfinished
 walk download all of them
-([ADR 0155](../../docs/adr/0155-recent-months-daily.md)). A run retains at most
+([ADR 0158](../../docs/adr/0158-recent-months-daily.md)). A run retains at most
 48 MiB of PDFs and stops mailbox work before the shared collection start plus
 eleven minutes. If it cannot finish, the next stable identity is stored in
 operational `sbi_mailbox_progress` only after terminal persistence, with a
@@ -258,6 +258,13 @@ or cleared value is partial, not proof of that earlier window. Publication,
 complete retention counts and the 13-minute holder limit still require a
 scheduled production run to verify
 ([ADR 0096](../../docs/adr/0096-sbi-scheduled-execution-history.md)).
+
+Every run that reads the domestic side also answers whether the owner started
+to use a product or a kind of cash movement this collector leaves out
+(`src/usage-checks.ts`). The answers are usage-check reports of the financial
+terminal and change nothing else about the run
+([what each check reads](../../docs/sources/sbi-securities.md#2026-12-24-where-a-new-product-would-show),
+[ADR 0152](../../docs/adr/0152-usage-checks.md)).
 
 `yen-detail-history.json` and `foreign-cash-history.json` use
 `sbi-retained-cash-history-v1`. Every main-site run selects the observed

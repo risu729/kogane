@@ -66,6 +66,7 @@ function randomCase(random: Random): Case {
       excludedKinds: ["family-transfer-in"],
       extensionMonths: pick(random, [1, 6, 12]),
       endOfMonthPolicy: pick(random, ["clamp", "preserve-end-of-month"] as const),
+      lastDay: "anniversary",
       dateBasis: pick(random, ["provider-posted", "member-used"] as const),
     },
     deadlineCalendar: { zone: TOKYO, dayBoundary: "end-of-day", zoneBasis: "documented" },

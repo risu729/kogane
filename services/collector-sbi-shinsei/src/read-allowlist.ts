@@ -63,11 +63,22 @@ export const READ_ROUTE_CATALOG = [
   capturedRoute("account.inbox-list", "/SFC/app/AIAI_AccountInfomationAdapter/getInboxList"),
   capturedRoute("common.uiux-flag", "/SFC/app/AICM_CommonAdapter/getUiuxFlag"),
   capturedRoute("email.address", "/SFC/app/IFEM_EmailAdapter/getEmailAddress"),
-  route("yen-deposit.product-details", "/SFC/app/AIYD_YenDepositAdapter/getYenProductDetails"),
+  // The two holdings lists are read for the usage checks only
+  // (src/term-deposit-usage.ts, ADR 0152).
+  capturedRoute(
+    "yen-deposit.product-details",
+    "/SFC/app/AIYD_YenDepositAdapter/getYenProductDetails",
+    "sbi-shinsei-yen-holdings-v1",
+  ),
   capturedRoute(
     "yen-deposit.account",
     "/SFC/app/AIYD_YenDepositAdapter/getYenDepositAccount",
     "sbi-shinsei-yen-deposit-account-v1",
+  ),
+  capturedRoute(
+    "foreign-deposit.product-details",
+    "/SFC/app/AIFD_ForeignCurrencyDepositsAdapter/getForeignCurrencyProductDetails",
+    "sbi-shinsei-foreign-holdings-v1",
   ),
   capturedRoute(
     "reports.list",

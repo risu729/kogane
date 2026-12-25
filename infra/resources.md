@@ -14,7 +14,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 ## Summary
 
-- Wrangler configs: 29
+- Wrangler configs: 33
 - Distinct Workers that exist in the account: 13
 - Live Workers with no config in this repository: —
 - Live R2 buckets no config references: —
@@ -28,13 +28,13 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | test-read | `00000000-0000-0000-0000-000000000002` | no | kogane-evidence-browser-test |
 | kogane-d1-conformance-20261009 | `00000000-0000-4000-8000-000000000000` | no | kogane-d1-conformance-20261009 |
 | kogane-read | `320ebe31-a031-48a1-985f-0e6fabbd517a` | yes | kogane-evidence-browser<br>kogane-observation-pipeline<br>kogane-read-migrations |
-| kogane-raw-evidence | `b335a887-250d-45c9-bd72-af83f35fdc60` | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector |
+| kogane-raw-evidence | `b335a887-250d-45c9-bd72-af83f35fdc60` | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-jal-mileage-bank-collector<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-mufg-card-collector<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smart-ex-collector<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector<br>kogane-yodobashi-collector |
 
 ## R2 buckets
 
 | bucket | live | bound by |
 | --- | --- | --- |
-| kogane-raw-evidence | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smbc-direct-backfill-poc<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector |
+| kogane-raw-evidence | yes | kogane-epos-collector<br>kogane-evidence-browser<br>kogane-globalpass-collector-poc<br>kogane-jal-mileage-bank-collector<br>kogane-mizuho-collector<br>kogane-mobile-suica-collector-poc<br>kogane-moneyforward-collector-poc<br>kogane-mufg-card-collector<br>kogane-myjcb-collector-poc<br>kogane-observation-pipeline<br>kogane-observation-read-diagnostic<br>kogane-prestia-bank-collector<br>kogane-recruit-collector<br>kogane-sbi-collector-poc<br>kogane-sbi-shinsei-collector-poc<br>kogane-sbi-vc-session-poc<br>kogane-smart-ex-collector<br>kogane-smbc-direct-backfill-poc<br>kogane-sony-bank-collector-poc<br>kogane-st-george-collector<br>kogane-vpass-collector-poc<br>kogane-vpoint-collector-poc<br>kogane-wester-collector<br>kogane-yodobashi-collector |
 | test | no | kogane-evidence-browser-test |
 
 ## Queues
@@ -359,6 +359,32 @@ No wrangler config.
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELAY_PUBLIC_URL
 - Required secrets (names only): —
 
+### `services/collector-jal-mileage-bank`
+
+- Disposition (JAL Mileage Bank mileage detail page, ADR 0151): `promote-service` → services/collector-jal-mileage-bank
+- Required verification: Verify the first passkey sign-in from Browser Run and the registered dataset before enabling the schedule
+- Execution status: INTEGRATED_UNDEPLOYED (plan recorded `NOT_VERIFIED`)
+- Live resources: LIVE(buckets=kogane-raw-evidence)
+
+#### `kogane-jal-mileage-bank-collector` — `services/collector-jal-mileage-bank/wrangler.jsonc`
+
+- Role: not-deployed; exists in the account: no
+- Entry point: src/schedule-entrypoint.ts
+- D1: SCHEDULE_DB → kogane-raw-evidence `b335a887-250d-45c9-bd72-af83f35fdc60`
+- R2: DATA → kogane-raw-evidence
+- KV: —
+- Queues: —
+- Durable Objects: —
+- DO migration tags: —
+- Containers: —
+- Browser binding: BROWSER
+- VPC networks: —
+- Service bindings: —
+- Crons: —
+- Assets: —
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
+- Required secrets (names only): —
+
 ### `services/collector-mizuho`
 
 - Disposition (Mizuho direct collector integration, 2026-09-13): `promoted-to-service` → services/collector-mizuho
@@ -437,6 +463,32 @@ No wrangler config.
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>LINK_REFRESH_ENABLED
 - Required secrets (names only): —
 
+### `services/collector-mufg-card`
+
+- Disposition (My Digital Connect card inquiry, ADR 0148): `promote-service` → services/collector-mufg-card
+- Required verification: Verify the first Browser Run collection, challenge stop and registered datasets before enabling the schedule
+- Execution status: INTEGRATED_UNDEPLOYED (plan recorded `NOT_VERIFIED`)
+- Live resources: LIVE(buckets=kogane-raw-evidence)
+
+#### `kogane-mufg-card-collector` — `services/collector-mufg-card/wrangler.jsonc`
+
+- Role: not-deployed; exists in the account: no
+- Entry point: src/schedule-entrypoint.ts
+- D1: SCHEDULE_DB → kogane-raw-evidence `b335a887-250d-45c9-bd72-af83f35fdc60`
+- R2: DATA → kogane-raw-evidence
+- KV: —
+- Queues: —
+- Durable Objects: —
+- DO migration tags: —
+- Containers: —
+- Browser binding: BROWSER
+- VPC networks: —
+- Service bindings: —
+- Crons: —
+- Assets: —
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
+- Required secrets (names only): —
+
 ### `services/collector-myjcb`
 
 - Disposition (poc_disposition.csv): `promote-service` → services/collector-myjcb
@@ -493,7 +545,7 @@ No wrangler config.
 
 - Disposition (Recruit ID point pages, ADR 0142 and ADR 0146): `promote-service` → services/collector-recruit
 - Required verification: Verify the first Browser Run collection of each connection, the challenge stop and registered datasets before enabling the schedules
-- Execution status: undefined (plan recorded `undefined`)
+- Execution status: INTEGRATED_UNDEPLOYED (plan recorded `NOT_VERIFIED`)
 - Live resources: LIVE(buckets=kogane-raw-evidence)
 
 #### `kogane-recruit-collector` — `services/collector-recruit/wrangler.jsonc`
@@ -591,6 +643,32 @@ No wrangler config.
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION
+- Required secrets (names only): —
+
+### `services/collector-smart-ex`
+
+- Disposition (Smart EX points, ADR 0153): `promote-service` → services/collector-smart-ex
+- Required verification: Verify the first Browser Run sign-in, its single submit and the registered datasets before enabling the schedule
+- Execution status: INTEGRATED_UNDEPLOYED (plan recorded `NOT_VERIFIED`)
+- Live resources: LIVE(buckets=kogane-raw-evidence)
+
+#### `kogane-smart-ex-collector` — `services/collector-smart-ex/wrangler.jsonc`
+
+- Role: not-deployed; exists in the account: no
+- Entry point: src/schedule-entrypoint.ts
+- D1: SCHEDULE_DB → kogane-raw-evidence `b335a887-250d-45c9-bd72-af83f35fdc60`
+- R2: DATA → kogane-raw-evidence
+- KV: —
+- Queues: —
+- Durable Objects: —
+- DO migration tags: —
+- Containers: —
+- Browser binding: BROWSER
+- VPC networks: —
+- Service bindings: —
+- Crons: —
+- Assets: —
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
 - Required secrets (names only): —
 
 ### `services/collector-smbc-direct`
@@ -749,6 +827,32 @@ No wrangler config.
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
 - Required secrets (names only): —
 
+### `services/collector-yodobashi`
+
+- Disposition (Yodobashi Gold Point, ADR 0144): `promote-service` → services/collector-yodobashi
+- Required verification: Verify the first Browser Run sign-in, its single submit and the stored balance before enabling the schedule
+- Execution status: INTEGRATED_UNDEPLOYED (plan recorded `NOT_VERIFIED`)
+- Live resources: LIVE(buckets=kogane-raw-evidence)
+
+#### `kogane-yodobashi-collector` — `services/collector-yodobashi/wrangler.jsonc`
+
+- Role: not-deployed; exists in the account: no
+- Entry point: src/schedule-entrypoint.ts
+- D1: SCHEDULE_DB → kogane-raw-evidence `b335a887-250d-45c9-bd72-af83f35fdc60`
+- R2: DATA → kogane-raw-evidence
+- KV: —
+- Queues: —
+- Durable Objects: —
+- DO migration tags: —
+- Containers: —
+- Browser binding: BROWSER
+- VPC networks: —
+- Service bindings: —
+- Crons: —
+- Assets: —
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
+- Required secrets (names only): —
+
 ### `services/processor`
 
 - Disposition (plan 07 §1 + decision D1): `rename-directory` → services/processor
@@ -788,7 +892,7 @@ No wrangler config.
 - Containers: —
 - Browser binding: —
 - VPC networks: —
-- Service bindings: SCHEDULE_GLOBALPASS → kogane-globalpass-collector-poc<br>SCHEDULE_VPASS → kogane-vpass-collector-poc<br>SCHEDULE_MYJCB → kogane-myjcb-collector-poc<br>SCHEDULE_SBI_SECURITIES → kogane-sbi-collector-poc<br>SCHEDULE_SBI_SHINSEI → kogane-sbi-shinsei-collector-poc<br>SCHEDULE_SONY_BANK → kogane-sony-bank-collector-poc<br>SCHEDULE_SBI_VC_TRADE → kogane-sbi-vc-session-poc<br>SCHEDULE_MOBILE_SUICA → kogane-mobile-suica-collector-poc<br>SCHEDULE_MONEYFORWARD → kogane-moneyforward-collector-poc<br>SCHEDULE_VPOINT → kogane-vpoint-collector-poc<br>SCHEDULE_MIZUHO → kogane-mizuho-collector<br>SCHEDULE_ST_GEORGE → kogane-st-george-collector<br>SCHEDULE_PRESTIA_BANK → kogane-prestia-bank-collector<br>SCHEDULE_EPOS → kogane-epos-collector
+- Service bindings: SCHEDULE_GLOBALPASS → kogane-globalpass-collector-poc<br>SCHEDULE_VPASS → kogane-vpass-collector-poc<br>SCHEDULE_MYJCB → kogane-myjcb-collector-poc<br>SCHEDULE_SBI_SECURITIES → kogane-sbi-collector-poc<br>SCHEDULE_SBI_SHINSEI → kogane-sbi-shinsei-collector-poc<br>SCHEDULE_SONY_BANK → kogane-sony-bank-collector-poc<br>SCHEDULE_SBI_VC_TRADE → kogane-sbi-vc-session-poc<br>SCHEDULE_MOBILE_SUICA → kogane-mobile-suica-collector-poc<br>SCHEDULE_MONEYFORWARD → kogane-moneyforward-collector-poc<br>SCHEDULE_VPOINT → kogane-vpoint-collector-poc<br>SCHEDULE_MIZUHO → kogane-mizuho-collector<br>SCHEDULE_ST_GEORGE → kogane-st-george-collector<br>SCHEDULE_PRESTIA_BANK → kogane-prestia-bank-collector<br>SCHEDULE_EPOS → kogane-epos-collector<br>SCHEDULE_JAL_MILEAGE_BANK → kogane-jal-mileage-bank-collector<br>SCHEDULE_RECRUIT → kogane-recruit-collector<br>SCHEDULE_WESTER_POINTS → kogane-wester-collector<br>SCHEDULE_YODOBASHI → kogane-yodobashi-collector<br>SCHEDULE_SMART_EX → kogane-smart-ex-collector<br>SCHEDULE_MUFG_CARD → kogane-mufg-card-collector
 - Crons: —
 - Assets: —
 - Vars (names only): BALANCE_PROJECTION_ENABLED<br>COLLECTION_ACCOUNT_ID<br>COLLECTION_DATA_BUCKET<br>COLLECTION_INGEST_CLIENT<br>OPS_DISPATCH_ENABLED<br>PURCHASE_RECOGNITION_ENABLED<br>RECONCILIATION_ENABLED<br>RELEASE_CANDIDATES_ENABLED<br>RELEASE_SHA<br>REPORTS_ENABLED<br>REWARD_CLAIMS_ENABLED<br>REWARD_READ_PROJECTION_ENABLED<br>SCHEDULES_ENABLED<br>SHARED_R2_INGEST_ENABLED

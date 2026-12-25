@@ -38,6 +38,7 @@ import { IncomeHistoryError } from "../../../packages/parsers/src/parsers/sbi-in
 import { incomeHistoryInventoryComplete } from "./income-history";
 import { MailboxError } from "./mailbox-bootstrap";
 import type { MailboxUnit } from "./mailbox";
+import { sbiUsageChecks } from "./usage-checks";
 
 export const SBI_SECURITIES_SOURCE = "sbi-securities";
 export const SHARED_PRODUCER = "collector-sbi-securities";
@@ -108,11 +109,13 @@ export interface SbiSharedRun {
   readonly scope: CollectionScope;
   /** The trade-history window the trigger asked for, when it named one. */
   readonly window?: { readonly from: string; readonly to: string };
-  /** How far back the mailbox run downloaded documents (ADR 0155). */
+  /** How far back the mailbox run downloaded documents (ADR 0158). */
   readonly mailboxRange?: ReadRange;
   readonly artifacts: readonly Artifact[];
   readonly failures: readonly SharedFailure[];
   readonly mailboxUnits?: readonly MailboxUnit[];
+  /** What the usage check of other foreign currencies read (usage-checks.ts). */
+  readonly everyForeignCurrency?: unknown;
 }
 
 /** Core dependencies retain their old scope; supplements share their inputs. */
@@ -281,7 +284,8 @@ export async function sbiRunPlan(run: SbiSharedRun): Promise<PersistRunPlan> {
     ...(safeErrorCode === undefined ? {} : { safeErrorCode }),
     units,
     ranges,
-    reports: [],
+    // The checks read the domestic side only; the mailbox terminal repeats none.
+    reports: run.scope === "foreign" || run.mailboxUnits !== undefined ? [] : sbiUsageChecks(run),
     transformations: artifacts.flatMap((artifact, index) =>
       artifact.role === "provider_response" || artifact.role === "provider_document"
         ? []

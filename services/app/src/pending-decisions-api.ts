@@ -17,7 +17,6 @@ import { cardSettlementsAvailable } from "./card-settlements-api";
 import { commandsEnabled } from "./command-api";
 import { principalFor } from "./grants";
 import { assertMethod, HttpError, json, READ_METHODS } from "./http";
-import { schedulesServed } from "./schedule-tools";
 
 export { PENDING_DECISIONS_PATH };
 
@@ -35,7 +34,6 @@ export async function pendingDecisionsFor(
     served: {
       cardSettlements: await cardSettlementsAvailable(env),
       cardPurchases: await cardPurchasesAvailable(env),
-      schedules: schedulesServed(env),
       commands: commandsEnabled(env),
     },
     now: new Date().toISOString(),

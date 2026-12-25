@@ -1,7 +1,7 @@
-import { readJmbMileageBalance } from "../../../domain/src/jmb.ts";
+import { JMB_MILEAGE_MAX_BYTES, readJmbMileageBalance } from "../../../domain/src/jmb.ts";
 import type { ArtifactMeta, Parser } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
-import { decodeUtf8 } from "./util.ts";
+import { decodeUtf8, unitScopeAdmitted } from "./util.ts";
 
 function accepts(a: ArtifactMeta) {
   return a.sourceId === "jal" && a.dataset === "miles-balance" && a.mime === "application/json";
@@ -9,20 +9,20 @@ function accepts(a: ArtifactMeta) {
 
 export const jmbMileageBalance: Parser = {
   name: "jal-mileage-bank-miles-balance",
-  version: "1.0.0",
+  version: "2.1.0",
   accepts,
   parse(bytes, a) {
     if (
       !accepts(a) ||
-      bytes.length > 4 * 1024 ||
+      bytes.length > JMB_MILEAGE_MAX_BYTES ||
       a.url !== null ||
       a.fetchUnitKey !== "miles-balance" ||
       a.artifactKey !== "miles-balance.json" ||
       a.runWindow != null ||
       a.period != null ||
       (a.statementState != null && a.statementState !== "unknown") ||
-      a.runStatus !== "success" ||
-      a.runFailureCount !== 0
+      a.runStatus === "failed" ||
+      ((a.runStatus !== "success" || a.runFailureCount !== 0) && !unitScopeAdmitted(a))
     )
       throw new Error("jmb_mileage_unit_ineligible");
 
@@ -32,7 +32,7 @@ export const jmbMileageBalance: Parser = {
     } catch {
       throw new Error("jmb_mileage_json_invalid");
     }
-    const { amount, displayed } = readJmbMileageBalance(value);
+    const { amount, displayed, asOf, expiryDisplay } = readJmbMileageBalance(value);
     return {
       observations: [
         {
@@ -42,9 +42,10 @@ export const jmbMileageBalance: Parser = {
           instrument: "JMB_MILE",
           amountScale: 0,
           amountText: amount,
+          asOf,
           observedAt: a.fetchedAt,
-          rawLocator: "json:$.rows[0][1]",
-          extra: { _kogane: { amountBasis: "displayed-valid-miles", displayed } },
+          rawLocator: "json:$.balance[2]",
+          extra: { _kogane: { amountBasis: "displayed-valid-miles", displayed, expiryDisplay } },
         },
       ],
       warnings: [],
@@ -55,7 +56,7 @@ export const jmbMileageBalance: Parser = {
           issues: [],
           observedCount: 1,
           expectedCount: 1,
-          evidenceRefs: ["json:$.rows[0]"],
+          evidenceRefs: ["json:$.balance"],
         }),
       ],
     };

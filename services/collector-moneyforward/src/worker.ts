@@ -1,4 +1,4 @@
-import { readRange } from "../../../packages/collection/src/read-range";
+import { readRange, type ReadRange } from "../../../packages/collection/src/read-range";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -67,14 +67,16 @@ function sharedRunFailed(result: SharedResult): boolean {
  */
 /**
  * Module-only executor; the entrypoint exposes it solely through validated private RPC.
- * `requested`: an operations-API request, which reads every month again (ADR 0155).
+ * `range`: which months to ask for (ADR 0158).
  */
-export async function runSharedCollection(env: Env, requested = false): Promise<SharedResult> {
+export async function runSharedCollection(
+  env: Env,
+  range: ReadRange = readRange(new Date(), false),
+): Promise<SharedResult> {
   return withCollectionLease(env, "moneyforward-me", async () => {
     // One clock read: the terminal's startedAt and the month window agree.
     const started = new Date();
     const startedAt = started.toISOString();
-    const range = readRange(started, requested);
     const runId = crypto.randomUUID();
     const failures: CollectionFailure[] = [];
     let artifacts: readonly RawArtifact[] = [];
@@ -132,6 +134,7 @@ export async function runSharedCollection(env: Env, requested = false): Promise<
       trace.count("account-details", collection.accountDetailCount);
       trace.count("monthly-fragments", collection.monthlyFragmentCount);
       trace.count("asset-histories", collection.assetHistoryCount);
+      trace.count("link-lists", collection.linkListCount);
       counts = {
         accountDetailCount: collection.accountDetailCount,
         monthlyFragmentCount: collection.monthlyFragmentCount,
@@ -196,11 +199,14 @@ function failure(
 export async function alarmCollection(
   env: Env,
   _cron: string,
-  _scheduledTime: number,
+  scheduledTime: number,
+  /** An operations-API request, which reads every month again (ADR 0158). */
   requested = false,
 ): Promise<ScheduledResult> {
   try {
-    return scheduledResult(await runSharedCollection(env, requested));
+    return scheduledResult(
+      await runSharedCollection(env, readRange(new Date(scheduledTime), requested)),
+    );
   } catch (error) {
     return scheduledFailure(error);
   }

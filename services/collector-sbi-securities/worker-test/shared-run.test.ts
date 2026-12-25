@@ -289,7 +289,7 @@ describe("G1-02/G1-15 the SBI Securities run is written to the shared bucket, te
       unitKeys: ["domestic"],
     });
 
-    // A mailbox run that left older documents out asked for no snapshot (ADR 0155).
+    // A mailbox run that left older documents out asked for no snapshot (ADR 0158).
     const recent = { ...input, runId: `${input.runId}-recent`, mailboxRange: "recent" as const };
     await persistSbiRun(env.DATA, recent);
     const windowed = await readTerminal(env.DATA, "sbi-securities", recent.runId);

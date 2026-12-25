@@ -175,7 +175,7 @@ never sees it and nothing expires it (本人操作待ち).
   contract).
 - The collector runs its connection's daily scope, and for some sources the
   whole history as well (since 2026-12-24,
-  [ADR 0155](0155-recent-months-daily.md#what-a-requested-run-reads)).
+  [ADR 0158](0158-recent-months-daily.md#what-a-requested-run-reads)).
   A requested window is stored with the request and is **not** applied
   (`scope: "collector_default"`).
 

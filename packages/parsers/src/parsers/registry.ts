@@ -13,6 +13,7 @@ import { prestiaBankBalances } from "./prestia-bank-html.ts";
 import { prestiaBankStatement } from "./prestia-bank-statement.ts";
 import { recruitPointBalances } from "./recruit-point.ts";
 import { jmbMileageBalance } from "./jmb.ts";
+import { jmbMileageActivity } from "./jmb-activity.ts";
 import { merpayPointsBalance } from "./merpay.ts";
 import { mercariSalesHistory } from "./mercari.ts";
 import { mufgCardOverview, mufgCardConfirmedUsage } from "./mufg-card.ts";
@@ -38,6 +39,7 @@ import { myJcbJPointBalance } from "./myjcb-jpoint.ts";
 import { myJcbJPointHistory } from "./myjcb-jpoint-history.ts";
 import { dPointBalance, dPointHistory } from "./d-point.ts";
 import { smartExPointsBalance, smartExPointsHistory } from "./smart-ex.ts";
+import { smartExUsageHistory } from "./smart-ex-usage.ts";
 import {
   eposMonthlyUsage,
   eposPayments,
@@ -110,6 +112,7 @@ export const PARSERS: readonly Parser[] = [
   dPointHistory,
   smartExPointsBalance,
   smartExPointsHistory,
+  smartExUsageHistory,
   eposMonthlyUsage,
   eposPayments,
   eposPaymentHistory,
@@ -158,6 +161,7 @@ export const PARSERS: readonly Parser[] = [
   vpassCreditSnapshot,
   recruitPointBalances,
   jmbMileageBalance,
+  jmbMileageActivity,
   merpayPointsBalance,
   mercariSalesHistory,
   moppyBalance,

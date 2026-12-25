@@ -28,13 +28,17 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as mufgCard from "../services/collector-mufg-card/src/storage.ts";
 import * as recruit from "../services/collector-recruit/src/inquiry.ts";
+import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
+import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
+import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
 import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
 import * as vpoint from "../services/collector-vpoint/src/shared-run.ts";
 
@@ -47,15 +51,19 @@ const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-myjcb": myjcb.SOURCE,
   "collector-prestia-bank": prestiaBank.PRESTIA_BANK_SOURCE,
   "collector-epos": epos.EPOS_SOURCE,
+  "collector-mufg-card": mufgCard.MUFG_CARD_SOURCE,
   // One Worker, one connection for each of its two member pages (ADR 0142).
   "collector-recruit": [recruit.RECRUIT_POINT_SOURCE, recruit.PONTA_SOURCE],
+  "collector-yodobashi": yodobashi.YODOBASHI_SOURCE,
   "collector-sbi-securities": sbiSecurities.SBI_SECURITIES_SOURCE,
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
+  "collector-smart-ex": smartEx.SMART_EX_SOURCE,
   "collector-sony-bank": sonyBank.SOURCE,
   "collector-st-george": stGeorge.ST_GEORGE_SOURCE,
   "collector-vpass": vpass.SOURCE,
   "collector-vpoint": vpoint.VPOINT_SOURCE,
+  "collector-jal-mileage-bank": jalMileageBank.JAL_MILEAGE_BANK_SOURCE,
   "collector-wester-points": westerPoints.WESTER_POINTS_SOURCE,
 };
 
@@ -146,13 +154,19 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-prestia-bank": "this.#run(cron, time, true)",
   // A requested run reads every offered month (ADR 0026).
   "collector-globalpass": "this.#run(cron, time, true)",
-  // Twelve months (ADR 0155).
+  // Twelve months (ADR 0158).
   "collector-moneyforward": "this.#run(cron, time, true)",
-  // Every delivered document (ADR 0155).
+  // Every delivered document (ADR 0158).
   "collector-sbi-securities": "this.#run(cron, time, true)",
-  // The whole ledger (ADR 0155).
+  // The whole ledger (ADR 0158).
   "collector-sony-bank": "this.#run(cron, time, true)",
-  // Every report document (ADR 0155).
+  // Not a login decision: a requested run reads every month of the history.
+  "collector-smart-ex": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every month of the activity.
+  "collector-jal-mileage-bank": "this.#run(cron, time, true)",
+  // Not a login decision either: a requested run reads every confirmed month.
+  "collector-mufg-card": "this.#run(cron, time, true)",
+  // Every report document (ADR 0158).
   "collector-sbi-vc-trade":
     'requested: true,\n        forceReauth: accepted.action === "refresh-session",',
 };
@@ -196,10 +210,8 @@ describe("collector entrypoints", () => {
       expect(read("schedule-entrypoint.ts")).toContain(
         "return alarmCollection(this.env, cron, scheduledTime, requested)",
       );
-      // The alarm's handler hands the choice on instead of making its own.
-      expect(read("worker.ts")).toMatch(
-        /\b(?:readWindow\(new Date\(\), requested\)|runSharedCollection\(env, requested\)|durableRunIds\.push\(runId\), requested\))/u,
-      );
+      // The alarm's handler hands on the choice and the time the run was due.
+      expect(read("worker.ts")).toContain("new Date(scheduledTime), requested)");
     }
   });
 
@@ -214,7 +226,7 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment), and some read more on one (ADR 0155).
+      // (ADR 0069, 2026-11-08 amendment), and some read more on one (ADR 0158).
       // The rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");

@@ -36,11 +36,13 @@ export interface MoneyForwardCollection {
   monthlyFragmentCount: number;
   /** Below `accountDetailCount` when an account's history could not be read. */
   assetHistoryCount: number;
+  /** 0 when the list of every link could not be read, 2 when a link was pressed and it was read again. */
+  linkListCount: number;
 }
 
 /**
  * How many calendar months, the current JST month included, each account is asked
- * for. The current month and the two before it are the ones seen to change (ADR 0155).
+ * for. The current month and the two before it are the ones seen to change (ADR 0158).
  */
 const MONTH_WINDOW: Record<ReadRange, number> = { all: 12, recent: 3 };
 
@@ -189,9 +191,18 @@ export async function collectMoneyForward(options: {
   let accountsHtml = await accounts.response.text();
   if (looksSignedOut(accountsHtml))
     throw new MoneyForwardProtocolError("session-not-authenticated");
+  const linkLists: string[] = [];
   if (options.linkRefresh) {
     onStage("link-refresh");
-    const refreshed = await runLinkRefresh(options.linkRefresh, cookies.clone(), fetcher);
+    const refreshed = await runLinkRefresh(
+      options.linkRefresh,
+      cookies.clone(),
+      fetcher,
+      (json) => {
+        // The first list, and the last one read while waiting for the updates.
+        linkLists[Math.min(linkLists.length, 1)] = json;
+      },
+    );
     if (refreshed) ({ cookies, accountsHtml } = refreshed);
     onStage("accounts-index");
   }
@@ -203,6 +214,12 @@ export async function collectMoneyForward(options: {
       mediaType: "text/html; charset=utf-8",
       body: accountsHtml,
     },
+    ...linkLists.map((json, index) => ({
+      dataset: "link-list",
+      filename: `link-list-${index === 0 ? "before" : "after"}.json`,
+      mediaType: "application/json",
+      body: json,
+    })),
   ];
   let monthlyFragmentCount = 0;
   let assetHistoryCount = 0;
@@ -292,6 +309,7 @@ export async function collectMoneyForward(options: {
     accountDetailCount: detailPaths.length,
     monthlyFragmentCount,
     assetHistoryCount,
+    linkListCount: linkLists.length,
   };
 }
 
@@ -353,6 +371,8 @@ async function assetHistory(
 
 /** One request of the refresh, its body included. */
 const REFRESH_REQUEST_TIMEOUT_MS = 20_000;
+/** The whole refresh, its sign-in and the second index included; the waits end at five minutes. */
+const REFRESH_TIMEOUT_MS = 6 * 60 * 1000;
 
 /**
  * The index read again after the refresh, with the session as the refresh left
@@ -363,18 +383,25 @@ async function runLinkRefresh(
   refresh: NonNullable<Parameters<typeof collectMoneyForward>[0]["linkRefresh"]>,
   cookies: CookieJar,
   fetcher: Fetcher,
+  onList: (json: string) => void,
 ): Promise<{ cookies: CookieJar; accountsHtml: string } | null> {
+  const whole = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
   const bounded: Fetcher = (input, init) =>
-    fetcher(input, { ...init, signal: AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS) });
+    fetcher(input, {
+      ...init,
+      signal: AbortSignal.any([whole, AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS)]),
+    });
   try {
     const result = await refreshLinks({
-      open: (url) => followGetRedirects(url, cookies, bounded),
+      open: async (url) =>
+        selectActiveAccount(await followGetRedirects(url, cookies, bounded), cookies, bounded),
       send: (url, init) => {
         const headers = new Headers({ ...BROWSER_HEADERS, origin: ACCOUNT_ORIGIN });
         new Headers(init.headers).forEach((value, name) => headers.set(name, value));
         headers.set("referer", `${ACCOUNT_ORIGIN}/`);
         return fetchWithCookies(url, { ...init, headers }, cookies, bounded);
       },
+      onList,
       beforePress: refresh.beforePress,
       secret: refresh.secret ?? (() => {}),
       sleep: refresh.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
