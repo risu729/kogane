@@ -62,7 +62,8 @@ import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
 import { jmbMileageBalance } from "../src/parsers/jmb.ts";
-import { jmbFixture } from "./jmb-fixture.ts";
+import { jmbMileageActivity } from "../src/parsers/jmb-activity.ts";
+import { jmbActivityMonth, jmbEmptyMonth, jmbFixture } from "./jmb-fixture.ts";
 import { merpayPointsBalance } from "../src/parsers/merpay.ts";
 import { merpayFixture } from "./merpay-fixture.ts";
 import { mercariSalesHistory } from "../src/parsers/mercari.ts";
@@ -529,6 +530,25 @@ export const CONTRACT_PARSERS: ContractParser[] = [
     {
       "valid-miles": json(jmbFixture()),
       "other-page": json({ ...jmbFixture(), title: "JAL | 会員ログイン" }),
+    },
+  ),
+  cases(
+    jmbMileageActivity,
+    meta("jal", "miles-activity", {
+      artifactKey: "miles-activity/2096-02.json",
+      fetchUnitKey: "miles-activity:2096-02",
+    }),
+    {
+      "window-rows": json(jmbActivityMonth()),
+      "explicit-empty": json(jmbEmptyMonth("2096-02")),
+      "other-signs": json({
+        ...jmbActivityMonth(),
+        rows: [
+          ["96/02/01", "架空の特典交換", "-300", "0", "-300", "700", "0", "0"],
+          ["96/02/02", "架空の調整", "20", "-20", "0", "700", "0", "0"],
+        ],
+      }),
+      "lost-row": json({ ...jmbActivityMonth(), rows: jmbActivityMonth().rows.slice(1) }),
     },
   ),
   cases(

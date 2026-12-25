@@ -33,6 +33,7 @@ import worker from "../src/worker";
 import { CONTINUATION_INPUTS, PAGING_WAITING, PAGING_WALKED } from "./paging-registry";
 import { HOLDING_CHANGE_STATUSES } from "../../../packages/domain/src/holdings-change.ts";
 import { HOLDINGS_CHANGE_SUMMARY_PAGE_SIZES } from "../../../packages/domain/src/holdings-change-summary.ts";
+import { MEASURE_VIEWS } from "../../../packages/observation-shared/src/api-schema.ts";
 import { VALUE_STATUSES } from "../../../packages/domain/src/values.ts";
 import {
   OPERATION_CATALOGUE,
@@ -557,6 +558,50 @@ describe("one paging contract across the published tools (ADR 0128)", () => {
       expect(tool.description, name).toContain("`next.arguments`");
       expect(tool.description, name).toContain("`paging`");
     }
+  });
+});
+
+describe("one name per selector across the published tools (ADR 0128, amendment 2026-11-22)", () => {
+  /** Every named property of an input schema, at any depth, with its own schema. */
+  function namedInputs(schema: unknown): [string, Record<string, unknown>][] {
+    if (Array.isArray(schema)) return schema.flatMap(namedInputs);
+    if (schema === null || typeof schema !== "object") return [];
+    return Object.entries(schema).flatMap(([keyword, value]) =>
+      keyword === "properties"
+        ? [
+            ...(Object.entries(value as object) as [string, Record<string, unknown>][]),
+            ...Object.values(value as object).flatMap(namedInputs),
+          ]
+        : namedInputs(value),
+    );
+  }
+
+  it("picks what a tool answers with `view` and the measure with `measure`, never another name", async () => {
+    const tools = (await publishedDefinitions()) as unknown as {
+      name: string;
+      inputSchema: unknown;
+    }[];
+    const measured: string[] = [];
+    for (const tool of tools)
+      for (const [name, schema] of namedInputs(tool.inputSchema)) {
+        expect(["collection", "page"], tool.name).not.toContain(name);
+        const isMeasure = MEASURE_VIEWS.some((value) =>
+          ((schema["enum"] ?? []) as readonly unknown[]).includes(value),
+        );
+        if (name === "view") expect(isMeasure, tool.name).toBe(false);
+        if (name === "measure") {
+          expect(schema["enum"], tool.name).toEqual([...MEASURE_VIEWS]);
+          measured.push(tool.name);
+        }
+      }
+    // Every tool whose rows have a measure, so the loop above saw them.
+    expect(measured.sort()).toEqual([
+      "kogane.balances.read",
+      "kogane.context.open",
+      "kogane.financial.query",
+      "kogane.observations.list",
+      "kogane.store.read",
+    ]);
   });
 });
 

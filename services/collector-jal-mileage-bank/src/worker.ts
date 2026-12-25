@@ -7,6 +7,7 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
+import { requestedMonths } from "./activity";
 import { collect, JmbFailure } from "./collection";
 import { readPasskey } from "./passkey";
 import { persistJalMileageBankRun } from "./storage";
@@ -16,7 +17,11 @@ interface Dependencies {
   persist: typeof persistJalMileageBankRun;
 }
 
-async function execute(env: Env, overrides: Partial<Dependencies>): Promise<ScheduledResult> {
+async function execute(
+  env: Env,
+  everyMonth: boolean,
+  overrides: Partial<Dependencies>,
+): Promise<ScheduledResult> {
   const { launch, persist } = {
     launch: openSession,
     persist: persistJalMileageBankRun,
@@ -29,6 +34,7 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
     const answers: string[] = [];
     const data = await collect(
       startedAt,
+      { months: requestedMonths(startedAt, everyMonth), whole: everyMonth },
       (proceed) => {
         // The Worker is deployed before the owner sets the secret.
         const passkey = readPasskey(env.JMB_PASSKEY_JSON ?? "");
@@ -49,12 +55,20 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
       signal,
     );
     signal.throwIfAborted();
+    const activityErrors = data.activity.flatMap((row) => ("error" in row ? [row.error] : []));
     const outcome = {
       runId,
-      status: "error" in data.result ? "failed" : "success",
+      status:
+        "body" in data.result && !activityErrors.length
+          ? "success"
+          : "error" in data.result && activityErrors.length === data.activity.length
+            ? "failed"
+            : "partial",
       ...("error" in data.result
         ? { error: data.result.error }
         : { expiryDisplay: data.result.expiryDisplay }),
+      activityCount: data.activity.length - activityErrors.length,
+      activityErrors: [...new Set(activityErrors)],
       loginAnswers: answers,
       closeFailed: data.closeFailed,
     };
@@ -75,14 +89,14 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
   return scheduledResult(body);
 }
 
+/** `everyMonth` reads all months the activity offers instead of the recent ones. */
 export async function alarmCollection(
   env: Env,
-  _cron: string,
-  _scheduledTime: number,
+  everyMonth: boolean,
   overrides: Partial<Dependencies> = {},
 ): Promise<ScheduledResult> {
   try {
-    return await execute(env, overrides);
+    return await execute(env, everyMonth, overrides);
   } catch (error) {
     return scheduledFailure(error);
   }

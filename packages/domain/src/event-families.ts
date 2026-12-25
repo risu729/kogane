@@ -337,6 +337,18 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     ],
   },
   {
+    sourceId: "jal",
+    parserName: "jal-mileage-bank-miles-activity",
+    observationKinds: ["transaction"],
+    identity: identity("none"),
+    statuses: {
+      kind: "closed",
+      values: ["reported-increase", "reported-decrease", "reported-unchanged"],
+    },
+    providerLinks: NO_LINK,
+    families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
+  },
+  {
     sourceId: "mercari-family",
     parserName: "mercari-sales-history",
     observationKinds: ["transaction"],

@@ -673,7 +673,7 @@ function StatusTable(): ReactNode {
     queryKey: ["collection-quality", "status"],
     queryFn: ({ signal }) =>
       getJson<CollectionStatus>(
-        `${COLLECTION_QUALITY_PATH}?view=${COLLECTION_STATUS_VIEW}`,
+        `${COLLECTION_QUALITY_PATH}?view=${COLLECTION_STATUS_VIEW}&detail=full`,
         signal,
       ),
   });

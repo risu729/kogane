@@ -142,7 +142,7 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
-## JMB valid miles
+## JMB valid miles and activity
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
 [mileage detail projection](sources/jal.md#jmb-balance-projection) from
@@ -150,8 +150,15 @@ malformed labels and a disagreement after a valid historical row.
 `JMB_MILE` as of the displayed day and preserves the rendered count in
 `extra._kogane.displayed`. `extra._kogane.expiryDisplay` is `none-displayed`
 while the page says that no mile expires and `unread` for any other display.
-No accrual, use, cancellation or expiry rows are established. Keep
-JAL Pay, status, bookings and credit balances separate.
+Keep JAL Pay, status, bookings and credit balances separate.
+
+[ADR 0156](adr/0156-jmb-mileage-activity.md) reads one month of the
+[activity table](sources/jal.md#mileage-activity-2026-12-25-utc) from
+`miles-activity:YYYY-MM`. `jal-mileage-bank-miles-activity` emits each row's
+total of miles and bonus miles in `JMB_MILE` on the same account, by displayed
+day. The status repeats the sign, and only the text says whether miles were
+earned, used, expired or corrected. `_kogane` keeps the two parts, the valid
+miles after the row, the flight and the FLY ON points.
 
 ## Merpay points
 

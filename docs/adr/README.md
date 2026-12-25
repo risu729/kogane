@@ -121,7 +121,8 @@ for current behavior.
   `evidence.read`; the per-account view is ADR 0088; amendment 2026-11-08:
   `collection-freshness-v1` ages and states per source and cell; amendment
   2026-11-19 (accepted, #1451): `view: status`, one line per configured job with
-  the recovered rule
+  the recovered rule; amendment 2026-12-25 (proposed): its default answer is a
+  summary in pages of at most 8 KB, `detail: full` the whole
 - [ADR 0046: Maintenance windows as a separately granted agent capability](0046-agent-maintenance-windows.md)
   — accepted; amended 2026-10-09 by ADR 0063 (the revision is a delegated
   operation, executable since #660; since ADR 0084 by any MCP client Access
@@ -699,3 +700,6 @@ for current behavior.
 - [ADR 0155 – Read the Smart EX usage history as the merchant's own list](0155-smart-ex-usage-history.md)
   — proposed until the PR merges. Purchases, cancellations and refund fees get a
   stable id and no event, because the card statement records the charge.
+- [ADR 0156 – Read the JMB mileage activity by month](0156-jmb-mileage-activity.md)
+  — proposed until the PR merges. A month captured again replaces its rows,
+  because JAL can revise a row, and the running balance shows a lost one.

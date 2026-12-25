@@ -132,11 +132,11 @@ says more follow (`coverage.truncated`, `page.hasMore`, a `nextCursor` or
 `paging.hasMore`), except that `collection-quality.read`'s account view counts
 the cells it read (its `cells`), never an account, and is truncated only on a
 summary page that more lines follow, and its status view counts its job lines
-(`sources`), never truncated; `reports.read`: the list's items, truncated when a
-cursor follows, and one for a report or its explanation; `observations.get` and
-`evidence.raw.read`: one, never the bytes; the others one). Whole-store and
-multi-source reads carry no scope. A replay names the earlier effect by the id
-the service answered with.
+(`sources`), truncated the same way; `reports.read`: the list's items, truncated
+when a cursor follows, and one for a report or its explanation;
+`observations.get` and `evidence.raw.read`: one, never the bytes; the others
+one). Whole-store and multi-source reads carry no scope. A replay names the
+earlier effect by the id the service answered with.
 
 **Maintenance windows (plan slice S4).** A maintenance revision's record carries
 its closed reason as `reason_code`: `operator-edit` for the operator's edit,

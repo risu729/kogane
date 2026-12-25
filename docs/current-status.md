@@ -45,10 +45,10 @@ coverage are separate claims. Historical acceptance records are linked from the
   [JAL Mileage Bank Worker](../services/collector-jal-mileage-bank/README.md) is
   part of the release, with a disabled schedule and no secret until its first
   production check. A synthetic run covers
-  registration and publication of the balance. Whether JAL accepts the passkey
-  from Browser Run is unknown.
+  registration and publication of the balance and the monthly mileage activity.
+  Whether JAL accepts the passkey from Browser Run is unknown.
   [The outstanding scope](https://github.com/risu729/kogane/issues/497) includes
-  the mileage activity and dated miles.
+  dated miles.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is
   part of the release, with a disabled schedule and no secrets until its first
   production check. A synthetic run covers
