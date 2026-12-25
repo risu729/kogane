@@ -111,15 +111,16 @@ outcome of the balance.
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one collection. Two on 2026-12-25 read the login, but
-   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc).
-   The owner allowed one further run, with the changed browser name and one
-   sign-in attempt; whatever it ends with, ask before another. A `login-` code
+   and request one collection, but only after a new decision of the owner. Three
+   on 2026-12-25 read the login, and
+   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc):
+   two got no page, and the third, with the changed browser name, sent the form
+   once and got no response. A `login-` code
    from the table above is about the vault; the provider was not contacted. On
    `verification-required`, `access-refused` or `login-unconfirmed`, read the
    `collector-trace` lines of the run before any second attempt.
 3. Check the published balance and its reward holding. Then enable the
-   schedule, once the owner has seen the result of that run. If the history
+   schedule. If the history
    asked for the password again, replace the check with the reason
    `no_page` in `WITHOUT_USAGE_CHECK`, or it reads overdue after 35 days.
 

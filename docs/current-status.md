@@ -70,11 +70,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   the 13 months of point history and a positive limited balance.
 - The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of
   the release, with a disabled schedule. It reads its login from
-  [Recludat](adr/0160-collector-logins-from-recludat.md), which worked in two
-  production runs on 2026-12-25. Both ended before a sign-in, because
-  [the provider does not answer Browser Run](sources/yodobashi.md#browser-run-visits-2026-12-25-utc)
-  under its own name. The collector now uses an ordinary Chrome name, and the
-  owner allowed one sign-in attempt with it.
+  [Recludat](adr/0160-collector-logins-from-recludat.md), which worked in three
+  production runs on 2026-12-25. The provider
+  [did not answer Browser Run](sources/yodobashi.md#browser-run-visits-2026-12-25-utc)
+  under its own name. With an ordinary Chrome name the form opened, but the one
+  sign-in that the owner allowed got no answer, and no further one is made.
   Synthetic cases cover one dated point balance and its reward
   holding. A fresh unattended sign-in, production ingestion and READ are
   unverified, and point history rows have
