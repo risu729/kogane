@@ -1098,7 +1098,8 @@ function `sbi-shinsei-txn-reference-no-v1`; a row a 0.1.2 run stored records
 none and stays refused (`identity_origin_unrecorded`).
 
 **Deploying is the re-parse.** The release is deployed by the CD release of the
-commit that merges it (`deploy.yml` releases every green CI run on main), so the
+commit that merges it or of a later one
+([joined releases](ci-cd.md#continuous-deployment)), so the
 owner's merge is the deploy decision. Rows of 0.1.2 runs stay refused; once the
 repair lane has re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible
 instead. The repair lane's cyclic scan creates a 0.1.3 job for every stored
