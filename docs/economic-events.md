@@ -226,7 +226,9 @@ Limits, as the code stands:
 - The 0032 schema can already hold transfers (`transfer` with states requested →
   credited/returned), fees, settlement-date and trade-date legs, missing or
   unresolved legs with reasons, and fill/transfer allocations, but the
-  event-kind list has no trade, exchange, income or redemption kind, the
+  event-kind list has `trade` (migration 0180, no writer yet,
+  [ADR 0157](adr/0157-trade-events.md)) but no exchange, income or redemption
+  kind, the
   one-live-holder sidecar of 0047 is card-only, and the `allocations` live
   unique index is per (source, target, role), so one bank row can be allocated
   to two targets: card settlement readiness (`allocation_available`, 0044)

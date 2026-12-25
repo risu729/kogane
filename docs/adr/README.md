@@ -704,3 +704,6 @@ for current behavior.
 - [ADR 0156 – Read the JMB mileage activity by month](0156-jmb-mileage-activity.md)
   — proposed until the PR merges. A month captured again replaces its rows,
   because JAL can revise a row, and the running balance shows a lost one.
+- [ADR 0157 – A securities trade is an event of its own kind, `trade`](0157-trade-events.md)
+  — accepted. Migration 0180 adds the kind by rebuilding the event table under
+  its own name; the SBI Securities writer follows.
