@@ -729,6 +729,17 @@ evidence. Synthetic read-model tests freeze shipped SQL and verify the intended
 delta on scaled/random CORE stores and plans; collector tests verify the actual
 failed and successful terminal paths.
 
+## Mizuho: read pages of shorter periods (ordinary-history 1.2.0)
+
+2026-12-24. When a history does not fit on one page the collector reads it as
+shorter periods. `mizuho-ordinary-history@1.2.0` reads such a page from the unit
+`ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` and refuses a row
+whose day lies outside it (`artifact-page-period-mismatch`). Rows, amounts and
+external ids are unchanged. The transaction list now shows a Mizuho row once
+over all captures
+([ADR 0022, amendment 2026-12-24](adr/0022-registration-artifact-datasets.md#amendment-2026-12-24-mizuho-history-rows-have-an-identity-in-the-list)).
+`mizuho-account-list@1.0.3` changes only its code digest (the shared module).
+
 ## Mizuho: read the empty ordinary history page (ordinary-history 1.1.0)
 
 2026-11-09. The history page Mizuho has returned since 2026-11-01 lists no

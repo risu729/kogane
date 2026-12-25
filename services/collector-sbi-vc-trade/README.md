@@ -132,6 +132,10 @@ cron shape:
   unit `annual-report-YYYYMMDD`; the request comes from the provider's public
   bundle, and no file has been offered yet. It runs after the other files. A
   refused answer stops the leverage reads, like any refused document.
+- A scheduled run downloads the monthly and P&L documents of the current and
+  the previous basis month, and every listed annual report. The 1st and 15th in
+  Tokyo and every requested run download all of them
+  ([ADR 0158](../../docs/adr/0158-recent-months-daily.md)).
 - PDF/ZIP replies use JSON Buffer envelopes despite their MIME headers. Decode
   and validate native bytes before private content-addressed storage; keys carry
   the complete eight-digit report identity and SHA-256. Monthly PDF retrieval

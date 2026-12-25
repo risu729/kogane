@@ -2,9 +2,34 @@
 // (issue #1078), while the Zod schema keeps validating the exact shape.
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { delegatedSurveySchema } from "../../../packages/application/src/index";
 import { mcpInputSchema } from "../src/mcp-input-schema";
 import { projectionSchema } from "../src/ops-api";
+
+const source = z.string().regex(/^[a-z0-9-]{1,100}$/u);
+const itemId = z.int().min(1).max(Number.MAX_SAFE_INTEGER);
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
+/** One tool with two argument shapes, told apart by `decision`. */
+const decisionSchema = z.discriminatedUnion("decision", [
+  z.strictObject({
+    decision: z.literal("reject"),
+    source,
+    itemId,
+    step: z.literal("apply"),
+    idempotencyKey,
+  }),
+  z.strictObject({
+    decision: z.literal("accept"),
+    source,
+    itemId,
+    baseRevision: z.int().min(0),
+    step: z.enum(["prepare", "confirm"]),
+    idempotencyKey,
+    confirmationDigest: z
+      .string()
+      .regex(/^cfm_[0-9a-f]{64}$/u)
+      .optional(),
+  }),
+]);
 
 describe("mcpInputSchema", () => {
   it("publishes an object schema as it is, without the meta key", () => {
@@ -15,8 +40,8 @@ describe("mcpInputSchema", () => {
     });
   });
 
-  it("publishes the survey decision union as one closed object", () => {
-    const published = mcpInputSchema(delegatedSurveySchema);
+  it("publishes a discriminated union as one closed object", () => {
+    const published = mcpInputSchema(decisionSchema);
     expect(Object.keys(published)).toEqual([
       "type",
       "properties",
@@ -28,7 +53,7 @@ describe("mcpInputSchema", () => {
       properties: {
         decision: { type: "string", enum: ["reject", "accept"] },
         source: { type: "string", pattern: "^[a-z0-9-]{1,100}$" },
-        proposalId: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+        itemId: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
         step: {
           type: "string",
           enum: ["apply", "prepare", "confirm"],
@@ -48,25 +73,25 @@ describe("mcpInputSchema", () => {
           description: 'Only with decision "accept".',
         },
       },
-      required: ["decision", "source", "proposalId", "step", "idempotencyKey"],
+      required: ["decision", "source", "itemId", "step", "idempotencyKey"],
       additionalProperties: false,
     });
   });
 
   it("leaves the exact shapes to the Zod schema", () => {
-    const base = { source: "synthetic-source", proposalId: 1, idempotencyKey: "k-1" };
+    const base = { source: "synthetic-source", itemId: 1, idempotencyKey: "k-1" };
     // Each of these fits the flat published schema; only one shape is valid.
+    expect(decisionSchema.safeParse({ ...base, decision: "reject", step: "apply" }).success).toBe(
+      true,
+    );
+    expect(decisionSchema.safeParse({ ...base, decision: "reject", step: "prepare" }).success).toBe(
+      false,
+    );
+    expect(decisionSchema.safeParse({ ...base, decision: "accept", step: "prepare" }).success).toBe(
+      false,
+    );
     expect(
-      delegatedSurveySchema.safeParse({ ...base, decision: "reject", step: "apply" }).success,
-    ).toBe(true);
-    expect(
-      delegatedSurveySchema.safeParse({ ...base, decision: "reject", step: "prepare" }).success,
-    ).toBe(false);
-    expect(
-      delegatedSurveySchema.safeParse({ ...base, decision: "accept", step: "prepare" }).success,
-    ).toBe(false);
-    expect(
-      delegatedSurveySchema.safeParse({
+      decisionSchema.safeParse({
         ...base,
         decision: "reject",
         step: "apply",

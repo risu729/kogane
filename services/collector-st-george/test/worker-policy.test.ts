@@ -517,6 +517,34 @@ describe("durable collection policy", () => {
       expect(() => parseCollectionOutput(output)).toThrow("invalid-snapshot");
     }
   });
+  test("the usage check's answer passes only as one of its closed values", () => {
+    const answer = (extra: object) => {
+      const output = parseCollectionOutput({ status: "success", snapshot: snapshot(), ...extra });
+      return output.status === "success" ? output.termDeposit : null;
+    };
+    expect(answer({ termDeposit: "unused" })).toBe("unused");
+    expect(answer({ termDeposit: "in_use" })).toBe("in_use");
+    // An older container image sends none.
+    expect(answer({})).toBe("unreadable");
+    expect(answer({ termDeposit: "Synthetic deposit" })).toBe("unreadable");
+    expect(() => answer({ other: true })).toThrow("invalid-snapshot");
+  });
+  test("a stored run carries the usage check's answer, also after a failed write", async () => {
+    const state = new Storage();
+    const saved: SharedRunInput[] = [];
+    const coordinator = new CollectionCoordinator(
+      state,
+      async () => ({ status: "success", snapshot: snapshot(), termDeposit: "in_use" }),
+      (run) => {
+        saved.push(run);
+        if (saved.length === 1) throw new Error("synthetic R2 outage");
+        return persistSharedRun(new FakeR2Bucket(), run);
+      },
+    );
+    expect(await coordinator.trigger()).toMatchObject({ reason: "persistence-incomplete" });
+    expect(await coordinator.trigger()).toMatchObject({ status: "stored" });
+    expect(saved.map((run) => run.termDeposit)).toEqual(["in_use", "in_use"]);
+  });
   test("any other failure is a failed run and the next trigger tries again", async () => {
     for (const reason of [
       "runtime-failed",

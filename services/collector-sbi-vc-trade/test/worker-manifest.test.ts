@@ -2,11 +2,12 @@
 // DATA holds. The Durable Object runs end to end in Bun with the gateway
 // answered by a synthetic fake; no provider is contacted and no real account
 // value appears anywhere.
-import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, mock, spyOn, test, setSystemTime } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { objectKey, readTerminal, usageCheckAnswers } from "../../../packages/collection/src/index";
 import { encryptSession } from "../src/crypto";
 import type { SessionMaterial } from "../src/types";
+import type { ReadRange } from "../../../packages/collection/src/read-range";
 
 mock.module("cloudflare:workers", () => ({
   DurableObject: class {
@@ -84,7 +85,7 @@ afterEach(() => {
   for (const restore of restores.splice(0)) restore();
 });
 
-async function collect(response: typeof gateway = gateway) {
+async function collect(response: typeof gateway = gateway, range?: ReadRange) {
   const values = new Map<string, unknown>([["session", await encryptSession(SEED, KEY)]]);
   const state = {
     storage: {
@@ -110,7 +111,7 @@ async function collect(response: typeof gateway = gateway) {
     COLLECTOR_SCHEMA_VERSION: "sbi-vc-trade-worker-poc-v1",
     DATA: data,
   } as unknown as Env);
-  const summary = await session.runCollection();
+  const summary = await session.runCollection(range);
   return { summary, data };
 }
 
@@ -324,4 +325,23 @@ test("a known local cashflow refusal still permits the four independent leverage
         unit.safeErrorCode === "leverage_execution_transport_unverified",
     ),
   ).toBe(true);
+});
+
+test.each([
+  ["recent", "unspecified"],
+  ["all", "full_snapshot"],
+] as const)("a run of range %s states what it asked for", async (range, scopeKind) => {
+  setSystemTime(new Date("2026-10-20T21:05:00Z"));
+  try {
+    const { summary, data } = await collect(gateway, range);
+    const read = await readTerminal(data, "sbi-vc-trade", summary.runId);
+    if (read.outcome !== "found") throw new Error("terminal missing");
+    expect(read.manifest.requestedScope.scopeKind).toBe(scopeKind);
+    const manifest = await data.get(summary.manifestKey);
+    expect(JSON.parse(new TextDecoder().decode(await manifest!.arrayBuffer()))).toMatchObject({
+      range,
+    });
+  } finally {
+    setSystemTime();
+  }
 });

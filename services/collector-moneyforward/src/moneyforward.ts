@@ -35,6 +35,8 @@ export interface MoneyForwardCollection {
   monthlyFragmentCount: number;
   /** Below `accountDetailCount` when an account's history could not be read. */
   assetHistoryCount: number;
+  /** 0 when the list of every link could not be read, 2 when a link was pressed and it was read again. */
+  linkListCount: number;
 }
 
 /** How many calendar months, the current JST month included, each account is asked for. */
@@ -180,9 +182,18 @@ export async function collectMoneyForward(options: {
   let accountsHtml = await accounts.response.text();
   if (looksSignedOut(accountsHtml))
     throw new MoneyForwardProtocolError("session-not-authenticated");
+  const linkLists: string[] = [];
   if (options.linkRefresh) {
     onStage("link-refresh");
-    const refreshed = await runLinkRefresh(options.linkRefresh, cookies.clone(), fetcher);
+    const refreshed = await runLinkRefresh(
+      options.linkRefresh,
+      cookies.clone(),
+      fetcher,
+      (json) => {
+        // The first list, and the last one read while waiting for the updates.
+        linkLists[Math.min(linkLists.length, 1)] = json;
+      },
+    );
     if (refreshed) ({ cookies, accountsHtml } = refreshed);
     onStage("accounts-index");
   }
@@ -194,6 +205,12 @@ export async function collectMoneyForward(options: {
       mediaType: "text/html; charset=utf-8",
       body: accountsHtml,
     },
+    ...linkLists.map((json, index) => ({
+      dataset: "link-list",
+      filename: `link-list-${index === 0 ? "before" : "after"}.json`,
+      mediaType: "application/json",
+      body: json,
+    })),
   ];
   let monthlyFragmentCount = 0;
   let assetHistoryCount = 0;
@@ -283,6 +300,7 @@ export async function collectMoneyForward(options: {
     accountDetailCount: detailPaths.length,
     monthlyFragmentCount,
     assetHistoryCount,
+    linkListCount: linkLists.length,
   };
 }
 
@@ -356,6 +374,7 @@ async function runLinkRefresh(
   refresh: NonNullable<Parameters<typeof collectMoneyForward>[0]["linkRefresh"]>,
   cookies: CookieJar,
   fetcher: Fetcher,
+  onList: (json: string) => void,
 ): Promise<{ cookies: CookieJar; accountsHtml: string } | null> {
   const whole = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
   const bounded: Fetcher = (input, init) =>
@@ -373,6 +392,7 @@ async function runLinkRefresh(
         headers.set("referer", `${ACCOUNT_ORIGIN}/`);
         return fetchWithCookies(url, { ...init, headers }, cookies, bounded);
       },
+      onList,
       beforePress: refresh.beforePress,
       secret: refresh.secret ?? (() => {}),
       sleep: refresh.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),

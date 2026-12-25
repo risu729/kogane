@@ -1,10 +1,12 @@
 import {
   persistRun,
   sha256Hex,
+  usageCheckReport,
   type PersistArtifact,
   type PersistRunPlan,
   type PersistRunResult,
   type R2BucketLike,
+  type UsageCheckResult,
 } from "../../../packages/collection/src/index";
 import {
   parseStGeorgeSnapshot,
@@ -23,6 +25,8 @@ export interface SharedRunInput {
   startedAt: string;
   completedAt: string;
   snapshot?: StGeorgeSnapshot;
+  /** The term deposit usage check's answer (ADR 0152), with a snapshot only. */
+  termDeposit?: UsageCheckResult;
   reason?: FailureCode;
   /** A failed browser run's labels and redacted bank notices; never with a snapshot. */
   diagnostic?: RunDiagnostic;
@@ -110,7 +114,12 @@ export async function buildSharedRunPlan(input: SharedRunInput): Promise<Persist
       ...(reason === undefined ? {} : { safeErrorCode: reason }),
       units: [],
       ranges: [],
-      reports: [],
+      reports:
+        // A pending run stored before the check had none in its terminal, which may
+        // already be written.
+        input.snapshot === undefined || input.termDeposit === undefined
+          ? []
+          : [usageCheckReport("term-deposit", input.termDeposit)],
       transformations:
         input.snapshot === undefined
           ? []

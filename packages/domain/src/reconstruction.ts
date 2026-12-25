@@ -342,6 +342,7 @@ const STATE_EFFECTS_BY_STATE: Partial<Record<EventState, StateEffect>> = {
   debited: "applied",
   credited: "applied",
   confirmed: "applied",
+  executed: "applied",
   authorized: "pending-apart",
   requested: "pending-apart",
   "in-transit": "pending-apart",

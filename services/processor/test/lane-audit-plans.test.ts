@@ -161,7 +161,7 @@ const PLANS: Record<keyof typeof LANE_AUDIT_SQL, RegExp[]> = {
   mark: [
     /^SEARCH e USING INTEGER PRIMARY KEY \(rowid=\?\)$/u,
     /^(?:CORRELATED )?SCALAR SUBQUERY \d+$/u,
-    /^SEARCH (?:decision_revisions|reconciliation_proposals|card_settlement_candidates|maintenance_survey_proposals)$/u,
+    /^SEARCH (?:decision_revisions|reconciliation_proposals|card_settlement_candidates)$/u,
     /^SEARCH economic_commit_log USING COVERING INDEX sqlite_autoindex_economic_commit_log_\d \(core_epoch=\?\)$/u,
   ],
   decisions: [/^SEARCH decision_revisions USING INTEGER PRIMARY KEY \(rowid>\?\)$/u],
@@ -175,10 +175,6 @@ const PLANS: Record<keyof typeof LANE_AUDIT_SQL, RegExp[]> = {
   settlementCandidates: [
     /^SEARCH card_settlement_candidates USING INTEGER PRIMARY KEY \(rowid>\?\)$/u,
   ],
-  maintenanceSurveyProposals: [
-    /^SEARCH maintenance_survey_proposals USING INTEGER PRIMARY KEY \(rowid>\?\)$/u,
-    /^USE TEMP B-TREE FOR GROUP BY$/u,
-  ],
   decisionsRef: [
     /^SEARCH decision_revisions USING INTEGER PRIMARY KEY \(rowid>\? AND rowid<\?\)$/u,
   ],
@@ -190,9 +186,6 @@ const PLANS: Record<keyof typeof LANE_AUDIT_SQL, RegExp[]> = {
   ],
   settlementRef: [
     /^SEARCH card_settlement_candidates USING INTEGER PRIMARY KEY \(rowid>\? AND rowid<\?\)$/u,
-  ],
-  surveyRef: [
-    /^SEARCH maintenance_survey_proposals USING INTEGER PRIMARY KEY \(rowid>\? AND rowid<\?\)$/u,
   ],
 };
 

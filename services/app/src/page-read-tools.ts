@@ -43,6 +43,17 @@ import {
   PORTFOLIO_VALUATIONS_PATH,
   readPortfolioValuations,
 } from "./portfolio-valuations-api";
+import {
+  INVESTMENT_INCOME_DETAILS,
+  INVESTMENT_INCOME_VIEWS,
+} from "../../../packages/observation-shared/src/investment-income-contract.ts";
+import {
+  INVESTMENT_INCOME_MAX_OFFSET,
+  INVESTMENT_INCOME_PATH,
+  readInvestmentIncome,
+} from "./investment-income-api";
+import { ASSET_VALUE_DETAILS } from "../../../packages/observation-shared/src/asset-value-contract.ts";
+import { ASSET_VALUE_PATH, readAssetValue } from "./asset-value-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
 import { readRewardRoute, REWARD_HOLDINGS_MAX_OFFSET } from "./rewards-api";
 import { EVENTS_MAX_OFFSET, eventsV2Available, readEventsRoute } from "./events-api";
@@ -210,9 +221,9 @@ const TOOLS = {
     read: (env, { view, ...params }) => observationBody(env, `/api/v2/balances/${view}`, params),
   }),
   "kogane.rewards.read": tool({
-    title: "Reward holdings, exchanges and expiry",
+    title: "Reward holdings and expiry",
     description:
-      "Read `holdings` (provider quantities in programme units, membership) or `expiry` (snapshot estimates, provider evidence) with records.read and a whole-store grant. A holding's `exchange` is a what-if per stored offer from the balance shown: alternatives, never a sum; `reasonCodes` and `conditions` are unchecked. Nothing is exchanged. Filter by `program`. Use `offset` for holdings or `limit` and `cursor` for expiry. Merge `next.arguments` into the same call until `next` is null. `paging` explains why the page ended. Holdings pages cap at 50 whole holdings or 200 buckets and may end early (`walk`). `coverage.nextOffset` and `page.nextCursor` are deprecated. For expiry use YYYY-MM-DD `from` (inclusive, defaults to today in Asia/Tokyo) and `before` (exclusive). With either bound only matching rows appear and `window.rows` counts the rest. For expiry with neither there is no window and past dates count too. `detail: summary` takes no limit or cursor. It reports exact totals by programme and unit or `not-exact` with reasons, the earliest 20 bucket lines, up to 3 provider-displayed portions and counts before, inside, after or omitted. `providerObservedLots` reports current J-POINT lots by month and quantity (`provider_observed_lot`). A month qualifies on any overlap. Never add lots or displayed portions to estimates or each other. Summary shows the earliest lots that fit under 8 KiB, up to 20, with `truncated` for omissions. Omission reasons include deadline_unknown, deadline_differs_by_rule, display_date_unknown, provider_expiry_not_displayed, provider_expiry_unavailable, lot_expiry_not_displayed and lot_expiry_unreadable. Errors include 400 invalid_date, invalid_date_range or cursor_mismatch (repeat `mustMatch` arguments), 413 result_limit_exceeded (over 1,000 rows, oversized summary or holding) and 503 without a snapshot.",
+      "Read `holdings` (provider quantities in programme units and membership) or `expiry` (snapshot estimates and provider evidence) with records.read and a whole-store grant. Filter by `program`. No exchange or simulation runs. Use `offset` for holdings or `limit` and `cursor` for expiry. Merge `next.arguments` into the same call until `next` is null. `paging` explains why the page ended. Holdings pages cap at 50 whole holdings or 200 buckets and may end early (`walk`). `coverage.nextOffset` and `page.nextCursor` are deprecated. For expiry use YYYY-MM-DD `from` (inclusive, defaults to today in Asia/Tokyo) and `before` (exclusive). With either bound only matching rows appear and `window.rows` counts the rest. For expiry with neither there is no window and past dates count too. `detail: summary` takes no limit or cursor. It reports exact totals by programme and unit or `not-exact` with reasons, the earliest 20 bucket lines, up to 3 provider-displayed portions and counts before, inside, after or omitted. `providerObservedLots` reports current J-POINT lots by month and quantity (`provider_observed_lot`). A month qualifies on any overlap. Never add lots or displayed portions to estimates or each other. Summary shows the earliest lots that fit under 8 KiB, up to 20, with `truncated` for omissions. Omission reasons include deadline_unknown, deadline_differs_by_rule, display_date_unknown, provider_expiry_not_displayed, provider_expiry_unavailable, lot_expiry_not_displayed and lot_expiry_unreadable. Errors include 400 invalid_date, invalid_date_range or cursor_mismatch (repeat `mustMatch` arguments), 413 result_limit_exceeded (over 1,000 rows, oversized summary or holding) and 503 without a snapshot.",
     schema: z.strictObject({
       view: z.enum(["holdings", "expiry"]),
       program: ROUTE_TEXT.optional(),
@@ -249,6 +260,19 @@ const TOOLS = {
     needs: "reportedState",
     read: (env, params) => readHoldingsChange(env, query(params)),
   }),
+  "kogane.asset-value.read": tool({
+    title: "Yen value of the assets on a date",
+    description:
+      "Yen value of what the direct sources listed on `date` (YYYY-MM-DD, Asia/Tokyo, not after today): securities at SBI Securities' price, foreign currency at SBI Shinsei Bank's mid rate, deposits and broker cash as stated, BTC at SBI VC Trade's yen amount. `total` is the exact sum of the valued items and always `partial`: not the whole of the assets, never a net worth. `coverage.excluded` names what is never in it (aggregator balances, liabilities, points, prepaid balances, products without a reading). An item without a usable price, rate or balance has `value: null` with `reason` and `reasonDetail` (snapshot_stale, quantity_unknown, instrument_unresolved, price_unavailable, rate_unavailable, policy_mismatch, provider_value_missing, balance_negative, balance_repeated, unit_not_supported), never a zero; say so when you quote the total. `counts.zeroBalances` counts exact zero balances, which are not listed. `detail: summary` (default) is held to 8 KB: total, value per source, the `rates` used, the items without a value first and then the largest, each with amount, value, capture time and, for a security, price; `itemsOmitted` counts those that did not fit; `coverage` names the containers without a capture, the captures too old to use, the balances a capture did not state and, in `balancesNotUsed`, the balances no rule reads (another view of an account, prepaid money, a debt, a limit), which are not in the total. A source whose capture is missing has no item and no `bySource` line, so check `coverage.withoutCapture` first. `detail: full` lists every item with each price and rate leg and its account and capture refs. Between a trade and its settlement a purchase can be in the total as shares and as cash, and a sale as neither. A past date uses the prices stored now. The same answer as GET /api/v2/asset-value, under records.read and a whole-store read grant. 400 invalid_date or date_in_future; 413 result_limit_exceeded past 500 items. SBI Securities' own weekly totals are kogane.portfolio-valuations.read. Read-only.",
+    schema: z.strictObject({
+      date: ROUTE_TEXT,
+      detail: z.enum(ASSET_VALUE_DETAILS).optional(),
+    }),
+    capability: "records.read",
+    routes: [ASSET_VALUE_PATH],
+    needs: "reportedState",
+    read: (env, params) => readAssetValue(env, query(params)),
+  }),
   "kogane.portfolio-valuations.read": tool({
     title: "Weekly portfolio valuation history",
     description:
@@ -265,6 +289,21 @@ const TOOLS = {
     capability: "records.read",
     routes: [PORTFOLIO_VALUATIONS_PATH],
     read: (env, params) => readPortfolioValuations(env, query(params)),
+  }),
+  "kogane.investment-income.read": tool({
+    title: "Dividends and sales reported by SBI Securities",
+    description:
+      "SBI証券's own record of `view: dividends` (one item per payment: `date` (the provider's `dispositionDate`), `gross`, `tax` in all, its `incomeTax` and `residentTax`, `net`) or `view: sales` (one item per sale: contract `date`, `settledOn`, `proceeds`, `gainBeforeTax`, `unitPrice`, `averageAcquisitionUnitCost`), from the latest complete history captured at `capturedAt`. Use it for a gain, dividend or tax question instead of adding up trades or cash movements: the same payment is also a cash movement, so never add the two. Each item has `code`, `name`, `accountType` (the provider's code, `NISA_GROWTH` or `SPECIFIC_NORMAL`; whether the latter also covers the general account is not known, so ask before a tax use), `quantity` and `currency`; amounts are the provider's exact text in that currency (US dividends in USD, never converted). An amount it does not state is null, never zero. `from` and `to` (YYYY-MM-DD, inclusive) bound `date`; nothing before `since` is recorded. `detail: summary` (default, unpaged) answers `count`, `first`, `last` and `byYear`: the exact sums per calendar year and currency, null when a row lacks the amount. `detail: full` lists the items newest first, 100 a page. Covers Japanese and US stock dividends and Japanese stock sales, up to `capturedAt` only. Any other sale, any other payment or an account code other than these two is not read and stops its view from updating: compare `capturedAt` with today. `count: 0` with `capturedAt: null` does not say there was none. A gain is before tax and is not a tax result. The same answer as GET /api/v2/investment-income, under records.read and a whole-store read grant. 400 invalid_date, invalid_date_range, invalid_offset or invalid_query. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(INVESTMENT_INCOME_VIEWS),
+      from: ROUTE_TEXT.optional(),
+      to: ROUTE_TEXT.optional(),
+      detail: z.enum(INVESTMENT_INCOME_DETAILS).optional(),
+      offset: offsetUpTo(INVESTMENT_INCOME_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [INVESTMENT_INCOME_PATH],
+    read: (env, params) => readInvestmentIncome(env, query(params)),
   }),
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",
@@ -498,7 +537,7 @@ const TOOLS = {
   "kogane.schedules.read": tool({
     title: "Collection schedules page",
     description:
-      "The schedules page as the operator sees it. `detail: summary` (the default) answers one line per configured job (id, source, kind, enabled, supported, next run, reservation, `dispatch` (its `collectionRequest`'s), and its newest occurrence's nominal time, status and closed failure code), each source's maintenance reference status with its number of maintenance rules, and the held execution leases. `detail: full` answers each job in full (times, the actual alarm, the maintenance reference, the latest run with its run ids, and `collectionRequest`: the CORE source a kogane.ops.collection.request names for the job and whether the Processor would dispatch it — `enabled` or `lane_disabled`, null when no collector serves a request for it), the maintenance windows, the recent occurrences with their run and evidence ids, and the held leases. The same answer as GET /api/ops/v1/schedules with the same `detail`, without its `survey` part (the maintenance re-survey's proposals, read by kogane.schedules.survey.read), under schedules.read over every schedule source and evidence.read over the whole store (its occurrences carry run and evidence ids). Served while schedule settings are on. Read-only: nothing is edited, released or relayed as an operator.",
+      "The schedules page as the operator sees it. `detail: summary` (the default) answers one line per configured job (id, source, kind, enabled, supported, next run, reservation, `dispatch` (its `collectionRequest`'s), and its newest occurrence's nominal time, status and closed failure code), each source's maintenance reference status with its number of maintenance rules, and the held execution leases. `detail: full` answers each job in full (times, the actual alarm, the maintenance reference, the latest run with its run ids, and `collectionRequest`: the CORE source a kogane.ops.collection.request names for the job and whether the Processor would dispatch it — `enabled` or `lane_disabled`, null when no collector serves a request for it), the maintenance windows, the recent occurrences with their run and evidence ids, and the held leases. The same answer as GET /api/ops/v1/schedules with the same `detail`, under schedules.read over every schedule source and evidence.read over the whole store (its occurrences carry run and evidence ids). Served while schedule settings are on. Read-only: nothing is edited, released or relayed as an operator.",
     schema: z.strictObject({ detail: READ_DETAIL.optional() }),
     // The jobs are `schedules.read`'s, over every schedule source; the
     // occurrences' run and evidence ids (`runIds`, `runLinks`) and the held
@@ -529,8 +568,7 @@ const TOOLS = {
           typeof error === "string" ? error : "scheduling_unavailable",
         );
       }
-      const { survey: _survey, ...withoutSurvey } = page;
-      return withoutSurvey;
+      return page;
     },
   }),
 } as const;

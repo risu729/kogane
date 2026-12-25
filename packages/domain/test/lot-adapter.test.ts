@@ -165,10 +165,10 @@ describe("what it answers today", () => {
     expect(result.adaptation.inputs).toEqual([]);
   });
 
-  test("a reserved trade kind through today's selector is unreadable there, so never mapped", async () => {
+  test("a trade through today's selector is read, and held until its book has a writer", async () => {
     const rows = new Rows().add({
       eventId: "ev-trade",
-      kind: "trade" as never,
+      kind: "trade",
       state: "executed",
       seq: 1,
       legs: [
@@ -183,7 +183,7 @@ describe("what it answers today", () => {
       claims: [{ key: rowKey("sec-2"), book: "security-quantity" }],
     });
     const chosen = await rows.select(1);
-    expect(chosen.revisions[0]!.kind).toBe("unknown");
+    expect(chosen.revisions[0]!.kind).toBe("trade");
     const result = await runOn(
       chosen,
       request({ holders: [{ accountId: A, wrapperKey: WRAPPER }] }),
@@ -192,7 +192,7 @@ describe("what it answers today", () => {
     expect(result.status).toBe("unsupported");
   });
 
-  test("the kinds read are a closed list naming the reserved trade kind", () => {
+  test("the kinds read are a closed list", () => {
     expect(LOT_ADAPTER_KINDS).toEqual(["trade", "transfer", "corporate_action"]);
   });
 });

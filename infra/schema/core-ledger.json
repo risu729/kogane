@@ -2109,6 +2109,23 @@
         }
       ],
       "sha256": "357755229b8f0a3a4c477a9a8eb4cf66c8d2282a059d39a75ca9c616c8de93d1"
+    },
+    {
+      "file": "0180_trade_event_kind.sql",
+      "statementCount": 18,
+      "insertStatements": [
+        {
+          "table": "economic_event_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "f00c4b7f2c8dc7b4b4b105b6f74e59e5fc34cae0bc194f095ca37853ba8e7b51"
+    },
+    {
+      "file": "0181_myjcb_jpoint_history_policy_1_0_3.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "09986cf378fe31593bda60e6bd9a1bbff4d13b61fc24dbcd9e8e2dff76a67f2b"
     }
   ],
   "tables": [
@@ -8364,7 +8381,7 @@
         "economic_event_revisions_no_delete"
       ],
       "appendOnly": false,
-      "sqlSha256": "a32e05a2f2f8bb81"
+      "sqlSha256": "9f7a28c7ef90ec4a"
     },
     {
       "name": "economic_event_times",
@@ -26090,8 +26107,9 @@
       "0175_smart_ex_usage.sql",
       "0176_point_exchange_offers.sql",
       "0178_mufg_card_schedule.sql",
-      "0179_jmb_miles_activity.sql"
+      "0179_jmb_miles_activity.sql",
+      "0180_trade_event_kind.sql"
     ],
-    "schemaSha256": "c9b319e7331e57af330122c0bd50612cfada5ae858442db54efa32aed0ff94b1"
+    "schemaSha256": "f8535e3b0fc77b4af522a6c1f38fd02f337ed6bb2938102ebed1825067fbf3fc"
   }
 }

@@ -54,6 +54,12 @@ const PAGED = [
     route: "/api/v2/portfolio-valuations?detail=full",
   },
   {
+    tool: "kogane.investment-income.read",
+    argument: "offset",
+    args: { view: "sales", detail: "full" },
+    route: "/api/v2/investment-income?view=sales&detail=full",
+  },
+  {
     tool: "kogane.collection-quality.read",
     argument: "offset",
     args: {},

@@ -131,6 +131,7 @@ const EVENT_LABELS: Record<(typeof ECONOMIC_EVENT_KINDS)[number], string> = {
   card_settlement: "カードの引落",
   fee: "手数料",
   platform_payout: "売上の払い出し",
+  trade: "約定",
   unknown: "種類不明",
 };
 const UNAVAILABLE_LABELS: Record<(typeof CHANGES_SINCE_UNAVAILABLE)[number], string> = {

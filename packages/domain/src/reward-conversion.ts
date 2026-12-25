@@ -227,7 +227,7 @@ function dayText(day: number): string {
  * Whole-day evidence only; an instant or unknown value proves no day. A
  * standing offer (`open-ended`) covers its first day and every later day.
  */
-export function coversApplicationDay(
+function coversApplicationDay(
   value: OfferValidity,
   day: string,
   zone: string | null,
@@ -262,7 +262,7 @@ export function coversApplicationDay(
  * UTC. The caller's `requiredCompletionBy` is judged the same way on the
  * credit day.
  */
-export function deadlinePassed(
+function deadlinePassed(
   deadline: TemporalValue | null,
   day: number,
   zone: string | null,

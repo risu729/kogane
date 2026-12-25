@@ -25,6 +25,12 @@ export interface BalanceSpec {
   instrument: string;
   /** Minor units; `null` records a value the parser could not read. */
   minor: number | null;
+  /** The provider's date for the balance; none by default. */
+  asOf?: string;
+  /** The provider's text, for a unit without minor units here (a coin); then `minor` is not stored. */
+  text?: string;
+  /** Stored beside the balance (`extra_json`); empty by default. */
+  extra?: Record<string, unknown>;
 }
 export interface Capture {
   artifact: number;
@@ -168,15 +174,20 @@ export class DatedStore {
       const id = Number(
         this.db.run(
           `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,observed_at,raw_locator,extra_json)
-           VALUES(?,?,?,?,?,0,?,NULL,NULL,?,'{}')`,
+           VALUES(?,?,?,?,?,0,?,?,NULL,?,?)`,
           [
             parse,
             balance.account,
             balance.metric,
-            balance.minor,
-            balance.minor === null ? "unreadable" : providerText(balance.minor, balance.instrument),
+            balance.text === undefined ? balance.minor : null,
+            balance.text ??
+              (balance.minor === null
+                ? "unreadable"
+                : providerText(balance.minor, balance.instrument)),
             balance.instrument,
+            balance.asOf ?? null,
             `$.balances[${index}]`,
+            JSON.stringify(balance.extra ?? {}),
           ],
         ).lastInsertRowid,
       );

@@ -541,14 +541,13 @@ a v2 row. Then, for a terminal v1 already registered:
   run in the same session over the same objects whose artifacts carry the
   dataset, and is parsed. Its v1 artifacts had no dataset, which no parser but
   Mizuho's reads (Mizuho is not in the table), so the capture is parsed once;
-- **its descriptors do not change** (Mizuho, St George, Vpass, every source
-  the table does not name): it is carried over — the v2 row is linked to the
-  existing fetch run with a completed `registered` stage naming it, and the
-  call answers `already_registered`. Registering it again would parse the
-  capture twice, and Mizuho history rows, which have no provider identity in
-  the transaction list, would be listed twice. Unchanged means every artifact
-  is catalogued in that run with the same sha256 and the descriptor digest v2
-  derives for it there, and nothing else is;
+- **its descriptors do not change** (Mizuho, St George, Vpass, every source the
+  table does not name): it is carried over — the v2 row is linked to the
+  existing fetch run with a completed `registered` stage naming it, and the call
+  answers `already_registered`. Registering it again would parse the capture
+  twice, and its balances would show twice in the balance history. Unchanged
+  means every artifact is catalogued in that run with the same sha256 and the
+  descriptor digest v2 derives for it there, and nothing else is;
 - **it was blocked, retryable or unfinished under v1**: it is attempted afresh
   under v2. A refusal about the terminal's own bytes blocks again;
 - **its terminal was overwritten after v1 registered it** (a different
@@ -636,7 +635,7 @@ observation_sweep → collection_scan → identity_sweep → instrument_auto_ado
   → account_connection_review → balance_projection → reconciliation_sweep → card_debit_account_sweep → card_settlement_sweep
   → card_settlement_auto → own_transfer_auto → purchase_recognition
   → reward_claims_sweep → reward_read_projection → price_promotion
-  → report_job → maintenance_survey → operation_dispatch → decision_outbox
+  → report_job → operation_dispatch → decision_outbox
   → audit_overflow
 ```
 
@@ -676,18 +675,6 @@ about and withdraws its own acceptances the reviews no longer pin, at most
 UTC day that has ended into one `overflow` audit record and deletes the row in
 the same batch ([audit log](audit-log.md#daily-caps)); with no ended day it
 writes nothing.
-
-`maintenance_survey` runs only while `MAINTENANCE_SURVEY_ENABLED` is `"1"` or
-`"true"` (not declared in `wrangler.jsonc`, so off). It re-reads the official
-maintenance pages `config/maintenance-survey.json` allows, at most two a tick
-on each page's cadence, keeps each fetch's provenance and body, and appends
-proposals for windows that differ from the current rules. It never writes a
-rule, a schedule or an alarm; an operator's acceptance does, through the
-maintenance writer ([schedules](schedules.md#official-site-re-survey),
-[ADR 0050](adr/0050-maintenance-survey-proposals.md)). Every page ships
-disabled, so even with the flag on it fetches nothing until the owner
-confirms pages. It keeps fetch records and cursors of its own, and records
-its ticks too: a tick with no page due leaves no fetch record.
 
 `price_promotion` has no flag. It promotes provider prices already stored as
 observations to `price_observations` by the closed rule list of
@@ -819,8 +806,8 @@ the plan includes per month):
   `purchase_recognition`, `reward_claims_sweep`, `reward_read_projection`,
   `price_promotion`, `report_job`, `decision_outbox`), each with a
   `{"event":<lane>,"skipped":"read_budget"}` line and no tick record.
-  Collection, parsing, operation dispatch, the maintenance survey and the audit
-  overflow keep their cadence;
+  Collection, parsing, operation dispatch and the audit overflow keep their
+  cadence;
 - the identity sweep is the exception while it drains a backlog: when its
   latest tick record is from the last 15 minutes, ran, made progress (sealed a
   run or identified an observation) and took a full page
@@ -893,7 +880,6 @@ each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 | `purchase_recognition`      | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
 | `reward_claims_sweep`       | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
 | `price_promotion`           | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |
-| `maintenance_survey`        | `targets`, `due`, `extracted`, `failed`, `windows`, `unchanged`, `proposed`, `reviewPending`, `known`, `failures` (closed failure codes, ADR 0050)                                                                                  |
 | `operation_dispatch`        | `claimed`, `dispatched`, `retried`, `failed` (including imports whose registration threw, §7), `awaiting`, `started`, `declined`, `tracked`, `published`, `unpublished`, `abandoned`                                                |
 | `decision_outbox`           | `claimed`, `processed`, `failed`, `waiting`, `blocked`, `published` (not the open-ended `outcomes` map)                                                                                                                             |
 | `audit_overflow`            | `counters`, `written`                                                                                                                                                                                                               |
@@ -926,11 +912,10 @@ an `error_code` and `counts_json`:
 
 A lane whose stage is not wired at all records nothing. Only counts, flags and
 the closed code maps above (`purchase_recognition`'s exclusion codes,
-`card_settlement_sweep`'s unmatched codes, `maintenance_survey`'s failure
-codes) are copied, by field name; the 0049 trigger refuses any text value, so
-no amount, key, account label or provider wording can be stored. A tick killed
-mid-lane (a Worker limit) leaves no row for that lane, and the gap is the
-signal.
+`card_settlement_sweep`'s unmatched codes) are copied, by field name; the 0049
+trigger refuses any text value, so no amount, key, account label or provider
+wording can be stored. A tick killed mid-lane (a Worker limit) leaves no row for
+that lane, and the gap is the signal.
 
 The table is bounded: each insert deletes that lane's rows beyond the latest 288
 (one day of the five-minute alarm) in the same batch. Rows are never updated. It
@@ -945,10 +930,10 @@ report the latest tick of each lane as `laneTicks`; reading them is in
 
 ### 6.2 Lane audit records
 
-Eight lanes write rule decisions, economic commits or proposals:
+Seven lanes write rule decisions, economic commits or proposals:
 `instrument_auto_adoption`, `account_connection_review`, `reconciliation_sweep`,
-`card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto`,
-`purchase_recognition` and `maintenance_survey`. Each tick of one of them that
+`card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto` and
+`purchase_recognition`. Each tick of one of them that
 wrote any also appends one `lane` record to the common audit log
 (`src/lane-audit.ts`,
 [audit log](audit-log.md#the-processors-own-records-alarm-and-lane),
@@ -1077,9 +1062,7 @@ or old-bucket binding in the Processor.
 | `OPS_DISPATCH_ENABLED`     | `"false"` | the `operation_dispatch` lane                         |
 
 Only `"1"` and `"true"` enable. An absent, empty or misspelled value leaves
-the Processor doing what it does today. `MAINTENANCE_SURVEY_ENABLED` gates
-the `maintenance_survey` lane the same way; it is not declared, so it is off
-(ADR 0050). A flag that is off is not a completed
+the Processor doing what it does today. A flag that is off is not a completed
 scan: nothing is recorded and the scan cursor does not move.
 
 Supporting vars: `COLLECTION_DATA_BUCKET` (`kogane-raw-evidence`),

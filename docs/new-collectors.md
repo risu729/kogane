@@ -240,8 +240,8 @@ fail until a step is done.
   migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173`, `0174`
   and `0178`, so extend it to apply the new migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
-  snapshot that migration `0065` seeded, and neither it nor
-  `config/maintenance-survey.json` has a PRESTIA bank entry. Record what the
+  snapshot that migration `0065` seeded, and it has no PRESTIA bank entry.
+  Record what the
   route check found about maintenance in `docs/sources/<source>.md`. A window
   becomes a rule only through a maintenance edit (the schedule settings or
   `kogane.schedules.maintenance.update`,

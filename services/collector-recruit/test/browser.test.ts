@@ -15,6 +15,22 @@ import { FORM, render, sample } from "./markup";
 const LOGIN = ORIGIN + "/member/OIDCLogin/index/?client_id=synthetic&prompt=login";
 const LOGIN_POST = ORIGIN + "/member/OIDCLogin/doAuth";
 
+/** Chromium names its debugging port in this file, which can appear, or fill,
+ * only after Playwright has reported the browser as launched. */
+async function devToolsEndpoint(file: string): Promise<string> {
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    const text = await readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return "";
+      throw error;
+    });
+    const [, port, path] = /^(\d+)\n(\/devtools\/browser\/[\w-]{36})$/u.exec(text.trim()) ?? [];
+    if (port && path) return `ws://127.0.0.1:${port}${path}`;
+    if (Date.now() > deadline) throw new Error("Chromium named no debugging port in 20 s");
+    await Bun.sleep(50);
+  }
+}
+
 const profile = await mkdtemp(join(tmpdir(), "recruit-chromium-"));
 const chrome = await chromium.launchPersistentContext(profile, {
   executablePath: process.env["CHROMIUM_PATH"] ?? chromium.executablePath(),
@@ -23,8 +39,7 @@ const chrome = await chromium.launchPersistentContext(profile, {
 });
 // Playwright would answer a dialog before the collector does.
 chrome.on("page", (page) => page.on("dialog", () => {}));
-const [port, path] = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n");
-const endpoint = `ws://127.0.0.1:${port}${path}`;
+const endpoint = await devToolsEndpoint(join(profile, "DevToolsActivePort"));
 afterAll(async () => {
   await chrome.close();
   await rm(profile, { recursive: true, force: true });
