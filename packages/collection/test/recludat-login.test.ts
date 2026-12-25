@@ -72,7 +72,7 @@ test("a further property of a login is not passed on", async () => {
   expect(await readLogins(options)).toEqual([{ ...LOGIN, fields: {} }]);
 });
 
-test.each(["none", "several", "missing", "unsupported", "refused", "disconnected"] as const)(
+test.each(["none", "missing", "unsupported", "refused", "disconnected"] as const)(
   "the answer %s ends the read at once",
   async (status) => {
     const { options, tokens } = setup([{ status, field: "synthetic" }, ok(LOGIN)]);

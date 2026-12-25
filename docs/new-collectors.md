@@ -53,7 +53,8 @@ repository and the issue alone.
 5. **Production check.** A username and password come from Recludat, not from a
    Worker secret ([ADR 0160](adr/0160-collector-logins-from-recludat.md); copy
    [Yodobashi](../services/collector-yodobashi/README.md#runtime-profile)), once
-   Recludat lists the new Worker's ID. The owner sets any other secret after the
+   Recludat lists the new Worker's ID and the vault item carries it in its
+   `kogane` field. The owner sets any other secret after the
    first deploy (the pinned CLI refuses a new Worker whose required secrets were
    never set, so that deploy declares none and the Worker reports a missing
    secret itself; a later PR declares them; a secret saved in the dashboard

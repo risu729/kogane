@@ -28,14 +28,14 @@ export interface WorkerIdentity {
 
 const REFUSALS = [
   "none",
-  "several",
   "missing",
   "unsupported",
   "refused",
   "disconnected",
   "unavailable",
 ] as const;
-export type LoginReadCode = `login-${(typeof REFUSALS)[number]}`;
+/** `login-several` is this side's own: a collector for one account got more. */
+export type LoginReadCode = `login-${(typeof REFUSALS)[number] | "several"}`;
 
 export class LoginReadFailure extends Error {
   constructor(readonly code: LoginReadCode) {
