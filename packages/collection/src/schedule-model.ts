@@ -1,5 +1,4 @@
 // Public scheduling contract. No credentials, bank values or provider response text.
-import type { MaintenanceSurveyView } from "./maintenance-survey-model";
 import { pagedFields, type PagedFields } from "../../observation-shared/src/paging-contract";
 /** One wall time a daily job runs at, on the given weekdays (0 = Sunday). */
 export interface DailyRun {
@@ -38,10 +37,11 @@ export interface MaintenanceRule {
 /**
  * Why a maintenance revision was written, as a closed code (ADR 0046 as
  * amended by ADR 0063, item 8). CORE 0078's CHECK on
- * `provider_maintenance_rules.change_reason` holds the same list; a revision
- * never carries free text. `operator-edit` is the operator page's own edit;
- * `maintenance-survey-proposal-accepted` is an accepted re-survey proposal
- * (ADR 0050); the others are what a delegated principal may choose
+ * `provider_maintenance_rules.change_reason` holds the same list and
+ * `maintenance-survey-proposal-accepted`, the code of the retired re-survey
+ * (ADR 0050), which no revision was ever written with; a revision never
+ * carries free text. `operator-edit` is the operator page's own edit; the
+ * others are what a delegated principal may choose
  * (`DELEGATED_MAINTENANCE_REASONS`).
  */
 export const MAINTENANCE_CHANGE_REASONS = [
@@ -52,15 +52,9 @@ export const MAINTENANCE_CHANGE_REASONS = [
   "owner-instructed",
   "correction",
   "operator-edit",
-  "maintenance-survey-proposal-accepted",
 ] as const;
 export type MaintenanceChangeReason = (typeof MAINTENANCE_CHANGE_REASONS)[number];
-/**
- * The reasons a delegated maintenance revision may give: neither the
- * operator's nor a survey's. A delegated survey acceptance gives the survey's
- * reason, which only the private survey route's trusted writer option admits
- * (ADR 0050, 2026-11-07 amendment).
- */
+/** The reasons a delegated maintenance revision may give: all but the operator's. */
 export const DELEGATED_MAINTENANCE_REASONS = [
   "official-notice-added",
   "official-notice-changed",
@@ -117,8 +111,6 @@ export interface ScheduleSnapshot {
   maintenance: MaintenanceRule[];
   occurrences: ScheduleOccurrence[];
   leases: { source: string; leaseRef: string; startedAt: string }[];
-  /** The official-site re-survey (ADR 0050); absent from a Processor that predates it. */
-  survey?: MaintenanceSurveyView;
 }
 /**
  * The schedules page in one line per job (ADR 0123): the `summary` detail of
@@ -127,8 +119,8 @@ export interface ScheduleSnapshot {
  * collection request for it would be dispatched, absent where the snapshot
  * has none) and its newest occurrence (its status and closed failure code),
  * each source its maintenance reference status and how many maintenance
- * rules it has, and every held lease is listed. The occurrence list, the
- * rules' patterns and the re-survey are in the `full` detail only.
+ * rules it has, and every held lease is listed. The occurrence list
+ * and the rules' patterns are in the `full` detail only.
  */
 export interface ScheduleSummary {
   detail: "summary";
@@ -585,20 +577,6 @@ function windowAt(
     else early = mid;
   }
   return late;
-}
-/** The local date of an instant in `timezone`, as the UTC midnight of that date. */
-export function localCalendarDate(ms: number, timezone: string): number {
-  return localDate(ms, timezone);
-}
-/**
- * The instant of wall time `time` (HH:MM) on a local date given as its UTC
- * midnight, in `timezone`; null for a malformed time or one DST skips. The
- * maintenance survey places dated windows with it (ADR 0050).
- */
-export function wallTimeInstant(date: number, time: string, timezone: string): number | null {
-  return TIME.test(time) && (ZONES as readonly string[]).includes(timezone)
-    ? at(date, time, timezone)
-    : null;
 }
 export function nextNominal(pattern: SchedulePattern, timezone: string, after: number): number {
   if (

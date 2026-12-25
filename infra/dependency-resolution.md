@@ -715,7 +715,6 @@ Lockfile: `bun.lock`.
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `chrono-node` | dependencies | `2.10.3` | 2.10.3 |
 | `miniflare` | devDependencies | `5.20261217.1` | 5.20261217.1 |
 | `parse5` | dependencies | `8.1.1` | 8.1.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |

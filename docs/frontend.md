@@ -81,8 +81,8 @@ keeps its alert through the retry instead of turning back into the loading state
 schedules") renders through it, and so do the two correction histories
 (`訂正履歴を見る` on an instrument candidate, `取得元の口座の訂正履歴を見る` on
 an account candidate), which are read again when reopened. While the schedules
-page shows an earlier answer it also holds 依頼を送信 and the re-survey
-採用/却下, which decide from what it shows
+page shows an earlier answer it also holds 依頼を送信, which decides from what
+it shows
 ([schedules](schedules.md#schedule-administration)). The ホーム page's
 `判断待ち` panel does not go through `QueryBoundary`: a failed read there shows
 no total and no earlier lines (INV05). It uses the shared states directly:

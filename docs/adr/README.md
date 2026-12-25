@@ -121,8 +121,8 @@ for current behavior.
   `evidence.read`; the per-account view is ADR 0088; amendment 2026-11-08:
   `collection-freshness-v1` ages and states per source and cell; amendment
   2026-11-19 (accepted, #1451): `view: status`, one line per configured job with
-  the recovered rule; amendment 2026-12-25 (proposed): its default answer is a
-  summary in pages of at most 8 KB, `detail: full` the whole
+  the recovered rule; amendment 2026-12-25 (accepted, #2266): its default answer
+  is a summary in pages of at most 8 KB, `detail: full` the whole
 - [ADR 0046: Maintenance windows as a separately granted agent capability](0046-agent-maintenance-windows.md)
   — accepted; amended 2026-10-09 by ADR 0063 (the revision is a delegated
   operation, executable since #660; since ADR 0084 by any MCP client Access
@@ -150,7 +150,8 @@ for current behavior.
   cannot be read and bounds the membership capture, amended 2026-12-01
   (accepted, #1763)
 - [ADR 0050: Re-survey official maintenance pages as proposals an operator accepts](0050-maintenance-survey-proposals.md)
-  — accepted; no page enabled until the owner confirms it
+  — superseded by its amendment 2026-12-24 (accepted, owner, #561): the lane is
+  removed, and an agent re-reads the pages on the 1st and the 15th of each month
 - [ADR 0051: A pure lot engine over a provisional input contract](0051-provisional-lot-engine.md)
   — accepted; its adapter is ADR 0059
 - [ADR 0052: Reconstructed state is a pure fold over a provisional adopted-event input, compared with reported snapshots](0052-reconstructed-state-fold.md)
@@ -703,6 +704,9 @@ for current behavior.
 - [ADR 0156 – Read the JMB mileage activity by month](0156-jmb-mileage-activity.md)
   — proposed until the PR merges. A month captured again replaces its rows,
   because JAL can revise a row, and the running balance shows a lost one.
+- [ADR 0157 – A securities trade is an event of its own kind, `trade`](0157-trade-events.md)
+  — accepted. Migration 0180 adds the kind by rebuilding the event table under
+  its own name; the SBI Securities writer follows.
 - [ADR 0158 – Show a card use from the issuer's mail before the statement lists it](0158-card-use-notice-mails.md)
   — proposed until the PR merges. A notice is stored apart from transactions, so
   the statement row stays the only one that counts.

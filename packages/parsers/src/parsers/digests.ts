@@ -79,7 +79,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/aggregator-link-status.ts":
       "12e3d48acf85b6dc34a830e6ca529dc0816aeb50ea1105530a1358ca6ce5bbbf",
     "poc/observation-pipeline/src/card-use-notice.ts":
-      "acb929031f9e3e1d29f999451b22ca2a61b16408763feb699230278978a88013",
+      "e610918f1ff8077a638e8ea3210c530616fe50d9438ae369dd874b3bb5781ed3",
     "poc/observation-pipeline/src/money.ts":
       "abdc4ec01a822393810025e3fd2476e47d469f9ad3add42829237b2fecc1ef84",
     "poc/observation-pipeline/src/parsers/card-use-notice.ts":
@@ -258,7 +258,7 @@ export const PARSER_DIGESTS: ParserDigests = {
   releases: {
     "card-use-notice": {
       version: "1.0.0",
-      codeDigest: "b5c21772cc5fa4c694d655c2b82c3324e568badcfcdfb1b76ffc3b8ed4a8d69e",
+      codeDigest: "23363a83d433fae848fce979ef23ce87b514b6aeb179c5eb1b65574be569fd8b",
       sources: [
         "packages/domain/src/card-use-notice.ts",
         "packages/domain/src/coverage.ts",

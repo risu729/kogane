@@ -160,7 +160,7 @@ describe("a relayed schedules answer is served under this Worker's own JSON type
     // Spacing, key order and a trailing newline the App's own serializer
     // would not produce: the bytes are relayed, never re-serialized.
     const snapshot =
-      '{ "schedules" : [ ], "maintenance": [], "leases":[] ,"survey" : null, "z": 1.10 }\n';
+      '{ "schedules" : [ ], "maintenance": [], "leases":[] ,"later" : null, "z": 1.10 }\n';
     const refusal = '{"error" : "version_conflict" }';
     for (const { name, request } of RELAYS)
       for (const [body, status] of [

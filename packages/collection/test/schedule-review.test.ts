@@ -7,7 +7,6 @@ import {
   MAX_EXTRA_RUNS,
   validPattern,
   validMaintenance,
-  wallTimeInstant,
   type MaintenanceRule,
 } from "../src/schedule-model";
 import {
@@ -237,11 +236,7 @@ test("on the fall-back day a repeated window start keeps its first occurrence", 
     ms("2026-04-04T16:45:00.000Z"),
   );
 });
-test("a dated survey time and a daily run in the skipped hour stay unplaced", () => {
-  expect(wallTimeInstant(Date.UTC(2026, 9, 4), "02:30", "Australia/Sydney")).toBeNull();
-  expect(wallTimeInstant(Date.UTC(2026, 9, 4), "03:00", "Australia/Sydney")).toBe(
-    ms("2026-10-03T16:00:00.000Z"),
-  );
+test("a daily run in the skipped hour stays unplaced", () => {
   const daily = { kind: "daily" as const, time: "02:00", weekdays: [0] };
   expect(nextNominal(daily, "Australia/Sydney", ms("2026-10-03T00:00:00.000Z"))).toBe(
     ms("2026-10-10T15:00:00.000Z"),

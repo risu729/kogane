@@ -602,6 +602,8 @@ was contacted and no production bucket was read or written.
 | `account-detail-NN.html`        | `provider_response`  |
 | `account-NN-month-YYYY-MM.html` | `provider_response`  |
 | `account-NN-asset-history.js`   | `provider_response`  |
+| `link-list-before.json`         | `provider_response`  |
+| `link-list-after.json`          | `provider_response`  |
 | `manifest.json`                 | `collector_manifest` |
 
 Sanitizer: none is applied to the pages — the retired legacy path stored
@@ -619,8 +621,10 @@ Terminal fields: `producer: collector-moneyforward-me`; one unit per account
 (`unitKind: account`) holding its detail page, its monthly fragments and its
 [asset history](sources/moneyforward.md#daily-asset-history-observed-2026-12-24)
 (evidence only: no parser, and a run without it is still complete) — the
-run-wide `accounts.html` index belongs to no unit; `declared_coverage` month
-ranges cover only consecutive monthly fragments actually captured for each
+run-wide `accounts.html` index and the
+[lists of every link](sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)
+(evidence only, as the asset history) belong to no unit; `declared_coverage`
+month ranges cover only consecutive monthly fragments actually captured for each
 account. One contiguous interval retains `months-<unit>`; gaps split it into
 `months-<unit>-<start-month>` intervals. A missing month inside the outer bounds
 is not declared captured. These manifest-based ranges do not prove the
@@ -1622,8 +1626,8 @@ The `mizuho-weekly` maintenance rule defers the Sunday run until 08:15 JST
 (Saturday 22:00 to Sunday 08:15). The official window ends at 08:00
 (`config/maintenance-research.json`); revision 2 of the rule (2026-11-08,
 owner-instructed) adds 15 minutes because the run deferred to 08:00:01 JST that
-morning failed at login with `login-unrecognized-page`. A re-survey proposal
-that reads 08:00 as the official end is no reason to move it back.
+morning failed at login with `login-unrecognized-page`. An official page
+that states 08:00 as the end is no reason to move it back.
 
 Sanitizer: `sanitizeMizuhoPage` (`packages/parsers/src/parsers/mizuho-html.ts`)
 reduces each page to its account/history DOM before anything is planned, and

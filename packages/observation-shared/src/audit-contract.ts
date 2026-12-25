@@ -79,9 +79,6 @@ export const AUDIT_LANE_PROPOSAL_KIND_VALUES = [
   "reconciliation-funded-by",
   "reconciliation-statement-covers",
   "card-settlement-candidate",
-  "maintenance-survey-new",
-  "maintenance-survey-changed",
-  "maintenance-survey-absent",
 ] as const;
 /**
  * The results a record of the Processor's own `alarm` and `lane` paths may
@@ -217,7 +214,6 @@ export const AUDIT_REFERENCE_PATTERNS: readonly RegExp[] = [
   /^proposal:[0-9a-f]{32}$/u,
   new RegExp(`^schedule:${SOURCE_ID}(?:@[1-9][0-9]{0,8})?$`, "u"),
   new RegExp(`^maintenance-rule:${SOURCE_ID}(?:@[1-9][0-9]{0,8})?$`, "u"),
-  /^maintenance-survey-proposal:[1-9][0-9]{0,15}$/u,
   new RegExp(`^collection-lease:${SOURCE_ID}$`, "u"),
   new RegExp(`^source:${SOURCE_ID}$`, "u"),
   new RegExp(`^field:${FIELD_PATH}$`, "u"),
