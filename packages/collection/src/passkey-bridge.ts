@@ -24,7 +24,7 @@ const ANSWER = "__koganePasskeyAnswer";
  * request to the Worker and returns the signature as the credential a browser
  * would give. Self contained: nothing outside may be referenced.
  */
-export function passkeyBridge(binding: string, answerName: string): void {
+export function passkeyBridge(binding: string, answerName: string, conditional: boolean): void {
   const global = globalThis as unknown as Record<string, unknown>;
   const send = global[binding] as ((payload: string) => void) | undefined;
   if (!send || !navigator.credentials) return;
@@ -47,19 +47,30 @@ export function passkeyBridge(binding: string, answerName: string): void {
   // signature is still being made.
   const settle: ((answer: Answer) => void)[] = [];
   Object.defineProperty(global, answerName, {
-    value: (index: number, answer: Answer) => settle[index]?.(answer),
+    /** Whether the page was still waiting for this answer. */
+    value: (index: number, answer: Answer) => {
+      const waiting = settle[index];
+      delete settle[index];
+      waiting?.(answer);
+      return waiting !== undefined;
+    },
   });
   const get = (options?: CredentialRequestOptions) =>
     new Promise<Credential | null>((resolve, reject) => {
       const signal = options?.signal;
-      const aborted = () => reject(signal?.reason ?? refused());
+      let index = -1;
+      const aborted = () => {
+        delete settle[index];
+        reject(signal?.reason ?? refused());
+      };
       if (signal?.aborted) return aborted();
       signal?.addEventListener("abort", aborted);
       const wanted = options?.publicKey;
-      // An offer beside the form waits for a press that never comes.
-      if (options?.mediation === "conditional") return;
+      // An offer beside the form waits for a press that never comes, unless the
+      // collector takes it.
+      if (options?.mediation === "conditional" && !conditional) return;
       if (!wanted) return reject(refused());
-      const index = settle.push((answer) => {
+      const waiting = (answer: Answer) => {
         if (!answer) return reject(refused());
         const field = (name: string) => decode(answer[name] ?? "");
         const own = (prototype: object, values: Record<string, unknown>) =>
@@ -99,7 +110,8 @@ export function passkeyBridge(binding: string, answerName: string): void {
             }),
           }) as Credential,
         );
-      });
+      };
+      index = settle.push(waiting) - 1;
       const request = {
         challenge: encode(wanted.challenge),
         ...(wanted.rpId === undefined ? {} : { rpId: wanted.rpId }),
@@ -111,9 +123,16 @@ export function passkeyBridge(binding: string, answerName: string): void {
           ? {}
           : { userVerification: wanted.userVerification }),
       };
-      send(JSON.stringify({ index: index - 1, request }));
+      send(JSON.stringify({ index, request }));
     });
   Object.defineProperty(navigator.credentials, "get", { value: get, configurable: true });
+  // A page asks this before it makes its offer, and a hosted browser has no
+  // passkey of its own.
+  if (conditional && typeof PublicKeyCredential !== "undefined")
+    Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", {
+      value: async () => true,
+      configurable: true,
+    });
 }
 
 /**
@@ -126,6 +145,12 @@ export async function installPasskeyBridge(
   page: BridgedPage,
   allowedOrigin: string,
   sign: SignPasskey,
+  options: {
+    /** Also answers the offer that a page makes beside its form by itself. */
+    conditional?: boolean;
+    /** Called after a signature was made: whether the page still took it. */
+    onAnswer?: (taken: boolean) => void;
+  } = {},
 ): Promise<void> {
   const client = (await page.createCDPSession()) as CdpClient;
   const { frameTree } = await client.send("Page.getFrameTree");
@@ -155,17 +180,25 @@ export async function installPasskeyBridge(
       if (!context?.trusted || used) return { index, value: null };
       used = true;
       const signed = sign({ origin: context.origin, request });
-      return { index, value: await signed.catch(() => null) };
+      return { index, value: await signed.catch(() => null), first: true };
     };
     void answer()
-      .then(async ({ index, value }) => {
-        // The page that asked can be gone, and its number in use again.
-        if (contexts.get(executionContextId) !== context) return;
-        await client.send("Runtime.callFunctionOn", {
-          executionContextId,
-          functionDeclaration: "function (name, index, value) { globalThis[name](index, value) }",
-          arguments: [{ value: ANSWER }, { value: index }, { value }],
-        });
+      .then(async ({ index, value, first }) => {
+        let taken = false;
+        try {
+          // The page that asked can be gone, and its number in use again.
+          if (contexts.get(executionContextId) !== context) return;
+          const { result } = await client.send("Runtime.callFunctionOn", {
+            executionContextId,
+            functionDeclaration:
+              "function (name, index, value) { return globalThis[name](index, value) }",
+            arguments: [{ value: ANSWER }, { value: index }, { value }],
+            returnByValue: true,
+          });
+          taken = result?.value === true;
+        } finally {
+          if (first && value) options.onAnswer?.(taken);
+        }
       })
       .catch(() => {});
   });
@@ -173,5 +206,5 @@ export async function installPasskeyBridge(
   await client.send("Runtime.addBinding", { name: BINDING });
   // Not through the CDP client: the bundler puts its own helper into named
   // functions, and Puppeteer defines that helper for the page.
-  await page.evaluateOnNewDocument(passkeyBridge, BINDING, ANSWER);
+  await page.evaluateOnNewDocument(passkeyBridge, BINDING, ANSWER, options.conditional === true);
 }

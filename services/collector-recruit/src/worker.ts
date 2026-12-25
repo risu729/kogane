@@ -4,15 +4,16 @@ import {
   scheduledResult,
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import {
   LoginReadFailure,
-  readPasswordLogin,
+  readAssertion,
   type RecludatVault,
 } from "../../../packages/collection/src/recludat-login";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
-import { collect, type Collection } from "./collection";
+import { collect, RecruitFailure, type Collection } from "./collection";
 import { sourceForCron, type Source } from "./inquiry";
 import { persistRecruitRun } from "./storage";
 
@@ -21,38 +22,39 @@ interface Dependencies {
   persist: typeof persistRecruitRun;
 }
 
-/** Reads the login before anything contacts the provider (ADR 0160). */
-async function signInAndCollect(
+/** The login page asks for the passkey by itself, and the vault signs that
+ * request (ADR 0160). No username or password is read. */
+function signInAndCollect(
   env: Env,
   source: Source,
+  startedAt: string,
   signal: AbortSignal,
   trace: ReturnType<typeof createTrace>,
   launch: typeof openSession,
 ): Promise<Collection> {
-  let login: Awaited<ReturnType<typeof readPasswordLogin>>;
-  try {
-    login = await readPasswordLogin({
-      // The generated type knows the binding, not the other repository's entrypoint.
-      vault: env.LOGIN as unknown as RecludatVault,
-      identity: env.IDENTITY,
-      trace,
-      signal,
-    });
-  } catch (error) {
-    if (!(error instanceof LoginReadFailure)) throw error;
-    return { error: error.code, closeFailed: false };
-  }
-  const { username: email, password } = login;
+  const vault = {
+    // The generated type knows the binding, not the other repository's entrypoint.
+    vault: env.LOGIN as unknown as RecludatVault,
+    identity: env.IDENTITY,
+    trace,
+    signal,
+  };
+  const sign: SignPasskey = async ({ request }) => {
+    try {
+      return await readAssertion(vault, request);
+    } catch (error) {
+      throw error instanceof LoginReadFailure ? new RecruitFailure(error.code) : error;
+    }
+  };
   const beforeLogin = async () => {
     signal.throwIfAborted();
     await recordProviderLogin(env.SCHEDULE_DB, source, "recruit-id");
     signal.throwIfAborted();
   };
-  // The time limit of the collection starts here: waiting for the vault uses none of it.
   return collect(
     source,
-    new Date().toISOString(),
-    () => launch(env.BROWSER, source, { email, password, beforeLogin }, trace),
+    startedAt,
+    () => launch(env.BROWSER, source, { sign, beforeLogin }, trace),
     Date.now,
     signal,
   );
@@ -68,7 +70,7 @@ async function execute(
     const runId = crypto.randomUUID();
     const trace = createTrace(source, runId);
     const startedAt = new Date().toISOString();
-    const data = await signInAndCollect(env, source, signal, trace, launch);
+    const data = await signInAndCollect(env, source, startedAt, signal, trace, launch);
     signal.throwIfAborted();
     const outcome = {
       runId,

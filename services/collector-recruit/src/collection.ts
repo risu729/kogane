@@ -34,7 +34,7 @@ export function capture(source: Source, value: unknown): string {
 }
 
 export interface MemberSession {
-  /** Submits the sign-in once and ends on the member page. */
+  /** Hands the signature over once and ends on the member page. */
   signIn(): Promise<void>;
   read(): Promise<unknown>;
   close(): Promise<void>;
@@ -67,7 +67,7 @@ export async function collect(
   now: () => number = Date.now,
   signal?: AbortSignal,
 ): Promise<Collection> {
-  const deadline = Date.parse(startedAt) + 150_000;
+  const deadline = Date.parse(startedAt) + 240_000;
   let session: MemberSession | undefined;
   let closeFailed = false;
   let result: { body: string } | { error: Failure };
