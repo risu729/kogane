@@ -574,6 +574,25 @@ describe("serial workflow resumes publication once without bypassing a Container
       /^concurrency:/m,
     );
   });
+  test("only first runs of a green push CI share the group that keeps the newest waiting release", () => {
+    const deploy = readFileSync(resolve(REPO_ROOT, ".github/workflows/deploy.yml"), "utf8");
+    const group =
+      /^    concurrency:\n      group: >-\n([\s\S]*?)\n      cancel-in-progress: false\n/m
+        .exec(deploy)?.[1]
+        ?.replace(/\s+/gu, " ")
+        .trim();
+    expect(group).toBe(
+      "${{ github.event_name == 'workflow_run' && github.run_attempt == 1 && " +
+        "github.event.workflow_run.run_attempt == 1 && " +
+        "github.event.workflow_run.conclusion == 'success' && " +
+        "github.event.workflow_run.event == 'push' && " +
+        "github.event.workflow_run.head_branch == 'main' && " +
+        "github.event.workflow_run.head_repository.full_name == github.repository && " +
+        "'newest-release' || format('release-{0}', github.run_id) }}",
+    );
+    // `queue: max` would keep every waiting release.
+    expect(deploy).not.toMatch(/^\s+queue:/mu);
+  });
   test("original native publication order and gate order survive simulated failures at every boundary", () => {
     const publications = steps.filter((s) => s.body.includes("id: cf-deploy-"));
     const allNames = publications.map((s) => /id: cf-deploy-([^\n]+)/u.exec(s.body)![1]!);

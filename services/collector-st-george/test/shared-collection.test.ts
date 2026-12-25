@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
-import { readTerminal } from "../../../packages/collection/src/index";
+import { readTerminal, usageCheckAnswers } from "../../../packages/collection/src/index";
 import {
   artifactRequest,
   createRunRequest,
@@ -67,6 +67,18 @@ describe("St.George shared evidence", () => {
     expect(read.manifest.coverageStatus).toBe("unknown");
     expect(hasProviderArtifact(read.manifest)).toBe(false);
     expect(read.manifest.safeErrorCode).toBe("authentication-challenge");
+    expect(read.manifest.reports).toEqual([]);
+  });
+  test("a run with accounts answers the term deposit usage check", async () => {
+    const answers = async (run: Partial<SharedRunInput>) =>
+      usageCheckAnswers((await buildSharedRunPlan({ ...input(), ...run })).run);
+    for (const result of ["unused", "in_use", "unreadable"] as const)
+      expect(await answers({ termDeposit: result })).toEqual([
+        { check: "term-deposit", scope: "", result },
+      ]);
+    // A pending run stored before the check: its terminal, if already written,
+    // must stay the same.
+    expect((await buildSharedRunPlan(input())).run.reports).toEqual([]);
   });
   test("a failed run's manifest keeps what the browser saw, re-redacted", async () => {
     const { snapshot: _snapshot, ...base } = input();
