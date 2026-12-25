@@ -354,10 +354,10 @@ the collection quality page shows it as a table at its top). The default answer
 is a summary held to 8 KB a page
 ([amendment of 2026-12-25](adr/0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)):
 `states` counts every job by state, the lines come `needs-owner`, `failing`,
-`degraded`, `ok`, `disabled`, a line leaves out empty keys (and `source` when it
-is the job's id), and `coverage.nextOffset` is where the next page starts.
-`detail: "full"` is every line whole, in job order and unpaged; the fields below
-are its. The rules, as the code applies them:
+`degraded`, `ok`, `disabled`, a line leaves out empty lists, a zero failure
+count and a `source` equal to the job, and `coverage.nextOffset` is where the
+next page starts. `detail: "full"` is every line whole, in job order and
+unpaged; the fields below are its. The rules, as the code applies them:
 
 - A receipt that `failed`, was `uncertain` or `not_dispatched` is
   **recovered** when a visible successful fetch run (`success` with no
@@ -420,7 +420,7 @@ are its. The rules, as the code applies them:
   2026-11-29): the job keeps `ok` or `failing` from its own runs. While the
   newest index's parse is pending, the previous read index is shown, with its
   own capture time. Each listed link adds about 310 bytes to the job's line. A
-  line too long for a page (about 26 links in error) is
+  line too long for a page (about 25 links in error, or 35 that update) is
   `413 result_limit_exceeded` in the summary, with `retryWith` naming
   `detail: "full"`, which serves it.
 

@@ -872,15 +872,15 @@ at its end are lost without a word.
      when it is not the job's id (null for the Processor tick),
      `failuresSinceSuccess` and `failureCode` when a failure is counted, and
      `notPublishing`, `uncollectedUse`, `providerLinkErrors` and
-     `providerLinkUpdates` when not empty. `enabled` is left out: it is every
-     state but `disabled`.
+     `providerLinkUpdates` when not empty; `providerLinksCapturedAt` is kept as
+     in `full`, null included. `enabled` is left out: it is every state but
+     `disabled`.
    - A usage check whose `checkedAt` is null (`overdue`: no run could ever tell,
      most because none has run) says nothing but its name, so the line names
      those together in `neverConclusive`; `full` has each one's data type and
      issue. The job is `degraded` as before.
-   - Two things only `full` tells: a job whose usage checks all read unused
-     from one without checks, and that a disabled job's datasets are not read
-     (its `notPublishing` is empty in both).
+   - Only `full` tells a job whose usage checks all read unused from one without
+     checks. Neither detail lists a disabled job's datasets, which are not read.
    - `coverage` is `{ lines, limit, offset, truncated, nextOffset }`.
 3. **Pages.** Up to 50 lines (`COLLECTION_STATUS_LINE_PAGE`), fewer when the
    next would carry the tool's answer past 8,192 bytes
@@ -898,9 +898,9 @@ at its end are lost without a word.
 - A caller that read every job from one answer must follow
   `coverage.nextOffset`, or ask for `full`. The jobs that need somebody come
   first, and `states` says how many there are when they run onto the next page.
-- About 26 MoneyForward links in error make that job's line too long for a
-  page. A page that starts at it is `413`; the lines before and after it, and
-  `full`, are still served.
+- About 25 MoneyForward links in error, or 35 that update, make that job's line
+  too long for a page. A page that starts at it is `413`; the lines before and
+  after it, and `full`, are still served.
 - Each page reads the whole view again, at its own instant. A job that changes
   state between two pages can move across them; `states` and `asOf` of the
   pages then differ.

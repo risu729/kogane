@@ -1761,18 +1761,20 @@ read, never an account (a summary page is truncated while more lines follow).
 `GET /api/collection-quality?view=status`: whether anything is stuck, one line
 per configured job. Its summary counts every job in `states`, lists the jobs
 that need somebody first (`needs-owner`, `failing`, `degraded`, `ok`,
-`disabled`), leaves out `source` when it is the job's id and any other key that
-is empty, and is paged by `offset` like the other summaries: up to 50 lines and
-8,192 bytes, `coverage.nextOffset` for the next page. `detail: "full"` is every
-line whole, unpaged (`offset` with it is `400 invalid_request`), which the
-collection quality page asks for. A line has `lastRun` (`at`, `status`,
-`failureCode`, and `recovered` when a successful fetch run of the job's source
-completed after the failed receipt and before the next one, whether or not its
-parses have published yet), `lastSuccessAt`, `failuresSinceSuccess` (from the
-newest 100 receipts, else `"100+"`), `failureCode`, a closed `state` (`ok`,
-`degraded`, `failing`, `needs-owner`, `disabled`) and `notPublishing` (each
-dataset whose newest capture has no published parse, with its units, newest
-parsed capture, age and the cells' reasons). A job whose source has
+`disabled`), leaves out empty lists, a zero failure count and a `source` equal
+to the job, and is paged by `offset` like the other summaries: up to 50 lines
+and 8,192 bytes, `coverage.nextOffset` for the next page,
+`413 result_limit_exceeded` with `retryWith: {detail: "full"}` when the first
+line alone passes that. `detail: "full"` is every line whole, unpaged (`offset`
+with it is `400 invalid_request`), which the collection quality page asks for. A
+line has `lastRun` (`at`, `status`, `failureCode`, and `recovered` when a
+successful fetch run of the job's source completed after the failed receipt and
+before the next one, whether or not its parses have published yet),
+`lastSuccessAt`, `failuresSinceSuccess` (from the newest 100 receipts, else
+`"100+"`), `failureCode`, a closed `state` (`ok`, `degraded`, `failing`,
+`needs-owner`, `disabled`) and `notPublishing` (each dataset whose newest
+capture has no published parse, with its units, newest parsed capture, age and
+the cells' reasons). A job whose source has
 [usage checks](collection.md#usage-checks-adr-0152) also carries
 `uncollectedUse`: the data Kogane does not collect that is `in_use`, or whose
 check is `unreadable` or `overdue`, with the issue to take up. The summary names

@@ -717,7 +717,7 @@ export type CollectionStatusProviderLinkUpdate = z.output<typeof providerLinkUpd
 export type CollectionStatusProviderLinkError = z.output<typeof providerLinkError>;
 export type CollectionStatus = z.output<typeof collectionStatus>;
 
-/** `GET /api/collection-quality?view=status`. */
+/** `GET /api/collection-quality?view=status&detail=full`. */
 export function validCollectionStatus(value: unknown): value is CollectionStatus {
   return collectionStatus.safeParse(value).success;
 }
