@@ -28,6 +28,8 @@ const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
     "keeps the menu and discovery pages as evidence, no observation",
   "merpay-points-balance": "Merpay has no registered collector yet (#486)",
   "moppy-balance": "Moppy has no registered collector yet (#506)",
+  "sumishin-sbi-bank-activity": "the bank has no registered collector yet (#456)",
+  "sumishin-sbi-bank-balance": "the bank has no registered collector yet (#456)",
   "paypay-csv": "a manual CSV import; PayPay has no collector (#455)",
 };
 

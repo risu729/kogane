@@ -322,6 +322,17 @@ describe("non-SBI account identification", () => {
       otherIdentity(input("d-point", "d-point:member", { currency: "JPY" })).account.status,
     ).toBe("unresolved");
   });
+  test("only the yen deposit of the main account is a deposit of ドコモSMTBネット銀行", () => {
+    const account = (reference: string) =>
+      otherIdentity(input("sumishin-sbi-bank", reference)).account;
+    expect(account("sumishin-sbi-bank:main:ordinary:JPY")).toMatchObject({
+      label: "ドコモSMTBネット銀行 円普通預金",
+      status: "provider-local",
+      role: "deposit",
+    });
+    for (const other of ["sumishin-sbi-bank:main:ordinary:USD", "sumishin-sbi-bank:main"])
+      expect(account(other).status).toBe("unresolved");
+  });
   test("EX points and their history identify one membership, never a trip or a card", () => {
     const member = "smart-ex:member:points";
     for (const suffix of ["", ":total", ":basic", ":limited"]) {

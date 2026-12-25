@@ -1002,6 +1002,8 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["paypay-csv", "paypay"],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
+  ["sumishin-sbi-bank-activity", "sumishin-sbi-bank"],
+  ["sumishin-sbi-bank-balance", "sumishin-sbi-bank"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

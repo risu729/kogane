@@ -47,6 +47,7 @@ cannot prove a product is held.
 | MUFG Card    | `mufg-card:card-{16 letters}[:exchangeable]`       | Operator-bound card alias (ADR 0148): JPY bills and usage are `card-statement-aggregate`, exchangeable points are `reward-display-aggregate`, both `aggregate`               |
 | Mercari      | `mercari:member:sales`                             | JPY sales reports of the member: `marketplace-sales`, provider-local; no Merpay wallet link (ADR 0149)                                                                       |
 | Merpay       | `merpay:member:points`                             | The displayed points in `MERPAY_POINT` (source `mercari-family`): `reward-account`, provider-local, separate from sales (ADR 0150)                                           |
+| ドコモSMTBネット銀行 | `sumishin-sbi-bank:main:ordinary:JPY` | The yen ordinary deposit of the login's main account: `deposit`, provider-local; no account number, no other product (ADR 0161) |
 | JAL          | `jal-mileage-bank:member:miles`                    | Valid miles and their activity in `JMB_MILE`: `reward-account`, provider-local; no JAL Pay or status link (ADR 0151, ADR 0156)                                                                            |
 | PayPay CSV   | `paypay`                                           | Export scope; does not distinguish money, money-lite or reward buckets                                                                                                       |
 

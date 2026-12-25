@@ -167,7 +167,8 @@ relations, writer fencing and captured CORE references; the contract is in
    overlap does.
 
 6. **Authority.** `packages/read-model/src/authority.ts`
-   (`source-authority-v14`, [ADR 0153](adr/0153-smart-ex-points.md), v13 in
+   (`source-authority-v15`, [ADR 0161](adr/0161-sumishin-sbi-bank-deposit.md),
+   v14 in [ADR 0153](adr/0153-smart-ex-points.md), v13 in
    [ADR 0151](adr/0151-jmb-mileage-balance.md), v12 in
    [ADR 0149](adr/0149-mercari-sales-history.md), v11 in
    [ADR 0148](adr/0148-mufg-card.md), v10 in
@@ -184,7 +185,7 @@ relations, writer fencing and captured CORE references; the contract is in
 
    | Rank | Class      | Sources                                                                                                                                                                                                                                                                                                             |
    | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | 0    | direct     | `d-point`, `epos`, `global-pass`, `prestia`, `jal`, `mercari-family`, `mizuho-bank`, `mobile-suica`, `moppy`, `mufg-card`, `myjcb`, `ponta`, `recruit-point`, `sbi-securities`, `sbi-shinsei-bank`, `sbi-vc-trade`, `smart-ex`, `smbc-bank`, `sony-bank`, `st-george`, `v-point`, `v-point-pay`, `vpass`, `wester`, `yodobashi` |
+   | 0    | direct     | `d-point`, `epos`, `global-pass`, `prestia`, `jal`, `mercari-family`, `mizuho-bank`, `mobile-suica`, `moppy`, `mufg-card`, `myjcb`, `ponta`, `recruit-point`, `sbi-securities`, `sbi-shinsei-bank`, `sbi-vc-trade`, `smart-ex`, `smbc-bank`, `sony-bank`, `st-george`, `sumishin-sbi-bank`, `v-point`, `v-point-pay`, `vpass`, `wester`, `yodobashi` |
    | 1    | aggregator | `moneyforward-me`                                                                                                                                                                                                                                                                                                   |
    | 2    | unreviewed | every other source id                                                                                                                                                                                                                                                                                               |
 
