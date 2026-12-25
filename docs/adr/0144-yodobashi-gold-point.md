@@ -142,3 +142,10 @@ the provider's member site carries one Chrome name without `Headless`.
 **Consequences.** The provider can no longer tell from the name that the visit
 is automated, and may close this way at any time. The run then ends as
 `login-not-sent`, as before.
+
+**Result.** The one attempt, on 2026-12-25 at 13:42 UTC, opened the sign-in form
+and sent it once.
+[The provider did not answer](../sources/yodobashi.md#browser-run-visits-2026-12-25-utc),
+so the owner put the collector on hold the same day at 14:29 UTC. Its schedule
+stays disabled and no further sign-in is made. An export or an API of the
+provider, or an answer to Browser Run under its own name, could reopen it.

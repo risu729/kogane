@@ -426,7 +426,9 @@ writer slot that would write (the processor's `economicEventMutation`
 returns null). The
 reserved `economic-event.resolve-identity` is not a kind here: CORE 0070
 refuses it outright, and whether it joins the vocabulary is an open owner
-question in the ADR. No screen offers the four kinds yet. The three planners
+question in the ADR. The page 振替・売買の記録 (`/activity`) offers
+`economic-event.withdraw` for a transfer, and the confirmation shows the
+transfer it takes back; no screen offers the other three. Their planners
 exist (`own-transfer-plan.ts`,
 [ADR 0057](adr/0057-own-transfer-proposals.md)) but are not registered: the rule
 `own-transfer-auto-v1` adopts what can be adopted today.
@@ -608,7 +610,7 @@ internal judgements towards the read models.
 
 `packages/storage-d1/src/core/decision-outbox.ts` (the Processor keeps the
 historical import path) runs one bounded pass
-per `scheduled` invocation, after the projections a decision may have
+per `runScheduled` tick, after the projections a decision may have
 invalidated and the operation dispatch lane; only the audit log's
 `audit_overflow` lane runs after it (`runScheduled` in
 `services/processor/src/worker.ts`; `docs/observation-lanes.md`): it claims

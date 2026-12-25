@@ -11,10 +11,7 @@ export type CollectionStage =
   | "vmoney-history-read"
   | "email-reconcile"
   | "session-invalidate"
-  | "email-receive"
-  | "email-parse"
-  | "email-store"
-  | "email-forward";
+  | "email-store";
 
 const KNOWN_ERROR_TYPES = new Set([
   "Error",

@@ -341,8 +341,8 @@ candidates
 This is an implemented input slice of
 [#550](https://github.com/risu729/kogane/issues/550), with synthetic validation,
 not production acceptance or Phase 4 completion. Old sealed correct matches stay
-unchanged, SMBC dates are not assigned an unobserved posting role, no non-card
-writer is enabled, and family/history coverage remains unknown.
+unchanged, SMBC dates are not assigned an unobserved posting role, and
+family/history coverage remains unknown.
 
 The reported state on a date lists the payments MyJCB's skip-payment page
 still scheduled as of the date, per captured page, beside the card statements
@@ -367,8 +367,12 @@ a net worth
 
 The executions SBI Securities lists become `trade` events by rule, with
 quantity, trade date and settlement date and no cost
-([ADR 0157](adr/0157-trade-events.md#the-writer)). Folding them into holdings on
-a date is open.
+([ADR 0157](adr/0157-trade-events.md#the-writer)). The reconstructed state folds
+them into the quantity of each holding by trade date. The page 振替・売買の記録
+(`/activity`) lists both kinds and takes a wrong transfer back
+([ADR 0081 amendment](adr/0081-ui-parity-through-mcp.md#amendment-one-event-kind-the-trade-date-basis-and-a-page-2026-12-24)).
+Still open: transfers between currencies, and a posting time for SMBC's card
+settlements.
 
 Issues: [#549](https://github.com/risu729/kogane/issues/549),
 [#550](https://github.com/risu729/kogane/issues/550),
@@ -394,9 +398,9 @@ Issues: [#556](https://github.com/risu729/kogane/issues/556),
 [#557](https://github.com/risu729/kogane/issues/557). The owner asked on
 2026-12-25 for gains as a graph over time rather than a table per year. The page
 損益の推移 draws what SBI Securities itself reports
-([gains over time](calculation-and-reports.md#gains-over-time)); for
-BTC at SBI VC Trade Kogane computes the cost and the gain. The gain per holding
-follows, then lots for securities.
+([gains over time](calculation-and-reports.md#gains-over-time)); for BTC at SBI
+VC Trade Kogane computes the cost and the gain. Each stock's cost and gain are
+SBI Securities' own. Lots for securities follow.
 
 **Done when:** the layers 12 + 14 criteria hold.
 
@@ -440,9 +444,10 @@ publishes the venue and stated commission. Leverage filters have been observed
 on trader Socket.IO. Their HTTP behavior and populated rows remain unverified
 under [#1228](https://github.com/risu729/kogane/issues/1228).
 [#1249](https://github.com/risu729/kogane/issues/1249)
-adds monthly PDF/P&L ZIP evidence and the annual index with its files, with no
-second financial publication. No annual report has been offered yet, and the
-month-end values in the monthly PDFs are not read yet; daily reports are
+adds monthly PDF/P&L ZIP evidence and the annual index with its files. Of these
+only the month-end yen values in the monthly PDFs are published, as valuations
+beside the existing balances. No annual report has been offered yet; daily
+reports are
 [not collected](sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).
 This records implementation/observation scope, not deployed acceptance; see
 [the dated source evidence](sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
@@ -689,18 +694,18 @@ usage, installments and loans, and reconstruction from events.
 [ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)) folds the
 adopted events of one account, or of a scope of up to 20 accounts at one cut
 ([ADR 0116](adr/0116-reconstructed-state-account-scope.md)), from a start
-snapshot on the cash basis and sets each account's difference against its
-provider's end balance beside it, explained or `difference_unexplained`, never
-an adjustment and never totalled; it is served by a route, an agent read and a
-page.
+snapshot and sets each account's difference against its provider's end figure
+beside it: the balances by posting date, or the holdings by trade date
+([ADR 0157](adr/0157-trade-events.md#holdings-by-trade-date)), explained or
+`difference_unexplained`, never an adjustment and never totalled; it is served
+by a route, an agent read and a page.
 [Holdings changes between two dates](reported-state.md#holdings-changes-between-two-dates)
 ([ADR 0075](adr/0075-reported-holdings-change-between-dates.md)) compare the
 reported holdings of two dates per provider holding key, with the exact change
 where both dates list a holding and a reason where a capture is missing or
 ambiguous; nothing is totalled, and it is served by a route, the agent read
 `kogane.reported-holdings-change.read` and a panel of the `/state` page, each
-optionally narrowed to one source and one account. Still open: positions folded
-from events, and widening the
+optionally narrowed to one source and one account. Still open: widening the
 [known net](reported-state.md#known-net) beyond yen deposits and card bills.
 
 **Done when:** for a requested date, quantities and liabilities in the supported

@@ -12,7 +12,7 @@ import { runCollection } from "./collection-runtime";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { emailSessionRef, persistVPointPayOfferRun } from "./shared-run";
 import { offeredVPointPayNotice, prepareVPointPayOffer } from "./vpoint-pay-offer";
-import type { OfferedNoticeType } from "./vpoint-pay-email";
+import type { OfferedNoticeType } from "./vpoint-pay-notice";
 import {
   acceptedManifest,
   freshAttempt,
@@ -185,9 +185,9 @@ export class VPointSession extends DurableObject<Env> {
       );
       if ("reasonCode" in persisted) storeReason = persisted.reasonCode;
       if (persisted.outcome === "incomplete") throw new Error("vpoint_pay_offer_incomplete");
-      // A conflict is this message already stored under another terminal, by the
-      // Email route or an offer with another pin: the notice is kept. A terminal
-      // that cannot be read is not evidence of that.
+      // A conflict is this message already stored under another terminal, by an
+      // offer with another pin or by the former Email route: the notice is kept.
+      // A terminal that cannot be read is not evidence of that.
       if (persisted.outcome === "conflict" && persisted.reasonCode !== "terminal_digest_mismatch")
         throw new Error("vpoint_pay_offer_terminal_unreadable");
     } catch (error) {

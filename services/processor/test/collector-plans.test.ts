@@ -61,14 +61,9 @@ import { sonyBankRunPlan } from "../../collector-sony-bank/src/shared-collection
 import { buildSharedRunPlan as stGeorgeRunPlan } from "../../collector-st-george/src/shared-collection.ts";
 import { snapshot as stGeorgeSnapshot } from "../../collector-st-george/test/fixture.ts";
 import { vpassCardRunPlan } from "../../collector-vpass/src/shared-collection.ts";
-import {
-  vPointPayEmailRunPlan,
-  vPointPayOfferRunPlan,
-  vPointRunPlan,
-} from "../../collector-vpoint/src/shared-run.ts";
+import { vPointPayOfferRunPlan, vPointRunPlan } from "../../collector-vpoint/src/shared-run.ts";
 import { prepareVPointPayOffer } from "../../collector-vpoint/src/vpoint-pay-offer.ts";
 import { vPointPayNotificationEvent } from "../../../packages/parsers/src/parsers/v-point-pay.ts";
-import type { PreparedVPointPayEmail } from "../../collector-vpoint/src/vpoint-pay-email.ts";
 
 // The first build of the migrated CORE image runs every migration; pay it
 // here under its own budget, not inside whichever test first asks for a copy
@@ -324,10 +319,23 @@ test("st-george: the DOM projection and the run manifest register and seal", asy
     startedAt: STARTED_AT,
     completedAt: COMPLETED_AT,
     snapshot: stGeorgeSnapshot(),
+    statements: {
+      files: [
+        {
+          accountKey: stGeorgeSnapshot().accounts[0]!.accountKey,
+          date: "2026-06-30",
+          bytes: encoder.encode("%PDF-1.4 synthetic"),
+        },
+      ],
+      result: "unused",
+      missing: [],
+      walked: {},
+    },
   });
-  const registered = await registerPlan(plan, 2);
+  const registered = await registerPlan(plan, 3);
   expect(registered.roles).toEqual([
     "collector_manifest/generated/not_applicable",
+    "provider_export/exact/not_applicable",
     "sanitized_provider_capture/transformed/source_not_retained_for_security",
   ]);
 });
@@ -835,37 +843,74 @@ test("v-point: re-encoded API responses state their step, and the summary regist
 
 // --- Sources the producer fix (ADR 0014) alone stood between -----------------
 
-test("v-point-pay-email: the message and the event extracted from it register and seal", async () => {
+// The collector stored this form until it stopped receiving mail itself (ADR
+// 0115, amendment 2026-12-25). The runs are kept, so they must still register.
+test("v-point-pay-email: a stored message and its event still register and seal", async () => {
   const raw = encoder.encode("From: synthetic\r\n\r\nsynthetic body\r\n");
   const normalized = encoder.encode('{"synthetic":"event"}\n');
-  const prepared: PreparedVPointPayEmail = {
-    event: {
-      schemaVersion: "vpoint-pay-email-event-v2",
-      id: "vpoint-pay-email-synthetic-0001",
-      sourceMessageId: null,
-      occurredAt: STARTED_AT,
-      eventType: "usage",
-      subject: "synthetic",
-      merchant: null,
-      detail: null,
-      amountYen: null,
-      usedPoints: null,
-      balanceYen: null,
+  const rawSha256 = await sha256Hex(raw);
+  const plan: PersistRunPlan = {
+    run: {
+      source: "v-point-pay-email",
+      producer: "collector-v-point-pay-email",
+      producerVersion: "vpoint-worker-poc-v2",
+      runId: rawSha256,
+      attemptId: `message-${rawSha256}`,
+      acquisitionSessionRef: `email-${rawSha256}`,
+      requestedScope: {
+        scopeKind: "unspecified",
+        startValue: null,
+        endValue: null,
+        unitKeys: ["notification"],
+      },
+      startedAt: STARTED_AT,
+      completedAt: STARTED_AT,
+      providerOutcome: "success",
+      coverageStatus: "complete",
+      persistenceComplete: true,
+      units: [
+        {
+          unitKey: "notification",
+          unitKind: "message",
+          artifactCount: 2,
+          coverageStatus: "complete",
+        },
+      ],
+      ranges: [],
+      reports: [],
+      transformations: [
+        {
+          transformationId: "normalized-event",
+          stepKind: "extracted",
+          transformerId: "vpoint-pay-email-parser",
+          transformerVersion: "vpoint-pay-email-event-v2",
+          inputArtifactKeys: ["notification.eml"],
+          outputArtifactKey: "normalized-event.json",
+        },
+      ],
     },
-    raw,
-    rawSha256: await sha256Hex(raw),
-    rawKey: "raw/synthetic.eml",
-    normalized,
-    normalizedSha256: await sha256Hex(normalized),
-    normalizedKey: "normalized/synthetic.json",
-    delivery: "direct",
-    outerMessageSha256: await sha256Hex(raw),
+    artifacts: [
+      {
+        artifactKey: "notification.eml",
+        sha256: rawSha256,
+        byteSize: raw.byteLength,
+        mediaType: "message/rfc822",
+        role: "user_capture",
+        unitKey: "notification",
+        body: { kind: "bytes", bytes: raw },
+      },
+      {
+        artifactKey: "normalized-event.json",
+        sha256: await sha256Hex(normalized),
+        byteSize: normalized.byteLength,
+        mediaType: "application/json",
+        role: "collector_derived",
+        unitKey: "notification",
+        body: { kind: "bytes", bytes: normalized },
+      },
+    ],
   };
-  const registered = await registerPlan(
-    await vPointPayEmailRunPlan(prepared, "vpoint-worker-poc-v2"),
-    2,
-  );
-  expect(registered.roles).toEqual([
+  expect((await registerPlan(plan, 2)).roles).toEqual([
     "collector_derived/transformed/linked",
     "user_capture/unknown/not_applicable",
   ]);

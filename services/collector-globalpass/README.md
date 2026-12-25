@@ -38,7 +38,7 @@ read the old staging bucket, was retired on 2026-09-13.
 ## Current execution architecture
 
 ```text
-private ScheduledCollection RPC / scheduled handler
+private ScheduledCollection RPC
   -> Worker orchestration
   -> Container Playwright Google Chrome Stable
   -> Container-local HTTP CONNECT proxy
@@ -123,11 +123,16 @@ a DATA terminal can be written.
 
 After the last month's last page, the Container sends exactly one
 `{type: "logout", failed}` line (`failed` is a boolean and the line has no other
-field) from `container/logout.mjs`. The Worker accepts it only after metadata,
-with every selected month attempted, the last month's walk finished and no
-container error; any later line other than a container `error` is
-`container_contract_invalid`. A failed sign-off never lowers the run's status or
-coverage: the manifest keeps `logoutFailed: true` and the terminal gets the
+field) from `container/logout.mjs`. It clicks the one visible link in the page's
+`#logoutArea` header, and the sign-off counts as done when a `/p/login/` page
+has opened without an HTTP error and without that header, all within 15 seconds.
+(Until 2026-12-24 it looked for the text `ログアウト`; the page the Container
+gets is English and says "Sign Off", so no run signed off,
+[#2230](https://github.com/risu729/kogane/issues/2230).) The Worker accepts it
+only after metadata, with every selected month attempted, the last month's walk
+finished and no container error; any later line other than a container `error`
+is `container_contract_invalid`. A failed sign-off never lowers the run's status
+or coverage: the manifest keeps `logoutFailed: true` and the terminal gets the
 auxiliary run report `reportRef: logout`, `outcome: failed`,
 `safeErrorCode: logout_failed`
 ([collection: logout audit](../../docs/collection.md#logout-audit-2026-11-08)).
@@ -274,6 +279,9 @@ displays no values.
 - Container app ID: `a03ac341-52a7-4e81-9a7c-279a90cc4b0c`
 - Container limit: 2 (1 fixed ID for normal collection, 1 slot to set aside an
   old instance during image rollout)
+- Durable Object-managed app: `kogane-globalpass-collector` (class
+  `GlobalPassCollector`), not collecting yet; see
+  [The managed container](#the-managed-container)
 - R2 binding: `DATA` → `kogane-raw-evidence` (shared by all collectors; the old
   dedicated source bucket was deleted on 2026-09-13)
 - Browser Run binding: `BROWSER`
@@ -611,6 +619,31 @@ Access-protected App operation path and read every offered month.
   authorization numbers.
 - Whether the non-hibernating WebSocket relay sustains the browser session
   across every month.
+
+## The managed container
+
+Cloudflare deprecated the scheduling policy of the container that collects. Its
+replacement, `GlobalPassCollector` in `src/managed.ts`, is deployed beside it
+([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application))
+and does not collect yet. It runs the same image without Internet access: the
+internal host `relay.internal` leads to the `GlobalPassRelay` entrypoint, which
+opens the same tunnel to TAMIA as the public `/tcp` route but needs no token,
+because only this container is given it. For now that entrypoint admits one
+host, this Worker's own, so the container cannot reach the provider.
+
+After each run that was stored the Worker asks for a check, which the Durable
+Object runs from its alarm: it starts the container, lets the collection's own
+browser open this Worker's `/health` through the relay (`POST /relay-check` in
+the container) and stops it. One `globalpass-managed-check` line gives the
+`outcome` (`ok`, or `failed` with the `stage`), the start, browser, page and
+stop times, the platform's location codes, the image digest, and the Worker's
+and the Durable Object's versions, which can differ for some minutes after a
+deployment. `globalpass-managed-container` lines record each start, exit and
+forced stop.
+
+A collection first makes the managed container stand aside and fails without a
+login if that is not possible. A stored alarm stops a managed container that has
+run for 15 minutes, also when its Durable Object restarted in between.
 
 ## Operational diagnostics
 

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import jobs from "../config/alarm-jobs.json";
@@ -6,6 +7,15 @@ import research from "../config/maintenance-research.json";
 import { validPattern, validMaintenance } from "../packages/collection/src/schedule-model";
 import { parseJsonc } from "./jsonc";
 describe("alarm activation configuration", () => {
+  test("no Worker keeps a Cron handler: the Processor's alarms start every run (ADR 0039)", () => {
+    // A method (`async scheduled(controller, env) {`), also on one line or on a
+    // class. A type's or a call's `scheduled(...)` has no body and is not one.
+    const handler = /(?:^|[\s{,;])scheduled\s*\([^()]*\)\s*(?::[^={}]+)?\{/m;
+    const handlers = [...new Glob("services/*/src/**/*.ts").scanSync(".")].filter((path) =>
+      handler.test(readFileSync(path, "utf8")),
+    );
+    expect(handlers).toEqual([]);
+  });
   test("all 14 prior jobs are preserved, manual/email sources stay disabled", () => {
     expect(jobs.filter((j) => j.enabled)).toHaveLength(14);
     expect(new Set(jobs.map((j) => j.id)).size).toBe(26);

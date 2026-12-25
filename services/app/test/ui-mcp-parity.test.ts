@@ -109,6 +109,9 @@ const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   "/api/v2/card-purchases": ["kogane.purchases.explain"],
   "/api/v2/reported-state": ["kogane.reported-state.read"],
   "/api/v2/reconstructed-state": ["kogane.reconstructed-state.read"],
+  // The 振替・売買の記録 page: one kind of recorded event at a time (ADR 0081,
+  // amendment of 2026-12-24).
+  "/api/v2/activity": ["kogane.events.read"],
   "/api/v2/audit": ["kogane.audit.search"],
   // The ホーム page's 最近の変化 panel: what was recorded since an instant,
   // per source, from `readChangesSince` (ADR 0127 and its 2026-11-20 amendment).
@@ -143,6 +146,7 @@ const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   // The 損益の推移 page: the weekly points, and the dividends and sales.
   "/api/v2/portfolio-valuations": ["kogane.portfolio-valuations.read"],
   "/api/v2/bitcoin-gains": ["kogane.bitcoin-gains.read"],
+  "/api/v2/holding-gains": ["kogane.holding-gains.read"],
   "/api/v2/investment-income": ["kogane.investment-income.read"],
   "/api/v2/reports": ["kogane.reports.read"],
   "/api/v2/reports/:id": ["kogane.reports.read"],
@@ -183,8 +187,6 @@ const TOOLS_WITHOUT_UI_ROUTE: Readonly<Record<string, string>> = {
   "kogane.explain":
     "an evidence graph of one ref; the observation detail is kogane.observations.get",
   "kogane.reconcile.propose": "an agent's relation proposal; no screen offers it",
-  "kogane.events.read":
-    "GET /api/v2/activity and /api/v2/obligations, which no screen reads (ADR 0072); plan D19",
   "kogane.audit.get":
     "one audit record by id (readAuditRecordForGrant); the audit page reads pages only (readAuditPage, kogane.audit.search)",
 };

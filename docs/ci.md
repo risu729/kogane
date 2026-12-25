@@ -166,8 +166,15 @@ ignores its dispatcher, bypassing Miniflare's per-runtime connection ownership,
 original-URL routing and `reset = true` connection closure. Regression tests
 verify routing, closure and R2 usability after a separate runtime is disposed.
 This restores Miniflare's transport contract without retries or changed test
-deadlines; the exact socket-close race behind the observed CI `ECONNRESET`
-remains inferred. The change affects the test process only.
+deadlines. The change affects the test process only.
+
+The helper thread of the synchronous proxy still sends with Bun's own `fetch`,
+which keeps the connection for its next call. The runtime closes a connection
+after 15 idle seconds (5 in the Miniflare of 2026-11), and a call sent in the
+millisecond of that close failed with `ECONNRESET`
+([#1337](https://github.com/risu729/kogane/issues/1337)).
+`miniflare-sync-proxy.ts` therefore makes each such call ask for a connection of
+its own. No call is sent twice.
 
 D1 bindings obtained through `getD1Database` also pass through
 `services/processor/test/miniflare-d1-lifetime.ts`. The wrapper retains the

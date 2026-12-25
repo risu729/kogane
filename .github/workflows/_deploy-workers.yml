@@ -1618,6 +1618,39 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Sumishin SBI Net Bank collector
+        id: deploy-sumishin-sbi-bank-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'sumishin-sbi-bank-worker') &&
+          !contains(fromJson(steps.select.outputs.cf-selected),
+          'sumishin-sbi-bank-worker') }}
+        uses: risu729/wrangler-deploy-action@v1.2.0
+        with:
+          mode: production
+          working-directory: services/collector-sumishin-sbi-bank
+          config: wrangler.jsonc
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy the Sumishin SBI Net Bank collector with cf
+        id: cf-deploy-sumishin-sbi-bank-worker
+        if: >-
+          ${{ steps.decide.outputs.proceed == 'true' &&
+          contains(fromJson(steps.select.outputs.selected),
+          'sumishin-sbi-bank-worker') &&
+          contains(fromJson(steps.select.outputs.cf-selected),
+          'sumishin-sbi-bank-worker') }}
+        uses: risu729/wrangler-deploy-action@v4.2.0
+        with:
+          mode: production
+          working-directory: services/collector-sumishin-sbi-bank
+          worker: kogane-sumishin-sbi-bank-collector
+          build-mode: production
+          production-strategy: deploy
+          deploy-triggers: 'true'
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Deploy the Smart EX collector
         id: deploy-smart-ex-worker
         if: >-
@@ -1744,10 +1777,6 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          secrets-json: >-
-            ${{ secrets.VPOINT_EMAIL_FORWARD_TO &&
-            format('{{"VPOINT_EMAIL_FORWARD_TO":{0}}}',
-            toJSON(secrets.VPOINT_EMAIL_FORWARD_TO)) }}
       - name: Deploy the Processor
         id: deploy-processor
         # `deploy-<ledger name>`: `release-ledger.mjs progress` reads this id

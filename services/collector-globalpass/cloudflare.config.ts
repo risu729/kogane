@@ -12,8 +12,15 @@ const collectorContainer = defineContainer({
   rollout: { activeGracePeriod: 300 },
 });
 
+// Replaces the one above (ADR 0043, amendment of 2026-12-24).
+const managedContainer = defineContainer({
+  name: "kogane-globalpass-collector",
+  schedulingPolicy: "durable-object",
+  images: { collector: { dockerfile: "./Dockerfile", buildContext: "." } },
+});
+
 export default defineConfig({
-  containers: [collectorContainer],
+  containers: [collectorContainer, managedContainer],
   accountId: "59ea63cc00914b30ca410b062ae2bb7f",
   worker: {
     name: "kogane-globalpass-collector-poc",
@@ -61,6 +68,11 @@ export default defineConfig({
         worker: "kogane-globalpass-collector-poc",
         exportName: "GlobalPassCollectorContainer",
       }),
+      COLLECTOR: bindings.durableObject({
+        worker: "kogane-globalpass-collector-poc",
+        exportName: "GlobalPassCollector",
+      }),
+      CF_VERSION_METADATA: bindings.versionMetadata(),
       BROWSER: bindings.browser({}),
     },
 
@@ -68,6 +80,10 @@ export default defineConfig({
       GlobalPassCollectorContainer: exports.durableObject({
         storage: "sqlite",
         container: collectorContainer,
+      }),
+      GlobalPassCollector: exports.durableObject({
+        storage: "sqlite",
+        container: managedContainer,
       }),
     },
   },

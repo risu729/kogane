@@ -18,10 +18,6 @@ const FIXED_CODES = [
   "missing_response_body",
   "response_too_large",
   "terminal_persistence_failed",
-  "scheduled_keepalive_failed",
-  "scheduled_collection_session_failed",
-  "scheduled_collection_failed",
-  "unknown_cron_trigger",
   // classifyCryptoError, rethrown as a message by worker.ts
   "session_encrypt_failed",
   "crypto_data_error",

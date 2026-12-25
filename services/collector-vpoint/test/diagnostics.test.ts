@@ -4,7 +4,7 @@ import { logAuthTrace, safeFailure } from "../src/diagnostics";
 import { collectVPoint } from "../src/vpoint";
 
 mock.module("cloudflare:workers", () => ({ DurableObject: class {} }));
-const { default: worker, runCollection } = await import("../src/worker");
+const { runCollection } = await import("../src/worker");
 const PRIVATE = "test-secret-cookie-phone-email-provider-body";
 afterEach(() => mock.restore());
 
@@ -220,93 +220,6 @@ describe("V Point safe diagnostics", () => {
       expect(Object.hasOwn(persisted[0], field)).toBe(false);
     }
   });
-
-  test("forwarding failure is logged once with safe message and no email address or body", async () => {
-    const logs = captureLogs();
-    const env = Object.assign({} as Env, {
-      VPOINT_EMAIL_RECIPIENT: "collector@example.invalid",
-      VPOINT_PAY_EMAIL_RECIPIENT: "pay@example.invalid",
-      VPOINT_EMAIL_FORWARD_TO: `${PRIVATE}@example.invalid`,
-    });
-    const message = Object.assign({} as ForwardableEmailMessage, {
-      to: "other@example.invalid",
-      forward: async () => {
-        throw new Error(PRIVATE);
-      },
-    });
-    await expect(worker.email(message, env, context())).rejects.toThrow("stage=email-forward");
-    const failures = logs
-      .map((line) => JSON.parse(line))
-      .filter((line) => line.event === "collector-stage-failed");
-    expect(failures).toHaveLength(1);
-    expect(failures[0].stage).toBe("email-forward");
-    expect(logs.join()).not.toContain(PRIVATE);
-  });
-
-  test("archives a V Point Pay notification in DATA and still forwards it", async () => {
-    const logs = captureLogs();
-    const data = new FakeR2Bucket();
-    const importerPaths: string[] = [];
-    const pending: Promise<unknown>[] = [];
-    let forwards = 0;
-    const env = Object.assign({} as Env, {
-      VPOINT_EMAIL_RECIPIENT: "collector@example.invalid",
-      VPOINT_PAY_EMAIL_RECIPIENT: "pay@example.invalid",
-      VPOINT_EMAIL_FORWARD_TO: "mailbox@example.invalid",
-      DATA: data,
-      COLLECTOR_SCHEMA_VERSION: "test",
-      RAW_EVIDENCE_IMPORTER: {
-        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
-          const request = new Request(input, init);
-          importerPaths.push(new URL(request.url).pathname);
-          return Response.json({
-            source: "v-point-pay-email",
-            status: "sealed",
-            centralRunId: 1,
-            artifactCount: 2,
-            sealed: true,
-            allObjectsReused: false,
-          });
-        },
-      },
-    });
-    const raw = new TextEncoder().encode(
-      [
-        "From: V Point Pay <info@prepaid.smbc-card.com>",
-        "To: pay@example.invalid",
-        `Subject: =?UTF-8?B?${Buffer.from("【VポイントPay】ご利用のお知らせ").toString("base64")}?=`,
-        "Date: Sun, 31 Aug 2026 12:00:00 +0900",
-        "Message-ID: <synthetic@example.invalid>",
-        "MIME-Version: 1.0",
-        "Content-Type: text/plain; charset=UTF-8",
-        "Content-Transfer-Encoding: 8bit",
-        "",
-        "◇利用金額：1円",
-      ].join("\r\n"),
-    );
-    const message = Object.assign({} as ForwardableEmailMessage, {
-      from: "info@prepaid.smbc-card.com",
-      to: "pay@example.invalid",
-      raw: new Blob([raw]).stream(),
-      forward: async () => {
-        forwards += 1;
-      },
-    });
-    const ctx = {
-      waitUntil(value: Promise<unknown>) {
-        pending.push(value);
-      },
-      passThroughOnException() {},
-      props: {},
-    } as unknown as ExecutionContext;
-    await worker.email(message, env, ctx);
-    await Promise.all(pending);
-    expect(data.putKeys.filter((key) => key.startsWith("objects/"))).toHaveLength(2);
-    expect(data.putKeys.at(-1)).toEndWith("/terminal.json");
-    expect(importerPaths).toEqual([]);
-    expect(forwards).toBe(1);
-    expect(logs.join()).not.toContain("raw/v-point-pay-email/");
-  });
 });
 
 describe("logging cannot change collector behavior", () => {
@@ -329,37 +242,18 @@ describe("logging cannot change collector behavior", () => {
     });
   });
 
-  test("throwing console does not skip email forwarding", async () => {
-    let forwards = 0;
-    spyOn(console, "log").mockImplementation(() => {
-      throw new Error("logger unavailable");
-    });
-    spyOn(console, "error").mockImplementation(() => {
-      throw new Error("logger unavailable");
-    });
-    spyOn(console, "warn").mockImplementation(() => {
-      throw new Error("logger unavailable");
-    });
-    const env = Object.assign({} as Env, {
-      VPOINT_EMAIL_RECIPIENT: "collector@example.invalid",
-      VPOINT_PAY_EMAIL_RECIPIENT: "pay@example.invalid",
-      VPOINT_EMAIL_FORWARD_TO: "mailbox@example.invalid",
-    });
-    const message = Object.assign({} as ForwardableEmailMessage, {
-      to: "other@example.invalid",
-      forward: async () => {
-        forwards++;
-      },
-    });
-    await expect(worker.email(message, env, context())).resolves.toBeUndefined();
-    expect(forwards).toBe(1);
+  test("a throwing console does not stop a run from being stored", async () => {
+    for (const level of ["log", "error", "warn"] as const)
+      spyOn(console, level).mockImplementation(() => {
+        throw new Error("logger unavailable");
+      });
+    const data = new FakeR2Bucket();
+    const env = fixture(
+      { getSession: async () => null, ensureEmailChallenge: async () => ({ status: "pending" }) },
+      data,
+    );
+    const outcome = await runCollection(env);
+    expect(outcome.terminal.persisted).toBe(true);
+    expect(data.putKeys.at(-1)).toEndWith("/terminal.json");
   });
 });
-
-function context(): ExecutionContext {
-  return {
-    waitUntil() {},
-    passThroughOnException() {},
-    props: {},
-  } as unknown as ExecutionContext;
-}

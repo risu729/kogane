@@ -156,6 +156,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-prestia-bank": "this.#run(cron, time, true)",
   // A requested run reads every offered month (ADR 0026).
   "collector-globalpass": "this.#run(cron, time, true)",
+  // Twelve months (ADR 0158).
+  "collector-moneyforward": "this.#run(cron, time, true)",
   // Every delivered document (ADR 0158).
   "collector-sbi-securities": "this.#run(cron, time, true)",
   // The whole ledger (ADR 0158).
@@ -193,16 +195,26 @@ describe("collector entrypoints", () => {
       "utf8",
     );
     expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
-    expect(entrypoint).toContain(
-      "return alarmCollection(this.env, cron, scheduledTime, requested)",
-    );
+    expect(entrypoint).toContain("await alarmCollection(this.env, cron, scheduledTime, requested)");
   });
 
   test("the alarms of collectors that read everything on request do not ask for it", () => {
-    for (const workspace of ["collector-sbi-securities", "collector-sony-bank"])
-      expect(
-        readFileSync(join(REPO_ROOT, "services", workspace, "src/schedule-entrypoint.ts"), "utf8"),
-      ).toContain("return this.#run(cron, scheduledTime, false)");
+    for (const workspace of [
+      "collector-moneyforward",
+      "collector-sbi-securities",
+      "collector-sony-bank",
+    ]) {
+      const read = (file: string) =>
+        readFileSync(join(REPO_ROOT, "services", workspace, "src", file), "utf8");
+      expect(read("schedule-entrypoint.ts")).toContain(
+        "return this.#run(cron, scheduledTime, false)",
+      );
+      expect(read("schedule-entrypoint.ts")).toContain(
+        "return alarmCollection(this.env, cron, scheduledTime, requested)",
+      );
+      // The alarm's handler hands on the choice and the time the run was due.
+      expect(read("worker.ts")).toContain("new Date(scheduledTime), requested)");
+    }
   });
 
   for (const workspace of workspaces)

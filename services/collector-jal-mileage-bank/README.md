@@ -4,34 +4,55 @@
 [Member observations](../../docs/sources/jal.md#mileage-detail-page-2026-12-24-utc)
 ·
 [ADR 0151](../../docs/adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)
+·
+[ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)
 
 ## Runtime profile
 
 The `kogane-jal-mileage-bank-collector` Worker opens a fresh desktop browser
 with the `BROWSER` binding for the whole collection: one passkey sign-in and one
-page. There is no Container, Durable Object, saved login or stored
-browser state. The owner supplies the JMB passkey as the Worker secret
-`JMB_PASSKEY_JSON`; without a valid one a run stops before the browser starts.
+page. There is no Container, Durable Object, saved login or stored browser
+state.
+
+The run first reads the username of the saved passkey from Recludat's vault with
+the [shared reader](../../packages/collection/src/recludat-login.ts). It has to
+be the JMB number of 7 or 9 digits; spaces and hyphens in it are ignored. The
+`LOGIN` binding's `url` property is the sign-in page, and the `IDENTITY` binding
+gives a new identity token for each call. Without exactly one such login the run
+stops before a browser starts. The read is not repeated, because one request may
+use 32 Worker invocations and the read and the signature can each use 13.
 
 The run opens `https://www121.jal.co.jp/JmbWeb/JR/CnfMlg_ja.do`, which redirects
 to the member sign-in on `jallogin.jal.co.jp`. It chooses the passkey form,
-checks it, enters the JMB number stored with the passkey, records the `jmb-web`
-sign-in attempt and presses `ログイン` once. A virtual authenticator holding
-that one passkey answers the request. A one-time password, a CAPTCHA, a rejected
+checks it, enters the JMB number, records the `jmb-web` sign-in attempt and
+presses `ログイン` once. JAL then asks the browser for the passkey. The
+[bridge](../../packages/collection/src/passkey-bridge.ts) takes that request
+out of the page, Recludat's vault signs it, and the page gets the signature. The
+private key never reaches this Worker or the browser. Only one request of
+`jallogin.jal.co.jp` is signed, and only after the number was sent; an earlier
+one ends the run. Without a signature nothing more is sent. A
+one-time password, a CAPTCHA, a rejected
 sign-in or any other page ends the run. Nothing is retried, and the password
 form is never used. A scheduled run presses no control on the detail page. A
 requested run chooses `まとめて表示` in the select above the activity once,
 which sends the page's own form. The sign-in needs two requests to JAL's login
-API. A third one, or a repeated form post such as a page that reloads itself
-causes, is stopped before it leaves the browser, and the log then has
+API, one with the number and one with the signature, and the page sends one more
+by itself when it opens. So one request with the signature may leave the
+browser, and of the others two before the number and
+two from the number on, itself included. Any
+further one, or a repeated form post such as a page that reloads itself causes,
+is stopped before it leaves the browser, and the log then has
 `repeat-stopped` among its `loginAnswers`.
 
-The Processor owns the schedule. CORE 0173 seeds a **disabled** daily job at
-08:10 JST (`10 23 * * *` in UTC). Requests use the same `ScheduledCollection`
-entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 30 seconds, and after 150 seconds neither the passkey is sent nor
-the reading starts. Logs contain closed codes, the provider's sign-in result
-codes and a redacted trace; the member number never leaves the page.
+The Processor owns the schedule: a daily job at 08:10 JST (`10 23 * * *` in
+UTC), which CORE 0173 seeded disabled and which was enabled after the
+[production checks](#production-checks). Requests use the same
+`ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is
+public. Each page wait is limited to 30 seconds, 90 for the sign-in with its
+signature. Later than 240 seconds after the username was read, neither the
+number is sent nor the reading starts. Logs contain closed codes, the provider's
+sign-in result codes and a redacted trace; the member number never leaves the
+page.
 
 ## What gets stored
 
@@ -69,42 +90,34 @@ first of them. A run is `partial` when only the balance or some months failed:
 | ------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `verification-required`                                 | The provider asked for a one-time password or showed a CAPTCHA             |
 | `login-form-unsupported`                                | The passkey form did not open or is not the observed one; nothing was sent |
-| `login-rejected`                                        | The sign-in page showed an error after the passkey was sent                |
+| `login-rejected`                                        | The sign-in page showed an error after the number or the passkey was sent  |
 | `login-unconfirmed`                                     | The passkey may have been sent and the detail page did not open            |
+| `login-none`, `login-several`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no usable username, and no browser was started, or it gave no signature after the number was sent. [Recludat's table](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane) says what each status means. `login-unavailable` is not asked again here |
 | `detail-unsupported`                                    | The balance is not there once or not in the observed form                  |
 | `activity-unsupported`                                  | The activity table or its form is not the observed one, or a row is lost    |
 | `activity-unavailable`                                  | The whole period did not open, or the page does not reach back to the month |
-| `not-configured`, `browser-unavailable`, `run-deadline` | No valid secret, no Browser Run session, or out of time                    |
+| `browser-unavailable`, `run-deadline`                   | No Browser Run session, or out of time                                     |
 | `run-failed`                                            | An unexpected error in the Worker                                          |
 
-## The passkey secret
+## Production checks
 
-`scripts/sync-bitwarden-passkey.mjs` reads the JMB passkey from an unlocked
-Bitwarden CLI and prints only whether exactly one usable passkey was found. With
-`--put` it pipes the passkey to
-`wrangler secret put JMB_PASSKEY_JSON --name kogane-jal-mileage-bank-collector`.
-The owner runs it. Do not set the secret in the dashboard.
+Two requested runs on 2026-12-25, at 18:05 and 18:22 UTC, signed in with the
+passkey, were asked for no code and stored 14 captures each: the balance and 13
+months. All were registered, parsed and published. JAL accepted the passkey
+twice although its counter stays 0, and the same passkey still signed in from
+the owner's own browser at 18:31 UTC. The daily job was then enabled through
+`kogane.schedules.job.update`.
 
-## First production check
+A Worker that is deleted and created again has a new ID.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+then has to list that ID, and the vault item has to release the number and the
+passkey to it: `<Worker ID>+username+passkey` in the field `kogane`.
 
-1. Check that the release applied the
-   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
-   owner set the secret. The first deployment declares no required secret,
-   because the pinned CLI refuses a new Worker whose required secrets were never
-   set. Afterwards declare the name in `secrets.required` in `wrangler.jsonc`
-   and as `bindings.secret()` in `cloudflare.config.ts`.
-2. Follow the
-   [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `jal`. Whether JAL accepts the passkey from
-   Browser Run is unknown until then. If the provider asks for more
-   verification, stop and keep the schedule disabled.
-3. Check registration, publication, the balance and the 13 months in READ.
-   If only the older months are missing and `loginAnswers` has
-   `repeat-stopped`, the site came back with a second form post to the page,
-   which was not expected ([sign-in limit](#runtime-profile)). Request a second
-   run, and check that the owner can still sign in with the same passkey: only
-   repeated use shows whether JAL objects to a passkey whose counter stays 0.
-4. Then enable the schedule. Report only counts, stages and closed codes.
+If the provider asks for more verification, disable the job. If only the older
+months of a requested run are missing and `loginAnswers` has `repeat-stopped`,
+the site came back with a second form post to the page, which was not expected
+([sign-in limit](#runtime-profile)). Report only counts, stages and closed
+codes.
 
 ## Local verification
 

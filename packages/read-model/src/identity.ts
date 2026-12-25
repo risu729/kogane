@@ -9,6 +9,7 @@ import {
   type IdentityReadMode,
   type InterpretationContext,
 } from "../../../packages/observation-shared/src/api-schema";
+import { METRIC_REGISTRY_RELEASE } from "../../domain/src/metrics.ts";
 import {
   FINANCIAL_PRODUCT_CATALOGUE_VERSION,
   FINANCIAL_PRODUCT_RESOLVER_VERSION,
@@ -17,8 +18,8 @@ import {
 export { IDENTITY_READ_MODES, type IdentityReadMode, type InterpretationContext };
 
 export const DEFAULT_IDENTITY_READ_MODE: IdentityReadMode = "latest";
-/** Balance meaning comes from the fixed metric registry of `balance-semantics.ts`. */
-export const MEASURE_POLICY_RELEASE = "metric-registry-v2";
+/** The metric registry of `packages/domain/src/metrics.ts` says what a balance measures. */
+export const MEASURE_POLICY_RELEASE = METRIC_REGISTRY_RELEASE;
 /** Exact decimals are the `decimal-v1` normalization of migration 0024. */
 export const DECIMAL_POLICY_RELEASE = "decimal-v1";
 /** `latest` reads the current mapping revision of each reference, whatever policy wrote it. */

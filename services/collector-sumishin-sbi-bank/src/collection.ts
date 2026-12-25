@@ -1,3 +1,4 @@
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import { isRecord } from "../../../packages/domain/src/guards";
 import {
   readSumishinSbiActivity,
@@ -9,7 +10,7 @@ import {
 
 /** The codes a run can fail with (README.md). */
 export type Failure =
-  | "not-configured"
+  | LoginReadCode
   | "browser-unavailable"
   | "login-form-unsupported"
   | "login-unconfirmed"

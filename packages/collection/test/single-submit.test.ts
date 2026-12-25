@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { guardSingleSubmit } from "../src/single-submit";
+import { guardSingleSignature, guardSingleSubmit } from "../src/single-submit";
 
 const LOGIN = "https://provider.example/login";
 
@@ -32,6 +32,7 @@ async function guarded(allowed?: () => boolean) {
       };
       listener({
         ...hop(method, url),
+        postData: () => undefined,
         redirectChain: () => chain.map(([m, u]) => hop(m, u)),
         continue: answer("sent"),
         abort: answer("aborted"),
@@ -97,4 +98,71 @@ test("it rejects when either protection can't be turned on", async () => {
     { on: () => {}, setBypassServiceWorker: fails, setRequestInterception: works },
   ])
     await expect(guardSingleSubmit(page, LOGIN)).rejects.toThrow("synthetic");
+});
+
+test("a signature leaves the page once, however the page writes it", async () => {
+  const bytes = Buffer.from(Array.from({ length: 70 }, (_, index) => (index * 37 + 251) % 256));
+  const signature = bytes.toString("base64url");
+  const base64 = bytes.toString("base64");
+  const json = JSON.stringify({ id: "synthetic", response: { signature } });
+  const unreadable = Symbol("a body that Puppeteer leaves out");
+  let allowed = true;
+  for (const written of [
+    signature,
+    base64,
+    encodeURIComponent(base64),
+    bytes.toString("hex").toUpperCase(),
+    JSON.stringify([...bytes]),
+    encodeURIComponent([...bytes].join(",")),
+    JSON.stringify({ body: JSON.stringify(new Uint8Array(bytes)) }),
+    "answer=" + encodeURIComponent(Buffer.from(json).toString("base64")),
+    "data=" + encodeURIComponent(JSON.stringify({ v: Buffer.from(json).toString("base64") })),
+    JSON.stringify(base64).replaceAll("/", "\\/"),
+  ]) {
+    let listener: (request: object) => void = () => {};
+    const blocked: number[] = [];
+    const armed = await guardSingleSignature(
+      {
+        on: (_event, handler) => (listener = handler),
+        setBypassServiceWorker: async () => {},
+        setRequestInterception: async () => {},
+      },
+      "https://provider.example",
+      { allowed: () => allowed, onRepeat: (count) => blocked.push(count) },
+    );
+    const request = (url: string, body?: string | symbol) => {
+      let answer = "";
+      listener({
+        url: () => url,
+        method: () => "POST",
+        postData: () => (typeof body === "string" ? body : undefined),
+        hasPostData: () => body !== undefined,
+        redirectChain: () => [],
+        continue: async () => void (answer = "sent"),
+        abort: async () => void (answer = "aborted"),
+      });
+      return answer;
+    };
+    const other = "log=" + "synthetic".repeat(20);
+    expect(request("https://provider.example/options", written)).toBe("sent");
+    armed(signature);
+    expect(request("https://provider.example/log", other)).toBe("sent");
+    allowed = false;
+    expect(request("https://provider.example/early", written)).toBe("aborted");
+    allowed = true;
+    expect(request("https://provider.example/before", unreadable)).toBe("sent");
+    expect(request("https://provider.example/a", written)).toBe("sent");
+    expect(request("https://provider.example/b", written)).toBe("aborted");
+    expect(request("https://provider.example/c?v=" + signature)).toBe("aborted");
+    expect(request("https://provider.example/log", other)).toBe("sent");
+    expect(blocked).toEqual([1, 2, 3]);
+    // What can't be read leaves once for each address and takes nobody's place.
+    for (const body of [unreadable, "\uFFFD\uFFFD"]) {
+      const own = "https://provider.example/file-" + String(body).length;
+      expect(request("https://elsewhere.example/log", body)).toBe("sent");
+      expect(request("https://elsewhere.example/log", body)).toBe("sent");
+      expect(request(own, body)).toBe("sent");
+      expect(request(own, body)).toBe("aborted");
+    }
+  }
 });

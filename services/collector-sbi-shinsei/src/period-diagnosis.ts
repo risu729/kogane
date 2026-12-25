@@ -4,7 +4,10 @@
 // as a closed code. It lives here, not in the contract module, so the parser's
 // code digest (and so its release) does not change for a diagnostic.
 // `test/period-diagnosis.test.ts` keeps the two in step.
-import type { SavingsPeriodScope } from "../../../packages/parsers/src/sbi-shinsei-period-contract.ts";
+import {
+  isNotYetPosted,
+  type SavingsPeriodScope,
+} from "../../../packages/parsers/src/sbi-shinsei-period-contract.ts";
 import {
   compactDate,
   decimal,
@@ -243,7 +246,8 @@ function walk(value: unknown, requested?: SavingsPeriodScope): void {
     checked("row-balance", () => decimal(row.balance, "history"));
     const date = checked("row-posting-date-shape", () => compactDate(row.postingDate, "history"));
     if (date < fromDate) bad("row-posting-date-before-from", dayOffset(fromDate, date));
-    if (date > toDate) bad("row-posting-date-after-to", dayOffset(toDate, date));
+    if (date > toDate && !isNotYetPosted(date, toDate))
+      bad("row-posting-date-after-to", dayOffset(toDate, date));
   }
   for (const [name, listKey, textKey, prefix] of [
     ["memoInquiry", "memoInquiryDetails", "memo", "memo"],

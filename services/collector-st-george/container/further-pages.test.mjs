@@ -22,6 +22,9 @@ after(async () => {
   await browser?.close();
 });
 
+const keyOf = (number) =>
+  createHash("sha256").update(["st-george", "123456", number].join("\0")).digest("hex");
+const KEY = keyOf("12345678");
 const row = (cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`;
 const balance = (name, amount) => row(["", name, "", "", "", amount]);
 const HEAD = `<thead><tr>${["Date", "Description", "Category", "Debit", "Credit", "Balance"]
@@ -44,12 +47,18 @@ const details = ({ rows = "", search = "<button>Search</button>", links = "" } =
     <table id="txnHistoryTable">${HEAD}<tbody>${rows}</tbody></table></div></div>${links}`;
 const LINKS = `<a id="acctDetEStatement" href="/ibank/viewStmt_processSelectedAcct.action?newPage=true&index=0">View</a>`;
 /** The eStatement form as observed: two choices, two dates, and a link that submits it. */
-const statementForm = (view = "View eStatement") => `
-  <form id="viewStmt_processSelectedAcct" method="post" action="/ibank/viewStmt_processSelectedAcct.action">
+const statementForm = (
+  view = "View eStatement",
+  { id = "viewStmt_processSelectedAcct", account = "0", table = "" } = {},
+) => `
+  <form id="${id}" method="post" action="/ibank/viewStmt_processSelectedAcct.action">
+    <select id="stmtAcct" name="acctIndex">${["0", "1"].map(
+      (value) => `<option value="${value}"${value === account ? " selected" : ""}>Name</option>`,
+    )}</select>${table}
     <input type="radio" name="stmtType" id="t0" value="0" checked><label for="t0">Last eStatement</label>
     <input type="radio" name="stmtType" id="t1" value="1"><label for="t1">Select a date range</label>
     <input id="stmtFromDate" name="dateFrom"><input id="stmtToDate" name="dateTo">
-    <a href="javascript:void 0" onclick="const f=document.getElementById('viewStmt_processSelectedAcct');f.action='/ibank/viewStmt_processSubmit.action';f.submit()">${view}</a>
+    <a href="javascript:void 0" onclick="const f=document.getElementById('${id}');f.action='/ibank/viewStmt_processSubmit.action';f.submit()">${view}</a>
     <a href="/ibank/orderAccountStatement.do">Order a statement</a></form>`;
 /** A search that asks in the background and writes the rows into the page, as the bank's does. */
 const searchIn = (delay) => `<a href="#" onclick="
@@ -80,6 +89,7 @@ async function open(
     onRead,
     sentOn,
     startOn,
+    archive = { stored: [], missing: [], walked: {} },
     inspect = (page) => page.evaluate(readState),
   } = {},
 ) {
@@ -92,9 +102,17 @@ async function open(
       requests.push(
         [request.method(), url.pathname, request.postData()].filter((part) => part).join(" "),
       );
+      const { body, lost, ...rest } = await answer(request.method(), url, request.postData());
+      if (lost) return route.abort();
+      // Each account's page names its own number.
+      const index = Number(url.searchParams.get("index"));
+      const own = url.pathname.endsWith("accountDetails.action") && index > 0;
       await route.fulfill({
         contentType: "text/html",
-        ...(await answer(request.method(), url, request.postData())),
+        ...rest,
+        ...(body !== undefined && {
+          body: own ? body.replace("12345678", `1234567${index}`) : body,
+        }),
       });
     });
     const page = await context.newPage();
@@ -117,12 +135,12 @@ async function open(
     if (startOn !== undefined)
       await page.goto(`${origin}/ibank/accountDetails.action?index=${startOn}`);
     const lines = [];
-    const histories = await openFurtherPages(
+    const { histories, statements } = await openFurtherPages(
       page,
-      Array.from(
-        { length: accounts },
-        (_, index) => `${origin}/ibank/accountDetails.action?index=${index}`,
-      ),
+      Array.from({ length: accounts }, (_, index) => ({
+        accountKey: keyOf(index === 0 ? "12345678" : `1234567${index}`),
+        href: `${origin}/ibank/accountDetails.action?index=${index}`,
+      })),
       {
         extract: extractAccountDetails,
         inspect,
@@ -133,6 +151,7 @@ async function open(
         report: (step) => lines.push(stepLine(run, step)),
         deadlineAt: clock + until,
         now: () => clock,
+        archive,
       },
     );
     // Once the look is over, the browser sends nothing more.
@@ -141,6 +160,7 @@ async function open(
     return {
       requests,
       histories,
+      statements,
       parsed,
       text: lines.join("\n"),
       steps: parsed
@@ -172,8 +192,7 @@ test("the seven years of history are searched once and read, then the eStatement
   assert.deepEqual(steps, [
     ["account-details-again", "opened"],
     ["history", "opened"],
-    ["statements", "opened"],
-    ["statement-list", "choice-missing"],
+    ["statements", "account-missing"],
   ]);
   const [{ accountKey, transactions, ...history }] = histories;
   assert.match(accountKey, /^[a-f0-9]{64}$/u);
@@ -210,10 +229,7 @@ test("the history of every account is read before any eStatement page", async ()
   );
   assert.deepEqual(
     steps.map(([name]) => name),
-    [
-      ...["account-details-again", "history", "account-details-again", "history"],
-      ...["statements", "statement-list", "statements", "statement-list"],
-    ],
+    [...["account-details-again", "history", "account-details-again", "history"], "statements"],
   );
   assert.equal(histories.filter(Boolean).length, 2);
 });
@@ -457,14 +473,13 @@ test("the eStatements of the last two years are asked for with the form's own bu
         ? '<table><tr><td>01/06/2024</td></tr></table><a href="/ibank/viewStmt_open.action?id=1">PDF</a>'
         : statementForm(),
   }));
-  assert.deepEqual(steps.pop(), ["statement-file", "file-missing"]);
   assert.equal(
     requests.at(-1),
-    "POST /ibank/viewStmt_processSubmit.action stmtType=1&dateFrom=25%2F01%2F2025&dateTo=25%2F12%2F2026",
+    "POST /ibank/viewStmt_processSubmit.action acctIndex=0&stmtType=1&dateFrom=25%2F01%2F2025&dateTo=25%2F12%2F2026",
   );
   assert.deepEqual(steps.slice(-2), [
     ["statements", "opened"],
-    ["statement-list", "opened"],
+    ["statement-list", "account-missing"],
   ]);
   const described = parsed.filter(({ page }) => page === "statement-list");
   assert.deepEqual(described.find(({ part }) => part === "links").items[0].routes, [
@@ -473,75 +488,527 @@ test("the eStatements of the last two years are asked for with the form's own bu
 });
 
 test("a date picker that comes and goes does not hold up the button", async () => {
-  // Leaving a date field shows a picker full of links for a short while.
-  const picker = `<div id="picker" hidden>${"<a href='#'>1</a>".repeat(40)}</div><script>
-    document.getElementById("stmtToDate").onblur = () => {
-      const picker = document.getElementById("picker");
-      picker.hidden = false;
-      setTimeout(() => picker.remove(), 60);
-    };</script>`;
-  const { steps } = await open((method, url) => ({
-    body: url.pathname.endsWith("accountDetails.action")
-      ? details({ links: LINKS })
-      : method === "POST"
-        ? "<h1>List</h1>"
-        : picker.replace("<script>", statementForm() + "<script>"),
-  }));
-  assert.deepEqual(steps.at(-2), ["statement-list", "opened"]);
+  // Leaving a date field shows a picker full of links, which goes away by itself
+  // or just before or during the click: that moves the button from the mouse.
+  for (const goes of [
+    "setTimeout(() => picker.remove(), 60)",
+    'addEventListener("mousemove", () => picker.remove(), true)',
+    'addEventListener("pointerdown", () => picker.remove(), true)',
+  ]) {
+    const picker = `<div id="picker" hidden>${"<a href='#'>1</a>".repeat(40)}</div>
+      ${statementForm()}<script>
+      document.getElementById("stmtToDate").onblur = () => {
+        const picker = document.getElementById("picker");
+        if (!picker) return;
+        picker.hidden = false;
+        ${goes};
+      };</script>`;
+    const { requests, steps } = await open((method, url) => ({
+      body: url.pathname.endsWith("accountDetails.action")
+        ? details({ links: LINKS })
+        : method === "POST"
+          ? statementForm()
+          : picker,
+    }));
+    assert.deepEqual(steps.at(-1), ["statement-list", "list-empty"]);
+    assert.equal(
+      requests.filter((request) => request.includes("viewStmt_processSubmit")).length,
+      1,
+    );
+  }
 });
 
-test("the first listed statement is asked for once and only its kind is told", async () => {
-  const link = (query) => `<a href="/ibank/viewStmt_processStatement.action?${query}">View</a>`;
-  for (const [answer, outcome, query = "newPage=true&index=0"] of [
-    [{ contentType: "application/pdf", body: "%PDF-1.4 Shop A" }, "opened"],
-    [{ body: "<!DOCTYPE html><h1>Shop A</h1><iframe></iframe>" }, "file-html"],
-    [{ contentType: "application/json", body: "{}" }, "file-other"],
-    [{ status: 500, body: "<html>Shop A" }, "file-refused"],
-    [undefined, "route-refused", "action=order"],
-    [{ status: 403, body: "" }, "http-denied"],
-    [{ status: 429, body: "" }, "http-denied"],
-  ]) {
-    const { requests, steps, text } = await open((method, url) =>
-      url.pathname.endsWith("viewStmt_processStatement.action")
-        ? answer
-        : {
-            body: url.pathname.endsWith("accountDetails.action")
-              ? details({ links: LINKS })
-              : method === "POST"
-                ? link(query) + link("newPage=true&index=1")
-                : statementForm(),
-          },
+test("a button that another took the place of is not pressed", async () => {
+  const swapped = `<script>
+    const listen = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (type, ...rest) {
+      listen.call(this, type, ...rest);
+      if (type === "click" && this.tagName === "A") this.replaceWith(this.cloneNode(true));
+    };</script>`;
+  const { requests, steps } = await open((method, url) => ({
+    body: url.pathname.endsWith("accountDetails.action")
+      ? details({ links: LINKS })
+      : statementForm() + swapped,
+  }));
+  assert.deepEqual(steps.at(-1), ["statement-list", "view-failed"]);
+  assert.equal(requests.filter((request) => request.includes("viewStmt_processSubmit")).length, 0);
+});
+
+const PDF = "%PDF-1.4 Shop A";
+/**
+ * A bank with statements of these days (`YYYY-MM-DD`), or of each account's own
+ * (`{ 0: […], 1: […] }`): a search lists those in its range, and `file` answers
+ * what each of them gives.
+ */
+function statementBank(
+  days,
+  {
+    file = () => ({ contentType: "application/pdf", body: PDF }),
+    list = (html) => html,
+    rows = "",
+  } = {},
+) {
+  const ranges = [];
+  const read = [];
+  let listed = [];
+  const of = (account) => (Array.isArray(days) ? days : days[account]);
+  const words = (day) =>
+    new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(day));
+  const answer = (method, url, body) => {
+    const index = url.searchParams.get("index");
+    if (url.pathname.endsWith("accountDetails.action"))
+      return {
+        body: details({ links: LINKS, rows: method === "POST" ? rows : "" }).replaceAll(
+          "index=0",
+          `index=${index}`,
+        ),
+      };
+    if (url.pathname.endsWith("viewStmt_processStatement.action")) {
+      const day = listed[Number(index)];
+      read.push(day);
+      return file(day);
+    }
+    if (method !== "POST") return { body: statementForm(undefined, { account: index }) };
+    const account = new URLSearchParams(body).get("acctIndex");
+    const [from, to] = asked(body);
+    ranges.push([from, to]);
+    listed = of(account).filter((day) => from <= day && day <= to);
+    const table = listed.map(
+      (day, at) =>
+        `<tr><td><a href="/ibank/viewStmt_processStatement.action?newPage=true&index=${at}">
+          ${words(day)}</a></td></tr>`,
     );
-    assert.deepEqual(steps.at(-1), ["statement-file", outcome]);
-    // A page instead of a file is opened, so that its structure can be read.
-    const files = requests.filter((request) => request.includes("viewStmt_processStatement"));
-    assert.equal(files.length, { "file-html": 2, "route-refused": 0 }[outcome] ?? 1);
+    return {
+      body: list(
+        statementForm(undefined, {
+          id: "viewStmt_processSubmit",
+          account,
+          table: `<table><tr><td>eStatements</td></tr>${table.join("")}</table>`,
+        }),
+      ),
+    };
+  };
+  return { answer, ranges, read };
+}
+const YEARLY = ["2026", "2025", "2024", "2023", "2022", "2021", "2020"].map(
+  (year) => `${year}-06-30`,
+);
+
+test("every statement of seven years is read once, newest first, in ranges that meet", async () => {
+  const bank = statementBank(YEARLY);
+  const { statements, steps, text } = await open(bank.answer);
+  assert.deepEqual(bank.read, YEARLY);
+  assert.deepEqual(statements, {
+    files: YEARLY.map((date) => ({ accountKey: KEY, date, pdf: btoa(PDF) })),
+    result: "unused",
+    missing: [],
+    walked: { [KEY]: "2019-12-25" },
+  });
+  assert.deepEqual(bank.ranges, [
+    ["2025-01-25", "2026-12-25"],
+    ["2023-02-24", "2025-01-24"],
+    ["2021-03-23", "2023-02-23"],
+    // The oldest is as long as the others and may go over days already read.
+    ["2019-12-25", "2021-11-25"],
+  ]);
+  assert.deepEqual(steps.at(-1), ["statement-files", "opened"]);
+  assert.ok(!text.includes("Shop"));
+});
+
+test("a later run asks for the newest statements only and reads the new ones", async () => {
+  const bank = statementBank(YEARLY);
+  const archive = {
+    stored: YEARLY.slice(1).map((date) => `${KEY}/${date}`),
+    missing: [],
+    walked: { [KEY]: "2019-12-20" },
+  };
+  const { statements } = await open(bank.answer, { archive });
+  assert.equal(bank.ranges.length, 1);
+  assert.deepEqual(bank.read, YEARLY.slice(0, 1));
+  assert.equal(statements.result, "unused");
+  assert.deepEqual(statements.walked, { [KEY]: "2019-12-20" });
+  const again = statementBank(YEARLY);
+  const whole = { ...archive, stored: YEARLY.map((date) => `${KEY}/${date}`) };
+  const { statements: rest, steps } = await open(again.answer, { archive: whole });
+  assert.deepEqual([again.read, rest.files, rest.result], [[], [], "unused"]);
+  assert.deepEqual(steps.at(-1), ["statement-list", "opened"]);
+});
+
+test("a walk goes on where the last run ended", async () => {
+  const bank = statementBank(YEARLY);
+  const archive = {
+    stored: YEARLY.slice(0, 3).map((date) => `${KEY}/${date}`),
+    missing: [],
+    walked: { [KEY]: "2023-07-24" },
+  };
+  const { statements } = await open(bank.answer, { archive });
+  assert.deepEqual(bank.ranges[1], ["2021-08-23", "2023-07-23"]);
+  assert.deepEqual(bank.read, YEARLY.slice(3));
+  assert.deepEqual(statements.walked, { [KEY]: "2019-12-25" });
+});
+
+test("an account whose history starts at zero is walked back to its first transaction", async () => {
+  // Its first statement is of 30 June 2025.
+  const bank = statementBank(YEARLY.slice(0, 2), { rows: answered(ROWS, ["$4.00", "$0.00"]) });
+  const { statements } = await open(bank.answer);
+  assert.deepEqual(bank.ranges.at(-1), ["2024-06-01", "2026-05-01"]);
+  assert.deepEqual(bank.read, YEARLY.slice(0, 2));
+  assert.equal(statements.result, "unused");
+  assert.deepEqual(statements.walked, { [KEY]: "2019-12-25" });
+});
+
+test("a statement that gives no file is not taken for stored and does not hide the others", async () => {
+  const html = "<!DOCTYPE html><h1>Shop A</h1><iframe></iframe>";
+  const large = { contentType: "application/pdf", body: PDF.padEnd(2 * 1024 * 1024 + 1) };
+  for (const [bad, outcome] of [
+    [{ body: html }, "file-html"],
+    [{ contentType: "application/json", body: "{}" }, "file-other"],
+    [{ status: 404, body: "<html>Shop A" }, "file-refused"],
+    [large, "file-large"],
+  ]) {
+    const bank = statementBank(YEARLY, {
+      file: (day) => (day === YEARLY[0] ? bad : { contentType: "application/pdf", body: PDF }),
+    });
+    const { steps, statements, text } = await open(bank.answer);
+    assert.ok(steps.some(([page, ended]) => page === "statement-files" && ended === outcome));
+    assert.deepEqual(statements.files.map(({ date }) => date).sort(), YEARLY.slice(1).sort());
+    assert.deepEqual(
+      [statements.result, statements.missing, statements.walked],
+      ["in_use", [`${KEY}/${YEARLY[0]}`], { [KEY]: "2019-12-25" }],
+    );
     assert.ok(!text.includes("Shop"));
   }
 });
 
-test("a statement sent on to an order is not followed", async () => {
-  const { requests, steps } = await open((method, url) => ({
-    ...(url.pathname.endsWith("viewStmt_processStatement.action")
-      ? { status: 302, headers: { location: "/ibank/viewStmt_confirm.action" } }
-      : {
-          body: url.pathname.endsWith("accountDetails.action")
-            ? details({ links: LINKS })
-            : method === "POST"
-              ? '<a href="/ibank/viewStmt_processStatement.action?newPage=true&index=0">View</a>'
-              : statementForm(),
-        }),
+const keysOf = (days, key = KEY) => days.map((date) => `${key}/${date}`);
+/** The next run's archive, as the Worker's `archiveWith` makes it. */
+const nextArchive = (archive, { files, missing, walked }) => {
+  const stored = [
+    ...archive.stored,
+    ...files.map(({ accountKey, date }) => `${accountKey}/${date}`),
+  ];
+  return {
+    stored,
+    missing: [...new Set([...archive.missing, ...missing])].filter((key) => !stored.includes(key)),
+    walked: { ...archive.walked, ...walked },
+  };
+};
+const pdf = { contentType: "application/pdf", body: PDF };
+
+test("a statement that could not be got is asked for again last, however old", async () => {
+  const archive = {
+    stored: keysOf(YEARLY.slice(1, 5)),
+    missing: keysOf([YEARLY[0], ...YEARLY.slice(5)]),
+    walked: { [KEY]: "2025-12-01" },
+  };
+  const bank = statementBank(YEARLY, {
+    file: (day) => (day === YEARLY[5] ? { status: 503 } : pdf),
+  });
+  const { statements } = await open(bank.answer, { archive });
+  // Which of them comes first changes by the day.
+  assert.deepEqual(bank.read, [YEARLY[5], YEARLY[0], YEARLY[6]]);
+  // The walk ends before any of them is asked for.
+  assert.deepEqual(bank.ranges.slice(-3), [
+    ["2021-06-30", "2023-05-30"],
+    ["2026-06-30", "2026-12-25"],
+    ["2020-06-30", "2022-05-30"],
+  ]);
+  assert.equal(statements.result, "unreadable");
+  const next = nextArchive(archive, statements);
+  assert.deepEqual(next.missing, keysOf([YEARLY[5]]));
+  const later = await open(statementBank(YEARLY).answer, { archive: next });
+  assert.deepEqual([later.statements.files.length, later.statements.result], [1, "unused"]);
+  // One the bank no longer lists stays missing.
+  const gone = await open(statementBank(YEARLY.slice(0, 5)).answer, { archive: next });
+  assert.equal(gone.statements.result, "unreadable");
+});
+
+test("a statement that could not be got is asked for again though the walk does not end", async () => {
+  // The bank keeps none before 2024 and does not say so in a known way.
+  const bank = statementBank(YEARLY.slice(0, 3));
+  const archive = {
+    stored: keysOf(YEARLY.slice(1, 3)),
+    missing: keysOf(YEARLY.slice(0, 1)),
+    walked: { [KEY]: "2023-02-24" },
+  };
+  const { steps, statements } = await open(bank.answer, { archive });
+  assert.ok(steps.some(([, outcome]) => outcome === "list-empty"));
+  assert.deepEqual([bank.read, statements.files.length], [YEARLY.slice(0, 1), 1]);
+});
+
+test("none that cannot be got keeps the others from being asked for again", async () => {
+  // The bank does not list the first and always refuses the third.
+  const [gone, near] = ["2026-12-01", "2025-12-31"];
+  let archive = {
+    stored: keysOf([...YEARLY.slice(1, 3), ...YEARLY.slice(4)]),
+    missing: keysOf([gone, near, YEARLY[0], YEARLY[3]]),
+    walked: { [KEY]: "2019-12-20" },
+  };
+  const bank = statementBank([YEARLY[0], near, ...YEARLY.slice(1)], {
+    file: (day) => (day === YEARLY[0] ? { status: 403 } : pdf),
+  });
+  for (const day of [0, 1, 2, 3]) {
+    const { statements } = await open(bank.answer, { archive, clock: at + day * 86_400_000 });
+    archive = nextArchive(archive, statements);
+    assert.equal(statements.result, "unreadable");
+  }
+  assert.deepEqual(archive.missing, keysOf([gone, YEARLY[0]]));
+});
+
+test("another account comes first the next day", async () => {
+  for (const [day, first] of [
+    [0, "12345678"],
+    [1, "12345671"],
+  ]) {
+    const bank = statementBank({ 0: YEARLY, 1: YEARLY });
+    const { statements } = await open(bank.answer, {
+      accounts: 2,
+      clock: at + day * 86_400_000,
+    });
+    assert.equal(statements.files[0].accountKey, keyOf(first));
+    assert.equal(statements.result, "unused");
+  }
+});
+
+test("a statement whose page could not be checked, or is an error's, is not one without a file", async () => {
+  const page = { body: "<!DOCTYPE html><h1>Page</h1>" };
+  const moved = { status: 302, headers: { location: "/ibank/error.action" } };
+  for (const [bad, inspect] of [
+    [page, async (tab) => (tab.url().includes("processStatement") ? { reason: "unreadable" } : {})],
+    [moved, undefined],
+  ]) {
+    const bank = statementBank(YEARLY, { file: (day) => (day === YEARLY[0] ? bad : pdf) });
+    const { statements } = await open(bank.answer, { inspect });
+    assert.deepEqual(
+      [statements.result, statements.missing],
+      ["unreadable", keysOf(YEARLY.slice(0, 1))],
+    );
+  }
+});
+
+test("a statement the bank does not answer for does not hold up the others", async () => {
+  const error = { body: "<!DOCTYPE html><h1>Request error</h1>" };
+  const page = { body: "<!DOCTYPE html><h1>Page</h1>" };
+  for (const answers of [
+    [{ status: 503, body: "" }],
+    [{ lost: true }],
+    // What its page shows once it is opened.
+    [error, error],
+    [page, { status: 503, body: "" }],
+    [page, { lost: true }],
+    [page, pdf],
+  ]) {
+    const left = [...answers];
+    const bank = statementBank(YEARLY, {
+      file: (day) => (day === YEARLY[0] ? left.shift() : pdf),
+    });
+    const { statements, steps } = await open(bank.answer);
+    assert.deepEqual(left, []);
+    // The next page opens at once.
+    const pages = steps.filter(([name]) => ["statements", "statement-list"].includes(name));
+    assert.ok(pages.every(([, end]) => end === "opened"));
+    assert.deepEqual(statements.files.map(({ date }) => date).sort(), YEARLY.slice(1).sort());
+    assert.deepEqual(
+      [statements.result, statements.missing, statements.walked],
+      ["unreadable", keysOf([YEARLY[0]]), { [KEY]: "2019-12-25" }],
+    );
+  }
+});
+
+test("a login or a refusal in place of a file ends the look, and the next run goes past it", async () => {
+  const login = '<input name="userId"><input name="securityNumber"><input name="password">';
+  for (const [bad, outcome] of [
+    [{ status: 403, body: "" }, "http-denied"],
+    [{ status: 429, body: "" }, "http-denied"],
+    [{ body: `<!DOCTYPE html>${login}` }, "session-expired"],
+  ]) {
+    const bank = statementBank(YEARLY, { file: (day) => (day === YEARLY[0] ? bad : pdf) });
+    const { steps, statements } = await open(bank.answer);
+    assert.deepEqual(steps.at(-1), ["statement-files", outcome]);
+    assert.deepEqual(
+      [statements.result, statements.missing, statements.walked],
+      ["unreadable", keysOf([YEARLY[0]]), {}],
+    );
+    const archive = nextArchive({ stored: [], missing: [], walked: {} }, statements);
+    const next = await open(bank.answer, { archive });
+    assert.deepEqual(next.steps.at(-1), ["statement-files", outcome]);
+    const all = nextArchive(archive, next.statements);
+    assert.deepEqual(all.stored.sort(), keysOf(YEARLY.slice(1)).sort());
+    assert.deepEqual(
+      [next.statements.result, all.missing, all.walked],
+      ["unreadable", keysOf([YEARLY[0]]), { [KEY]: "2019-12-25" }],
+    );
+  }
+});
+
+test("each account keeps its own statements, and every newest range comes first", async () => {
+  const half = YEARLY.map((day) => day.replace("06-30", "03-31"));
+  const bank = statementBank({ 0: YEARLY, 1: half });
+  const { statements } = await open(bank.answer, { accounts: 2 });
+  const other = keyOf("12345671");
+  for (const [key, days] of [
+    [KEY, YEARLY],
+    [other, half],
+  ])
+    assert.deepEqual(
+      statements.files.filter(({ accountKey }) => accountKey === key).map(({ date }) => date),
+      days,
+    );
+  assert.deepEqual(bank.ranges.slice(0, 2), Array(2).fill(["2025-01-25", "2026-12-25"]));
+  assert.equal(statements.result, "unused");
+  assert.deepEqual(statements.walked, { [KEY]: "2019-12-25", [other]: "2019-12-25" });
+  // The account that was walked less goes on first, and one alone is not all.
+  const archive = {
+    stored: [],
+    missing: [],
+    walked: { [other]: "2025-01-25", [KEY]: "2019-12-25" },
+  };
+  const late = statementBank({ 0: YEARLY, 1: half.slice(0, 2) });
+  const cut = await open(late.answer, { accounts: 2, archive });
+  assert.equal(cut.statements.files.length, 4);
+  assert.equal(cut.statements.result, "unreadable");
+  assert.deepEqual(cut.statements.walked, { [KEY]: "2019-12-25", [other]: "2025-01-25" });
+});
+
+test("no file is read before each account has shown its own choice", async () => {
+  for (const [shown, outcome] of [
+    [{ 0: "0", 1: "0" }, "account-changed"],
+    [{ 0: "1", 1: "1" }, "account-changed"],
+    [{ 0: "0" }, "account-missing"],
+    [{ 1: "1" }, "account-missing"],
+  ]) {
+    const bank = statementBank({ 0: YEARLY, 1: YEARLY });
+    const { statements, steps } = await open(
+      (method, url, body) => {
+        if (url.pathname.endsWith("viewStmt_processSelectedAcct.action")) {
+          const account = shown[url.searchParams.get("index")];
+          if (account === undefined) return { body: "<h1>Page</h1>" };
+          url.searchParams.set("index", account);
+        }
+        return bank.answer(method, url, body);
+      },
+      { accounts: 2 },
+    );
+    assert.equal(steps.at(-1)[1], outcome);
+    assert.deepEqual([bank.ranges, bank.read], [[], []]);
+    assert.deepEqual(statements, { files: [], result: "unreadable", missing: [], walked: {} });
+  }
+});
+
+test("an account page of another account is not searched", async () => {
+  const { histories, steps, statements } = await open(() => ({
+    body: details({ links: LINKS, rows: answered(ROWS) }).replace("12345678", "87654321"),
   }));
-  assert.deepEqual(steps.at(-1), ["statement-file", "route-refused"]);
+  assert.deepEqual(steps, [
+    ["account-details-again", "account-changed"],
+    ["statements", "link-missing"],
+  ]);
+  assert.deepEqual(histories, [undefined]);
+  assert.deepEqual(statements, { files: [], result: "unreadable", missing: [], walked: {} });
+});
+
+test("without an archive no statement is asked for and none is answered", async () => {
+  const bank = statementBank(YEARLY);
+  const { statements, requests } = await open(bank.answer, { archive: null });
+  assert.equal(statements, undefined);
+  assert.ok(!requests.some((request) => request.includes("viewStmt")));
+});
+
+test("the files of one run stay under the Worker's limit, and the next run goes on", async () => {
+  const body = PDF.padEnd(2 * 1024 * 1024);
+  const bank = statementBank(YEARLY, { file: () => ({ contentType: "application/pdf", body }) });
+  const { steps, statements } = await open(bank.answer);
+  assert.deepEqual(steps.at(-1), ["statement-files", "files-full"]);
+  assert.equal(statements.files.length, 3);
+  assert.equal(statements.result, "unreadable");
+  assert.deepEqual(statements.walked, { [KEY]: "2025-01-25" });
+});
+
+test("a list that is not the observed one is not taken for a whole one", async () => {
+  const order = "/ibank/viewStmt_processStatement.action?action=order&index=0";
+  for (const [list, outcome, days = YEARLY] of [
+    [(html) => html, "list-empty", []],
+    [(html) => html.replace("</table>", "<tr><td>None found</td></tr></table>"), "list-empty", []],
+    [(html) => html.replace("</table>", "<tr><td>None found</td></tr></table>"), "list-unexpected"],
+    // One that is listed but has no file of its own.
+    [
+      (html) => html.replace(/<a href="[^"]*processStatement[^>]*index=1">/u, "<a>"),
+      "list-unexpected",
+    ],
+    [
+      (html) => html.replace("</table>", "<tr><td>1 July 2025</td></tr></table>"),
+      "list-unexpected",
+    ],
+    [(html) => html.replace("</table>", "</table>1 to 2 of 7"), "list-unexpected"],
+    // No heading, or a statement beside the table.
+    [(html) => html.replace("<tr><td>eStatements</td></tr>", ""), "list-unexpected"],
+    [
+      (html) =>
+        `${html}<a href="/ibank/viewStmt_processStatement.action?newPage=true&index=9">x</a>`,
+      "list-unexpected",
+    ],
+    [(html) => html.replace("</table>", "</table><table></table>"), "list-unexpected"],
+    [(html) => html.replace("30 June 2026", "30 June 2026 (new)"), "list-unexpected"],
+    [(html) => html.replace("30 June 2026", "31 June 2026"), "list-unexpected"],
+    [(html) => html.replace("30 June 2026", "30 Jux 2026"), "list-unexpected"],
+    [(html) => html.replace("30 June 2026", "30 June 2020"), "list-unexpected"],
+    [(html) => html.replace("30 June 2026", "30 June 2025"), "list-unexpected"],
+    [(html) => html.replace('value="0"', 'value="7"'), "account-changed"],
+    [(html) => html.replace('id="stmtAcct"', ""), "account-missing"],
+    [
+      (html) => html.replace(/\/ibank\/viewStmt_processStatement[^"]*index=0/u, order),
+      "route-refused",
+    ],
+  ]) {
+    const bank = statementBank(days, { list });
+    const { steps, statements } = await open(bank.answer);
+    assert.equal(steps.at(-1)[1], outcome);
+    assert.deepEqual(statements, { files: [], result: "unreadable", missing: [], walked: {} });
+    assert.deepEqual(bank.read, []);
+  }
+});
+
+test("one account's list that cannot be read does not cost another's", async () => {
+  const bank = statementBank(YEARLY.slice(0, 2));
+  const { statements } = await open(
+    (method, url, body) => {
+      const answer = bank.answer(method, url, body);
+      return new URLSearchParams(body ?? "").get("acctIndex") === "0"
+        ? { body: answer.body.replace("</table>", "</table>1 to 2 of 7") }
+        : answer;
+    },
+    { accounts: 2 },
+  );
+  const other = keyOf("12345671");
+  assert.deepEqual(
+    statements.files.map(({ accountKey }) => accountKey),
+    [other, other],
+  );
+  assert.deepEqual([statements.result, Object.keys(statements.walked)], ["unreadable", [other]]);
+});
+
+test("a statement sent on to an order is not followed", async () => {
+  const bank = statementBank(YEARLY, {
+    file: () => ({ status: 302, headers: { location: "/ibank/viewStmt_confirm.action" } }),
+  });
+  const { requests, steps, statements } = await open(bank.answer);
+  assert.ok(steps.some(([page, end]) => page === "statement-files" && end === "route-refused"));
   assert.ok(!requests.some((request) => request.includes("confirm")));
+  assert.deepEqual(statements, {
+    files: [],
+    result: "in_use",
+    missing: keysOf(YEARLY),
+    walked: { [KEY]: "2019-12-25" },
+  });
 });
 
 test("the account page the run left open is not loaded again", async () => {
   const { requests, histories } = await open(
     (method, url) => ({
-      body: details({ rows: method === "POST" ? answered(ROWS) : "" })
-        .replace("12345678", `1234567${url.searchParams.get("index")}`)
-        .replace("index=0", `index=${url.searchParams.get("index")}`),
+      body: details({ rows: method === "POST" ? answered(ROWS) : "" }).replace(
+        "index=0",
+        `index=${url.searchParams.get("index")}`,
+      ),
     }),
     { accounts: 2, startOn: 1 },
   );
@@ -549,9 +1016,7 @@ test("the account page the run left open is not loaded again", async () => {
     requests.map((request) => request.split(" ")[0]),
     ["GET", "POST", "GET", "POST"],
   );
-  const keys = ["12345670", "12345671"].map((number) =>
-    createHash("sha256").update(["st-george", "123456", number].join("\0")).digest("hex"),
-  );
+  const keys = ["12345678", "12345671"].map(keyOf);
   assert.deepEqual(
     histories.map(({ accountKey }) => accountKey),
     keys,
@@ -575,7 +1040,7 @@ test("a statement form that is not the observed one is left alone", async () => 
   }
 });
 
-test("a redirect to an unknown page is stopped and named, and later pages still open", async () => {
+test("a redirect to an unknown page is stopped and named", async () => {
   const { requests, parsed, steps } = await open(
     (_method, url) =>
       url.pathname.includes("viewStmt")
@@ -589,10 +1054,7 @@ test("a redirect to an unknown page is stopped and named, and later pages still 
   assert.ok(!requests.some((request) => request.includes("acceptTerms")));
   assert.deepEqual(
     steps.filter(([name]) => name === "statements"),
-    [
-      ["statements", "route-refused"],
-      ["statements", "route-refused"],
-    ],
+    [["statements", "route-refused"]],
   );
   assert.deepEqual(
     parsed.find(({ page, part }) => page === "statements" && part === "step").refused,
@@ -622,7 +1084,7 @@ test("a search button that is missing, disabled or not the only one sends nothin
       // The last account first.
       ...["opened", "search-missing", "opened", "search-failed"],
       ...["opened", "search-ambiguous", "opened", "search-missing"],
-      ...Array(4).fill("link-missing"),
+      "link-missing",
     ],
   );
 });
@@ -665,7 +1127,7 @@ test("a page that goes to the login while it is read ends the look", async () =>
     },
   });
   assert.deepEqual(steps.slice(-2), [
-    ["statements", "opened"],
+    ["statements", "account-missing"],
     ["statements", "session-expired"],
   ]);
   assert.match(requests.at(-1), /viewStmt/u);
@@ -721,7 +1183,7 @@ test("an eStatement link that leads nowhere is not taken for the list", async ()
 });
 
 test("a page check that hangs does not hold up the next step", async () => {
-  const { steps } = await open(() => ({ body: "<h1>Page</h1>" }), {
+  const { steps } = await open(() => ({ body: details() }), {
     inspect: () => new Promise(() => {}),
     until: 7_000,
   });
@@ -738,7 +1200,7 @@ test("the look ends at its deadline and never throws", async () => {
   );
   assert.deepEqual(slow.steps, []);
   assert.deepEqual(slow.requests, ["GET /ibank/accountDetails.action"]);
-  await openFurtherPages({ context: () => assert.fail() }, ["x"], {
+  await openFurtherPages({ context: () => assert.fail() }, [{ accountKey: KEY, href: "x" }], {
     deadlineAt: Date.now() + 1000,
   });
 });

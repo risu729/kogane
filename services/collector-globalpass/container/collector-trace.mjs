@@ -1,7 +1,7 @@
 // GENERATED from packages/collector-diagnostics/src/container.ts: do not edit.
 // The collector-trace emitter (ADR 0135) for a container that cannot import
 // packages/. Rewrite with `mise run //packages/collector-diagnostics:container-trace`.
-// source-sha256: 32a416071d6110d7048318edbf9f284ab311a1cb3c7c8868b59e42dffaf0c1de
+// source-sha256: c47099279df2114b8b537a876244b8b079d09743bac3dba3ee07d38f12430ef6
 // src/index.ts
 var SOURCES = new Set([
   "mobile-suica",
@@ -176,6 +176,11 @@ var SAFE_CODES = new Set([
   "globalpass_html_redaction_failed",
   "globalpass_html_shape_unreviewed",
   "globalpass_html_utf8_invalid",
+  "container_exited",
+  "container_image_missing",
+  "container_not_ready",
+  "container_run_superseded",
+  "container_unavailable",
   ...GLOBALPASS_STEP_CATEGORIES.keys()
 ]);
 var SAFE_SHAPE_STRINGS = new Set([

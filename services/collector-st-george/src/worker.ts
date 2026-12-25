@@ -10,12 +10,13 @@ import { createDiagnostics } from "../../../packages/collector-diagnostics/src/i
 import { logStGeorgeResult, stGeorgeScheduledResult } from "./result";
 import type { R2BucketLike } from "../../../packages/collection/src/index";
 import { persistSharedRun } from "./shared-collection";
+import { requestCollection } from "./container-request";
+import type { StatementArchive } from "./statements";
 import { startTcpRelay } from "./tcp-relay";
 import {
   authorized,
   CollectionCoordinator,
   credentialDigest,
-  parseCollectionOutput,
   parseCredential,
   type CollectionOutput,
   type StateStorage,
@@ -42,7 +43,8 @@ export class StGeorgeCollectionState extends DurableObject<Env> {
     super(ctx, env);
     this.coordinator = new CollectionCoordinator(
       ctx.storage as unknown as StateStorage,
-      (runId) => withCollectionLease(env, "st-george", (signal) => collect(env, runId, signal)),
+      (runId, archive) =>
+        withCollectionLease(env, "st-george", (signal) => collect(env, runId, archive, signal)),
       (run) => persistSharedRun(env.DATA as unknown as R2BucketLike, run),
       async (salt) => {
         try {
@@ -96,13 +98,6 @@ export default {
     // `ScheduledCollection` binding. There is no public trigger.
     return Response.json({ error: "not-found" }, { status: 404 });
   },
-  async scheduled(controller, env): Promise<void> {
-    // A platform retry must not create a second bank login attempt.
-    controller.noRetry();
-    const state = env.SESSION_STATE.get(env.SESSION_STATE.idFromName("st-george"));
-    const response = await state.fetch(new Request("https://state/trigger", { method: "POST" }));
-    if (!response.ok) throw new Error("st-george-collection-not-completed");
-  },
 } satisfies ExportedHandler<Env>;
 
 function collectionConfiguration(env: Env) {
@@ -135,7 +130,12 @@ function collectionConfiguration(env: Env) {
   return { credential, egress, relay };
 }
 
-async function collect(env: Env, runId: string, signal: AbortSignal): Promise<CollectionOutput> {
+async function collect(
+  env: Env,
+  runId: string,
+  archive: StatementArchive,
+  signal: AbortSignal,
+): Promise<CollectionOutput> {
   const diagnostic = createDiagnostics("st-george", runId);
   const { credential, egress, relay } = await diagnostic.step("configuration", () =>
     collectionConfiguration(env),
@@ -146,21 +146,23 @@ async function collect(env: Env, runId: string, signal: AbortSignal): Promise<Co
     signal.throwIfAborted();
     await diagnostic.step("container-start", () => container.startAndWaitForPorts());
     signal.throwIfAborted();
-    const response = await diagnostic.step("container-request", () =>
-      container.fetch(
-        new Request("http://container/collect", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          // The container's `collector-trace` lines carry this run's id
-          // (ADR 0135); its relay URL takes no query.
-          body: JSON.stringify({ credential, egress, ...relay, runId }),
-        }),
-      ),
+    const output = await requestCollection(
+      (body) =>
+        diagnostic.step("container-request", () =>
+          container.fetch(
+            new Request("http://container/collect", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(body),
+            }),
+          ),
+        ),
+      // The container's `collector-trace` lines carry this run's id
+      // (ADR 0135); its relay URL takes no query.
+      { credential, egress, ...relay, runId },
+      archive,
+      (read) => diagnostic.step("browser-collection", read),
     );
-    const output = await diagnostic.step("browser-collection", async () =>
-      parseCollectionOutput(await readBoundedJson(response)),
-    );
-    if (!response.ok && output.status === "success") throw new Error("container-failed");
     if (output.status === "failed")
       diagnostic.failure("browser-collection", new Error(output.reason));
     diagnostic.finish(output.status);
@@ -179,30 +181,6 @@ async function collect(env: Env, runId: string, signal: AbortSignal): Promise<Co
         /* Logging cannot replace a collected result or original error. */
       }
     }
-  }
-}
-
-async function readBoundedJson(response: Response): Promise<unknown> {
-  const maximumBytes = 2 * 1024 * 1024 + 1024;
-  if (!response.body) throw new Error("invalid-snapshot");
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let bytes = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > maximumBytes) {
-        await reader.cancel();
-        throw new Error("invalid-snapshot");
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    return JSON.parse(text + decoder.decode());
-  } finally {
-    reader.releaseLock();
   }
 }
 

@@ -75,9 +75,6 @@ export default {
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
-  async scheduled(_controller, env): Promise<void> {
-    await runCollection(env, "all");
-  },
 } satisfies ExportedHandler<Env>;
 /**
  * How many months of delivered documents a daily run downloads. A document

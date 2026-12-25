@@ -147,7 +147,16 @@ Naming another browser would hide that, which
 The owner chose the ordinary name on 2026-12-25 at 12:06 UTC, with one sign-in
 attempt
 ([ADR 0144](../adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
-The schedule stays disabled until the owner has seen the result of that attempt.
+
+That attempt ran at 13:42 UTC. The account page redirected to the sign-in page
+and the form opened, in under two seconds. The login was read from Recludat and
+the form was sent once. The provider sent no response for 32 seconds, neither a
+refusal nor a page, and the run ended as `login-unconfirmed`. No mail from the
+provider had arrived three minutes later. Whether it took the sign-in is
+unknown. The likely cause is again that it holds back automated visits: only the
+name was changed, and `navigator.webdriver` still says that the browser is
+automated. Hiding more is not tried. The schedule stays disabled, no further
+sign-in is made, and the owner put the source on hold at 14:29 UTC.
 
 ### Account inquiry projection
 

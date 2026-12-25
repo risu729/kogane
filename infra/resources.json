@@ -464,6 +464,10 @@
             {
               "name": "COLLECTOR_CONTAINER",
               "className": "GlobalPassCollectorContainer"
+            },
+            {
+              "name": "COLLECTOR",
+              "className": "GlobalPassCollector"
             }
           ],
           "durableObjectExports": [],
@@ -474,6 +478,13 @@
                 "GlobalPassCollectorContainer"
               ],
               "newClasses": []
+            },
+            {
+              "tag": "v2",
+              "newSqliteClasses": [
+                "GlobalPassCollector"
+              ],
+              "newClasses": []
             }
           ],
           "containers": [
@@ -482,6 +493,11 @@
               "image": "./Dockerfile",
               "instanceType": "basic",
               "maxInstances": 2
+            },
+            {
+              "className": "GlobalPassCollector",
+              "image": "./Dockerfile",
+              "managedApplication": "kogane-globalpass-collector"
             }
           ],
           "browserBinding": "BROWSER",
@@ -550,7 +566,18 @@
           "containers": [],
           "browserBinding": "BROWSER",
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
@@ -1473,7 +1500,18 @@
           "containers": [],
           "browserBinding": "BROWSER",
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
@@ -1541,7 +1579,7 @@
         "source": "poc_disposition.csv",
         "proposedAction": "promote-service",
         "proposedTarget": "services/collector-vpoint",
-        "requiredVerification": "keep the Email route and the DO class/tag/storage",
+        "requiredVerification": "keep the DO class/tag/storage",
         "executionStatus": "EXECUTED_U04",
         "planLiveResourceStatus": "NOT_VERIFIED",
         "liveResourceStatus": "LIVE(workers=kogane-vpoint-collector-poc; buckets=kogane-raw-evidence)"
@@ -1554,7 +1592,7 @@
           "role": "deployed",
           "liveWorker": true,
           "crons": [],
-          "emailHandler": true,
+          "emailHandler": false,
           "d1": [
             {
               "binding": "SCHEDULE_DB",
@@ -1594,7 +1632,6 @@
             "VPOINT_PAY_EMAIL_RECIPIENT"
           ],
           "requiredSecretNames": [
-            "VPOINT_EMAIL_FORWARD_TO",
             "VPOINT_EMAIL_RECIPIENT",
             "VPOINT_MEMBER_NUMBER"
           ],
@@ -1920,6 +1957,10 @@
               "service": "kogane-yodobashi-collector"
             },
             {
+              "binding": "SCHEDULE_SUMISHIN_SBI_BANK",
+              "service": "kogane-sumishin-sbi-bank-collector"
+            },
+            {
               "binding": "SCHEDULE_SMART_EX",
               "service": "kogane-smart-ex-collector"
             },
@@ -1936,7 +1977,6 @@
             "OPS_DISPATCH_ENABLED",
             "PURCHASE_RECOGNITION_ENABLED",
             "RECONCILIATION_ENABLED",
-            "RELEASE_CANDIDATES_ENABLED",
             "RELEASE_SHA",
             "REPORTS_ENABLED",
             "REWARD_CLAIMS_ENABLED",
@@ -2025,6 +2065,12 @@
       }
     ],
     "durableObjectClasses": [
+      {
+        "worker": "kogane-globalpass-collector-poc",
+        "className": "GlobalPassCollector",
+        "tag": "v2",
+        "storage": "sqlite"
+      },
       {
         "worker": "kogane-globalpass-collector-poc",
         "className": "GlobalPassCollectorContainer",
@@ -2181,9 +2227,7 @@
         ]
       }
     ],
-    "emailWorkers": [
-      "kogane-vpoint-collector-poc"
-    ],
+    "emailWorkers": [],
     "liveWorkersWithoutConfig": [],
     "liveBucketsWithoutConfig": []
   }

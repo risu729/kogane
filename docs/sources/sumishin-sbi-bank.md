@@ -204,7 +204,8 @@ Evidence:
 - Biometrics/six-digit PIN for app login/approval.
 - Enabling PC/browser login approval requires registered-phone approval.
 - Final approval for PC transfers and similar transactions moves from the
-  authentication-number table to app approval. Read collectors do not navigate
+  authentication-number table to app approval, except after a
+  [passkey sign-in](#what-each-sign-in-may-do). Read collectors do not navigate
   to transaction screens.
 - Public login JS SPA has same-site `api.`/`authn.` bases,
   `/auth/v1/request/authentication` etc., JSON headers; internal APIs
@@ -295,9 +296,8 @@ From Cloudflare's Browser Rendering API, without signing in, the site's own
 page and script loaded. The API host answered the balance and statement
 addresses with the same JSON refusal (403, code `10002`) that a call without
 the page's own headers got in the signed-in Chrome, not with an Akamai block
-page. A cloud session got 403 for every file it
-tried. Whether the bank
-accepts the passkey from Browser Run is unknown until the first run.
+page. A cloud session got 403 for every file it tried. Whether the bank accepts
+the passkey from Browser Run is still unknown.
 
 ### Pages and their data
 
@@ -354,6 +354,25 @@ values as text. Every answer seen has the customer number in
 The reads used GET or, for the points, a POST that only carries the period.
 Transfers and orders have pages of their own.
 
+What else the pages do, seen on 2026-12-25 after a sign-in and in their scripts:
+
+- The statement page also loads `GET wpl020201/v1/doShowMonthlyChart` when it
+  opens. Its script can also write and download: `POST
+  wpl020201/v2/doDecideMemoEdit` (a memo), `POST wpl020201/v1/doSetDebit`,
+  `doCSVDownload`, `doPDFDownload` and `doInvoice`.
+- The point address can lead to `wpl021103B/i021103CT/DI02110310`.
+- The pages report their opening and their errors to the older gateway,
+  `/wpl/NBGate/p900517CT` and `/wpl/NBGate`, and ask it for the time
+  (`i900302CT`). A failed report is an error that is reported again.
+- The login page calls `POST web/login/v1/doAutoFilLogin` by itself when it is
+  ready and then offers the passkey beside its form. A press of
+  `パスキーでログイン` calls `POST web/login/v1/doPasskeyLogin`, and its answer
+  is followed by the passkey request (`rpId` `netbk.co.jp`, an empty list of
+  passkeys). Seen on 2026-12-25 from Browser Rendering without signing in. A
+  press before the first call is lost, and the page reports an error to its
+  server; the first production run ended that way. Which address takes the
+  signature was not seen.
+
 ### Proposed route
 
 One browser session in Browser Run signs in with the passkey, opens the balance,
@@ -362,11 +381,40 @@ calls no API on its own. The official CSV is not planned: the JSON has the
 statement rows and a row number. The two were not compared.
 
 This replaces the CSV-first, local-browser-first order recommended elsewhere on
-this page. The owner chose this route on 2026-12-25 at 06:59 UTC (15:59 JST): an
-own collector Worker that signs in with the passkey. The
-[Worker](../../services/collector-sumishin-sbi-bank/README.md) is written. It
-asks for a passkey signature and never holds the key; nothing supplies the
-signature yet.
+this page. On 2026-12-25 at 06:59 UTC (15:59 JST) the owner chose an own
+collector Worker that signs in with the passkey. What a passkey session may do
+beyond reading was found later the same day; the owner then chose the passkey
+again, see below. The
+[Worker](../../services/collector-sumishin-sbi-bank/README.md) asks Recludat
+for the signature. Its first production run, on 2026-12-25 at 18:29 UTC, ended
+before that.
+
+### What each sign-in may do
+
+Read on the bank's public pages on 2026-12-25, without signing in.
+
+| Browser sign-in | At the sign-in | At a transaction |
+| --- | --- | --- |
+| Passkey | The passkey only | [No transaction password and no further check](https://www.netbk.co.jp/contents/lineup/smartauth-neo/passkey/) |
+| User name and login password, which [stay usable after a passkey is registered](https://help.netbk.co.jp/faq_detail.html?id=7958) | An approval in the bank's app when [login approval](https://www.netbk.co.jp/contents/lineup/smartauth-neo/approval-setup/) is on. Whether another check can follow is not stated | [An approval in the bank's app](https://www.netbk.co.jp/contents/lineup/smartauth-neo/deal-approval/), or [the number table](https://www.netbk.co.jp/contents/lineup/smartauth-neo/pc/) when the app is not registered; the [transaction password](https://help.netbk.co.jp/faq_detail.html?id=1079) is a second password |
+
+- **A passkey session is more than a right to read.** By the bank's own words,
+  whoever holds it can also move money. No transaction was tried. The pages read
+  name no passkey or session that can only read.
+- **The password sign-in is the weaker right**, because transactions keep their
+  own approval. With login approval on, somebody has to approve every sign-in,
+  so it cannot run on a schedule. With it off, the pages read name no other
+  step, but none was tried, and turning it off makes the account weaker against
+  everyone. That the password opens the same balance, statement and point pages
+  is expected and was not tried.
+- The QR sign-in listed under [Authentication](#authentication) needs the phone
+  each time.
+
+**Decision (owner, 2026-12-25 13:00 UTC, 22:00 JST): collect daily with the
+passkey**, knowing that the same sign-in can also make transfers without a
+further check. The other two options were reading only when somebody approves
+the sign-in, and no direct collection. The Worker therefore has to limit itself
+to reading; the bank does not.
 
 [ADR 0161](../adr/0161-sumishin-sbi-bank-deposit.md) defines the readers of the
 main account's yen deposit and its statement.

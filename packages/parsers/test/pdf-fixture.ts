@@ -6,6 +6,11 @@ export interface DrawnText {
   y: number;
   size?: number;
   text: string;
+  /**
+   * `mapped` (the default) is the PRESTIA statements' font, the only one with
+   * widths; `ucs2` and `ascii` are the ones SBI VC's monthly reports add.
+   */
+  font?: "mapped" | "ucs2" | "ascii";
 }
 export interface PdfOptions {
   /** Extra operators for every page, before its texts. */
@@ -24,6 +29,16 @@ export interface PdfOptions {
 
 const latin1 = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0));
 const hex = (value: number): string => value.toString(16).padStart(4, "0");
+/** A literal string, with the characters escaped that would end or change it. */
+const literal = (bytes: string): string =>
+  `(${bytes
+    .replace(/[()\\]/gu, "\\$&")
+    .replaceAll("\r", "\\r")
+    .replaceAll("\n", "\\n")})`;
+const ucs2 = (text: string): string =>
+  Array.from({ length: text.length }, (_, i) => text.charCodeAt(i))
+    .map((unit) => String.fromCharCode(unit >> 8, unit & 0xff))
+    .join("");
 /** Half-width glyphs are 500 thousandths wide and the rest 1000, as in the observed font. */
 export const glyphWidth = (char: string): number => (/^[\x20-\x7e]$/u.test(char) ? 500 : 1000);
 export const textWidth = (text: string, size = 9): number =>
@@ -65,14 +80,27 @@ export function buildPdf(pages: readonly DrawnText[][], options: PdfOptions = {}
   const font = add(
     `<</Type/Font/Subtype/Type0/BaseFont/Synthetic/Encoding/${options.encoding ?? "Identity-H"}/ToUnicode ${toUnicode} 0 R/DescendantFonts[${descendant} 0 R]>>`,
   );
+  const ucs2Descendant = add(
+    "<</Type/Font/Subtype/CIDFontType0/BaseFont/Synthetic/CIDSystemInfo<</Registry(Adobe)/Ordering(Japan1)/Supplement 4>>/DW 1000/W[1[278]]>>",
+  );
+  const ucs2Font = add(
+    `<</Type/Font/Subtype/Type0/BaseFont/Synthetic/Encoding/UniJIS-UCS2-H/DescendantFonts[${ucs2Descendant} 0 R]>>`,
+  );
+  const asciiFont = add("<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>");
+  const shown = {
+    mapped: (text: string) => `<${[...text].map((char) => hex(code.get(char)!)).join("")}>`,
+    ucs2: (text: string) => literal(ucs2(text)),
+    ascii: literal,
+  };
+  const names = { mapped: "F", ucs2: "U", ascii: "A" };
   const draw = (texts: readonly DrawnText[]): string =>
     texts
       .map(
-        ({ x, y, size = 9, text }) =>
-          `BT\n/F ${size} Tf\n${x} ${y} Td\n<${[...text].map((char) => hex(code.get(char)!)).join("")}> Tj\nET\n`,
+        ({ x, y, size = 9, text, font: kind = "mapped" }) =>
+          `BT\n/${names[kind]} ${size} Tf\n${x} ${y} Td\n${shown[kind](text)} Tj\nET\n`,
       )
       .join("");
-  const fonts = `/Font<</F ${font} 0 R>>`;
+  const fonts = `/Font<</F ${font} 0 R/U ${ucs2Font} 0 R/A ${asciiFont} 0 R>>`;
   const pageIds: number[] = [];
   const root = objects.length + pages.length * 3 + 1;
   pages.forEach((texts, index) => {

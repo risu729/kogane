@@ -39,11 +39,16 @@ import {
   PORTFOLIO_VALUATION_DETAILS,
   PORTFOLIO_VALUATION_METRICS,
   PORTFOLIO_VALUATION_PROFILES,
+  PORTFOLIO_VALUATION_SOURCES,
   PORTFOLIO_VALUATIONS_MAX_OFFSET,
   PORTFOLIO_VALUATIONS_PATH,
   readPortfolioValuations,
 } from "./portfolio-valuations-api";
 import { BITCOIN_GAINS_VIEWS } from "../../../packages/observation-shared/src/bitcoin-gains-contract.ts";
+import {
+  HOLDING_CODE,
+  HOLDING_GAINS_VIEWS,
+} from "../../../packages/observation-shared/src/holding-gains-contract.ts";
 import {
   INVESTMENT_INCOME_DETAILS,
   INVESTMENT_INCOME_VIEWS,
@@ -54,6 +59,11 @@ import {
   readBitcoinGains,
 } from "./bitcoin-gains-api";
 import {
+  HOLDING_GAINS_MAX_OFFSET,
+  HOLDING_GAINS_PATH,
+  readHoldingGains,
+} from "./holding-gains-api";
+import {
   INVESTMENT_INCOME_MAX_OFFSET,
   INVESTMENT_INCOME_PATH,
   readInvestmentIncome,
@@ -63,6 +73,7 @@ import { ASSET_VALUE_PATH, readAssetValue } from "./asset-value-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
 import { readRewardRoute, REWARD_HOLDINGS_MAX_OFFSET } from "./rewards-api";
 import { EVENTS_MAX_OFFSET, eventsV2Available, readEventsRoute } from "./events-api";
+import { ECONOMIC_EVENT_KINDS } from "../../../packages/domain/src/events.ts";
 import { ACTIVITY_BASES } from "../../../packages/read-model/src/index";
 import { readReportRoute, REPORTS_MAX_OFFSET, reportArtifactsAvailable } from "./reports-api";
 import {
@@ -280,13 +291,15 @@ const TOOLS = {
     read: (env, params) => readAssetValue(env, query(params)),
   }),
   "kogane.portfolio-valuations.read": tool({
-    title: "Weekly portfolio valuation history",
+    title: "Portfolio valuation history",
     description:
-      "SBI証券's weekly My資産 asset history: one point per Saturday (00:00 JST) and metric (`valuation`, `acquisition_cost`, `profit_loss`), the latest witnessed revision of each point. `profile` is `full` (default) or `without-deposit`; `category` is `ALL` (default, the aggregate) or one held category (`DOMESTIC_DEPOSIT`, `DOMESTIC_STOCK_SPOT`, `FOREIGN_DEPOSIT`, `SBI_HYBRID_DEPOSIT`, `FOREIGN_STOCK_US`); `metric` narrows to one metric; `from` and `to` (YYYY-MM-DD, inclusive) bound the weeks. `detail: summary` (default, unpaged) answers per metric the number of weekly points, the `first` and `last` week and the weeks missing between them (`missingWeeks` counts them, `missing` lists the earliest 20). `detail: full` lists the points newest first, 500 a page: observationId, asOf, metric, amount {value, unit, status, scale} (the provider's exact integer yen), artifactId, fetchedAt, parser. Nothing is added, converted or valued. The same answer as GET /api/v2/portfolio-valuations, under records.read and a whole-store read grant. A malformed date is 400 invalid_date, `from` after `to` 400 invalid_date_range; a summary past 10,000 rows is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+      "Portfolio values a provider states itself; `source` picks one. `sbi-securities` (default): SBI証券's weekly My資産 history, one point per Saturday (00:00 JST) and metric (`valuation`, `acquisition_cost`, `profit_loss`; `metric` narrows). `profile` is `full` (default) or `without-deposit`; `category` is `ALL` (default) or one held category. `sbi-vc-trade`: the last day of each month in SBI VCトレード's monthly reports, one `valuation` per currency held then and the report's total as `ALL`, which already contains the others; `currency` narrows to one, and points add `currency`, and beside a currency its `balance` and `rate` (null for JPY). A parameter of the other source is 400 invalid_query. `from` and `to` (YYYY-MM-DD, inclusive) bound the dates. `detail: summary` (default, unpaged) answers per metric or currency the number of `points`, the `first` and `last`, and the dates missing between them (`missingWeeks` or `missingMonths` counts them, `missing` lists the earliest 20); a month `ALL` has and a currency lacks means none was held. `detail: full` lists the points newest first, 500 a page: observationId, asOf, metric, amount {value, unit, status, scale} (exact integer yen), artifactId, fetchedAt, parser. A point is its latest witnessed revision, a month its latest parsed report; nothing is added, converted or valued. The same answer as GET /api/v2/portfolio-valuations, under records.read and a whole-store read grant. A malformed date is 400 invalid_date, `from` after `to` 400 invalid_date_range; a summary past 10,000 rows is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
     schema: z.strictObject({
+      source: z.enum(PORTFOLIO_VALUATION_SOURCES).optional(),
       profile: z.enum(PORTFOLIO_VALUATION_PROFILES).optional(),
       category: z.enum(PORTFOLIO_VALUATION_CATEGORIES).optional(),
       metric: z.enum(PORTFOLIO_VALUATION_METRICS).optional(),
+      currency: ROUTE_TEXT.optional(),
       from: ROUTE_TEXT.optional(),
       to: ROUTE_TEXT.optional(),
       detail: z.enum(PORTFOLIO_VALUATION_DETAILS).optional(),
@@ -323,10 +336,23 @@ const TOOLS = {
     routes: [BITCOIN_GAINS_PATH],
     read: (env, params) => readBitcoinGains(env, query(params)),
   }),
+  "kogane.holding-gains.read": tool({
+    title: "Cost and gain of each stock at SBI証券",
+    description:
+      "What SBI証券 itself states for each stock it holds: `quantity`, `unitCost` (its acquisition price for one share), `value` and `gain` not yet taken; `cost` is `value` minus `gain`. `view: latest` lists every holding of the newest complete capture of each list (`captures.domestic`, `captures.foreign`): Japanese stocks, then US stocks. `view: history` needs `code` (a code or ticker of `latest`, or of a stock held before) and lists that stock at the last complete capture of each Tokyo day, newest first; a day without a capture, or on which it was not held, is not listed. One item per stock, `account` class, `sourceAccount` and `market`, so add up the items of one code before comparing. The amounts are in yen; a US stock has the same in dollars in `own`, and its gain in yen includes the change of the exchange rate. An amount the provider does not state is null, never zero. Sales, dividends and funds are not in it: `kogane.investment-income.read` has sales and dividends, `kogane.portfolio-valuations.read` the weekly total since before daily captures began. Not a tax result. 100 a page. The same answer as GET /api/v2/holding-gains, under records.read and a whole-store read grant. 400 invalid_query or invalid_offset. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(HOLDING_GAINS_VIEWS),
+      code: z.string().regex(HOLDING_CODE).optional(),
+      offset: offsetUpTo(HOLDING_GAINS_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [HOLDING_GAINS_PATH],
+    read: (env, params) => readHoldingGains(env, query(params)),
+  }),
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",
     description:
-      "One page of the economic event projection: `activity` (the current event revisions with a leg on the requested `basis`: `cash-movement` (default; money that left or entered an account, e.g. an accepted card settlement debit) or `purchase-recognition` (cost recognised at purchase); each event with its legs, allocations, per-basis totals, evidence and explanation refs) or `obligations` (current obligations with their principal, settlements and remaining amount; takes no `basis`). The two bases are never mixed in one list. The same answer as GET /api/v2/activity or /api/v2/obligations, under records.read and a whole-store read grant. `offset` pages 200 rows; `nextCursor` is the next offset. `activity` takes filters, each optional: `since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on when a revision was recorded, as kogane.changes.since counts it; `account`, an account id (or `account:<id>`) a leg names; `source`, a source id an evidence parse run was captured from. A filtered list is in the same order and echoes `filters`; each call walks at most `walk.bound` current revisions, so a page may be short or empty and still continue: merge `next.arguments` (its `cursor`, also `nextCursor`) into the same call, no `offset`; `paging` says how the page ended (`stoppedBy` `limit` or `walk`). Other filters are 400 cursor_mismatch with `mustMatch`. A malformed filter is 400 invalid_query naming it. Served where the projection exists. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `nextCursor` is deprecated.",
+      "One page of the economic event projection: `activity` (the current event revisions with a leg on the requested `basis`: `cash-movement` (default; money that left or entered an account, e.g. an accepted card settlement debit or a transfer between own accounts), `purchase-recognition` (cost recognised at purchase) or `trade-date` (the quantity a securities trade moved); each event with its legs, allocations, per-basis totals (every leg added, so twice a transfer's amount), evidence and explanation refs) or `obligations` (current obligations with their principal, settlements and remaining amount; takes no `basis`). The bases are never mixed in one list. The same answer as GET /api/v2/activity or /api/v2/obligations, under records.read and a whole-store read grant. `offset` pages 200 rows; `nextCursor` is the next offset. `activity` takes filters, each optional: `since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on when a revision was recorded, as kogane.changes.since counts it; `account`, an account id (or `account:<id>`) a leg names; `source`, a source id an evidence parse run was captured from; `kind`, an event kind (`transfer`: between own accounts; `trade`: securities). A filtered list is in the same order and echoes `filters`; each call walks at most `walk.bound` current revisions, so a page may be short or empty and still continue: merge `next.arguments` (its `cursor`, also `nextCursor`) into the same call, no `offset`; `paging` says how the page ended (`stoppedBy` `limit` or `walk`). Other filters are 400 cursor_mismatch with `mustMatch`. A malformed filter is 400 invalid_query naming it. Served where the projection exists. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended; `nextCursor` is deprecated.",
     schema: z.strictObject({
       view: z.enum(["activity", "obligations"]),
       basis: z.enum(ACTIVITY_BASES).optional(),
@@ -335,6 +361,7 @@ const TOOLS = {
       before: ROUTE_TEXT.optional(),
       account: routeText(300).optional(),
       source: ROUTE_TEXT.optional(),
+      kind: z.enum(ECONOMIC_EVENT_KINDS).optional(),
       cursor: routeText(2048).optional(),
     }),
     capability: "records.read",

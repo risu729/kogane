@@ -25,6 +25,8 @@ interface Calls {
   begin(run: { runId: string; startedAt: string }): Promise<unknown>;
   admits(runId: string): Promise<boolean>;
   end(runId: string): Promise<unknown>;
+  /** For a run that collects through the source's other container. */
+  standAside(run: { runId: string; startedAt: string }): Promise<unknown>;
   /** What it remembers between calls. */
   remembers(): unknown;
 }
@@ -43,25 +45,32 @@ const owned = (container: Platform): Calls => {
     begin: (run) => owner.begin(run),
     admits: (runId) => owner.owns(runId),
     end: (runId) => owner.end(runId),
+    standAside: (run) => owner.standAside(run),
     remembers: () => [...stored.values()],
   };
 };
 /** What the collectors did before: any run starts, uses and destroys the shared container. */
 const unowned = (container: Platform): Calls => ({
-  begin: () => container.start(),
+  begin: (run) => container.start(run),
   admits: async () => true,
   end: () => container.destroy(),
+  standAside: async () => undefined,
   remembers: () => null,
 });
 
 const sqlite = new Database(":memory:");
-async function scenario(calls: (container: Platform) => Calls): Promise<Scenario> {
+/** `elsewhere`: the second run collects through the source's other container. */
+async function scenario(
+  calls: (container: Platform) => Calls,
+  elsewhere = false,
+): Promise<Scenario> {
   const world = new World(sqlite, Date.UTC(2026, 0, 1));
   world.install();
   let process: Process | null = null;
   /** Whose call the object is working on, across its awaits. */
   const caller = new AsyncLocalStorage<string>();
   let broken: string | null = null;
+  let collectingElsewhere = false;
   const stop = (by: string) => {
     if (process && process.startedBy === "B" && by === "A") broken = "A destroyed B's container";
     process = null;
@@ -128,6 +137,11 @@ async function scenario(calls: (container: Platform) => Calls): Promise<Scenario
     endOnAbort(run.abort.signal, end);
     return (async () => {
       try {
+        if (elsewhere && run.name === "B") {
+          await rpc(run, "stand-aside", () => object.standAside({ runId: "B", startedAt }));
+          collectingElsewhere = true;
+          return "collected";
+        }
         await rpc(run, "begin", () => object.begin({ runId: run.name, startedAt }));
         await rpc(run, "collect", () => collect(run));
         return "collected";
@@ -174,6 +188,7 @@ async function scenario(calls: (container: Platform) => Calls): Promise<Scenario
       ]),
     violation() {
       if (broken !== null) return broken;
+      if (collectingElsewhere && process !== null) return "a browser in both containers";
       if (second.outcome !== null && second.outcome !== "collected")
         return "B failed because of what A left";
       if (quiet() && second.outcome !== null && process !== null)
@@ -201,6 +216,15 @@ test("no order of two runs lets one touch the other's container or leave its own
   const found = await explore(() => scenario(owned), { faults: 0, states: 5_000 });
   expect([...found.violations]).toEqual([]);
   expect(REACHED.filter((step) => !found.taken.has(step))).toEqual([]);
+}, 20_000);
+
+test("a run that collects elsewhere leaves no browser here, in any order", async () => {
+  const found = await explore(() => scenario(owned, true), { faults: 0, states: 5_000 });
+  expect([...found.violations]).toEqual([]);
+  const reached = ["A start", "A begin arrives", "B stand-aside arrives", "B destroy"];
+  expect(reached.filter((step) => !found.taken.has(step))).toEqual([]);
+  const unguarded = await explore(() => scenario(unowned, true), { faults: 0, states: 5_000 });
+  expect([...unguarded.violations.keys()]).toContain("a browser in both containers");
 }, 20_000);
 
 test("the same exploration finds what a shared container without an owner allows", async () => {

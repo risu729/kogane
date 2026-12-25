@@ -118,3 +118,45 @@ between, and the session lifetime. The
 submit per run and stops on everything else. It reads the balance page only.
 Usage history asked for another identity check on 2026-12-21, so it stays
 uncollected with the scheduled additions.
+
+## 2026-12-25 UTC — first sign-in from Browser Run
+
+One requested collection of `recruit-point` at 12:06 UTC read its login and
+submitted the form once. `/member/OIDCLogin/doAuth` answered a redirect to
+`/member/twoFactorAuth/`, a page that asks for a two-step code. The run ended as
+`verification-required` and answered nothing. `ponta` signs in
+with the same login, so it was not requested.
+
+Which kind of code the page wants was not recorded. The sign-in page asks for
+passkey options (`/member/passkey/assertion/options`) by itself when it loads.
+Whether a passkey sign-in skips the code is unknown: the official pages describe
+[two-step authentication](https://recruit-help.jp/rid/s/article/000012467) as an
+addition to ID and password, and
+[passkeys](https://point.recruit.co.jp/recruitid/doc/announcement/passkey.html)
+without naming the code.
+
+The Worker therefore signs in with the passkey since then
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets)).
+It answers the request that the page makes by itself, so it presses nothing.
+`robots.txt` keeps automated readers off the sign-in pages, so what the page
+does with the signature was learned from the runs only.
+
+The first run with the passkey, at 17:32 UTC the same day, got the page's
+request and its signature. The page took the signature and, within a quarter of
+a second, posted to `/member/passkey/error/result` and stayed where it was. No
+request with the signature was seen, so most likely a script of the page failed
+with the answer and the provider refused nothing. The run ended as
+`login-unconfirmed`. A second run at 18:50 UTC, which logged what the page
+reads, ended the same way: the page reported a `TypeError` and had read no field
+of the answer. The answer was read-only then. A page that uses the
+`browser-ponyfill` of
+[`@github/webauthn-json`](https://github.com/github/webauthn-json) assigns
+`toJSON` to it first and fails there in the same way. The answer is writable
+since then.
+
+With that, the run at 20:10 UTC signed in and was asked for no code. The page
+read `toJSON` first, posted the signature once to
+`/member/passkey/assertion/result` and then a form to
+`/member/OIDCLogin/doPasskey/`, and `/member/loginDelegate/done/` led to the
+balance page within two seconds. The run for
+[Ponta](ponta.md) at 20:37 UTC went the same way.

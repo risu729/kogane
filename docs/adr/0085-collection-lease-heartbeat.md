@@ -369,7 +369,7 @@ that and the code:
    The new Worker code of the same deployment still resets a Durable Object that
    runs for minutes after it.) SBI Shinsei's server used to exit at once.
 4. St George keeps one container per run. If its object stops, the container
-   ends the browser after 180 seconds by itself, before the operator (5 minutes)
+   ends the browser after 230 seconds by itself, before the operator (5 minutes)
    or the tick (10) can free the lease.
 
 **How it was checked.** `tests/container-run-interleavings.test.ts` runs
@@ -390,6 +390,29 @@ ends it before logging in. V Point's request for an e-mail code itself does not
 take the signal. Two isolates' clocks decide which of two starts is later; runs
 of one source are separated by the lease, so they would have to differ by more
 than the time between two runs.
+
+## Amendment 2026-12-24: one source with two containers
+
+- Status: proposed (accepted once its PR merges)
+- Decided by: the owner, 2026-12-24 14:38 UTC, with the design in
+  [ADR 0043](0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)
+
+While a collector moves to a Durable Object-managed container, two containers
+can log in to one source. The lease keeps two runs apart, but not a browser that
+an interrupted run left in the other container.
+
+1. A run first makes the container it does not use **stand aside**
+   (`ContainerRunOwner.standAside`): it destroys what runs there and records its
+   own start time, so a delayed start of an older run is refused there too. If
+   that fails, the run fails before it starts its own container, so before any
+   login. This holds in both directions, so also when a switch is reverted.
+2. The managed container (`packages/collection/src/managed-container.ts`) has a
+   stored alarm, set before each start, that destroys a container still running
+   at its hard limit (GLOBAL PASS: 15 minutes). The platform's inactivity
+   timeout is set as well, but it is lost when the Durable Object restarts.
+3. St.George, which gives each run its own container, gets one fixed name and
+   `ContainerRunOwner` when it moves, because a run cannot stop a container it
+   cannot name.
 
 ## Amendment 2026-12-24: a reservation repair cannot stop a running collection
 
@@ -482,9 +505,9 @@ seconds
 A rollout then leaves a container alone until it has been connected to its
 Durable Object for that long. Each run starts its own container and destroys it
 at the end, so the time counts from the start of the run. Collections took 25 to
-151 seconds in December 2026, and St George's container stops itself after 180.
-The release's check of a rollout allows 600 seconds in all, which leaves about
-300 for the replacement; the rollout above took 92.
+151 seconds in December 2026, and St George's container stops itself after 230
+(180 until 2026-12-25). The release's check of a rollout allows 600 seconds in
+all, which leaves about 300 for the replacement; the rollout above took 92.
 
 **Options not chosen.** Holding a release while a collection runs needs a lock
 between GitHub Actions and the lease, and a release takes long enough to meet a

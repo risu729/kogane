@@ -38,7 +38,9 @@ result. What exists, read from the code on main at `f33b121`:
 - Positions are never folded (`positions_not_folded`): no writer emits a
   `security-quantity` leg, and the lot adapter answers unsupported until a
   securities writer exists
-  ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)).
+  ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)). (Since 2026-12-24
+  they are, by trade date:
+  [ADR 0157](0157-trade-events.md#holdings-by-trade-date).)
 - Nothing compares two dates. Neither the reported state nor the valuation
   says how a holding changed between two days.
 

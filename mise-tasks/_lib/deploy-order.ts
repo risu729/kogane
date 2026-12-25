@@ -335,7 +335,6 @@ export const RELEASE_SECRETS: Readonly<Record<string, { name: string; source: st
   "globalpass-worker": { name: "RELAY_TOKEN", source: "GLOBALPASS_RELAY_TOKEN" },
   "sbi-shinsei-worker": { name: "RELAY_TOKEN", source: "SBI_SHINSEI_RELAY_TOKEN" },
   "st-george-worker": { name: "RELAY_TOKEN", source: "ST_GEORGE_RELAY_TOKEN" },
-  "vpoint-worker": { name: "VPOINT_EMAIL_FORWARD_TO", source: "VPOINT_EMAIL_FORWARD_TO" },
 };
 
 /** `secrets-json` for one release secret: empty while GitHub does not have it. */

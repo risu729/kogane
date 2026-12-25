@@ -59,7 +59,8 @@ last balance and confirms no reward promotion or transaction.
 
 ## Amendment 2026-12-24 UTC — detail page and collection
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2216](https://github.com/risu729/kogane/pull/2216))
 - Scope: [JAL Mileage Bank](https://github.com/risu729/kogane/issues/497), after
   the owner asked at about 14:00 UTC to move the open issues forward.
 
@@ -106,6 +107,7 @@ every run, as the owner's password manager does, so that a run never makes the
 owner's own copy look like a clone.
 
 **Verification.** Offline Chromium tests drive the real browser module through
-the two hosts, a real WebAuthn exchange, a rejected sign-in, a one-time password
-request and changed forms. Worker tests check the terminal, its codes and the
-log. A Processor test registers and publishes a run of this collector.
+the two hosts, a passkey request with a synthetic answer, a rejected sign-in, a
+one-time password request and changed forms. Worker tests check the terminal,
+its codes and the log. A Processor test registers and publishes a run of this
+collector.

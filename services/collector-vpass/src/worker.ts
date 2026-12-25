@@ -553,9 +553,6 @@ async function collectAllCards(
   });
 }
 export default {
-  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
-    await collectAllCards(env, controller.scheduledTime);
-  },
   async fetch(request: Request, _env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {

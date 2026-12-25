@@ -93,10 +93,10 @@ conventions, both deliberate:
   `RECONCILIATION_ENABLED`, `PURCHASE_RECOGNITION_ENABLED`,
   `REWARD_CLAIMS_ENABLED`, `REWARD_READ_PROJECTION_ENABLED`,
   `SHARED_R2_INGEST_ENABLED` and `OPS_DISPATCH_ENABLED`; exactly `"true"` for
-  `RELEASE_CANDIDATES_ENABLED`, `REPORTS_ENABLED`, `COMMANDS_ENABLED` and
-  `OPS_API_ENABLED`; exactly `"1"` for Processor `BALANCE_PROJECTION_ENABLED`.
-  The App does not read that name. When in doubt use the spelling of that flag's
-  own document; `"1"` on `REPORTS_ENABLED` is silently off.
+  `REPORTS_ENABLED`, `COMMANDS_ENABLED` and `OPS_API_ENABLED`; exactly `"1"` for
+  Processor `BALANCE_PROJECTION_ENABLED`. The App does not read that name. When
+  in doubt use the spelling of that flag's own document; `"1"` on
+  `REPORTS_ENABLED` is silently off.
 - **Grant and policy variables are off when empty.** `OPERATOR_SUBJECTS`,
   `AGENT_GRANTS` and `SESSION_REFRESH_POLICY` carry structured values; the
   empty string is "nobody", and an unparsable value is refused
@@ -124,7 +124,6 @@ below is read by a migration.
 
 | Flag / var                           | Owner     | Default                 | What turning it on changes                                                                                                                                                                                                                                                                                                   | Prerequisite resources                                                                                                                                              | Rollback                                                                                                                                                         |
 | ------------------------------------ | --------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RELEASE_CANDIDATES_ENABLED`         | processor | `"false"`               | The candidate parse lane writes `parse_run_candidates` and the release command routes are routed. Published results are unaffected.                                                                                                                                                                                          | CORE `0027` and `0028` (both on `0026`); `GET /publication/consistency` reports `mismatches: 0`                                                                     | Set `"false"`. New candidates stop; the ones already written stay. **Once it has ever been on, the minimum rollback build is the release that introduced it**    |
 | `BALANCE_PROJECTION_ENABLED`         | processor | `"0"`                   | The balance READ build runs only for exact `"1"`. The App does not read this name. With READ bound, v2 balance paths exist and a missing snapshot is `503 read_model_unavailable`. `/api/meta` advertises `balancesV2` only when a sealed snapshot can be served.                                                            | READ migrations through `0002`                                                                                                                                      | Set `"0"` on the processor. New builds stop. App v2 paths stay and keep answering from a sealed snapshot, or `503` when none can be served. The tables stay      |
 | `RECONCILIATION_ENABLED`             | processor | `"0"`                   | The scheduled `reconciliation_sweep` lane runs and writes stage A **candidates** (none for Vpass and MyJCB, whose rows carry no provider row id; their pending-to-posted candidates are `purchase_recognition`'s). A candidate is never an accepted link: acceptance stays a recorded decision (INV07)                       | CORE `0032` and `0048` (its scan cursor)                                                                                                                            | Set `"0"`. The lane is skipped; the candidates stay                                                                                                              |
 | `PURCHASE_RECOGNITION_ENABLED`       | processor | `"0"`                   | The `purchase_recognition` lane turns adopted Vpass/MyJCB single-payment usage rows into purchase and refund events with recorded `rule` decisions; one tick retires at most 100 events and commits at most 200 recognition writes ([bounds](economic-events.md#bounds))                                                     | CORE `0047`                                                                                                                                                         | Set `"0"`. The lane is skipped; its events and decisions stay. Fixes append revisions, never a DELETE                                                            |
@@ -296,7 +295,7 @@ rename, because that would make the move unreviewable.
       account id already recorded in `infra/resources.json`.
 
 Bank credentials stay per source and are never placed in GitHub. The deploy
-Action's `secrets-json` input sends only the four values in
+Action's `secrets-json` input sends only the three values in
 [Worker secrets](ci-cd.md#worker-secrets), and a test fails on any other
 (G5-17). What this does **not** remove: whoever can deploy a collector can
 deploy code that reads that collector's secrets at runtime (plan 12 §5). CI and
@@ -343,8 +342,8 @@ evidence reads.
 
 Dispatch the current main commit through Deploy and check the per-Worker release
 record, migration list and postchecks, including alarm reservations and deployed
-Cron readback. The deploy ledger currently contains twenty-three deployed
-Workers (21 collectors, Processor and App). The credentials and service token
+Cron readback. The deploy ledger currently contains twenty-four deployed
+Workers (22 collectors, Processor and App). The credentials and service token
 are configured in production; do not recreate them as part of routine
 deployment.
 

@@ -55,6 +55,7 @@ import { sbiVcDocuments } from "../src/parsers/sbi-vc-documents.ts";
 import { sbiDocuments } from "../src/parsers/sbi-documents.ts";
 import { sbiDocumentFixture } from "./sbi-documents-fixture.ts";
 import { sbiVcExecutions } from "../src/parsers/sbi-vc-executions.ts";
+import { sbiVcMonthEndValuations } from "../src/parsers/sbi-vc-month-end-valuations.ts";
 import { sbiYenDetailHistory } from "../src/parsers/sbi-yen-detail-history.ts";
 import { smbcDirectTransactions } from "../src/parsers/smbc-direct.ts";
 import {
@@ -84,6 +85,7 @@ import { FIXTURES_ROOT } from "./fixture-root.ts";
 import { mizuhoAccountHtml, mizuhoHistoryHtml, mizuhoHistoryRow } from "./mizuho-fixture.ts";
 import { skipMeta, skipPage } from "./myjcb-skip-payment-fixture.ts";
 import { savingsStatement } from "./prestia-bank-statement-fixture.ts";
+import { monthlyReportPdf } from "./sbi-vc-monthly-report-fixture.ts";
 
 /** PARSERS entries whose rows are balances, valuations, scheduled payments or none. */
 const NOT_IN_REGISTRY = [
@@ -131,6 +133,7 @@ const NOT_IN_REGISTRY = [
   "sbi-vc-account-margin",
   "sbi-vc-cash-balances",
   "sbi-vc-document-metadata",
+  "sbi-vc-month-end-valuations",
   "smbc-direct-balance",
   "smbc-foreign-ordinary-balance",
   "smbc-foreign-ordinary-history",
@@ -517,6 +520,8 @@ const CASES: Case[] = [
 const MF_EVIDENCE = { fetchUnitKey: null, statementState: null, period: null, mime: "text/html" };
 const sbiVcDocumentBytes = encode("%PDF-1.7\nSynthetic private report\n%%EOF\n");
 const sbiVcDocumentHash = createHash("sha256").update(sbiVcDocumentBytes).digest("hex");
+const sbiVcReportBytes = monthlyReportPdf();
+const sbiVcReportHash = createHash("sha256").update(sbiVcReportBytes).digest("hex");
 const OUTSIDE_CASES: Case[] = [
   one(
     myJcbDocuments,
@@ -547,6 +552,18 @@ const OUTSIDE_CASES: Case[] = [
       fetchedAt: "2026-11-10T00:00:00Z",
     }),
     sbiVcDocumentBytes,
+  ),
+  one(
+    sbiVcMonthEndValuations,
+    "monthly-report-values",
+    meta("sbi-vc-trade", "monthly-report-pdf", {
+      mime: "application/pdf",
+      artifactKey: `monthly-report-20260930-${sbiVcReportHash}.pdf`,
+      fetchUnitKey: "monthly-report-20260930",
+      sha256: sbiVcReportHash,
+      fetchedAt: "2026-11-10T00:00:00Z",
+    }),
+    sbiVcReportBytes,
   ),
   one(
     smbcForeignOrdinaryBalance,

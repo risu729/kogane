@@ -484,3 +484,44 @@ the session's lifetime, and the provider's maintenance windows.
 The [collector](../../services/collector-wester-points/README.md) uses this
 route
 ([ADR 0145, amendment](../adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
+
+## 15. 2026-12-25 UTC — first sign-in from Browser Run
+
+One requested collection at 11:31 UTC read its login and submitted the form
+once. `do_login` answered a redirect to `/web/v1/otp_confirm`, which asks for a
+one-time password. The run ended as `verification-required` and answered
+nothing.
+
+- JR West says that
+  [the password is sent to the registered mail address at each sign-in](https://wester.jr-odekake.net/j-west/news/member_information_0307/).
+  Its mails have the subject
+  `【JR西日本 WESTERサービス】ワンタイムパスワード通知`, carry six digits and an
+  expiry ten minutes after sending.
+- No such mail had arrived an hour after this run. The browser was closed half
+  a second after the page had loaded, which may have been too early.
+- The owner's own browser was
+  [not asked](#14-2026-12-24-utc--sign-in-form-and-redirects) for one, so the
+  site seems to remember a browser. For how long is unknown, and each collection
+  starts a new browser.
+
+The sign-in form also asks the browser for a passkey by itself when it loads
+(`/js/passkey-login.js`): a conditional request for `auth.westjr.co.jp` with
+user verification and without a list of credentials. The answer goes to
+`/web/v1/login/do_login_passkey`. JR West describes a passkey as
+[a replacement for typing the password](https://support-faq.westjr.co.jp/westjr/faq/show/2560?site_domain=default)
+and asks for a one-time password
+[each time its passkey page is opened](https://support-faq.westjr.co.jp/westjr/faq/show/2567?site_domain=default).
+Whether a passkey sign-in skips the code is not stated; the run below shows that
+it does.
+
+The owner chose the passkey that day. The
+[collector](../../services/collector-wester-points/README.md) answers the
+page's own request with a signature from Recludat
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets))
+and presses nothing.
+
+The first run with the passkey, at 20:27 UTC the same day, signed in and was
+asked for no code. The page posted the signature once to
+`/web/v1/login/do_login_passkey`, which redirected through
+`/oauth2/v1/frontservce/callback` to `clubj.jr-odekake.net` and on to the points
+page within four seconds.

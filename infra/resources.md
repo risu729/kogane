@@ -18,7 +18,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 - Distinct Workers that exist in the account: 13
 - Live Workers with no config in this repository: —
 - Live R2 buckets no config references: —
-- Workers with an `email()` handler (Email routes are configured outside this repository): kogane-vpoint-collector-poc
+- Workers with an `email()` handler (Email routes are configured outside this repository): —
 
 ## D1 databases
 
@@ -47,6 +47,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 
 | worker | class | migration tag | storage |
 | --- | --- | --- | --- |
+| kogane-globalpass-collector-poc | GlobalPassCollector | v2 | sqlite |
 | kogane-globalpass-collector-poc | GlobalPassCollectorContainer | v1 | sqlite |
 | kogane-observation-pipeline | ScheduleAlarm | alarm-v1 | sqlite |
 | kogane-sbi-shinsei-collector-poc | SbiShinseiCollectorContainer | v1 | sqlite |
@@ -234,9 +235,9 @@ No wrangler config.
 - R2: DATA → kogane-raw-evidence
 - KV: —
 - Queues: —
-- Durable Objects: COLLECTOR_CONTAINER → GlobalPassCollectorContainer
-- DO migration tags: v1: GlobalPassCollectorContainer
-- Containers: GlobalPassCollectorContainer (./Dockerfile, basic, max 2)
+- Durable Objects: COLLECTOR_CONTAINER → GlobalPassCollectorContainer<br>COLLECTOR → GlobalPassCollector
+- DO migration tags: v1: GlobalPassCollectorContainer<br>v2: GlobalPassCollector
+- Containers: GlobalPassCollectorContainer (./Dockerfile, basic, max 2)<br>GlobalPassCollector (./Dockerfile, started by its Durable Object, kogane-globalpass-collector)
 - Browser binding: BROWSER
 - VPC networks: MESH → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33<br>CF_EGRESS → cf1:network
 - Service bindings: —
@@ -265,7 +266,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
@@ -657,7 +659,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
@@ -692,14 +695,14 @@ No wrangler config.
 ### `services/collector-vpoint`
 
 - Disposition (poc_disposition.csv): `promote-service` → services/collector-vpoint
-- Required verification: keep the Email route and the DO class/tag/storage
+- Required verification: keep the DO class/tag/storage
 - Execution status: EXECUTED_U04 (plan recorded `NOT_VERIFIED`)
 - Live resources: LIVE(workers=kogane-vpoint-collector-poc; buckets=kogane-raw-evidence)
 
 #### `kogane-vpoint-collector-poc` — `services/collector-vpoint/wrangler.jsonc`
 
 - Role: deployed; exists in the account: yes
-- Entry point: src/schedule-entrypoint.ts; has an `email()` handler
+- Entry point: src/schedule-entrypoint.ts
 - D1: SCHEDULE_DB → kogane-raw-evidence `b335a887-250d-45c9-bd72-af83f35fdc60`
 - R2: DATA → kogane-raw-evidence
 - KV: —
@@ -713,7 +716,7 @@ No wrangler config.
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>VPOINT_PAY_EMAIL_RECIPIENT
-- Required secrets (names only): VPOINT_EMAIL_FORWARD_TO<br>VPOINT_EMAIL_RECIPIENT<br>VPOINT_MEMBER_NUMBER
+- Required secrets (names only): VPOINT_EMAIL_RECIPIENT<br>VPOINT_MEMBER_NUMBER
 
 ### `services/collector-wester-points`
 
@@ -808,10 +811,10 @@ No wrangler config.
 - Containers: —
 - Browser binding: —
 - VPC networks: —
-- Service bindings: SCHEDULE_GLOBALPASS → kogane-globalpass-collector-poc<br>SCHEDULE_VPASS → kogane-vpass-collector-poc<br>SCHEDULE_MYJCB → kogane-myjcb-collector-poc<br>SCHEDULE_SBI_SECURITIES → kogane-sbi-collector-poc<br>SCHEDULE_SBI_SHINSEI → kogane-sbi-shinsei-collector-poc<br>SCHEDULE_SONY_BANK → kogane-sony-bank-collector-poc<br>SCHEDULE_SBI_VC_TRADE → kogane-sbi-vc-session-poc<br>SCHEDULE_MOBILE_SUICA → kogane-mobile-suica-collector-poc<br>SCHEDULE_MONEYFORWARD → kogane-moneyforward-collector-poc<br>SCHEDULE_VPOINT → kogane-vpoint-collector-poc<br>SCHEDULE_MIZUHO → kogane-mizuho-collector<br>SCHEDULE_ST_GEORGE → kogane-st-george-collector<br>SCHEDULE_PRESTIA_BANK → kogane-prestia-bank-collector<br>SCHEDULE_EPOS → kogane-epos-collector<br>SCHEDULE_JAL_MILEAGE_BANK → kogane-jal-mileage-bank-collector<br>SCHEDULE_RECRUIT → kogane-recruit-collector<br>SCHEDULE_WESTER_POINTS → kogane-wester-collector<br>SCHEDULE_YODOBASHI → kogane-yodobashi-collector<br>SCHEDULE_SMART_EX → kogane-smart-ex-collector<br>SCHEDULE_MUFG_CARD → kogane-mufg-card-collector
+- Service bindings: SCHEDULE_GLOBALPASS → kogane-globalpass-collector-poc<br>SCHEDULE_VPASS → kogane-vpass-collector-poc<br>SCHEDULE_MYJCB → kogane-myjcb-collector-poc<br>SCHEDULE_SBI_SECURITIES → kogane-sbi-collector-poc<br>SCHEDULE_SBI_SHINSEI → kogane-sbi-shinsei-collector-poc<br>SCHEDULE_SONY_BANK → kogane-sony-bank-collector-poc<br>SCHEDULE_SBI_VC_TRADE → kogane-sbi-vc-session-poc<br>SCHEDULE_MOBILE_SUICA → kogane-mobile-suica-collector-poc<br>SCHEDULE_MONEYFORWARD → kogane-moneyforward-collector-poc<br>SCHEDULE_VPOINT → kogane-vpoint-collector-poc<br>SCHEDULE_MIZUHO → kogane-mizuho-collector<br>SCHEDULE_ST_GEORGE → kogane-st-george-collector<br>SCHEDULE_PRESTIA_BANK → kogane-prestia-bank-collector<br>SCHEDULE_EPOS → kogane-epos-collector<br>SCHEDULE_JAL_MILEAGE_BANK → kogane-jal-mileage-bank-collector<br>SCHEDULE_RECRUIT → kogane-recruit-collector<br>SCHEDULE_WESTER_POINTS → kogane-wester-collector<br>SCHEDULE_YODOBASHI → kogane-yodobashi-collector<br>SCHEDULE_SUMISHIN_SBI_BANK → kogane-sumishin-sbi-bank-collector<br>SCHEDULE_SMART_EX → kogane-smart-ex-collector<br>SCHEDULE_MUFG_CARD → kogane-mufg-card-collector
 - Crons: —
 - Assets: —
-- Vars (names only): BALANCE_PROJECTION_ENABLED<br>COLLECTION_ACCOUNT_ID<br>COLLECTION_DATA_BUCKET<br>COLLECTION_INGEST_CLIENT<br>OPS_DISPATCH_ENABLED<br>PURCHASE_RECOGNITION_ENABLED<br>RECONCILIATION_ENABLED<br>RELEASE_CANDIDATES_ENABLED<br>RELEASE_SHA<br>REPORTS_ENABLED<br>REWARD_CLAIMS_ENABLED<br>REWARD_READ_PROJECTION_ENABLED<br>SCHEDULES_ENABLED<br>SHARED_R2_INGEST_ENABLED
+- Vars (names only): BALANCE_PROJECTION_ENABLED<br>COLLECTION_ACCOUNT_ID<br>COLLECTION_DATA_BUCKET<br>COLLECTION_INGEST_CLIENT<br>OPS_DISPATCH_ENABLED<br>PURCHASE_RECOGNITION_ENABLED<br>RECONCILIATION_ENABLED<br>RELEASE_SHA<br>REPORTS_ENABLED<br>REWARD_CLAIMS_ENABLED<br>REWARD_READ_PROJECTION_ENABLED<br>SCHEDULES_ENABLED<br>SHARED_R2_INGEST_ENABLED
 - Required secrets (names only): —
 
 #### `kogane-observation-ops-local` — `services/processor/wrangler.ops.jsonc`

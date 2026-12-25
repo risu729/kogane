@@ -105,7 +105,7 @@ export const OPS_MCP_TOOLS = [
     name: "kogane.ops.replay.request",
     title: "Request a replay at a fixed parser release",
     description:
-      "Record a replay plan for a scope at one registered parser release. The evidence in range is fixed when the plan is stored, so evidence collected afterwards is not pulled into this replay.",
+      "Record a replay plan for a scope at one registered parser release. The evidence in range is fixed when the plan is stored, so evidence collected afterwards is not pulled into this replay. Its results are published as an ordinary parse publishes them, replacing older parser versions; a release that is not deployed is refused. Evidence already parsed at that version is not parsed again.",
     inputSchema: mcpInputSchema(replaySchema),
     annotations: REQUEST_HINTS,
   },

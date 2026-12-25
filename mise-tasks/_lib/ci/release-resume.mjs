@@ -33,9 +33,11 @@ import {
   verifyApplicationIdentity,
   verifyApplicationBaseline,
   verifyRegistryImage,
+  verifyManagedRegistryImage,
+  managedApplicationPending,
   registryImage,
-  dockerImageIdentity,
-  sameDockerImageIdentity,
+  preparedImageTags,
+  samePreparedImages,
   containerInputDigest,
   currentRegistryNamespace,
 } from "./cf-container-release.mjs";
@@ -325,7 +327,11 @@ export function verifyReceipt(receipt, deployment, context) {
       !Number.isSafeInteger(target.version) ||
       target.version < 0 ||
       typeof target.image !== "string" ||
-      !Array.isArray(target.namespaces)
+      !Array.isArray(target.namespaces) ||
+      managedApplicationPending(
+        CONTAINER_TARGETS.find((entry) => entry.name === target.name),
+        target,
+      )
     )
       fail("receipt_target");
   }
@@ -376,6 +382,9 @@ export function captureObservation(baseline, publishedVersion, snapshot, version
           percentage: Number.isFinite(entry?.percentage) ? entry.percentage : null,
         }))
       : null,
+    ...(snapshot?.managed === undefined
+      ? {}
+      : { managedApplication: snapshot.managed?.application === true }),
   };
 }
 // Set by `capture` only; reported beside its closed failure code.
@@ -432,6 +441,7 @@ export async function waitForPublicationCandidate(
     )
       fail("application_superseded");
     try {
+      if (managedApplicationPending(target, state.snapshot)) fail("publication_pending");
       const candidate = publicationCandidate(
         before,
         state.versions,
@@ -639,7 +649,7 @@ async function main() {
         "save",
         "--output",
         resolve(stage, "temp", "docker-images.tar"),
-        ...images.map((i) => i.localTag),
+        ...images.flatMap(preparedImageTags),
       ]);
     exec("tar", ["-cf", resolve(temp, "prepared.tar"), "-C", stage, "checkout", "temp"]);
     return;
@@ -715,7 +725,7 @@ async function main() {
         const target = CONTAINER_TARGETS.find((t) => t.name === image.name);
         if (
           !target ||
-          !sameDockerImageIdentity(image, dockerImageIdentity(image.localTag)) ||
+          !samePreparedImages(image) ||
           containerInputDigest(root, target) !== image.inputs
         )
           fail("restored_image");
@@ -874,6 +884,14 @@ async function main() {
       image: candidate.configuration.image,
       imageId: image.imageId,
       imageIdKind: image.imageIdKind,
+      registryNamespace,
+      ...credentials,
+      deadline,
+    });
+    await verifyManagedRegistryImage({
+      target,
+      image,
+      snapshot,
       registryNamespace,
       ...credentials,
       deadline,

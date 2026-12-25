@@ -56,8 +56,12 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   // A month with a kind of row or a further page the parser does not read.
   "smart-ex": [{ check: "unread-points-history", type: "reward_activity", issue: 460 }],
   jal: [{ check: "expiring-miles", type: "reward_expiry", issue: 497 }],
-  // An account of another kind; how the bank shows a term deposit was never seen.
-  "st-george": [{ check: "term-deposit", type: "term_deposit", issue: 1244 }],
+  "st-george": [
+    // An account of another kind; how the bank shows a term deposit was never seen.
+    { check: "term-deposit", type: "term_deposit", issue: 1244 },
+    // The files are kept unchanged and not parsed: `in_use` is one not stored yet.
+    { check: "unstored-statement", type: "document", issue: 1254 },
+  ],
   // Lists of the balance page that no parser reads.
   "sumishin-sbi-bank": [
     { check: "other-balance", type: "balance", issue: 456 },
@@ -139,7 +143,8 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   "sbi-securities": {
     position: "no_page",
   },
-  // The monthly files state the month-end values, and daily reports exist.
+  // Only the P&L CSV's prices are left of the valuation history (the month-end
+  // values are read), and daily reports exist.
   "sbi-vc-trade": {
     valuation_history: "in_use",
     document: "in_use",
@@ -157,9 +162,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   },
   "sony-bank": {
     term_deposit: "to_build",
-  },
-  "st-george": {
-    document: "to_build",
   },
   "sumishin-sbi-bank": {
     card_usage: "to_build",

@@ -192,7 +192,11 @@ Container is recorded as failed until its exact published target is verified.
 Same-run checkpoint recovery is specified in ADR 0060; a failed guard can be
 rerun without publishing that Container again. Existing older source targets use
 the trusted, strict SQLite-exports/image-reference rollback adapter; actual
-production readback and controlled rollback remain verification gates. Legacy DO
+production readback and controlled rollback remain verification gates. While a
+collector moves to a Durable Object-managed application
+([ADR 0043 amendment](adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)),
+the same gates also cover that second application and the image its Worker
+version starts, and a rollback to a source without it is refused. Legacy DO
 owners (SBI VC Trade, SMBC Direct, Processor) use code-only cf bindings to their
 existing self-Worker/class namespaces, with no native exports or migrations.
 Canonical migration histories remain unchanged. V Point
@@ -216,7 +220,7 @@ full-deploy step explicitly consents to trigger synchronization, which
 declared workersDev:false, the App its declared workersDev:true (it declares no
 [hostname](#app-hostname)), and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
-23 deployed Workers keep ADR 0039's order and the authenticated App/Processor
+24 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
 
 The manual **Container account readback** workflow defaults to a read-only
@@ -290,15 +294,13 @@ overwrites the Worker's value with the one set there.
 | `GLOBALPASS_RELAY_TOKEN` | `kogane-globalpass-collector-poc` | `RELAY_TOKEN` |
 | `SBI_SHINSEI_RELAY_TOKEN` | `kogane-sbi-shinsei-collector-poc` | `RELAY_TOKEN` |
 | `ST_GEORGE_RELAY_TOKEN` | `kogane-st-george-collector` | `RELAY_TOKEN` |
-| `VPOINT_EMAIL_FORWARD_TO` | `kogane-vpoint-collector-poc` | `VPOINT_EMAIL_FORWARD_TO` |
 
 - **Unset:** the release sends nothing and the Worker keeps its value. No value
   was copied when this started (owner, 2026-12-25 05:25 UTC).
 - **Change:** `gh secret set <name> --repo risu729/kogane --env production`. The
   next merge sends it. Running `Deploy` again for a commit that is already
   recorded deploys nothing, so it sends nothing either. A relay token needs at
-  least 32 characters, and the forwarding address must be a verified Email
-  Routing destination.
+  least 32 characters.
 - **Remove:** delete it in GitHub, then on the Worker with
   `wrangler secret delete NAME --name WORKER`. Leaving it out of a release never
   deletes it.
@@ -338,7 +340,7 @@ beside a cf build, which the job makes for every Worker, so the job had to
 remove that Worker's `.cloudflare/output` first
 ([#2219](https://github.com/risu729/kogane/pull/2219)). All of it is undone.
 
-Until the Action can pass `--force`, set a secret that is not one of the four
+Until the Action can pass `--force`, set a secret that is not one of the three
 [Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
 `wrangler`, not `dash` (read from the versions API on 2026-12-24). What it
@@ -640,24 +642,24 @@ Original Container baselines must be fully stable before preparation can push
 legacy images or proceed to migrations. Each unpublished target is checked again
 against that same baseline immediately before its Action; unbound targets are
 also checked during restore before resumed migrations. Capture retries only an
-absent new allocation version, or a 404 on the Containers `application` or
-`application_versions` read before registry proof (the application can briefly
-read 404 right after its rollout is created; ADR 0060 amendment of 2026-12-12),
-within one absolute 30-second budget, including registry proof and final
-readback. Any wait that outlives that budget, whether for the allocation
-version, a Cloudflare API request or the registry manifest, ends as
-`release_resume_publication_pending`. Every capture failure first prints a JSON
-diagnostic: the phase (`allocation`, `registry` or `final`), the request that
-crossed the deadline or failed, the count of completed reads, and the last
-read's numbers only (baseline and application versions, rollout flag, whether
-the Worker UUID matched the returned one or is still the baseline one, and up to
-eight listed allocation versions with their percentages), plus the count of
-retried 404 reads and the last such operation. A retried 404 prints no failure
-line of its own. Multiple candidates, other malformed/read failures (including
-any 404 in the legacy first read or the final readback) and identity changes are
-refused immediately. The native returned UUID, or the frozen first changed
-legacy UUID, stays exact. The final readback must retain the same candidate
-before any receipt is written.
+absent new allocation version, a managed application that is not created yet, or
+a 404 on the Containers `application` or `application_versions` read before
+registry proof (the application can briefly read 404 right after its rollout is
+created; ADR 0060 amendment of 2026-12-12), within one absolute 30-second
+budget, including registry proof and final readback. Any wait that outlives that
+budget, whether for the allocation version, a Cloudflare API request or the
+registry manifest, ends as `release_resume_publication_pending`. Every capture
+failure first prints a JSON diagnostic: the phase (`allocation`, `registry` or
+`final`), the request that crossed the deadline or failed, the count of
+completed reads, and the last read's numbers only (baseline and application
+versions, rollout flag, whether the Worker UUID matched the returned one or is
+still the baseline one, and up to eight listed allocation versions with their
+percentages), plus the count of retried 404 reads and the last such operation. A
+retried 404 prints no failure line of its own. Multiple candidates, other
+malformed/read failures (including any 404 in the legacy first read or the final
+readback) and identity changes are refused immediately. The native returned
+UUID, or the frozen first changed legacy UUID, stays exact. The final readback
+must retain the same candidate before any receipt is written.
 
 Rerunning the failed release job reacquires its own `production-deploy` lock,
 refuses any newer release record (including failed/pending releases), and
@@ -870,7 +872,7 @@ The integrator cannot create any of these. The repository owner must, once:
    has nothing to do.
 
 2. **Environment secret** `CLOUDFLARE_API_TOKEN` — a token with **Editor on
-   the 23 individual deployed Workers** named by `infra/deploy-order.json`
+   the 24 individual deployed Workers** named by `infra/deploy-order.json`
    (`deploy: true`), plus these account permissions:
    - `D1: Edit` — apply CORE and READ migrations and the ingest client
      declaration;
@@ -905,7 +907,7 @@ The integrator cannot create any of these. The repository owner must, once:
    release stopped at it until it was taken out.
    No Workers Previews, KV, Tail, zone, R2 object or account-settings permission
    is granted by this setup. A Worker's runtime secrets remain out of band,
-   except the four in [Worker secrets](#worker-secrets).
+   except the three in [Worker secrets](#worker-secrets).
 
 3. **Environment (or repository) variable** `CLOUDFLARE_ACCOUNT_ID` — the
    account id, already recorded in `infra/resources.json`.
@@ -941,7 +943,7 @@ that stopped inheriting, looks like from inside the job.
    operation or any evidence route.
 
 Bank credentials stay where they are, per source, and are never placed in
-GitHub. The deploy Action's `secrets-json` input sends only the four values in
+GitHub. The deploy Action's `secrets-json` input sends only the three values in
 [Worker secrets](#worker-secrets), and a test fails on any other (G5-17). Note
 what this does _not_ remove: whoever can deploy a collector can deploy code that
 reads that collector's secrets at runtime (plan 12 §5). These changes remain
@@ -958,7 +960,7 @@ subject to CI and the existing branch rules.
 2. Run `Deploy` manually (`workflow_dispatch`) with the current `main` sha. It
    deploys every Worker the ledger marks `deploy` — there is no `only` input,
    because a partial release used to record the whole commit as live and leave
-   the rest behind (above). All twenty-three, 21 collectors and two consumers,
+   the rest behind (above). All twenty-four, 22 collectors and two consumers,
    are already dry-run on every commit, and the run stops before its first
    upload if anything about the checkout, the credentials or the manifest is
    wrong. If a smaller first blast radius is wanted anyway, the honest way is a

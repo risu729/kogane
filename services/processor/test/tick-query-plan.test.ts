@@ -40,7 +40,6 @@ const PRODUCTION_FLAGS = {
   REWARD_READ_PROJECTION_ENABLED: "true",
   REPORTS_ENABLED: "true",
   BALANCE_PROJECTION_ENABLED: "1",
-  RELEASE_CANDIDATES_ENABLED: "true",
   SHARED_R2_INGEST_ENABLED: "true",
   OPS_DISPATCH_ENABLED: "true",
 };
@@ -55,7 +54,6 @@ const PRODUCTION_FLAGS = {
  * (migration 0161) one when a new account, measure or parser appears.
  */
 const SMALL = new Set([
-  "active_releases",
   "balance_history_slots",
   "conversion_offers",
   "dataset_snapshot_policies",

@@ -222,7 +222,6 @@ test("the flag summary names every lane flag of the configuration", () => {
     "OPS_DISPATCH_ENABLED",
     "PURCHASE_RECOGNITION_ENABLED",
     "RECONCILIATION_ENABLED",
-    "RELEASE_CANDIDATES_ENABLED",
     "REPORTS_ENABLED",
     "REWARD_CLAIMS_ENABLED",
     "REWARD_READ_PROJECTION_ENABLED",

@@ -142,16 +142,20 @@ After owner app bootstrap, verify refresh/balance/transactions individually.
 
 Official emails supply usage/top-up/balance addition/decline events even without
 app sessions. Separate source supplementing gaps, not authoritative replacement
-for app statements. Added ingestion to existing `services/collector-vpoint/`
-Email Worker, saving original EML/normalized JSON to V Point Pay private R2.
-Gmail forwarding wraps originals in inline `message/rfc822`; validate inner
-official senders, not outer Gmail senders.
+for app statements.
+
+The rest of this section records the Email route, which ended on 2026-12-24.
+Notices now come from Fumi's owner offer
+([ADR 0115](../adr/0115-v-point-pay-email-sender-and-recipient-checks.md)).
+Added ingestion to existing `services/collector-vpoint/` Email Worker, saving
+original EML/normalized JSON to V Point Pay private R2. Gmail forwarding wraps
+originals in inline `message/rfc822`; validate inner official senders, not outer
+Gmail senders.
 
 After the registered email changed to the collector's
-`VPOINT_PAY_EMAIL_RECIPIENT` address, save direct official delivery then forward
-to Gmail. Do not reforward Gmail-backfilled `message/rfc822` notifications.
-Distinguish transport shapes explicitly, preventing loops without losing
-ordinary notices.
+`VPOINT_PAY_EMAIL_RECIPIENT` address, the Worker saved direct official delivery,
+then forwarded it to Gmail. It did not reforward Gmail-backfilled
+`message/rfc822` notifications.
 
 Backfilled 85 existing notices on 2026-08-31, all saved without duplicates by
 hash keys. Compared same-time 149 V Points history entries using explicit points
@@ -171,7 +175,7 @@ historical scan/backfill scripts no longer exist. Old bucket pairs
 copied/verified in central DATA
 ([legacy-retirement.md](../legacy-retirement.md)); new notices written directly
 to shared DATA by `services/collector-vpoint` as `v-point-pay-email` runs
-([collection.md](../collection.md#v-point-pay-email-fumi-offer-and-email-route-of-servicescollector-vpoint)).
+([collection.md](../collection.md#v-point-pay-email-fumi-offer-to-servicescollector-vpoint)).
 
 App polling stopped in PR #60. Existing source only official notice pairs saved
 by `services/collector-vpoint`.
@@ -256,17 +260,17 @@ RFC 5322 From as `messageFrom` (the inner forwarded part when forwarded), which
 `v-point-pay-notification-event@1.1.0` requires to be the official sender in
 both forms. The official sender is a public provider address and stays a parser
 constant. The recipient is checked only at receipt: `services/collector-vpoint`
-parses V Point Pay mail only when the SMTP recipient is its configured
-`VPOINT_PAY_EMAIL_RECIPIENT`, and `prepareVPointPayEmail` refuses any other
-recipient before storage (`vpoint_pay_email_envelope_invalid`). The parser takes
+stores a notice only when the envelope recipient is its configured
+`VPOINT_PAY_EMAIL_RECIPIENT`. The parser takes
 no configuration; it requires `envelopeTo` to be a bounded mailbox, so the
 evidence records where the mail went, but does not compare it. The routing
 address is therefore only in the collector's deployed config. No test copies it:
 the parser and collector unit tests use synthetic recipients, and
-`services/collector-vpoint/worker-test/vpoint-pay-recipient.test.ts` reads the
-configured binding to check that the guard applies to it. EmailEvent exposes no
-trusted SPF/DKIM/DMARC results, so both sender checks compare what the envelope
-and message say; they are shape checks, not authentication. Limits: a forwarded
+`services/collector-vpoint/worker-test/vpoint-pay-offer.test.ts` reads the
+configured binding to check that the guard applies to it. The EmailEvent of the
+former Email route exposed no trusted SPF/DKIM/DMARC results, so both sender
+checks of v2 events compare what the envelope and message say; they are shape
+checks, not authentication. Limits: a forwarded
 event stored with provenance v1 records no From, so the parser accepts it on the
 collector's check at receipt (the paired `notification.eml` holds the From); a
 legacy v1 event has no provenance at all; and a defect in the collector's
@@ -279,8 +283,8 @@ Here the sender is authenticated: Fumi reports the From domain from the verdict
 Cloudflare wrote at receipt, and both the collector and
 `v-point-pay-notification-event@1.2.0` require `prepaid.smbc-card.com`. The
 original message stays in Fumi's archive, and the event is dated by Fumi's
-receipt. A declined use is not offered, so new declined attempts are recorded
-only while mail still reaches the `email()` handler.
+receipt. A declined use is not offered, so no new declined attempt is recorded
+since the Email route was deleted on 2026-12-24.
 
 `services/collector-r2-importer/scripts/audit-v-point-pay-layer-b-r2.sh` was a
 production canary running Layer B after pair validation (retired with Importer

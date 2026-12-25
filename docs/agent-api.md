@@ -190,7 +190,7 @@ the other delegated MCP tools are described there too.
 | `kogane.accounts.history`                | `POST /api/agent/v1/accounts.history`                | `kogane.accounts.history`                | `records.read` on `"*"` sources and accounts; listed only to such a grant ([below](#account-history))                                                                                                                                                                                                                                                                                                                  |
 | `kogane.card-settlements.unmatched`      | `POST /api/agent/v1/card-settlements.unmatched`      | `kogane.card-settlements.unmatched`      | `records.read` on `"*"` sources and accounts, while `cardSettlementReconciliation` is served; listed only to such a grant ([below](#card-statements-without-a-candidate))                                                                                                                                                                                                                                              |
 | `kogane.card-settlements.debit-accounts` | `POST /api/agent/v1/card-settlements.debit-accounts` | `kogane.card-settlements.debit-accounts` | `records.read` on `"*"` sources and accounts and `maxRows` of at least 100, while `cardSettlementReconciliation` is served; listed only to such a grant ([below](#each-cards-debit-account))                                                                                                                                                                                                                           |
-| `kogane.decisions.pending`               | `POST /api/agent/v1/decisions.pending`               | `kogane.decisions.pending`               | `records.read` on `"*"` sources and accounts; the plans line also `interpretation.propose`; listed only to such a grant ([below](#what-waits-for-a-decision))                                                                                                                                                                                                                        |
+| `kogane.decisions.pending`               | `POST /api/agent/v1/decisions.pending`               | `kogane.decisions.pending`               | `records.read` on `"*"` sources and accounts; the plans line also `interpretation.propose`; listed only to such a grant ([below](#what-waits-for-a-decision))                                                                                                                                                                                                                                                          |
 | `kogane.changes.since`                   | `POST /api/agent/v1/changes.since`                   | `kogane.changes.since`                   | `records.read` on `"*"` sources and accounts; `runs` and `captures` also `evidence.read`; listed only to such a grant ([below](#changes-since-a-time), [ADR 0127](adr/0127-changes-since-digest.md))                                                                                                                                                                                                                   |
 | `kogane.economic-readiness.read`         | `POST /api/agent/v1/economic-readiness.read`         | `kogane.economic-readiness.read`         | `records.read` on `"*"` sources and accounts; listed only to such a grant ([ADR 0067](adr/0067-economic-row-readiness.md))                                                                                                                                                                                                                                                                                             |
 | `kogane.card-settlements.read`           | `POST /api/agent/v1/card-settlements.read`           | `kogane.card-settlements.read`           | `records.read` on `"*"` sources and accounts, while `cardSettlementReconciliation` is served; `offset + 50` within `maxRows`, and no next page offered past it (`nextPage`); the `カード照合` pages' own read: a page, one statement (`statementKey`), one review (`proposalId`) or its competitors (`relatedTo`) ([card settlements](card-settlements.md#agent-reads), [ADR 0081](adr/0081-ui-parity-through-mcp.md)) |
@@ -212,10 +212,11 @@ the other delegated MCP tools are described there too.
 | `kogane.balances.read`                   | `POST /api/agent/v1/balances.read`                   | `kogane.balances.read`                   | `records.read` on `"*"` sources and accounts; listed only to such a grant ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                    |
 | `kogane.rewards.read`                    | `POST /api/agent/v1/rewards.read`                    | `kogane.rewards.read`                    | `records.read` on `"*"` sources and accounts; listed only to such a grant ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                    |
 | `kogane.reported-holdings-change.read`   | `POST /api/agent/v1/reported-holdings-change.read`   | `kogane.reported-holdings-change.read`   | `records.read` on `"*"` sources and accounts, while `reportedStateOnDate` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                          |
-| `kogane.asset-value.read` | `POST /api/agent/v1/asset-value.read` | `kogane.asset-value.read` | `records.read` on `"*"` sources and accounts, while `reportedStateOnDate` is served ([below](#ui-read-pages)) |
+| `kogane.asset-value.read`                | `POST /api/agent/v1/asset-value.read`                | `kogane.asset-value.read`                | `records.read` on `"*"` sources and accounts, while `reportedStateOnDate` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                          |
 | `kogane.portfolio-valuations.read`       | `POST /api/agent/v1/portfolio-valuations.read`       | `kogane.portfolio-valuations.read`       | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                                                 |
-| `kogane.investment-income.read` | `POST /api/agent/v1/investment-income.read` | `kogane.investment-income.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
-| `kogane.bitcoin-gains.read` | `POST /api/agent/v1/bitcoin-gains.read` | `kogane.bitcoin-gains.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
+| `kogane.investment-income.read`          | `POST /api/agent/v1/investment-income.read`          | `kogane.investment-income.read`          | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                                                 |
+| `kogane.bitcoin-gains.read`              | `POST /api/agent/v1/bitcoin-gains.read`              | `kogane.bitcoin-gains.read`              | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                                                 |
+| `kogane.holding-gains.read`              | `POST /api/agent/v1/holding-gains.read`              | `kogane.holding-gains.read`              | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                                                 |
 | `kogane.events.read`                     | `POST /api/agent/v1/events.read`                     | `kogane.events.read`                     | `records.read` on `"*"` sources and accounts, while `eventsV2` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                     |
 | `kogane.reports.read`                    | `POST /api/agent/v1/reports.read`                    | `kogane.reports.read`                    | `records.read` on `"*"` sources and accounts, while `reportArtifacts` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                              |
 | `kogane.collection-quality.read`         | `POST /api/agent/v1/collection-quality.read`         | `kogane.collection-quality.read`         | `evidence.read` on `"*"` sources and accounts, while its tables exist ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                        |
@@ -1308,16 +1309,17 @@ function, so they cannot disagree on a row, a page bound or a refusal code.
 | `kogane.balances.read`                 | `GET /api/v2/balances/latest`, `/api/v2/balances/history`; `/api/v2/balances/cash` (no screen reads it)                                                                          | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.rewards.read`                  | `GET /api/v2/rewards/holdings`, `/api/v2/rewards/expiry`                                                                                                                         | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.reported-holdings-change.read` | `GET /api/v2/reported-holdings-change`, while `reportedStateOnDate` is served                                                                                                    | `records.read` on `"*"` sources and accounts                                                    |
-| `kogane.asset-value.read` | `GET /api/v2/asset-value`, while `reportedStateOnDate` is served | `records.read` on `"*"` sources and accounts |
-| `kogane.portfolio-valuations.read`     | `GET /api/v2/portfolio-valuations`                                                                                                                          | `records.read` on `"*"` sources and accounts                                                    |
-| `kogane.investment-income.read` | `GET /api/v2/investment-income` | `records.read` on `"*"` sources and accounts |
-| `kogane.bitcoin-gains.read` | `GET /api/v2/bitcoin-gains` | `records.read` on `"*"` sources and accounts |
+| `kogane.asset-value.read`              | `GET /api/v2/asset-value`, while `reportedStateOnDate` is served                                                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.portfolio-valuations.read`     | `GET /api/v2/portfolio-valuations`                                                                                                                                               | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.investment-income.read`        | `GET /api/v2/investment-income`                                                                                                                                                  | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.bitcoin-gains.read`            | `GET /api/v2/bitcoin-gains`                                                                                                                                                      | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.holding-gains.read`            | `GET /api/v2/holding-gains`                                                                                                                                                      | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.reports.read`                  | `GET /api/v2/reports`, `/api/v2/reports/{id}`, `/api/v2/reports/{id}/explanation`, while `reportArtifacts` is served; never `/export`                                            | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.collection-quality.read`       | `GET /api/collection-quality` (and `?view=status`), `/api/collection-quality/{source}`, `/api/collection-quality/{source}/accounts`, while the scheduling and run tables exist   | `evidence.read` on `"*"` sources and accounts                                                   |
-| `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (no screen reads them)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (振替・売買の記録 reads the first; no screen reads obligations)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.evidence.read`                 | `GET /api/evidence/v1/meta`, `/api/evidence/v1/sources/{source}/runs`, `/api/evidence/v1/runs/{run}/artifacts`, `/api/evidence/v1/runs/{run}/artifacts/{artifact}`; never `/raw` | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.evidence.raw.read`             | `GET /api/raw/{sha256}`, `/api/evidence/v1/runs/{run}/artifacts/{artifact}/raw`, up to 1 MiB                                                                                     | `evidence.read` on `"*"` sources and accounts                                                   |
-| `kogane.schedules.read`                | `GET /api/ops/v1/schedules`, while `SCHEDULES_ENABLED` is on                                                                                           | `schedules.read` with `"*"` schedule sources, and `evidence.read` on `"*"` sources and accounts |
+| `kogane.schedules.read`                | `GET /api/ops/v1/schedules`, while `SCHEDULES_ENABLED` is on                                                                                                                     | `schedules.read` with `"*"` schedule sources, and `evidence.read` on `"*"` sources and accounts |
 
 Input is a closed object. Its keys are the route's query parameters with their
 bounds, plus the field that picks the route (`view`; `kind` where it names a
@@ -1664,17 +1666,19 @@ and then from the largest value, `itemsOmitted` for those that did not fit, and
 the coverage as short names. `full` (`portfolio-value-v1`) lists every item with
 each price and rate and its account and capture refs. The total is never whole,
 and an item without a value has a `reason` and never a zero.
-`kogane.portfolio-valuations.read` below is another thing: SBI証券's own weekly
-totals, as it stated them.
+`kogane.portfolio-valuations.read` below is another thing: totals the providers
+stated themselves.
 
-`kogane.portfolio-valuations.read` takes `{ profile?, category?, metric?,
-from?, to?, detail?, offset? }`, the parameters of
-`GET /api/v2/portfolio-valuations` (ADR 0098, amendment of 2026-12-09). It
+`kogane.portfolio-valuations.read` takes `{ source?, profile?, category?,
+metric?, currency?, from?, to?, detail?, offset? }`, the parameters of
+`GET /api/v2/portfolio-valuations` (ADR 0098, amendments of 2026-12-09 and
+2026-12-24). `source` is `sbi-securities` (default) or `sbi-vc-trade`; a
+parameter that belongs to the other source is `400 invalid_query`. The default
 reads SBI証券's weekly My資産 asset history: one point per Saturday and metric
 (`valuation`, `acquisition_cost`, `profit_loss`), the latest witnessed
 revision of each point (`ObservationReader.listPortfolioValuationHistory`).
 `profile` is `full` (default) or `without-deposit`; `category` is `ALL`
-(default) or one held category; `from` and `to` bound the weeks. `detail`
+(default) or one held category; `from` and `to` bound the dates. `detail`
 is `summary` (the default, unpaged): per metric, the number of points, the
 first and last week, and the weeks missing between them (`missingWeeks`, the
 earliest 20 listed in `missing`), so whether the history is whole is one call.
@@ -1684,6 +1688,18 @@ earliest 20 listed in `missing`), so whether the history is whole is one call.
 added, converted or valued. `offset` with `summary` is `400 invalid_query`; a
 summary past 10,000 rows is `413 result_limit_exceeded` with
 `retryWith: {detail: "full"}`. The page 損益の推移 reads `full`.
+
+`source: sbi-vc-trade` reads the month-end values of SBI VCトレード's monthly
+reports (`ObservationReader.listPortfolioMonthEndHistory`): for the last day of
+each month, one `valuation` per currency held then and the report's own total
+as `ALL`, which already contains the others. `currency` narrows to one of them.
+A month is read as a whole from its latest report with a published parse, so an
+older copy stays while a newer one is refused. The summary has one
+line per currency, `ALL` first, with `missingMonths` in place of
+`missingWeeks`: a month missing from `ALL` has no parsed report, one missing
+from a currency alone means none was held. Every point adds
+`currency`; beside a currency also its `balance` and `rate` from the report,
+without digit grouping, and with `rate` null for yen.
 
 `kogane.investment-income.read` takes `{ view, from?, to?, detail?, offset? }`,
 the parameters of `GET /api/v2/investment-income` (ADR 0106, amendment of
@@ -1716,6 +1732,18 @@ with different ones are of different states. More than one account is
 `409 several_accounts`, an unreadable stored row
 `409 bitcoin_record_unreadable`. It is not a tax result: another cost method
 gives other gains.
+
+`kogane.holding-gains.read` takes `{ view, code?, offset? }`, the parameters of
+`GET /api/v2/holding-gains`: what SBI証券 states for each stock it holds
+([gains over time](calculation-and-reports.md#gains-over-time)). `view: latest`
+lists every holding of the newest complete capture of each list, whose times are
+in `captures`, Japanese stocks first; `view: history` needs `code` and lists
+that stock at the last complete capture of each Tokyo day, newest first. There
+is one item per stock, `account` class, `sourceAccount` (the list with its
+deposit type) and `market`. It has `quantity`, `unitCost`, `cost`, `value` and
+`gain` in yen, and in `own` the same in dollars for a US stock. An amount the
+provider does not state is null. 100 a page, continued by `next.arguments`.
+`code` with `latest`, or none with `history`, is `400 invalid_query`.
 
 `kogane.reported-holdings-change.read` takes `{ from, to, source?, account?,
 detail?, limit?, cursor? }`, the route's parameters
@@ -1858,45 +1886,46 @@ connection ids, a branch and account number; ADR 0045), so it needs
 
 `kogane.events.read` is plan D19 (`docs/plans/2026-10-ai-operation-path.md`):
 `view` is `activity` or `obligations`, `basis` (`cash-movement`, the
-default, or `purchase-recognition`) and `offset` are the routes' parameters,
-answered by the routes' own `readEventsRoute` (`src/events-api.ts`). No
-screen reads these routes ([ADR 0072](adr/0072-report-artifact-pages.md)),
-so the parity guard lists the tool as one without a UI route. Like its
-routes, it exists only where the events projection (CORE 0032) does: else it
-is neither listed nor callable. It is how an agent reads an accepted card
-settlement's debit: one `card_settlement` event on the `cash-movement` basis,
-gone from the list once withdrawn (its current revision has no leg).
+default, `purchase-recognition` or `trade-date`, the quantity a securities trade
+moved) and `offset` are the routes' parameters, answered by the routes' own
+`readEventsRoute` (`src/events-api.ts`). The page 振替・売買の記録 (`/activity`)
+reads the activity list one event kind at a time; no screen reads the
+obligations. Like its routes, it exists only where the events projection (CORE
+0032) does: else it is neither listed nor callable. It is how an agent reads an
+accepted card settlement's debit: one `card_settlement` event on the
+`cash-movement` basis, gone from the list once withdrawn (its current revision
+has no leg).
 
 The activity list takes filters, each optional
 ([ADR 0081, amendment of 2026-11-20](adr/0081-ui-parity-through-mcp.md#amendment-activity-filters-on-koganeeventsread-2026-11-20)):
-`since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone,
-on when a revision was recorded (`created_at`, compared as
-`kogane.changes.since` compares it); `account`, an account id or
-`account:<id>`, which a leg of the revision names in either stored form;
-`source`, a source id, from whose capture a parse run the revision's
-evidence cites (`parse_run:<id>`) was read. Obligations take none. Without a
-filter the list is the shipped one: the same fields, `offset` paging and the
-next offset as `nextCursor`. With one, the same list in the same order is
-narrowed, and the answer adds `filters` (each in its compared form, null
-when not given) and `walk` (`bound`, `walked`): each call walks at most
-5,000 current revisions, so a page lists at most 200 and may be short or
-empty while `nextCursor` still continues it. The answer also carries ADR
-0128's paging surface (proposed): `next` (`{ arguments: { cursor } }`, or
-null at the end) and `paging` (`limit` 200, `returned`, `hasMore`,
-`stoppedBy`: `limit` for a full page, `walk` for a page the walk bound
-ended first, null at the end). That cursor is the `cursor` of
-the next call with the same `basis` and filters (spelled any way that
-compares equal); another basis or filter, or no filter, is `400
-cursor_mismatch` with `mustMatch` (above), a cursor it did not issue is `400
-invalid_cursor`, and an `offset` beside a filter or a cursor is `400
-invalid_query` with `refs: ["offset"]`. A malformed filter is `400
-invalid_query` naming each one refused (`since:format`, `before:format`,
-`account:format`, `source:format`), and `since` at or after `before` is
-`window:empty`. The filters decide nothing on a value: there is no filter on
-the event's own date (`effectiveTime`) yet. The pages are not a snapshot:
-each call walks the revisions live when it runs, after its cursor, so a
-revision recorded between calls is listed only if it sorts after the cursor,
-and one that replaces a revision already listed may be listed again.
+`since` (inclusive) and `before` (exclusive), ISO 8601 instants with a zone, on
+when a revision was recorded (`created_at`, compared as `kogane.changes.since`
+compares it); `account`, an account id or `account:<id>`, which a leg of the
+revision names in either stored form; `source`, a source id, from whose capture
+a parse run the revision's evidence cites (`parse_run:<id>`) was read; `kind`,
+one event kind (`transfer`, a transfer between the owner's accounts, or `trade`,
+a securities trade, for example). Obligations take none. Without a filter the
+list is the shipped one: the same fields, `offset` paging and the next offset as
+`nextCursor`. With one, the same list in the same order is narrowed, and the
+answer adds `filters` (each in its compared form, null when not given) and
+`walk` (`bound`, `walked`): each call walks at most 5,000 current revisions, so
+a page lists at most 200 and may be short or empty while `nextCursor` still
+continues it. The answer also carries ADR 0128's paging surface (proposed):
+`next` (`{ arguments: { cursor } }`, or null at the end) and `paging` (`limit`
+200, `returned`, `hasMore`, `stoppedBy`: `limit` for a full page, `walk` for a
+page the walk bound ended first, null at the end). That cursor is the `cursor`
+of the next call with the same `basis` and filters (spelled any way that
+compares equal); another basis or filter, or no filter, is `400 cursor_mismatch`
+with `mustMatch` (above), a cursor it did not issue is `400 invalid_cursor`, and
+an `offset` beside a filter or a cursor is `400 invalid_query` with
+`refs: ["offset"]`. A malformed filter is `400 invalid_query` naming each one
+refused (`since:format`, `before:format`, `account:format`, `source:format`,
+`kind:format`), and `since` at or after `before` is `window:empty`. The filters
+decide nothing on a value: there is no filter on the event's own date
+(`effectiveTime`) yet. The pages are not a snapshot: each call walks the
+revisions live when it runs, after its cursor, so a revision recorded between
+calls is listed only if it sorts after the cursor, and one that replaces a
+revision already listed may be listed again.
 
 `kogane.evidence.read` takes `{ view, source?, runId?, artifactId?, cursor? }`.
 `view` picks the route: `meta`; `runs`, which needs `source`; `artifacts`, which
@@ -1972,14 +2001,14 @@ field (`validReconstructedState` in
 
 Input, a closed object:
 
-| Key          | Shape                                                  | Means                                                                                                        |
-| ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `account`    | a resolved account id                                  | One account; exactly one of `account` and `accounts` (an array here or `instrument` is refused)              |
-| `accounts`   | 1 to 20 distinct resolved account ids                  | A scope read as one: one cut, the scope's status and reasons, cells per account, nothing totalled (ADR 0116) |
-| `from`, `to` | `YYYY-MM-DD`                                           | Required; `from` before `to`, at most 366 days, `to` not after today                                         |
-| `basis`      | `"cash"`                                               | Optional; the only basis answered                                                                            |
-| `cut`        | `{coreEpoch, commitSeq ≥ 1}` or `{coreEpoch, instant}` | Optional; the latest commit of the current epoch when absent                                                 |
-| `setVersion` | 64 hex                                                 | Optional; refused with `set_version_changed` if the answer's differs                                         |
+| Key          | Shape                                                  | Means                                                                                                                 |
+| ------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `account`    | a resolved account id                                  | One account; exactly one of `account` and `accounts` (an array here or `instrument` is refused)                       |
+| `accounts`   | 1 to 20 distinct resolved account ids                  | A scope read as one: one cut, the scope's status and reasons, cells per account, nothing totalled (ADR 0116)          |
+| `from`, `to` | `YYYY-MM-DD`                                           | Required; `from` before `to`, at most 366 days, `to` not after today                                                  |
+| `basis`      | `"cash"` or `"trade-date"`                             | Optional; `cash` (the default) answers balances by posting date, `trade-date` the quantity of each holding (ADR 0157) |
+| `cut`        | `{coreEpoch, commitSeq ≥ 1}` or `{coreEpoch, instant}` | Optional; the latest commit of the current epoch when absent                                                          |
+| `setVersion` | 64 hex                                                 | Optional; refused with `set_version_changed` if the answer's differs                                                  |
 
 Authorization, before the request is read: `records.read`, else
 `403 unauthorized` with refs `refusal:capability_missing`,
@@ -2224,14 +2253,14 @@ inputs have moved on is simply a different id — which is acceptable because
 every pinned input is already immutable in the store.
 
 A cursor is base64url of `{basisRef, queryDigest, offset}`. `basisRef` is the
-context's paging basis: the digest of its manifest without the request's
-clock (`effectiveTime`, `evaluationClock`, and `knowledgeCutoff` unless the
-caller stated it), so the next page is read on a later request while every
-pinned input holds, although each request's `contextId` includes its own
-clock ([ADR 0091](adr/0091-query-cursor-paging-basis.md)). The digest covers
-the intent, perimeter, bases and filters but not the page size or the
-effective time, so a client cannot change the answer by resizing a page. A
-cursor is never quietly restarted from the newest rows
+context's paging basis: the digest of its manifest without the request's clock
+(`effectiveTime`, `evaluationClock`, and `knowledgeCutoff` unless the caller
+stated it), so the next page is read on a later request while every pinned input
+holds, although each request's `contextId` includes its own clock
+([ADR 0091](adr/0091-query-cursor-paging-basis.md)). The digest covers the
+intent, perimeter, bases and filters but not the page size or the effective
+time, so a client cannot change the answer by resizing a page. A cursor is never
+quietly restarted from the newest rows
 ([ADR 0128, amendment of 2026-11-22](adr/0128-one-paging-contract.md#amendment-owner-decisions-2026-11-22);
 `packages/application/src/query/cursor.ts`): one that does not decode as a
 cursor this service issued is `400 invalid_cursor`; one from a context with
@@ -2245,17 +2274,17 @@ whose basis and query both differ is `context_expired`. The publication marker
 `published-parse-runs@<id>+publication-events@<id>+exclusions@<n>+snapshot-policies@<digest>`
 over the grant's sources: the highest visible parse run, the newest
 `publication_events` row, the number of runs excluded from financial views and a
-digest of the `dataset_snapshot_policies` columns the lists read. A release
-activation onto older candidate runs, a rollback, an exclusion and an operator's
-policy update (a dataset named for the `unit` eligibility scope) change the rows
-a page reads without a newer parse run, and each moves the marker, so a cursor
-across one is `context_expired` and, at one clock, the `contextId` differs
+digest of the `dataset_snapshot_policies` columns the lists read. A publication
+repair, an exclusion and an operator's policy update (a dataset named for the
+`unit` eligibility scope) change the rows a page reads without a newer parse
+run, and each moves the marker, so a cursor across one is `context_expired` and,
+at one clock, the `contextId` differs
 ([ADR 0091 amendment](adr/0091-query-cursor-paging-basis.md#amendment-2026-11-21-a-publication-marker-that-moves-with-every-publication-change);
 `services/app/test/query-paging-basis.test.ts`). Limits: the marker is read
-before the rows, in separate statements, so a change that lands between them
-is answered under the earlier marker, and a cursor checked against that
-marker resumes over the changed rows; and a deploy that changes the read SQL
-between two pages keeps the basis.
+before the rows, in separate statements, so a change that lands between them is
+answered under the earlier marker, and a cursor checked against that marker
+resumes over the changed rows; and a deploy that changes the read SQL between
+two pages keeps the basis.
 
 `resultRef` is the digest of `{contextId, resolvedQuery, data}`. It, together
 with `contextId` and a proposal's `proposalId`, is what a page and an agent
@@ -2700,8 +2729,8 @@ are unchanged.
 | assertion missing, forged, expired, from another issuer, not for the MCP application (the browser's, both, another), without `sub`, or with an agent-only subject | Worker                                      | `401 authentication_required`                                                                                                                                                                                                 |
 | Access keys unreachable; `ACCESS_MCP_AUDIENCE` misconfigured                                                                                                      | Worker                                      | `503 identity_keys_unavailable` / `503 auth_not_configured`                                                                                                                                                                   |
 | an unexpected failure inside a tool outside a read tool's read (a proposal's store, a bug) or the tool list (a bug)                                               | Worker                                      | `500 internal_error`; the exception text never reaches the client or the log                                                                                                                                                  |
-| a store failure while a tool or the tool list checks that a read's tables or views exist (the page reads, card purchases, card settlements, the reported state)   | Worker                                      | `503 catalogue_read_failed`, as its route answers, after two repeats when the store is overloaded; the exception text never reaches the client or the log, which gets one closed `catalogue_read_failed` line                 |
-| a store failure (or a bug) inside a read tool's own read, page reads included                                                                                     | tool                                        | `isError: true`, `{"error":"catalogue_read_failed"}`, as its route answers (economic readiness: its own `503` body, as its route answers); an overloaded store is asked again twice first (ADR 0081, amendment of 2026-12-05) |
+| a store failure while a tool or the tool list checks that a read's tables or views exist (the page reads, card purchases, card settlements, the reported state)   | Worker                                      | `503 catalogue_read_failed`, as its route answers, after one repeat, when the store is overloaded; the exception text never reaches the client or the log, which gets one closed `catalogue_read_failed` line                 |
+| a store failure (or a bug) inside a read tool's own read, page reads included                                                                                     | tool                                        | `isError: true`, `{"error":"catalogue_read_failed"}`, as its route answers (economic readiness: its own `503` body, as its route answers); an overloaded store is first asked again, once (ADR 0081, amendment of 2026-12-25) |
 | `Origin` of another site                                                                                                                                          | Worker                                      | `403 origin_not_allowed`                                                                                                                                                                                                      |
 | `GET` / `HEAD` / `DELETE`; a query string                                                                                                                         | Worker                                      | `405 method_not_allowed` with `Allow: POST` / `400 invalid_query`                                                                                                                                                             |
 | media type, `Accept`, protocol version header, malformed JSON, body bound                                                                                         | SDK                                         | `415` / `406` / `400` / `400` / `413`                                                                                                                                                                                         |
@@ -2901,15 +2930,15 @@ What another tool set (maintenance, #560; operation tracking, #544) relies on:
   chokepoint: `refused`, or `failed` for the 5xx `command_executor_unavailable`
   (`test/mcp-off-tool-sets.test.ts`):
 
-  | Tool set                                                                                                                                                                                                                                                                                                            | Off when                                         | `tools/call` answers               |
-  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- |
+  | Tool set                                                                                                                                                                                                                                                                                                                                       | Off when                                         | `tools/call` answers               |
+  | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- |
   | the reads that exist only with some tables or views: `kogane.purchases.explain`, `kogane.reconstructed-state.read`, `kogane.reported-state.read`, the five `kogane.card-settlements.*` reads, `kogane.reported-holdings-change.read`, `kogane.asset-value.read`, `kogane.reports.read`, `kogane.collection-quality.read`, `kogane.events.read` | the store lacks them                             | `unknown_tool`                     |
-  | `kogane.ops.*`                                                                                                                                                                                                                                                                                                      | `OPS_API_ENABLED` off                            | `unknown_tool`                     |
-  | `kogane.schedules.read`, `kogane.schedules.maintenance.read`, `kogane.schedules.lease.release`, `kogane.schedules.maintenance.update`                                                                                                                                               | `SCHEDULES_ENABLED` off                          | `unknown_tool`                     |
-  | `kogane.schedules.maintenance.update`                                                                                                                                                                                                                                                                               | `SCHEDULES_ENABLED` on, no Processor binding     | `403 schedules_disabled`           |
-  | `kogane.schedules.job.update`                                                                                                                                                                                                                                                     | `SCHEDULES_ENABLED` off, or no Processor binding | `403 schedules_disabled`           |
-  | `kogane.command.plan`, `.simulate`, `.operation.get`, `.approve`, `.commit`                                                                                                                                                                                                                                         | `COMMANDS_ENABLED` off                           | `403 commands_disabled`            |
-  | the same five                                                                                                                                                                                                                                                                                                       | `COMMANDS_ENABLED` on, no Processor binding      | `503 command_executor_unavailable` |
+  | `kogane.ops.*`                                                                                                                                                                                                                                                                                                                                 | `OPS_API_ENABLED` off                            | `unknown_tool`                     |
+  | `kogane.schedules.read`, `kogane.schedules.maintenance.read`, `kogane.schedules.lease.release`, `kogane.schedules.maintenance.update`                                                                                                                                                                                                          | `SCHEDULES_ENABLED` off                          | `unknown_tool`                     |
+  | `kogane.schedules.maintenance.update`                                                                                                                                                                                                                                                                                                          | `SCHEDULES_ENABLED` on, no Processor binding     | `403 schedules_disabled`           |
+  | `kogane.schedules.job.update`                                                                                                                                                                                                                                                                                                                  | `SCHEDULES_ENABLED` off, or no Processor binding | `403 schedules_disabled`           |
+  | `kogane.command.plan`, `.simulate`, `.operation.get`, `.approve`, `.commit`                                                                                                                                                                                                                                                                    | `COMMANDS_ENABLED` off                           | `403 commands_disabled`            |
+  | the same five                                                                                                                                                                                                                                                                                                                                  | `COMMANDS_ENABLED` on, no Processor binding      | `503 command_executor_unavailable` |
 
   Every other tool has no switch: it is listed and dispatched on every
   deployment.
@@ -3296,44 +3325,45 @@ is a regression of ADR 0081 that needs the owner's agreement.
    `kogane.events.read`, `kogane.audit.get`), so a new read tool is mapped to
    its route and that route leaves the gaps.
 
-   | UI read route                                                                                                                              | MCP read                                                                                                                                                       |
-   | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `/api/v2/query`                                                                                                                            | `kogane.financial.query`, `kogane.context.open`                                                                                                                |
-   | `/api/v2/economic-readiness`                                                                                                               | `kogane.economic-readiness.read`                                                                                                                               |
-   | `/api/identity/instrument-candidates`                                                                                                      | `kogane.instruments.candidates`                                                                                                                                |
-   | `/api/identity/account-candidates`                                                                                                         | `kogane.accounts.candidates`                                                                                                                                   |
-   | `/api/identity/account-history`                                                                                                            | `kogane.accounts.history`                                                                                                                                      |
-   | `/api/identity/instrument-history`                                                                                                         | `kogane.instruments.history`                                                                                                                                   |
-   | `/api/identity/instrument-coverage`                                                                                                        | `kogane.instruments.coverage`                                                                                                                                  |
-   | `/api/v2/card-purchases`                                                                                                                   | `kogane.purchases.explain`                                                                                                                                     |
-   | `/api/v2/reported-state`                                                                                                                   | `kogane.reported-state.read`                                                                                                                                   |
-   | `/api/v2/reconstructed-state`                                                                                                              | `kogane.reconstructed-state.read`                                                                                                                              |
-   | `/api/v2/audit`                                                                                                                            | `kogane.audit.search`                                                                                                                                          |
-   | `/api/v2/changes`                                                                                                                          | `kogane.changes.since` (the ホーム page's 最近の変化 panel)                                                                                                    |
-   | `/api/v2/reconciliation/card-statements-unmatched`                                                                                         | `kogane.card-settlements.unmatched`                                                                                                                            |
-   | `/api/v2/reconciliation/card-debit-accounts`                                                                                               | `kogane.card-settlements.debit-accounts`                                                                                                                       |
-   | `/api/v2/decisions/pending`                                                                                                                | `kogane.decisions.pending`                                                                                                                                     |
-   | `/api/v2/reconciliation/card-settlements`                                                                                                  | `kogane.card-settlements.read`                                                                                                                                 |
-   | `/api/v2/reconciliation/card-settlements/statements`                                                                                       | `kogane.card-settlements.statements`                                                                                                                           |
-   | `/api/v2/reconciliation/card-settlements/ownership`                                                                                        | `kogane.card-settlements.ownership`                                                                                                                            |
-   | `/api/identity/connections`, `/api/identity/accounts`, `/api/identity/account-list`, `/api/identity/instruments`, `/api/identity/coverage` | `kogane.identity.read` ([UI read pages](#ui-read-pages))                                                                                                       |
-   | `/api/meta`, `/api/overview`, `/api/filter-options`                                                                                        | `kogane.store.read` ([UI read pages](#ui-read-pages))                                                                                                          |
-   | `/api/transactions`, `/api/balances`, `/api/positions`, `/api/artifacts`                                                                   | `kogane.observations.list` ([UI read pages](#ui-read-pages))                                                                                                   |
-   | `/api/artifacts/:id`, `/api/observations/:kind/:id`                                                                                        | `kogane.observations.get` ([UI read pages](#ui-read-pages))                                                                                                    |
-   | `/api/v2/balances/latest`, `/api/v2/balances/history`                                                                                      | `kogane.balances.read` ([UI read pages](#ui-read-pages))                                                                                                       |
-   | `/api/v2/rewards/holdings`, `/api/v2/rewards/expiry`                                                                                       | `kogane.rewards.read` ([UI read pages](#ui-read-pages))                                                                                                        |
-   | `/api/v2/reported-holdings-change`                                                                                                         | `kogane.reported-holdings-change.read` ([UI read pages](#ui-read-pages))                                                                                       |
-   | `/api/v2/asset-value` | `kogane.asset-value.read` ([UI read pages](#ui-read-pages)) |
-   | `/api/v2/portfolio-valuations` | `kogane.portfolio-valuations.read` ([UI read pages](#ui-read-pages)) |
-   | `/api/v2/investment-income` | `kogane.investment-income.read` ([UI read pages](#ui-read-pages)) |
-   | `/api/v2/bitcoin-gains` | `kogane.bitcoin-gains.read` ([UI read pages](#ui-read-pages)) |
-   | `/api/v2/reports`, `/api/v2/reports/:id`, `/api/v2/reports/:id/explanation`                                                                | `kogane.reports.read` ([UI read pages](#ui-read-pages))                                                                                                        |
-   | `/api/collection-quality`, `/api/collection-quality/:source`, `/api/collection-quality/:source/accounts`                                   | `kogane.collection-quality.read` ([UI read pages](#ui-read-pages))                                                                                             |
-   | `/api/evidence/v1/meta`, `…/sources/:source/runs`, `…/runs/:run/artifacts`, `…/runs/:run/artifacts/:artifact`                              | `kogane.evidence.read` ([UI read pages](#ui-read-pages))                                                                                                       |
-   | `/api/raw/:sha256`, `/api/evidence/v1/runs/:run/artifacts/:artifact/raw`                                                                   | `kogane.evidence.raw.read` ([UI read pages](#ui-read-pages))                                                                                                   |
-   | `/api/ops/v1/schedules`                                                                                                                    | `kogane.schedules.read` ([UI read pages](#ui-read-pages)) and `kogane.schedules.maintenance.read` |
-   | `/api/ops/v1/operations`                                                                                                                   | `kogane.ops.operation.list` (the 依頼の一覧 page; the same `listOperations` page, whole-store, [ADR 0086](adr/0086-operator-operations-list.md))               |
-   | `/api/ops/v1/operations/:id`                                                                                                               | `kogane.ops.operation.get` (the 依頼の経過 page; the same `readOperation` receipt, whole-store, [ADR 0086](adr/0086-operator-operations-list.md))              |
+   | UI read route                                                                                                                              | MCP read                                                                                                                                          |
+   | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `/api/v2/query`                                                                                                                            | `kogane.financial.query`, `kogane.context.open`                                                                                                   |
+   | `/api/v2/economic-readiness`                                                                                                               | `kogane.economic-readiness.read`                                                                                                                  |
+   | `/api/identity/instrument-candidates`                                                                                                      | `kogane.instruments.candidates`                                                                                                                   |
+   | `/api/identity/account-candidates`                                                                                                         | `kogane.accounts.candidates`                                                                                                                      |
+   | `/api/identity/account-history`                                                                                                            | `kogane.accounts.history`                                                                                                                         |
+   | `/api/identity/instrument-history`                                                                                                         | `kogane.instruments.history`                                                                                                                      |
+   | `/api/identity/instrument-coverage`                                                                                                        | `kogane.instruments.coverage`                                                                                                                     |
+   | `/api/v2/card-purchases`                                                                                                                   | `kogane.purchases.explain`                                                                                                                        |
+   | `/api/v2/reported-state`                                                                                                                   | `kogane.reported-state.read`                                                                                                                      |
+   | `/api/v2/reconstructed-state`                                                                                                              | `kogane.reconstructed-state.read`                                                                                                                 |
+   | `/api/v2/audit`                                                                                                                            | `kogane.audit.search`                                                                                                                             |
+   | `/api/v2/changes`                                                                                                                          | `kogane.changes.since` (the ホーム page's 最近の変化 panel)                                                                                       |
+   | `/api/v2/reconciliation/card-statements-unmatched`                                                                                         | `kogane.card-settlements.unmatched`                                                                                                               |
+   | `/api/v2/reconciliation/card-debit-accounts`                                                                                               | `kogane.card-settlements.debit-accounts`                                                                                                          |
+   | `/api/v2/decisions/pending`                                                                                                                | `kogane.decisions.pending`                                                                                                                        |
+   | `/api/v2/reconciliation/card-settlements`                                                                                                  | `kogane.card-settlements.read`                                                                                                                    |
+   | `/api/v2/reconciliation/card-settlements/statements`                                                                                       | `kogane.card-settlements.statements`                                                                                                              |
+   | `/api/v2/reconciliation/card-settlements/ownership`                                                                                        | `kogane.card-settlements.ownership`                                                                                                               |
+   | `/api/identity/connections`, `/api/identity/accounts`, `/api/identity/account-list`, `/api/identity/instruments`, `/api/identity/coverage` | `kogane.identity.read` ([UI read pages](#ui-read-pages))                                                                                          |
+   | `/api/meta`, `/api/overview`, `/api/filter-options`                                                                                        | `kogane.store.read` ([UI read pages](#ui-read-pages))                                                                                             |
+   | `/api/transactions`, `/api/balances`, `/api/positions`, `/api/artifacts`                                                                   | `kogane.observations.list` ([UI read pages](#ui-read-pages))                                                                                      |
+   | `/api/artifacts/:id`, `/api/observations/:kind/:id`                                                                                        | `kogane.observations.get` ([UI read pages](#ui-read-pages))                                                                                       |
+   | `/api/v2/balances/latest`, `/api/v2/balances/history`                                                                                      | `kogane.balances.read` ([UI read pages](#ui-read-pages))                                                                                          |
+   | `/api/v2/rewards/holdings`, `/api/v2/rewards/expiry`                                                                                       | `kogane.rewards.read` ([UI read pages](#ui-read-pages))                                                                                           |
+   | `/api/v2/reported-holdings-change`                                                                                                         | `kogane.reported-holdings-change.read` ([UI read pages](#ui-read-pages))                                                                          |
+   | `/api/v2/asset-value`                                                                                                                      | `kogane.asset-value.read` ([UI read pages](#ui-read-pages))                                                                                       |
+   | `/api/v2/portfolio-valuations`                                                                                                             | `kogane.portfolio-valuations.read` ([UI read pages](#ui-read-pages))                                                                              |
+   | `/api/v2/investment-income`                                                                                                                | `kogane.investment-income.read` ([UI read pages](#ui-read-pages))                                                                                 |
+   | `/api/v2/bitcoin-gains`                                                                                                                    | `kogane.bitcoin-gains.read` ([UI read pages](#ui-read-pages))                                                                                     |
+   | `/api/v2/holding-gains`                                                                                                                    | `kogane.holding-gains.read` ([UI read pages](#ui-read-pages))                                                                                     |
+   | `/api/v2/reports`, `/api/v2/reports/:id`, `/api/v2/reports/:id/explanation`                                                                | `kogane.reports.read` ([UI read pages](#ui-read-pages))                                                                                           |
+   | `/api/collection-quality`, `/api/collection-quality/:source`, `/api/collection-quality/:source/accounts`                                   | `kogane.collection-quality.read` ([UI read pages](#ui-read-pages))                                                                                |
+   | `/api/evidence/v1/meta`, `…/sources/:source/runs`, `…/runs/:run/artifacts`, `…/runs/:run/artifacts/:artifact`                              | `kogane.evidence.read` ([UI read pages](#ui-read-pages))                                                                                          |
+   | `/api/raw/:sha256`, `/api/evidence/v1/runs/:run/artifacts/:artifact/raw`                                                                   | `kogane.evidence.raw.read` ([UI read pages](#ui-read-pages))                                                                                      |
+   | `/api/ops/v1/schedules`                                                                                                                    | `kogane.schedules.read` ([UI read pages](#ui-read-pages)) and `kogane.schedules.maintenance.read`                                                 |
+   | `/api/ops/v1/operations`                                                                                                                   | `kogane.ops.operation.list` (the 依頼の一覧 page; the same `listOperations` page, whole-store, [ADR 0086](adr/0086-operator-operations-list.md))  |
+   | `/api/ops/v1/operations/:id`                                                                                                               | `kogane.ops.operation.get` (the 依頼の経過 page; the same `readOperation` receipt, whole-store, [ADR 0086](adr/0086-operator-operations-list.md)) |
 
    The 1 gap, by group:
 

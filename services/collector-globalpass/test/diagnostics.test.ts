@@ -10,31 +10,66 @@ describe("GLOBAL PASS diagnostic boundaries", () => {
     const lines: string[] = [];
     const spy = spyOn(console, "log").mockImplementation((line) => lines.push(String(line)));
     try {
-      for (const failure of ["count", "visibility", "click", "load", "missing", "none"]) {
+      for (const failure of [
+        "count",
+        "missing",
+        "two",
+        "click",
+        "navigation",
+        "refused",
+        "still-signed-in",
+        "hanging",
+        "none",
+      ]) {
         const fail = (stage: string) => {
           if (failure === stage) throw new Error("private-provider-text");
         };
+        let clicked = false;
         const page = {
-          getByRole: () => ({
+          locator: (selector: string) => ({
             count: async () => {
+              if (selector === "#logoutArea") {
+                if (failure === "hanging") return new Promise<number>(() => {});
+                return failure === "still-signed-in" ? 1 : 0;
+              }
+              expect(selector).toBe("#logoutArea a:visible");
               fail("count");
-              return failure === "missing" ? 0 : 1;
+              return failure === "missing" ? 0 : failure === "two" ? 2 : 1;
             },
-            nth: () => ({
-              isVisible: async () => {
-                fail("visibility");
-                return true;
-              },
-              click: async () => fail("click"),
-            }),
+            click: async () => {
+              fail("click");
+              clicked = true;
+            },
           }),
-          waitForLoadState: async () => fail("load"),
+          waitForURL: async (signedOff: (url: URL) => boolean) => {
+            fail("navigation");
+            expect(signedOff(new URL("https://bank.test/p/login/SYNTHETIC"))).toBe(true);
+            expect(signedOff(new URL("https://bank.test/p/statementInquiry/S"))).toBe(false);
+          },
+          waitForResponse: async (isAnswer: (response: object) => boolean) => {
+            const response = (path: string, status: number, navigation = true) => ({
+              url: () => `https://bank.test${path}`,
+              status: () => status,
+              ok: () => status < 300,
+              request: () => ({ isNavigationRequest: () => navigation }),
+            });
+            const seen = [
+              response("/p/login/image.png", 200, false),
+              response("/p/statementInquiry/S", 200),
+              response("/p/login/SYNTHETIC", 302),
+              response("/p/login/SYNTHETIC", failure === "refused" ? 500 : 200),
+            ];
+            const answer = seen.find(isAnswer);
+            expect(answer).toBe(seen[3]!);
+            return answer;
+          },
         };
         const diagnostic = createBrowserDiagnostics("invalid");
-        expect(await signOut(page, diagnostic)).toEqual({
+        expect(await signOut(page, diagnostic, 200)).toEqual({
           type: "logout",
           failed: failure !== "none",
         });
+        if (["missing", "two"].includes(failure)) expect(clicked).toBe(false);
         expect(diagnostic.failedStage).toBeUndefined();
       }
       expect(lines.join("\n")).not.toContain("private-");

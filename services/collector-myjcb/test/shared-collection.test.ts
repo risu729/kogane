@@ -25,7 +25,7 @@ import {
   type SharedRunInput,
 } from "../src/shared-collection";
 import type { CollectionFailure, ConnectionStopCode } from "../src/types";
-import worker from "../src/worker";
+import { alarmCollection } from "../src/worker";
 import * as collector from "../src/collector";
 
 const runId = "7d8f4b16-6d5c-4f0f-9a3e-0a1b2c3d4e5f";
@@ -655,13 +655,8 @@ describe("G1-15 shared mode writes once", () => {
         DATA: data,
       } as unknown as Env;
       try {
-        const scheduled = worker.scheduled?.(
-          { scheduledTime: Date.now(), cron: "0 21 * * *", noRetry: () => {} },
-          env,
-          { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext,
-        );
-        if (status === "success") await expect(scheduled).resolves.toBeUndefined();
-        else await expect(scheduled).rejects.toThrow("MyJCB shared collection did not complete");
+        const result = await alarmCollection(env, "0 21 * * *", Date.now());
+        expect(result.status).toBe(status === "success" ? "completed" : "failed");
         expect(collect).toHaveBeenCalledTimes(1);
         const terminals = [...data.entries.keys()].filter((key) => key.endsWith("/terminal.json"));
         expect(terminals).toHaveLength(1);
@@ -720,15 +715,9 @@ describe("G1-15 shared mode writes once", () => {
       },
     } as unknown as Env;
     try {
-      // A failed run is not a completed run, so the cron invocation throws
-      // (G1-01) — after the terminal that records the failure was written.
-      await expect(
-        worker.scheduled?.(
-          { scheduledTime: Date.now(), cron: "0 21 * * *", noRetry: () => {} },
-          env,
-          { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext,
-        ),
-      ).rejects.toThrow("MyJCB shared collection did not complete");
+      // A failed run is not a completed run (G1-01); the terminal that records
+      // the failure is written first.
+      expect((await alarmCollection(env, "0 21 * * *", Date.now())).status).toBe("failed");
       expect(legacyWrites).toBe(0);
       expect(imports).toBe(0);
       const terminals = [...data.entries.keys()].filter((key) => key.startsWith("runs/myjcb/"));

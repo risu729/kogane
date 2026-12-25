@@ -56,7 +56,6 @@ const ORIGIN = "https://simple.sbivc.co.jp";
 const TRADE_URL = `${ORIGIN}/api/cccmdipresen/gw/trade`;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const KEEPALIVE_CRON = "*/15 * * * *";
-const COLLECTION_CRON = "5 21 * * *";
 /** The spacing of logins forced by requested session refreshes (ADR 0069, 2026-11-08). */
 export const FORCED_REAUTH_SPACING_MS = 60 * 60 * 1000;
 const INITIAL_HEALTH: HealthState = {
@@ -681,27 +680,6 @@ export default {
     // 2026-11-08 amendment): collection and session refresh reach this Worker
     // only over the private `ScheduledCollection` binding.
     return new Response(null, { status: 404 });
-  },
-  async scheduled(controller, env): Promise<void> {
-    const stub = env.SESSION_STATE.getByName("singleton");
-    if (controller.cron === KEEPALIVE_CRON) {
-      const health = await ensureHealthySession(stub);
-      if (health.lastErrorCode !== null) throw new Error("scheduled_keepalive_failed");
-      return;
-    }
-    if (controller.cron === COLLECTION_CRON) {
-      const health = await ensureHealthySession(stub);
-      if (health.lastErrorCode !== null) {
-        // The daily collection did not happen: record it as a failed run in
-        // shared mode before failing the cron invocation.
-        await stub.recordBlockedCollection();
-        throw new Error("scheduled_collection_session_failed");
-      }
-      const result = await stub.runCollection(readRange(new Date(controller.scheduledTime), false));
-      if (result.status !== "success") throw new Error("scheduled_collection_failed");
-      return;
-    }
-    throw new Error("unknown_cron_trigger");
   },
 } satisfies ExportedHandler<Env>;
 /**

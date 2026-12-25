@@ -207,6 +207,8 @@ export const EXECUTION_REASON_LABELS: Readonly<Record<string, string>> = {
   run_not_reported: "収集処理が実行記録を報告していません",
   publication_not_observed: "収集から48時間以内に公開を確認できませんでした",
   provider_failed: "取得元からの取得が失敗しました",
+  replay_plan_missing: "読み直しの計画が見つかりません",
+  replay_release_not_deployed: "指定した解析の版は現在使われていません",
   no_parser_selected: "解析対象のファイルがありません",
   parse_failed: "解析に失敗しました",
   not_adopted: "解析結果が採用されていません",

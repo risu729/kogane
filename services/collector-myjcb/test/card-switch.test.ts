@@ -442,7 +442,7 @@ describe("the run", () => {
   test("a root that stops leaves a failed unit for every configured card and a failed switch unit", async () => {
     const { FakeR2Bucket } = await import("../../../packages/collection/test/fake-bucket");
     const collector = await import("../src/collector");
-    const worker = (await import("../src/worker")).default;
+    const { alarmCollection } = await import("../src/worker");
     const data = new FakeR2Bucket();
     const collect = spyOn(collector, "collectConnection").mockRejectedValue(
       Object.assign(new Error("synthetic"), {}),
@@ -466,13 +466,7 @@ describe("the run", () => {
       }),
       DATA: data,
     } as unknown as Env;
-    await expect(
-      worker.scheduled?.(
-        { scheduledTime: Date.now(), cron: "0 21 * * *", noRetry: () => {} },
-        env,
-        { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext,
-      ),
-    ).rejects.toThrow();
+    expect((await alarmCollection(env, "0 21 * * *", Date.now())).status).toBe("failed");
     const terminal = [...data.entries.keys()].find((key) => key.endsWith("/terminal.json"))!;
     const units = JSON.parse(new TextDecoder().decode(data.entries.get(terminal)!.bytes))
       .units as Array<{

@@ -49,17 +49,6 @@ export default {
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
-  async scheduled(_controller, env): Promise<void> {
-    const outcome = await runCollection(env, tokyoDate(new Date()));
-    const manifest = outcomeManifest(outcome);
-    if (manifest.status !== "success") {
-      throw new Error(`Mobile Suica collection incomplete; ${runReference(outcome)}`);
-    }
-    // A run whose terminal was not written is not a stored run (G1-01).
-    if (!outcome.terminal.persisted) {
-      throw new Error(`Mobile Suica run was not persisted; ${runReference(outcome)}`);
-    }
-  },
 } satisfies ExportedHandler<Env>;
 async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionOutcome> {
   return withCollectionLease(env, "mobile-suica", async () => {
@@ -238,10 +227,6 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
 }
 function outcomeManifest(outcome: CollectionOutcome): CollectionManifest {
   return outcome.manifest;
-}
-/** How a message names the run without quoting anything a provider sent. */
-function runReference(outcome: CollectionOutcome): string {
-  return `terminal=${outcome.terminal.terminalKey}; outcome=${outcome.terminal.outcome}`;
 }
 function reasonCodeOf(result: PersistRunResult): string {
   return result.outcome === "conflict" || result.outcome === "incomplete"

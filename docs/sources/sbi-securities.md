@@ -234,6 +234,15 @@ the row the day after; only the one the newest run lists counts. The holdings
 page listed every security traded under 特定 at deposit type `0` and every one
 traded under NISA(成) at `H`.
 
+Which day the holdings follow (the same day, every pair of consecutive captures
+since 2026-08-27, counts only): all 8 domestic changes that a trade explains
+fall on its trade date and none on its settlement date; one more is most likely
+a share split. All 8 foreign changes appear up to three days before the listed
+trade date. The foreign dates are Japanese business days: each of the 31
+distinct stored rows settles on the second Japanese business day after its trade
+date
+([ADR 0157](../adr/0157-trade-events.md#holdings-by-trade-date)).
+
 ### 2026-11-10: foreign trade price precision and empty cash metrics
 
 Read-only in-memory replay of stored evidence for

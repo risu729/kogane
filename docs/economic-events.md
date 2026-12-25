@@ -539,8 +539,10 @@ on both accounts, and one date, currency and amount
   release looked for (another value: every row is read once). With nothing new
   it reads only the marks; at most ten adoptions a run.
 - **Taking one back**: plan, approve and commit `economic-event.withdraw` with
-  the event id, revision 1, its decision id and a reason
-  (`kogane.command.*`). The rule never adopts that pair again.
+  the event id, revision 1, its decision id and a reason (`kogane.command.*`),
+  or use 記録を取り消す on the page 振替・売買の記録 (`/activity`), which lists
+  every recorded transfer and, apart, every recorded securities trade. The rule
+  never adopts that pair again.
 - **To record an account's owner**: accept its `beneficial_owner` default
   (`relation.accept`, ADR 0082); the next run reads every transfer again.
 
@@ -1605,8 +1607,8 @@ is the reconstructed-state query
 `services/app/src/events-api.ts` serves, behind the existing Access
 gate and the GET-only boundary:
 
-- `GET /api/v2/activity?basis=cash-movement|purchase-recognition&offset=N`
-- `GET /api/v2/activity?basis=…[&since=…][&before=…][&account=…][&source=…][&cursor=…]`
+- `GET /api/v2/activity?basis=cash-movement|purchase-recognition|trade-date&offset=N`
+- `GET /api/v2/activity?basis=…[&since=…][&before=…][&account=…][&source=…][&kind=…][&cursor=…]`
 - `GET /api/v2/obligations?offset=N`
 
 Both return the `Page<T>` envelope (`items`, `nextCursor`, `dataCoverage`) plus
@@ -1617,22 +1619,21 @@ Activity takes filters
 ([ADR 0081, amendment of 2026-11-20](adr/0081-ui-parity-through-mcp.md#amendment-activity-filters-on-koganeeventsread-2026-11-20);
 the inputs and refusals are in the [agent API](agent-api.md#ui-read-pages)):
 when the revision was recorded (`since` inclusive, `before` exclusive), an
-account a leg names (`account:<id>` or the bare id), and the source of a
-capture a parse run of its evidence was read from. Without one the list is
-the shipped `activityEventsSql`, unchanged, paged by `offset`. With one,
+account a leg names (`account:<id>` or the bare id), the source of a capture a
+parse run of its evidence was read from, and one event kind. Without one the
+list is the shipped `activityEventsSql`, unchanged, paged by `offset`. With one,
 `filteredActivityEventsSql` lists the same revisions in the same order,
 narrowed, and pages by a keyset `cursor` bound to the basis and the filters.
 Cost: a call walks at most 5,000 live revisions (`ACTIVITY_FILTER_WALK`) from
 its key through `economic_event_revisions_current`, reading each walked
 revision's legs, parse runs and captures by primary key, so it reads a fixed
-number of rows whatever the store holds (15,005 to 35,005 rows by filter on
-workerd's D1 with one evidence reference a revision; `source` reads a parse
-run and a capture per reference it tests); a page may be short or empty and
-still continue. The pages are not a snapshot: each call walks the revisions
-live when it runs, after its key. The proof that
-it equals the shipped text narrowed in memory (frozen text, random and scaled
-stores, plans without table statistics) is listed in the amendment's
-verification.
+number of rows whatever the store holds (15,003 to 35,005 rows by filter on
+workerd's D1 with one evidence reference a revision; `source` reads a parse run
+and a capture per reference it tests); a page may be short or empty and still
+continue. The pages are not a snapshot: each call walks the revisions live when
+it runs, after its key. The proof that it equals the shipped text narrowed in
+memory (frozen text, random and scaled stores, plans without table statistics)
+is listed in the amendment's verification.
 
 The routes are served only when the `eventsV2` capability is true, which is
 true when `economic_event_revisions` is present (`present === 1`) in the store
