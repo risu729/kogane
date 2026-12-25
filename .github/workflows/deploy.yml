@@ -43,8 +43,8 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
       }}
-    # While one release runs, only the newest waiting one stays; GitHub cancels
-    # the older ones, and the newest releases their commits too (owner,
+    # While one release runs, only the newest one waits here; GitHub cancels the
+    # older ones, and the newest releases their commits too (owner,
     # 2026-12-25; docs/ci-cd.md#continuous-deployment). Only the first run of a
     # green push CI shares the group. A dispatch, a re-run and a notification of
     # any other CI run get a group of their own, so they displace no release and
