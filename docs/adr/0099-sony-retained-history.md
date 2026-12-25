@@ -280,7 +280,8 @@ balance, CSV and statement are admitted.
 
 ## Amendment 2026-12-24: all retained history twice a month and on request
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-25 in
+  [#2331](https://github.com/risu729/kogane/pull/2331))
 - Date: 2026-12-24
 - Decision: [ADR 0158](0158-recent-months-daily.md)
 

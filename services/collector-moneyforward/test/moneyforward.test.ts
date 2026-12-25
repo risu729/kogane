@@ -1,4 +1,5 @@
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { readTerminal } from "../../../packages/collection/src/index";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { CookieJar } from "../src/cookies";
 import {
@@ -9,7 +10,7 @@ import {
 } from "../src/moneyforward";
 import type { MoneyForwardCredential } from "../src/types";
 import { parseCredentialId } from "../src/webauthn";
-import { runSharedCollection } from "../src/worker";
+import { alarmCollection, runSharedCollection } from "../src/worker";
 
 const accountHosts = new Set(["account.moneyforward.com", "api.account.moneyforward.com"]);
 
@@ -103,28 +104,68 @@ describe("the month window is one per run", () => {
     expect(flow.monthsByAccount.get("hash-b")).toEqual(AUGUST_WINDOW);
   });
 
-  test("the scheduled run asks for the window of its own startedAt", async () => {
-    spyOn(console, "log").mockImplementation(() => {});
+  async function sharedRun(startedAt: Date, requested = false, due = startedAt) {
+    const log = spyOn(console, "log").mockImplementation(() => {});
     spyOn(console, "error").mockImplementation(() => {});
-    setSystemTime(BEFORE_BOUNDARY);
+    setSystemTime(startedAt);
     // The clock crosses the boundary after the run started, before any account.
-    const flow = await syntheticProvider({ onSignIn: () => setSystemTime(AFTER_BOUNDARY) });
+    const flow = await syntheticProvider({
+      onSignIn: () => setSystemTime(Math.max(Date.now(), AFTER_BOUNDARY.getTime())),
+    });
     spyOn(globalThis, "fetch").mockImplementation(flow.fetcher as typeof fetch);
     const data = new FakeR2Bucket();
-    const result = await runSharedCollection(
+    const result = await alarmCollection(
       Object.assign({} as Env, {
         MONEYFORWARD_CREDENTIAL_JSON: JSON.stringify(flow.credential),
         COLLECTOR_SCHEMA_VERSION: "test",
         DATA: data,
       }),
+      "cron",
+      due.getTime(),
+      requested,
     );
-    expect(result.status).toBe("success");
-    const terminal = JSON.parse(
-      new TextDecoder().decode(data.entries.get(result.terminalKey)!.bytes),
-    ) as { startedAt: string };
-    expect(terminal.startedAt).toBe(BEFORE_BOUNDARY.toISOString());
-    expect(flow.monthsByAccount.get("hash-a")).toEqual(AUGUST_WINDOW);
-    expect(flow.monthsByAccount.get("hash-b")).toEqual(AUGUST_WINDOW);
+    expect(result.status).toBe("completed");
+    const read = await readTerminal(data, "moneyforward-me", result.runIds[0]!);
+    if (read.outcome !== "found") throw new Error("terminal missing");
+    const terminal = read.manifest;
+    expect(terminal.startedAt).toBe(startedAt.toISOString());
+    const logged = log.mock.calls
+      .map(([line]) => JSON.parse(String(line)) as { event?: string; range?: string })
+      .find((line) => line.event === "moneyforward-shared-collection");
+    return {
+      months: [flow.monthsByAccount.get("hash-a"), flow.monthsByAccount.get("hash-b")],
+      scopeKind: terminal.requestedScope.scopeKind,
+      range: logged?.range,
+    };
+  }
+
+  test("the scheduled run asks for the three recent months of its own startedAt", async () => {
+    const recent = ["2026/6/1", "2026/7/1", "2026/8/1"];
+    expect([...AUGUST_WINDOW].sort().slice(-3)).toEqual(recent);
+    const run = await sharedRun(BEFORE_BOUNDARY);
+    expect(run.months.map((months) => [...months!].sort())).toEqual([recent, recent]);
+    expect(run).toMatchObject({ scopeKind: "unspecified", range: "recent" });
+  });
+
+  test("a requested run and one on the 1st in Tokyo ask for all twelve", async () => {
+    expect(await sharedRun(BEFORE_BOUNDARY, true)).toEqual({
+      months: [AUGUST_WINDOW, AUGUST_WINDOW],
+      scopeKind: "full_snapshot",
+      range: "all",
+    });
+    mock.restore();
+    const september = recentMonths(AFTER_BOUNDARY, 12).map(
+      (month) => `${month.year}/${month.month}/1`,
+    );
+    expect(await sharedRun(AFTER_BOUNDARY)).toEqual({
+      months: [september, september],
+      scopeKind: "full_snapshot",
+      range: "all",
+    });
+    // Due on the 1st, started on the 2nd: it still reads everything.
+    mock.restore();
+    const late = new Date(AFTER_BOUNDARY.getTime() + 86_400_000);
+    expect(await sharedRun(late, false, AFTER_BOUNDARY)).toMatchObject({ range: "all" });
   });
 });
 

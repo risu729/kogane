@@ -673,7 +673,7 @@ describe("named concepts in the final SQL", () => {
       {
         parser_name: "recruit-point-balances",
         policy_id: "coverage-v1",
-        required_parser_version: "1.0.0",
+        required_parser_version: null,
         replaces_previous_on_complete_empty: 0,
         unit_scope: "run",
         snapshot_selection: 1,
@@ -693,10 +693,10 @@ describe("named concepts in the final SQL", () => {
         )
         .all(),
     ).toEqual(
-      EPOS_UNIT_POLICIES.map(({ parser_name, snapshot_selection }) => ({
+      EPOS_UNIT_POLICIES.map(({ parser_name }) => ({
         parser_name,
         policy_id: "coverage-v1",
-        required_parser_version: snapshot_selection ? "1.0.0" : null,
+        required_parser_version: null,
         replaces_previous_on_complete_empty: 0,
       })),
     );
@@ -708,7 +708,7 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.3",
+      required_parser_version: null,
       replaces_previous_on_complete_empty: 0,
       unit_scope: "run",
     });
@@ -720,7 +720,7 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      required_parser_version: "1.0.2",
+      required_parser_version: null,
       replaces_previous_on_complete_empty: 0,
       unit_scope: "unit",
     });
@@ -732,10 +732,7 @@ describe("named concepts in the final SQL", () => {
         .get(),
     ).toEqual({
       policy_id: "coverage-v1",
-      // 0053 inserted 1.0.0; 0056 moved it to 1.0.1, and 0059 to 1.0.2, the
-      // release that reads the stored boards. 0084 advances the equivalent reader
-      // after the shared CSV helper release.
-      required_parser_version: "1.0.3",
+      required_parser_version: null,
       replaces_previous_on_complete_empty: 0,
     });
     // The shadow comparison compiles on the production schema and reads the views.

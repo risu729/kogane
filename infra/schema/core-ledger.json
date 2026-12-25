@@ -2180,6 +2180,12 @@
         }
       ],
       "sha256": "f25ee5376f7968afeb09a68c02427e6fba3e9804baac2bf5fca510582e070be1"
+    },
+    {
+      "file": "0187_unpin_snapshot_policies.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "e210166101f1959c3f8fb6ca4a293d64a2688fc61c68333dc96a7fa3c0a7598d"
     }
   ],
   "tables": [

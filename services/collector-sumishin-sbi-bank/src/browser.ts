@@ -1,17 +1,17 @@
-import puppeteer, { type BrowserWorker, type HTTPResponse, type Page } from "@cloudflare/puppeteer";
+import puppeteer, {
+  type Browser,
+  type BrowserWorker,
+  type HTTPResponse,
+  type Page,
+} from "@cloudflare/puppeteer";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { SbiBankFailure, type Answer, type Failure, type MemberSession } from "./collection";
 import { arrival, control } from "./page";
 import { installPasskeyBridge, type SignPasskey } from "./passkey";
+import { afterSignIn, API, BALANCE, POINTS, STATEMENT } from "./reads";
 
 const ORIGIN = "https://www.netbk.co.jp";
-const PAGES = ORIGIN + "/contents/pages/";
-const LOGIN = PAGES + "wpl010101E/i010101CT/DI01010240";
-const BALANCE = PAGES + "wpl020101A/i020101CT/DI02010105";
-const STATEMENT = PAGES + "wpl020201/i020201CT/DI02020100";
-const POINTS = PAGES + "wpl021103/i021103CT/DI02110300?CallerScreen=2";
-/** The host the pages load their data from. */
-const API = "https://api.www.netbk.co.jp/web/";
+const LOGIN = ORIGIN + "/contents/pages/wpl010101E/i010101CT/DI01010240";
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 30_000 };
 /** The page is still drawing one month when its answer has arrived. */
 const DRAWN_MS = 700;
@@ -30,34 +30,58 @@ function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<
 }
 
 /**
- * Lets one request with the signature leave the browser. A page that loads
+ * Holds the requests before they leave the browser; the README names what is
+ * not seen. The session is the browser's own: one of the tab does not see a
+ * popup, a shared worker or a frame that runs in a process of its own.
+ *
+ * `onSignature`: one request with the signature may leave. A page that loads
  * itself again makes Chromium repeat a form POST, and a script can loop. The
  * address the bank takes the signature at is not recorded, so
  * `guardSingleSubmit`, which needs it, does not fit here.
+ *
+ * `onlyReads`: from then on `afterSignIn` decides about each request.
  */
-async function limitSignature(page: Page) {
-  const client = await page.createCDPSession();
+async function limitRequests(browser: Browser, page: Page, trace: Trace) {
+  const client = await browser.target().createCDPSession();
   let signature: string | undefined;
   let sent = false;
+  let reading = false;
   // A page may write base64 or base64url, and a form escapes both.
   const plain = (text: string) => text.replace(/%2B|\+/giu, "-").replace(/%2F|\//giu, "_");
-  client.on("Fetch.requestPaused", ({ requestId, request }) => {
+  client.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
+    const { method, url } = request;
     const carries =
-      signature !== undefined && plain(request.url + (request.postData ?? "")).includes(signature);
-    const answer =
+      signature !== undefined && plain(url + (request.postData ?? "")).includes(signature);
+    const next =
       carries && sent
-        ? client.send("Fetch.failRequest", { requestId, errorReason: "Aborted" })
-        : client.send("Fetch.continueRequest", { requestId });
+        ? "stop"
+        : reading
+          ? afterSignIn(method, url, resourceType === "Document")
+          : "send";
     sent ||= carries;
+    if (next !== "send") trace.response({ url: url.split(/[?#]/u)[0], method, status: 0 });
+    const done =
+      next === "send"
+        ? client.send("Fetch.continueRequest", { requestId })
+        : next === "answer"
+          ? client.send("Fetch.fulfillRequest", { requestId, responseCode: 204 })
+          : client.send("Fetch.failRequest", { requestId, errorReason: "Aborted" });
     // Closing the browser can overtake the answer.
-    answer.catch(() => {});
+    done.catch(() => {});
   });
-  // A service worker would send requests where this session can't stop them.
-  await client.send("Network.enable");
-  await client.send("Network.setBypassServiceWorker", { bypass: true });
+  // Through a service worker the one request with the signature would come here
+  // twice, and the second is stopped.
+  const tab = await page.createCDPSession();
+  await tab.send("Network.enable");
+  await tab.send("Network.setBypassServiceWorker", { bypass: true });
   await client.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
-  return (value: string) => {
-    signature = value;
+  return {
+    onSignature: (value: string) => {
+      signature = value;
+    },
+    onlyReads: () => {
+      reading = true;
+    },
   };
 }
 
@@ -131,7 +155,9 @@ export async function openSession(
   trace: Trace,
 ): Promise<MemberSession> {
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
-    puppeteer.launch(binding as unknown as BrowserWorker),
+    // The signature can take a minute, in which the browser gets no command.
+    // Browser Run ends an idle one after 60 seconds.
+    puppeteer.launch(binding as unknown as BrowserWorker, { keep_alive: 120_000 }),
   );
   const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
   // Why no signature was given. The page only sees that none came.
@@ -144,10 +170,10 @@ export async function openSession(
   // A signature that comes after the sign-in was given up is not used.
   let waiting = true;
   try {
-    const page = await step(trace, "member-tab", "browser-unavailable", async () => {
+    const { page, onlyReads } = await step(trace, "member-tab", "browser-unavailable", async () => {
       const tab = await browser.newPage();
       await tab.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-      const onSignature = await limitSignature(tab);
+      const { onSignature, onlyReads } = await limitRequests(browser, tab, trace);
       await installPasskeyBridge(tab, ORIGIN, async (request) => {
         try {
           const assertion = await sign(request);
@@ -164,7 +190,7 @@ export async function openSession(
           throw refusal;
         }
       });
-      return tab;
+      return { page: tab, onlyReads };
     });
     page.setDefaultTimeout(NAV.timeout);
     page.on("response", (response) => {
@@ -199,6 +225,7 @@ export async function openSession(
           });
         } finally {
           waiting = false;
+          onlyReads();
         }
       },
       balance: () =>

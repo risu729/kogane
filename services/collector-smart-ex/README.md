@@ -106,9 +106,10 @@ travel site.
    again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `smart-ex`. Whether the site accepts a sign-in
-   from a new browser without a one-time code is unknown until then. If it asks
-   for one, stop and keep the schedule disabled.
+   and request one `collect` for `smart-ex`. The first one, on 2026-12-25, was
+   [refused by the site](../../docs/sources/smart-ex.md#first-sign-in-from-browser-run-2026-12-25-utc)
+   at the login, reported as `login-unconfirmed`. The collector is on hold: ask
+   the owner before another one.
 3. Check registration, publication and the balance in READ, then enable the
    schedule. Report only counts, stages and closed codes.
 

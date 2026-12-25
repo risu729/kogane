@@ -176,6 +176,8 @@ fail until a step is done.
 - A snapshot dataset needs its row in `dataset_snapshot_policies` (a
   migration, as PRESTIA's `0066_prestia_bank_snapshot_schedule.sql` does) and
   its pair in `SNAPSHOT_DATASETS` (`packages/parsers/src/snapshot-query.ts`).
+  Leave `required_parser_version` NULL unless
+  [older results must not be shown](parser-coverage.md#when-a-release-pins-its-parser-version).
 - A parser that emits transaction or position rows needs its entry in the
   transaction-family registry (`packages/domain/src/event-families.ts`,
   [ADR 0053](adr/0053-transaction-family-registry.md); guard:
