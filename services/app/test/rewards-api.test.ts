@@ -103,7 +103,7 @@ beforeAll(async () => {
        quantity_coefficient,quantity_scale,quantity_status,observed_expiry_json,observed_at,
        promotion_release,recorded_at)
        VALUES(?1,?2,'balance',?3,'program:v-point','program:v-point:member',?4,?5,?6,'points:v-point',
-       ?7,0,'exact',?8,'2026-09-08T00:00:00.000Z','reward-promotion-v2','2026-09-09T00:00:00.000Z')`,
+       ?7,0,'exact',?8,'2026-09-08T00:00:00.000Z','reward-promotion-v3','2026-09-09T00:00:00.000Z')`,
     ).bind(
       digest,
       parse!.id,
