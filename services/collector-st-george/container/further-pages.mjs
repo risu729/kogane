@@ -328,9 +328,16 @@ export async function openFurtherPages(
       if (isOpen) shown = ordinal;
       return isOpen;
     };
+    const today = bankDay(now());
+    // Another one comes first the next day, in case the time does not reach the last.
+    const turned = (list) => {
+      const turn = (today.getTime() / DAY_MS) % (list.length || 1);
+      return [...list.slice(turn), ...list.slice(0, turn)];
+    };
+    const order = turned([...accounts.keys()]);
     // A form may show another account than the one it was opened for, so no file
     // is read before each account has shown its own.
-    for (const ordinal of [...accounts.keys()].reverse()) if (!(await openForm(ordinal))) return;
+    for (const ordinal of [...order].reverse()) if (!(await openForm(ordinal))) return;
     const tried = new Set();
     /**
      * Reads the statements a range lists that no run asked for yet or, to
@@ -404,13 +411,16 @@ export async function openFurtherPages(
       );
       if (stopped || !ended) return false;
       // An error page of the bank says nothing about the statement.
-      if (instead && (refused.length > 0 || (isOpened && reason !== "bank-request-error")))
-        withoutFile.add(instead.key);
+      const isSeen =
+        refused.length > 0
+          ? !refused.some((address) => /error/iu.test(new URL(address).pathname))
+          : isOpened && !["bank-request-error", "unreadable"].includes(reason);
+      if (instead && isSeen) withoutFile.add(instead.key);
       return true;
     };
-    const today = bankDay(now());
     const limit = iso(back(today, HISTORY_YEARS * 12));
-    const walks = accounts.map(({ accountKey }, ordinal) => {
+    const walks = order.map((ordinal) => {
+      const { accountKey } = accounts[ordinal];
       const first = firstDay(histories[ordinal], accountKey);
       return {
         accountKey,
@@ -448,15 +458,17 @@ export async function openFurtherPages(
         await walk(state, from, to);
       }
     // Last what earlier runs could not get, so that it holds up nothing else.
-    for (const { accountKey, ordinal, ended: isEnded } of walks) {
-      if (isEnded) continue;
-      const known = archive.missing.filter((key) => key.startsWith(`${accountKey}/`));
-      for (const key of known.sort().reverse()) {
-        if (tried.has(key)) continue;
-        const from = key.slice(-10);
-        const to = iso(back(new Date(from), -STATEMENT_MONTHS));
-        if (!(await readRange(ordinal, from, to < iso(today) ? to : iso(today), true))) break;
-      }
+    const known = [...accounts.entries()].flatMap(([ordinal, { accountKey }]) =>
+      archive.missing
+        .filter((key) => key.startsWith(`${accountKey}/`))
+        .sort()
+        .map((key) => ({ key, ordinal })),
+    );
+    for (const { key, ordinal } of turned(known)) {
+      if (tried.has(key)) continue;
+      const from = key.slice(-10);
+      const to = iso(back(new Date(from), -STATEMENT_MONTHS));
+      await readRange(ordinal, from, to < iso(today) ? to : iso(today), true);
     }
   };
   try {

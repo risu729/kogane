@@ -322,7 +322,9 @@ parsed.
   A statement that gives something else, or for which the bank does not answer,
   is remembered as `missing` and the others are read. Every run asks for the
   missing ones again after everything else, by a range of their own, so that
-  they hold up nothing. One the bank no longer lists stays missing.
+  they hold up nothing. One the bank no longer lists stays missing. Which
+  account and which missing one comes first changes by the day, because the time
+  or a refusal may end the run before the last.
 - The terminal answers the usage check `unstored-statement`: `in_use` when a
   statement gave something else than such a file in this run, `unused` when
   every listed statement of every account is stored, `unreadable` otherwise,
