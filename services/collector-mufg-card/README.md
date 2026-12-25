@@ -35,35 +35,41 @@ closed as soon as the browser reports it. That can be after its post was sent.
 It then opens the inquiry from the member page's own link and reads the
 overview, the confirmed months and the unconfirmed month through the page's own
 link and month form. No payment, instalment, point or setting control is used.
-Nothing is retried.
+Nothing at the provider
+is retried.
 
 The Processor owns the schedule. CORE 0178 seeds a **disabled** daily job at
 08:15 JST (`15 23 * * *` in UTC). A scheduled run reads the two newest confirmed
 months; a requested run (`runOperation`) reads every month offered. Both use the
 `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait and each
 background check is limited to 20 seconds, and nothing new starts 9 minutes into
-a run. Logs contain counts, closed codes and a redacted trace.
+a run. The wait for the vault, up to three minutes with its one repeat, counts.
+Logs contain counts, closed codes and a redacted trace.
 
-## The secret
+## The logins
 
-The owner sets one Worker secret, `MUFG_CARD_CONNECTIONS_JSON`: a JSON array
-with one object per login ID, at most eight.
+The Worker reads its logins from
+[Recludat](../../docs/adr/0160-collector-logins-from-recludat.md) at the start
+of each run, before anything contacts the provider, and keeps no copy. The
+binding `LOGIN` names the sign-in page, and the vault answers with every login
+of that page that is released to this Worker. Each login needs four values, two
+of them custom fields of its vault item:
 
-```json
-[
-  {
-    "card": "card-syntheticfixture",
-    "userId": "the login ID",
-    "password": "its password",
-    "phoneLast4": "0000"
-  }
-]
-```
+| Value        | What it is                                                                |
+| ------------ | ------------------------------------------------------------------------- |
+| `username`   | The login ID                                                              |
+| `password`   | Its password                                                              |
+| `phoneLast4` | The last four digits of the registered phone number                       |
+| `card`       | The alias that names the card in every key and observation, as below      |
 
-`card` is the alias that names the card in every key and observation: `card-`
-and sixteen lowercase letters, chosen at random once and **never changed or
-given to another card**. When the secret is missing or any entry is not usable,
-no browser starts.
+The alias is `card-` and sixteen lowercase letters, chosen at random once and
+**never changed or given to another card**. It is not derived from the login ID,
+which the owner can change. When the vault gives no login, or any login is not
+usable, no browser starts: a card left out silently would look collected.
+
+The vault does not mention an item that is not released to this Worker or whose
+address does not match. Such a card is missing without a failed unit, so the
+number of cards is compared once, in the first production check.
 
 ## What gets stored
 
@@ -101,7 +107,8 @@ the unconfirmed month asks for still ends the run: the other logins are
 
 | Code                                         | Meaning                                                                                     | Other logins |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------ |
-| `not-configured`, `configuration-invalid`    | No secret, or an entry in it is not usable (unit `connections`)                             | None starts  |
+| `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no login ([what each means](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)) (unit `connections`) | None starts |
+| `configuration-invalid` | A login has no usable alias, ID, password or phone digits, two share one, or there are more than eight (unit `connections`) | None starts |
 | `browser-unavailable`                        | No Browser Run session                                                                      | Not tried    |
 | `login-form-unsupported`                     | The form or the dialog is not the observed one; nothing further was sent                    | Not tried    |
 | `login-rejected`                             | The page showed the provider's reason for refusing the ID, password or phone digits, and asked for no code         | Continue     |
@@ -113,27 +120,28 @@ the unconfirmed month asks for still ends the run: the other logins are
 | `run-deadline`, `not-attempted`              | Out of time, or an earlier failure stopped the run or this card's months                    | Not tried    |
 
 A `login-rejected` is not tried again within a run, but the next scheduled run
-tries it. Disable the schedule until the owner has corrected the secret, because
-repeated wrong passwords can lock the login.
+tries it. Disable the schedule until the owner has corrected the vault item,
+because repeated wrong passwords can lock the login.
 
 ## First production check
 
 1. Check that the release applied the
-   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
-   owner set the secret with
-   `wrangler secret put MUFG_CARD_CONNECTIONS_JSON --name kogane-mufg-card-collector`,
-   not in the dashboard: a secret saved there stops the next release at this
-   Worker. The first deployment declares no required secret, because the pinned
-   CLI refuses a new Worker whose required secrets were never set. Afterwards
-   declare its name in `secrets.required` in `wrangler.jsonc` and as
-   `bindings.secret()` in `cloudflare.config.ts`.
+   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
+   [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+   has to list the ID of this Worker, and each vault item needs the address of
+   the sign-in page and has to release its login to it:
+   `<Worker ID>+username+password+card+phoneLast4` in the visible text field
+   `kogane`. `phoneLast4` can be a hidden field. A Worker that is deleted and
+   created again has a new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `mufg-card`. Whether a sign-in from Browser Run
    works is unknown until then. If the provider asks for a verification, stop
    and keep the schedule disabled.
-3. Check registration, publication and the balances and usage in READ, then
-   enable the schedule. Report only counts, stages and closed codes.
+3. Check that the run has one `overview:` unit for each of the owner's cards.
+   Check registration, publication and the balances and usage in READ, and that
+   each alias has the bills of the card it was given to. Then enable the
+   schedule. Report only counts, stages and closed codes.
 
 ## Local verification
 

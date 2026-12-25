@@ -169,3 +169,31 @@ run.
 the sign-in, its refusals, a page that repeats its post, both hosts and the
 month pages. Worker tests check the terminal, its codes, the secret's shape and
 the log. A Processor test registers and publishes a run of this collector.
+
+## Amendment 2026-12-25 UTC: the logins come from Recludat
+
+- Status: proposed
+- Scope: the owner decided on 2026-12-25 that collectors read their logins from
+  Recludat ([ADR 0160](0160-collector-logins-from-recludat.md)). How this
+  collector does so is an agent's design.
+
+**Decision.** The secret with the list of logins is gone. It was never set. The
+Worker reads every login of the sign-in page that is released to it, and signs
+in to each. The alias and the phone digits are two custom fields of the vault
+item, `card` and `phoneLast4`. If one login is not usable, none is tried,
+because a card that is left out would not be noticed. An item that is not
+released to the Worker at all stays invisible, so the first production check
+compares the number of cards.
+
+**Options considered** for the alias, which has to stay the same for good:
+
+- Derive it from the login ID. The owner can change that ID, and the card would
+  then start a second history.
+- Keep a list from login ID to alias in Kogane. That is a copy of part of the
+  login, which ADR 0160 ends.
+- Keep it on the vault item, next to the login that it names. Chosen.
+
+**Consequences.** A new value in the field `card` starts a new history for
+that card, and two swapped values file each card's bills under the other one.
+The Worker cannot notice either, because the pages show no name for the card
+that Kogane may keep. The fields are therefore written once and left alone.

@@ -6,7 +6,7 @@ import {
   type MemberSession,
   type MonthPage,
 } from "../src/collection";
-import { parseConnections, type Connection } from "../src/connections";
+import { toConnections, type Connection } from "../src/connections";
 import { mufgCardRunPlan } from "../src/storage";
 import { connection, monthView, otherCard, overviewView } from "./markup";
 
@@ -281,24 +281,32 @@ test("only a canonical capture is stored", async () => {
   );
 });
 
-test("the secret is used only when every login in it is complete and distinct", () => {
-  expect(parseConnections(JSON.stringify([connection, second]))).toEqual([connection, second]);
-  const { password: _password, ...incomplete } = connection;
-  for (const value of [
+test("the vault's logins become cards only when every one of them is usable", () => {
+  const login = ({ card, userId, password, phoneLast4 }: Connection) => ({
+    username: userId,
+    password,
+    fields: { card, phoneLast4 },
+  });
+  const [one, two] = [login(connection), login(second)];
+  expect(toConnections([one, two])).toEqual([connection, second]);
+  const { card, phoneLast4 } = one.fields;
+  for (const logins of [
     [],
-    {},
-    [null],
-    [incomplete],
-    [{ ...connection, extra: "x" }],
-    [{ ...connection, card: "card-short" }],
-    [{ ...connection, phoneLast4: 7391 }],
-    [{ ...connection, phoneLast4: "73910" }],
-    [{ ...connection, userId: "with space" }],
-    [{ ...connection, password: "" }],
-    [connection, { ...second, card: connection.card }],
-    [connection, { ...second, userId: connection.userId }],
-    Array.from({ length: 9 }, () => connection),
+    [{ ...one, username: null }],
+    [{ ...one, username: "with space" }],
+    [{ ...one, password: null }],
+    [{ ...one, password: "" }],
+    [{ ...one, fields: { card } }],
+    [{ ...one, fields: { phoneLast4 } }],
+    [{ ...one, fields: { card: "card-short", phoneLast4 } }],
+    [{ ...one, fields: { card, phoneLast4: "73910" } }],
+    [one, { ...two, fields: one.fields }],
+    [one, { ...two, username: one.username }],
+    Array.from({ length: 9 }, (_, index) => ({
+      ...one,
+      username: `syntheticuser${index}`,
+      fields: { card: `card-syntheticfixtur${"abcdefghi"[index]}`, phoneLast4 },
+    })),
   ])
-    expect(parseConnections(JSON.stringify(value))).toBeNull();
-  expect(parseConnections("not json")).toBeNull();
+    expect(toConnections(logins)).toBeNull();
 });
