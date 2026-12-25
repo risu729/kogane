@@ -58,7 +58,8 @@ texts they replaced and measures their D1 rows read.
 
 Existing rows in `observation_parse_jobs` became `lane='incremental'` through
 the column default; jobs created by the repair scan are `repair`, jobs created
-from a plan are `replay` and carry `replay_plan_id` and `target_release`.
+from a plan are `replay` and carry `replay_plan_id`. (`target_release` is
+unused since [ADR 0162](adr/0162-remove-release-candidates.md).)
 
 `observation_lane_state` records each lane's last sweep time, jobs created and
 executed, and a cursor (the last work item completed for incremental, the scan
@@ -131,7 +132,7 @@ or anything but a JSON object is refused with `400 request_invalid`.
 
 | Route             | Body                                                                                                                              | Effect                                                                                                                                                                                                                                                                                        |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/replay/plan`    | `source`, `parser`, `version`, `reason`, optional `dataset`, `artifactIdFrom`, `fetchedFrom`/`fetchedTo` (dates), `targetRelease` | Records a plan in status `planned` with the artifact id high-water fixed to `max(fetch_artifacts.id)` now, an eligible-artifact estimate and how many already have a published success at that version (membership in `published_parse_runs`, not `parse_runs.status='ok'`). Creates no jobs. |
+| `/replay/plan`    | `source`, `parser`, `version`, `reason`, optional `dataset`, `artifactIdFrom`, `fetchedFrom`/`fetchedTo` (dates) | Records a plan in status `planned` with the artifact id high-water fixed to `max(fetch_artifacts.id)` now, an eligible-artifact estimate and how many already have a published success at that version (membership in `published_parse_runs`, not `parse_runs.status='ok'`). Creates no jobs. |
 | `/replay/start`   | `planId`                                                                                                                          | `planned → running`, then one bounded creation step (200 artifacts). Repeating it on a running plan performs the next step; on a completed plan it is refused.                                                                                                                                |
 | `/replay/pause`   | `planId`                                                                                                                          | `planned/running → paused`. Unclaimed replay jobs of the plan stop being selected; a held lease finishes through the normal fenced publish. Idempotent.                                                                                                                                       |
 | `/replay/resume`  | `planId`                                                                                                                          | `paused → running`. Idempotent.                                                                                                                                                                                                                                                               |
@@ -161,25 +162,15 @@ Guarantees:
   has not published the result. The plan estimate above is the operator
   signal and does use the projection.
 - An explicit replay can attach a matching `repair` job only when it is still
-  `pending`, has zero attempts, no lease, no successful parse, no existing
-  replay plan, and exactly the same `target_release` (including null). Its lane
-  becomes `replay`; attempts, backoff, priority and creation time stay
-  unchanged. `jobs_created` includes these newly attached jobs as well as newly
-  inserted jobs. Incremental work, running leases, retries, failed/done jobs and
-  different release targets remain untouched. Cancellation applies to attached
-  jobs too; it never deletes facts or resets attempts.
-- `target_release` is how a plan aims its jobs at a registered candidate
-  release (A04, `docs/release-adoption.md`). With `RELEASE_CANDIDATES_ENABLED`
-  absent it is recorded and ignored, and every replay result publishes
-  normally. With the flag on, a job whose `target_release` names a registered
-  release of the same parser and version that is **not** the dataset's active
-  release is written as a candidate: `status='ok'`, marked in
-  `parse_run_candidates`, and never in `published_parse_runs`. Which parse run
-  readers see changes only through `POST /release/activate`.
-- Job creation in the incremental and repair lanes consults `active_releases`:
-  a dataset with an active release gets jobs only for that release's parser
-  version, unless the version is not deployed, in which case the deployed
-  registry decides as before.
+  `pending`, has zero attempts, no lease, no successful parse and no existing
+  replay plan. Its lane becomes `replay`; attempts, backoff, priority and
+  creation time stay unchanged. `jobs_created` includes these newly attached
+  jobs as well as newly inserted jobs. Incremental work, running leases, retries
+  and failed/done jobs remain untouched. Cancellation applies to attached jobs
+  too; it never deletes facts or resets attempts.
+- Every result of a replay publishes like an ordinary parse: a newer version
+  replaces an older one, and an older one never replaces a newer one
+  ([publication gate](publication-gate.md)).
 
 ## Bounded operator replay
 
@@ -198,16 +189,16 @@ to artifact capture dates, not the financial statement month. The recorded
 `estimated_artifacts` is an eligibility upper bound: parser acceptance is
 checked when jobs are created. Zero jobs can mean that the selected metadata is
 not accepted by the parser, or that existing jobs could not join the plan.
-Inspect `scopeJobs`: `attached`, `same_target` and `attempted` are 0/1 flags
+Inspect `scopeJobs`: `attached` and `attempted` are 0/1 flags
 beside each lane/status count. A completed plan does not prove that every
-matching job in another lane finished, or that candidate results were adopted.
+matching job in another lane finished.
 
-Omitting `targetRelease` on this internal helper uses normal publication. The
-public `POST /api/ops/v1/replays` API always pins its supplied `parserRelease`
-as `target_release`; with candidate mode enabled and no matching active release,
-its results remain candidates until explicit comparison and activation. Do not
-use candidate replay when the intended operation is an ordinary deployed-parser
-backfill. See [release adoption](release-adoption.md) for that separate process.
+A replay requested over MCP or `POST /api/ops/v1/replays` names a parser
+release. The Processor refuses one that this build does not deploy
+(`replay_release_not_deployed`) and cancels its plan, because the plan would
+never finish
+([ADR 0063, 2026-12-25 amendment](adr/0063-delegated-ai-operation-path.md#amendment-a-requested-replay-publishes-2026-12-25)).
+Otherwise it is the same as a plan of the internal helper.
 
 For existing repair retries that intentionally cannot join a replay, the bounded
 `mise run //services/processor:ops sweep repair 20` runs at most 20 ready repair
@@ -363,9 +354,9 @@ each keeps its own bound.
 | Scheduled lane ticks           | `laneTicks[]` (latest `processor_lane_ticks` row per lane: outcome, safe code, age, counts; `docs/processor.md` §6.1)        |
 
 Eligible/unsupported/oversized reasons, parsed-B versus sealed-identity
-coverage, candidate-versus-active, and raw integrity results remain on the
-evidence-browser metadata API and identity audit; they are not duplicated here.
-No field carries an amount, a raw body, a token or a provider URL.
+coverage, and raw integrity results remain on the evidence-browser metadata API
+and identity audit; they are not duplicated here. No field carries an amount, a
+raw body, a token or a provider URL.
 
 The scheduled handler logs each stage as its own JSON event with counts only,
 in this order (`runScheduled` in `services/processor/src/worker.ts`). In the
@@ -381,7 +372,7 @@ run…"):
 
 | #   | Event                      | Gate                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `observation_sweep`        | Always. The candidate lane inside it is gated by `RELEASE_CANDIDATES_ENABLED = "true"` (A04, `docs/release-adoption.md`).                                                                                                                                                                                                                                                                                |
+| 1   | `observation_sweep`        | Always.                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 2   | `collection_scan`          | Always; lists and registers only when `SHARED_R2_INGEST_ENABLED` is `"1"` or `"true"`, otherwise logs `status: "skipped"` (U08, `docs/processor.md`).                                                                                                                                                                                                                                                    |
 | 3   | `identity_sweep`           | Always (`docs/identity.md`).                                                                                                                                                                                                                                                                                                                                                                             |
 | 4   | `balance_projection`       | Always runs and reports itself `skipped` while Processor `BALANCE_PROJECTION_ENABLED` is anything but `"1"` (`docs/balance-read-model.md`). When that value is `"1"` the lane writes the READ database only. Migration 0042 dropped the CORE projection tables; there is no CORE fallback. The App does not read this var: a missing snapshot is `503 read_model_unavailable` (`docs/read-model-d1.md`). |

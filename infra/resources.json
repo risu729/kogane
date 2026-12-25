@@ -1936,7 +1936,6 @@
             "OPS_DISPATCH_ENABLED",
             "PURCHASE_RECOGNITION_ENABLED",
             "RECONCILIATION_ENABLED",
-            "RELEASE_CANDIDATES_ENABLED",
             "RELEASE_SHA",
             "REPORTS_ENABLED",
             "REWARD_CLAIMS_ENABLED",

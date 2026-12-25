@@ -666,3 +666,43 @@ production-bundle browser tests of both pages at 1280 and 390 px for every
 configuration and an unreadable answer, and a failed re-read on the
 schedules page. The committed `MCP_DELEGATIONS` stays empty; no grant, Access
 setting, delegation or deployment changes.
+
+## Amendment: a requested replay publishes (2026-12-25)
+
+- Status: accepted (owner, 2026-12-25 12:03 and 13:01 UTC)
+- Date: 2026-12-25
+
+**Context.** Item 5 puts a replay in class R1, one call without a confirmation,
+because it "changes no adopted financial state". The App stored the requested
+release as the plan's target, so every result became an unpublished candidate,
+and the ordinary lanes then skipped the capture for good. On 2026-12-24 that
+happened to 48 PRESTIA activity pages ([ADR 0042](0042-prestia-bank-worker.md)).
+
+**Options considered.**
+
+1. Publish a requested replay like an ordinary parse (chosen). With
+   [ADR 0162](0162-remove-release-candidates.md) no other kind of result exists.
+2. Keep the candidates and make the ordinary lanes parse or publish over them.
+   The replay would still not do what its caller asked for.
+3. Make a publishing replay R2, with prepare and confirm. The confirmation would
+   guard a result that the repair lane produces unasked.
+4. Forbid the replay for this use in the documentation only.
+
+**Decision.** The results of a requested replay publish through the ordinary
+lane's rules, which never let an older version replace a newer one. A replay
+stays R1: it changes when the deployed parser reads a capture, not what is
+adopted in the end. A release that this build does not deploy is refused and its
+plan cancelled, because the plan would never finish and would hold one of the
+two plans a sweep advances. The Processor decides that, not the App, because
+only it knows the deployed parsers. It decides once, at the dispatch: a plan
+whose parser is replaced while it runs stays `running` until an operator cancels
+it.
+
+**Consequences.** R1 also asks that an effect can be undone by a further
+operation. None takes a published parse back, but the repair lane would publish
+the same parse unasked, so the request adds nothing that would need undoing.
+
+**Verification.** Synthetic tests:
+`services/processor/test/operation-dispatch.test.ts` (the refusal) and
+`services/processor/test/replay-promotion.test.ts` (a requested plan publishes
+its capture).

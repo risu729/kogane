@@ -681,10 +681,10 @@ export async function requestImport(
 }
 
 const INSERT_REPLAY_PLAN = `INSERT INTO observation_replay_plans
- (created_at_ms,updated_at_ms,source_id,dataset,parser_name,parser_version,target_release,
+ (created_at_ms,updated_at_ms,source_id,dataset,parser_name,parser_version,
   artifact_id_from,artifact_id_high_water,fetched_from,fetched_to,status,estimated_artifacts,
   already_parsed,creation_cursor,creation_complete,reason,operation_id)
- SELECT ?2,?2,?3,NULL,r.parser_name,r.semantic_version,?4,0,
+ SELECT ?2,?2,?3,NULL,r.parser_name,r.semantic_version,0,
   (SELECT coalesce(max(id),0) FROM fetch_artifacts),?5,?6,'planned',0,0,0,0,?7,?1
  FROM parser_releases r WHERE r.release_id=?4
   AND EXISTS(SELECT 1 FROM ops_requests o WHERE o.operation_id=?1)

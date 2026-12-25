@@ -243,13 +243,13 @@ its pull request whether results of the older versions may stay in use:
 
 - **They may**, which is the usual case: the release admits another page shape,
   adds a field no reader needs, or only moves shared code. Leave the pin out.
-- **They may not**: the older version read a value wrongly, could take part of
-  a container for the whole, or lacks a field a reader needs. Pin the new
-  version in a migration, add the parser with its reason to the list in
-  `services/processor/test/coverage.test.ts`, and start a
-  [bounded replay](observation-lanes.md#bounded-operator-replay) of the
-  dataset. The next release reviews the pin: it drops it when no published
-  result of a wrong version is left, and otherwise moves it.
+- **They may not**: the older version read a value wrongly, could take part of a
+  container for the whole, or lacks a field a reader needs. Pin the new version
+  in a migration, add the parser with its reason to the list in
+  `services/processor/test/coverage.test.ts`, and request a
+  [replay](observation-lanes.md#bounded-operator-replay) of the source at the
+  deployed release. The next release reviews the pin: it drops it when no
+  published result of a wrong version is left, and otherwise moves it.
 
 `sbi-foreign-cash-positions` has the only pin. Before 0.3.0 it did not check
 whether the list had a further page, and its legacy policy has no claim that

@@ -1163,10 +1163,7 @@ configuration change does not assert those production results.
 
 ### Replay publication target
 
-The replay API pins `parserRelease` as `target_release`. With candidate mode on,
-a registered release that is not the dataset's active release produces candidate
-runs, not immediately adopted observations. Comparison and activation are
-separate operations; a successful parse or completed replay plan is not
-adoption. For a bounded backfill with the normally deployed parser and no
-candidate target, use the authenticated
-[processor replay helper](observation-lanes.md#bounded-operator-replay).
+The results of an accepted replay publish like an ordinary parse. A
+`parserRelease` that this build does not deploy blocks the operation with
+`replay_release_not_deployed`
+([observation lanes](observation-lanes.md#bounded-operator-replay)).

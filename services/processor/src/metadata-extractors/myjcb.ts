@@ -130,7 +130,6 @@ function extraction(manifest: ManifestArtifactRow, stated: StatementMetadata): M
     status: output.period === null && output.statementState === null ? "absent" : "ok",
     output,
     inputs: [{ artifactId: manifest.id, role: "collector_manifest", rawSha256: manifest.sha256 }],
-    inputDigest: "",
     manifestArtifactId: manifest.id,
   };
 }
