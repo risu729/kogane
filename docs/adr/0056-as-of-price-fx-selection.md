@@ -697,6 +697,13 @@ left out: Sony Bank, St.George and SMBC's foreign ordinary deposit.
   ([the check](../sources/sbi-securities.md#2026-12-24-the-hybrid-deposit-line-is-the-sbi-shinsei-hyper-deposit));
   adding both would count it twice.
 
+- **One reader behind the route, the page and the agent read**
+  (`GET /api/v2/asset-value`, 資産評価額, `kogane.asset-value.read`), served
+  where the reported state is and under the same authority. The default answer
+  is a summary held to 8 KB (ADR 0123): the total, the sources and the coverage
+  are always whole, and only items are left out, smallest value first, and
+  counted.
+
 - **Unchanged.** `queryValuationOnDate`, its total and its refusals, the report
   job and existing fixed reports.
 
@@ -726,3 +733,8 @@ left out: Sony Bank, St.George and SMBC's foreign ordinary deposit.
   over the migrated schema, one balance per account, every reason a store can
   produce, the total beside unvalued items, missing captures, balances a capture
   does not state and the context id.
+- `packages/application/test/asset-value-summary.test.ts`: the summary's order,
+  bytes and counts, and what the wire contract refuses.
+- `services/app/test/page-read-asset-value.test.ts` and
+  `apps/web/test/asset-value.browser.test.ts`: the route, the agent read and the
+  page over synthetic captures.

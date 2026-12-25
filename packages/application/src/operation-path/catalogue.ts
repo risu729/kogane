@@ -371,6 +371,13 @@ export const OPERATION_CATALOGUE = {
     capability: "records.read",
     paths: AGENT,
   },
+  "asset-value.read": {
+    risk: ["R0"],
+    effect: null,
+    quiet: "read",
+    capability: "records.read",
+    paths: AGENT,
+  },
   "portfolio-valuations.read": {
     risk: ["R0"],
     effect: null,

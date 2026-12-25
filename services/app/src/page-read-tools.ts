@@ -43,6 +43,8 @@ import {
   PORTFOLIO_VALUATIONS_PATH,
   readPortfolioValuations,
 } from "./portfolio-valuations-api";
+import { ASSET_VALUE_DETAILS } from "../../../packages/observation-shared/src/asset-value-contract.ts";
+import { ASSET_VALUE_PATH, readAssetValue } from "./asset-value-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
 import { readRewardRoute, REWARD_HOLDINGS_MAX_OFFSET } from "./rewards-api";
 import { EVENTS_MAX_OFFSET, eventsV2Available, readEventsRoute } from "./events-api";
@@ -248,6 +250,19 @@ const TOOLS = {
     routes: ["/api/v2/reported-holdings-change"],
     needs: "reportedState",
     read: (env, params) => readHoldingsChange(env, query(params)),
+  }),
+  "kogane.asset-value.read": tool({
+    title: "Yen value of the assets on a date",
+    description:
+      "Yen value of what the direct sources listed on `date` (YYYY-MM-DD, Asia/Tokyo, not after today): securities at SBI Securities' price, foreign currency at SBI Shinsei Bank's mid rate, deposits and broker cash as stated, BTC at SBI VC Trade's yen amount. `total` is the exact sum of the valued items and always `partial`: not the whole of the assets, never a net worth. `coverage.excluded` names what is never in it (aggregator balances, liabilities, points, prepaid balances, products without a reading). An item without a usable price, rate or balance has `value: null` with `reason` and `reasonDetail` (snapshot_stale, quantity_unknown, instrument_unresolved, price_unavailable, rate_unavailable, policy_mismatch, provider_value_missing, balance_negative, balance_repeated, unit_not_supported), never a zero; say so when you quote the total. `counts.zeroBalances` counts exact zero balances, which are not listed. `detail: summary` (default) is held to 8 KB: total, value per source, the `rates` used, the items without a value first and then the largest, each with amount, value, capture time and, for a security, price; `itemsOmitted` counts those that did not fit; `coverage` names the containers without a capture, the captures too old to use, the balances a capture did not state and, in `balancesNotUsed`, the balances no rule reads (another view of an account, prepaid money, a debt, a limit), which are not in the total. A source whose capture is missing has no item and no `bySource` line, so check `coverage.withoutCapture` first. `detail: full` lists every item with each price and rate leg and its account and capture refs. Between a trade and its settlement a purchase can be in the total as shares and as cash, and a sale as neither. A past date uses the prices stored now. The same answer as GET /api/v2/asset-value, under records.read and a whole-store read grant. 400 invalid_date or date_in_future; 413 result_limit_exceeded past 500 items. SBI Securities' own weekly totals are kogane.portfolio-valuations.read. Read-only.",
+    schema: z.strictObject({
+      date: ROUTE_TEXT,
+      detail: z.enum(ASSET_VALUE_DETAILS).optional(),
+    }),
+    capability: "records.read",
+    routes: [ASSET_VALUE_PATH],
+    needs: "reportedState",
+    read: (env, params) => readAssetValue(env, query(params)),
   }),
   "kogane.portfolio-valuations.read": tool({
     title: "Weekly portfolio valuation history",

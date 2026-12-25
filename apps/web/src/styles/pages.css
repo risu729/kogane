@@ -715,6 +715,16 @@
   min-width: 44rem;
 }
 
+/* The asset value of a date: the partial total as a figure. */
+.asset-value-total {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.asset-value-sources .num {
+  white-space: nowrap;
+}
+
 /* Holdings change between two dates: each side's capture date and the
  * holding's provider key sit on their own line under the figure. */
 .holdings-change-table {

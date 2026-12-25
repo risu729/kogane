@@ -59,6 +59,12 @@ import {
 } from "./economic-readiness-contract.ts";
 import { validReportedHoldingsChangeAnswer } from "./reported-holdings-change-contract.ts";
 import { validReportedState } from "./reported-state-contract.ts";
+import {
+  ASSET_VALUE_PATH,
+  validAssetValue,
+  validAssetValueAnswer,
+  validAssetValueSummary,
+} from "./asset-value-contract.ts";
 import { validReportResponse } from "./report-artifact-contract.ts";
 import { validCollectionQualityResponse } from "./collection-quality-contract.ts";
 import {
@@ -1686,6 +1692,7 @@ const pagesByDetail: Record<string, Record<ReadDetail, Check<unknown>>> = {
   },
   "/api/overview": { full: fullPage(overview), summary: overviewSummary },
   "/api/balances": { full: balanceList, summary: balanceListSummary },
+  [ASSET_VALUE_PATH]: { full: validAssetValue, summary: validAssetValueSummary },
 };
 
 /**
@@ -1792,6 +1799,7 @@ export function validApiResponse(path: string, value: unknown, detail?: ReadDeta
   if (path === "/api/v2/card-purchases") return validCardPurchasePage(value);
   if (path === "/api/v2/reported-state") return validReportedState(value);
   if (path === "/api/v2/reported-holdings-change") return validReportedHoldingsChangeAnswer(value);
+  if (path === ASSET_VALUE_PATH) return validAssetValueAnswer(value);
   if (path === "/api/v2/reconstructed-state") return validReconstructedState(value);
   if (path === ECONOMIC_READINESS_PATH) return validEconomicReadinessResult(value);
   if (path === "/api/v2/reports" || path.startsWith("/api/v2/reports/"))
