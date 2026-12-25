@@ -133,7 +133,7 @@ The Browser Run binding a collector uses was not tested itself.
 
 | Source | Cloud session | Browser Rendering API |
 | --- | --- | --- |
-| My Digital Connect [#458](https://github.com/risu729/kogane/issues/458) | Member news page loaded; the login form was not opened | Brand selection page loaded; the login form was not opened |
+| My Digital Connect [#458](https://github.com/risu729/kogane/issues/458) | Member news page loaded; the login form was not opened | Brand selection page loaded; the login form was not opened ([the form's own address](sources/mufg-card.md#sign-in) was found later) |
 | WESTER Points [#498](https://github.com/risu729/kogane/issues/498) | ID and password form | ID and password form |
 | Recruit [#461](https://github.com/risu729/kogane/issues/461) | Email and password form | Email and password form |
 | Ponta [#501](https://github.com/risu729/kogane/issues/501) | Same form as Recruit | Not opened |

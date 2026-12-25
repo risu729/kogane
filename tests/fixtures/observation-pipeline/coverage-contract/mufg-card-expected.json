@@ -66,7 +66,7 @@
         {
           "kind": "transaction",
           "sourceAccount": "mufg-card:card-syntheticfixture",
-          "externalId": "mufg-card:d83f08280b7349c43b55f8aac4be97d8:0",
+          "externalId": "mufg-card:d40631cbdfc00d0fe5f6c93187f842fb:0",
           "status": "reported-usage",
           "amountText": "1200",
           "amountScale": 0,
@@ -81,6 +81,7 @@
               "scheduledOn": "2096-02-09",
               "amountBasis": "displayed-usage",
               "paymentCount": 1,
+              "note": "１月分",
               "identityOrigin": "provider-fields-and-occurrence",
               "duplicateOccurrenceScope": "capture"
             }
@@ -89,7 +90,7 @@
         {
           "kind": "transaction",
           "sourceAccount": "mufg-card:card-syntheticfixture",
-          "externalId": "mufg-card:d83f08280b7349c43b55f8aac4be97d8:1",
+          "externalId": "mufg-card:d40631cbdfc00d0fe5f6c93187f842fb:1",
           "status": "reported-usage",
           "amountText": "1200",
           "amountScale": 0,
@@ -104,6 +105,7 @@
               "scheduledOn": "2096-02-09",
               "amountBasis": "displayed-usage",
               "paymentCount": 1,
+              "note": "１月分",
               "identityOrigin": "provider-fields-and-occurrence",
               "duplicateOccurrenceScope": "capture"
             }
