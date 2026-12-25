@@ -321,7 +321,7 @@ describe("link refresh", () => {
   }
   async function run(
     answer: (route: string, pressed: boolean) => Response | Promise<Response>,
-    options: { secondIndex?: () => Response } = {},
+    options: { secondIndex?: () => Response; stored?: string[] } = {},
   ) {
     const flow = await syntheticProvider();
     const steps: string[] = [];
@@ -368,6 +368,15 @@ describe("link refresh", () => {
     });
     expect(collection.accountDetailCount).toBe(2);
     expect(collection.monthlyFragmentCount).toBe(24);
+    const lists = collection.artifacts.filter((artifact) => artifact.dataset === "link-list");
+    expect(collection.linkListCount).toBe(lists.length);
+    options.stored?.push(
+      ...lists.map(({ filename, body }) => {
+        const [link] = (JSON.parse(body) as { account_list: { last_aggregated_at: string }[] })
+          .account_list;
+        return `${filename} ${link!.last_aggregated_at.slice(0, 4)}`;
+      }),
+    );
     return steps;
   }
   const healthy = (route: string, pressed: boolean) =>
@@ -376,7 +385,8 @@ describe("link refresh", () => {
       : new Response(null, { status: 200 });
 
   test("presses before the stored index is read, and goes on with the session it left", async () => {
-    expect(await run(healthy)).toEqual([
+    const stored: string[] = [];
+    expect(await run(healthy, { stored })).toEqual([
       "index",
       "record エポス合成",
       "press",
@@ -385,6 +395,18 @@ describe("link refresh", () => {
       "detail renewed",
       "detail renewed",
     ]);
+    expect(stored).toEqual(["link-list-before.json 2020", "link-list-after.json 2039"]);
+  });
+
+  test("stores the last list read while waiting, not the first after the press", async () => {
+    const stored: string[] = [];
+    let polls = 0;
+    await run(
+      (route, pressed) => healthy(route, pressed && route.endsWith("/accounts") && ++polls > 1),
+      { stored },
+    );
+    expect(polls).toBe(2);
+    expect(stored).toEqual(["link-list-before.json 2020", "link-list-after.json 2039"]);
   });
 
   test("a refresh that fails or gets no answer leaves the collection as it was", async () => {
@@ -393,10 +415,15 @@ describe("link refresh", () => {
       () => Promise.reject(new DOMException("timed out", "TimeoutError")),
     ]) {
       const asked: string[] = [];
-      const steps = await run((route) => {
-        asked.push(route);
-        return answer();
-      });
+      const stored: string[] = [];
+      const steps = await run(
+        (route) => {
+          asked.push(route);
+          return answer();
+        },
+        { stored },
+      );
+      expect(stored).toEqual([]);
       expect(steps).toEqual(["index", "failure", "detail", "detail"]);
       expect(asked).toEqual(["api.account.moneyforward.com/accounts"]);
     }
@@ -406,14 +433,17 @@ describe("link refresh", () => {
     for (const secondIndex of [
       () => new Response("unavailable", { status: 503 }),
       () => new Response(null, { status: 302, headers: { location: "https://evil.example/" } }),
-    ])
-      expect((await run(healthy, { secondIndex })).slice(-5)).toEqual([
+    ]) {
+      const stored: string[] = [];
+      expect((await run(healthy, { secondIndex, stored })).slice(-5)).toEqual([
         "result 1/1",
         "index",
         "failure",
         "detail",
         "detail",
       ]);
+      expect(stored).toHaveLength(2);
+    }
   });
 
   test("the Worker presses only when enabled, records an EPOS press and logs no link", async () => {
