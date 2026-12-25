@@ -23,11 +23,9 @@ import {
 import { offsetPagedFields } from "../../../packages/observation-shared/src/paging-contract.ts";
 import { d1Executor } from "../../../packages/read-model/src/d1.ts";
 import {
-  HOLDING_CAPTURES_SQL,
   HOLDING_GAINS_PAGE,
   HOLDING_LISTS,
-  holdingGainsSql,
-  type HoldingCaptureRow,
+  readHoldingRows,
   type HoldingGainRow,
 } from "../../../packages/read-model/src/holding-gains.ts";
 import { readerGrant } from "./agent-api";
@@ -110,12 +108,7 @@ export async function readHoldingGains(
   params: URLSearchParams,
 ): Promise<Record<string, unknown>> {
   const { view, code, offset } = parse(params);
-  const sql = d1Executor(env.DB);
-  const page = holdingGainsSql(code, offset);
-  const [captures, rows] = await Promise.all([
-    sql.all<HoldingCaptureRow>(HOLDING_CAPTURES_SQL, []),
-    sql.all<HoldingGainRow>(page.sql, page.args),
-  ]);
+  const { captures, rows } = await readHoldingRows(d1Executor(env.DB), code, offset);
   const captured = (parser: string) =>
     captures.find((capture) => capture.parser_name === parser)?.captured_at ?? null;
   const items = rows.slice(0, HOLDING_GAINS_PAGE).map(item);

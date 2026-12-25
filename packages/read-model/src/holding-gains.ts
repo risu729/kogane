@@ -3,6 +3,7 @@
 // over time"). Read-only; amounts leave as the provider's exact text.
 import { unitParseable } from "./concepts";
 import { POSITION_VALUATION_LOCATOR } from "./sql";
+import type { SqlExecutor } from "./reader.ts";
 import type { PageSql } from "./scope";
 
 export const HOLDING_LISTS = {
@@ -63,7 +64,7 @@ const CAPTURES = `captures AS MATERIALIZED (
 )`;
 
 /** The newest complete capture of each list, a list without holdings included. */
-export const HOLDING_CAPTURES_SQL = `WITH ${CAPTURES}
+const HOLDING_CAPTURES_SQL = `WITH ${CAPTURES}
 SELECT parser_name,fetched_at AS captured_at FROM captures WHERE newest=1 ORDER BY parser_name`;
 
 const metric = (names: readonly string[]) =>
@@ -74,7 +75,7 @@ const DOMESTIC = `p.parser_name='${HOLDING_LISTS.domestic}'`;
  * The holdings of the newest captures (`code` null), or one stock's holding at
  * the last capture of each Tokyo day, newest first.
  */
-export function holdingGainsSql(code: string | null, offset: number): PageSql {
+function holdingGainsSql(code: string | null, offset: number): PageSql {
   return {
     sql: `WITH ${CAPTURES}
 SELECT po.id,p.day,p.fetched_at AS captured_at,p.parser_name,po.source_account,po.market,po.security_code AS code,po.security_name AS name,
@@ -96,4 +97,18 @@ ORDER BY CASE WHEN ?1 IS NULL THEN '' ELSE p.day END DESC,p.parser_name,po.secur
 LIMIT ${HOLDING_GAINS_PAGE + 1} OFFSET ?2`,
     args: [code, offset],
   };
+}
+
+/** The newest capture of each list, and one page of holdings with one row more when there is a next. */
+export async function readHoldingRows(
+  sql: SqlExecutor,
+  code: string | null,
+  offset: number,
+): Promise<{ captures: HoldingCaptureRow[]; rows: HoldingGainRow[] }> {
+  const page = holdingGainsSql(code, offset);
+  const [captures, rows] = await Promise.all([
+    sql.all<HoldingCaptureRow>(HOLDING_CAPTURES_SQL, []),
+    sql.all<HoldingGainRow>(page.sql, page.args),
+  ]);
+  return { captures, rows };
 }
