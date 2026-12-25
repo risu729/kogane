@@ -659,9 +659,9 @@ for current behavior.
   reported payments, points and prepaid balances distinct. A proposed amendment
   adds bounded EPOS Net collection and independent reward holdings.
 - [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
-  — proposed until the PR merges. Require both displayed totals to
-  reconcile and keep the five sites' earliest expiries separate from lots. A
-  proposed amendment collects this page and Ponta's with one Worker.
+  — accepted. Require both displayed totals to reconcile and keep the five
+  sites' earliest expiries separate from lots. Amendment 2026-12-24 (accepted):
+  one Worker collects this page and Ponta's.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
   and upcoming loss dates without automatic reward claims.
@@ -673,7 +673,7 @@ for current behavior.
   — proposed until the PR merges. Reconcile the two through-day rows
   with the basic subtotal and both subtotals with the member total.
 - [ADR 0146 – Reconcile the two PontaWeb displays as one balance](0146-ponta-balance.md)
-  — proposed until the PR merges. Require both Ponta blocks to agree
+  — accepted. Require both Ponta blocks to agree
   and exclude the other programs shown on the same host.
 - [ADR 0147 – Keep pending Moppy points outside member assets](0147-moppy-balance.md)
   — proposed until the PR merges. Record held points and the pending
