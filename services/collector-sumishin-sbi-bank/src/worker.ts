@@ -1,4 +1,9 @@
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
+import {
+  LoginReadFailure,
+  readAssertion,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -8,24 +13,23 @@ import {
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
 import { collect, requestedMonths, SbiBankFailure } from "./collection";
-import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { persistSumishinSbiBankRun } from "./storage";
 
 interface Dependencies {
-  /** Signs with the owner's passkey. Nothing supplies it yet (README), and until
-   * then a run ends as `not-configured`. */
-  sign: SignPasskey | null;
   launch: typeof openSession;
   persist: typeof persistSumishinSbiBankRun;
 }
+
+const coded = (error: unknown): never => {
+  throw error instanceof LoginReadFailure ? new SbiBankFailure(error.code) : error;
+};
 
 async function execute(
   env: Env,
   everyMonth: boolean,
   overrides: Partial<Dependencies>,
 ): Promise<ScheduledResult> {
-  const { sign, launch, persist } = {
-    sign: null,
+  const { launch, persist } = {
     launch: openSession,
     persist: persistSumishinSbiBankRun,
     ...overrides,
@@ -34,22 +38,30 @@ async function execute(
     const runId = crypto.randomUUID();
     const trace = createTrace("sumishin-sbi-bank", runId);
     const startedAt = new Date().toISOString();
+    const options = {
+      // The generated type knows the binding, not the other repository's entrypoint.
+      vault: env.LOGIN as unknown as RecludatVault,
+      identity: env.IDENTITY,
+      trace,
+      signal,
+    };
     const data = await collect(
       startedAt,
       requestedMonths(startedAt, everyMonth),
-      async (proceed) => {
-        if (!sign) throw new SbiBankFailure("not-configured");
-        return launch(
+      (proceed) =>
+        launch(
           env.BROWSER,
-          sign,
+          ({ request }) => {
+            proceed();
+            return readAssertion(options, request).catch(coded);
+          },
           async () => {
             proceed();
             await recordProviderLogin(env.SCHEDULE_DB, "sumishin-sbi-bank", "netbk-web");
             proceed();
           },
           trace,
-        );
-      },
+        ),
       Date.now,
       signal,
     );

@@ -46,6 +46,7 @@ const READ_FROM_RECLUDAT = new Set([
   "kogane-jal-mileage-bank-collector",
   "kogane-recruit-collector",
   "kogane-smart-ex-collector",
+  "kogane-sumishin-sbi-bank-collector",
   "kogane-wester-collector",
   "kogane-yodobashi-collector",
 ]);
@@ -65,7 +66,7 @@ test("the registration path makes no Service Binding call", () => {
   );
   expect(processor).toHaveLength(1);
   expect(processor[0]!.name).toBe("kogane-observation-pipeline");
-  expect(processor[0]!.serviceBindings).toHaveLength(20);
+  expect(processor[0]!.serviceBindings).toHaveLength(21);
   expect(processor[0]!.serviceBindings).toContainEqual({
     binding: "SCHEDULE_PRESTIA_BANK",
     service: "kogane-prestia-bank-collector",
@@ -93,6 +94,10 @@ test("the registration path makes no Service Binding call", () => {
   expect(processor[0]!.serviceBindings).toContainEqual({
     binding: "SCHEDULE_SMART_EX",
     service: "kogane-smart-ex-collector",
+  });
+  expect(processor[0]!.serviceBindings).toContainEqual({
+    binding: "SCHEDULE_SUMISHIN_SBI_BANK",
+    service: "kogane-sumishin-sbi-bank-collector",
   });
   expect(processor[0]!.serviceBindings).toContainEqual({
     binding: "SCHEDULE_MUFG_CARD",

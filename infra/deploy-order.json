@@ -297,11 +297,15 @@
       "config": "wrangler.jsonc",
       "worker": "kogane-sumishin-sbi-bank-collector",
       "role": "producer",
-      "deploy": false,
+      "deploy": true,
       "healthPath": "/health",
       "healthAuth": "none",
       "healthIdentity": "releaseSha",
-      "after": []
+      "bundleTask": "//services/collector-sumishin-sbi-bank:bundle",
+      "bundleDir": "dist/sumishin-sbi-bank-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
     },
     {
       "name": "smart-ex-worker",
@@ -397,6 +401,7 @@
         "recruit-worker",
         "wester-points-worker",
         "yodobashi-worker",
+        "sumishin-sbi-bank-worker",
         "smart-ex-worker",
         "mufg-card-worker",
         "vpass-json",

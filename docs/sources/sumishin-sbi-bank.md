@@ -381,8 +381,8 @@ this page. On 2026-12-25 at 06:59 UTC (15:59 JST) the owner chose an own
 collector Worker that signs in with the passkey. What a passkey session may do
 beyond reading was found later the same day; the owner then chose the passkey
 again, see below. The
-[Worker](../../services/collector-sumishin-sbi-bank/README.md) is written and is
-not in the release: nothing supplies the signature yet.
+[Worker](../../services/collector-sumishin-sbi-bank/README.md) asks Recludat
+for the signature and has not run in production yet.
 
 ### What each sign-in may do
 
