@@ -38,8 +38,7 @@ their movements. The decision and its limits are in
   `provider_logins` row written just before the sign-on POST, ADR 0140) and
   writes shared DATA (`kogane-raw-evidence`) with the terminal last
   (`src/storage.ts`). There is no Cron Trigger.
-- Retries: the collector never resubmits the password. Its `scheduled`
-  handler calls `controller.noRetry()`, but no Cron Trigger invokes it.
+- Retries: the collector never resubmits the password.
 - Logs: every run, whichever entrypoint started it, logs one
   `prestia-bank-scheduled-collection` line (`src/worker.ts`): the run id, status
   (`partial` when an account's activity or the statement walk failed),

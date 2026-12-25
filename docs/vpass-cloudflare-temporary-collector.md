@@ -50,15 +50,13 @@ cards and returns a failed result after it has written all available evidence.
 
 This deliberately targets Workers Paid. The previous Queue fan-out existed to
 stay below the Workers Free limit of 50 external subrequests per invocation. A
-Paid Worker now receives 10,000 subrequests by default, while a daily Cron
-Trigger has a 15-minute execution window. The live six-card capture was measured
-well below both limits, so Queue fan-out and six independent logins add cost and
-failure surface without providing useful isolation. See Cloudflare's current
-[Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
-and
-[Cron Trigger documentation](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
+Paid Worker now receives 10,000 subrequests by default. The live six-card
+capture was measured well below that limit, so Queue fan-out and six independent
+logins add cost and failure surface without providing useful isolation. See
+Cloudflare's current
+[Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 
-The daily Cron Trigger described above was the scheduler until #430. Today the
+A daily Cron Trigger was the scheduler until #430. Today the
 Processor's `ScheduleAlarm` is the only periodic scheduler: it calls
 `ScheduledCollection.runScheduled` (`src/schedule-entrypoint.ts`), which runs
 the same all-card sequence in one invocation and returns a `failed` result when

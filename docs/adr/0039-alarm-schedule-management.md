@@ -22,7 +22,8 @@ polling. A new scheduler adds another privileged deployment and identity.
 Use the Processor's ScheduleAlarm objects, the existing CORE D1 store and
 private named collector RPC entrypoints. CORE 0065 seeds the existing times,
 fourteen active jobs and two explicitly unsupported sources; migration alone
-arms nothing. Cron arrays are empty, and since 2026-12-25 no Worker keeps a
+arms nothing. Cron arrays are empty, and since 2026-12-25 no Worker
+under `services/` keeps a
 `scheduled()` handler (`scripts/alarm-config.test.ts`). Collector RPC accepts
 only the job's historical trigger shape, with the original nominal occurrence
 timestamp.

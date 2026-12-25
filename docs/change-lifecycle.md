@@ -608,7 +608,7 @@ internal judgements towards the read models.
 
 `packages/storage-d1/src/core/decision-outbox.ts` (the Processor keeps the
 historical import path) runs one bounded pass
-per `scheduled` invocation, after the projections a decision may have
+per `runScheduled` tick, after the projections a decision may have
 invalidated and the operation dispatch lane; only the audit log's
 `audit_overflow` lane runs after it (`runScheduled` in
 `services/processor/src/worker.ts`; `docs/observation-lanes.md`): it claims

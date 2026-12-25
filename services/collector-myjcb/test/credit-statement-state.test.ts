@@ -718,7 +718,8 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
         DATA: data,
       } as unknown as Env;
       // A partial run is a finished run.
-      await alarmCollection(env, "0 21 * * *", Date.now());
+      const result = await alarmCollection(env, "0 21 * * *", Date.now());
+      expect(result.status).toBe("completed");
     } finally {
       fetchSpy.mockRestore();
       logs.forEach((spy) => spy.mockRestore());

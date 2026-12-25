@@ -38,7 +38,7 @@ read the old staging bucket, was retired on 2026-09-13.
 ## Current execution architecture
 
 ```text
-private ScheduledCollection RPC / scheduled handler
+private ScheduledCollection RPC
   -> Worker orchestration
   -> Container Playwright Google Chrome Stable
   -> Container-local HTTP CONNECT proxy
