@@ -362,11 +362,31 @@ calls no API on its own. The official CSV is not planned: the JSON has the
 statement rows and a row number. The two were not compared.
 
 This replaces the CSV-first, local-browser-first order recommended elsewhere on
-this page. The owner chose this route on 2026-12-25 at 06:59 UTC (15:59 JST): an
-own collector Worker that signs in with the passkey. The
-[Worker](../../services/collector-sumishin-sbi-bank/README.md) is written. It
-asks for a passkey signature and never holds the key; nothing supplies the
-signature yet.
+this page. On 2026-12-25 at 06:59 UTC (15:59 JST) the owner chose an own
+collector Worker that signs in with the passkey. What a passkey session may do
+beyond reading was not known then, so the way to sign in is open again, see
+below. The [Worker](../../services/collector-sumishin-sbi-bank/README.md) is
+written for the passkey and is not in the release.
+
+### What each sign-in may do
+
+Read on the bank's public pages on 2026-12-25 at 12:45 UTC, without signing in.
+
+| Browser sign-in | At the sign-in | At a transaction |
+| --- | --- | --- |
+| Passkey | The passkey only | [No transaction password and no further check](https://www.netbk.co.jp/contents/lineup/smartauth-neo/passkey/) |
+| User name and login password, which [stay usable after a passkey is registered](https://help.netbk.co.jp/faq_detail.html?id=7958) | An approval in the bank's app when [login approval](https://www.netbk.co.jp/contents/lineup/smartauth-neo/approval-setup/) is on. Whether another check can follow is not stated | [An approval in the bank's app](https://www.netbk.co.jp/contents/lineup/smartauth-neo/deal-approval/), or the number table; the [transaction password](https://help.netbk.co.jp/faq_detail.html?id=1079) is a second password |
+
+- **A passkey session is more than a right to read.** Whoever holds it can also
+  move money. The bank names no passkey or session that can only read.
+- **The password sign-in is the weaker right**, but with login approval on, the
+  owner has to approve every sign-in, so it cannot run on a schedule. That it
+  opens the same balance, statement and point pages is expected and was not
+  tried.
+
+The owner decides between a passkey session, reading only when the owner
+approves the sign-in, and no direct collection. Until then no run is started and
+the Worker stays out of the release.
 
 [ADR 0161](../adr/0161-sumishin-sbi-bank-deposit.md) defines the readers of the
 main account's yen deposit and its statement.
