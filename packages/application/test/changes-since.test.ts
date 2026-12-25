@@ -627,7 +627,12 @@ describe("the byte bound", () => {
           );
       }
     for (let n = 0; n < 40; n += 1)
-      world.event(`ev-${n}`, 1 + (n % 2), ECONOMIC_EVENT_KINDS[n % 8]!, iso(SINCE_MS + n * HOUR));
+      world.event(
+        `ev-${n}`,
+        1 + (n % 2),
+        ECONOMIC_EVENT_KINDS[n % ECONOMIC_EVENT_KINDS.length]!,
+        iso(SINCE_MS + n * HOUR),
+      );
     const answer = await changes(executor(world.db));
     const size = new TextEncoder().encode(JSON.stringify({ apiVersion: 2, ...answer })).length;
     console.info("changes since: twenty busy sources", { bytes: size });

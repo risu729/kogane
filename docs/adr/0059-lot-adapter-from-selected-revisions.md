@@ -36,6 +36,12 @@ What exists today, read from the code:
   and `unknown`, and the selector reads any other kind as unreadable (kind
   `unknown`). Widening the kind CHECK and the securities writer are ADR 0054's
   "Later" items.
+  _Pointer (2026-12-24): the kind `trade` with the states `executed` and
+  `unknown` exists since migration 0178
+  ([ADR 0157](0157-trade-events.md)), so the selector reads it. Its book still
+  has no writer, and every trade stays held. `corporate_action` and `settled`
+  are still reserved names. This also applies to the "Kinds" and "Limits"
+  sections below._
 - A seal pins identity revisions as `{subject: revision}`; the selector reads
   `instrument_mapping:<identifier id>` pins and compares them with the
   current mapping revision. The selection carries no mapped instrument, no

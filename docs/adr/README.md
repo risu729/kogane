@@ -698,3 +698,6 @@ for current behavior.
 - [ADR 0155 – Read the Smart EX usage history as the merchant's own list](0155-smart-ex-usage-history.md)
   — proposed until the PR merges. Purchases, cancellations and refund fees get a
   stable id and no event, because the card statement records the charge.
+- [ADR 0157 – A securities trade is an event of its own kind, `trade`](0157-trade-events.md)
+  — accepted. Migration 0178 adds the kind by rebuilding the event table under
+  its own name; the SBI Securities writer follows.

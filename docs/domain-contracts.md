@@ -505,7 +505,8 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
 - [ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md):
   `adaptSelectionToLots(selection, request)` reads selected revisions with a
   `security-quantity` claim, a leg in a requested instrument unit or a
-  reserved kind (`LOT_ADAPTER_KINDS`: `trade` mapped, `transfer` held
+  kind of its list (`LOT_ADAPTER_KINDS`: `trade` mapped, a stored event kind
+  since migration 0178 with no writer yet, `transfer` held
   `transfer_contract_pending`, `corporate_action` held
   `corporate_action_unsupported`) and maps a `trade` to an acquisition or
   disposal: one security movement, one cash movement with its fee breakdowns
