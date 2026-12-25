@@ -59,6 +59,8 @@ export interface LinkRefreshPorts {
   send(url: URL, init: RequestInit): Promise<Response>;
   /** A link id, so that the caller keeps it out of its logs. */
   secret(id: string): void;
+  /** Each list as MoneyForward sent it, once it was read as one. */
+  onList(json: string): void;
   /** Called just before a press, with the institution's name as MoneyForward states it. */
   beforePress(institution: string): Promise<void>;
   sleep(ms: number): Promise<void>;
@@ -183,7 +185,10 @@ async function readLinks(ports: LinkRefreshPorts): Promise<ProviderLink[]> {
     void response.body?.cancel().catch(() => {});
     throw new MoneyForwardHttpError(response.status);
   }
-  return parseLinkList(await firstListEvent(response));
+  const json = await firstListEvent(response);
+  const links = parseLinkList(json);
+  ports.onList(json);
+  return links;
 }
 
 /** The stream stays open for later changes; only its first list is read. */

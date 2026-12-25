@@ -72,9 +72,8 @@ state, not a live readback.
 
 Scheduling uses fourteen active Processor-owned alarms; the two unsupported
 source jobs and the PRESTIA bank job are disabled. Active Worker Cron arrays
-are empty. Public maintenance rules are operator-edited; the official-site
-re-survey only proposes, and it is off (`MAINTENANCE_SURVEY_ENABLED` unset,
-every page `fetch: disabled`). See [schedules](schedules.md) and
+are empty. Public maintenance rules are edited by the operator or by an agent
+over MCP; no Worker reads the official pages. See [schedules](schedules.md) and
 [current status](current-status.md).
 
 The enablement paragraphs above are dated history. The safe-default column

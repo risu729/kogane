@@ -157,7 +157,6 @@ function calls(): [string, Record<string, unknown>][] {
     ["kogane.schedules.read", { detail: "full" }],
     ["kogane.schedules.maintenance.read", {}],
     ["kogane.schedules.maintenance.read", { detail: "full" }],
-    ["kogane.schedules.survey.read", {}],
     ["kogane.purchases.explain", {}],
   ];
 }
@@ -452,9 +451,8 @@ describe("kogane.schedules.read summary (ADR 0123)", () => {
       schemaVersion: "kogane-page-read-v1",
       data: summary.body,
     });
-    const { survey: _survey, ...withoutSurvey } = full.body as Record<string, unknown>;
     expect((await page.mcp("kogane.schedules.read", { detail: "full" })).body.data).toEqual(
-      withoutSurvey,
+      full.body,
     );
     expect((await page.route("/api/ops/v1/schedules?detail=compact")).status).toBe(400);
     expect((await page.route("/api/ops/v1/schedules?other=1")).status).toBe(400);

@@ -38,7 +38,9 @@ What waits for a decision today, by the change lifecycle and the review pages
 - proposed account connection candidates, `open` and `held` (ADR 0077);
 - proposed instrument candidates, `open` and `held` (ADR 0055);
 - stage-B `pending_to_posted` proposals (the pending-to-posted link review);
-- re-survey proposals no decision names (ADR 0050);
+- re-survey proposals no decision names (ADR 0050; the line
+  `maintenance-survey.proposal` was removed with that lane on 2026-12-24,
+  [ADR 0050, 2026-12-24 amendment](0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24));
 - change plans planned or approved and not yet expired (the 確認 page).
 
 Not decidable or not listed today: own-transfer and economic-event proposals

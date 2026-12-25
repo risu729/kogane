@@ -81,7 +81,7 @@ describe("readiness is not authority", () => {
       reason: "delegation_execution_unavailable",
       blockedBy: ["delegation_audit_unavailable", "delegation_operation_path_unavailable"],
     });
-    expect(delegationExecutionReadiness(resolution, "schedules.survey.decide").blockedBy).toContain(
+    expect(delegationExecutionReadiness(resolution, "schedules.job.update").blockedBy).toContain(
       "delegation_confirmation_unavailable",
     );
     expect(
@@ -107,7 +107,7 @@ describe("readiness is not authority", () => {
     });
     for (const capability of [
       "operations.import.request",
-      "schedules.survey.decide",
+      "schedules.job.update",
       "commands.decide.relation",
       "operations.collection.request",
     ])

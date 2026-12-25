@@ -19,12 +19,6 @@ import {
   type ScheduleView,
   type ScheduleOccurrence,
 } from "../../../../packages/collection/src/schedule-model";
-import type {
-  MaintenanceSurveyProposalView,
-  MaintenanceSurveyView,
-  ProposalReason,
-  SurveyFailureCode,
-} from "../../../../packages/collection/src/maintenance-survey-model";
 import { ApiError, errorCode } from "../api";
 import {
   acceptedCollectionMessage,
@@ -443,31 +437,6 @@ const ruleChange = (r: Omit<MaintenanceRule, "id" | "revision">): string =>
  * function keeps one identity, so React does not call it again on re-render.
  */
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
-/**
- * A proposal as the read back shows it: still `listed` (undecided), decided
- * with the rule revision accepting it would write (`accepted`), or `decided`
- * some other way; null when the read failed, or when the snapshot leaves out
- * undecided proposals past the shown bound and does not list this one.
- */
-function decidedAfterReadBack(
-  snapshot: ScheduleSnapshot | null,
-  proposal: MaintenanceSurveyProposalView,
-): "listed" | "accepted" | "decided" | null {
-  const survey = snapshot?.survey;
-  if (!snapshot || !survey) return null;
-  if (survey.proposals.some((p) => p.id === proposal.id)) return "listed";
-  if (survey.attention > survey.proposals.length) return null;
-  const accepted = ruleChange({ ...proposal, verifiedAt: proposal.fetchedAt });
-  // A `new` proposal's rule is created under `<source>-survey-<id>` (the
-  // Processor's `proposedRuleId`).
-  const ruleId = proposal.ruleId ?? `${proposal.source}-survey-${proposal.id}`;
-  return snapshot.maintenance.some(
-    (r) =>
-      r.id === ruleId && r.revision === proposal.baseRevision + 1 && ruleChange(r) === accepted,
-  )
-    ? "accepted"
-    : "decided";
-}
 /** A daily pattern's runs, its first time first, as `patternOf` takes them back. */
 function dailyRuns(pattern: Extract<SchedulePattern, { kind: "daily" }>): DailyRun[] {
   return [{ time: pattern.time, weekdays: pattern.weekdays }, ...(pattern.extraRuns ?? [])];
@@ -783,227 +752,6 @@ function description(rule: Pick<MaintenanceRule, "pattern">): string {
   if (p.kind === "weekly")
     return `毎週 ${p.weekdays.map((d) => DAYS[d]).join("・")} ${p.start} ～ ${p.end}${p.end < p.start ? "（翌日）" : ""}`;
   return `毎月 第${p.nth}${DAYS[p.weekday]}曜${p.offsetDays ? `の${p.offsetDays}日後` : ""} ${p.start} ～ ${p.end}${p.end < p.start ? "（翌日）" : ""}`;
-}
-const FRESHNESS = {
-  disabled: "自動取得なし（確認待ち）",
-  never: "まだ取得できていません",
-  fresh: "最新",
-  stale: "古い情報（再調査が成功していません）",
-};
-const FAILURE: Record<SurveyFailureCode, string> = {
-  network_error: "接続できませんでした",
-  timeout: "応答がありませんでした",
-  http_error: "ページを取得できませんでした",
-  redirected: "別のページへ移動していました",
-  too_large: "ページが大きすぎます",
-  unsupported_content_type: "読めない形式のページです",
-  empty_body: "ページが空でした",
-  store_failed: "取得内容を保存できませんでした",
-  decode_failed: "文字を読めませんでした",
-  no_window_recognized: "停止時間を読み取れませんでした",
-  too_many_windows: "停止時間が多すぎて読み取りを止めました",
-};
-const KIND = {
-  new: "新しい停止時間",
-  changed: "停止時間の変更",
-  absent: "ページに見当たらない停止時間（無効にする提案）",
-};
-const REASON: Record<ProposalReason, string> = {
-  year_inferred: "年の記載がありません",
-  weekday_mismatch: "日付と曜日が合いません",
-  end_next_day_inferred: "終了が翌日かどうか明記されていません",
-  timezone_mismatch: "別の時間帯で書かれています",
-  exception_stated: "例外の記載があります",
-  may_change: "変更・延長の可能性が書かれています",
-  cancellation_stated: "中止・延期の記載があります",
-  partial_service: "一部サービスのみの停止です",
-  long_window: "3日を超える停止です",
-  contradictory_windows: "同じページに異なる時間があります",
-  ambiguous_rule_match: "どの設定の変更か特定できません",
-  rule_disabled_by_operator: "無効にした設定と同じです",
-  rule_absent_from_page: "ページに記載が見つかりません",
-};
-function SurveyProposal({
-  value,
-  report,
-  refresh,
-  earlier,
-}: {
-  value: MaintenanceSurveyProposalView;
-  /** Where the decision's result is said: the section, which outlives a decided proposal. */
-  report: (text: string) => void;
-  refresh: () => Promise<unknown>;
-  /** The page shows an earlier answer: the list of proposals may be out of date. */
-  earlier: boolean;
-}): ReactNode {
-  const [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(""),
-    client = useQueryClient();
-  async function decide(decision: "accept" | "reject") {
-    if (earlier) return;
-    if (
-      decision === "accept" &&
-      !window.confirm(`${name(value.source)}のメンテナンス時間をこの提案のとおりに変更しますか？`)
-    )
-      return;
-    setBusy(true);
-    setMessage("");
-    // A decided proposal leaves the list, and its result with it: the section
-    // says what was decided, prefixed with which proposal it was.
-    const said = (text: string) => report(`${name(value.source)}の${KIND[value.kind]}：${text}`);
-    try {
-      const answer = await request<{ decided: string; reservation?: string }>(
-        `/proposals/${value.id}`,
-        { decision },
-      );
-      said(
-        answer.decided === "accepted"
-          ? `採用し、メンテナンス時間に反映しました。${answer.reservation === "pending" ? RESERVATION_PENDING : ""}`
-          : "却下しました。メンテナンス時間は変わりません。",
-      );
-      await refresh();
-    } catch (error) {
-      if (!outcomeUnknown(error) && !conflict(error)) {
-        setMessage(failure(error));
-        return;
-      }
-      // The answer does not say whether the decision is stored (a lost
-      // answer, or a 409 that an earlier attempt's own decision may explain):
-      // read the proposals and rules back.
-      const snapshot = await readBack(client);
-      const decided = decidedAfterReadBack(snapshot, value);
-      if (decided === null) {
-        const unknown = "決定されたか確認できません。表示を更新して確認してください。";
-        // A failed read keeps the list shown, this proposal in it; a read
-        // that does not list it (past the shown bound, or without the
-        // re-survey part) removes it, and a message of its own with it.
-        if (snapshot) said(unknown);
-        else setMessage(unknown);
-      } else if (decided === "listed")
-        setMessage(
-          conflict(error)
-            ? failure(error)
-            : "読み直した時点では決定されていません。もう一度選べます。",
-        );
-      else
-        said(
-          decided === "accepted"
-            ? "この提案は採用済みで、メンテナンス時間に反映されています。"
-            : "この提案は決定済みで、確認待ちの一覧から外れました。採用・却下のどちらになったかは、メンテナンス時間の一覧で確認してください。",
-        );
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <li>
-      <div>
-        <strong>{name(value.source)}</strong> · {KIND[value.kind]} · {description(value)}
-        <br />
-        <small>
-          {value.status === "review_pending"
-            ? `確認が必要: ${value.reasons.map((r) => REASON[r]).join("、")}`
-            : "公式ページの記載と現在の設定が異なります"}{" "}
-          · 取得 {timeOrUnset(value.fetchedAt)} ·{" "}
-          <a href={value.referenceUrl} target="_blank" rel="noreferrer">
-            公式案内
-          </a>
-          {value.current ? "" : " · この提案の後に設定が変更されたため、採用できません"}
-        </small>
-        <p role="alert">{message}</p>
-      </div>
-      <div className="schedule-actions">
-        <BusyButton
-          busy={busy}
-          disabled={earlier || !value.current}
-          onClick={() => void decide("accept")}
-        >
-          採用
-        </BusyButton>
-        <BusyButton busy={busy} disabled={earlier} onClick={() => void decide("reject")}>
-          却下
-        </BusyButton>
-      </div>
-    </li>
-  );
-}
-function SurveySection({
-  survey,
-  refresh,
-  earlier,
-}: {
-  survey: MaintenanceSurveyView | undefined;
-  refresh: () => Promise<unknown>;
-  earlier: boolean;
-}): ReactNode {
-  // A decision's result takes focus, since the decided proposal's buttons
-  // are gone: each result is a new paragraph (its own key), so a repeated
-  // text takes focus again.
-  const [report, setReport] = useState<{ key: number; text: string } | null>(null);
-  return (
-    <section className="schedule-section" aria-labelledby="maintenance-survey">
-      <h2 id="maintenance-survey">公式サイトの再調査</h2>
-      <p>
-        確認済みの公式ページだけを定期的に取得し、停止時間が変わっていれば提案します。採用するまでメンテナンス時間は変わりません。取得の失敗や空のページは「停止時間なし」とはみなしません。
-      </p>
-      {report ? (
-        <p role="status" tabIndex={-1} key={report.key} ref={focusOnMount}>
-          {report.text}
-        </p>
-      ) : null}
-      {!survey ? (
-        <p className="muted">再調査の状態を読み込めません。</p>
-      ) : (
-        <>
-          {survey.enabled ? null : <p className="muted">自動再調査は停止しています。</p>}
-          <ul className="maintenance-list">
-            {survey.targets.map((t) => (
-              <li key={t.id}>
-                <div>
-                  <strong>{name(t.source)}</strong> · {FRESHNESS[t.freshness]}
-                  <br />
-                  <small>
-                    最終成功 {timeOrUnset(t.lastSuccessAt)}
-                    {t.lastFailureCode
-                      ? ` · 最終失敗 ${timeOrUnset(t.lastFailureAt)}（${FAILURE[t.lastFailureCode]}）`
-                      : ""}
-                    {t.lastChangedAt ? ` · ページ更新を検知 ${timeOrUnset(t.lastChangedAt)}` : ""}
-                    {t.nextDueAt ? ` · 次回 ${timeOrUnset(t.nextDueAt)}` : ""} ·{" "}
-                    <a href={t.url} target="_blank" rel="noreferrer">
-                      公式案内
-                    </a>
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {survey.proposals.length > 0 ? (
-            <>
-              <h3>確認待ちの提案</h3>
-              {earlier ? (
-                <Notice tone="warn" inline>
-                  前回読み込んだ提案です。更新できるまで採用・却下はできません。
-                </Notice>
-              ) : null}
-              <ul className="maintenance-list">
-                {survey.proposals.map((p) => (
-                  <SurveyProposal
-                    key={p.id}
-                    value={p}
-                    refresh={refresh}
-                    earlier={earlier}
-                    report={(text) => setReport((last) => ({ key: (last?.key ?? 0) + 1, text }))}
-                  />
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="muted">確認待ちの提案はありません。</p>
-          )}
-        </>
-      )}
-    </section>
-  );
 }
 /** The alert a submission the client checks stop says; each field says its own problem. */
 const CHECK_FIELDS = "保存していません。各項目の説明に従って入力を直してください。";
@@ -1461,7 +1209,7 @@ export function SchedulesPage(): ReactNode {
   const collectionSends = useRef(new Set<string>());
   const refresh = () => client.invalidateQueries({ queryKey: ["schedules"] });
   // Held while the answer shown is an earlier one: sending a collection
-  // request and deciding a survey proposal. A schedule or maintenance save is
+  // request. A schedule or maintenance save is
   // checked against the revision it was made from, and a lease release against
   // the exact lease reference shown, so the server refuses those (409) when
   // what they were based on changed; they stay available, and a release keeps
@@ -1526,12 +1274,6 @@ export function SchedulesPage(): ReactNode {
       <QueryBoundary query={query} label="収集スケジュール">
         {(data) => (
           <>
-            {data.survey && data.survey.attention > 0 ? (
-              <p className="query-notice" role="status">
-                公式サイトの案内に変更の可能性があります。{data.survey.attention}
-                件の提案を確認してください。
-              </p>
-            ) : null}
             <div className="schedule-grid">
               {data.schedules.map((s) => (
                 <ScheduleCard
@@ -1564,7 +1306,7 @@ export function SchedulesPage(): ReactNode {
                 </button>
               </header>
               <p>
-                公式サイトの再調査は提案だけを行い、ここに表示される設定を自動では変更しません。新しい案内を確認したら、出典・確認日時と合わせて変更してください。
+                ここに登録した時間に重なる収集は延期します。新しい案内を確認したら、出典・確認日時と合わせて変更してください。
               </p>
               {/* Keyed by revision: reopening a rule that changed since the form
                 opened starts from what is stored, so the form never sends an
@@ -1614,7 +1356,6 @@ export function SchedulesPage(): ReactNode {
                 ))}
               </ul>
             </section>
-            <SurveySection survey={data.survey} refresh={refresh} earlier={earlier} />
             <section className="schedule-section">
               <h2>実行結果</h2>
               <label>

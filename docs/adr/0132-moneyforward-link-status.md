@@ -201,8 +201,10 @@ which the `/accounts` page does not show in full:
 - **Off switch:** `LINK_REFRESH_ENABLED` other than `"1"`.
 
 The run logs one `moneyforward-link-refresh` line with counts only: links
-listed, due, pressed, refused and finished. No link id or institution name is
-logged or stored. Which notices a press explains is decided in
+listed, due, pressed, refused and finished, and no link id or institution name.
+It stores the list itself as evidence, before the presses and after them, so
+that an automatic update between two runs, and one planned before the next, can
+be seen later. Which notices a press explains is decided in
 [ADR 0140](0140-login-notice-correlation.md#amendment-2026-12-24--a-recorded-press-explains-the-notice).
 
 A press recomputes the next automatic update. All pressed links that ended
