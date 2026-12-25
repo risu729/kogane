@@ -73,6 +73,17 @@ import {
   type SourceFactRef,
   type UnknownStateReason,
 } from "../../../domain/src/events.ts";
+import type { CardUseNoticeKind } from "../../../domain/src/card-use-notice.ts";
+import {
+  cardUseNoticeList,
+  noticesSince,
+  SHOWN_NOTICE_ISSUERS,
+  statementRowsSince,
+  type CardUseNoticeList,
+  type NoticeStatementRow,
+  type ShownNoticeIssuer,
+  type StoredCardUseNotice,
+} from "../../../domain/src/card-use-notice-view.ts";
 import { canonicalJson } from "../../../domain/src/context.ts";
 import { hasExactKeys, isOneOf, isRecord, isSafeInt, isText } from "../../../domain/src/guards.ts";
 import { validLocalDateText, type TemporalValue } from "../../../domain/src/time.ts";
@@ -89,9 +100,10 @@ import {
   CURRENT_CARD_USAGE_SQL,
   type CurrentCardUsageRow,
 } from "../../../read-model/src/card-usage.ts";
+import { activeStateProjection } from "../../../read-model/src/concepts.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { cardUsageFactOf } from "../card-usage-fact.ts";
-import { readAccountLabels } from "./account-labels.ts";
+import { readAccountLabels, readVpassCardNames } from "./account-labels.ts";
 import { loadPendingPostedCandidates } from "./card-purchase-candidates.ts";
 import { decodeCursorJson, encodeCursorJson } from "./cursor.ts";
 
@@ -115,6 +127,8 @@ export const CARD_PURCHASE_SUMMARY_LIMIT = 10_000;
  * (`complete: false`), never a count scaled up or left at zero.
  */
 export const CARD_PURCHASE_UNRECOGNIZED_LIMIT = 1_000;
+/** Stored card-use notices one answer compares; more are refused, never partly summed. */
+const CARD_USE_NOTICE_LIMIT = 1_000;
 export const CARD_PURCHASE_PERIOD = /^[0-9]{4}-(?:0[1-9]|1[0-2])$/u;
 export const CARD_PURCHASE_EVENT_ID = /^(?:purchase|refund)_[0-9a-f]{64}$/u;
 /** The provider usage and statement dates are Japanese civil dates. */
@@ -133,6 +147,12 @@ export interface CardPurchaseQuery {
   period?: string;
   /** One event, `purchase_<sha256>` or `refund_<sha256>`. */
   eventId?: string;
+}
+
+/** What a read takes besides its request. */
+export interface CardPurchaseReadOptions {
+  /** The time of the read, which the notice window ends at. */
+  now?: Date;
 }
 
 /**
@@ -237,8 +257,24 @@ interface SettlementRow {
 interface CurrentRow extends CurrentCardUsageRow {
   on_page: number;
   unrecognized: number;
+  notice_row?: number;
   unrecognized_total: number;
   position: number;
+}
+interface NoticeRow {
+  id: number;
+  artifact_id: number;
+  mail_ref: string;
+  issuer_source_id: ShownNoticeIssuer;
+  notice_kind: CardUseNoticeKind;
+  card_name: string;
+  usage_date: string;
+  used_at: string;
+  amount_text: string;
+  currency: string;
+  merchant: string | null;
+  delivered_to: string;
+  observed_at: string;
 }
 
 /**
@@ -384,23 +420,45 @@ export const SETTLEMENT_SQL = `SELECT account_id,source_id,period,id,facts_json,
  * (`classifyCardUsage`, the writer's own rule); `unrecognized_total` counts
  * them all, before that bound.
  */
-export const CURRENT_SQL = `WITH usage AS MATERIALIZED (
+const currentPassSql = (noticeRow: string) => `WITH usage AS MATERIALIZED (
   SELECT * FROM (${CURRENT_CARD_USAGE_SQL})
  ), marked AS (
   SELECT u.*,
    coalesce(u.recognition_key IN (SELECT value FROM json_each(?3)),0) AS on_page,
    (u.recognition_key IS NULL
     OR NOT EXISTS(SELECT 1 FROM current_card_purchase_keys k WHERE k.recognition_key=u.recognition_key))
-    AS unrecognized
+    AS unrecognized${noticeRow === "" ? "" : `,\n   ${noticeRow} AS notice_row`}
   FROM usage u
  ), ranked AS (
   SELECT marked.*,
    sum(unrecognized) OVER () AS unrecognized_total,
    ROW_NUMBER() OVER (PARTITION BY unrecognized ORDER BY observation_id) AS position
-  FROM marked WHERE on_page OR unrecognized
+  FROM marked WHERE on_page OR unrecognized${noticeRow === "" ? "" : " OR notice_row"}
  )
- SELECT * FROM ranked WHERE on_page OR position <= ?4
+ SELECT * FROM ranked WHERE on_page OR position <= ?4${noticeRow === "" ? "" : " OR notice_row"}
  ORDER BY observation_id`;
+export const CURRENT_SQL = currentPassSql("");
+
+/**
+ * The same pass, which also returns what the card-use notices are compared
+ * with (ADR 0159): each SMBC card's rows used on or after `?5`, and its row of
+ * the newest snapshot, which says when the card's statement was last read.
+ */
+export const CURRENT_WITH_NOTICE_ROWS_SQL =
+  currentPassSql(`(u.source_id='vpass' AND u.account_id IS NOT NULL
+    AND (coalesce(u.as_of>=?5,0) OR ROW_NUMBER() OVER (
+     PARTITION BY u.source_id,u.account_id ORDER BY u.snapshot_fetched_at DESC,u.observation_id DESC)=1))`);
+
+/**
+ * The stored notices of the shown issuers used on or after `?1` (ADR 0159).
+ * Only the published parse of each mail counts, as in every current list.
+ */
+export const CARD_USE_NOTICES_SQL = `SELECT n.id,fa.id AS artifact_id,n.mail_ref,n.issuer_source_id,n.notice_kind,
+  n.card_name,n.usage_date,n.used_at,n.amount_text,n.currency,n.merchant,n.delivered_to,n.observed_at
+ FROM card_use_notice_observations n CROSS JOIN ${activeStateProjection.parseChain}
+ WHERE p.id=n.parse_run_id AND n.issuer_source_id IN (${SHOWN_NOTICE_ISSUERS.map((issuer) => `'${issuer}'`).join(",")})
+  AND n.usage_date>=?1 AND ${activeStateProjection.predicate}
+ ORDER BY n.id LIMIT ?2`;
 
 function quantity(
   unitRef: string,
@@ -620,22 +678,24 @@ async function statementChain(
 
 /**
  * One pass over current usage: which of `keys` the provider still displays,
- * and every unrecognised current row with the reason the writer skips it.
+ * and every unrecognised current row with the reason the writer skips it. With
+ * `noticesFrom`, also the rows the card-use notices are compared with.
  */
 async function currentUsage(
   sql: SqlExecutor,
   keys: readonly string[],
+  noticesFrom: string | null = null,
 ): Promise<{
   currentKeys: Set<string>;
+  noticeRows: CurrentRow[];
   unrecognizedCurrentRows: number;
   unrecognizedReasons: CardPurchaseUnrecognizedReasons;
 }> {
-  const current = await sql.all<CurrentRow>(CURRENT_SQL, [
-    0,
-    -1,
-    JSON.stringify([...new Set(keys)]),
-    CARD_PURCHASE_UNRECOGNIZED_LIMIT,
-  ]);
+  const args = [0, -1, JSON.stringify([...new Set(keys)]), CARD_PURCHASE_UNRECOGNIZED_LIMIT];
+  const current =
+    noticesFrom === null
+      ? await sql.all<CurrentRow>(CURRENT_SQL, args)
+      : await sql.all<CurrentRow>(CURRENT_WITH_NOTICE_ROWS_SQL, [...args, noticesFrom]);
   const currentKeys = new Set(
     current.flatMap((row) =>
       row.on_page === 1 && row.recognition_key !== null ? [row.recognition_key] : [],
@@ -652,7 +712,61 @@ async function currentUsage(
     ),
     unrecognizedCurrentRows,
   );
-  return { currentKeys, unrecognizedCurrentRows, unrecognizedReasons };
+  const noticeRows = current.filter((row) => row.notice_row === 1);
+  return { currentKeys, noticeRows, unrecognizedCurrentRows, unrecognizedReasons };
+}
+
+/** The stored notices of the shown issuers, of uses on or after `since`. */
+async function storedNotices(sql: SqlExecutor, since: string): Promise<StoredCardUseNotice[]> {
+  const rows = await sql.all<NoticeRow>(CARD_USE_NOTICES_SQL, [since, CARD_USE_NOTICE_LIMIT + 1]);
+  // A subtotal over part of the notices would look complete.
+  if (rows.length > CARD_USE_NOTICE_LIMIT) throw new CardPurchaseLimitError();
+  return rows.map((row) => {
+    const amount = decimalFromString(row.amount_text);
+    if (!amount.ok) throw new Error("card_use_notice_amount_invalid");
+    return {
+      observationId: row.id,
+      artifactId: row.artifact_id,
+      mailRef: row.mail_ref,
+      sourceId: row.issuer_source_id,
+      noticeKind: row.notice_kind,
+      cardName: row.card_name,
+      usageDate: row.usage_date,
+      usedAt: row.used_at,
+      amount: amount.value,
+      currency: row.currency,
+      merchant: row.merchant,
+      deliveredTo: row.delivered_to,
+      receivedAt: row.observed_at,
+    };
+  });
+}
+
+/** The notices beside the statement rows of `currentUsage` (ADR 0159). */
+async function noticeList(
+  sql: SqlExecutor,
+  since: string,
+  notices: readonly StoredCardUseNotice[],
+  current: readonly CurrentRow[],
+): Promise<CardUseNoticeList> {
+  const rows: NoticeStatementRow[] = [];
+  const readAt = new Map<string, string>();
+  for (const row of current) {
+    const { accountId, usageDate, amount } = cardUsageFactOf(row);
+    if (accountId === null) continue;
+    const newest = readAt.get(accountId);
+    if (newest === undefined || newest < row.snapshot_fetched_at)
+      readAt.set(accountId, row.snapshot_fetched_at);
+    if (usageDate !== null && amount.unitRef === "JPY" && amount.value.status === "exact")
+      rows.push({ accountId, usageDate, amount: amount.value.value });
+  }
+  return cardUseNoticeList({
+    since,
+    notices,
+    cards: notices.length === 0 ? new Map() : await readVpassCardNames(sql),
+    rows,
+    readAt,
+  });
 }
 
 /**
@@ -662,6 +776,7 @@ async function currentUsage(
 export async function queryCardPurchases(
   sql: SqlExecutor,
   input: CardPurchaseQuery = {},
+  { now = new Date() }: CardPurchaseReadOptions = {},
 ): Promise<CardPurchasePage> {
   const offset = input.offset ?? 0;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000)
@@ -709,12 +824,20 @@ export async function queryCardPurchases(
   }
   if (details.size !== page.length) throw new Error("card_purchase_facts_invalid");
 
-  // One pass over current usage: the page's current keys, and each
-  // unrecognised row with the reason the writer skips it.
-  const { currentKeys, unrecognizedCurrentRows, unrecognizedReasons } = await currentUsage(
-    sql,
-    keyRows.map((row) => row.recognition_key),
-  );
+  // The uses the issuer has only mailed belong to no statement and to no event:
+  // the first page of the whole list shows them, and no other page.
+  const since = period === null && eventId === null && offset === 0 ? noticesSince(now) : null;
+  const notices = since === null ? [] : await storedNotices(sql, since);
+
+  // One pass over current usage: the page's current keys, each
+  // unrecognised row with the reason the writer skips it, and the statement
+  // rows the notices are compared with.
+  const { currentKeys, noticeRows, unrecognizedCurrentRows, unrecognizedReasons } =
+    await currentUsage(
+      sql,
+      keyRows.map((row) => row.recognition_key),
+      since === null || notices.length === 0 ? null : statementRowsSince(since),
+    );
 
   // Pending-to-posted candidates touching the page's rows, resolved by the
   // one reader the review plan uses (card-purchase-candidates.ts).
@@ -858,6 +981,7 @@ export async function queryCardPurchases(
       statementTotals,
       settlementAddsPurchaseExpense: false,
     },
+    notices: since === null ? null : await noticeList(sql, since, notices, noticeRows),
     coverage: {
       scope: "card-purchase-recognition",
       completeTransactionHistory: false,

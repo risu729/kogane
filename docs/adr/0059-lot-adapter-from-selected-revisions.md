@@ -35,13 +35,13 @@ What exists today, read from the code:
   `charge`, `refund`, `transfer`, `card_settlement`, `fee`, `platform_payout`
   and `unknown`, and the selector reads any other kind as unreadable (kind
   `unknown`). Widening the kind CHECK and the securities writer are ADR 0054's
-  "Later" items.
-  _Pointer (2026-12-24): the kind `trade` with the states `executed` and
-  `unknown` exists since migration 0180
-  ([ADR 0157](0157-trade-events.md)), so the selector reads it. Its book still
-  has no writer, and every trade stays held. `corporate_action` and `settled`
-  are still reserved names. This also applies to the "Kinds" and "Limits"
-  sections below._
+  "Later" items. _Pointer (2026-12-24): the kind `trade` with the states
+  `executed` and `unknown` exists since migration 0180
+  ([ADR 0157](0157-trade-events.md)), so the selector reads it, and rule
+  `securities-trade-auto-v1` writes it since migration 0185. `lot-adapter-c-v2`
+  still holds every real trade: no instrument class is recorded.
+  `corporate_action` and `settled` are still reserved names. This also applies
+  to the "Kinds" and "Limits" sections below._
 - A seal pins identity revisions as `{subject: revision}`; the selector reads
   `instrument_mapping:<identifier id>` pins and compares them with the
   current mapping revision. The selection carries no mapped instrument, no
@@ -198,6 +198,10 @@ every call. `security_quantity_writer_missing` is decided by a count: no
 securities writer's pull request changes it, because once a writer exists an
 account whose holding of the instrument is empty (no claim in scope) must
 answer as an empty book, not `unsupported`.
+_Pointer (2026-12-24): changed with the writer
+([ADR 0157](0157-trade-events.md#the-writer)). The reason is gone; no claim in
+scope is `no_trade_recorded`, an empty book that is `limited` and not
+`complete`, because an account can hold what no recorded trade explains._
 
 The status says what the answer is before what it computed, every
 applicable reason listed (`LOTS_ON_SELECTION_REASONS`, closed, covering the
@@ -303,6 +307,10 @@ adapter a revision that is not the one a revision's seal pins, so that
 revision is `instrument_unresolved`: the pin check is the safeguard.
 
 ## Consequences
+
+_Pointer (2026-12-24): since the writer of
+[ADR 0157](0157-trade-events.md#the-writer), the first point below describes the
+state before it._
 
 - Today's answer for every account is `unsupported`
   (`security_quantity_writer_missing`) with the manifest produced, because no

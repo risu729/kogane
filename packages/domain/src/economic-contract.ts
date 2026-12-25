@@ -28,8 +28,9 @@ export const ECONOMIC_CONTRACT_VERSION = "economic-contract-v1";
  *   * `card-usage` — a card usage row recognised as a purchase or refund;
  *   * `cash-movement` — a posted movement row of a cash or stored-value
  *     account (a card settlement's bank debit, an own transfer's two legs);
- *   * `security-quantity` — a holding-quantity movement row. No writer; CORE
- *     0070 refuses it (`economic_claim_book_unsupported`) until one has its ADR.
+ *   * `security-quantity` — a securities execution row recognised as a trade
+ *     (ADR 0157). CORE 0185 refuses it on any other kind of event
+ *     (`economic_claim_book_unsupported`).
  */
 export const BOOKS = ["card-usage", "cash-movement", "security-quantity"] as const;
 export type Book = (typeof BOOKS)[number];
@@ -552,7 +553,7 @@ export function bookClaimsJson(claims: readonly BookClaim[]): string {
 export const ECONOMIC_GUARD_CODES = [
   /** A claim on a missing or superseded revision, or a key the cited row does not have. */
   "economic_claim_invalid",
-  /** A book no writer is admitted for yet (`security-quantity`). */
+  /** A `security-quantity` claim on an event that is not a `trade` (CORE 0185). */
   "economic_claim_book_unsupported",
   /** The (book, key) already has a live holder outside this revision or commit. */
   "economic_claim_held",

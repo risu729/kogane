@@ -49,6 +49,7 @@ const SOURCES: Record<string, string> = {
   "smbc-bank": "三井住友銀行",
   "sony-bank": "ソニー銀行",
   "st-george": "St.George Bank",
+  "sumishin-sbi-bank": "ドコモSMTBネット銀行",
 };
 const KINDS: Record<PortfolioItem["kind"], string> = {
   security: "株式",

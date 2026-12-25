@@ -27,6 +27,15 @@ import {
   smartExUsage,
 } from "./smart-ex-fixture.ts";
 import {
+  sumishinSbiBankActivity,
+  sumishinSbiBankBalance,
+} from "../src/parsers/sumishin-sbi-bank.ts";
+import {
+  sumishinSbiBalance,
+  sumishinSbiEmptyMonth,
+  sumishinSbiMonth,
+} from "./sumishin-sbi-bank-fixture.ts";
+import {
   eposMonthlyUsage,
   eposPayments,
   eposPaymentHistory,
@@ -698,6 +707,36 @@ export const CONTRACT_PARSERS: ContractParser[] = [
       "window-rows": json(smartExUsage()),
       "explicit-empty": json(smartExEmptyUsage()),
       "count-differs": json({ ...smartExUsage(), count: "合計5件" }),
+    },
+  ),
+  cases(
+    sumishinSbiBankBalance,
+    meta("sumishin-sbi-bank", "balance", {
+      artifactKey: "balance.json",
+      fetchUnitKey: "balance",
+    }),
+    {
+      "main-yen": json(sumishinSbiBalance()),
+      "yen-row-missing": json({
+        ...sumishinSbiBalance(),
+        params: { ...sumishinSbiBalance().params, mainAccountData: [] },
+      }),
+    },
+  ),
+  cases(
+    sumishinSbiBankActivity,
+    meta("sumishin-sbi-bank", "activity", {
+      artifactKey: "activity/JPY/2096-02.json",
+      fetchUnitKey: "activity:JPY:2096-02",
+      period: "2096-02",
+    }),
+    {
+      "complete-rows": json(sumishinSbiMonth()),
+      "explicit-empty": json(sumishinSbiEmptyMonth()),
+      "count-differs": json({
+        ...sumishinSbiMonth(),
+        params: { ...sumishinSbiMonth().params, ttlNumOfTransDtl: "4" },
+      }),
     },
   ),
   cases(

@@ -2,7 +2,9 @@
 
 - Status: accepted (merged 2026-10-09 in #592); amended by
   [ADR 0154](0154-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)
-  (adapter `reconstruction-adapter-b-v3` reads own transfers)
+  (adapter `reconstruction-adapter-b-v3` reads own transfers) and
+  [ADR 0157](0157-trade-events.md#the-writer) (selector v2 and adapter v4 read
+  securities trades)
 - Date: 2026-10-09
 - Issue: #550 (state at a date: reconstruct balances and
   holdings from adopted events), the selector and B adapter slice

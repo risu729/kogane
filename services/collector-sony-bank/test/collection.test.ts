@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { readTerminal } from "../../../packages/collection/src/index";
 import { scheduledResult } from "../../../packages/collection/src/schedule-result";
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { collectSonyBank } from "../src/sony-bank";
 import { failure, SonyBankDiagnostics } from "../src/diagnostics";
-import { alarmCollection, runSharedCollection } from "../src/worker";
+import { alarmCollection, runSharedCollection, type ReadWindow } from "../src/worker";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { artifactDataset } from "../../../packages/application/src/collection/descriptors";
 
@@ -507,7 +507,7 @@ describe("Sony CSV completeness reaches the shared terminal", () => {
                 loginPwd: privateValue,
               }),
             } as unknown as Env,
-            { from: "2099-01-01", to: "2099-01-02" },
+            { range: "all", from: "2099-01-01", to: "2099-01-02" },
           ),
         );
         // A refused month-window CSV stops the core at `monthly-history`; the
@@ -666,7 +666,7 @@ describe("scheduled retained history", () => {
             }),
             DATA: data,
           } as unknown as Env,
-          { from: "2099-04-01", to: "2099-04-02" },
+          { range: "all", from: "2099-04-01", to: "2099-04-02" },
         ),
       );
       // The retained step stopped the run: the balance and the complete
@@ -725,6 +725,78 @@ describe("scheduled retained history", () => {
   });
 });
 
+describe("how far back a run reads (ADR 0158)", () => {
+  async function run(at: string, requested: boolean) {
+    const mock = provider(4);
+    const data = new FakeR2Bucket();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fetcher as typeof fetch;
+    setSystemTime(new Date(at));
+    try {
+      const { value } = await capture(() =>
+        alarmCollection(
+          {
+            COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v2",
+            SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
+              branchNum: "001",
+              accountNum: "1234567",
+              loginPwd: privateValue,
+            }),
+            DATA: data,
+          } as unknown as Env,
+          "0 21 * * *",
+          Date.parse(at),
+          requested,
+        ),
+      );
+      const read = await readTerminal(data, "sony-bank", value.runIds[0]!);
+      if (read.outcome !== "found") throw new Error("terminal missing");
+      const terminal = read.manifest;
+      return {
+        starts: [...new Set(mock.historyRequests.map(({ body }) => body.inquiryStrtdtCat))],
+        terminal,
+        keys: terminal.artifacts.map((entry) => entry.artifactKey),
+      };
+    } finally {
+      setSystemTime();
+      globalThis.fetch = originalFetch;
+    }
+  }
+
+  test("a daily run requests one closed window and says so", async () => {
+    // 2027-01-05T06:00+09:00.
+    const { starts, terminal, keys } = await run("2027-01-04T21:00:00Z", false);
+    expect(starts).toEqual(["2026-12-01"]);
+    expect(terminal.providerOutcome).toBe("success");
+    expect(terminal.requestedScope).toMatchObject({
+      scopeKind: "date_range",
+      startValue: "2026-12-01",
+      endValue: "2027-01-04",
+    });
+    expect(terminal.ranges).toContainEqual(
+      expect.objectContaining({
+        rangeKey: "request-window",
+        startValue: "2026-12-01",
+        endValue: "2027-01-04",
+      }),
+    );
+    expect(keys).toContain("yen-history.csv");
+    expect(keys.filter((key) => key.startsWith("monthly-"))).toEqual([]);
+  });
+
+  test("a requested run also requests all retained history", async () => {
+    const { starts, terminal, keys } = await run("2027-01-04T21:00:00Z", true);
+    expect(starts).toEqual(["2027-01-01", undefined]);
+    expect(terminal.requestedScope).toMatchObject({
+      scopeKind: "full_snapshot",
+      startValue: null,
+      endValue: "2027-01-04",
+    });
+    expect(keys).toContain("yen-history.csv");
+    expect(keys).toContain("monthly-yen-history.csv");
+  });
+});
+
 describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-11-18)", () => {
   const env = (data: FakeR2Bucket) =>
     ({
@@ -736,7 +808,11 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
       }),
       DATA: data,
     }) as unknown as Env;
-  async function run(failingPath: string | null, walletOptions?: (page: number) => string) {
+  async function run(
+    failingPath: string | null,
+    walletOptions?: (page: number) => string,
+    read: ReadWindow = { range: "all", from: "2099-04-01", to: "2099-04-02" },
+  ) {
     const mock = provider(2, 200, false, {
       currencyTotals: { JPY: 2, USD: 1 },
       ...(walletOptions && { walletOptions }),
@@ -752,9 +828,7 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
         ? Response.json({ errors: [{ code: privateValue }] }, { status: 500 })
         : mock.fetcher(input, init)) as typeof fetch;
     try {
-      const { value, records } = await capture(() =>
-        runSharedCollection(env(data), { from: "2099-04-01", to: "2099-04-02" }),
-      );
+      const { value, records } = await capture(() => runSharedCollection(env(data), read));
       expect(JSON.stringify(records)).not.toContain(privateValue);
       return { value, records, data, mock };
     } finally {
@@ -809,6 +883,32 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
     expect(keys).toContain("yen-history-page-0001.json");
     expect(keys.some((key) => key.startsWith("wallet-history-"))).toBe(false);
     expect(mock.requests.filter((path) => path.startsWith("/statement"))).toHaveLength(1);
+  });
+
+  test("a daily run stopped at WALLET keeps its one window under the canonical names", async () => {
+    const { value, data } = await run("debit-sso/login-usage-dtl-inq", undefined, {
+      range: "recent",
+      from: "2099-03-01",
+      to: "2099-04-02",
+    });
+    expect(value.status).toBe("partial");
+    expect(value.transactionCount).toBe(2);
+    const terminal = coreTerminal(data, value.terminalKey);
+    expect(terminal.safeErrorCode).toBe("core_wallet_failed");
+    expect(terminal.requestedScope).toMatchObject({
+      scopeKind: "date_range",
+      startValue: "2099-03-01",
+    });
+    expect(storedManifest(data, terminal).coreSteps).toEqual({
+      completed: ["login", "gross-balance", "monthly-history"],
+      failed: "wallet",
+      notAttempted: [],
+    });
+    const keys: string[] = terminal.artifacts.map(
+      (entry: { artifactKey: string }) => entry.artifactKey,
+    );
+    expect(keys).toContain("yen-history.csv");
+    expect(keys.some((key) => key.startsWith("monthly-"))).toBe(false);
   });
 
   test("a WALLET failure keeps the balance and both validated history ranges as a partial run", async () => {
@@ -994,7 +1094,7 @@ describe("a stop after each core step keeps exactly the real artifact names (ADR
       }) as typeof fetch;
       try {
         const { value, records } = await capture(() =>
-          runSharedCollection(env(data), { from: "2099-04-01", to: "2099-04-02" }),
+          runSharedCollection(env(data), { range: "all", from: "2099-04-01", to: "2099-04-02" }),
         );
         expect(JSON.stringify(records)).not.toContain(privateValue);
         // The plan was accepted: the run's terminal is written.
@@ -1325,7 +1425,7 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
               loginPwd: privateValue,
             }),
           } as unknown as Env,
-          { from: "2099-04-01", to: "2099-04-02" },
+          { range: "all", from: "2099-04-01", to: "2099-04-02" },
         ),
       );
       const supplementFailed = Boolean(options.csvShort || options.documentTotal || options.badPdf);

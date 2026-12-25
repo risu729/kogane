@@ -41,6 +41,7 @@ export {
 } from "./guards.ts";
 export type { Guard, UnknownRecord } from "./guards.ts";
 export * from "./own-transfer-proposals.ts";
+export * from "./securities-trade.ts";
 export * from "./stated-counterpart.ts";
 export * from "./card-settlement-allocation.ts";
 export * from "./instrument-temporal.ts";

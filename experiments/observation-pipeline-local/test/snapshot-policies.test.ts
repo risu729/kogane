@@ -39,7 +39,7 @@ test("reopening upgrades the local exact-version policies and preserves an opera
     ["sbi-foreign-cash-positions", "0.3.0", "0.3.1"],
     ["sbi-shinsei-exchange-rate", "1.0.2", "1.0.3"],
     ["prestia-bank-balances", "1.0.0", "1.0.1"],
-    ["st-george-balances", "1.0.0", "1.0.1"],
+    ["st-george-balances", "1.0.0", "1.1.0"],
   ] as const;
   for (const [parser, old] of versions)
     store.db
@@ -396,6 +396,13 @@ describe("dataset_snapshot_policies seed", () => {
       readFileSync(
         join(
           import.meta.dir,
+          "../../../packages/storage-d1/migrations/core/0184_sumishin_sbi_bank.sql",
+        ),
+        "utf8",
+      ) +
+      readFileSync(
+        join(
+          import.meta.dir,
           "../../../packages/storage-d1/migrations/core/0133_epos_snapshot_policies.sql",
         ),
         "utf8",
@@ -437,6 +444,7 @@ describe("dataset_snapshot_policies seed", () => {
           "d-point-balance",
           "jal-mileage-bank-miles-balance",
           "smart-ex-points-balance",
+          "sumishin-sbi-bank-balance",
           "epos-monthly-usage",
           "epos-payments",
           "mufg-card-billing-overview",

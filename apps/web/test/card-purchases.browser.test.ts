@@ -8,6 +8,7 @@ import { CARD_PURCHASE_PAGE_SIZE } from "../../../packages/application/src/query
 import type { CardPurchaseView } from "../../../packages/domain/src/card-purchase-view.ts";
 import {
   capturedPurchase,
+  noticeList,
   purchasePage,
 } from "../../../packages/application/test/card-purchase-view-fixture.ts";
 import { settledTest } from "./settle.ts";
@@ -47,12 +48,14 @@ describe.if(runnable)("card purchase explanation", () => {
   let empty = false;
   let tooMany = false;
   let paged = false;
+  let noticed = false;
   const requests: URL[] = [];
   beforeEach(() => {
     advertised = true;
     empty = false;
     tooMany = false;
     paged = false;
+    noticed = false;
     requests.length = 0;
   });
   beforeAll(async () => {
@@ -102,7 +105,7 @@ describe.if(runnable)("card purchase explanation", () => {
               ? Response.json({ apiVersion: 2, ...purchasePage([item]) })
               : Response.json({ error: "not_found" }, { status: 404 });
           }
-          return Response.json({ apiVersion: 2, ...page });
+          return Response.json({ apiVersion: 2, ...page, notices: noticed ? noticeList() : null });
         }
         if (url.pathname.startsWith("/api/"))
           return Response.json({ error: "not_found" }, { status: 404 });
@@ -187,6 +190,41 @@ describe.if(runnable)("card purchase explanation", () => {
     expect(await rows.nth(3).innerText()).toContain("合計に含めていません");
     expect(requests[0]?.searchParams.get("offset")).toBe("0");
     expect(requests[0]?.searchParams.has("period")).toBe(false);
+    await page.close();
+  }, 30_000);
+
+  test("uses only a mail reports have their own list and subtotal, and leave the figures alone", async () => {
+    let page = await open();
+    const figures = () => page.getByRole("list", { name: "状態ごとの利用額" }).allInnerTexts();
+    const before = await figures();
+    expect(await page.getByRole("heading", { name: "通知のみの利用" }).count()).toBe(0);
+    await page.close();
+    noticed = true;
+    page = await open();
+    expect(await figures()).toEqual(before);
+    const subtotal = page.getByRole("list", { name: "通知のみの利用額" });
+    expect((await subtotal.innerText()).replace(/\s+/gu, " ").trim()).toBe(
+      "1,500 JPY 通知のみ（1件）",
+    );
+    const rows = page.getByRole("region", { name: "通知のみの利用の一覧" }).locator("tbody tr");
+    const texts = (await rows.allInnerTexts()).map((text) => text.replace(/\s+/gu, " ").trim());
+    expect(texts).toHaveLength(4);
+    // The minute is Japan's, and each use outside the subtotal says why.
+    expect(texts[0]).toContain("2026/09/23 12:04");
+    expect(texts[0]).toContain("架空の書店");
+    expect(texts[1]).toContain("12.34 USD");
+    expect(texts[1]).toContain("利用先未記録");
+    expect(texts[1]).toContain("外貨のため明細と照合できません");
+    expect(texts[2]).toContain("カード不明");
+    expect(texts[3]).toContain("14日以内に明細を確認できず");
+    expect(await rows.nth(0).getByRole("link").getAttribute("href")).toBe("/artifacts/64");
+    expect(await page.locator("main").innerText()).toContain("3件は、この小計に含めていません。");
+    const prefix = process.env["PURCHASE_SCREENSHOT_PREFIX"];
+    if (prefix) await page.screenshot({ path: `${prefix}-notices.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+    ).toBe(true);
     await page.close();
   }, 30_000);
 

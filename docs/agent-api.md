@@ -29,9 +29,9 @@ and `schedules.read`, with `"*"` for `sources`, `accounts` and
 per read, including cursor offset and pagination lookahead)
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). Each client
 applies the operations of ADR 0063 as itself. The MCP audience is separate from
-the browser audience. The dedicated `kogane-mcp.takuk.me` hostname must be
-attached to the App Worker independently, because the current version deployment
-does not synchronize App triggers. Configuration and deployment are not evidence
+the browser audience. The dedicated `kogane-mcp.takuk.me` hostname is managed
+by infra; no configuration here declares it
+([ci-cd](ci-cd.md#app-hostname)). Configuration and deployment are not evidence
 that a client connected; the ordered live checks in
 [Connecting an MCP client](#connecting-an-mcp-client) still apply. Maintenance
 windows are read under `schedules.read`; revising one, like a job setting, is an
@@ -215,6 +215,7 @@ the other delegated MCP tools are described there too.
 | `kogane.asset-value.read` | `POST /api/agent/v1/asset-value.read` | `kogane.asset-value.read` | `records.read` on `"*"` sources and accounts, while `reportedStateOnDate` is served ([below](#ui-read-pages)) |
 | `kogane.portfolio-valuations.read`       | `POST /api/agent/v1/portfolio-valuations.read`       | `kogane.portfolio-valuations.read`       | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                                                 |
 | `kogane.investment-income.read` | `POST /api/agent/v1/investment-income.read` | `kogane.investment-income.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
+| `kogane.bitcoin-gains.read` | `POST /api/agent/v1/bitcoin-gains.read` | `kogane.bitcoin-gains.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
 | `kogane.events.read`                     | `POST /api/agent/v1/events.read`                     | `kogane.events.read`                     | `records.read` on `"*"` sources and accounts, while `eventsV2` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                     |
 | `kogane.reports.read`                    | `POST /api/agent/v1/reports.read`                    | `kogane.reports.read`                    | `records.read` on `"*"` sources and accounts, while `reportArtifacts` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                              |
 | `kogane.collection-quality.read`         | `POST /api/agent/v1/collection-quality.read`         | `kogane.collection-quality.read`         | `evidence.read` on `"*"` sources and accounts, while its tables exist ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                        |
@@ -250,15 +251,15 @@ that is off is not listed; most are not callable either, but the delegated
 command, decision and schedule-job tools answer a refusal
 ([contract](#contract-for-tools-on-mcp)). `kogane.purchases.explain` follows the
 operator route it shares a query with: while `/api/meta` reports
-`cardPurchaseRecognition: true` (CORE 0047 applied) it is appended to the six
-above, and otherwise its name is `unknown_tool` and its HTTP path answers
-`404 not_found`, after the Access and grant checks every agent path makes.
-`kogane.reconstructed-state.read` follows `GET /api/v2/reconstructed-state` the
-same way: listed after them while `/api/meta` reports
-`reconstructedStateOnDate: true` (the store has the reported state's views),
-otherwise `unknown_tool` and `404 not_found`. `kogane.reported-state.read`
-follows `GET /api/v2/reported-state` on the same condition
-(`reportedStateOnDate`, the same views); it is listed after
+`cardPurchaseRecognition: true` (CORE 0047 and 0182 applied) it is appended to
+the six above, and otherwise its name is `unknown_tool` and its HTTP path
+answers `404 not_found`, after the Access and grant checks every agent path
+makes. `kogane.reconstructed-state.read` follows
+`GET /api/v2/reconstructed-state` the same way: listed after them while
+`/api/meta` reports `reconstructedStateOnDate: true` (the store has the reported
+state's views), otherwise `unknown_tool` and `404 not_found`.
+`kogane.reported-state.read` follows `GET /api/v2/reported-state` on the same
+condition (`reportedStateOnDate`, the same views); it is listed after
 `kogane.instruments.history`, and only to a grant that holds `records.read` over
 every source and account. The seven `kogane.ops.*` tools of
 [ops-api.md](ops-api.md) are published on `/mcp`, whose callers are all
@@ -489,7 +490,11 @@ refund); and per event its state and amount (or last known amount), its provider
 rows and whether the provider still shows them, the statement it was posted to
 or the reason there is none, the settlement review of that statement with the
 bank debit an accepted one cites, its newest revisions, its candidates and its
-`explanationRefs`. `validAgentCardPurchasePage`
+`explanationRefs`. The first page of the whole list also has `notices`, the uses
+that SMBC Card mailed and no statement row shows yet, with a subtotal that no
+other figure or view includes
+([economic events](economic-events.md#uses-only-a-mail-reports)).
+`validAgentCardPurchasePage`
 (`packages/observation-shared/src/card-purchase-contract.ts`) is its contract.
 
 **Proposals are shown, decisions stay with the operator.** Each candidate
@@ -1306,6 +1311,7 @@ function, so they cannot disagree on a row, a page bound or a refusal code.
 | `kogane.asset-value.read` | `GET /api/v2/asset-value`, while `reportedStateOnDate` is served | `records.read` on `"*"` sources and accounts |
 | `kogane.portfolio-valuations.read`     | `GET /api/v2/portfolio-valuations`                                                                                                                          | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.investment-income.read` | `GET /api/v2/investment-income` | `records.read` on `"*"` sources and accounts |
+| `kogane.bitcoin-gains.read` | `GET /api/v2/bitcoin-gains` | `records.read` on `"*"` sources and accounts |
 | `kogane.reports.read`                  | `GET /api/v2/reports`, `/api/v2/reports/{id}`, `/api/v2/reports/{id}/explanation`, while `reportArtifacts` is served; never `/export`                                            | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.collection-quality.read`       | `GET /api/collection-quality` (and `?view=status`), `/api/collection-quality/{source}`, `/api/collection-quality/{source}/accounts`, while the scheduling and run tables exist   | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (no screen reads them)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
@@ -1691,6 +1697,25 @@ movement and a sale also a trade, so they are never added together.
 `capturedAt: null` means that no row was found, not that there was no dividend
 or sale. The gain is before tax; Kogane does not calculate tax
 ([decision](calculation-and-reports.md#no-tax-calculation)).
+
+`kogane.bitcoin-gains.read` takes `{ view, offset? }`, the parameters of
+`GET /api/v2/bitcoin-gains` (ADR 0051, amendment of 2026-12-25): what the BTC at
+SBI VC Trade cost and gained in yen, computed from every stored spot trade under
+the moving average, which every answer names in `method`. `view: summary`,
+unpaged, gives the trade counts (`count` items made of `fills` executions), the
+realised gain and the latest day with what is held and its cost; `offset` with
+it is `400 invalid_query`. `view: days` lists the last balance of each Tokyo day
+with the exchange's yen amount, the cost and the gain not yet taken, or the
+`reasonCode` for none. `view: trades` lists the trades with the yen, the cost a
+sale took, its gain, the running totals and the `fills`. When a balance is not
+explained by the trades, costs and gains are null with that `reasonCode` from
+the last explained balance until an explained balance of zero. Both lists are
+newest first, 100 a page, continued by `next.arguments`; `capturedAt` is the
+newest balance's capture and `tradesCapturedAt` the newest trade's, and pages
+with different ones are of different states. More than one account is
+`409 several_accounts`, an unreadable stored row
+`409 bitcoin_record_unreadable`. It is not a tax result: another cost method
+gives other gains.
 
 `kogane.reported-holdings-change.read` takes `{ from, to, source?, account?,
 detail?, limit?, cursor? }`, the route's parameters
@@ -2628,6 +2653,17 @@ are unchanged.
   `createMcpHandler`, both answering one JSON object per request from one
   server definition. No session (`Mcp-Session-Id` is never minted), no SSE
   stream; `GET`, `HEAD` and `DELETE` are `405`, with `Allow: POST`.
+- The `evidence_request` log line of a request that reaches the SDK says which
+  path answered it (`mcpEra`: `legacy` or `stateless`) and its
+  `MCP-Protocol-Version` header (`mcpVersion`: a revision from a closed list,
+  `none` for a request without the header, as an `initialize` usually is, or
+  `other`), never another header or the client's name. The version an
+  `initialize` body asks for is not logged. The line shows whether requests on
+  the initialize-based revisions still arrive
+  ([#2142](https://github.com/risu729/kogane/issues/2142)), not who sends them:
+  traffic through the Portal shows what the Portal sends, not what its clients
+  use. Count answered requests only (`status` 200 or 202), because a refused
+  body can log either path.
 - A client must send `Accept: application/json, text/event-stream` and
   `Content-Type: application/json` (the SDK answers `406` / `415`
   otherwise), as every MCP client does.
@@ -2746,16 +2782,15 @@ values. These steps do not assert that production or any client has passed.
    Access token 5 minutes; grant session 730 hours on both applications
    since 2026-11-08 14:11 UTC (24 hours before; see
    [Portal grant lifetime](mcp-recovery.md#portal-grant-lifetime-and-re-authentication-2026-11-08)).
-4. _Normal deployment and domain attachment_ — deploy the reviewed commit
+4. _Normal deployment and hostname_ — deploy the reviewed commit
    through the ordinary pipeline and verify the live App bindings agree
    with both production configs: the dedicated `ACCESS_MCP_AUDIENCE` is
    distinct from `ACCESS_AUDIENCE`. No table grants the MCP client any
    more (ADR 0084): every `mcp-client:<sub>` the MCP application admits holds
    the whole-store grant ([Grants](#grants)), so there is no grant binding to
-   verify. The App's version
-   publication does not synchronize triggers: attach the approved custom
-   domain once through the Cloudflare API and verify its destination is
-   `kogane-evidence-browser`. A domain declaration is not that attachment.
+   verify. infra manages the
+   hostname ([ci-cd](ci-cd.md#app-hostname)): a release does not attach it, so
+   verify that it reaches `kogane-evidence-browser`.
 5. _Unauthenticated discovery_ — a POST to
    `https://kogane-mcp.takuk.me/mcp` without credentials must answer `401`
    with `WWW-Authenticate`. Fetch the metadata it names and record whether
@@ -3291,6 +3326,7 @@ is a regression of ADR 0081 that needs the owner's agreement.
    | `/api/v2/asset-value` | `kogane.asset-value.read` ([UI read pages](#ui-read-pages)) |
    | `/api/v2/portfolio-valuations` | `kogane.portfolio-valuations.read` ([UI read pages](#ui-read-pages)) |
    | `/api/v2/investment-income` | `kogane.investment-income.read` ([UI read pages](#ui-read-pages)) |
+   | `/api/v2/bitcoin-gains` | `kogane.bitcoin-gains.read` ([UI read pages](#ui-read-pages)) |
    | `/api/v2/reports`, `/api/v2/reports/:id`, `/api/v2/reports/:id/explanation`                                                                | `kogane.reports.read` ([UI read pages](#ui-read-pages))                                                                                                        |
    | `/api/collection-quality`, `/api/collection-quality/:source`, `/api/collection-quality/:source/accounts`                                   | `kogane.collection-quality.read` ([UI read pages](#ui-read-pages))                                                                                             |
    | `/api/evidence/v1/meta`, `…/sources/:source/runs`, `…/runs/:run/artifacts`, `…/runs/:run/artifacts/:artifact`                              | `kogane.evidence.read` ([UI read pages](#ui-read-pages))                                                                                                       |

@@ -43,6 +43,7 @@ function fileOf(parser: string, name: string): string {
   if (parser === "myjcb-jpoint-history") return "myjcb-jpoint-history-expected.json";
   if (parser.startsWith("d-point-")) return "d-point-expected.json";
   if (parser.startsWith("smart-ex-")) return "smart-ex-expected.json";
+  if (parser.startsWith("sumishin-sbi-bank-")) return "sumishin-sbi-bank-expected.json";
   if (parser.startsWith("epos-")) return "epos-expected.json";
   if (parser === "vpass-credit-snapshot") return "vpass-credit-expected.json";
   if (parser === "moneyforward-detail-balances") return "moneyforward-detail-expected.json";

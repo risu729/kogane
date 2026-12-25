@@ -30,6 +30,8 @@ import { safeFailureCode } from "./collection/failure-code.ts";
 import type { CardDebitAccountSweepResult } from "./card-debit-account-job.ts";
 import type { CardSettlementAutoResult } from "./card-settlement-auto.ts";
 import { OWN_TRANSFER_AUTO_SKIPS, type OwnTransferAutoResult } from "./own-transfer-auto.ts";
+import type { SecuritiesTradeAutoResult } from "./securities-trade-auto.ts";
+import { SECURITIES_TRADE_SKIPS } from "../../../packages/domain/src/securities-trade.ts";
 import {
   CARD_SETTLEMENT_UNMATCHED_CODES,
   type CardSettlementSweepResult,
@@ -143,6 +145,10 @@ export const LANE_TICK_COUNTS = {
   own_transfer_auto: countsOf<OwnTransferAutoResult>(["read", "pairs", "adopted", "refused"], {
     skipped: OWN_TRANSFER_AUTO_SKIPS,
   }),
+  securities_trade_auto: countsOf<SecuritiesTradeAutoResult>(
+    ["listed", "recognized", "revised", "withdrawn", "unlisted", "refused"],
+    { skipped: SECURITIES_TRADE_SKIPS },
+  ),
   purchase_recognition: countsOf<CardPurchaseSweepResult>(
     [
       "scanned",

@@ -193,10 +193,10 @@ Metadata and costs remain Workers Logs only; persisted lane ticks retain
 their existing counts and retention.
 
 The Processor's `fetch` routes (the App's service-binding calls) are not
-metered: registration does not run there. The Processor declares no Service
-Binding, so none of its invocations calls another Worker;
-`scripts/service-binding-chain.test.ts` pins the longest chain in the account
-at two (App → Processor).
+metered: registration does not run there. Only the schedule alarms and the
+operations lane call other Workers, one collector at a time.
+`scripts/service-binding-chain.test.ts` pins the longest chain at four (App →
+Processor → collector → Recludat's vault).
 
 The persisted side is on the health route. The Processor's `/internal/health`,
 which the App relays at `GET /api/ops/v1/health`
@@ -507,7 +507,7 @@ next to its coarse `collector-diagnostic` stage lines. Today:
 - PRESTIA bank: every request inside one `collect` operation;
 - Money Forward: every request, under its stage, inside one `collect`
   operation, and `account-details`, `monthly-fragments`, `asset-histories` and
-  `link-lists` counts;
+  `links` counts;
 - SBI VC Trade: every gateway request of a collection run, under its
   diagnostic stage (`gateway-cash-balances`, …); all go to one gateway path,
   so the stage names the read. Keepalive and re-authentication are not

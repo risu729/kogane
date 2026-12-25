@@ -13,7 +13,11 @@ import {
 } from "../../../packages/read-model/src/index";
 import { HttpError } from "./http";
 
-export type { FilterOptionsKind, ObservationReader } from "../../../packages/read-model/src/index";
+export type {
+  ContextRecords,
+  FilterOptionsKind,
+  ObservationReader,
+} from "../../../packages/read-model/src/index";
 export type {
   ObservationKind,
   Overview,

@@ -299,9 +299,9 @@ function canonicalHistoryFilename(dataset: string): string | null {
 /**
  * A core run that stopped at a step keeps only what its finished steps
  * produced (ADR 0099, amendment 2026-11-18). In particular a canonical history
- * name (the parser input) appears only once the retained step finished, the
- * month window's files keep their `monthly-` prefix, and no collection summary
- * is written, so nothing in the run reads like a complete collection. The
+ * name (the parser input) appears only once the step that writes it finished,
+ * the month window beside a full history keeps its `monthly-` prefix, and no
+ * collection summary is written, so nothing in the run reads like a complete collection. The
  * check is on the stored file name, which is what the Processor reads, and
  * the name must be exactly the one its dataset is stored under. A stopped run
  * is never `success`. Throws a stable code, never a name.

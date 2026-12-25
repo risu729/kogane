@@ -53,7 +53,7 @@ const CONTAINERS = [
     source: "st-george",
     dataset: "account-snapshot",
     parser: "st-george-balances",
-    version: "1.0.1",
+    version: "1.1.0",
     metric: "account_balance",
   },
   {

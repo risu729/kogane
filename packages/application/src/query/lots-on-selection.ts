@@ -11,9 +11,10 @@
 //   lots        the C adapter and `computeLots` under the caller's explicit
 //               policy, with the outer manifest (`lotsOnSelection`).
 //
-// Today no writer admits the `security-quantity` book (CORE 0070 refuses it),
-// so the answer is `unsupported` (`security_quantity_writer_missing`) with
-// the manifest still produced: the path runs end to end on any store. Without
+// The trades rule `securities-trade-auto-v1` records (ADR 0157) are read and
+// held: no instrument class is recorded, so the answer is `needs_review`. An
+// account without a trade event answers `limited` (`no_trade_recorded`): no
+// recorded trade is not the same as no holding. The manifest is produced in both. Without
 // CORE 0070 it is `unavailable` (`economic_guard_missing`). No route, page or
 // service calls this yet.
 import { canonicalDigest } from "../../../domain/src/context.ts";

@@ -47,6 +47,7 @@ const OBSERVED_LANES = [
   "card_settlement_sweep",
   "card_settlement_auto",
   "own_transfer_auto",
+  "securities_trade_auto",
   "purchase_recognition",
   "reward_claims_sweep",
   "reward_read_projection",

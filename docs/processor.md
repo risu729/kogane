@@ -314,10 +314,9 @@ catalogued every page group and five artifacts through Service Binding calls
 in one invocation, against Cloudflare's limit of 32 Worker invocations per
 request. That importer, its signed continuations and its queue are gone
 (§8, [legacy-retirement.md](legacy-retirement.md)). Registration now runs in
-process here, and the Processor declares no Service Binding, so it makes no
-such call at all; `scripts/service-binding-chain.test.ts` fails if a
-collector or the Processor ever gains one, and pins the longest chain in the
-account at two Workers (App → Processor).
+process here and makes no such call at all. The Processor's bindings only start
+collectors. `scripts/service-binding-chain.test.ts` checks both and
+[counts the longest chain](operations.md#11-invocation-budget-probe-issue-87).
 
 The question the issue asked still applied to the successor: registration was
 bounded by artifact count (500 per call) and nothing else. Every call added
@@ -633,7 +632,7 @@ contract in `packages/collection/src/stages.ts`, before this table is reached.
 ```text
 observation_sweep → collection_scan → identity_sweep → instrument_auto_adoption
   → account_connection_review → balance_projection → reconciliation_sweep → card_debit_account_sweep → card_settlement_sweep
-  → card_settlement_auto → own_transfer_auto → purchase_recognition
+  → card_settlement_auto → own_transfer_auto → securities_trade_auto → purchase_recognition
   → reward_claims_sweep → reward_read_projection → price_promotion
   → report_job → operation_dispatch → decision_outbox
   → audit_overflow
@@ -728,6 +727,14 @@ accounts whose rows name each other, reading only what changed since its cursor
 [economic events](economic-events.md#automatic-own-transfers),
 [ADR 0154](adr/0154-own-transfer-auto-rule.md)).
 
+`securities_trade_auto` shares the same flag and runs next: rule
+`securities-trade-auto-v1` keeps one `trade` event per execution SBI Securities
+lists and withdraws the event of a row another one replaced. It reads the
+listings only when one is new, or an account, instrument or identity epoch was
+added (`securities_trade_cursor`, migration 0185;
+[economic events](economic-events.md#automatic-securities-trades),
+[ADR 0157](adr/0157-trade-events.md#the-writer)).
+
 `purchase_recognition` runs only while `PURCHASE_RECOGNITION_ENABLED` is `"1"`
 or `"true"` (`"true"` in production since 2026-09-24); it turns adopted
 Vpass/MyJCB usage rows into purchase and refund events with rule decisions,
@@ -803,11 +810,11 @@ the plan includes per month):
   (`identity_sweep`, `instrument_auto_adoption`, `account_connection_review`,
   `balance_projection`, `reconciliation_sweep`, `card_debit_account_sweep`,
   `card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto`,
-  `purchase_recognition`, `reward_claims_sweep`, `reward_read_projection`,
-  `price_promotion`, `report_job`, `decision_outbox`), each with a
-  `{"event":<lane>,"skipped":"read_budget"}` line and no tick record.
-  Collection, parsing, operation dispatch and the audit overflow keep their
-  cadence;
+  `securities_trade_auto`, `purchase_recognition`, `reward_claims_sweep`,
+  `reward_read_projection`, `price_promotion`, `report_job`, `decision_outbox`),
+  each with a `{"event":<lane>,"skipped":"read_budget"}` line and no tick
+  record. Collection, parsing, operation dispatch and the audit overflow keep
+  their cadence;
 - the identity sweep is the exception while it drains a backlog: when its
   latest tick record is from the last 15 minutes, ran, made progress (sealed a
   run or identified an observation) and took a full page
@@ -877,6 +884,7 @@ each such lane to `processor_lane_ticks` (`src/lane-ticks.ts`,
 | `card_settlement_sweep`     | `scanned`, `proposed`, `written`, `debitAccountEvidence`, `unmatched` (statements with no candidate, per closed code; [card-settlements.md](card-settlements.md#unmatched-statements))                                              |
 | `card_settlement_auto`      | `assessed`, `wouldAccept`, `accepted`, `withdrawn`, `refused`, `truncated` ([card-settlements.md](card-settlements.md#automatic-acceptance))                                                                                        |
 | `own_transfer_auto`         | `read` (unclaimed transfer rows), `pairs`, `adopted`, `refused`, `skipped` by reason ([economic-events.md](economic-events.md#automatic-own-transfers))                                                              |
+| `securities_trade_auto` | `listed` (rows of the listings that decide their date), `recognized`, `revised`, `withdrawn`, `unlisted` (events kept although their row is gone), `refused`, `skipped` by reason ([economic-events.md](economic-events.md#automatic-securities-trades)) |
 | `purchase_recognition`      | the whole log line: `scanned`, `recognized`, `revised`, `reanchored`, `retired`, `skipped` (per closed exclusion code), `conflicts`, `failed`, `deferred`, `proposed`, `merged`, `groupsSkipped`                                    |
 | `reward_claims_sweep`       | `scanned`, `promoted` (claims written), `known`, `skipped`, `quantity_incomplete` ([rewards.md](rewards.md#7-promotion-job); not the cursor or the release name)                                                                    |
 | `price_promotion`           | `scanned`, `promoted`, `basis_unverified`, `unsupported_currency`, `tier_unmatched`, `stage_unstated`, `stage_pending`, `written` (ADR 0020, ADR 0031); its scan position is `price_promotion_cursor`, which the tick does not copy |
@@ -930,11 +938,11 @@ report the latest tick of each lane as `laneTicks`; reading them is in
 
 ### 6.2 Lane audit records
 
-Seven lanes write rule decisions, economic commits or proposals:
+Eight lanes write rule decisions, economic commits or proposals:
 `instrument_auto_adoption`, `account_connection_review`, `reconciliation_sweep`,
-`card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto` and
-`purchase_recognition`. Each tick of one of them that
-wrote any also appends one `lane` record to the common audit log
+`card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto`,
+`securities_trade_auto` and `purchase_recognition`. Each tick of one of them
+that wrote any also appends one `lane` record to the common audit log
 (`src/lane-audit.ts`,
 [audit log](audit-log.md#the-processors-own-records-alarm-and-lane),
 [ADR 0064](adr/0064-common-audit-log.md#amendment-the-alarm-and-lane-writers-slice-s7-2026-11-06)):
@@ -1223,7 +1231,8 @@ looks for a recorded `epos-net` attempt in the stated minute through
 receipt, then an unclaimed press of MoneyForward's 更新 that its collector
 recorded from four minutes before that minute
 ([ADR 0140](adr/0140-login-notice-correlation.md#amendment-2026-12-24--a-recorded-press-explains-the-notice)).
-With neither it checks the latest MoneyForward run and
+No collector records such a press since 2026-12-25, because MoneyForward refuses
+them. With neither it checks the latest MoneyForward run and
 the published account index in the claim transaction. A single fresh
 successful institution minute must agree with the notice and a verified
 v2 provider on the same run's detail. Missing, late, contradictory and
@@ -1239,3 +1248,27 @@ result and a closed reason code (`unknown_notice`, `domain_unverified`,
 `body_unsupported`, `no_recorded_login`, `claimed_elsewhere`,
 `report_outside_window`, `attempt_expired`, `store_unavailable`,
 `manifest_mismatch`), never the mail text.
+
+## 16. Card-use notice receiver (ADR 0159)
+
+The Worker also exports `FumiCardUseNotice`, to which Fumi hands a copy of each
+card-use notice of SMBC Card and JCB
+([ADR 0159](adr/0159-card-use-notice-mails.md)). Only Fumi's service binding
+reaches it. `src/card-use-notice.ts` builds the manifest, `offer()` writes one
+[`card-use-notice` run](collection.md#card-use-notice-fumicardusenotice-of-servicesprocessor)
+to the shared bucket, and `receipt()` answers from that run's terminal:
+`handled` when it is stored, `not_found` when it is not, `rejected` when the
+operation was stored with another request. Section 2 registers the run like any
+other.
+
+A storage failure is `retryable_error`, because every write can be repeated.
+Each valid offer writes one `card-use-notice-offer` log line with the issuer,
+the result and a closed reason code (`unknown_notice`, `domain_unverified`,
+`operation_conflict`, `store_unavailable`, `manifest_mismatch`), never the mail
+text.
+
+An offer that is not a valid `fumi-offer-v1` request throws.
+
+Nothing arrives until Fumi adopts this manifest. The purchases page shows the
+Vpass rows
+([uses only a mail reports](economic-events.md#uses-only-a-mail-reports)).
