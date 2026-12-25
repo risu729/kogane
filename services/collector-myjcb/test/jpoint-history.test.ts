@@ -5,7 +5,10 @@ import { allowedUrl, assertAllowedRequest } from "../src/policy";
 import { myJcbRunPlan } from "../src/shared-collection";
 import type { RawArtifact } from "../src/types";
 import type { ReadResponse } from "../src/client";
-import { syntheticJPointHistoryHtml } from "../../../packages/parsers/test/myjcb-jpoint-history-fixture";
+import {
+  syntheticJPointHistory,
+  syntheticJPointHistoryHtml,
+} from "../../../packages/parsers/test/myjcb-jpoint-history-fixture";
 const page = '<p class="user-stage"><span class="txt">JCBカードW</span></p>';
 const balance = JSON.parse(
   readFileSync(
@@ -95,6 +98,16 @@ test("collects all raw HTML rows once and reuses the already collected total", a
     artifactCount: 1,
   });
   expect(plan.artifacts.filter((a) => a.unitKey === "synthetic:j-point-history")).toHaveLength(3);
+});
+test("a debit card's own history keeps the month its points were granted, not a payment month", async () => {
+  const history = { ...syntheticJPointHistory(), paymentTextBasis: "granted" as const };
+  const result = await collectJPointHistory(
+    client(syntheticJPointHistoryHtml(history)),
+    page.replace("JCBカードW", "京銀JCBデビット"),
+    pointArtifacts,
+  );
+  expect(result.code).toBe("collected");
+  expect(JSON.parse(String(result.artifacts[2]!.body))).toEqual(history);
 });
 test("unsupported roots or unavailable totals issue no request", async () => {
   const read = client();

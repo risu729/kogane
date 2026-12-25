@@ -37,7 +37,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/myjcb-debit-page.ts":
       "335ad22619bfe347fe927e331279eae8dea5e06a54d2b18a3b89fdbe6acb751f",
     "packages/domain/src/myjcb-jpoint-history.ts":
-      "a383c0942ccf64ed0d57b30a65c6454a452f6d93895393e948f327bb04f97635",
+      "17dfbb38f1cdf80823264bd2bbca7c79d9e16d3dda1573e5bcbb5e260ced16d0",
     "packages/domain/src/myjcb-jpoint-response.ts":
       "2ab195e078255201c9a9d4ce9d44100f505b10cdca430e9801623841bf472c5e",
     "packages/domain/src/myjcb-schedule-page-kind.ts":
@@ -121,9 +121,9 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
       "39e4905f6c1d5ea2ac7637381e832c111d249a103e3fb6383c343fc69e11555a",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history-html.ts":
-      "813b2d40f4d0d93db29ab291040463a36a33c6bd25c4b03cb1d453d3cd51c6fc",
+      "7b77d39e2f5fdf3ccd0939b9206ae00d88cc04c7712407af120bd23af9fee146",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history.ts":
-      "8ecc35ba684218e3c6b545789aa7241b6a0a88ca23fe61ae3ee5e80ff300acab",
+      "8eb883b9af78cfead8adc97a9de6de68bc20ad4e4d6ce5190e33171893200f9c",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint.ts":
       "f53f9d187aab2027151a01be3d4aae1f3792006583ffb40045b4cfa2020c1bf8",
     "poc/observation-pipeline/src/parsers/myjcb-skip-payment-schedule.ts":
@@ -751,8 +751,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-jpoint-history": {
-      version: "1.0.2",
-      codeDigest: "935a69a0472f2c6430079849191b66b70afde54221dfe27f1081cc2a8f5ecc53",
+      version: "1.0.3",
+      codeDigest: "23e23b34884d68c3ab0f58e04f78c5d5be4ecc978cec8f42a082d908701f8b30",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

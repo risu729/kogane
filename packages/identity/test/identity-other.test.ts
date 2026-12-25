@@ -690,6 +690,19 @@ describe("non-SBI account identification", () => {
       });
   });
 
+  test("the J-POINT account of the Kyoto debit card says so beside the root card's", () => {
+    const label = (account: string) =>
+      otherIdentity(input("myjcb", account, { kind: "balance", instrument: "J_POINT" })).account
+        .label;
+    for (const suffix of ["total", "acquired:2099-01-01"]) {
+      expect(label(`myjcb:synthetic--kyoto-jcb-debit:j-point:${suffix}`)).toBe(
+        "MyJCB J-POINT（京銀JCBデビット）",
+      );
+      expect(label(`myjcb:synthetic:j-point:${suffix}`)).toBe("MyJCB J-POINT");
+      expect(label(`myjcb:synthetic--other:j-point:${suffix}`)).toBe("MyJCB J-POINT");
+    }
+  });
+
   test("a MyJCB J-POINT acquisition bucket keys the connection's total, never its own account", () => {
     // `myjcb-jpoint-history` files each acquisition date under its own
     // reference; ADR 0107 maps every one to the connection's J-POINT holding.

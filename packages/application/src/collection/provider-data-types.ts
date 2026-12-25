@@ -137,10 +137,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // MyJCB: credit statements and their ledger, J-POINT balance with its
   // nearest expiry, and observed debit ordinary/difference statements; the
-  // bonus-payment schedule (stored, not parsed), unsupported debit routes and
-  // statuses and actual PDF/CSV/OFX bytes remain unsupported; observed
-  // acquisition-month activity and expiry buckets are collected with the
-  // remaining status gaps recorded below (docs/sources/myjcb.md, #444).
+  // bonus-payment schedule (stored, not parsed) and unsupported debit routes
+  // and statuses remain unsupported. The PDF, CSV and OFX files are kept as
+  // evidence; acquisition-month activity and expiry buckets are collected
+  // (docs/sources/myjcb.md, #444).
   myjcb: [
     partial("card_usage", ["myjcb-credit-ledger", "myjcb-debit-ledger"], 444),
     partial(
@@ -155,12 +155,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       444,
     ),
     // Observed credit CSV/PDF/OFX and debit CSV/PDF originals are retained as
-    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment); full live
-    // archival remains unverified.
-    partial("document", ["myjcb-statement-document-metadata"], 1251),
+    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment). The run of
+    // 2026-12-24 kept every credit file the site offered.
+    collected("document", ["myjcb-statement-document-metadata"]),
     collected("reward_balance", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
     collected("reward_activity", ["myjcb-jpoint-history"]),
-    partial("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"], 1251),
+    collected("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
   // last 180 days of yen and foreign savings activity; product details are not
