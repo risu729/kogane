@@ -147,5 +147,10 @@ request and its signature. The page took the signature and, within a quarter of
 a second, posted to `/member/passkey/error/result` and stayed where it was. No
 request with the signature was seen, so most likely a script of the page failed
 with the answer and the provider refused nothing. The run ended as
-`login-unconfirmed`. The trace now names the fields the page reads from the
-answer and the class of an error its scripts report.
+`login-unconfirmed`. A second run at 18:50 UTC, which logged what the page
+reads, ended the same way: the page reported a `TypeError` and had read no field
+of the answer. The answer was read-only then. A page that uses the
+`browser-ponyfill` of
+[`@github/webauthn-json`](https://github.com/github/webauthn-json) assigns
+`toJSON` to it first and fails there in the same way. Whether this page does so
+is not known. The answer is writable since then.
