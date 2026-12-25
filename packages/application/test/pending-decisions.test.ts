@@ -43,7 +43,6 @@ import {
   PENDING_DECISIONS_IDS_SHOWN,
   PENDING_DECISIONS_MAX_BYTES,
   PENDING_POSTED_LINKS_SQL,
-  PENDING_SURVEY_PROPOSALS_SQL,
   readPendingDecisions,
   shownIds,
   type PendingDecisionsServed,
@@ -75,7 +74,6 @@ const FULL: Grant = {
 const SERVED: PendingDecisionsServed = {
   cardSettlements: true,
   cardPurchases: true,
-  schedules: true,
   commands: true,
 };
 const NOW = "2099-03-01T00:00:00.000Z";
@@ -716,7 +714,6 @@ describe("a store that refuses a read as overloaded", () => {
       [PENDING_CARD_SETTLEMENTS_SQL, ["card-settlement.statement", "card-ownership.account"], true],
       [PENDING_CARD_OWNERSHIP_SQL, ["card-settlement.statement", "card-ownership.account"], true],
       [PENDING_POSTED_LINKS_SQL, ["pending-posted.link"], true],
-      [PENDING_SURVEY_PROPOSALS_SQL, ["maintenance-survey.proposal"], true],
       [PENDING_CHANGE_PLANS_SQL, ["change-plan.open"], true],
     ] as const) {
       const answer = await pending(refusing(executor(db), (read) => read === text));
@@ -786,7 +783,6 @@ describe("a store that refuses a read as overloaded", () => {
       PENDING_CARD_OWNERSHIP_SQL,
       ACCOUNT_CONNECTION_REVIEWS_SQL,
       PENDING_POSTED_LINKS_SQL,
-      PENDING_SURVEY_PROPOSALS_SQL,
       PENDING_CHANGE_PLANS_SQL,
     ]) {
       expect(texts).toContain(text);
@@ -841,30 +837,6 @@ function resolve(db: Database, id: string) {
   );
 }
 
-function survey(db: Database, id: number, source: string, at: string, decided = false) {
-  db.run(
-    `INSERT INTO maintenance_survey_fetches(id,target_id,source,url,fetched_at,outcome,sha256,object_key,extractor_version,windows)
-     VALUES(?,'synthetic-target',?,'https://synthetic.invalid/notice',?,'extracted',?,?,'synthetic-v1',1)`,
-    [
-      id,
-      source,
-      at,
-      String(id).padStart(64, "0"),
-      `maintenance-survey/objects/00/${String(id).padStart(64, "0")}`,
-    ],
-  );
-  db.run(
-    `INSERT INTO maintenance_survey_proposals(id,fetch_id,target_id,source,kind,rule_id,base_revision,timezone,pattern_json,enabled,scope,status,reasons_json,proposal_key,created_at)
-     VALUES(?,?,'synthetic-target',?,'new',NULL,0,'Asia/Tokyo','{}',1,'collection','proposed','[]',?,?)`,
-    [id, id, source, String(id).padStart(64, "a"), at],
-  );
-  if (decided)
-    db.run(
-      "INSERT INTO maintenance_survey_decisions(proposal_id,decision,actor,decided_at) VALUES(?,'rejected','synthetic-owner',?)",
-      [id, at],
-    );
-}
-
 function plan(db: Database, id: string, createdAt: string, expiresAt: string, status: string) {
   db.run(
     `INSERT INTO change_plans(plan_id,kind,payload_json,base_context_id,expected_revisions_json,simulation_json,created_by,created_at,expires_at,status)
@@ -873,7 +845,7 @@ function plan(db: Database, id: string, createdAt: string, expiresAt: string, st
   );
 }
 
-describe("pending-to-posted links, survey proposals and open plans", () => {
+describe("pending-to-posted links and open plans", () => {
   test("each line counts its undecided rows, oldest first, and the lists agree", async () => {
     const db = migratedDatabase();
     proposal(db, "rp_c", "2099-02-03T00:00:00Z");
@@ -883,9 +855,6 @@ describe("pending-to-posted links, survey proposals and open plans", () => {
     // Not reviewable through the purchase page: another kind, another stage.
     proposal(db, "rp_x", "2099-01-01T00:00:00Z", "supports");
     proposal(db, "rp_y", "2099-01-01T00:00:00Z", "pending_to_posted", "A");
-    survey(db, 1, "vpass", "2099-02-01T00:00:00Z", true);
-    survey(db, 2, "vpass", "2099-02-02T00:00:00Z");
-    survey(db, 3, "myjcb", "2099-02-03T00:00:00Z");
     // Unexpired planned and approved plans wait; committed, stale and expired ones do not.
     plan(db, "a", "2099-02-28T23:50:00.000Z", "2099-03-01T00:05:00.000Z", "planned");
     plan(db, "b", "2099-02-28T23:55:00.000Z", "2099-03-01T00:10:00.000Z", "approved");
@@ -912,16 +881,6 @@ describe("pending-to-posted links, survey proposals and open plans", () => {
       if (loaded?.view.proposalStatus === "proposed") open.push(id);
     }
     expect(links.count).toBe(open.length);
-
-    expect(line(answer, "maintenance-survey.proposal")).toMatchObject({
-      count: 2,
-      ids: ["2", "3"],
-      oldestAt: "2099-02-02T00:00:00Z",
-    });
-    const narrowed = await pending(sql, {
-      grant: { ...FULL, scopes: { ...FULL.scopes, scheduleSources: ["myjcb"] } },
-    });
-    expect(line(narrowed, "maintenance-survey.proposal")).toMatchObject({ count: 1, ids: ["3"] });
 
     expect(line(answer, "change-plan.open")).toMatchObject({
       count: 2,
@@ -1070,7 +1029,7 @@ describe("grant and deployment", () => {
     const db = migratedDatabase();
     const answer = await pending(executor(db), {
       grant: { ...FULL, capabilities: ["records.read"] },
-      served: { cardSettlements: false, cardPurchases: false, schedules: true, commands: false },
+      served: { cardSettlements: false, cardPurchases: false, commands: false },
     });
     const reasons = Object.fromEntries(
       answer.kinds.map((entry) => [
@@ -1086,11 +1045,8 @@ describe("grant and deployment", () => {
       "instrument-candidate.open": "counted",
       "instrument-candidate.held": "counted",
       "pending-posted.link": "not_served",
-      "maintenance-survey.proposal": "unauthorized",
       "change-plan.open": "not_served",
     });
-    const off = await pending(executor(db), { served: { schedules: false } });
-    expect(line(off, "maintenance-survey.proposal").reason).toBe("not_served");
   });
 
   test("a line needs its own read tool's capability, so no id reaches a grant that tool refuses", async () => {
@@ -1103,9 +1059,8 @@ describe("grant and deployment", () => {
         kind,
       ).toBe(PENDING_DECISION_CAPABILITIES[kind]);
     }
-    // The HTTP agent route's reader grant (records.read, no proposal, no
-    // schedules) with every kind served: the plans and survey lines are
-    // refused, and neither table is read.
+    // The HTTP agent route's reader grant (records.read, no proposal) with
+    // every kind served: the plans line is refused, and its table is not read.
     const db = migratedDatabase();
     const sql = executor(db);
     const seen: string[] = [];
@@ -1128,9 +1083,7 @@ describe("grant and deployment", () => {
       count: null,
       ids: [],
     });
-    expect(line(answer, "maintenance-survey.proposal").reason).toBe("unauthorized");
     expect(seen.some((text) => text.includes("change_plans"))).toBe(false);
-    expect(seen.some((text) => text.includes("maintenance_survey_proposals"))).toBe(false);
   });
 });
 
@@ -1152,7 +1105,6 @@ describe("size", () => {
       "instrument-candidate.open": 300,
       "instrument-candidate.held": 300,
       "pending-posted.link": 512,
-      "maintenance-survey.proposal": 16,
       "change-plan.open": 64,
     };
     const answer = await pending(executor(migratedDatabase()));
@@ -1178,12 +1130,10 @@ describe("size", () => {
 describe("plans without table statistics", () => {
   /**
    * The only whole-relation scans each plan may make: the candidates once
-   * (`c`, as the カード照合 statement page does), the survey proposals (`p`,
-   * as the survey read does), and the plans' own CTEs.
+   * (`c`, as the カード照合 statement page does) and the plans' own CTEs.
    */
   const ALLOWED = new Set([
     "c",
-    "p",
     "undecided",
     "s",
     "w",
@@ -1221,7 +1171,6 @@ describe("plans without table statistics", () => {
       ],
       ["ownership", PENDING_CARD_OWNERSHIP_SQL, [5, "[]"], ["entity_relations_from"]],
       ["links", PENDING_POSTED_LINKS_SQL, [1001, 5, 1000], ["reconciliation_proposals_status"]],
-      ["survey", PENDING_SURVEY_PROPOSALS_SQL, [1001, 5, null], []],
       ["plans", PENDING_CHANGE_PLANS_SQL, [1001, 5, "2099", "2099"], ["change_plans_status"]],
     ] as const) {
       const steps = explain(db, text, binds).map((step) => step.detail);

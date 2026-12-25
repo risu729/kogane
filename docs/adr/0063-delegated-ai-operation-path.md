@@ -7,7 +7,9 @@
   prepare/confirm with audit-linked reversal, and maintenance R1 apply and R2
   prepare/confirm through #564's sole writer; survey rejection (R1) and
   acceptance (R2) followed on 2026-11-07 under the owner's adoption conditions
-  ([ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
+  ([ADR 0050, 2026-11-07 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07))
+  and were removed with the re-survey lane on 2026-12-24
+  ([ADR 0050, 2026-12-24 amendment](0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24)).
   The slices are in the
   [plan](../plans/2026-10-ai-operation-path.md#8-implementation-slices-in-dependency-order).
 - Superseded in part (2026-11-07) by

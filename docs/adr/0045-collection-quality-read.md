@@ -826,7 +826,8 @@ at the same place in the order: below `failing`, above `ok`.
 
 ## Amendment 2026-12-25: the status view answers a paged summary by default
 
-Status: proposed
+Status: accepted (merged 2026-12-25 in
+[#2266](https://github.com/risu729/kogane/pull/2266))
 
 ### Context
 

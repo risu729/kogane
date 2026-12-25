@@ -149,12 +149,8 @@ const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   "/api/evidence/v1/sources/:source/runs": ["kogane.evidence.read"],
   "/api/evidence/v1/runs/:run/artifacts": ["kogane.evidence.read"],
   "/api/evidence/v1/runs/:run/artifacts/:artifact": ["kogane.evidence.read"],
-  // The jobs and leases, the maintenance window and the re-survey section.
-  "/api/ops/v1/schedules": [
-    "kogane.schedules.read",
-    "kogane.schedules.maintenance.read",
-    "kogane.schedules.survey.read",
-  ],
+  // The jobs and leases, and the maintenance windows.
+  "/api/ops/v1/schedules": ["kogane.schedules.read", "kogane.schedules.maintenance.read"],
   "/api/raw/:sha256": ["kogane.evidence.raw.read"],
   "/api/evidence/v1/runs/:run/artifacts/:artifact/raw": ["kogane.evidence.raw.read"],
   // The 依頼の一覧 page: one page of every principal's requests, from

@@ -19,7 +19,6 @@ import {
   LEASE_RELEASE_TOOL,
   SCHEDULE_READ_TOOL,
   SCHEDULE_UPDATE_TOOL,
-  SURVEY_READ_TOOL,
 } from "../src/schedule-tools";
 import { QUERY_GRANT_CAPABILITIES } from "../../../packages/application/src/index";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
@@ -107,10 +106,8 @@ const EVERY_FEATURE = {
 /** Tools only a flag above publishes; their presence proves the flags took effect. */
 const EVERY_FEATURE_TOOLS = [
   SCHEDULE_READ_TOOL,
-  SURVEY_READ_TOOL,
   SCHEDULE_UPDATE_TOOL,
   LEASE_RELEASE_TOOL,
-  "kogane.schedules.survey.decide",
   "kogane.schedules.job.update",
   "kogane.command.plan",
   "kogane.command.approve",

@@ -1,7 +1,6 @@
 // `kogane.schedules.read` (ADR 0081): the schedules page over MCP answers what
-// `GET /api/ops/v1/schedules` answers, through the same Processor snapshot,
-// without the page's `survey` part (kogane.schedules.survey.read's). Every
-// value is invented.
+// `GET /api/ops/v1/schedules` answers, through the same Processor snapshot.
+// Every value is invented.
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { scheduleRoute } from "../../processor/src/schedule-store";
@@ -123,7 +122,7 @@ describe("kogane.schedules.read", () => {
     expect(await off.listed()).not.toContain(TOOL);
   });
 
-  it("answers the page without its survey part, relayed with no actor, and writes nothing", async () => {
+  it("answers the page, relayed with no actor, and writes nothing", async () => {
     const before = await tableCounts();
     relayed.length = 0;
     // The full page (ADR 0123); the summary is `mcp-answer-size.test.ts`'s.
@@ -136,13 +135,11 @@ describe("kogane.schedules.read", () => {
     expect(body["leases"]).toEqual(
       expect.arrayContaining([expect.objectContaining({ source: "vpass" })]),
     );
-    const { survey: _survey, ...withoutSurvey } = body;
     const overHttp = await page.http(TOOL, { detail: "full" });
     expect(overHttp).toEqual({
       status: 200,
-      body: { schemaVersion: "kogane-page-read-v1", data: withoutSurvey },
+      body: { schemaVersion: "kogane-page-read-v1", data: body },
     });
-    expect(overHttp.body.data).not.toHaveProperty("survey");
     const overMcp = await page.mcp(TOOL, { detail: "full" });
     expect(overMcp).toEqual({ isError: false, body: overHttp.body });
     // The page and both tool calls read the one snapshot, never as an operator or an agent.
@@ -158,7 +155,7 @@ describe("kogane.schedules.read", () => {
   });
 
   it("refuses any argument, a narrower or missing grant, and answers the route's refusal", async () => {
-    for (const args of [{ source: "vpass" }, { survey: true }, { detail: "compact" }]) {
+    for (const args of [{ source: "vpass" }, { leases: true }, { detail: "compact" }]) {
       const overHttp = await page.http(TOOL, args);
       expect(overHttp.status, JSON.stringify(args)).toBe(400);
       expect(overHttp.body).toMatchObject({ error: "invalid_request" });
