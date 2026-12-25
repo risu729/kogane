@@ -15,9 +15,10 @@ afterAll(() => db.close());
 test("a row whose description differs by a space only is listed once", async () => {
   const objects = new FakeR2Bucket();
   const env = { DB: sqliteD1(db), EVIDENCE: objects, DATA: objects } as unknown as Env;
-  const capture = (descriptions: readonly string[], changed = {}) => {
+  const capture = (descriptions: readonly string[], changed = {}, accountKey?: string) => {
     const value = snapshot();
     const [account] = value.accounts;
+    if (accountKey) account!.accountKey = accountKey;
     const [row] = account!.transactions;
     account!.transactions = descriptions.map((description) => ({
       ...row!,
@@ -46,12 +47,20 @@ test("a row whose description differs by a space only is listed once", async () 
       .get(),
   ).toEqual({ ids: 2, n: 2 });
   expect(listed()).toEqual(["Purchase 01Synthetic shop"]);
-  // Two equal rows of one capture are two transactions, and so are rows with
-  // another category or balance.
+  // Two equal rows of one capture are two transactions, and so are rows that
+  // differ in anything else.
   await seed(3, capture(["Purchase 01 Synthetic shop", "Purchase 01 Synthetic shop"]));
   expect(listed()).toHaveLength(2);
-  await seed(4, capture(["Purchase 01 Synthetic shop"], { category: "Food" }));
-  expect(listed()).toHaveLength(3);
-  await seed(5, capture(["Purchase 01 Synthetic shop"], { balanceText: "$121.00" }));
-  expect(listed()).toHaveLength(4);
+  for (const [index, changed] of [
+    { category: "Food" },
+    { balanceText: "$121.00" },
+    { dateText: "11/09/2026" },
+    { debitText: "$6.00" },
+    { debitText: "", creditText: "$5.00" },
+  ].entries()) {
+    await seed(4 + index, capture(["Purchase 01 Synthetic shop"], changed));
+    expect(listed()).toHaveLength(3 + index);
+  }
+  await seed(9, capture(["Purchase 01 Synthetic shop"], {}, "b".repeat(64)));
+  expect(listed()).toHaveLength(8);
 });
