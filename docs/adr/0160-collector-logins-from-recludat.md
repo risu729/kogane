@@ -126,8 +126,7 @@ owner's approval for that deletion.
   and the closed statuses are settled there too.
 - Kogane's release has not been tried with this binding. Its deploy token gets
   no rights on the vault Worker.
-- Identity tokens are in beta, and a check inside Recludat is not built or
-  tried.
+- Identity tokens are in beta. They are tried with the first collector.
 - If the binding can't be deployed that way, or needs more than decision 1 says,
   the owner decides again.
 
