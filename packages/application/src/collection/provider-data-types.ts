@@ -203,9 +203,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       ["sbi-account-assets-current", "sbi-account-assets-history", "sbi-realised-gains"],
       1236,
     ),
-    // Scheduled runs archive every row of the current e-delivery mailbox since
-    // 2026-12-02 (#1248, ADR 0108). The legacy archive for documents on or
-    // before 2022-04-22 is out of scope (owner, 2026-12-04 15:26 UTC).
+    // Scheduled runs archive the current e-delivery mailbox since 2026-12-02
+    // (#1248, ADR 0108): recent rows daily, every row twice a month (ADR 0158).
+    // The legacy archive for documents on or before 2022-04-22 is out of scope
+    // (owner, 2026-12-04 15:26 UTC).
     // Multi-file, non-PDF, unknown-kind and multi-group details, never seen on
     // the current list, are refused per document and leave that unit partial,
     // and lists over 999 rows are refused; these are unobserved shapes, not

@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { collectMainSiteArtifacts, fetchAssetHistory } from "../src/main-site";
+import type { MailboxWalk } from "../src/mailbox";
 import { safeFailureCode, sbiRunPlan } from "../src/shared-run";
 import type { Artifact } from "../src/types";
 import { assetHistoryError } from "../../../packages/parsers/src/parsers/sbi-asset-history-schema";
@@ -370,7 +371,7 @@ test("the deferred mailbox signs in to the classic site and opens the report lin
     }
     return new Response(null, { status: 503 });
   }) as unknown as typeof fetch;
-  let collect: ((startIdentity: string | null) => Promise<void>) | undefined;
+  let collect: ((walk: MailboxWalk) => Promise<void>) | undefined;
   const mailboxErrors: string[] = [];
   await collectMainSiteArtifacts({
     session: {
@@ -394,7 +395,7 @@ test("the deferred mailbox signs in to the classic site and opens the report lin
     },
   });
   const before = etGateCalls;
-  await collect!(null);
+  await collect!({ since: null, startIdentity: null });
   expect(etGateCalls).toBe(before + 1);
   expect(mailbox).toEqual([
     {
