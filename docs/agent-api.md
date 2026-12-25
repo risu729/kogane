@@ -250,15 +250,15 @@ that is off is not listed; most are not callable either, but the delegated
 command, decision and schedule-job tools answer a refusal
 ([contract](#contract-for-tools-on-mcp)). `kogane.purchases.explain` follows the
 operator route it shares a query with: while `/api/meta` reports
-`cardPurchaseRecognition: true` (CORE 0047 applied) it is appended to the six
-above, and otherwise its name is `unknown_tool` and its HTTP path answers
-`404 not_found`, after the Access and grant checks every agent path makes.
-`kogane.reconstructed-state.read` follows `GET /api/v2/reconstructed-state` the
-same way: listed after them while `/api/meta` reports
-`reconstructedStateOnDate: true` (the store has the reported state's views),
-otherwise `unknown_tool` and `404 not_found`. `kogane.reported-state.read`
-follows `GET /api/v2/reported-state` on the same condition
-(`reportedStateOnDate`, the same views); it is listed after
+`cardPurchaseRecognition: true` (CORE 0047 and 0182 applied) it is appended to
+the six above, and otherwise its name is `unknown_tool` and its HTTP path
+answers `404 not_found`, after the Access and grant checks every agent path
+makes. `kogane.reconstructed-state.read` follows
+`GET /api/v2/reconstructed-state` the same way: listed after them while
+`/api/meta` reports `reconstructedStateOnDate: true` (the store has the reported
+state's views), otherwise `unknown_tool` and `404 not_found`.
+`kogane.reported-state.read` follows `GET /api/v2/reported-state` on the same
+condition (`reportedStateOnDate`, the same views); it is listed after
 `kogane.instruments.history`, and only to a grant that holds `records.read` over
 every source and account. The seven `kogane.ops.*` tools of
 [ops-api.md](ops-api.md) are published on `/mcp`, whose callers are all
