@@ -260,8 +260,10 @@ test("a changed login form or a check before it is not submitted", async () => {
   }
 });
 
-test("a value that would press a key is refused before a browser starts", async () => {
+test("a login that the form does not take is refused before a browser starts", async () => {
   for (const [email, password] of [
+    ["", "synthetic"],
+    ["synthetic-id", "synthetic"],
     ["synthetic@example.invalid\n", "synthetic"],
     ["synthetic@example.invalid", "synthetic\r"],
     ["synthetic@example.invalid", ""],

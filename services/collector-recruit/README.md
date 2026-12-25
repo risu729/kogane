@@ -30,8 +30,9 @@ The run first reads the Recruit ID and password from Recludat's vault with the
 [shared reader](../../packages/collection/src/recludat-login.ts). The `LOGIN`
 binding's `url` property is the sign-in page, and the `IDENTITY` binding gives a
 new identity token for each read. A temporary failure of the vault is asked
-again once, after 60 seconds. Without exactly one login the run stops before a
-browser starts, and nothing is sent to the provider.
+again once, after 60 seconds. Without exactly one login, or with an ID that is
+not an email address or a control character in the password, the run stops
+before a browser starts, and nothing is sent to the provider.
 
 1. The run opens the member page. The provider sends a signed-out browser to
    its login form with the request that leads back to that page.

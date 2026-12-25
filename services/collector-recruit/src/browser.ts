@@ -166,8 +166,12 @@ export async function openSession(
   credentials: Credentials,
   trace: Trace,
 ): Promise<MemberSession> {
+  // The vault item can be edited, and another kind of ID would be a wrong sign-in.
   // The browser types a line break as Enter, which submits the form unchecked.
-  if ([credentials.email, credentials.password].some((value) => !value || /\p{Cc}/u.test(value)))
+  if (
+    !/^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+$/u.test(credentials.email) ||
+    !/^\P{Cc}+$/u.test(credentials.password)
+  )
     throw new RecruitFailure("login-unsupported");
   trace.secret(credentials.email);
   trace.secret(credentials.password);

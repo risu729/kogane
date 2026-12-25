@@ -107,13 +107,15 @@ test("the time spent on reading the login is not taken from the collection", asy
 });
 
 test("a login that is not given starts no browser and leaves a failed run", async () => {
-  const launch = vi.fn(async () => session("ponta"));
-  const result = await run("ponta", { launch }, { IDENTITY: identity("another-token") });
-  expect(result.status).toBe("failed");
-  expect(launch).not.toHaveBeenCalled();
-  const manifest = await terminalOf("ponta", result.runIds[0]);
-  expect(manifest.units).toMatchObject([{ unitKey: "balance", safeErrorCode: "login-refused" }]);
-  expect(manifest.artifacts).toHaveLength(0);
+  for (const source of SOURCES) {
+    const launch = vi.fn(async () => session(source));
+    const result = await run(source, { launch }, { IDENTITY: identity("another-token") });
+    expect(result.status).toBe("failed");
+    expect(launch).not.toHaveBeenCalled();
+    const manifest = await terminalOf(source, result.runIds[0]);
+    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual(["login-refused"]);
+    expect(manifest.artifacts).toHaveLength(0);
+  }
 });
 
 test("a stopped login and an unlisted balance keep their reasons and no artifact", async () => {
