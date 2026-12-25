@@ -132,6 +132,11 @@
       "config": "wrangler.bootstrap.jsonc"
     },
     {
+      "name": "mufg-card-worker",
+      "path": "services/collector-mufg-card",
+      "config": "wrangler.jsonc"
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc"

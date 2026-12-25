@@ -21,8 +21,6 @@ const NOT_A_DATA_TYPE: Readonly<Record<string, string>> = {
   "d-point-balance": "d POINT CLUB has no registered collector yet (#463)",
   "d-point-history": "d POINT CLUB has no registered collector yet (#463)",
   "mercari-sales-history": "Mercari has no registered collector yet (#459)",
-  "mufg-card-billing-overview": "My Digital Connect has no registered collector yet (#458)",
-  "mufg-card-confirmed-usage": "My Digital Connect has no registered collector yet (#458)",
   "moneyforward-canonical-evidence-boundary": "keeps the account pages as evidence, no observation",
   "moneyforward-link-status":
     "the aggregator's per-link update state and last fetch, not a provider data type (ADR 0132)",

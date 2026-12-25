@@ -124,6 +124,18 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("position", ["moneyforward-detail-balances"], 452),
     partial("reward_balance", ["moneyforward-detail-balances"], 452),
   ],
+  // My Digital Connect: the two current bills, confirmed one-payment domestic
+  // usage and the exchangeable points. The unconfirmed month's lines, the
+  // breakdown by payment method, the PDF and CSV files and the point pages are
+  // not read (docs/sources/mufg-card.md, ADR 0148).
+  "mufg-card": [
+    partial("card_usage", ["mufg-card-confirmed-usage"], 458),
+    partial("card_statement", ["mufg-card-billing-overview"], 458),
+    missing("document", 458),
+    partial("reward_balance", ["mufg-card-billing-overview"], 458),
+    missing("reward_activity", 458),
+    missing("reward_expiry", 458),
+  ],
   // MyJCB: credit statements and their ledger, J-POINT balance with its
   // nearest expiry, and observed debit ordinary/difference statements; the
   // bonus-payment schedule (stored, not parsed), unsupported debit routes and

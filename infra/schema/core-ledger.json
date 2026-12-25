@@ -2083,6 +2083,21 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "8bc3e6234f4e76f1c2441f90135892fe742412378dd639b976e213d0aa3de119"
+    },
+    {
+      "file": "0178_mufg_card_schedule.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "ac4bf3174861bfeb7ca979ce212b564ee650d016f002b7310cf43cb0ad7a17ac"
     }
   ],
   "tables": [
@@ -26062,7 +26077,8 @@
       "0173_jmb_mileage_detail.sql",
       "0174_smart_ex_schedule.sql",
       "0175_smart_ex_usage.sql",
-      "0176_point_exchange_offers.sql"
+      "0176_point_exchange_offers.sql",
+      "0178_mufg_card_schedule.sql"
     ],
     "schemaSha256": "c9b319e7331e57af330122c0bd50612cfada5ae858442db54efa32aed0ff94b1"
   }

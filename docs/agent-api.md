@@ -1762,7 +1762,8 @@ dataset whose newest capture has no published parse, with its units, newest
 parsed capture, age and the cells' reasons). A job whose source has
 [usage checks](collection.md#usage-checks-adr-0152) also carries
 `uncollectedUse`: the data Kogane does not collect that is `in_use`, or whose
-check is `unreadable` or `overdue`, with the issue to take up. Its audit record
+check is `unreadable` or `overdue`, with the issue to take up. A disabled job
+leaves out a check that no run ever answered. Its audit record
 counts the job lines. The rules are
 [ADR 0045's amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job),
 accepted in [#1451](https://github.com/risu729/kogane/pull/1451). Prefer it to

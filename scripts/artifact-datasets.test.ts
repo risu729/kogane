@@ -95,6 +95,22 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "points-balance",
   },
   {
+    source: "mufg-card",
+    artifactKey: "overview/card-syntheticfixture.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "billing-overview",
+    unitKey: "overview:card-syntheticfixture",
+  },
+  {
+    source: "mufg-card",
+    artifactKey: "confirmed/card-syntheticfixture/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "confirmed-usage",
+    unitKey: "confirmed:card-syntheticfixture:2099-01",
+  },
+  {
     source: "epos",
     artifactKey: "usage/2099-01.json",
     role: "sanitized_provider_capture",
@@ -886,6 +902,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   ponta: ["balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
+  "mufg-card": ["billing-overview", "confirmed-usage"],
   "moneyforward-me": ["accounts-index", "account-detail", "monthly-transactions"],
   myjcb: [
     "jpoint-history",
@@ -958,8 +975,6 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["d-point-history", "d-point"],
   ["mercari-sales-history", ["mercari-family", "sales-history"]],
   ["paypay-csv", "paypay"],
-  ["mufg-card-billing-overview", "mufg-card"],
-  ["mufg-card-confirmed-usage", "mufg-card"],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
 ]);
