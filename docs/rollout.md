@@ -163,8 +163,9 @@ Absent, `/mcp` accepts nobody ([ADR 0047](adr/0047-mcp-client-connection.md)).
 
 ## 3. Prerequisite resources, and who creates them
 
-None of these is created by merging anything. Four exist or are created once;
-the deploy that carries the configuration creates the queues.
+Merging alone creates none of these except the ingest rows, which every release
+applies. Four exist or are created once; the deploy that carries the
+configuration creates the queues.
 
 | Resource                                                                  | State today                             | Created by                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

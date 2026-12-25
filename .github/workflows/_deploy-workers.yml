@@ -8,9 +8,9 @@ name: Deploy Workers
 # job that calls a reusable workflow cannot declare an environment. That is also
 # why both callers pass `secrets: inherit`: an environment secret is not
 # reachable from a called workflow any other way. The Cloudflare credentials are
-# read by the preflight, migration and deploy steps only (unified plan 12 §5,
-# acceptance G5-17); no bank secret is ever synchronised from CD, and the
-# Action's `secrets-json` input is not used anywhere in this repository.
+# read by the preflight, migration, ingest client and deploy steps only (unified
+# plan 12 §5, acceptance G5-17); no bank secret is ever synchronised from CD,
+# and the Action's `secrets-json` input is not used anywhere in this repository.
 #
 # What this job deploys is decided per Worker, never by an input: a release
 # always covers every Worker the deployment ledger marks `deploy`, and the

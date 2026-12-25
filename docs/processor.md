@@ -1111,9 +1111,11 @@ account needs:
    change to the declaration is all it takes. It is not a migration: it creates
    no schema. No token is generated — the client registers in process through
    `directRegistrationPort` and cannot authenticate to the retired HTTP ingest
-   Worker. To retire a route, set its `active` to `false`, re-render and
-   release; the Processor then answers `retryable` with `inactive_ingest_route`
-   for that source.
+   Worker. To retire a route, set its `active` to `false`, re-render, name the
+   exception in `scripts/config-bootstrap.test.ts`, which expects every
+   collector's route to be active, and release; the Processor then answers
+   `retryable` with `inactive_ingest_route` for that source. A flag changed
+   directly in D1 lasts only until the next release.
 
 Until (1) exists, the consumer has nothing to consume; until (3) exists,
 registration answers `retryable` with `inactive_ingest_client` and records it
