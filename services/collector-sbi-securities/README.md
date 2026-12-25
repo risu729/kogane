@@ -255,6 +255,13 @@ complete retention counts and the 13-minute holder limit still require a
 scheduled production run to verify
 ([ADR 0096](../../docs/adr/0096-sbi-scheduled-execution-history.md)).
 
+Every run that reads the domestic side also answers whether the owner started
+to use a product or a kind of cash movement this collector leaves out
+(`src/usage-checks.ts`). The answers are usage-check reports of the financial
+terminal and change nothing else about the run
+([what each check reads](../../docs/sources/sbi-securities.md#2026-12-24-where-a-new-product-would-show),
+[ADR 0152](../../docs/adr/0152-usage-checks.md)).
+
 `yen-detail-history.json` and `foreign-cash-history.json` use
 `sbi-retained-cash-history-v1`. Every main-site run selects the observed
 two-year yen / five-year foreign preset through JST today, independently of

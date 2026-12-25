@@ -1,7 +1,7 @@
-// 0178 rebuilds economic_event_revisions for the kind `trade` (ADR 0157) by
+// 0180 rebuilds economic_event_revisions for the kind `trade` (ADR 0157) by
 // dropping and creating it under its own name with the foreign keys deferred.
 // These tests migrate a store to the migration before it, fill the table and
-// every kind of child row that references it, apply 0178 statement by
+// every kind of child row that references it, apply 0180 statement by
 // statement, and prove that only the kind and state lists changed: every row,
 // rowid, index, trigger, view and foreign key stays, and a copy that loses a
 // row cannot commit. Every row is synthetic.
@@ -25,7 +25,7 @@ import {
 import { applyMigration, factOf, seedCardRows } from "./card-purchase-fixture.ts";
 import { sqliteD1 } from "./sqlite.ts";
 
-const MIGRATION = "0178_trade_event_kind.sql";
+const MIGRATION = "0180_trade_event_kind.sql";
 const TABLE = "economic_event_revisions";
 const NOW = "2098-01-01T00:00:00.000Z";
 /** Every table whose rows name an event revision. */
@@ -67,7 +67,7 @@ function insertEvent(
   );
 }
 
-/** CORE before 0178 with rows in the table and in every child of it. */
+/** CORE before 0180 with rows in the table and in every child of it. */
 async function fixture(): Promise<Database> {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
@@ -151,7 +151,7 @@ const tableSql = (db: Database): string =>
 const foreignKeys = (db: Database) =>
   names(db).map((table) => [table, db.query(`PRAGMA foreign_key_list("${table}")`).all()]);
 
-test("0178 changes the kind and state lists and nothing else", async () => {
+test("0180 changes the kind and state lists and nothing else", async () => {
   const db = await fixture();
   const before = { rows: rows(db), objects: objects(db), keys: foreignKeys(db), sql: tableSql(db) };
   const referencing = before.keys

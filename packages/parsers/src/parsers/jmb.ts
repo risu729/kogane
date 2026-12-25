@@ -1,7 +1,7 @@
 import { JMB_MILEAGE_MAX_BYTES, readJmbMileageBalance } from "../../../domain/src/jmb.ts";
 import type { ArtifactMeta, Parser } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
-import { decodeUtf8 } from "./util.ts";
+import { decodeUtf8, unitScopeAdmitted } from "./util.ts";
 
 function accepts(a: ArtifactMeta) {
   return a.sourceId === "jal" && a.dataset === "miles-balance" && a.mime === "application/json";
@@ -9,7 +9,7 @@ function accepts(a: ArtifactMeta) {
 
 export const jmbMileageBalance: Parser = {
   name: "jal-mileage-bank-miles-balance",
-  version: "2.0.0",
+  version: "2.1.0",
   accepts,
   parse(bytes, a) {
     if (
@@ -21,8 +21,8 @@ export const jmbMileageBalance: Parser = {
       a.runWindow != null ||
       a.period != null ||
       (a.statementState != null && a.statementState !== "unknown") ||
-      a.runStatus !== "success" ||
-      a.runFailureCount !== 0
+      a.runStatus === "failed" ||
+      ((a.runStatus !== "success" || a.runFailureCount !== 0) && !unitScopeAdmitted(a))
     )
       throw new Error("jmb_mileage_unit_ineligible");
 

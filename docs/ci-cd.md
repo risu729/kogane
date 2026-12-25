@@ -194,7 +194,7 @@ full-deploy step explicitly consents to trigger synchronization, which
 declared workersDev:false, the App its declared workersDev:true and Custom
 Domain under the Action's domain guard, and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
-22 deployed Workers keep ADR 0039's order and the authenticated App/Processor
+23 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
 
 The manual **Container account readback** workflow defaults to a read-only
@@ -388,6 +388,10 @@ rollback of a commit older than this rule (before
 [#985](https://github.com/risu729/kogane/pull/985)) still reads `inactive` as
 not succeeded and fails closed with "none of the newest 100 production
 deployments succeeded". Roll back only to a commit that contains it.
+
+A Processor from before 2026-12-24 also stops every run of a schedule job that
+has extra runs; remove them first
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-daily-job-may-have-further-runs-2026-12-24)).
 
 Concurrency alone would not be enough. GitHub states that ordering is not
 guaranteed, a manual dispatch or re-run of an older commit can start after a
@@ -791,7 +795,7 @@ The integrator cannot create any of these. The repository owner must, once:
    has nothing to do.
 
 2. **Environment secret** `CLOUDFLARE_API_TOKEN` — a token with **Editor on
-   the 22 individual deployed Workers** named by `infra/deploy-order.json`
+   the 23 individual deployed Workers** named by `infra/deploy-order.json`
    (`deploy: true`), plus these account permissions:
    - `D1: Edit` — apply CORE and READ migrations and the ingest client
      declaration;
@@ -879,7 +883,7 @@ and the existing branch rules.
 2. Run `Deploy` manually (`workflow_dispatch`) with the current `main` sha. It
    deploys every Worker the ledger marks `deploy` — there is no `only` input,
    because a partial release used to record the whole commit as live and leave
-   the rest behind (above). All twenty-two, twenty collectors and two consumers,
+   the rest behind (above). All twenty-three, 21 collectors and two consumers,
    are already dry-run on every commit, and the run stops before its first
    upload if anything about the checkout, the credentials or the manifest is
    wrong. If a smaller first blast radius is wanted anyway, the honest way is a

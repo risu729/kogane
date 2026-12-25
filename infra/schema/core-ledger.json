@@ -2085,7 +2085,33 @@
       "sha256": "8bc3e6234f4e76f1c2441f90135892fe742412378dd639b976e213d0aa3de119"
     },
     {
-      "file": "0178_trade_event_kind.sql",
+      "file": "0178_mufg_card_schedule.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "ac4bf3174861bfeb7ca979ce212b564ee650d016f002b7310cf43cb0ad7a17ac"
+    },
+    {
+      "file": "0179_jmb_miles_activity.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "357755229b8f0a3a4c477a9a8eb4cf66c8d2282a059d39a75ca9c616c8de93d1"
+    },
+    {
+      "file": "0180_trade_event_kind.sql",
       "statementCount": 18,
       "insertStatements": [
         {
@@ -26074,7 +26100,9 @@
       "0174_smart_ex_schedule.sql",
       "0175_smart_ex_usage.sql",
       "0176_point_exchange_offers.sql",
-      "0178_trade_event_kind.sql"
+      "0178_mufg_card_schedule.sql",
+      "0179_jmb_miles_activity.sql",
+      "0180_trade_event_kind.sql"
     ],
     "schemaSha256": "f8535e3b0fc77b4af522a6c1f38fd02f337ed6bb2938102ebed1825067fbf3fc"
   }

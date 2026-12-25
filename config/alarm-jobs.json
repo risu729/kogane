@@ -304,6 +304,22 @@
     }
   },
   {
+    "id": "mufg-card",
+    "source": "mufg-card",
+    "workspace": "collector-mufg-card",
+    "worker": "kogane-mufg-card-collector",
+    "cron": "15 23 * * *",
+    "kind": "collection",
+    "enabled": false,
+    "supported": true,
+    "timezone": "Asia/Tokyo",
+    "pattern": {
+      "kind": "daily",
+      "time": "08:15",
+      "weekdays": [0, 1, 2, 3, 4, 5, 6]
+    }
+  },
+  {
     "id": "st-george",
     "source": "st-george",
     "workspace": "collector-st-george",

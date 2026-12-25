@@ -213,6 +213,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "0 23 * * *",
   },
   {
+    connectionId: "mufg-card",
+    workspace: "collector-mufg-card",
+    source: "mufg-card",
+    terminalSource: "mufg-card",
+    action: "collect",
+    cron: "15 23 * * *",
+  },
+  {
     connectionId: "st-george",
     workspace: "collector-st-george",
     source: "st-george",

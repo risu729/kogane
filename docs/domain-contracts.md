@@ -506,7 +506,7 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
   `adaptSelectionToLots(selection, request)` reads selected revisions with a
   `security-quantity` claim, a leg in a requested instrument unit or a
   kind of its list (`LOT_ADAPTER_KINDS`: `trade` mapped, a stored event kind
-  since migration 0178 with no writer yet, `transfer` held
+  since migration 0180 with no writer yet, `transfer` held
   `transfer_contract_pending`, `corporate_action` held
   `corporate_action_unsupported`) and maps a `trade` to an acquisition or
   disposal: one security movement, one cash movement with its fee breakdowns

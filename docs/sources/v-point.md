@@ -943,6 +943,40 @@ is not established by these production observations; the verified success was
 the separate email follow-up. The issue remains open for that distinction and
 any required later scheduled-success observation.
 
+## 2026-12-24: what the displayed expiry follows
+
+A read-only comparison of every stored My Page run (108 runs, each with a
+balance and all history pages; counts only) settles part of the four points
+above.
+
+- **One common bucket, `point_type` 0.** All 108 runs show exactly one, with an
+  expiry. Between consecutive runs that expiry moved 25 times, always later. A
+  fixed expiry is not extended by activity (section 4.1), so the bucket holds
+  regular points. No other `point_type` was seen in the balance, so none is
+  named.
+- **The last usable day is the day before the anniversary.** In 89 of 108 runs
+  the displayed expiry is exactly one year after the newest listed movement,
+  minus one day.
+- **The history does not list every activity that counts.** In the other 19 runs
+  (6 separate stretches) the displayed expiry is 1 to 11 days later than the
+  listed movements give. No run lists a row on the day it implies, and the
+  balance did not move. What the activity was is not known.
+- **History rows.** 150 different rows: earning and use with `point_type` 0 (124
+  and 22 rows), cancellations (`point_div` 5, two rows), and one earning and one
+  expiry with `point_type` 1. Both dates are always present. The posting date
+  follows the use date by up to 9 days on 17 earnings. In every run the newest
+  use date and the newest posting date were the same day, so the runs do not
+  show which one the provider counts from.
+
+Kogane therefore reads the bucket as regular and names the newest listed
+movement as its basis, but computes no date from it: the reason stays
+`history_completeness_unknown`. The displayed expiry is the one to rely on: in
+these runs the date the list gives was never later, and what a cancellation of
+an earlier movement does to the expiry was not seen. The labels of `point_div`
+and `point_type` in the history are the ones the page's public bundle uses.
+Still open: which date column counts, what the unlisted activity is, and how a
+change of the terms treats an earlier anchor.
+
 ## Exchange offers
 
 Public pages read signed out on 2026-12-24 UTC. CORE 0176 stores two offers,

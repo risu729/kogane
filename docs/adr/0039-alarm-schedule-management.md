@@ -397,3 +397,59 @@ same way in its minute-by-minute oracle; both fail on the code before this
 amendment. `services/processor/test/schedule-dispatch-marker.test.ts` shows a
 stop retryable until the next occurrence after its claim and not at it, and an
 alarm that claims its due occurrence without replaying an old stop.
+
+## Amendment: a daily job may have further runs (2026-12-24)
+
+Status: proposed
+Date: 2026-12-24
+
+### Context
+
+SBI Securities states no domestic current price (`--`) in the weekday 06:00
+JST collection and states one after the Tokyo close, while its US prices are
+present at 06:00 and were absent in the one weekday-evening capture before the
+US market opened. Valuing holdings on a weekday
+([#552](https://github.com/risu729/kogane/issues/552)) therefore needs both a
+morning and an evening collection. The owner approved a weekday-evening SBI
+Securities collection on 2026-12-24. A daily job had one time.
+
+### Options considered
+
+1. A second alarm job for the source. Rejected: a job is also the operations
+   API's connection, the quality status row and the settings card of its
+   source, so each of them, and the collector's own list of triggers, would
+   have to learn that two jobs are one collection.
+2. Several times sharing one set of weekdays. Rejected: the evening run is for
+   weekdays only, the morning one for every day.
+3. Further runs on the same job, each with its own time and weekdays. Chosen.
+
+### Decision
+
+A daily pattern may carry `extraRuns`, one to three `{ time, weekdays }` entries
+(`packages/collection/src/schedule-model.ts`). It is absent, never empty, when
+the job has one time, so every stored pattern keeps its meaning. No two runs
+of a job share a time. The next occurrence is the earliest next occurrence of
+any run. Everything else applies to that occurrence as before: the claim by job
+and nominal time, the deferral by maintenance, the one pre-call retry until the
+next occurrence, the lease and the audit record. A run that maintenance defers
+past the job's next run is still one occurrence: the later one is claimed only
+if it is still ahead when the deferred one starts. The operator page and
+`kogane.schedules.job.update` accept the same shape. An interval job has no
+extra runs.
+
+### Consequences and verification
+
+No migration and no stored schedule changes with this amendment: SBI
+Securities' evening run is a settings revision after the deploy. A Processor
+from before this amendment cannot compute the next occurrence of a pattern with
+`extraRuns`: after a rollback past it, that job claims none of its runs, the
+morning one included, and its alarm retries every minute, and the page of that
+release cannot save the job, because it keeps the field. Remove the extra runs
+before such a rollback, or after it with `kogane.schedules.job.update` and a
+pattern without them.
+
+The model tests cover the order of a morning and a weekday-evening run over a
+weekend and every refused shape; `delegated-settings.test.ts` the agent
+schema; `schedule-save-deferral.test.ts` a save that reserves the evening run;
+`schedules.browser.test.ts` adding, checking, saving and removing a run on the
+page.

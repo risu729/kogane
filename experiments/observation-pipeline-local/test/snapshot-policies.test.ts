@@ -435,6 +435,7 @@ describe("dataset_snapshot_policies seed", () => {
           "vpass-credit-snapshot",
           "myjcb-jpoint-history",
           "d-point-balance",
+          "jal-mileage-bank-miles-balance",
           "smart-ex-points-balance",
           "epos-monthly-usage",
           "epos-payments",

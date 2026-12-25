@@ -15,6 +15,7 @@ const retired = [
   "vpoint",
   "mizuho",
   "epos",
+  "mufg-card",
   "jal-mileage-bank",
   "recruit",
   "wester-points",

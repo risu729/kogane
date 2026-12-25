@@ -44,6 +44,14 @@ const D_POINT_UNIT_POLICIES = ["balance", "history"].map((dataset) => ({
   snapshot_selection: dataset === "balance" ? 1 : 0,
 }));
 
+const JMB_UNIT_POLICIES = ["miles-activity", "miles-balance"].map((dataset) => ({
+  source_id: "jal",
+  parser_name: "jal-mileage-bank-" + dataset,
+  dataset,
+  unit_scope: "unit",
+  snapshot_selection: dataset === "miles-balance" ? 1 : 0,
+}));
+
 const SMART_EX_UNIT_POLICIES = ["points-balance", "points-history", "usage-history"].map(
   (dataset) => ({
     source_id: "smart-ex",
@@ -577,6 +585,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...JMB_UNIT_POLICIES,
         ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {
@@ -617,7 +626,7 @@ describe("named concepts in the final SQL", () => {
     expect(
       db
         .query(
-          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'merpay-points-balance', 'jal-mileage-bank-miles-balance', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'prestia-bank-statement', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'smart-ex-points-balance', 'smart-ex-points-history', 'smart-ex-usage-history', 'mercari-sales-history', 'mufg-card-billing-overview', 'mufg-card-confirmed-usage', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
+          "SELECT count(*) AS n FROM dataset_snapshot_policies WHERE policy_id <> 'legacy-warning-compat-v1' AND parser_name NOT IN ('st-george-balances', 'yodobashi-balance', 'wester-points-balance', 'ponta-balance', 'moppy-balance', 'merpay-points-balance', 'jal-mileage-bank-miles-balance', 'jal-mileage-bank-miles-activity', 'recruit-point-balances', 'sbi-shinsei-exchange-rate', 'prestia-bank-balances', 'prestia-bank-activity', 'prestia-bank-statement', 'sbi-shinsei-monthly-report-metadata', 'moneyforward-detail-balances', 'sbi-income-payments', 'sbi-realised-gains', 'vpass-credit-snapshot', 'myjcb-jpoint-history', 'd-point-balance', 'd-point-history', 'smart-ex-points-balance', 'smart-ex-points-history', 'smart-ex-usage-history', 'mercari-sales-history', 'mufg-card-billing-overview', 'mufg-card-confirmed-usage', 'epos-monthly-usage', 'epos-payment-history', 'epos-payments', 'epos-points', 'epos-prepaid-balance', 'sbi-vc-document-metadata', 'sbi-delivered-document-metadata', 'myjcb-statement-document-metadata', 'smbc-direct-transactions', 'smbc-foreign-ordinary-balance', 'smbc-foreign-ordinary-history', 'sbi-shinsei-savings-activity', 'sbi-account-assets-history', 'sbi-domestic-trade-records', 'sbi-foreign-cash-history', 'sbi-foreign-trade-records', 'sbi-yen-detail-history', 'sony-bank-realised-gains', 'sony-bank-document-metadata')",
         )
         .get(),
     ).toEqual({ n: 0 });
@@ -744,6 +753,11 @@ describe("named concepts in the final SQL", () => {
         ({ parser_name, dataset, unit_scope }) => ({ parser_name, dataset, unit_scope }),
       ),
       {
+        parser_name: "jal-mileage-bank-miles-balance",
+        dataset: "miles-balance",
+        unit_scope: "unit",
+      },
+      {
         parser_name: "mufg-card-billing-overview",
         dataset: "billing-overview",
         unit_scope: "unit",
@@ -856,6 +870,7 @@ describe("named concepts in the final SQL", () => {
           snapshot_selection: 0,
         },
         ...D_POINT_UNIT_POLICIES,
+        ...JMB_UNIT_POLICIES,
         ...SMART_EX_UNIT_POLICIES,
         ...EPOS_UNIT_POLICIES,
         {

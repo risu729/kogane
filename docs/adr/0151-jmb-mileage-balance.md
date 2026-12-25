@@ -92,7 +92,8 @@ display, the sentence that no mile expires over all-zero amounts by month, is
 read as `expiryDisplay: "none-displayed"`. Anything else, also a missing
 block, is `unread` and does not fail the run: the balance does not depend on it,
 and the stored text is the evidence a reader for dated miles needs. The lifetime
-figures, the member number and the activity are not stored.
+figures and the member number are not stored.
+[ADR 0156](0156-jmb-mileage-activity.md) reads the activity.
 
 **Consequences.** No expiry claim is made. When dated miles appear, the balance
 keeps updating and `unread` appears in the log and the observation. Each run

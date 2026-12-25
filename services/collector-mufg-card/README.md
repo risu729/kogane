@@ -1,0 +1,145 @@
+# My Digital Connect inquiry
+
+[Scope](https://github.com/risu729/kogane/issues/458) ·
+[Member observations](../../docs/sources/mufg-card.md) ·
+[ADR 0148](../../docs/adr/0148-mufg-card.md)
+
+## Runtime profile
+
+The `kogane-mufg-card-collector` Worker reads the MUFG card member pages with
+the `BROWSER` binding. Each login ID is one card and gets a browser session of
+its own, one after the other. There is no Container, Durable Object, saved login
+or stored browser state.
+
+For each login the Worker opens the sign-in page, checks the form, records the
+`my-digital-connect` sign-in attempt, presses the button once, answers the
+dialog with the last four digits of the registered phone number, and presses its
+button once. The page itself then sends the password twice: in the background
+check of the first button and in the form post that signs in.
+
+A guard on the page's requests lets exactly the page's two background checks and
+that one form post through:
+
+- The page takes a check that failed for one that passed. The guard reads each
+  answer first, and without the provider's "no error" answer the next step is
+  not sent.
+- A page that reloads itself after a post makes the browser repeat it with the
+  password. The guard refuses that and every other post to the sign-in address.
+  After one refusal it lets nothing more through.
+
+The guard needs the connection to the browser. If that breaks while the second
+check is open, the page can still send its form post. It also watches one tab
+only. The page's form must name no other tab, and a tab that opens anyway is
+closed as soon as the browser reports it. That can be after its post was sent.
+
+It then opens the inquiry from the member page's own link and reads the
+overview, the confirmed months and the unconfirmed month through the page's own
+link and month form. No payment, instalment, point or setting control is used.
+Nothing is retried.
+
+The Processor owns the schedule. CORE 0178 seeds a **disabled** daily job at
+08:15 JST (`15 23 * * *` in UTC). A scheduled run reads the two newest confirmed
+months; a requested run (`runOperation`) reads every month offered. Both use the
+`SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait and each
+background check is limited to 20 seconds, and nothing new starts 9 minutes into
+a run. Logs contain counts, closed codes and a redacted trace.
+
+## The secret
+
+The owner sets one Worker secret, `MUFG_CARD_CONNECTIONS_JSON`: a JSON array
+with one object per login ID, at most eight.
+
+```json
+[
+  {
+    "card": "card-syntheticfixture",
+    "userId": "the login ID",
+    "password": "its password",
+    "phoneLast4": "0000"
+  }
+]
+```
+
+`card` is the alias that names the card in every key and observation: `card-`
+and sixteen lowercase letters, chosen at random once and **never changed or
+given to another card**. When the secret is missing or any entry is not usable,
+no browser starts.
+
+## What gets stored
+
+UTF-8 JSON with role `sanitized_provider_capture`, in the
+[projections](../../docs/sources/mufg-card.md#projection-contract) the two
+parsers read. The terminal is written last, under `runs/mufg-card/`, by producer
+`collector-mufg-card`.
+
+| Unit                        | Artifact                         | Dataset            |
+| --------------------------- | -------------------------------- | ------------------ |
+| `overview:{alias}`          | `overview/{alias}.json`          | `billing-overview` |
+| `confirmed:{alias}:YYYY-MM` | `confirmed/{alias}/YYYY-MM.json` | `confirmed-usage`  |
+
+A month the page says has no bill has no unit. The card's name, its number, the
+cardholder's name and the bank never leave the page. A month is stored only when
+its lines add up to `当月ご請求額`, so a line shown elsewhere is noticed.
+
+## What a run says about data it does not store
+
+Each run adds three
+[usage checks](../../docs/collection.md#usage-checks-adr-0152) per card, with
+the alias as scope:
+
+| Check                  | `unused`                                                                            | `in_use`                             |
+| ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
+| `other-payment-method` | In the newest confirmed bill only `通常払い` has a name or an amount, or no bill    | Another method's row is filled       |
+| `revolving-plan`       | `登録型リボ「楽Ｐａｙ」` shows `未登録`                                             | It shows that the plan is registered |
+| `unconfirmed-usage`    | The unconfirmed month says `ご請求はございません。`                                 | It lists a dated line                |
+
+Anything else is `unreadable`. A check never fails a unit. A verification that
+the unconfirmed month asks for still ends the run: the other logins are
+`not-attempted`, and the trace has the code.
+
+## What a failed unit says
+
+| Code                                         | Meaning                                                                                     | Other logins |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------ |
+| `not-configured`, `configuration-invalid`    | No secret, or an entry in it is not usable (unit `connections`)                             | None starts  |
+| `browser-unavailable`                        | No Browser Run session                                                                      | Not tried    |
+| `login-form-unsupported`                     | The form or the dialog is not the observed one; nothing further was sent                    | Not tried    |
+| `login-rejected`                             | The page showed the provider's reason for refusing the ID, password or phone digits, and asked for no code         | Continue     |
+| `login-unconfirmed`                          | A check had no usable answer, or the page shows neither a member page nor a reason          | Not tried    |
+| `verification-required`                      | A CAPTCHA, or a page or a refusal that speaks of a code or an identity check                | Not tried    |
+| `navigation-failed`                          | A page after the sign-in did not open, or shows another month                               | Continue     |
+| `inquiry-unsupported`                        | A page has another layout or a value the reader refuses, for example a foreign purchase     | Continue     |
+| `total-mismatch`                             | The lines of a month do not add up to its bill                                              | Continue     |
+| `run-deadline`, `not-attempted`              | Out of time, or an earlier failure stopped the run or this card's months                    | Not tried    |
+
+A `login-rejected` is not tried again within a run, but the next scheduled run
+tries it. Disable the schedule until the owner has corrected the secret, because
+repeated wrong passwords can lock the login.
+
+## First production check
+
+1. Check that the release applied the
+   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
+   owner set the secret with
+   `wrangler secret put MUFG_CARD_CONNECTIONS_JSON --name kogane-mufg-card-collector`,
+   not in the dashboard: a secret saved there stops the next release at this
+   Worker. The first deployment declares no required secret, because the pinned
+   CLI refuses a new Worker whose required secrets were never set. Afterwards
+   declare its name in `secrets.required` in `wrangler.jsonc` and as
+   `bindings.secret()` in `cloudflare.config.ts`.
+2. Follow the
+   [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
+   and request one `collect` for `mufg-card`. Whether a sign-in from Browser Run
+   works is unknown until then. If the provider asks for a verification, stop
+   and keep the schedule disabled.
+3. Check registration, publication and the balances and usage in READ, then
+   enable the schedule. Report only counts, stages and closed codes.
+
+## Local verification
+
+Run `mise run //services/collector-mufg-card:ci` and
+`mise run //services/collector-mufg-card:dry-run`. The browser tests use the
+repository's locked Playwright Chromium or `CHROMIUM_PATH`, and every request is
+answered locally in an offline context from synthetic pages.
+`services/processor/test/mufg-card-pipeline.test.ts` takes a run of this
+collector through the ingest bootstrap, registration, parsing and publication.

@@ -3,10 +3,13 @@
 // cards and field labels a page has, by the names its markup gives them. It
 // makes no request and changes nothing on the page. Visible text and control
 // values are never written: they are only matched against the fixed WORDS, page
-// sizes and digit patterns below. Every name is filtered again outside the page.
+// sizes and digit patterns below. A history row is only its cells' kinds. Every
+// name is filtered again outside the page.
 const READ_TIMEOUT_MS = 1_000;
-const MAX_LINE_LENGTH = 8_000;
-const MAX_LINES_PER_READ = 40;
+// Workers Logs cuts a container's line at 4,096 characters, and the parts are no
+// longer JSON (seen 2026-12-25). The rest of the line takes under 400.
+const MAX_LINE_LENGTH = 3_600;
+const MAX_LINES_PER_READ = 80;
 
 // Serialized into the page by Playwright: no closures, network or bank code.
 export function describePage() {
@@ -66,6 +69,60 @@ export function describePage() {
   // Only a button's value is its label; another control's value is not read.
   const buttons = "input[type=submit],input[type=button],input[type=image]";
   const controls = "input:not([type=submit]):not([type=button]):not([type=image]),select,textarea";
+  // What a cell holds, never the cell: enough to write a strict row reader.
+  const kindOf = (cell) => {
+    const value = text(cell).replace(/\s+/gu, " ").trim();
+    if (value === "") return "empty";
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/u.test(value)) return "date";
+    if (/^\d{1,2} [A-Za-z]{3,9} \d{4}$/u.test(value)) return "date-words";
+    if (/^[-+(]?\$?[\d,]+\.\d{2}\)?(?: ?[CD]R)?$/iu.test(value))
+      return /^[-(]/u.test(value) ? "money-minus" : /[a-z]$/iu.test(value) ? "money-sign" : "money";
+    if (/^(?:opening|closing) balance$/iu.test(value)) return value.toLowerCase().split(" ")[0];
+    return /\binterest\b/iu.test(value) ? "interest" : "text";
+  };
+  const shapesOf = (rows) => {
+    const counts = {};
+    for (const row of rows) {
+      const shape = [...row.children]
+        .slice(0, 12)
+        .map((cell) => kindOf(cell) + (cell.colSpan > 1 ? "-wide" : ""))
+        .join(" ");
+      counts[shape] = (counts[shape] ?? 0) + 1;
+    }
+    return Object.entries(counts);
+  };
+  // How far back the rows go, in whole years: the site's own limit, not a date.
+  const yearsBack = (rows) => {
+    const times = rows.flatMap((row) => {
+      const [, d, m, y] =
+        /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u.exec(text(row.cells[0] ?? row).trim()) ?? [];
+      return y ? [Date.UTC(Number(y), Number(m) - 1, Number(d))] : [];
+    });
+    return times.length ? Math.floor((Date.now() - Math.min(...times)) / 31_557_600_000) : -1;
+  };
+  // `last 7 years`, `up to 500 transactions`: the limits a page
+  // states about itself, not a number a customer or a payment brought there.
+  const limits = () => {
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node && found.length < 40; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (
+        !parent ||
+        parent.closest("table,script,style,option,textarea,a,h1,h2,h3,dl,#acctSummaryList") ||
+        !visible(parent)
+      )
+        continue;
+      const value = node.data.slice(0, 1000).replace(/\s+/gu, " ");
+      for (const [, count, unit] of value.matchAll(
+        /\b(?:last|past|previous|up to|within|most recent|first|maximum(?: of)?|more than) (\d{1,3}) (day|month|year|transaction|statement|result)s?\b/giu,
+      ))
+        found.push(count + " " + unit);
+      // That a list is cut into pages, without its numbers.
+      if (/\d to \d+ of \d/iu.test(value)) found.push("paged");
+    }
+    return found;
+  };
   return {
     forms: all(document, "form", 40).map((form) => ({
       id: attribute(form, "id"),
@@ -109,6 +166,8 @@ export function describePage() {
       in: container(table),
       shown: visible(table),
       rows: table.querySelectorAll("tbody > tr").length,
+      shapes: shapesOf(all(table, "tbody > tr", 1000)),
+      yearsBack: yearsBack(all(table, "tbody > tr", 1000)),
       headers: all(table, "thead th", 20).map(text),
     })),
     cards: cards.map((card) => ({
@@ -117,6 +176,7 @@ export function describePage() {
       labels: all(card, "dt", 30).map(label),
     })),
     labels: all(document, "#accountDetailWrap dt", 100).map(label),
+    limits: limits(),
   };
 }
 
@@ -212,6 +272,25 @@ function compact(item) {
   );
 }
 
+const KIND =
+  "(?:empty|date|date-words|money|money-minus|money-sign|opening|closing|interest|text)(?:-wide)?";
+const SHAPE = new RegExp(`^${KIND}(?: ${KIND}){0,11}$`, "u");
+/** `date text money: 12`; a row that is not only cell kinds is `other`. */
+const shapeOf = ([shape, count]) =>
+  `${SHAPE.test(shape) ? shape : "other"}: ${Number.isSafeInteger(count) ? count : 0}`;
+/** A period or count a bank states as a limit; any other number is `other`. */
+const LIMIT_COUNTS = new Set(
+  [1, 2, 3, 6, 7, 12, 13, 14, 18, 24, 25, 30, 50, 60, 90, 100, 120, 180, 200, 250, 365, 500].map(
+    String,
+  ),
+);
+function limitOf(value) {
+  const stated = String(value ?? "").toLowerCase();
+  const [, count] =
+    /^(\d{1,3}) (?:day|month|year|transaction|statement|result)$/u.exec(stated) ?? [];
+  return stated === "paged" || LIMIT_COUNTS.has(count) ? stated : "other";
+}
+
 const PARTS = {
   forms: (form) =>
     compact({
@@ -238,6 +317,8 @@ const PARTS = {
       in: nameOf(table.in),
       shown: table.shown === true,
       rows: Number.isSafeInteger(table.rows) ? table.rows : undefined,
+      shapes: (table.shapes ?? []).slice(0, 12).map(shapeOf),
+      yearsBack: table.yearsBack >= 0 && table.yearsBack < 100 ? table.yearsBack : undefined,
       headers: (table.headers ?? []).map((header) => wordsOf(header).join(" ") || "other"),
     }),
   // One item per account card, so that a card of another product stands out.
@@ -249,14 +330,50 @@ const PARTS = {
       labels: (card.labels ?? []).map(labelOf),
     }),
   labels: labelOf,
+  limits: limitOf,
 };
 
+const lineOf = ({ runId, invocation, page, ordinal }, fields) =>
+  JSON.stringify({
+    event: "collector-trace",
+    source: "st-george",
+    runId: /^[0-9a-f-]{36}$/iu.test(runId) ? runId : "unknown",
+    invocation,
+    kind: "structure",
+    page,
+    ordinal,
+    ...fields,
+  });
+/** One step towards a further page: its outcome and any route it was refused. */
+export const stepLine = (run, { outcome, routes = [], ...where }) =>
+  lineOf(
+    { ...run, ...where },
+    {
+      part: "step",
+      outcome: nameOf(outcome) ?? "unknown",
+      refused: routes.slice(0, 3).flatMap((raw) => {
+        try {
+          const url = new URL(raw);
+          const bank = url.origin === "https://ibanking.stgeorge.com.au";
+          return [
+            routeOf({
+              host: bank ? "" : url.hostname,
+              path: url.pathname,
+              query: [...url.searchParams.keys()].slice(0, 8),
+            }),
+          ];
+        } catch {
+          return [{ path: "other" }];
+        }
+      }),
+    },
+  );
 /**
  * `collector-trace` lines (ADR 0135): one part of the page each, split by size.
  * `total` counts what was read from the page and `unique` what is left without repeats;
  * `ordinal` is the account's place in the portfolio.
  */
-export function structureLines(raw, { runId, invocation, page, ordinal }) {
+export function structureLines(raw, where) {
   const lines = [];
   for (const [part, describe] of Object.entries(PARTS)) {
     const values = Array.isArray(raw?.[part]) ? raw[part] : [];
@@ -278,14 +395,7 @@ export function structureLines(raw, { runId, invocation, page, ordinal }) {
     }
     for (const chunk of chunks)
       lines.push(
-        JSON.stringify({
-          event: "collector-trace",
-          source: "st-george",
-          runId: /^[0-9a-f-]{36}$/iu.test(runId) ? runId : "unknown",
-          invocation,
-          kind: "structure",
-          page,
-          ordinal,
+        lineOf(where, {
           part,
           total: values.length,
           unique: items.length,

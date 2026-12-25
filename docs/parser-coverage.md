@@ -96,8 +96,10 @@ tolerant SBI parsers (`sbi-foreign-cash-balances`,
 `sbi-vc-cash-balances`, `sbi-vc-account-margin`,
 `sbi-shinsei-top-balances-and-activity`, `sbi-shinsei-yen-deposit-account`,
 `sony-bank-gross-balance` and `smbc-direct-balance`. The strict parsers
-either throw or prove the whole container, so their claim is always complete;
-the Sony contract fixes the container at 17 rows (`expectedCount: 17`) and an
+either throw or prove the whole container, so their claim is always complete
+(`sbi-shinsei-yen-deposit-account` 0.1.3 proves its savings rows and records a
+deposit-contract row, which it does not read, as an issue without impact); the
+Sony contract fixes the container at 17 rows (`expectedCount: 17`) and an
 empty Sony container is a schema drift, not a complete-empty snapshot.
 
 Parsers written after the conversion emit contract v2 from their first

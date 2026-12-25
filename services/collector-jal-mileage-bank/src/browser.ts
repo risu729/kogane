@@ -1,7 +1,14 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { JmbFailure, type Failure, type MemberSession } from "./collection";
-import { arrival, choosePasskey, passkeyForm, readDetail } from "./page";
+import {
+  arrival,
+  choosePasskey,
+  chooseWholePeriod,
+  passkeyForm,
+  readActivity,
+  readDetail,
+} from "./page";
 import { installPasskey, type Passkey } from "./passkey";
 
 /** The mileage detail page. Signed out, it leads to the sign-in and back. */
@@ -70,6 +77,17 @@ async function openForm(page: Page) {
   await settle(page, "login", "login-form-unsupported");
   if (!(await page.evaluate(choosePasskey))) throw new JmbFailure("login-form-unsupported");
   await settle(page, "passkey", "login-form-unsupported");
+}
+
+/** The page sends its form through the sign-in host and comes back signed in. */
+async function openWholePeriod(page: Page) {
+  await Promise.all([
+    page.waitForNavigation(NAV),
+    page.evaluate(chooseWholePeriod).then((chosen) => {
+      if (!chosen) throw new JmbFailure("activity-unsupported");
+    }),
+  ]);
+  await settle(page, "detail", "activity-unavailable");
 }
 
 async function submitPasskey(
@@ -160,6 +178,15 @@ export async function openSession(
         );
       },
       read: () => step(trace, "read-detail", "detail-unsupported", () => page.evaluate(readDetail)),
+      async readActivity(whole) {
+        if (whole)
+          await step(trace, "whole-period", "activity-unavailable", () =>
+            Promise.race([openWholePeriod(page), repeated]),
+          );
+        return step(trace, "read-activity", "activity-unsupported", () =>
+          page.evaluate(readActivity),
+        );
+      },
       close,
     };
   } catch {

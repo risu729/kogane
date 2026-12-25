@@ -17,7 +17,6 @@ export const PENDING_DECISION_KINDS = [
   "instrument-candidate.open",
   "instrument-candidate.held",
   "pending-posted.link",
-  "maintenance-survey.proposal",
   "change-plan.open",
 ] as const;
 export type PendingDecisionKind = (typeof PENDING_DECISION_KINDS)[number];
@@ -68,11 +67,7 @@ export const PENDING_DECISION_UNAVAILABLE = [
 export type PendingDecisionUnavailable = (typeof PENDING_DECISION_UNAVAILABLE)[number];
 
 /** Who decides a line's items. */
-const PENDING_DECISION_PATHS = [
-  "kogane.command.plan",
-  "kogane.command.approve",
-  "kogane.schedules.survey.decide",
-] as const;
+const PENDING_DECISION_PATHS = ["kogane.command.plan", "kogane.command.approve"] as const;
 
 /**
  * Where a line's items are read and decided. `page` and `tool` are the
@@ -136,13 +131,6 @@ export const PENDING_DECISION_HANDLERS: Record<PendingDecisionKind, PendingDecis
     idArgument: null,
     arguments: {},
     decidedBy: "kogane.command.plan",
-  },
-  "maintenance-survey.proposal": {
-    page: "/schedules",
-    tool: "kogane.schedules.survey.read",
-    idArgument: null,
-    arguments: {},
-    decidedBy: "kogane.schedules.survey.decide",
   },
   "change-plan.open": {
     page: "/confirm/{id}",

@@ -142,7 +142,7 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
-## JMB valid miles
+## JMB valid miles and activity
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
 [mileage detail projection](sources/jal.md#jmb-balance-projection) from
@@ -150,8 +150,15 @@ malformed labels and a disagreement after a valid historical row.
 `JMB_MILE` as of the displayed day and preserves the rendered count in
 `extra._kogane.displayed`. `extra._kogane.expiryDisplay` is `none-displayed`
 while the page says that no mile expires and `unread` for any other display.
-No accrual, use, cancellation or expiry rows are established. Keep
-JAL Pay, status, bookings and credit balances separate.
+Keep JAL Pay, status, bookings and credit balances separate.
+
+[ADR 0156](adr/0156-jmb-mileage-activity.md) reads one month of the
+[activity table](sources/jal.md#mileage-activity-2026-12-25-utc) from
+`miles-activity:YYYY-MM`. `jal-mileage-bank-miles-activity` emits each row's
+total of miles and bonus miles in `JMB_MILE` on the same account, by displayed
+day. The status repeats the sign, and only the text says whether miles were
+earned, used, expired or corrected. `_kogane` keeps the two parts, the valid
+miles after the row, the flight and the FLY ON points.
 
 ## Merpay points
 
@@ -1038,6 +1045,28 @@ names a clock time that does not exist, if any, becomes an `error` run under
 this release, so whether any stored capture carries such a value is not
 established. Tests: `packages/parsers/test/sony-bank-refusals.test.ts`,
 `packages/parsers/test/parser-digests.test.ts`.
+
+## SBI Shinsei yen deposits: a deposit contract is left unread (yen deposit parser 0.1.3)
+
+2026-12-24, issue [#1242](https://github.com/risu729/kogane/issues/1242).
+`sbi-shinsei-yen-deposit-account` 0.1.2 refused a `yen-deposit-account` response
+with a row in `tdDetails` or `sdDetails`. No such row has been observed. The
+last snapshot from before the contract would then have stayed current, and once
+the savings balance changed, that old amount and the top page's new one would
+both have been in conflict, leaving the account with no adopted balance. 0.1.3
+reads the savings rows as before and records one `row_unreadable` issue of
+impact `none` for each list that has rows, so the snapshot stays complete. The
+rows are not copied into `extra`; the stored response keeps them.
+
+| Parser                          | Previous | Release |
+| ------------------------------- | -------- | ------- |
+| sbi-shinsei-yen-deposit-account | 0.1.2    | 0.1.3   |
+
+A response without such a row reads exactly as in 0.1.2, and no other parser's
+digest changed. No migration and no operator step: the repair lane re-parses
+stored captures under 0.1.3, and no policy row pins this parser's version.
+Tests: `packages/parsers/test/sbi-shinsei-parsers.test.ts` and
+`services/processor/test/sbi-shinsei-term-deposit.test.ts`.
 
 ## SBI Shinsei activity rows record the provider-id origin (activity parser 0.1.3)
 

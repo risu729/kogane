@@ -391,7 +391,8 @@ ones and all of them together. More detail on expiry and lifetime figures is
 behind script links that were not opened.
 
 The [reader](#jmb-balance-projection) takes the balance and the expiry block of
-this page. Not checked: a cancelled award, the layout of an expiry row, and
+this page, and the [activity](#mileage-activity-2026-12-25-utc) has its own. Not
+checked: a cancelled award, the layout of an expiry row, and
 whether the passkey works from Cloudflare.
 
 ### Structure read at about 14:40 UTC
@@ -457,3 +458,37 @@ forbids hindering other users' access and commercial use of the information. The
 page for Japan refused the request and was not read.
 [JMB's terms](https://www.jal.co.jp/jalmile/kiyaku/kiyaku_content.html) require
 the member to keep the password from others. The collector uses no password.
+
+## Mileage activity, 2026-12-25 UTC
+
+Two visits between 00:50 and 01:05 UTC (09:50 and 10:05 JST) read the structure
+of the activity table with every value masked. The second also ran the
+collector's page functions and reader on it, first on the page as it opens and
+then on the whole period. Neither visit was asked for a code.
+
+**Period.** The form `CnfMlgActionForm_ja` posts to the page's own address. Its
+select `strAcuSrchTrm` sends it on every change. The page opens with the current
+month and the three before it, from the first of a month to today. The three
+earlier choices have a value `YYYYMMDD-YYYYMMDD` and a text that ends in
+`を表示`. `まとめて表示` has such a value too, from the first of the month 12
+months back to today. The answer came back through the sign-in host to the same
+address with a one-time code in the query, still signed in.
+
+**Table.** There is one `table.mileTable` with one body. Its headings are 日付,
+内容, マイル, ボーナス マイル, 合計 マイル ＋, 有効マイル and FLY ON, and
+under the last ポイント and 回数.
+
+- The first row is the opening balance: no day, `～YYYY年MM月DD日まで` with the
+  day before the period, and an amount only under 有効マイル.
+- A flight row has 11 cells: the day, the flight, the route, a mark, the class
+  and six amounts. In any other row one cell with the text spans four columns,
+  so it has 8.
+- Amounts have thousands commas and a leading `-`. All six are filled in every
+  row but the first.
+- The sums, the running balance, its end at the displayed balance and the order
+  of the days held in both views. A month without rows has no row of its own.
+
+Never seen: a period without any row, a row whose total is zero, and an expiry
+or a cancellation.
+
+[ADR 0156](../adr/0156-jmb-mileage-activity.md) defines how the months are read.

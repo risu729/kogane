@@ -83,13 +83,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // PRESTIA GLOBAL PASS (Visa debit): 15 months of shopping and ATM activity
   // (docs/sources/prestia.md "GLOBAL PASS activity").
   "global-pass": [collected("card_usage", ["global-pass-activity"])],
-  // JAL Mileage Bank: the valid miles of the mileage detail page. Whether any
-  // mile expires is kept beside the balance, but no dated mile was ever seen;
-  // the 13 months of activity on the same page are not read
-  // (docs/sources/jal.md, ADR 0151).
+  // JAL Mileage Bank: the valid miles and the 13 months of activity on the
+  // mileage detail page. Whether any mile expires is kept beside the balance,
+  // but no dated mile was ever seen (docs/sources/jal.md, ADR 0151 and 0156).
   jal: [
     collected("reward_balance", ["jal-mileage-bank-miles-balance"]),
-    missing("reward_activity", 497),
+    collected("reward_activity", ["jal-mileage-bank-miles-activity"]),
     missing("reward_expiry", 497),
   ],
   // みずほダイレクト: accounts and balances; ordinary-account history beyond the
@@ -123,6 +122,18 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("cash_movement", ["moneyforward-monthly-transactions"], 452),
     partial("position", ["moneyforward-detail-balances"], 452),
     partial("reward_balance", ["moneyforward-detail-balances"], 452),
+  ],
+  // My Digital Connect: the two current bills, confirmed one-payment domestic
+  // usage and the exchangeable points. The unconfirmed month's lines, the
+  // breakdown by payment method, the PDF and CSV files and the point pages are
+  // not read (docs/sources/mufg-card.md, ADR 0148).
+  "mufg-card": [
+    partial("card_usage", ["mufg-card-confirmed-usage"], 458),
+    partial("card_statement", ["mufg-card-billing-overview"], 458),
+    missing("document", 458),
+    partial("reward_balance", ["mufg-card-billing-overview"], 458),
+    missing("reward_activity", 458),
+    missing("reward_expiry", 458),
   ],
   // MyJCB: credit statements and their ledger, J-POINT balance with its
   // nearest expiry, and observed debit ordinary/difference statements; the
@@ -204,7 +215,8 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   // (docs/sources/sbi-shinsei-bank.md; #447 was closed without them).
   // On 2026-11-09 the inspected account held no time or structured-deposit
   // contracts in the yen/FX holdings views (#1242). This catalogue describes
-  // offered types, not live holdings, so term_deposit stays not_collected.
+  // offered types, not live holdings, so term_deposit stays not_collected; two
+  // usage checks watch for the first contract (usage-checks.ts).
   "sbi-shinsei-bank": [
     collected("balance", [
       "sbi-shinsei-top-balances-and-activity",

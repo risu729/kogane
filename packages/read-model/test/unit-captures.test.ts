@@ -46,6 +46,15 @@ const PARSERS: readonly UnitParser[] = [
     container: true,
   },
   {
+    source: "jal",
+    parser: "jal-mileage-bank-miles-activity",
+    version: "1.0.0",
+    dataset: "miles-activity",
+    unit: (month) => `miles-activity:${month}`,
+    key: (month) => `miles-activity/${month}.json`,
+    container: false,
+  },
+  {
     source: "mufg-card",
     parser: "mufg-card-confirmed-usage",
     version: "1.0.1",

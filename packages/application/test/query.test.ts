@@ -176,7 +176,7 @@ describe("query spec validation", () => {
     for (const value of ["2026-9-01", "2026-09-01T00:00:00Z", "yesterday"])
       refused({ intent: "activity", filters: { from: value } }, "filter:from");
     refused({ intent: "activity", filters: { to: "2026/09/30" } }, "filter:to");
-    refused({ intent: "reported-state", filters: { view: "net-worth" } }, "filter:view");
+    refused({ intent: "reported-state", filters: { measure: "net-worth" } }, "filter:measure");
     for (const cursor of [1, "c".repeat(2049)]) refused({ intent: "coverage", cursor }, "cursor");
     // The largest limit is one row under the read cap (MAX_QUERY_LIMIT, issue #1628).
     for (const limit of [0, 1000, 1001, 1.5, "10", Number.NaN])
@@ -205,8 +205,8 @@ describe("query spec validation", () => {
       },
     });
     expect(
-      parseQueryRequest({ intent: "reported-state", filters: { view: "summaries" }, limit: 1 }),
-    ).toMatchObject({ ok: true, value: { filters: { view: "summaries" }, limit: 1 } });
+      parseQueryRequest({ intent: "reported-state", filters: { measure: "summaries" }, limit: 1 }),
+    ).toMatchObject({ ok: true, value: { filters: { measure: "summaries" }, limit: 1 } });
   });
 
   test("no request can carry a URL, SQL or an ordering", () => {

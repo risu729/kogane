@@ -3,6 +3,7 @@
 // runner's whole time limit.
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture";
 import { ACCOUNT, HISTORY, LOGIN, LOGIN_POST, openSession } from "../src/browser";
 import { capture, type YodobashiFailure } from "../src/collection";
@@ -106,7 +107,7 @@ test("one submit reaches the dated balance and the empty history", async () => {
     login: "login",
   });
   expect(lines.length).toBeGreaterThan(0);
-  expect(lines.join("\n")).not.toMatch(/synthetic@|syntheticpassword|synthetic-token|1200|2096/u);
+  expect(traceText(lines)).not.toMatch(/synthetic@|syntheticpassword|synthetic-token|1200|2096/u);
 });
 
 test("another landing page after sign-in still ends on the account page", async () => {

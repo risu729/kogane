@@ -92,7 +92,7 @@ const LOTS_ON_SELECTION_MANIFEST_SCHEMA = "lots-on-selection-manifest-v1";
 
 /**
  * The event kinds this adapter reads (a closed list). `trade` is an event kind
- * since migration 0178 (ADR 0157), but no writer adopts one yet.
+ * since migration 0180 (ADR 0157), but no writer adopts one yet.
  * `corporate_action` is a reserved name: the kind CHECK does not admit it, so
  * only a hand-built selection carries it. `transfer` is the 0032 kind; a
  * transfer that moves a security quantity is held

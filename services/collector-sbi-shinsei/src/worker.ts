@@ -13,7 +13,7 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { Container, getContainer, type StopParams } from "@cloudflare/containers";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { collectSbiShinsei } from "./collector";
+import { collectSbiShinsei, type CollectorOutput } from "./collector";
 import {
   containerLifecycleDetails,
   ContainerResponseError,
@@ -137,6 +137,7 @@ export async function runCollection(
     // terminal; they never include the container handoff.
     const collected: RawArtifact[] = [];
     const failures: CollectionFailure[] = [];
+    let usageChecks: CollectorOutput["usageChecks"] = [];
     const container = getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID);
     endOnAbort(signal, () => container.endRun(runId));
     let stage = "credential-validation";
@@ -202,6 +203,7 @@ export async function runCollection(
               : "partial",
       );
       failures.push(...output.failures);
+      usageChecks = output.usageChecks;
       for (const artifact of output.artifacts) {
         try {
           artifacts.push(
@@ -284,6 +286,7 @@ export async function runCollection(
         persistSharedRun(dataBucket(env.DATA), {
           manifest,
           artifacts: collected,
+          usageChecks,
           identity: {
             attemptId,
             ...(identity.operationId === undefined ? {} : { operationId: identity.operationId }),

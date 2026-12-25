@@ -18,8 +18,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "67a0d48d9f33061c3d266586eee5900de1eb4f499955146291b897d34164a6b6",
     "packages/domain/src/guards.ts":
       "5b40a5fb92a270668fbc3e9053e84af0d990c16d5873934e125b1e9822aa4fc9",
+    "packages/domain/src/jmb-activity.ts":
+      "783e57f08cc7a80bc994877cc3bcd712dc468e666ba07a4e351dc76352e5d8e2",
     "packages/domain/src/jmb.ts":
-      "dea67642d4d68d1afde1cd22165c8e197f044dc07378de181ef8438c38a2ab7d",
+      "1de37d748d65a35fde1c5e665c9f78c4d82d60b2a875c2cc839f5135c12525e6",
     "packages/domain/src/mercari.ts":
       "c26d69aa7cf2ca7023920a9e12e42e1d9f9d23e81364f319a347ace280fa91ac",
     "packages/domain/src/merpay.ts":
@@ -86,8 +88,10 @@ export const PARSER_DIGESTS: ParserDigests = {
       "3d7af7b4650168811c424f69c7a76cf21ee2c2a04d278064a80a9c7f2e8df74a",
     "poc/observation-pipeline/src/parsers/global-pass-activity.ts":
       "bc7a9474cc01cdd5e11790a69a5a83b8d2a7b559f02a74be166770ece91e2631",
+    "poc/observation-pipeline/src/parsers/jmb-activity.ts":
+      "30df6becbf07fad5ac2caa1bee5dc42c26d8f2935766d0be6651bfe909109b8f",
     "poc/observation-pipeline/src/parsers/jmb.ts":
-      "323ec6df2b482b63b949d9a56a5dd9b7ff850541b4dfe5d7fee3fb2a764eb252",
+      "1482fb5265a860f4f388cd91b865565f14b967011e2046aa3c8c8986ea36433c",
     "poc/observation-pipeline/src/parsers/mercari.ts":
       "4052a989affa7b442ad2dcf4d76d7ccc79ff59c54c020dd6c36a942be49c3cf6",
     "poc/observation-pipeline/src/parsers/merpay.ts":
@@ -183,7 +187,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-shinsei-top-balances-and-activity.ts":
       "09be9df1bab1d5ed7aec8576dec0948ae92cebf95c088a1ac01db4d91e6f5f34",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-yen-deposit-account.ts":
-      "68419f2a531e4a854397033fd10496c74380e6f86019d16918a69686a6065c61",
+      "dc80d5dc434756111608e3b767e8551657d3d7ea1f7416daefeaf388c43e46fa",
     "poc/observation-pipeline/src/parsers/sbi-strict.ts":
       "4e9d1d18fb245ec195703c709fa5e380303f639aeb00fc6df05db09f44985abb",
     "poc/observation-pipeline/src/parsers/sbi-vc-account-margin.ts":
@@ -384,9 +388,26 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/types.ts",
       ],
     },
+    "jal-mileage-bank-miles-activity": {
+      version: "1.0.0",
+      codeDigest: "0295d54adeaabef2e3257c82ff0526712db01309bc3cd1cfd02debc9360e9b59",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/jmb-activity.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/jmb-activity.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
     "jal-mileage-bank-miles-balance": {
-      version: "2.0.0",
-      codeDigest: "55cd709c228523a195b4ed3ee3fba131ba4730ec6e95000e7ad7a2871002b49d",
+      version: "2.1.0",
+      codeDigest: "02b6ca1e696e33dd5a54725b14f65692122206e188c46af15489f3b7f7e5c9e3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1104,8 +1125,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-shinsei-yen-deposit-account": {
-      version: "0.1.2",
-      codeDigest: "00522bf999525b170645c1578688a880d85ec554440d4b772ba9530b772d83e9",
+      version: "0.1.3",
+      codeDigest: "8728d5fb98626edffb12f37dbf0b131723686312284bbb027e39453220a47496",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

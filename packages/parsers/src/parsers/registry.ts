@@ -13,6 +13,7 @@ import { prestiaBankBalances } from "./prestia-bank-html.ts";
 import { prestiaBankStatement } from "./prestia-bank-statement.ts";
 import { recruitPointBalances } from "./recruit-point.ts";
 import { jmbMileageBalance } from "./jmb.ts";
+import { jmbMileageActivity } from "./jmb-activity.ts";
 import { merpayPointsBalance } from "./merpay.ts";
 import { mercariSalesHistory } from "./mercari.ts";
 import { mufgCardOverview, mufgCardConfirmedUsage } from "./mufg-card.ts";
@@ -160,6 +161,7 @@ export const PARSERS: readonly Parser[] = [
   vpassCreditSnapshot,
   recruitPointBalances,
   jmbMileageBalance,
+  jmbMileageActivity,
   merpayPointsBalance,
   mercariSalesHistory,
   moppyBalance,

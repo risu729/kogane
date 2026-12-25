@@ -37,7 +37,7 @@ What exists today, read from the code:
   `unknown`). Widening the kind CHECK and the securities writer are ADR 0054's
   "Later" items.
   _Pointer (2026-12-24): the kind `trade` with the states `executed` and
-  `unknown` exists since migration 0178
+  `unknown` exists since migration 0180
   ([ADR 0157](0157-trade-events.md)), so the selector reads it. Its book still
   has no writer, and every trade stays held. `corporate_action` and `settled`
   are still reserved names. This also applies to the "Kinds" and "Limits"

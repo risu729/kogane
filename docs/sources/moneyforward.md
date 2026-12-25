@@ -51,7 +51,7 @@ source R2 writes/deletes before or after the audit.
 
 ## Collection surfaces and run boundaries
 
-Only four collector read surfaces are allowed.
+Only five collector read surfaces are allowed.
 
 1. One complete linked-institutions index HTML
 2. One detail HTML for each account enumerated from that index
@@ -59,6 +59,8 @@ Only four collector read surfaces are allowed.
    month, per account
 4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
    account, since 2026-12-24
+5. The [list of every link](#every-link-listed-and-refreshed-on-2026-12-24),
+   before and after the refresh, since 2026-12-24
 
 The 12 months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
@@ -73,11 +75,12 @@ times, status, artifact order, dataset, media type, byte size, SHA-256, failure
 stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
-Complete order: accounts index, then each account's detail, its asset history
-(if read) and its 12 monthly fragments. On R2 write failure, saved artifacts
-must be a subsequence of that order and failures the exact complement of missing
-items. Distinguish provider read failures from R2 write failures, cross-checking
-status, failure stages/codes, and saved artifact counts.
+Complete order: accounts index, the lists of links (if read), then each
+account's detail, its asset history (if read) and its 12 monthly fragments. On
+R2 write failure, saved artifacts must be a subsequence of that order and
+failures the exact complement of missing items. Distinguish provider read
+failures from R2 write failures, cross-checking status, failure stages/codes,
+and saved artifact counts.
 
 Pin accepted saved-manifest failure contracts to collector generation sites.
 
@@ -392,11 +395,25 @@ recorded, in the owner's signed-in Chrome.
   with a temporary error. No limit, confirmation or second factor appeared.
 - **Not observed:** a refused press and a limit on presses per day.
 
+A run stores the event's JSON unchanged (dataset `link-list`).
+`link-list-before.json` is the list before the presses.
+`link-list-after.json` is the last one read while waiting for them, so it exists
+only when a press was accepted; otherwise the first list also holds the next
+planned times. A refresh that fails before the list stores none. No parser reads
+them, so they have no Processor dataset.
+
+Compare the first list with the run before to see what MoneyForward updated by
+itself, with two exceptions that look the same but are Kogane's presses: an
+update that ended after the wait, and the presses of a run that failed later,
+which stores no artifact at all. Recorded presses are in `provider_logins`, for
+EPOS only.
+
 ### The account site signs in with a script (read 2026-12-24)
 
 The first run in production, at 22:04 UTC, was accepted by `/vault` and then
-stopped at a page that only a script goes on from. Step 1 was observed there;
-the others are read from that page's public script.
+stopped at a page that only a script goes on from. The steps below were read
+from that page's public script, and the collector's run of 2026-12-25 02:53 UTC
+took all of them: 36 links listed three seconds after `/vault`, none due.
 
 1. `/vault` answers 302 to
    `https://account.moneyforward.com/yushan/auth/me?token&return_url`, a page
@@ -415,9 +432,9 @@ the others are read from that page's public script.
 The script skips steps 2 to 4 when `GET /users/info` already answers 200;
 without a session it answers 401.
 
-Not observed: steps 2 to 4 run by the collector, whether the ID sign-in accepts
-its passkey session without asking anything, and which answer sets the site's
-session cookie.
+In that run the ID sign-in accepted the passkey session at once, without the
+account selector or any question. Not observed: which answer sets the site's
+session cookie, and a run that has links to press.
 
 ## A securities account has no ledger (observed 2026-12-24)
 

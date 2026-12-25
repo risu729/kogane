@@ -47,7 +47,7 @@ For the rebuild:
    states a cancelled or a settled execution, so neither is a state. The name
    does not say "security": an SBI VC execution is the same kind of event once
    its yen amount is known.
-2. **Migration 0178** adds the kind and the state, and nothing else. It writes
+2. **Migration 0180** adds the kind and the state, and nothing else. It writes
    no event and keeps every row, rowid, index, trigger, view and foreign key.
    The book `security-quantity` stays refused until the writer lands.
 3. **The writer** (next pull request) is a rule over SBI Securities' domestic

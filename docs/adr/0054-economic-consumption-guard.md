@@ -298,7 +298,7 @@ recording the alias class on every new settlement accept.
   the 0070 objects listed below for it before the rename and recreates them
   after, and carries 0070's child tables as the 0051 rebuild carried its FK
   graph.
-  _Pointer (2026-12-24): the kind for trades is migration 0178
+  _Pointer (2026-12-24): the kind for trades is migration 0180
   ([ADR 0157](0157-trade-events.md)). It rebuilds the table under its own name,
   so nothing is renamed, no other 0070 object is dropped and no child table is
   carried. The securities writer and a kind for FX are still open._
@@ -344,7 +344,7 @@ after it (child tables are carried as 0051 carried its FK graph).
 verified. _Pointer (2026-12-24): a rebuild that drops the table and creates it
 under its own name with `PRAGMA defer_foreign_keys` renames nothing, so it drops
 only what is attached to the table ([ADR 0157](0157-trade-events.md), migration
-0178)._ The list is pinned by a storage test (every 0070 index, trigger and view
+0180)._ The list is pinned by a storage test (every 0070 index, trigger and view
 reading or attached to a pre-0070 table, with the views that read those views;
 the 0070 tables are the foreign-key children). Pre-0070 objects that read the
 same tables are the rebuild's own concern, as before.
