@@ -124,23 +124,29 @@ reads. Money Forward ME is not assigned Money Forward Cloud's maintenance hours.
 SBI VC's trading-system window conservatively defers session maintenance and
 collection. SMBC Direct and VPoint Pay remain unsupported for automatic login.
 Migration `0180` registered the pages of the sources scheduled after that
-snapshot. All were read on 2026-12-24 or 2026-12-25 (UTC); times are JST. None
-but PRESTIA's list regular windows, so the others are `not-found`:
+snapshot. All were read on 2026-12-24 or 2026-12-25 (UTC); times are JST. The
+pages of PRESTIA and Smart EX list regular windows (`confirmed`); for the others
+none that stops the collection is known (`not-found`):
 
 | Source             | What the official pages say                                                                                                                                                                                                                                                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prestia-bank`     | Twelve dated windows for 2027 ([details](sources/prestia.md#regular-maintenance-of-prestia-online-2026-12-24))                                                                                                                                                                                                                                 |
-| `epos`             | Dated notices in the news list, no regular window                                                                                                                                                                                                                                                                                             |
+| `epos`             | Dated notices in the news list, no regular window. One stopped all of EPOS Net from 02:00 to 09:00 ([details](sources/epos.md))                                                                                                                                                                                                                                                                                             |
 | `jal-mileage-bank` | One dated stop of the member login, 2 December 02:00 to 04:00                                                                                                                                                                                                                                                                                 |
 | `mufg-card`        | Dated stops; the last one of all of My Digital Connect was 13 December, 02:30 to 06:30                                                                                                                                                                                                                                                        |
 | `ponta`            | Notices per event on Recruit's host, where the collector reads; the last found was 8 September 2025, 00:00 to 06:20. Ponta's own [page](https://www.ponta.jp/c/maintenance.htm) states 01:00 to 06:00 daily, only for changes of member information                                                                                              |
 | `recruit-point`    | The same notices; no list of them was found                                                                                                                                                                                                                                                                                                   |
-| `smart-ex`         | Dated nights, 00:00 or 23:30 to about 05:30, when reservations stop. Not on the page: the usage history closes from 23:30 to 05:30 ([details](sources/smart-ex.md#ex-point-pages-2026-12-24-utc))                                                                                                                                                 |
+| `smart-ex`         | Dated nights, 00:00 or 23:30 to about 05:30, when reservations stop, and each fourth Wednesday, 02:00 to 04:00, for operations that sign in to My Page. Not on the page: the usage history closes from 23:30 to 05:30 ([details](sources/smart-ex.md#ex-point-pages-2026-12-24-utc))                                                                                                                                                 |
 | `wester-points`    | Dated nights of the WESTER member services, 00:00 to 05:00; listed up to 12 January 2027                                                                                                                                                                                                                                             |
 | `yodobashi`        | No maintenance page was found; the contact page is registered                                                                                                                                                                                                                                                                                 |
 
-The daily times of these jobs are all after the windows above, except
-PRESTIA's.
+PRESTIA's windows overlap its daily job, and an Epos stop like the one above
+would. The other jobs run after the windows in the table.
+
+`ponta` and `recruit-point` register a past notice and `yodobashi` a contact
+page, because no page that lists current notices was found. The host is what an
+edit is checked against. For the [re-reading](#re-reading-the-official-pages)
+these three have no page to compare; look for a newer notice on the same host.
 
 Receipts link to their exact saved **取得記録** once ingestion has registered
 it. Missing links mean a record is not yet available; the page never substitutes
@@ -809,7 +815,7 @@ days; only the trusted option below raises it to 31. CORE 0078 records each
 revision's actor kind, closed reason and decision reference, and its CHECK
 refuses free text, a missing reason, a bare agent kind and `operator-edit`
 from anyone but the operator; revisions written before it show them as
-unknown. A source with no registered reference (PRESTIA bank) takes no rule. A
+unknown. A source with no registered reference takes no rule. A
 collection deferred by any window still runs once after it and resumes its
 nominal schedule. The `/schedules` page shows each rule's current revision but
 not who wrote it or why: the actor kind and reason are on the read tool and in
