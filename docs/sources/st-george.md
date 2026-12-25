@@ -168,6 +168,9 @@ accounts:
 - Seven years gave more rows than one year for both accounts, and fewer than the
   bank's limit of 500. The savings account's interest rows are among them. A
   search took about four seconds.
+- Its descriptions are those of the first view, except that two parts of one
+  have no white space between them (seen for 54 rows of one account by comparing
+  the stored captures, 11:40 UTC).
 - "View eStatement" was not reached: the collector's search for the button
   waited for links of the date picker that had already gone.
 
