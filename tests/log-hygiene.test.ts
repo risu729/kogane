@@ -239,10 +239,6 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     reason:
       "a verifier's thrown message is matched as a closed code and mapped to a reason code; never logged",
   },
-  "services/processor/src/metadata-extractors/index.ts": {
-    count: 1,
-    reason: "a MetadataError's message is its closed code",
-  },
   "services/processor/src/reward-claims-job.ts": {
     count: 1,
     reason:
@@ -250,10 +246,10 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
       "records the RewardClaimWriteRefused class as its code and the text is dropped",
   },
   "services/processor/src/worker.ts": {
-    count: 6,
+    count: 3,
     reason:
-      "PipelineError, MetadataError and ReleaseCommandError messages are closed codes; the " +
-      "publication repair keeps only publication_* codes; parse_issues.message is a SQL path",
+      "PipelineError and MetadataError messages are closed codes; the publication repair " +
+      "keeps only publication_* codes; parse_issues.message is a SQL path",
   },
 };
 

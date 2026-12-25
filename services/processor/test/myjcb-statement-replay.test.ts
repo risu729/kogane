@@ -7,7 +7,7 @@ import { settledTest } from "./support/settle.ts";
 
 let mf: Miniflare, env: Env;
 // Started while the module loads, never in a hook (test/support/settle.ts).
-({ mf, env } = await startPipeline(undefined, { RELEASE_CANDIDATES_ENABLED: "true" }));
+({ mf, env } = await startPipeline());
 const test = settledTest();
 afterAll(async () => {
   await mf?.dispose();

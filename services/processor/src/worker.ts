@@ -83,32 +83,13 @@ import {
 // with the rest of the gate (U05). Kept exported so the historical import
 // path resolves to the one implementation.
 export { publishBatch, type PublishInput } from "./publication-gate.ts";
+import { extractMetadata, MetadataError, persistProjection } from "./metadata-extractors/index.ts";
 import {
-  extractMetadata,
-  isMetadataExtractorRelease,
-  LEGACY_METADATA_RELEASE,
-  MetadataError,
-  persistProjection,
-  type MetadataExtractorRelease,
-} from "./metadata-extractors/index.ts";
-import {
-  activeRelease,
   inputFingerprint,
-  lookupRelease,
   registerDeployedReleases,
   releaseIdentity,
   releaseInsert,
 } from "./releases.ts";
-import {
-  activateRelease,
-  candidateBatch,
-  candidatesEnabled,
-  compareReleases,
-  ReleaseCommandError,
-  releaseStatus,
-  rollbackRelease,
-  type AdoptionRequest,
-} from "./release-adoption.ts";
 import {
   collectionScan,
   handleTerminalNotification,
@@ -179,7 +160,6 @@ const MAX_COVERAGE_CLAIMS = 100;
 const PIPELINE_CODES = [
   "artifact_not_eligible",
   "artifact_too_large",
-  "metadata_release_unknown",
   "observation_limit_exceeded",
   "observation_payload_too_large",
   "observation_row_too_large",
@@ -192,7 +172,6 @@ const PIPELINE_CODES = [
   "raw_checksum_mismatch",
   "raw_object_missing",
   "raw_size_mismatch",
-  "release_manifest_mismatch",
 ] as const;
 type PipelineCode = (typeof PIPELINE_CODES)[number];
 class PipelineError extends Error {
@@ -256,8 +235,6 @@ interface Job {
   parser_name: string;
   parser_version: string;
   attempts: number;
-  /** Release a replay plan aims this job at (0035); NULL for ordinary jobs. */
-  target_release?: string | null;
 }
 // Parse eligibility is the D13 `unitParseable` predicate, driven by the
 // dataset's `dataset_snapshot_policies.unit_scope` row: `run` (the default and
@@ -325,43 +302,26 @@ async function verifiedBytes(
 }
 
 /**
- * Metadata for one artifact, produced by a versioned extractor and recorded
- * as a `metadata_projections` row (D02, docs/release-adoption.md). The
- * default release `legacy-metadata-v1` applies exactly the rules this
- * function applied before A04, including its reuse of an existing
- * `observation_artifact_metadata` row, so nothing a reader sees changes; the
- * projection is the append-only record of which extraction the parse read.
+ * Metadata for one artifact, recorded as a `metadata_projections` row (D02,
+ * docs/release-adoption.md): the append-only record of which extraction the
+ * parse read.
  */
 async function hydrateMeta(
   env: Env,
   row: ArtifactRow,
-  release: MetadataExtractorRelease,
 ): Promise<{ meta: ArtifactMeta; projectionId: number }> {
   const meta = artifactMeta(row);
   const extraction = await extractMetadata(
     { db: env.DB, read: (manifest) => verifiedBytes(env, manifest) },
     row,
-    release,
   );
   meta.statementState = extraction.output.statementState;
   meta.period = extraction.output.period;
   // A manifest-stated media type replaces the declared one; the extractor
   // makes no claim when it returns null and Layer A's value stands.
   if (extraction.output.mime !== null) meta.mime = extraction.output.mime;
-  const projectionId = await persistProjection(
-    env.DB,
-    row,
-    release,
-    extraction,
-    new Date().toISOString(),
-  );
+  const projectionId = await persistProjection(env.DB, row, extraction, new Date().toISOString());
   return { meta, projectionId };
-}
-
-function extractorRelease(value: string | null | undefined): MetadataExtractorRelease {
-  if (value === null || value === undefined) return LEGACY_METADATA_RELEASE;
-  if (!isMetadataExtractorRelease(value)) throw new PipelineError("metadata_release_unknown");
-  return value;
 }
 
 const fields = {
@@ -774,43 +734,16 @@ async function executeParseJob(
         .run();
       return "skipped";
     }
-    // Which transformation is this run? A job aimed at a registered release
-    // that is not the dataset's active one is a candidate; anything else is a
-    // normal run of the deployed code. With the flag off `target_release` is
-    // ignored entirely and this is the pre-A04 path.
-    const active = await activeRelease(env.DB, {
-      sourceId: row.source_id,
-      dataset: row.dataset,
-      parserName: parser.name,
-    });
-    const target =
-      candidatesEnabled(env) && job.target_release
-        ? await lookupRelease(env.DB, job.target_release)
-        : null;
-    const candidate =
-      target !== null &&
-      target.parser_name === parser.name &&
-      target.semantic_version === parser.version &&
-      target.release_id !== (active?.release_id ?? null);
-    const release = extractorRelease(
-      candidate ? target!.metadata_extractor_release : active?.metadata_extractor_release,
-    );
-    const identity = await releaseIdentity(parser, release);
-    if (candidate && identity.releaseId !== target!.release_id)
-      throw new PipelineError("release_manifest_mismatch");
+    const identity = await releaseIdentity(parser);
     // Registering here is what refuses a deployment that changed a parser
     // without changing its version: migration 0028's trigger aborts, and the
     // attempt fails loudly instead of writing an unidentifiable result.
     try {
-      await releaseInsert(
-        env.DB,
-        { parser, metadataExtractorRelease: release, ...identity },
-        new Date().toISOString(),
-      ).run();
+      await releaseInsert(env.DB, { parser, ...identity }, new Date().toISOString()).run();
     } catch {
       throw new PipelineError("parser_release_conflict");
     }
-    const { meta, projectionId } = await hydrateMeta(env, row, release);
+    const { meta, projectionId } = await hydrateMeta(env, row);
     if (!parser.accepts(meta)) throw new PipelineError("parser_no_longer_accepts");
     const bytes = await verifiedBytes(env, row);
     failureStage = "parser_rejected";
@@ -887,32 +820,17 @@ async function executeParseJob(
       await coverageInsert(env.DB, parseId, contract.coverage, row).run();
     // A lost lease cannot publish rows. All visibility and supersession changes
     // occur in one D1 transaction; empty successful parses are published too.
-    // A candidate takes the other batch: it is marked ok and recorded as a
-    // candidate of its release, and never reaches the publication pointer.
     const publish = await runBatch(
       env.DB,
-      candidate
-        ? candidateBatch(env.DB, {
-            parseId,
-            token,
-            releaseId: identity.releaseId,
-            fingerprint: await inputFingerprint({
-              rawSha256: row.sha256,
-              meta,
-              manifestDigest: identity.manifestDigest,
-            }),
-            createdAt: new Date().toISOString(),
-            now: Date.now(),
-          })
-        : publishBatch(env.DB, {
-            parseId,
-            token,
-            version,
-            artifactId: row.id,
-            parserName: parser.name,
-            publishedAt: new Date().toISOString(),
-            now: Date.now(),
-          }),
+      publishBatch(env.DB, {
+        parseId,
+        token,
+        version,
+        artifactId: row.id,
+        parserName: parser.name,
+        publishedAt: new Date().toISOString(),
+        now: Date.now(),
+      }),
     );
     if (!publish[0]?.meta.changes) throw new PipelineError("parse_lease_expired");
     return "parsed";
@@ -969,7 +887,6 @@ interface PlanRow {
   dataset: string | null;
   parser_name: string;
   parser_version: string;
-  target_release: string | null;
   artifact_id_from: number;
   artifact_id_high_water: number;
   fetched_from: string | null;
@@ -1010,10 +927,10 @@ function jobInsert(
   parser: Pick<Parser, "name" | "version">,
   lane: Lane,
   now: number,
-  plan?: Pick<PlanRow, "id" | "target_release">,
+  plan?: Pick<PlanRow, "id">,
 ): D1PreparedStatement {
   // Explicit replay may claim untouched repair work without resetting retries,
-  // stealing a lease, or changing the normal/candidate publication target.
+  // stealing a lease.
   // Every other lane skips only a job that exists (its primary key, the only
   // key of the table): a re-issued page after an interrupted sweep. A job the
   // schema refuses (a CHECK or NOT NULL failure) raises and fails the sweep
@@ -1026,69 +943,21 @@ function jobInsert(
        WHERE observation_parse_jobs.lane='repair' AND observation_parse_jobs.status='pending'
         AND observation_parse_jobs.attempts=0 AND observation_parse_jobs.replay_plan_id IS NULL
         AND observation_parse_jobs.lease_token IS NULL AND observation_parse_jobs.lease_until_ms=0
-        AND observation_parse_jobs.target_release IS excluded.target_release
         AND NOT EXISTS(SELECT 1 FROM parse_runs p
          WHERE p.fetch_artifact_id=observation_parse_jobs.fetch_artifact_id
           AND p.parser_name=observation_parse_jobs.parser_name
           AND p.parser_version=observation_parse_jobs.parser_version AND p.status='ok')`
     : "ON CONFLICT(fetch_artifact_id,parser_name,parser_version) DO NOTHING";
   return env.DB.prepare(
-    `INSERT INTO observation_parse_jobs(fetch_artifact_id,parser_name,parser_version,status,lane,created_at_ms,replay_plan_id,target_release)
-     VALUES(?,?,?,'pending',?,?,?,?) ${conflict}`,
-  ).bind(
-    artifactId,
-    parser.name,
-    parser.version,
-    lane,
-    now,
-    plan?.id ?? null,
-    plan?.target_release ?? null,
-  );
+    `INSERT INTO observation_parse_jobs(fetch_artifact_id,parser_name,parser_version,status,lane,created_at_ms,replay_plan_id)
+     VALUES(?,?,?,'pending',?,?,?) ${conflict}`,
+  ).bind(artifactId, parser.name, parser.version, lane, now, plan?.id ?? null);
 }
 
-/**
- * The release each dataset publishes from, as a lookup for job creation:
- * `${source}/${dataset}/${parser}` -> semantic version. Empty until an
- * operator activates a release, which is why job creation is unchanged for
- * every deployment that never uses the candidate lane.
- */
-async function activeParserVersions(env: Env): Promise<Map<string, string>> {
-  const rows = await env.DB.prepare(
-    `SELECT ar.source_id,ar.dataset,ar.parser_name,r.semantic_version
-      FROM active_releases ar JOIN parser_releases r ON r.release_id=ar.release_id`,
-  ).all<{ source_id: string; dataset: string; parser_name: string; semantic_version: string }>();
-  return new Map(
-    rows.results.map((row) => [
-      `${row.source_id}/${row.dataset}/${row.parser_name}`,
-      row.semantic_version,
-    ]),
-  );
-}
-
-/**
- * Parsers whose jobs the normal lanes create for one artifact: the deployed
- * registry, narrowed to the active release's version where the dataset has a
- * pointer and that version is deployed. A pointer naming a version this build
- * does not carry falls back to the registry, so a rolled-back release never
- * strands the incremental lane on a version nothing can execute.
- */
-function laneParsers(
-  row: ArtifactRow,
-  active: Map<string, string>,
-  deployed: readonly Parser[] = PARSERS,
-): readonly Parser[] {
+/** Parsers whose jobs the lanes create for one artifact. */
+function deployedParsers(row: ArtifactRow): readonly Parser[] {
   const meta = artifactMeta(row);
-  return deployed.filter((parser) => {
-    if (!parser.accepts(meta)) return false;
-    const pinned =
-      row.dataset === null
-        ? undefined
-        : active.get(`${row.source_id}/${row.dataset}/${parser.name}`);
-    if (pinned === undefined) return true;
-    if (!deployed.some((other) => other.name === parser.name && other.version === pinned))
-      return true;
-    return parser.version === pinned;
-  });
+  return PARSERS.filter((parser) => parser.accepts(meta));
 }
 
 // `changes` is the jobs each statement wrote: 0 for a skipped existing job,
@@ -1107,7 +976,6 @@ async function insertJobs(env: Env, inserts: D1PreparedStatement[]): Promise<num
  * blocking other items or repeating work after an interruption. */
 async function consumeWorkItems(env: Env, limit: number) {
   const summary = { processed: 0, created: 0, examined: 0, cursor: 0 };
-  const active = await activeParserVersions(env);
   const items = await env.DB.prepare(
     "SELECT id,fetch_run_id,cursor_artifact_id FROM observation_work_items WHERE processed_at_ms IS NULL ORDER BY id LIMIT ?",
   )
@@ -1131,7 +999,7 @@ async function consumeWorkItems(env: Env, limit: number) {
       const inserts: D1PreparedStatement[] = [];
       for (const row of page.results) examined.push(row.id);
       for (const row of page.results)
-        for (const parser of laneParsers(row, active))
+        for (const parser of deployedParsers(row))
           inserts.push(jobInsert(env, row.id, parser, "incremental", now));
       created += await insertJobs(env, inserts);
       const last = page.results.at(-1);
@@ -1201,10 +1069,9 @@ async function repairScan(env: Env) {
     known.results.map((job) => `${job.fetch_artifact_id}/${job.parser_name}/${job.parser_version}`),
   );
   const now = Date.now();
-  const active = await activeParserVersions(env);
   const inserts: D1PreparedStatement[] = [];
   for (const row of eligible.results)
-    for (const parser of laneParsers(row, active)) {
+    for (const parser of deployedParsers(row)) {
       if (
         !knownKeys.has(`${row.id}/${parser.name}/${parser.version}`) &&
         inserts.length < SCAN_PAGE
@@ -1458,18 +1325,17 @@ async function inspectPlan(env: Env, id: number): Promise<Response> {
   // The plan owns only its attached jobs. Show matching work left in other
   // lanes too, so zero created jobs cannot be mistaken for completed parsing.
   const scopeJobs = await env.DB.prepare(`SELECT j.lane,j.status,
-    j.replay_plan_id IS ?1 AS attached,j.target_release IS ?2 AS same_target,
+    j.replay_plan_id IS ?1 AS attached,
     j.attempts>0 AS attempted,count(*) AS jobs
     FROM observation_parse_jobs j JOIN observation_fetch_artifacts a ON a.id=j.fetch_artifact_id
-    WHERE a.source_id=?3 AND (?4 IS NULL OR a.dataset=?4)
-     AND a.id>?5 AND a.id<=?6 AND j.parser_name=?7 AND j.parser_version=?8
-     AND substr(a.fetched_at,1,10)>=coalesce(?9,'0000-00-00')
-     AND substr(a.fetched_at,1,10)<=coalesce(?10,'9999-12-31')
-    GROUP BY j.lane,j.status,attached,same_target,attempted
-    ORDER BY j.lane,j.status,attached,same_target,attempted`)
+    WHERE a.source_id=?2 AND (?3 IS NULL OR a.dataset=?3)
+     AND a.id>?4 AND a.id<=?5 AND j.parser_name=?6 AND j.parser_version=?7
+     AND substr(a.fetched_at,1,10)>=coalesce(?8,'0000-00-00')
+     AND substr(a.fetched_at,1,10)<=coalesce(?9,'9999-12-31')
+    GROUP BY j.lane,j.status,attached,attempted
+    ORDER BY j.lane,j.status,attached,attempted`)
     .bind(
       plan.id,
-      plan.target_release,
       plan.source_id,
       plan.dataset,
       plan.artifact_id_from,
@@ -1483,7 +1349,6 @@ async function inspectPlan(env: Env, id: number): Promise<Response> {
       lane: string;
       status: string;
       attached: number;
-      same_target: number;
       attempted: number;
       jobs: number;
     }>();
@@ -1500,14 +1365,12 @@ async function inspectPlan(env: Env, id: number): Promise<Response> {
 async function planReplay(env: Env, v: Record<string, unknown>): Promise<Response> {
   const source = optionalText(v.source, /^[a-z0-9-]{1,100}$/);
   const dataset = optionalText(v.dataset, /^[A-Za-z0-9._-]{1,200}$/);
-  const targetRelease = optionalText(v.targetRelease, /^[A-Za-z0-9._-]{1,100}$/);
   const fetchedFrom = optionalText(v.fetchedFrom, /^\d{4}-\d{2}-\d{2}$/);
   const fetchedTo = optionalText(v.fetchedTo, /^\d{4}-\d{2}-\d{2}$/);
   const reason = optionalText(v.reason, /^[^\p{Cc}]{1,500}$/u);
   const from = v.artifactIdFrom ?? 0;
   if (!source) return invalid("source_invalid");
   if (dataset === undefined) return invalid("dataset_invalid");
-  if (targetRelease === undefined) return invalid("target_release_invalid");
   if (fetchedFrom === undefined || fetchedTo === undefined) return invalid("window_invalid");
   if (!reason) return invalid("reason_required");
   if (typeof from !== "number" || !Number.isSafeInteger(from) || from < 0)
@@ -1532,8 +1395,8 @@ async function planReplay(env: Env, v: Record<string, unknown>): Promise<Respons
     .first<{ n: number; parsed: number }>();
   const now = Date.now();
   const inserted = await env.DB.prepare(
-    `INSERT INTO observation_replay_plans(created_at_ms,updated_at_ms,source_id,dataset,parser_name,parser_version,target_release,artifact_id_from,artifact_id_high_water,fetched_from,fetched_to,status,estimated_artifacts,already_parsed,creation_cursor,reason)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,'planned',?,?,?,?) RETURNING id`,
+    `INSERT INTO observation_replay_plans(created_at_ms,updated_at_ms,source_id,dataset,parser_name,parser_version,artifact_id_from,artifact_id_high_water,fetched_from,fetched_to,status,estimated_artifacts,already_parsed,creation_cursor,reason)
+      VALUES(?,?,?,?,?,?,?,?,?,?,'planned',?,?,?,?) RETURNING id`,
   )
     .bind(
       now,
@@ -1542,7 +1405,6 @@ async function planReplay(env: Env, v: Record<string, unknown>): Promise<Respons
       dataset,
       parser.name,
       parser.version,
-      targetRelease,
       from,
       highWater,
       fetchedFrom,
@@ -1684,7 +1546,7 @@ async function status(env: Env): Promise<Response> {
     "SELECT lane,cursor,last_sweep_at_ms,last_created,last_executed FROM observation_lane_state ORDER BY lane",
   ).all();
   const plans = await env.DB.prepare(
-    `SELECT id,status,source_id,dataset,parser_name,parser_version,target_release,artifact_id_from,artifact_id_high_water,estimated_artifacts,already_parsed,jobs_created,creation_complete,updated_at_ms
+    `SELECT id,status,source_id,dataset,parser_name,parser_version,artifact_id_from,artifact_id_high_water,estimated_artifacts,already_parsed,jobs_created,creation_complete,updated_at_ms
       FROM observation_replay_plans WHERE status IN ('planned','running','paused') OR updated_at_ms>? ORDER BY id DESC LIMIT 50`,
   )
     .bind(now - 7 * 24 * 60 * 60 * 1000)
@@ -1769,201 +1631,6 @@ export async function snapshotPolicyComparison(env: Env): Promise<Response> {
     policies: policies.results,
     datasets: comparison,
     differingDatasets: comparison.filter((entry) => entry.differences.length > 0).length,
-  });
-}
-
-// ── release adoption routes (A04) ─────────────────────────────────────────
-//
-// Internal service-binding routes at the same trust level as /sweep. Every
-// write route is reachable only when RELEASE_CANDIDATES_ENABLED is "true";
-// with the flag absent the pipeline has no adoption surface at all. Responses
-// carry identifiers, counts and raw locators, never financial values.
-
-const REEXTRACT_LIMIT_DEFAULT = 100;
-const REEXTRACT_LIMIT_MAX = 500;
-const DIFFERENCES_LIMIT_MAX = 500;
-
-async function releaseRegister(env: Env, v: Record<string, unknown>): Promise<Response> {
-  const parser = PARSERS.find((p) => p.name === v.parser && p.version === v.version);
-  if (!parser) return invalid("parser_not_deployed");
-  const release = v.metadataExtractorRelease ?? LEGACY_METADATA_RELEASE;
-  if (typeof release !== "string" || !isMetadataExtractorRelease(release))
-    return invalid("metadata_release_unknown");
-  const identity = await releaseIdentity(parser, release);
-  try {
-    await releaseInsert(
-      env.DB,
-      { parser, metadataExtractorRelease: release, ...identity },
-      new Date().toISOString(),
-    ).run();
-  } catch {
-    // The 0028 guard: this name and version already exist with other code.
-    return conflict("parser_release_conflict");
-  }
-  return Response.json({
-    releaseId: identity.releaseId,
-    manifestDigest: identity.manifestDigest,
-    manifest: identity.manifest,
-  });
-}
-
-function adoptionRequest(v: Record<string, unknown>): AdoptionRequest | null {
-  const expected = v.expectedActiveReleaseId;
-  if (
-    typeof v.source !== "string" ||
-    typeof v.dataset !== "string" ||
-    typeof v.parser !== "string" ||
-    typeof v.releaseId !== "string" ||
-    typeof v.actor !== "string" ||
-    typeof v.reason !== "string" ||
-    (expected !== null && expected !== undefined && typeof expected !== "string")
-  )
-    return null;
-  return {
-    source: v.source,
-    dataset: v.dataset,
-    parser: v.parser,
-    releaseId: v.releaseId,
-    expectedActiveReleaseId: typeof expected === "string" ? expected : null,
-    actor: v.actor,
-    reason: v.reason,
-  };
-}
-
-async function releaseCommand(env: Env, action: string, request: Request): Promise<Response> {
-  const v = await command(request);
-  if (!v) return invalid("request_invalid");
-  try {
-    if (action === "register") return await releaseRegister(env, v);
-    if (action === "compare") {
-      if (
-        typeof v.source !== "string" ||
-        typeof v.dataset !== "string" ||
-        typeof v.parser !== "string" ||
-        typeof v.releaseId !== "string"
-      )
-        return invalid("request_invalid");
-      return Response.json(
-        await compareReleases(env.DB, {
-          source: v.source,
-          dataset: v.dataset,
-          parser: v.parser,
-          releaseId: v.releaseId,
-        }),
-      );
-    }
-    const adoption = adoptionRequest(v);
-    if (!adoption) return invalid("request_invalid");
-    return Response.json(
-      action === "activate"
-        ? await activateRelease(env.DB, adoption)
-        : await rollbackRelease(env.DB, adoption),
-    );
-  } catch (error) {
-    if (!(error instanceof ReleaseCommandError)) throw error;
-    return error.message === "release_activation_conflict"
-      ? conflict(error.message)
-      : invalid(error.message);
-  }
-}
-
-/**
- * Bounded, explicit re-extraction. It never skips because a value already
- * exists - that is the D02 acceptance condition - and never writes
- * `observation_artifact_metadata`, so old projections and old parses keep
- * exactly the inputs they had.
- */
-async function metadataReextract(env: Env, v: Record<string, unknown>): Promise<Response> {
-  const source = optionalText(v.source, /^[a-z0-9-]{1,100}$/u);
-  const dataset = optionalText(v.dataset, /^[A-Za-z0-9._-]{1,200}$/u);
-  const release = v.extractorRelease;
-  const from = v.artifactIdFrom ?? 0;
-  const limit = v.limit ?? REEXTRACT_LIMIT_DEFAULT;
-  if (!source) return invalid("source_invalid");
-  if (dataset === undefined) return invalid("dataset_invalid");
-  if (typeof release !== "string" || !isMetadataExtractorRelease(release))
-    return invalid("metadata_release_unknown");
-  if (typeof from !== "number" || !Number.isSafeInteger(from) || from < 0)
-    return invalid("artifact_id_from_invalid");
-  if (
-    typeof limit !== "number" ||
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    limit > REEXTRACT_LIMIT_MAX
-  )
-    return invalid("metadata_limit_invalid");
-  const rows = await env.DB.prepare(
-    `${artifactSql} AND a.source_id=?1 AND (?2 IS NULL OR a.dataset=?2) AND a.id>?3 ORDER BY a.id LIMIT ?4`,
-  )
-    .bind(source, dataset, from, limit)
-    .all<ArtifactRow>();
-  const summary = { examined: 0, ok: 0, absent: 0, errors: 0, cursor: from };
-  const now = new Date().toISOString();
-  for (const row of rows.results) {
-    const extraction = await extractMetadata(
-      { db: env.DB, read: (manifest) => verifiedBytes(env, manifest) },
-      row,
-      release,
-      true,
-    );
-    await persistProjection(env.DB, row, release, extraction, now);
-    summary.examined++;
-    if (extraction.status === "ok") summary.ok++;
-    else if (extraction.status === "absent") summary.absent++;
-    else summary.errors++;
-    summary.cursor = row.id;
-  }
-  return Response.json({
-    release,
-    ...summary,
-    complete: rows.results.length < limit,
-  });
-}
-
-/**
- * Artifacts whose newest projection under `release` disagrees with the legacy
- * one. Ids and changed field names only: no statement state, period or any
- * other provider value leaves this route.
- */
-async function metadataDifferences(env: Env, url: URL): Promise<Response> {
-  const release = url.searchParams.get("release") ?? "";
-  const limit = Number(url.searchParams.get("limit") ?? "100");
-  if (!isMetadataExtractorRelease(release) || release === LEGACY_METADATA_RELEASE)
-    return invalid("metadata_release_unknown");
-  if (!Number.isInteger(limit) || limit < 1 || limit > DIFFERENCES_LIMIT_MAX)
-    return invalid("metadata_limit_invalid");
-  const rows = await env.DB.prepare(
-    `SELECT n.fetch_artifact_id AS artifact_id,n.status AS next_status,n.output_json AS next_json,
-      l.status AS legacy_status,l.output_json AS legacy_json
-      FROM metadata_projections n
-      JOIN legacy_metadata_projections l ON l.fetch_artifact_id=n.fetch_artifact_id
-      WHERE n.extractor_release=?1 AND n.id=(SELECT max(q.id) FROM metadata_projections q
-        WHERE q.fetch_artifact_id=n.fetch_artifact_id AND q.extractor_release=?1)
-      ORDER BY n.fetch_artifact_id LIMIT ?2`,
-  )
-    .bind(release, limit)
-    .all<{
-      artifact_id: number;
-      next_status: string;
-      next_json: string;
-      legacy_status: string;
-      legacy_json: string;
-    }>();
-  const differences: { artifactId: number; changed: string[] }[] = [];
-  for (const row of rows.results) {
-    const legacy = JSON.parse(row.legacy_json) as Record<string, unknown>;
-    const next = JSON.parse(row.next_json) as Record<string, unknown>;
-    const changed = Object.keys(legacy).filter(
-      (field) => JSON.stringify(legacy[field] ?? null) !== JSON.stringify(next[field] ?? null),
-    );
-    if (row.legacy_status !== row.next_status) changed.push("status");
-    if (changed.length) differences.push({ artifactId: row.artifact_id, changed: changed.sort() });
-  }
-  return Response.json({
-    release,
-    compared: rows.results.length,
-    differing: differences.length,
-    differences,
   });
 }
 
@@ -2540,20 +2207,6 @@ export default {
     const replay = /^\/replay\/(plan|start|pause|resume|cancel|inspect)$/.exec(path);
     if (request.method === "POST" && replay) return replayCommand(env, replay[1]!, request);
     if (request.method === "GET" && path === "/status") return status(env);
-    // Release adoption (docs/release-adoption.md). The audit view is always
-    // readable; every command needs the flag.
-    if (request.method === "GET" && path === "/release/status")
-      return Response.json(await releaseStatus(env.DB));
-    if (request.method === "GET" && path === "/metadata/differences")
-      return metadataDifferences(env, url);
-    if (request.method === "POST" && candidatesEnabled(env)) {
-      const release = /^\/release\/(register|compare|activate|rollback)$/.exec(path);
-      if (release) return releaseCommand(env, release[1]!, request);
-      if (path === "/metadata/reextract") {
-        const v = await command(request);
-        return v ? metadataReextract(env, v) : invalid("request_invalid");
-      }
-    }
     // Internal service-binding route, like /status: identifiers and counts only.
     if (request.method === "GET" && path === "/snapshot-policy/compare")
       return snapshotPolicyComparison(env);

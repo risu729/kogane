@@ -50,7 +50,7 @@ function.
 - [Parser coverage contract (issues, coverage claims, snapshot policies)](parser-coverage.md)
 - [Observation job lanes: incremental parsing, repair scan, targeted replay](observation-lanes.md)
 - [Publication gate: adopted parse results as an explicit projection](publication-gate.md)
-- [Release adoption: versioned metadata, candidate results, comparison and rollback](release-adoption.md)
+- [Parser releases: transform manifest, input fingerprint and versioned metadata](release-adoption.md)
 - [Processor: shared-R2 terminals, registration, lanes and operations dispatch](processor.md)
 
 ## Identity and financial interpretation
