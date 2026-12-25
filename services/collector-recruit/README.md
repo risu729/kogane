@@ -77,8 +77,11 @@ labels, amounts and dates that the parser reads and nothing else. The page
 returns only recognized cells to the Worker, so no member name, linked program
 or unknown label is stored.
 
-Logs contain counts, codes and a redacted trace. A failed step adds the page's
-address without its query and its title, both redacted
+Logs contain counts, codes and a redacted trace. It names the fields the login
+page reads from the passkey answer (`passkey-read-…`) and what its scripts
+report as an error afterwards (`passkey-error-…`): names from a fixed list,
+never a value. A failed step adds the page's address without its query and its
+title, both redacted
 ([ADR 0135](../../docs/adr/0135-collector-trace-logs.md)).
 
 A failed run stores one of these codes and no artifact, and the job shows as
@@ -91,7 +94,7 @@ failing:
 | `login-form-unsupported` | The login page is not the checked form, or it did not ask for a passkey. Nothing was submitted. |
 | `login-not-submitted` | The login page did not open, or it no longer waited when the signature came. Nothing was submitted. |
 | `verification-required` | The provider asks for a CAPTCHA, a code or an identity check. |
-| `login-unconfirmed` | The page got the signature, and the member page did not follow. |
+| `login-unconfirmed` | The page got the signature, and the member page did not follow. Without a `login-posts` count in the trace no request with it was seen. |
 | `inquiry-unsupported` | The page does not show the known cells, or its totals do not agree. The trace counts the known elements. |
 | `unlisted-balance` | The Recruit page shows a site or a kind of point outside the known ones: the owner started to hold something Kogane does not read. |
 | `run-deadline` | The run took too long. This alone does not say whether the signature was submitted. Without a `login-posts` count in the trace it was not. |

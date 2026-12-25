@@ -114,6 +114,7 @@ test("a signature leaves the page once, however the page writes it", async () =>
     bytes.toString("hex").toUpperCase(),
     JSON.stringify([...bytes]),
     encodeURIComponent([...bytes].join(",")),
+    JSON.stringify({ body: JSON.stringify(new Uint8Array(bytes)) }),
     "answer=" + encodeURIComponent(Buffer.from(json).toString("base64")),
     "data=" + encodeURIComponent(JSON.stringify({ v: Buffer.from(json).toString("base64") })),
     JSON.stringify(base64).replaceAll("/", "\\/"),

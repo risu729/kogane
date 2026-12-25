@@ -18,13 +18,21 @@ interface BridgedPage {
 
 const BINDING = "__koganePasskey";
 const ANSWER = "__koganePasskeyAnswer";
+const EXTENSIONS = new Set(["appid", "credProps", "largeBlob", "prf", "uvm"]);
+/** A property name, below `response` or not, and whether it had no value. */
+const FIELD = /^(?:response\.)?[A-Za-z]{1,40}(?: null| undefined)?$/u;
 
 /**
  * Runs in every page before the page's own scripts. It hands the page's passkey
  * request to the Worker and returns the signature as the credential a browser
  * would give. Self contained: nothing outside may be referenced.
  */
-export function passkeyBridge(binding: string, answerName: string, conditional: boolean): void {
+export function passkeyBridge(
+  binding: string,
+  answerName: string,
+  conditional: boolean,
+  reports: boolean,
+): void {
   const global = globalThis as unknown as Record<string, unknown>;
   const send = global[binding] as ((payload: string) => void) | undefined;
   if (!send || !navigator.credentials) return;
@@ -42,6 +50,21 @@ export function passkeyBridge(binding: string, answerName: string, conditional: 
       character.charCodeAt(0),
     ).buffer;
   const refused = () => new DOMException("The operation is not allowed.", "NotAllowedError");
+  /** Reports which fields the page reads, so that a page that fails with the
+   * answer shows where. Never a value. */
+  const watched = <T extends object>(answer: T, path = ""): T => {
+    if (!reports) return answer;
+    return new Proxy(answer, {
+      get: (target, key) => {
+        const value: unknown = Reflect.get(target, key);
+        const empty = value === null ? " null" : value === undefined ? " undefined" : "";
+        // `await` asks every object for `then`.
+        if (typeof key === "string" && key !== "then")
+          send(JSON.stringify({ read: path + key + empty }));
+        return value;
+      },
+    });
+  };
   type Answer = Record<string, string | null> | null;
   // One entry for each request, because the page can ask again while the first
   // signature is still being made.
@@ -83,32 +106,37 @@ export function passkeyBridge(binding: string, answerName: string, conditional: 
         const id = answer["credentialId"]!;
         const { clientDataJSON, authenticatorData, signature, userHandle } = answer;
         resolve(
-          own(PublicKeyCredential.prototype, {
-            id,
-            rawId: field("credentialId"),
-            type: "public-key",
-            authenticatorAttachment: "platform",
-            response: own(AuthenticatorAssertionResponse.prototype, {
-              clientDataJSON: field("clientDataJSON"),
-              authenticatorData: field("authenticatorData"),
-              signature: field("signature"),
-              userHandle: userHandle === null ? null : field("userHandle"),
-            }),
-            getClientExtensionResults: () => ({}),
-            toJSON: () => ({
+          watched<Credential>(
+            own(PublicKeyCredential.prototype, {
               id,
-              rawId: id,
+              rawId: field("credentialId"),
               type: "public-key",
               authenticatorAttachment: "platform",
-              clientExtensionResults: {},
-              response: {
-                clientDataJSON,
-                authenticatorData,
-                signature,
-                ...(userHandle === null ? {} : { userHandle }),
-              },
+              response: watched(
+                own(AuthenticatorAssertionResponse.prototype, {
+                  clientDataJSON: field("clientDataJSON"),
+                  authenticatorData: field("authenticatorData"),
+                  signature: field("signature"),
+                  userHandle: userHandle === null ? null : field("userHandle"),
+                }),
+                "response.",
+              ),
+              getClientExtensionResults: () => ({}),
+              toJSON: () => ({
+                id,
+                rawId: id,
+                type: "public-key",
+                authenticatorAttachment: "platform",
+                clientExtensionResults: {},
+                response: {
+                  clientDataJSON,
+                  authenticatorData,
+                  signature,
+                  ...(userHandle === null ? {} : { userHandle }),
+                },
+              }),
             }),
-          }) as Credential,
+          ),
         );
       };
       index = settle.push(waiting) - 1;
@@ -123,9 +151,13 @@ export function passkeyBridge(binding: string, answerName: string, conditional: 
           ? {}
           : { userVerification: wanted.userVerification }),
       };
-      send(JSON.stringify({ index, request }));
+      send(JSON.stringify({ index, request, extensions: Object.keys(wanted.extensions ?? {}) }));
     });
-  Object.defineProperty(navigator.credentials, "get", { value: get, configurable: true });
+  Object.defineProperty(navigator.credentials, "get", {
+    value: get,
+    configurable: true,
+    writable: true,
+  });
   // A page asks this before it makes its offer, and a hosted browser has no
   // passkey of its own.
   if (conditional && typeof PublicKeyCredential !== "undefined")
@@ -150,6 +182,12 @@ export async function installPasskeyBridge(
     conditional?: boolean;
     /** Called after a signature was made: whether the page still took it. */
     onAnswer?: (taken: boolean) => void;
+    /** Called with the name of each field the page reads from the answer,
+     * followed by `null` or `undefined` if it had no value. */
+    onRead?: (field: string) => void;
+    /** Called with `again` for a request after the first, which is refused, and
+     * with `extension <name>` for each extension, which is not answered. */
+    onAsk?: (what: string) => void;
   } = {},
 ): Promise<void> {
   const client = (await page.createCDPSession()) as CdpClient;
@@ -173,17 +211,29 @@ export async function installPasskeyBridge(
     const context = contexts.get(executionContextId);
     const answer = async () => {
       // Any script of the page can call the binding with any text.
-      const { index, request } = JSON.parse(payload) as {
+      const { index, request, extensions, read } = JSON.parse(payload) as {
         index: number;
         request: PasskeyRequest["request"];
+        extensions?: unknown;
+        read?: unknown;
       };
+      if (read !== undefined) {
+        if (context?.trusted && typeof read === "string" && FIELD.test(read))
+          options.onRead?.(read);
+        return undefined;
+      }
+      if (context?.trusted && used) options.onAsk?.("again");
       if (!context?.trusted || used) return { index, value: null };
+      for (const name of Array.isArray(extensions) ? extensions : [])
+        if (EXTENSIONS.has(name)) options.onAsk?.("extension " + name);
       used = true;
       const signed = sign({ origin: context.origin, request });
       return { index, value: await signed.catch(() => null), first: true };
     };
     void answer()
-      .then(async ({ index, value, first }) => {
+      .then(async (settled) => {
+        if (!settled) return;
+        const { index, value, first } = settled;
         let taken = false;
         try {
           // The page that asked can be gone, and its number in use again.
@@ -206,5 +256,11 @@ export async function installPasskeyBridge(
   await client.send("Runtime.addBinding", { name: BINDING });
   // Not through the CDP client: the bundler puts its own helper into named
   // functions, and Puppeteer defines that helper for the page.
-  await page.evaluateOnNewDocument(passkeyBridge, BINDING, ANSWER, options.conditional === true);
+  await page.evaluateOnNewDocument(
+    passkeyBridge,
+    BINDING,
+    ANSWER,
+    options.conditional === true,
+    options.onRead !== undefined,
+  );
 }

@@ -250,6 +250,35 @@ test("a script that sends the signature twice is stopped", async () => {
   expect(posts).toEqual([ORIGIN + "/member/passkey/first/"]);
 }, 60_000);
 
+test("a page whose script fails with the answer says where, without a value", async () => {
+  pages[LOGIN] = LOGIN_PAGE.replace(
+    "const form =",
+    `for (const fail of [() => answer.response.getTransports(answer.response.userHandle.byteLength), () => answer.none.privateName]) {
+      try { fail(); } catch (error) {
+        await fetch("/member/passkey/error/", { method: "POST", body: new URLSearchParams({ error, user: "Private Name" }) });
+      }
+    }
+    await navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32) } }).catch(() => {});
+    await new Promise(() => {});
+    const form =`,
+  );
+  const session = await open("ponta");
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  const notes = lines.map((line) => JSON.parse(line)).filter(({ kind }) => kind === "count");
+  expect(notes.map(({ name }) => name)).toEqual([
+    "passkey-read-response",
+    "passkey-read-response-get-transports-undefined",
+    "passkey-read-response-user-handle",
+    "passkey-error-type-error",
+    "passkey-error-get-transports",
+    "passkey-read-other-undefined",
+    "passkey-error-other",
+    "passkey-asked-again",
+  ]);
+  expect(traceText(lines)).not.toMatch(/private.?name/iu);
+}, 60_000);
+
 test("what the page reports about the browser does not take the place of the sign-in", async () => {
   const report = `navigator.sendBeacon("/member/log/", new Blob(["synthetic"]))`;
   pages[LOGIN] =
