@@ -1,15 +1,14 @@
 // Drives the real browser module against synthetic pages in an offline
-// Chromium, whose own virtual authenticator answers with a test passkey. Only
-// the Browser Run launch and three Puppeteer names differ.
+// Chromium. The signature is made up. Only the Browser Run launch and three
+// Puppeteer names differ.
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { chromium } from "playwright";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
-import { capture, type JmbFailure } from "../src/collection";
-import { readPasskey } from "../src/passkey";
+import { capture, JmbFailure } from "../src/collection";
 import { detailPage, LOGIN_PAGE, OTP_SCREEN } from "./markup";
-import { passkeySecret } from "./passkey-fixture";
 
 const DETAIL = "https://www121.jal.co.jp/JmbWeb/JR/CnfMlg_ja.do";
 const LOGIN = "https://jallogin.jal.co.jp/contents/login";
@@ -29,6 +28,7 @@ interface Reply {
 }
 let posts: URLSearchParams[] = [];
 let closed = 0;
+let launched = 0;
 /** Form POSTs that reached the detail host. */
 let relayed = 0;
 let tabFails = false;
@@ -51,6 +51,7 @@ function reply(url: string, method: string, body: string): Reply {
 await mock.module("@cloudflare/puppeteer", () => ({
   default: {
     launch: async () => {
+      launched++;
       const context = await chrome.newContext({ serviceWorkers: "block", offline: true });
       return {
         newPage: async () => {
@@ -83,6 +84,8 @@ await mock.module("@cloudflare/puppeteer", () => ({
           const waitForFunction = page.waitForFunction.bind(page);
           return Object.assign(page, {
             createCDPSession: () => context.newCDPSession(page),
+            evaluateOnNewDocument: (task: (...names: string[]) => void, ...names: string[]) =>
+              page.addInitScript(`(${task.toString()})(...${JSON.stringify(names)})`),
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
             // Playwright takes the page function's argument before its options.
             waitForFunction: (task: (value: unknown) => unknown, options: object, value: unknown) =>
@@ -101,8 +104,10 @@ const { openSession } = await import("../src/browser");
 
 beforeEach(() => {
   posts = [];
+  asked = [];
   relayed = 0;
   closed = 0;
+  launched = 0;
   tabFails = false;
   lines.length = 0;
   answered.length = 0;
@@ -114,16 +119,27 @@ beforeEach(() => {
   };
 });
 
-function open(beforeLogin = async () => {}) {
+const text = (value: string | Uint8Array) => Buffer.from(value).toString("base64url");
+let asked: Parameters<SignPasskey>[0][] = [];
+const signs: SignPasskey = async (request) => {
+  asked.push(request);
+  return {
+    credentialId: text("synthetic-credential"),
+    clientDataJSON: text("synthetic-client-data"),
+    // The counter of a synced passkey stays 0.
+    authenticatorData: text(new Uint8Array(37)),
+    signature: text("synthetic-signature"),
+    userHandle: text("synthetic-member"),
+  };
+};
+
+function open(beforeLogin = async () => {}, sign = signs, memberNumber = "900-000 001") {
   const trace = createTrace("jal-mileage-bank", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
-  const passkey = readPasskey(passkeySecret());
-  if (!passkey) throw new Error("passkey");
   return openSession(
     {} as BrowserRun,
-    passkey,
-    beforeLogin,
+    { memberNumber, sign, beforeLogin },
     trace,
     (code) => void answered.push(code),
   );
@@ -151,6 +167,17 @@ test("one passkey sign-in reads the balance and the activity and nothing beside 
   expect(posts[0]!.get("ID")).toBe("900000001");
   expect(posts[1]!.get("user")).toBe("synthetic-member");
   expect(posts[1]!.get("counter")).toBe("0");
+  expect(asked).toEqual([
+    {
+      origin: "https://jallogin.jal.co.jp",
+      request: {
+        challenge: text("synthetic"),
+        rpId: "jallogin.jal.co.jp",
+        allowCredentials: [],
+        userVerification: "required",
+      },
+    },
+  ]);
   // The page leaves as soon as it has the last answer, often before the body is read.
   expect(answered[0]).toBe("CO-SC0002");
   expect(closed).toBe(1);
@@ -358,6 +385,67 @@ for (const [name, html, status, reason] of [
     expect(posts).toEqual([]);
   });
 }
+
+test("a signature that is not given ends the sign-in with its own reason", async () => {
+  for (const [error, reason] of [
+    [new JmbFailure("login-refused"), "login-refused"],
+    [new Error("private"), "login-unconfirmed"],
+  ] as const) {
+    posts = [];
+    const session = await open(undefined, async () => {
+      throw error;
+    });
+    expect(await code(session.signIn())).toBe(reason);
+    await session.close();
+    expect(posts.map((fields) => fields.has("Fs2AuthenticationResponse"))).toEqual([false]);
+  }
+  expect(traceText(lines)).not.toContain("private");
+});
+
+test("a passkey request before the number was sent is not signed and ends the run", async () => {
+  answers = {
+    ...answers,
+    [LOGIN]: {
+      html:
+        LOGIN_PAGE +
+        `<script>document.getElementById("open").addEventListener("click", () =>
+          navigator.credentials.get({ publicKey: { challenge: new Uint8Array(8), allowCredentials: [] } }).catch(() => {}));</script>`,
+    },
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  expect([asked, posts]).toEqual([[], []]);
+});
+
+test("a page that gives up before it has a signature is not taken for a refusal", async () => {
+  answers = {
+    ...answers,
+    [LOGIN]: {
+      html: LOGIN_PAGE.replace(
+        "credentials.get({",
+        "credentials.get({ signal: AbortSignal.timeout(100),",
+      ),
+    },
+  };
+  let done = () => {};
+  const late = new Promise<void>((resolve) => (done = resolve));
+  const session = await open(undefined, async (request) => {
+    await late;
+    return signs(request);
+  });
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  done();
+  await Bun.sleep(100);
+  await session.close();
+  expect(posts).toHaveLength(1);
+});
+
+test("an ID that is not a JMB number starts no browser", async () => {
+  for (const value of ["member@example.invalid", "90000000", ""])
+    expect(await code(open(undefined, signs, value))).toBe("login-unsupported");
+  expect(launched).toBe(0);
+});
 
 test("an attempt that cannot be recorded sends nothing", async () => {
   const session = await open(async () => {

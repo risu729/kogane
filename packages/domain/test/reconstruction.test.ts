@@ -1208,8 +1208,29 @@ describe("instruments and bases", () => {
     quantity: q(ALPHA, "1.00000001"),
     snapshotRef: "artifact:test:start",
     capturedAt: START_CAPTURE,
+    tradeDateLeadDays: 0,
     ...fields,
   });
+  const ended = (quantity: string, fields: Partial<ReconstructionReportedPosition> = {}) =>
+    side(END_DATE, [], {
+      positions: [
+        position({
+          ref: "position:test:end",
+          quantity: q(ALPHA, quantity),
+          snapshotRef: "artifact:test:end",
+          capturedAt: END_CAPTURE,
+          ...fields,
+        }),
+      ],
+    });
+  const bought = (eventId: string, date: string, quantity: string) =>
+    rev({
+      eventId,
+      kind: "trade",
+      state: "executed",
+      times: [on(date, "trade")],
+      legs: [leg({ role: "increase", basis: "trade-date", quantity: q(ALPHA, quantity) })],
+    });
 
   test("an instrument quantity folds at eight decimal places on the trade-date basis", () => {
     const state = run({
@@ -1223,22 +1244,97 @@ describe("instruments and bases", () => {
       ]),
       request: { basis: "trade-date" },
       start: side(START_DATE, [], { positions: [position({})] }),
-      end: side(END_DATE, [], {
-        positions: [
-          position({
-            ref: "position:test:end",
-            quantity: q(ALPHA, "1.00000002"),
-            capturedAt: END_CAPTURE,
-          }),
-        ],
-      }),
+      end: ended("1.00000002"),
     });
     const alpha = cell(state, A, ALPHA);
     expect(alpha.measure).toBe("position");
     expect(text(alpha.reconstructed)).toBe("1.00000002");
-    // No container says which basis its quantity reflects (ADR 0004).
-    expect(alpha.explanation.reasonCode).toBe("snapshot_basis_unknown");
-    expect(alpha.explanation.remainder.value.status).toBe("missing");
+    expect(alpha.explanation.status).toBe("reconciled");
+    expect(text(alpha.explanation.remainder)).toBe("0");
+  });
+
+  test("a holding whose container's basis is not known is never compared", () => {
+    for (const [atStart, atEnd] of [
+      [null, 0],
+      [0, null],
+    ] as const) {
+      const alpha = cell(
+        run({
+          set: eventSet([bought("event:test:1", "2026-03-15", "3")]),
+          request: { basis: "trade-date" },
+          start: side(START_DATE, [], {
+            positions: [position({ quantity: q(ALPHA, "10"), tradeDateLeadDays: atStart })],
+          }),
+          end: ended("13", { tradeDateLeadDays: atEnd }),
+        }),
+        A,
+        ALPHA,
+      );
+      expect(text(alpha.reconstructed)).toBe("13");
+      expect(alpha.explanation.reasonCode).toBe("snapshot_basis_unknown");
+      expect(alpha.explanation.remainder.value.status).toBe("missing");
+    }
+  });
+
+  test("a split leaves an unexplained difference, never an adjustment", () => {
+    const alpha = cell(
+      run({
+        set: eventSet([]),
+        request: { basis: "trade-date" },
+        start: side(START_DATE, [], { positions: [position({ quantity: q(ALPHA, "10") })] }),
+        end: ended("50"),
+      }),
+      A,
+      ALPHA,
+    );
+    expect(alpha.explanation.status).toBe("difference_unexplained");
+    expect(text(alpha.explanation.remainder)).toBe("40");
+  });
+
+  test("a holding shown up to N days before its trade date makes those days a boundary", () => {
+    const at = (lead: number, end: string, ...dates: string[]) => {
+      const state = run({
+        set: eventSet(dates.map((date, index) => bought(`event:test:${index}`, date, "3"))),
+        request: { basis: "trade-date" },
+        start: side(START_DATE, [], {
+          positions: [position({ quantity: q(ALPHA, "10"), tradeDateLeadDays: lead })],
+        }),
+        end: ended(end, { tradeDateLeadDays: lead }),
+      });
+      return {
+        dispositions: dates.map((_, index) => disposition(state, `event:test:${index}@1#0`)),
+        explanation: cell(state, A, ALPHA).explanation,
+      };
+    };
+    const after = (date: string, days: number) =>
+      new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    // The end already holds a trade dated after it: outside without a lead, a candidate with one.
+    const listedLater = after(END_DATE, 3);
+    expect(at(0, "13", listedLater).explanation.status).toBe("difference_unexplained");
+    const led = at(7, "13", listedLater);
+    expect(led.dispositions).toEqual(["boundary_same_day"]);
+    expect(led.explanation.status).toBe("consistent_with_boundary_inclusion");
+    // The lead's last day is inside it, the next is not, at either end.
+    expect(
+      at(
+        7,
+        "10",
+        after(START_DATE, 7),
+        after(START_DATE, 8),
+        after(END_DATE, 7),
+        after(END_DATE, 8),
+      ).dispositions,
+    ).toEqual(["boundary_same_day", "applied", "boundary_same_day", "outside_range"]);
+  });
+
+  test("a lead only moves trades: the cash basis places by the posting day alone", () => {
+    const state = run({
+      set: eventSet([debit("event:test:1", "100", "2026-03-03")]),
+      start: side(START_DATE, [balance()], {
+        positions: [position({ quantity: q(ALPHA, "10"), tradeDateLeadDays: 7 })],
+      }),
+    });
+    expect(disposition(state, "event:test:1@1#0")).toBe("applied");
   });
 
   test("a trade movement and its settlement correspondence are never both applied", () => {
@@ -1282,6 +1378,43 @@ describe("instruments and bases", () => {
     const row = state.cells.find((item) => item.unidentifiedRef === "position:test:start")!;
     expect(row.gaps).toContain("instrument_not_identified");
     expect(row.reconstructed.value.status).toBe("missing");
+    // Two dates that resolve to one capture list the holding once.
+    const unknown = side(START_DATE, [], {
+      positions: [position({ instrumentId: null, quantity: q("unit:test:unknown", "5") })],
+    });
+    const both = run({
+      set: eventSet([]),
+      request: { basis: "trade-date" },
+      start: unknown,
+      end: { ...unknown, date: END_DATE },
+    });
+    expect(both.cells.filter((item) => item.unidentifiedRef !== null)).toHaveLength(1);
+  });
+
+  test("the history has to reach as far as the lead of the end capture", () => {
+    const gapsWith = (lead: number, to: string) =>
+      cell(
+        run({
+          set: eventSet([], {
+            historyCoverage: [
+              { accountId: A, from: "2026-01-01", to, status: "complete", reasonCode: null },
+            ],
+          }),
+          request: { basis: "trade-date" },
+          start: side(START_DATE, [], {
+            positions: [position({ quantity: q(ALPHA, "10"), tradeDateLeadDays: lead })],
+          }),
+          end: ended("13", { tradeDateLeadDays: lead }),
+        }),
+        A,
+        ALPHA,
+      ).gaps;
+    const later = new Date(Date.parse(`${END_DATE}T00:00:00Z`) + 7 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    expect(gapsWith(0, END_DATE)).not.toContain("history_coverage_unknown");
+    expect(gapsWith(7, END_DATE)).toContain("history_coverage_unknown");
+    expect(gapsWith(7, later)).not.toContain("history_coverage_unknown");
   });
 });
 
@@ -1374,7 +1507,7 @@ describe("refusals, determinism and the manifest", () => {
     expect(await sha256Hex(canonicalReconstructionManifest(first.manifest))).toBe(contextId);
     expect(first.manifest).toMatchObject({
       schemaVersion: "reconstructed-state-v1",
-      engineRelease: "reconstruction-engine-v3",
+      engineRelease: "reconstruction-engine-v4",
       inputContract: "provisional-adopted-events-v1",
       policies: ["reconstruction-fold-v2"],
       accountIds: [A, B],
@@ -1865,6 +1998,7 @@ describe("refusals and comparisons the first round left untested", () => {
       quantity: q(ALPHA, "1"),
       snapshotRef: "artifact:test:start",
       capturedAt: START_CAPTURE,
+      tradeDateLeadDays: 0,
     });
     const state = run({
       set: eventSet([]),

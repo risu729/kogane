@@ -272,7 +272,7 @@ describe("one JAL Mileage Bank inquiry", () => {
         ...session,
         ...over,
         signIn: async () => {
-          time += 150_000;
+          time += 240_000;
           proceed();
           calls.push("submit");
         },
@@ -283,7 +283,7 @@ describe("one JAL Mileage Bank inquiry", () => {
     expect(calls).toEqual(["close"]);
     calls.length = 0;
     time = clock();
-    const late = await run({ ...over, signIn: async () => void (time += 150_000) }, () => time);
+    const late = await run({ ...over, signIn: async () => void (time += 240_000) }, () => time);
     expect(late.result).toEqual({ error: "run-deadline" });
     expect(calls).toEqual(["close"]);
   });

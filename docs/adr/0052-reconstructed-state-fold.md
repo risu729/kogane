@@ -419,3 +419,16 @@ becomes `reconstruction-engine-v3`; the fold policy and the DTO do not change.
 Known limit: two separate deposits that one account reference covers, shown on
 different lists with the same metric and the same amount, would read as one.
 Different accounts do not meet this: each has its own cell.
+
+## Amendment: a holding can be compared by trade date (2026-12-24)
+
+- Status: accepted
+- Decided in: [ADR 0157](0157-trade-events.md#holdings-by-trade-date)
+
+Engine `reconstruction-engine-v4`. Each reported position says how many days
+before a trade's date its container may already show it (`tradeDateLeadDays`),
+or null when nobody has read which day it follows. On the `trade-date` basis a
+position with a known lead is compared with its reported end like a balance, and
+a trade dated within the lead after a capture is a boundary candidate of it.
+This answers question 11 for SBI Securities' holdings. Every other basis and
+container stays `snapshot_basis_unknown`. A cash answer's figures do not change.

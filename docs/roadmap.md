@@ -689,18 +689,18 @@ usage, installments and loans, and reconstruction from events.
 [ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md)) folds the
 adopted events of one account, or of a scope of up to 20 accounts at one cut
 ([ADR 0116](adr/0116-reconstructed-state-account-scope.md)), from a start
-snapshot on the cash basis and sets each account's difference against its
-provider's end balance beside it, explained or `difference_unexplained`, never
-an adjustment and never totalled; it is served by a route, an agent read and a
-page.
+snapshot and sets each account's difference against its provider's end figure
+beside it: the balances by posting date, or the holdings by trade date
+([ADR 0157](adr/0157-trade-events.md#holdings-by-trade-date)), explained or
+`difference_unexplained`, never an adjustment and never totalled; it is served
+by a route, an agent read and a page.
 [Holdings changes between two dates](reported-state.md#holdings-changes-between-two-dates)
 ([ADR 0075](adr/0075-reported-holdings-change-between-dates.md)) compare the
 reported holdings of two dates per provider holding key, with the exact change
 where both dates list a holding and a reason where a capture is missing or
 ambiguous; nothing is totalled, and it is served by a route, the agent read
 `kogane.reported-holdings-change.read` and a panel of the `/state` page, each
-optionally narrowed to one source and one account. Still open: positions folded
-from events, and widening the
+optionally narrowed to one source and one account. Still open: widening the
 [known net](reported-state.md#known-net) beyond yen deposits and card bills.
 
 **Done when:** for a requested date, quantities and liabilities in the supported

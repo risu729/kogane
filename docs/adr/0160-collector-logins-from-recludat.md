@@ -170,3 +170,35 @@ First production runs, 2026-12-25, before that change:
   first attempt and within four seconds. The check of the calling Worker
   accepted it. Both runs then ended before a sign-in for a reason of
   [the provider's](../sources/yodobashi.md#browser-run-visits-2026-12-25-utc).
+
+## Amendment 2026-12-25 UTC — the field also says what a Worker gets
+
+Recludat's project changed
+[the entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+again, on the
+owner's decisions of 2026-12-25 at 13:05 and 13:40 UTC. The rest is an agent's
+design.
+
+- **What is released.** An item's `kogane` field names what the Worker gets, and
+  the Worker's ID alone gives nothing. `+username`, `+password`, `+totp`,
+  `+passkey` or `+` and the name of a custom field each release one thing. The
+  binding's `fields` property is gone, so a binding sends `consumer` and `url`
+  only. A collector that needs a username or password that the item does not
+  release ends before it submits anything. A passkey that is not released is
+  found only when the site asks for it.
+- **Signature.** Decision 3 is the entrypoint's `assertion` call. It takes the
+  page's own request (challenge, relying party, allowed credentials and user
+  verification) and answers with one signature. The vault takes the origin from
+  the binding's address, so a collector can't have it sign for another site.
+- **In the browser.** The shared
+  [bridge](../../packages/collection/src/passkey-bridge.ts) replaces the page's
+  `navigator.credentials.get`. It passes on only the first request of the main
+  frame at the expected origin, so one browser session signs in once at most.
+  Whether a site accepts this from Browser Run is unproven.
+- **Attempts.** The read and the signature of one run can use 26 of the 32
+  invocations. A collector that signs in with a passkey therefore reads its
+  username once, without the second attempt of decision 5.
+- **Order.** JAL Mileage Bank is the first of these. It sends the member number
+  before JAL asks for the passkey, so it writes the login record of decision 7
+  before the number. A signature that then fails leaves a sign-in that was begun
+  and not finished; it is not repeated in that run.

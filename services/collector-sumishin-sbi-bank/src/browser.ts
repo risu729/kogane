@@ -4,10 +4,11 @@ import puppeteer, {
   type HTTPResponse,
   type Page,
 } from "@cloudflare/puppeteer";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
+import { installPasskeyBridge } from "../../../packages/collection/src/passkey-bridge";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { SbiBankFailure, type Answer, type Failure, type MemberSession } from "./collection";
 import { arrival, control } from "./page";
-import { installPasskeyBridge, type SignPasskey } from "./passkey";
 import { afterSignIn, API, BALANCE, POINTS, STATEMENT } from "./reads";
 
 const ORIGIN = "https://www.netbk.co.jp";
