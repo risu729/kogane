@@ -52,6 +52,10 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
   yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
+  // The kinds of product each shown bank lists. It is also the only daily sight
+  // of a new product at SMBC, whose own collector is run by hand: a term deposit
+  // there is #442's.
+  "moneyforward-me": [{ check: "bank-product", type: "balance", issue: 452 }],
   "mufg-card": [
     { check: "other-payment-method", type: "card_statement", issue: 458 },
     { check: "revolving-plan", type: "card_statement", issue: 458 },
@@ -88,10 +92,10 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_expiry: "to_build",
   },
   "moneyforward-me": {
-    balance: "to_build",
-    cash_movement: "to_build",
-    position: "to_build",
-    reward_balance: "to_build",
+    balance: "in_use",
+    cash_movement: "in_use",
+    position: "in_use",
+    reward_balance: "in_use",
   },
   // Files exist for every bill, and the owner holds points.
   "mufg-card": {
@@ -132,10 +136,12 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   "smart-ex": {
     document: "in_use",
   },
+  // No page of SMBC's own: no scheduled run signs in, because each sign-in needs
+  // the owner's phone. Money Forward's `bank-product` check watches it instead.
   "smbc-bank": {
-    balance: "to_build",
-    cash_movement: "to_build",
-    term_deposit: "to_build",
+    balance: "no_page",
+    cash_movement: "no_page",
+    term_deposit: "no_page",
   },
   "sony-bank": {
     valuation_history: "to_build",
@@ -146,8 +152,8 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     document: "to_build",
   },
   "v-point-pay": {
-    balance: "to_build",
-    cash_movement: "to_build",
+    balance: "in_use",
+    cash_movement: "in_use",
   },
   vpass: {
     balance: "to_build",

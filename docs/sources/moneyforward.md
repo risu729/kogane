@@ -485,6 +485,39 @@ a reason and goes on without it, and a refused answer's cookies are ignored so
 that it can't end the run's session. No parser reads it, so it has no Processor
 dataset. Before a link is deleted, check that its last run stored this file.
 
+## A bank's new product is noticed by its kind (2026-12-24)
+
+A bank's table names each product's kind in `種類`. Kogane publishes only the
+bank's total, so a term deposit or a loan there would change one number and
+nothing else. Each successful run therefore reports the usage check
+`bank-product` ([ADR 0152](../adr/0152-usage-checks.md),
+`services/collector-moneyforward/src/usage-check.ts`), read from the detail
+pages it already holds, once per bank under the account's opaque identity:
+
+- `unused`: every row is an ordinary deposit (`普通`, `…普通預金`, `外貨`) that
+  is not overdrawn, or shows `0円`.
+- `in_use`: a row has another kind, with an amount or `-`, or the page has a
+  `portfolio_det_…` section other than the deposits.
+- `unreadable`: the page has another shape or is cut short.
+
+PRESTIA's `外貨定期預金` is known on PRESTIA's page only. Securities and card
+pages get no answer; those providers' own collectors watch them. A failed run
+keeps no page and answers nothing, and so does a run without account identities.
+The kinds come from the newest stored page of each account, counted on
+2026-12-24.
+
+This matters for SMBC, whose own collector has no scheduled run: this check is
+the only daily sight of a new product there. Its limits:
+
+- The collector reads the accounts shown on `/accounts`, which on the free
+  membership are only some of the linked ones. A bank that loses its place stops
+  answering, so the check reads `overdue` from 35 days after its last answer, or
+  stays `in_use`, until 70 days. That is also what a deliberate swap looks like.
+- A link in error keeps showing its last fetched page, so `unused` is then as
+  old as that fetch. `providerLinkErrors` in the status view names such a link.
+- The label MoneyForward gives an SMBC term deposit has not been seen. A deposit
+  folded into the `外貨` row would not show.
+
 ## The MCP connector is a separate, narrower surface (2026-12-23)
 
 A read-only MoneyForward ME connector offered in the Muse assistant
