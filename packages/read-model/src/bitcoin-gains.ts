@@ -2,6 +2,7 @@
 // bitcoin-gains.ts, ADR 0051 amendment of 2026-12-25). Read-only; amounts
 // leave as the provider's own text and nothing is added here.
 import { activeStateProjection } from "./concepts";
+import type { SqlExecutor } from "./reader.ts";
 
 /** The most trades or days one answer is computed from; a longer list is refused, never cut. */
 export const BITCOIN_ROWS_MAX = 5_000;
@@ -28,7 +29,7 @@ export interface SpotTradeRow {
  * newest capture's row of its id stands for all of them. The list is the union
  * of every capture: a capture may hold recent executions only.
  */
-export const BITCOIN_TRADES_SQL = `WITH ranked AS (
+const BITCOIN_TRADES_SQL = `WITH ranked AS (
  SELECT t.id,t.parse_run_id,t.as_of AS executed_at,t.extra_json,fa.fetched_at AS captured_at,
   t.source_account,json_extract(t.extra_json,'$.fxAccountId') AS fx_account,
   row_number() OVER(PARTITION BY t.source_account,t.external_id ORDER BY fa.fetched_at DESC,t.id DESC) AS position
@@ -64,7 +65,7 @@ export interface BitcoinBalanceRow {
  * The last BTC balance captured on each Tokyo day, oldest first. The exchange
  * lists a coin it holds none of as zero, so a day without BTC is a day not read.
  */
-export const BITCOIN_DAYS_SQL = `WITH listed AS (
+const BITCOIN_DAYS_SQL = `WITH listed AS (
  SELECT b.id,date(fa.fetched_at,'+9 hours') AS day,fa.fetched_at AS captured_at,b.amount_text AS quantity,b.extra_json,
   b.source_account,json_extract(b.extra_json,'$.fxAccountId') AS fx_account,coalesce(b.observed_at,fa.fetched_at) AS stated_at
  FROM ${activeStateProjection.observationChain("balance_observations", "b")}
@@ -76,3 +77,14 @@ export const BITCOIN_DAYS_SQL = `WITH listed AS (
 SELECT id,source_account,fx_account,day,captured_at,stated_at,quantity,
  CASE WHEN json_type(extra_json,'$.baseCurrencyAmount')='text' THEN json_extract(extra_json,'$.baseCurrencyAmount') END AS yen_text
 FROM latest WHERE position=1 ORDER BY captured_at,id LIMIT ${BITCOIN_ROWS_MAX + 1}`;
+
+/** Both lists; one longer than `BITCOIN_ROWS_MAX` was cut at one more row. */
+export async function readBitcoinRows(
+  sql: SqlExecutor,
+): Promise<{ trades: SpotTradeRow[]; balances: BitcoinBalanceRow[] }> {
+  const [trades, balances] = await Promise.all([
+    sql.all<SpotTradeRow>(BITCOIN_TRADES_SQL, []),
+    sql.all<BitcoinBalanceRow>(BITCOIN_DAYS_SQL, []),
+  ]);
+  return { trades, balances };
+}

@@ -27,9 +27,8 @@ import {
 } from "../../../packages/observation-shared/src/bitcoin-gains-contract.ts";
 import { offsetPagedFields } from "../../../packages/observation-shared/src/paging-contract.ts";
 import {
-  BITCOIN_DAYS_SQL,
   BITCOIN_ROWS_MAX,
-  BITCOIN_TRADES_SQL,
+  readBitcoinRows,
   type BitcoinBalanceRow,
   type SpotTradeRow,
 } from "../../../packages/read-model/src/bitcoin-gains.ts";
@@ -138,11 +137,7 @@ export async function readBitcoinGains(
   params: URLSearchParams,
 ): Promise<Record<string, unknown>> {
   const { view, offset } = parse(params);
-  const sql = d1Executor(env.DB);
-  const [tradeRows, balanceRows] = await Promise.all([
-    sql.all<SpotTradeRow>(BITCOIN_TRADES_SQL, []),
-    sql.all<BitcoinBalanceRow>(BITCOIN_DAYS_SQL, []),
-  ]);
+  const { trades: tradeRows, balances: balanceRows } = await readBitcoinRows(d1Executor(env.DB));
   // A history cut at the bound would give another cost: refused, never cut.
   if (tradeRows.length > BITCOIN_ROWS_MAX || balanceRows.length > BITCOIN_ROWS_MAX)
     throw new HttpError(413, "result_limit_exceeded");
