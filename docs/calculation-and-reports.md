@@ -268,7 +268,7 @@ values the positions the [reported state](reported-state.md) lists on a date D,
 in a base unit, at prices and rates selected for the end of D under the caller's
 policies
 ([ADR 0056, amendment of 2026-10-09](adr/0056-as-of-price-fx-selection.md#amendment-2026-10-09-valuation-on-a-date-as-implemented)).
-It has no route, page or service caller yet, no default policy, and no clock:
+Only the asset value below calls it. It has no default policy and no clock:
 the caller states today's date, and D after it is `date_in_future`.
 
 What is computed, per holding (`valueHoldingsOnDate` in
@@ -375,6 +375,16 @@ and the balances no rule reads. Between a trade and its settlement a purchase is
 in the total as shares and as cash, and a sale as neither (the ADR has the
 reason). More than
 500 items is refused, never cut.
+
+It is served by `GET /api/v2/asset-value?date=YYYY-MM-DD[&detail=summary|full]`
+(`services/app/src/asset-value-api.ts`), the agent read
+`kogane.asset-value.read` ([agent API](agent-api.md#ui-read-pages)) and the page
+資産評価額 at `/asset-value`, each where `reportedStateOnDate` is. `summary`,
+the default, is `summarizeAssetValue`; the page asks for `full`. Both shapes
+have a strict contract
+(`packages/observation-shared/src/asset-value-contract.ts`) that refuses a total
+not called partial, a value on an item without one and any figure it does not
+name.
 
 ## 3. Rounding and P&L attribution are versioned inputs
 

@@ -202,7 +202,8 @@ export async function queryPortfolioValue(
         sourceAccount: account.sourceAccount,
         accountId: account.accountId,
         code: position.securityCode,
-        name: position.securityName,
+        // The parsers keep an empty name as sent; here it is no name.
+        name: position.securityName || null,
         snapshotRef: position.snapshotRef,
         capturedAt: snapshot.capturedAt,
         ageDays: snapshot.ageDays,
