@@ -27,6 +27,8 @@ interface Reply {
   status?: number;
 }
 let posts: URLSearchParams[] = [];
+/** What the page sent to the login API by itself. */
+let own = 0;
 let closed = 0;
 let launched = 0;
 /** Form POSTs that reached the detail host. */
@@ -43,6 +45,10 @@ function reply(url: string, method: string, body: string): Reply {
   if (url !== LOGIN_API || method !== "POST")
     return answers[url] ?? answers[url.split("?")[0]!] ?? { status: 404 };
   const fields = new URLSearchParams(body);
+  if (fields.has("opened")) {
+    own++;
+    return { json: { resultCode: "CO-SC0001" } };
+  }
   posts.push(fields);
   if (fields.has("Fs2AuthenticationResponse")) return { json: second };
   return answers[LOGIN_API] ?? { json: { resultCode: "CO-SC0002", challenge: btoa("synthetic") } };
@@ -104,6 +110,7 @@ const { openSession } = await import("../src/browser");
 
 beforeEach(() => {
   posts = [];
+  own = 0;
   asked = [];
   relayed = 0;
   closed = 0;
@@ -178,8 +185,9 @@ test("one passkey sign-in reads the balance and the activity and nothing beside 
       },
     },
   ]);
+  expect(own).toBe(1);
   // The page leaves as soon as it has the last answer, often before the body is read.
-  expect(answered[0]).toBe("CO-SC0002");
+  expect(answered.slice(0, 2)).toEqual(["CO-SC0001", "CO-SC0002"]);
   expect(closed).toBe(1);
   const log = traceText(lines);
   expect(log).toContain("CnfMlg_ja.do");
@@ -310,6 +318,55 @@ test("a page that repeats the sign-in is stopped before the repeat leaves", asyn
     expect(await code(session.signIn())).toBe("login-unconfirmed");
     expect([posts.length, relayed]).toEqual(counts);
     expect(answered).toContain("repeat-stopped");
+    await session.close();
+  }
+});
+
+test("a signature that went to another address is not sent again", async () => {
+  answers["https://jallogin.jal.co.jp/account/other"] = { json: {} };
+  answers[LOGIN] = {
+    html: LOGIN_PAGE.replace(
+      "const second = await send(",
+      `const copy = btoa(String.fromCharCode(...new Uint8Array(credential.response.signature)));
+      await fetch("/account/other", { method: "POST", body: copy });
+      const second = await send(`,
+    ),
+  };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  expect([posts.length, relayed]).toEqual([1, 1]);
+  await session.close();
+});
+
+test("requests of the page's own are limited before and after the number", async () => {
+  const again = `for (let left = 2; left > 0; left--) await send({ opened: "1" });`;
+  for (const [html, reason, counts] of [
+    // One more around the number, as a risk check could send, does not stop the sign-in.
+    [
+      LOGIN_PAGE.replace("let credential;", `await send({ opened: "1" }); let credential;`),
+      "completed",
+      [2, 2],
+    ],
+    [
+      LOGIN_PAGE.replace('send({ opened: "1" });', `(async () => { ${again} ${again} })();`),
+      "login-form-unsupported",
+      [2, 0],
+    ],
+    [
+      LOGIN_PAGE.replace("let credential;", `${again} let credential;`),
+      "login-unconfirmed",
+      [2, 1],
+    ],
+  ] as [string, string, [number, number]][]) {
+    expect(html).not.toBe(LOGIN_PAGE);
+    posts = [];
+    own = 0;
+    answered.length = 0;
+    answers = { ...answers, [LOGIN]: { html } };
+    const session = await open();
+    expect(await code(session.signIn())).toBe(reason);
+    expect([own, posts.length]).toEqual(counts);
+    expect(answered.includes("repeat-stopped")).toBe(reason !== "completed");
     await session.close();
   }
 });

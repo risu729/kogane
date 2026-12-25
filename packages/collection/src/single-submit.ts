@@ -40,7 +40,7 @@ const decoded = (base64: string) =>
 
 /** Finds a base64url signature in a text: as base64, hexadecimal or a list of
  * bytes, also when the page wrapped the whole answer in base64. */
-function signatureFinder(signature: string): (text: string) => boolean {
+export function signatureFinder(signature: string): (text: string) => boolean {
   const bytes = Array.from(decoded(signature), (character) => character.charCodeAt(0));
   const hex = bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("");
   const list = bytes.join(",");

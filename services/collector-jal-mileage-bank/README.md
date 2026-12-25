@@ -36,8 +36,12 @@ sign-in or any other page ends the run. Nothing is retried, and the password
 form is never used. A scheduled run presses no control on the detail page. A
 requested run chooses `まとめて表示` in the select above the activity once,
 which sends the page's own form. The sign-in needs two requests to JAL's login
-API. A third one, or a repeated form post such as a page that reloads itself
-causes, is stopped before it leaves the browser, and the log then has
+API, one with the number and one with the signature, and the page sends one more
+by itself when it opens. So one request with the signature may leave the
+browser, and of the others two before the number and
+two from the number on, itself included. Any
+further one, or a repeated form post such as a page that reloads itself causes,
+is stopped before it leaves the browser, and the log then has
 `repeat-stopped` among its `loginAnswers`.
 
 The Processor owns the schedule. CORE 0173 seeds a **disabled** daily job at
