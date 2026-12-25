@@ -128,10 +128,10 @@ owner's approval for that deletion.
 
 - [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
   is live since 2026-12-25 08:32 UTC and lists the IDs of the Yodobashi, WESTER,
-  Recruit and Smart EX Workers. No Worker of Kogane has called it yet.
-- Kogane's release has not been tried with this binding. Its deploy token gets
-  no rights on the vault Worker. If the binding can't be deployed that way, or
-  needs more than decision 1 says, the owner decides again.
+  Recruit and Smart EX Workers. JAL's, Recruit's and WESTER's Workers have
+  signed in with it since.
+- Settled 2026-12-25: Kogane's release deploys this binding, and its deploy
+  token has no rights on the vault Worker.
 - Identity tokens are in beta. If the check of the calling Worker fails in use,
   the owner decides on another way, and no shared key is added before that.
 
@@ -194,7 +194,9 @@ design.
   [bridge](../../packages/collection/src/passkey-bridge.ts) replaces the page's
   `navigator.credentials.get`. It passes on only the first request of the main
   frame at the expected origin, so one browser session signs in once at most.
-  Whether a site accepts this from Browser Run is unproven.
+  JAL, Recruit and JR West accepted this from Browser Run on 2026-12-25 and
+  asked for no code. The answer is writable, because a page may change it
+  ([Recruit's did](../sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run)).
 - **Attempts.** The read and the signature of one run can use 26 of the 32
   invocations. A collector that signs in with a passkey therefore reads a
   username, if it needs one, once and without the second attempt of decision 5.

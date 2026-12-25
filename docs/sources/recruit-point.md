@@ -138,9 +138,8 @@ without naming the code.
 The Worker therefore signs in with the passkey since then
 ([ADR 0160](../adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets)).
 It answers the request that the page makes by itself, so it presses nothing.
-What the page sends with the signature, and to which address, is not known,
-because `robots.txt` keeps automated readers off the sign-in pages. The
-schedules stay disabled until one run has shown the member page.
+`robots.txt` keeps automated readers off the sign-in pages, so what the page
+does with the signature was learned from the runs only.
 
 The first run with the passkey, at 17:32 UTC the same day, got the page's
 request and its signature. The page took the signature and, within a quarter of
@@ -152,5 +151,12 @@ reads, ended the same way: the page reported a `TypeError` and had read no field
 of the answer. The answer was read-only then. A page that uses the
 `browser-ponyfill` of
 [`@github/webauthn-json`](https://github.com/github/webauthn-json) assigns
-`toJSON` to it first and fails there in the same way. Whether this page does so
-is not known. The answer is writable since then.
+`toJSON` to it first and fails there in the same way. The answer is writable
+since then.
+
+With that, the run at 20:10 UTC signed in and was asked for no code. The page
+read `toJSON` first, posted the signature once to
+`/member/passkey/assertion/result` and then a form to
+`/member/OIDCLogin/doPasskey/`, and `/member/loginDelegate/done/` led to the
+balance page within two seconds. The run for
+[Ponta](ponta.md) at 20:37 UTC went the same way.

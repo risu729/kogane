@@ -32,8 +32,9 @@ coverage are separate claims. Historical acceptance records are linked from the
   2026-12-25 with the password, was
   [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run).
   The Worker now signs in with a passkey signature from
-  [Recludat](adr/0160-collector-logins-from-recludat.md), which is untried.
-  Production ingestion and READ are unverified.
+  [Recludat](adr/0160-collector-logins-from-recludat.md). A requested run of
+  each connection that day was asked for no code, and both balances were
+  registered and published.
   [Recruit](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
@@ -65,7 +66,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   first sign-in from Browser Run, on 2026-12-25 with the password, was
   [asked for a one-time password](sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run).
   The Worker now signs in with a passkey signature from
-  [Recludat](adr/0160-collector-logins-from-recludat.md), which is untried.
+  [Recludat](adr/0160-collector-logins-from-recludat.md). A requested run that
+  day was asked for no code, and its balance was registered and published.
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes
   the 13 months of point history and a positive limited balance.
 - The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of
