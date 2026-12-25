@@ -215,7 +215,7 @@ they contain, a page size, or the pattern of a value made of digits and
 separators (`#/#/#`). Other control values are not read. A row shape names the
 kind of each cell (`date text text money empty money: 12`), `yearsBack` is the
 age of the oldest row in whole years, and a limit is a number with its unit as
-the page states it (`500 transactions`, `7 years`, `1 to 25 of 60`). A line
+the page states it (`500 transaction`, `7 year`, `1 to 25 of 60`). A line
 stays under 4,096 characters, where Workers Logs would cut it. The first read
 that fails or takes over a second ends these lines for the portfolio and the
 account pages, and the collection goes on.
