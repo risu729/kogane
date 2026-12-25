@@ -70,9 +70,6 @@ export default {
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
-  async scheduled(_controller, env): Promise<void> {
-    await runCollection(env, "all");
-  },
 } satisfies ExportedHandler<Env>;
 async function runCollection(
   env: Env,

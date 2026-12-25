@@ -41,13 +41,12 @@ A card run's artifacts are `card-list.json`, `select-card.json`,
 `manifest.json`, sanitized by `vpass-json-sanitizer` v1 before anything is
 stored
 ([collection.md](collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc)).
-The daily Cloudflare Cron Trigger opens one authenticated session, enumerates
-the cards returned by Vpass, and captures them sequentially in the same
-`scheduled()` invocation. All card runs of a daily session carry the session run
-id as `acquisitionSessionRef`. A card that collected nothing writes a `failed`
-terminal with no artifact; the handler still attempts the remaining cards and
-reports the Cron invocation as failed after it has written all available
-evidence.
+The Processor's daily alarm opens one authenticated session, enumerates the
+cards returned by Vpass, and captures them sequentially in the same
+`alarmCollection()` invocation. All card runs of a daily session carry the
+session run id as `acquisitionSessionRef`. A card that collected nothing writes
+a `failed` terminal with no artifact; the handler still attempts the remaining
+cards and returns a failed result after it has written all available evidence.
 
 This deliberately targets Workers Paid. The previous Queue fan-out existed to
 stay below the Workers Free limit of 50 external subrequests per invocation. A
@@ -101,7 +100,7 @@ The complete path was verified on 2026-08-26:
 3. The protected enqueue endpoint then published one job per card and every
    Queue consumer stored its two R2 objects. That Free-plan validation is the
    historical baseline; the Paid-plan code removes the Queue and processes the
-   same card sequence directly from `scheduled()`.
+   same card sequence in one scheduled invocation.
 
 Only structural counts were logged during verification. Credentials, cookies,
 card identifiers, public-key bodies, and financial response bodies were not

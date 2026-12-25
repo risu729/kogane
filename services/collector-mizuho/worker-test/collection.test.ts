@@ -407,35 +407,6 @@ describe("Mizuho Worker and shared DATA integration", () => {
       },
     );
   }
-  it.each(["success", "login-failure", "persistence-failure"] as const)(
-    "throwing every log preserves legacy scheduled %s without retries",
-    async (scenario) => {
-      const log = vi.spyOn(console, "log").mockImplementation(() => {
-        throw new Error("private-logger-failure");
-      });
-      const login = vi.fn(async () => {
-        if (scenario === "login-failure") throw new MizuhoClientError("login-challenge-required");
-        return session;
-      });
-      const collect = vi.fn(async () => collection());
-      const persist = vi.fn<typeof persistMizuhoRun>(async (bucket, input) => {
-        if (scenario === "persistence-failure") throw new Error("private-storage-failure");
-        return persistMizuhoRun(bucket, input);
-      });
-      const controller = { scheduledTime: Date.now(), cron: "25 21 * * *", noRetry: vi.fn() };
-      try {
-        const scheduled = createHandler({ login, collect, persist }).scheduled(controller, env);
-        if (scenario === "success") await expect(scheduled).resolves.toBeUndefined();
-        else await expect(scheduled).rejects.toThrow("mizuho-scheduled-collection-failed");
-        expect(controller.noRetry).toHaveBeenCalledTimes(1);
-        expect(login).toHaveBeenCalledTimes(1);
-        expect(collect).toHaveBeenCalledTimes(scenario === "login-failure" ? 0 : 1);
-        expect(persist).toHaveBeenCalledTimes(1);
-      } finally {
-        log.mockRestore();
-      }
-    },
-  );
   it.each(["success", "pagination", "acquisition", "login", "persistence"] as const)(
     "logs a safe result on the production alarm path: %s",
     async (scenario) => {
@@ -608,12 +579,10 @@ describe("Mizuho Worker and shared DATA integration", () => {
     async (partial) => {
       const login = vi.fn(async () => session);
       const collect = vi.fn(async () => collection(partial));
-      const controller = { scheduledTime: Date.now(), cron: "25 21 * * *", noRetry: vi.fn() };
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
         const handler = createHandler({ login, collect, persist: persistMizuhoRun });
-        await handler.scheduled(controller, env);
-        expect(controller.noRetry).toHaveBeenCalledTimes(1);
+        await handler.alarmCollection(env);
         expect(login).toHaveBeenCalledTimes(1);
         expect(collect).toHaveBeenCalledTimes(1);
         const records = log.mock.calls.map(([value]) => JSON.parse(String(value)));
@@ -660,14 +629,10 @@ describe("Mizuho Worker and shared DATA integration", () => {
       throw new Error("syntheticpassword private provider response");
     });
     const collect = vi.fn(async () => collection());
-    const controller = { scheduledTime: Date.now(), cron: "25 21 * * *", noRetry: vi.fn() };
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       const handler = createHandler({ login, collect, persist: persistMizuhoRun });
-      await expect(handler.scheduled(controller, env)).rejects.toThrow(
-        "mizuho-scheduled-collection-failed",
-      );
-      expect(controller.noRetry).toHaveBeenCalledTimes(1);
+      expect((await handler.alarmCollection(env)).status).toBe("failed");
       expect(login).toHaveBeenCalledTimes(1);
       expect(collect).not.toHaveBeenCalled();
       const records = log.mock.calls.map(([value]) => JSON.parse(String(value)));
