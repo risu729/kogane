@@ -85,6 +85,7 @@ const inactivity: ExpiryRule = {
     excludedKinds: ["family-transfer-in"],
     extensionMonths: 12,
     endOfMonthPolicy: "clamp",
+    lastDay: "anniversary",
     dateBasis: "provider-posted",
   },
   deadlineCalendar: { zone: TOKYO, dayBoundary: "end-of-day", zoneBasis: "documented" },

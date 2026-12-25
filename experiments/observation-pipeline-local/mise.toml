@@ -36,7 +36,7 @@ wait_for = [
   "//services/app:test",
   "//apps/web:test",
 ]
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel"
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --no-isolate"
 
 [tasks."ci"]
 description = "Every check CI runs for experiments/observation-pipeline-local."

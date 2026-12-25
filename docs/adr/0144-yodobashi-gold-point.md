@@ -51,3 +51,61 @@ large integer quantities, invalid dates and disabled partial-run admission.
 The sealed-run test checks publication, member identity, the saved date and
 preservation of the last balance after a later incomplete inquiry. It also
 checks that the reader reports no transaction and no reward claim is promoted.
+
+## Amendment 2026-12-24 UTC — collection and reward holding
+
+- Status: proposed
+- Scope: the collector for
+  [Yodobashi Gold Point](https://github.com/risu729/kogane/issues/508).
+
+### Context
+
+The [sign-in form](../sources/yodobashi.md#sign-in-form-2026-12-24-utc) loads in
+a Cloudflare browser and is an ordinary form. An earlier sign-in reached the
+provider's retry limit. Nobody has seen a fresh browser complete one. On
+2026-12-24 at 14:02 UTC the owner asked that scheduled runs make it noticeable
+when something not collected so far starts to be used.
+
+### Options considered
+
+- Replay the sign-in over HTTP. The form carries per-page values that the
+  site's scripts prepare, so this would rest on unobserved behavior.
+- Reuse a signed-in desktop session. This moves private browser state and
+  proves no renewal.
+- Sign in with Browser Run and submit the visible form once.
+- For history: fail the run when activity appears, ignore it, or report it
+  beside the balance.
+
+### Decision
+
+Use Browser Run with at most one submit per run and stop at any refusal,
+challenge or second password request. The limit is enforced on the browser's
+requests, because an answer that reloads itself makes Chromium post the form
+again. A 307 or 308 answer to another address is followed once. Seed the
+schedule disabled in CORE 0172. Store only the validated projection above.
+
+Open the history page after the balance and report whether it still says that
+there is no history, as the usage check `point-history`
+([ADR 0152](0152-usage-checks.md)). The parser still accepts the balance. Rows
+stay unread until one has been observed.
+
+Promote the one member slot to an `unclassified` reward holding of
+`program:yodobashi`. The date is shown for the whole total, so it is the
+holding's observed expiry. The validity rule stays unverified. The promotion
+release is unchanged, because no earlier Yodobashi row exists.
+
+### Consequences
+
+A new kind of point in the widget, a zero balance or a changed layout fails the
+run instead of giving a wrong total. One written differently or shown
+elsewhere is not noticed. A
+history page that always asks for the password again leaves activity unknown. A
+change of the balance itself is still collected.
+
+### Verification
+
+Offline Chromium tests drive the real browser module and Puppeteer client
+through the form checks, the single submit, answers that repeat it, refusals,
+other widgets and every history state. The sealed run test covers registration,
+the reward holding with its date and a refused sign-in. Deployment, a fresh
+sign-in, the first provider read and production READ need separate verification.

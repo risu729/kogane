@@ -18,6 +18,37 @@
   logs rule; dated note there), the `AGENTS.md` invariant "Logs and stored
   operational records carry counts and closed codes only"
 
+## Amendment 2026-12-24: St.George names the structure of its pages
+
+`kind: "structure"` lines
+(`services/collector-st-george/container/structure.mjs`) list the forms,
+controls, links, tables, account cards and field labels of the pages a St.George
+run already opened. Those pages have to be looked at while signed in before
+their other routes can be implemented, and the owner's browser could not sign in
+by itself (password left empty, 2026-12-24). The daily run signs in anyway.
+
+These lines carry names from the page's markup (ids, names, classes, handler
+names, routes), which the kinds below do not. Digits in a name become `#`, and a
+name with over three digits or the letter pattern of a token becomes `other`.
+That filter is a rule about shapes: a page that wrote a person's name into an id
+would still show it, which has not been seen at this bank. Visible text and
+option values are only matched against a fixed word list, page sizes and digit
+patterns, so they are never written. The lines go around the shared emitter:
+they have no `seq`, `stage` or `op`, they do not count toward its cap (a read
+writes at most 80 lines under 4,096 characters), and no other container is
+rebuilt.
+
+Since 2026-12-25 a run also opens the pages it does not collect yet and
+describes them the same way
+(`services/collector-st-george/container/further-pages.mjs`). For a history
+table the lines then say, per row shape, the kind of each cell (`date`, `text`,
+`interest`, `money`, `empty`) with a count, and the age of the oldest row in
+whole years; for the page, the limits it states (`7 year`), which are read only
+after words such as "last" or "up to", outside tables, links, headings and the
+account cards, and only as one of a fixed list of round numbers. A list counted
+as `1 to 25 of 60` is written as `paged`, without its numbers. No date, amount
+or description is written.
+
 ## Context
 
 A failed collector run says which coarse stage failed and little else. A

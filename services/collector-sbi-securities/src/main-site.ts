@@ -19,6 +19,8 @@ import { IncomeHistoryError } from "../../../packages/parsers/src/parsers/sbi-in
 import {
   CashHistoryError,
   CASH_HISTORY_PAGE_SIZE,
+  cashRetentionRange,
+  parseCashHistoryJson,
   type CashHistoryKind,
 } from "../../../packages/parsers/src/parsers/sbi-cash-history-schema";
 import {
@@ -104,6 +106,8 @@ export async function collectMainSiteArtifacts(options: {
   onHistoryError?: (error: SbiHistoryError) => void;
   onAssetHistoryError?: (error: AssetHistoryError) => void;
   onCashHistoryError?: (error: CashHistoryError, kind: CashHistoryKind) => void;
+  /** The first page of the foreign statement for every currency; asked for only when given. */
+  onEveryForeignCurrency?: (firstPage: unknown) => void;
   onIncomeHistoryError?: (error: IncomeHistoryError, kind: "income" | "gains") => void;
   onArtifact?: (artifact: Artifact) => void;
   onMailboxUnit?: (unit: MailboxUnit) => void;
@@ -232,7 +236,9 @@ export async function collectMainSiteArtifacts(options: {
   // legacy execution-only window arguments.
   for (const kind of ["yen", "foreign"] as const) {
     try {
-      await op(`cash-history-${kind}`, () => fetchCashHistory(options.session, auth, kind, retain));
+      await op(`cash-history-${kind}`, () =>
+        fetchCashHistory(options.session, auth, kind, retain, options.onEveryForeignCurrency),
+      );
     } catch (cause) {
       const error =
         cause instanceof CashHistoryError
@@ -380,11 +386,14 @@ async function fetchAssetHistoryCapture(
   return { body, bytes, capturedAt };
 }
 
+const USAGE_CHECK_TIMEOUT_MS = 20_000;
+
 async function fetchCashHistory(
   session: DomesticSession,
   auth: MainSiteAuth,
   kind: CashHistoryKind,
   retain: (artifact: Artifact) => void,
+  onEveryForeignCurrency: ((firstPage: unknown) => void) | undefined,
 ): Promise<void> {
   const entryUrl = new URL("/ETGate/", auth.baseUrl);
   entryUrl.search = new URLSearchParams({
@@ -409,28 +418,46 @@ async function fetchCashHistory(
   }
   const csrfToken = extractCsrfToken(html);
   if (!csrfToken) throw new Error("SBI yen history page omitted CSRF token");
-  await collectCashHistory({
-    kind,
-    today: jstDate(new Date()),
-    retain,
-    fetchPage: async (range, pageNumber) => {
-      const requestUrl = cashHistoryRequestUrl(kind, range, pageNumber);
-      const response = await transportOf(auth).fetch(requestUrl, {
-        headers: {
-          accept: "application/json, text/plain, */*",
-          cookie: page.cookieHeader,
-          referer: new URL(
-            `/banking/${kind === "yen" ? "yen" : "fc"}/detail-history`,
-            MEMBER_SITE_ORIGIN,
-          ).toString(),
-          "user-agent": MAIN_SITE_USER_AGENT,
-          "x-csrf-token": csrfToken,
-        },
-      });
-      if (!response.ok) throw new CashHistoryError("sbi_cash_history_fetch_failed");
-      return readCashHistoryResponse(response);
-    },
-  });
+  const read = async (requestUrl: URL, signal?: AbortSignal): Promise<Uint8Array> => {
+    const response = await transportOf(auth).fetch(requestUrl, {
+      ...(signal === undefined ? {} : { signal }),
+      headers: {
+        accept: "application/json, text/plain, */*",
+        cookie: page.cookieHeader,
+        referer: new URL(
+          `/banking/${kind === "yen" ? "yen" : "fc"}/detail-history`,
+          MEMBER_SITE_ORIGIN,
+        ).toString(),
+        "user-agent": MAIN_SITE_USER_AGENT,
+        "x-csrf-token": csrfToken,
+      },
+    });
+    if (!response.ok) throw new CashHistoryError("sbi_cash_history_fetch_failed");
+    return readCashHistoryResponse(response);
+  };
+  const today = jstDate(new Date());
+  try {
+    await collectCashHistory({
+      kind,
+      today,
+      retain,
+      fetchPage: (range, pageNumber) => read(cashHistoryRequestUrl(kind, range, pageNumber)),
+    });
+  } finally {
+    // The usage check's own request (ADR 0152). Without an answer the check is
+    // unreadable; the statement above is not affected.
+    if (kind === "foreign" && onEveryForeignCurrency !== undefined) {
+      try {
+        const url = cashHistoryRequestUrl(kind, cashRetentionRange(today, kind), 1);
+        url.searchParams.set("currencyCode", "");
+        // The run is not stored before this ends, so it may not wait for long.
+        const bytes = await read(url, AbortSignal.timeout(USAGE_CHECK_TIMEOUT_MS));
+        onEveryForeignCurrency(parseCashHistoryJson(new TextDecoder().decode(bytes)));
+      } catch {
+        // Unreadable.
+      }
+    }
+  }
 }
 
 /** Only the request values observed in the official statement UI. */

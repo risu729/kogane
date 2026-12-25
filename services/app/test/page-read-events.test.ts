@@ -125,15 +125,15 @@ describe("the events page read", () => {
   it("answers each route exactly as the route does, and writes nothing", async () => {
     const before = await tableCounts();
     for (const [query, args] of [
-      ["/api/v2/activity", { collection: "activity" }],
-      ["/api/v2/activity?basis=cash-movement", { collection: "activity", basis: "cash-movement" }],
+      ["/api/v2/activity", { view: "activity" }],
+      ["/api/v2/activity?basis=cash-movement", { view: "activity", basis: "cash-movement" }],
       [
         "/api/v2/activity?basis=purchase-recognition&offset=0",
-        { collection: "activity", basis: "purchase-recognition", offset: 0 },
+        { view: "activity", basis: "purchase-recognition", offset: 0 },
       ],
-      ["/api/v2/activity?offset=1", { collection: "activity", offset: 1 }],
-      ["/api/v2/obligations", { collection: "obligations" }],
-      ["/api/v2/obligations?offset=0", { collection: "obligations", offset: 0 }],
+      ["/api/v2/activity?offset=1", { view: "activity", offset: 1 }],
+      ["/api/v2/obligations", { view: "obligations" }],
+      ["/api/v2/obligations?offset=0", { view: "obligations", offset: 0 }],
     ] as const) {
       const served = await page.expectSameAnswer(query, EVENTS, args);
       expect(served.status, query).toBe(200);
@@ -142,7 +142,7 @@ describe("the events page read", () => {
   });
 
   it("lists each current cash debit once, and not a withdrawn one", async () => {
-    const cash = await page.mcp(EVENTS, { collection: "activity", basis: "cash-movement" });
+    const cash = await page.mcp(EVENTS, { view: "activity", basis: "cash-movement" });
     expect(cash.isError).toBe(false);
     expect(cash.body.data.basis).toBe("cash-movement");
     const ids = cash.body.data.items.map((item: { eventId: string }) => item.eventId);
@@ -169,11 +169,11 @@ describe("the events page read", () => {
       expect.objectContaining({ allocationId: "al-ev-debit", role: "settlement" }),
     ]);
     // Cost recognised at purchase is a separate reading, never mixed in.
-    const cost = await page.mcp(EVENTS, { collection: "activity", basis: "purchase-recognition" });
+    const cost = await page.mcp(EVENTS, { view: "activity", basis: "purchase-recognition" });
     expect(cost.body.data.items.map((item: { eventId: string }) => item.eventId)).toEqual([
       "ev-buy",
     ]);
-    const obligations = await page.mcp(EVENTS, { collection: "obligations" });
+    const obligations = await page.mcp(EVENTS, { view: "obligations" });
     expect(obligations.body.data.items[0]).toMatchObject({
       obligationId: "obl-1",
       state: "partially-settled",
@@ -184,7 +184,7 @@ describe("the events page read", () => {
     for (const [query, args, status] of [
       [
         "/api/v2/obligations?basis=cash-movement",
-        { collection: "obligations", basis: "cash-movement" },
+        { view: "obligations", basis: "cash-movement" },
         400,
       ],
       // An offset above the route's cap is the schema's refusal, not the route's:
@@ -197,10 +197,10 @@ describe("the events page read", () => {
 
   it("refuses an argument outside the closed schema", async () => {
     for (const args of [
-      { collection: "events" },
-      { collection: "activity", basis: "tax" },
-      { collection: "activity", offset: -1 },
-      { collection: "activity", limit: 200 },
+      { view: "events" },
+      { view: "activity", basis: "tax" },
+      { view: "activity", offset: -1 },
+      { view: "activity", limit: 200 },
     ]) {
       const overHttp = await page.http(EVENTS, args);
       expect(overHttp.status, JSON.stringify(args)).toBe(400);
@@ -216,7 +216,7 @@ describe("the events page read", () => {
       [{ ...RECORDS_GRANT, capabilities: ["summary.read"] }, "unauthorized"],
       [{ ...RECORDS_GRANT, scopes: { sources: ["jcb"], accounts: "*" } }, "evidence_restricted"],
     ] as const) {
-      const answer = await page.direct(EVENTS, { collection: "activity" }, grant);
+      const answer = await page.direct(EVENTS, { view: "activity" }, grant);
       expect(answer.status).toBe(403);
       expect(answer.body).toMatchObject({ code });
     }
@@ -226,7 +226,7 @@ describe("the events page read", () => {
     const last = (await env.DB.prepare(
       "SELECT coalesce(max(rowid),0) AS n FROM audit_records",
     ).first<number>("n"))!;
-    const served = await page.http(EVENTS, { collection: "activity" });
+    const served = await page.http(EVENTS, { view: "activity" });
     expect(served.status).toBe(200);
     const rows = (
       await env.DB.prepare(
@@ -285,10 +285,10 @@ describe("where the store lacks the events projection", () => {
     expect(await bare.listed()).not.toContain(EVENTS);
     const called = await bare.mcpMessage({
       method: "tools/call",
-      params: { name: EVENTS, arguments: { collection: "activity" } },
+      params: { name: EVENTS, arguments: { view: "activity" } },
     });
     expect(called["error"]).toEqual({ code: -32602, message: "unknown_tool" });
-    const overHttp = await bare.http(EVENTS, { collection: "activity" });
+    const overHttp = await bare.http(EVENTS, { view: "activity" });
     expect(overHttp.status).toBe(404);
     expect(overHttp.body).toMatchObject({ error: "not_found" });
     expect(await audited()).toBe(before);
@@ -322,12 +322,12 @@ describe("a page with more rows than the route returns", () => {
       "SELECT coalesce(max(rowid),0) AS n FROM audit_records",
     ).first<number>("n"))!;
     const served = await page.expectSameAnswer("/api/v2/activity", EVENTS, {
-      collection: "activity",
+      view: "activity",
     });
     const body = served.body as { items: unknown[]; nextCursor: string | null };
     expect(body.items).toHaveLength(200);
     expect(body.nextCursor).toBe("200");
-    const rest = await page.mcp(EVENTS, { collection: "activity", offset: 200 });
+    const rest = await page.mcp(EVENTS, { view: "activity", offset: 200 });
     expect(rest.body.data.items).toHaveLength(2);
     expect(rest.body.data.nextCursor).toBeNull();
     const rows = (

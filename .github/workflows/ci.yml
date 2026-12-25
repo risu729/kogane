@@ -45,7 +45,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.0
         with:
           version: 2026.12.16
       - name: Verify bounded large-artifact restore
@@ -57,9 +57,9 @@ jobs:
         # the processor shards on separate runners complete the same local hk
         # check graph.
         # hk also reports its findings as annotations and in the job summary.
-        # The ci hk profile runs the checks that call the GitHub API (hk-config
-        # ADR 0004); it is passed to hk alone so the task graph's own hk plan
-        # tests keep the local profile.
+        # The ci hk profile runs the checks that call the GitHub API (ADR 0004
+        # of repo-checks); it is passed to hk alone so the task graph's own hk
+        # plan tests keep the local profile.
         run: |-
           lint_result=0
           mise exec -- hk check --all --profile ci --skip-step repository \
@@ -109,7 +109,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.0
         with:
           version: 2026.12.16
       - name: Run the complete native test suites
@@ -159,7 +159,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.0
         with:
           version: 2026.12.16
       - name: Run the complete native processor shard

@@ -1,10 +1,9 @@
 // The parse pipeline's appends skip only the conflict they expect: a re-issued
-// job, a recomputed metadata projection or input, a registered release, a
-// survey page that has its cursor. Each statement names its key
-// (`ON CONFLICT(<key>) DO NOTHING`), or is a plain INSERT where no earlier row
-// can hold the key (a parse run's input reference). They used `INSERT OR
-// IGNORE`, which SQLite also applies to CHECK and NOT NULL failures, so a row
-// the schema refused was skipped with no error.
+// job, a recomputed metadata projection or input, a registered release. Each
+// statement names its key (`ON CONFLICT(<key>) DO NOTHING`), or is a plain
+// INSERT where no earlier row can hold the key (a parse run's input reference).
+// They used `INSERT OR IGNORE`, which SQLite also applies to CHECK and NOT NULL
+// failures, so a row the schema refused was skipped with no error.
 //
 // Where the shipped constraints refuse no row the code builds, a test adds one
 // CHECK to the real table (`refuse` below): a column whose CHECK names the
@@ -20,8 +19,6 @@ import {
 } from "../src/metadata-extractors/index.ts";
 import type { MetadataArtifact, MetadataExtraction } from "../src/metadata-extractors/types.ts";
 import { WORK_ITEM_PROGRESS_SQL } from "../src/lane-progress-sql.ts";
-import { maintenanceSurveyLane } from "../src/maintenance-survey/lane.ts";
-import type { SurveyConfig } from "../src/maintenance-survey/config.ts";
 import {
   registerDeployedReleases,
   releaseIdentity,
@@ -424,55 +421,5 @@ test("a registered release is skipped by its id and counted once; a refused rele
   );
   expect(
     await count("SELECT count(*) n FROM parser_releases WHERE release_id=?", refused.releaseId),
-  ).toBe(0);
-});
-
-const surveyTarget = (id: string) => ({
-  id,
-  source: "mizuho-bank",
-  url: "https://www.mizuhobank.co.jp/direct/time.html",
-  scope: "collection" as const,
-  timezone: "Asia/Tokyo" as const,
-  cadenceHours: 24,
-  terms: "confirmed" as const,
-  cost: "confirmed" as const,
-  fetch: "enabled" as const,
-});
-const noFetch = async (): Promise<Response> => {
-  throw new Error("synthetic_no_fetch");
-};
-
-test("a survey page keeps its cursor, and a cursor the schema refuses fails the tick", async () => {
-  const later = "2099-01-01T00:00:00.000Z";
-  await env.DB.prepare(
-    "INSERT INTO maintenance_survey_cursors(target_id,next_due_at) VALUES('synthetic-page',?)",
-  )
-    .bind(later)
-    .run();
-  const kept = await maintenanceSurveyLane(env, {
-    config: { targetsPerTick: 1, targets: [surveyTarget("synthetic-page")] } as SurveyConfig,
-    transport: noFetch,
-  });
-  expect(kept).toMatchObject({ targets: 1, due: 0 });
-  expect(
-    await env.DB.prepare(
-      "SELECT next_due_at FROM maintenance_survey_cursors WHERE target_id='synthetic-page'",
-    ).first<string>("next_due_at"),
-  ).toBe(later);
-  // An id the target CHECK refuses; the validated configuration never holds
-  // one. `OR IGNORE` left it without a cursor, so it was never surveyed.
-  await expect(
-    maintenanceSurveyLane(env, {
-      config: {
-        targetsPerTick: 1,
-        targets: [surveyTarget("Synthetic_Refused")],
-      } as SurveyConfig,
-      transport: noFetch,
-    }),
-  ).rejects.toThrow(/CHECK constraint failed/u);
-  expect(
-    await count(
-      "SELECT count(*) n FROM maintenance_survey_cursors WHERE target_id='Synthetic_Refused'",
-    ),
   ).toBe(0);
 });

@@ -778,9 +778,9 @@ describe("SBI Shinsei yen deposit and exchange-rate throw sites", () => {
       reason: "duplicate provider account identity",
       label: "json:$.responseParam.debitAccountDetails[]",
     });
-    expect(yen((r) => (r["responseParam"].tdDetails = [{}]))).toEqual({
+    expect(yen((r) => (r["responseParam"].loanDetails = [{}]))).toEqual({
       reason: "cardinality exceeds audited bound",
-      label: `${Y}.responseParam.tdDetails`,
+      label: `${Y}.responseParam.loanDetails`,
     });
     expect(
       yen(

@@ -266,14 +266,14 @@ UTC.
 - Nothing is counted twice (INV06): one live holder per recognition key
   ([ADR 0002](docs/adr/0002-card-purchase-recognition.md)).
 - Missing, unconfirmed or partial values are reasons, never zero (INV05).
-- Logs and stored operational records carry counts and closed codes only,
-  never provider text or amounts
-  ([processor §6.1](docs/processor.md#61-tick-records),
+- Logs and stored operational records carry counts and closed codes only, never
+  provider text or amounts ([processor §6.1](docs/processor.md#61-tick-records),
   [observation lanes](docs/observation-lanes.md)). The one exception is a
   collector's `collector-trace` lines: they may carry redacted provider text
-  (URL host and path, page title, notice text, an exception's first line) and
-  never a secret; their text is not copied verbatim into the repository, PRs
-  or issues ([ADR 0135](docs/adr/0135-collector-trace-logs.md)).
+  (URL host and path, page title, notice text, an exception's first line, names
+  from a page's markup) and never a secret; their text is not copied verbatim
+  into the repository, PRs or issues
+  ([ADR 0135](docs/adr/0135-collector-trace-logs.md)).
 - Provider semantics nobody has observed and the owner has not confirmed stay
   unsupported, never guessed
   ([ADR 0004](docs/adr/0004-payment-type-shapes-from-evidence.md)).

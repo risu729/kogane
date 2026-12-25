@@ -349,7 +349,7 @@ integer, or that is zero at a `scale` other than 0 (INV03), and a
 with exactly `scale` fraction digits, as `decimalToString` writes it; other text
 is refused, never shown as an amount.
 
-`GET /api/v2/balances/cash` (`kogane.balances.read` `collection: cash`)
+`GET /api/v2/balances/cash` (`kogane.balances.read` `view: cash`)
 answers the same snapshot's cash per account: one line per account entity
 with its references and amounts, exact subtotals per unit and per source, and
 every other latest measurement counted under a closed reason. Its counted
@@ -393,9 +393,9 @@ A cursor is base64url of
 | `metric` a registry id on `history`                | `400 invalid_metric`                   |
 
 `cursor_mismatch` names the inputs a continuation must repeat as they were,
-absent included: `mustMatch: ["collection", "source", "account",
-"instrument", "metric", "view", "identityRead"]` (`collection` is the
-route's path; the names are `kogane.balances.read`'s,
+absent included: `mustMatch: ["view", "source", "account",
+"instrument", "metric", "measure", "identityRead"]` (`view` is the route's
+path and `measure` its `view` parameter; the names are `kogane.balances.read`'s,
 [ADR 0123](adr/0123-summary-detail-for-large-reads.md)). The `detail` of a
 page is not bound to its cursor either: a page read as `summary` continues as
 `full` and the reverse.

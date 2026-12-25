@@ -318,7 +318,9 @@ All runs use one fixed Container instance, which belongs to one run at a time
 a run destroys what an interrupted run left before it starts its own container,
 and ends only its own. A run that loses its lease ends its container at once.
 On `SIGTERM` the server answers the request under way and exits, so an instance
-no run ends stops when idle and an image rollout does not cut off a collection.
+no run ends stops when idle. That does not keep the browser alive in an image
+rollout; a grace period of 300 seconds makes the rollout wait for the run
+([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-rollout-waits-for-a-running-collection)).
 
 Daily/backfill destroys its Container instance last,
 regardless of success/failure including DATA storage. Destroy-request failures

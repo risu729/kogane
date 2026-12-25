@@ -39,6 +39,7 @@ import type {
   BalanceFreshnessReason,
 } from "../../../packages/observation-shared/src/api-contract.ts";
 import { canonicalDigest } from "../../domain/src/context.ts";
+import { DEPOSIT_INSTITUTIONS } from "../../domain/src/known-net.ts";
 import { AUTHORITY_POLICY_RELEASE, AUTHORITY_RANKS } from "./authority";
 import { isStatementMonthTotal, type MeasureView } from "./scope";
 
@@ -739,14 +740,6 @@ function entityTakesPart(
     return !bitsMeet(sets.below[l]!, sets.below[r]!);
   };
 }
-
-// Only banks whose own deposit readings are in the deposit.balance registry
-// entry qualify. An unknown source stays outside this policy (ADR 0093).
-const DEPOSIT_INSTITUTIONS = new Map([
-  ["sbi-shinsei-bank", "sbi-shinsei"],
-  ["smbc-bank", "smbc"],
-  ["mizuho-bank", "mizuho"],
-]);
 
 /**
  * Which scope pairs the policy declares disjoint, and on what evidence.

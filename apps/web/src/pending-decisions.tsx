@@ -39,7 +39,6 @@ const KIND_LABELS: Record<PendingDecisionKind, string> = {
   "instrument-candidate.open": "銘柄の同一性の候補",
   "instrument-candidate.held": "銘柄の同一性の候補（保留中）",
   "pending-posted.link": "カード利用の速報と確定の対応",
-  "maintenance-survey.proposal": "メンテナンス情報の再調査の提案",
   "change-plan.open": "承認待ちの変更計画",
 };
 const UNAVAILABLE: Record<string, string> = {

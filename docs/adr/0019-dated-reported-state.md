@@ -660,3 +660,67 @@ publication pointers); `services/processor/test/myjcb-shared-r2.test.ts` (on
 workerd, a skip page the collector's plan registers and the processor parses is
 listed with both rows by the read and by `queryDatedState` through the wire
 contract, with D1's plan and `rows_read` as above).
+
+## Known net amendment — 2026-12-24
+
+- Status: accepted (approved by the owner on 2026-12-24)
+- Date: 2026-12-24
+- Amends: the decision that the answer adds nothing
+
+**Context.** The owner wants to see on `/state` what is left of the yen deposits
+once the known card bills are paid
+([#551](https://github.com/risu729/kogane/issues/551)). The answer listed both
+and refused any sum, because most rows cannot be added: several sources restate
+one account, currencies differ, and holdings have no adopted value. A few can
+be: ADR 0093 found the yen deposits of SBI Shinsei Bank, SMBC and Mizuho Bank
+disjoint, and a bill due after the date has not left them yet.
+
+**Options.**
+
+1. A net worth, with estimates for what is missing. Rejected: unbilled use,
+   loans and valuations are unknown, and a figure that hides that reads as
+   complete.
+2. The page adds the rows it shows. Rejected: a page and an agent could
+   disagree, and nothing would check the figure.
+3. One figure in the answer over the rows that can be added, with every other
+   row counted by a reason. Chosen.
+
+**Decision.**
+
+1. `knownNet` in the full answer: the JPY deposits of those three banks minus
+   the bills whose debit is after the date, under `known-net-jpy-v1`
+   (`packages/domain/src/known-net.ts`). It is called 把握できている範囲の差引,
+   never 純資産, and `coverage.netAssets` stays `"not-computed"`.
+2. A row that is not clearly addable is left out and counted under a closed
+   reason ([the list](../reported-state.md#known-net)); none is read as zero. A
+   deposit whose capture is stale is left out: an old balance beside current
+   ones is no balance on the date.
+3. A bill past its due date without an accepted debit is left out, not
+   subtracted: whether the balance shows the debit is unknown. One whose
+   accepted debit is after the date is still to come and is subtracted. A refund
+   total is left out, never added: whether it reaches the bank or the next bill
+   is not observed. So is a bill whose card is not bound, since the same bill
+   may be listed under its card; the payable now carries its mapping's status
+   (`identityStatus`) for this.
+4. A bank that has no addable deposit does not stop the figure; it is named.
+   With no deposit at all, or under a filter, there is no figure.
+5. The figure is a pure function of the answer's rows. The wire contract
+   computes it again and refuses a body that differs, and the client
+   recalculates nothing else. The states other reads build on
+   (`includeStatementsBeforeWindow: false`) do not carry it.
+6. `reported-state-v5`; the manifest's `policies` names the rule and
+   `statementAccounts` pins each payable's mapping status. Every reported
+   `contextId` changes once, and those the holdings change, the valuation on a
+   date and the reconstructed state pin change with the schema version. Nothing
+   stores them.
+
+**Consequences.** The figure grows only when a source is shown to be disjoint
+from the others or a debt gains a reader. It can be higher than what is really
+left, since the debts it leaves out are debts; the panel therefore names them
+beside it. No table is read for it.
+
+**Verification.** `packages/domain/test/known-net.test.ts`;
+`packages/read-model/test/dated-state.test.ts` (a statement's mapping status);
+`packages/application/test/dated-state-query.test.ts` (the manifest and the
+states without it); `apps/web/test/reported-state-contract.test.ts` (a changed
+figure is refused); `apps/web/test/reported-state.browser.test.ts` (the panel).

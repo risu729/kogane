@@ -101,6 +101,8 @@ export interface OwnTransferAdoption {
   amount: { unitRef: string; value: ExactDecimal };
   /** The posting day both rows state. */
   posting: TemporalValue;
+  /** What ties the two rows, for the decision's reason. No amount, no name. */
+  evidence: string;
   /** The ownership evidence the pair rests on (`relation:`, `decision:` refs). */
   ownershipRefs: readonly string[];
   /** True only while everything the rule read still holds. */
@@ -153,7 +155,7 @@ export async function ownTransferAdoptionWrites(
         decisionId,
         "event:" + eventId,
         OWN_TRANSFER_AUTO_ACTOR,
-        `${OWN_TRANSFER_AUTO_RULE}: each row names the other's account, their provider references follow each other, and day, currency and amount are equal (ADR 0154)`,
+        `${OWN_TRANSFER_AUTO_RULE}: ${input.evidence} (ADR 0154)`,
         JSON.stringify([...evidence.map((ref) => ref.id), ...input.ownershipRefs]),
         now,
         ...input.precondition.binds,

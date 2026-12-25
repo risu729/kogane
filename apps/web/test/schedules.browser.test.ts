@@ -160,7 +160,7 @@ describe.if(runnable)("operator schedule administration", () => {
   });
   /**
    * One settings write as the Processor answers it (services/processor
-   * schedule-store.ts and maintenance-survey/decisions.ts): each write is
+   * schedule-store.ts): each write is
    * checked against the revision it names and refused with `409` when that
    * moved; a stored write answers what the real route answers.
    */
@@ -182,42 +182,6 @@ describe.if(runnable)("operator schedule administration", () => {
         { ...fields, revision: revision + 1 },
       ];
       return Response.json({ saved: true, revision: revision + 1, reservation });
-    }
-    const decision = /^\/proposals\/([0-9]+)$/u.exec(path);
-    if (decision) {
-      const survey = snapshot.survey!;
-      const proposal = survey.proposals.find((p) => p.id === Number(decision[1]));
-      if (!proposal) return refuse("proposal_already_decided", 409);
-      if (body["decision"] === "accept") {
-        const ruleId = proposal.ruleId ?? `${proposal.source}-survey-${proposal.id}`;
-        const current = snapshot.maintenance.find((r) => r.id === ruleId);
-        if ((current?.revision ?? 0) !== proposal.baseRevision)
-          return refuse("revision_conflict", 409);
-        snapshot.maintenance = [
-          ...snapshot.maintenance.filter((r) => r.id !== ruleId),
-          {
-            id: ruleId,
-            source: proposal.source,
-            timezone: proposal.timezone,
-            pattern: proposal.pattern,
-            enabled: proposal.enabled,
-            scope: proposal.scope,
-            referenceUrl: proposal.referenceUrl,
-            verifiedAt: proposal.fetchedAt,
-            revision: proposal.baseRevision + 1,
-          },
-        ];
-      }
-      survey.proposals = survey.proposals.filter((p) => p !== proposal);
-      survey.attention = survey.proposals.length;
-      return body["decision"] === "accept"
-        ? Response.json({
-            decided: "accepted",
-            ruleId: proposal.ruleId ?? `${proposal.source}-survey-${proposal.id}`,
-            revision: proposal.baseRevision + 1,
-            reservation,
-          })
-        : Response.json({ decided: "rejected" });
     }
     const row = snapshot.schedules.find((s) => `/${s.id}` === path);
     if (!row) return refuse("not_found", 404);
@@ -655,6 +619,56 @@ describe.if(runnable)("operator schedule administration", () => {
       await page.close();
     }
   }, 30000);
+  test("a second daily time is added, checked, saved and removed", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${origin}/schedules`);
+      const card = page
+        .locator(".schedule-card")
+        .filter({ has: page.getByRole("heading", { name: "ソニー銀行", exact: true }) });
+      const save = card.getByRole("button", { name: "設定を保存", exact: true });
+      await card.getByRole("button", { name: "実行時刻を追加", exact: true }).click();
+      const second = card.getByLabel("ソニー銀行の実行時刻（2つ目）", { exact: true });
+      expect(await save.isDisabled()).toBe(true);
+      const focused = () =>
+        page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
+      expect(await focused()).toBe("ソニー銀行の実行時刻（2つ目）");
+      await second.fill("06:00");
+      await card
+        .getByText("2つ目の実行時刻: 同じ実行時刻が2つあります。", { exact: false })
+        .waitFor();
+      expect(await second.getAttribute("aria-invalid")).toBe("true");
+      await second.fill("18:00");
+      await card
+        .getByText("2つ目の実行時刻: 実行する曜日を1つ以上選んでください。", { exact: true })
+        .waitFor();
+      const days = card.getByRole("group", { name: "実行する曜日（2つ目）", exact: true });
+      for (const day of ["月", "金"]) await days.getByLabel(day, { exact: true }).check();
+      await save.click();
+      await card.getByRole("status").getByText("保存しました。", { exact: true }).waitFor();
+      expect(writes[0]).toMatchObject({
+        body: {
+          pattern: {
+            kind: "daily",
+            time: "06:00",
+            extraRuns: [{ time: "18:00", weekdays: [1, 5] }],
+          },
+        },
+      });
+      // The stored second time is read back, and removing it leaves the one time.
+      await card.getByRole("button", { name: "2つ目の実行時刻を削除", exact: true }).click();
+      expect(await second.count()).toBe(0);
+      expect(await focused()).toBe("ソニー銀行の実行時刻");
+      await save.click();
+      await card.getByRole("status").getByText("保存しました。", { exact: true }).waitFor();
+      expect(writes).toHaveLength(2);
+      expect(
+        (writes[1]!.body as { pattern: Record<string, unknown> }).pattern["extraRuns"],
+      ).toBeUndefined();
+    } finally {
+      await page.close();
+    }
+  }, 30000);
   test("a save's result message is not shown over a later change read back from elsewhere", async () => {
     const page = await browser.newPage();
     try {
@@ -781,151 +795,6 @@ describe.if(runnable)("operator schedule administration", () => {
       await page.close();
     }
   }, 30000);
-  test("the official-site re-survey shows freshness and failures, and changes nothing until a decision", async () => {
-    // Synthetic: invented pages, times and proposals; no provider page is read.
-    snapshot.survey = {
-      enabled: true,
-      attention: 2,
-      targets: [
-        {
-          id: "sony-bank",
-          source: "sony-bank",
-          url: "https://example.test/sony-maintenance",
-          scope: "collection",
-          cadenceHours: 24,
-          fetch: "enabled",
-          terms: "confirmed",
-          freshness: "fresh",
-          nextDueAt: "2026-10-06T00:00:00.000Z",
-          lastAttemptAt: "2026-10-05T00:00:00.000Z",
-          lastSuccessAt: "2026-10-05T00:00:00.000Z",
-          lastFailureAt: null,
-          lastFailureCode: null,
-          consecutiveFailures: 0,
-          lastChangedAt: "2026-10-05T00:00:00.000Z",
-        },
-        {
-          id: "mizuho-bank",
-          source: "mizuho-bank",
-          url: "https://example.test/mizuho-maintenance",
-          scope: "collection",
-          cadenceHours: 24,
-          fetch: "enabled",
-          terms: "confirmed",
-          freshness: "stale",
-          nextDueAt: "2026-10-05T02:00:00.000Z",
-          lastAttemptAt: "2026-10-05T00:00:00.000Z",
-          lastSuccessAt: "2026-10-01T00:00:00.000Z",
-          lastFailureAt: "2026-10-05T00:00:00.000Z",
-          lastFailureCode: "empty_body",
-          consecutiveFailures: 3,
-          lastChangedAt: null,
-        },
-      ],
-      proposals: [
-        {
-          id: 1,
-          targetId: "sony-bank",
-          source: "sony-bank",
-          kind: "changed",
-          ruleId: "synthetic-weekly",
-          baseRevision: 1,
-          current: true,
-          timezone: "Asia/Tokyo",
-          pattern: { kind: "weekly", weekdays: [0], start: "01:00", end: "04:00" },
-          enabled: true,
-          scope: "collection",
-          status: "proposed",
-          reasons: [],
-          referenceUrl: "https://example.test/sony-maintenance",
-          fetchedAt: "2026-10-05T00:00:00.000Z",
-          sha256: "a".repeat(64),
-          createdAt: "2026-10-05T00:00:00.000Z",
-        },
-        {
-          id: 2,
-          targetId: "sony-bank",
-          source: "sony-bank",
-          kind: "new",
-          ruleId: null,
-          baseRevision: 0,
-          current: false,
-          timezone: "Asia/Tokyo",
-          pattern: {
-            kind: "once",
-            from: "2026-10-10T12:00:00.000Z",
-            to: "2026-10-10T21:00:00.000Z",
-          },
-          enabled: true,
-          scope: "collection",
-          status: "review_pending",
-          reasons: ["year_inferred"],
-          referenceUrl: "https://example.test/sony-maintenance",
-          fetchedAt: "2026-10-05T00:00:00.000Z",
-          sha256: "b".repeat(64),
-          createdAt: "2026-10-05T00:00:00.000Z",
-        },
-      ],
-    };
-    // The rule proposal 1 revises, at the revision it was read against: the
-    // Processor refuses an acceptance whose base revision moved.
-    snapshot.maintenance = [
-      {
-        id: "synthetic-weekly",
-        source: "sony-bank",
-        timezone: "Asia/Tokyo",
-        pattern: { kind: "weekly", weekdays: [0], start: "00:30", end: "03:00" },
-        enabled: true,
-        referenceUrl: "https://example.test/sony-maintenance",
-        verifiedAt: "2026-10-01T00:00:00.000Z",
-        scope: "collection",
-        revision: 1,
-      },
-    ];
-    const page = await browser.newPage();
-    page.on("dialog", (dialog) => void dialog.accept());
-    await page.goto(`${origin}/schedules`);
-    await page.getByRole("heading", { name: "公式サイトの再調査", exact: true }).waitFor();
-    await page.getByText("2件の提案を確認してください。", { exact: false }).waitFor();
-    const section = page.locator('section[aria-labelledby="maintenance-survey"]');
-    expect(await section.getByText("古い情報（再調査が成功していません）").count()).toBe(1);
-    expect(await section.getByText("ページが空でした", { exact: false }).count()).toBe(1);
-    expect(await section.getByText("年の記載がありません", { exact: false }).count()).toBe(1);
-    // Showing a proposal writes nothing.
-    expect(writes).toEqual([]);
-    const outdated = section.locator("li").filter({ hasText: "新しい停止時間" });
-    expect(await outdated.getByRole("button", { name: "採用", exact: true }).isDisabled()).toBe(
-      true,
-    );
-    // The server records each write as it arrives; wait for each decision's
-    // request to settle rather than polling the record for a bounded time.
-    const decided = (id: number) =>
-      page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === `/api/ops/v1/schedules/proposals/${id}` &&
-          response.request().method() === "POST",
-      );
-    const rejected = decided(2);
-    await outdated.getByRole("button", { name: "却下", exact: true }).click();
-    await rejected;
-    const current = section.locator("li").filter({ hasText: "停止時間の変更" });
-    const accepted = decided(1);
-    await current.getByRole("button", { name: "採用", exact: true }).click();
-    await accepted;
-    // The decided proposals leave the list; the section says what was decided.
-    await section
-      .getByRole("status")
-      .getByText("ソニー銀行の停止時間の変更：採用し、メンテナンス時間に反映しました。", {
-        exact: true,
-      })
-      .waitFor();
-    expect(writes.map((w) => [w.path, w.body, w.marker])).toEqual([
-      ["/api/ops/v1/schedules/proposals/2", { decision: "reject" }, "1"],
-      ["/api/ops/v1/schedules/proposals/1", { decision: "accept" }, "1"],
-    ]);
-    await page.close();
-  }, 30000);
-
   // A write whose answer does not say what is stored (no answer, an
   // unreadable 2xx, a 5xx) or a 409 is read back, and the page says how the
   // stored state compares with the change (docs/schedules.md).
@@ -1077,171 +946,6 @@ describe.if(runnable)("operator schedule administration", () => {
       await page.close();
     }
   }, 30000);
-  /** One undecided proposal revising a stored rule at the revision it was read against. */
-  function oneProposal() {
-    snapshot.maintenance = [
-      {
-        id: "synthetic-weekly",
-        source: "sony-bank",
-        timezone: "Asia/Tokyo",
-        pattern: { kind: "weekly", weekdays: [0], start: "00:30", end: "03:00" },
-        enabled: true,
-        referenceUrl: "https://example.test/sony-maintenance",
-        verifiedAt: "2026-10-01T00:00:00.000Z",
-        scope: "collection",
-        revision: 1,
-      },
-    ];
-    snapshot.survey = {
-      enabled: true,
-      attention: 1,
-      targets: [],
-      proposals: [
-        {
-          id: 1,
-          targetId: "sony-bank",
-          source: "sony-bank",
-          kind: "changed",
-          ruleId: "synthetic-weekly",
-          baseRevision: 1,
-          current: true,
-          timezone: "Asia/Tokyo",
-          pattern: { kind: "weekly", weekdays: [0], start: "01:00", end: "04:00" },
-          enabled: true,
-          scope: "collection",
-          status: "proposed",
-          reasons: [],
-          referenceUrl: "https://example.test/sony-maintenance",
-          fetchedAt: "2026-10-05T00:00:00.000Z",
-          sha256: "a".repeat(64),
-          createdAt: "2026-10-05T00:00:00.000Z",
-        },
-      ],
-    };
-  }
-  test("a survey decision whose answer is lost is read back: undecided stays offered, accepted is said", async () => {
-    oneProposal();
-    const page = await browser.newPage();
-    page.on("dialog", (dialog) => void dialog.accept());
-    try {
-      await page.goto(`${origin}/schedules`);
-      const section = page.locator('section[aria-labelledby="maintenance-survey"]');
-      const proposal = section.locator("li").filter({ hasText: "停止時間の変更" });
-      // Refused before anything was stored: the read back still lists it.
-      writeAnswer = { before: lost };
-      await proposal.getByRole("button", { name: "却下", exact: true }).click();
-      await proposal
-        .getByRole("alert")
-        .getByText("読み直した時点では決定されていません。もう一度選べます。", { exact: true })
-        .waitFor();
-      // Stored, and the answer lost: the read back shows the accepted revision.
-      writeAnswer = { after: lost };
-      await proposal.getByRole("button", { name: "採用", exact: true }).click();
-      expect(await focusedStatus(page).then((text) => text.jsonValue())).toBe(
-        "ソニー銀行の停止時間の変更：この提案は採用済みで、メンテナンス時間に反映されています。",
-      );
-      await proposal.waitFor({ state: "detached" });
-      expect(writes.map((w) => w.body)).toEqual([{ decision: "reject" }, { decision: "accept" }]);
-    } finally {
-      await page.close();
-    }
-  }, 30000);
-  test("a decision the read back cannot place, past the shown bound, says so in the section", async () => {
-    oneProposal();
-    const page = await browser.newPage();
-    page.on("dialog", (dialog) => void dialog.accept());
-    try {
-      await page.goto(`${origin}/schedules`);
-      const section = page.locator('section[aria-labelledby="maintenance-survey"]');
-      const proposal = section.locator("li").filter({ hasText: "停止時間の変更" });
-      // Stored, the answer lost, and the read back shows none of the
-      // undecided proposals it still counts: this one may be among them.
-      writeAnswer = { after: lost };
-      readAfterWrite = async () => {
-        snapshot.survey!.attention = 250;
-      };
-      await proposal.getByRole("button", { name: "採用", exact: true }).click();
-      expect(await focusedStatus(page).then((text) => text.jsonValue())).toBe(
-        "ソニー銀行の停止時間の変更：決定されたか確認できません。表示を更新して確認してください。",
-      );
-      await proposal.waitFor({ state: "detached" });
-      expect(writes.map((w) => w.body)).toEqual([{ decision: "accept" }]);
-    } finally {
-      await page.close();
-    }
-  }, 30000);
-  test("a new proposal read back is accepted only when its own <source>-survey-<id> rule holds it", async () => {
-    // Synthetic: an earlier proposal's rule holds the same fields at revision 1.
-    const fetchedAt = "2026-10-05T00:00:00.000Z";
-    const fields = () => ({
-      source: "sony-bank",
-      timezone: "Asia/Tokyo",
-      pattern: { kind: "weekly" as const, weekdays: [0], start: "01:00", end: "04:00" },
-      enabled: true,
-      scope: "collection" as const,
-      referenceUrl: "https://example.test/sony-maintenance",
-    });
-    snapshot.maintenance = [
-      { ...fields(), id: "sony-bank-survey-1", verifiedAt: fetchedAt, revision: 1 },
-    ];
-    const proposal = (id: number) => ({
-      ...fields(),
-      id,
-      targetId: "sony-bank",
-      kind: "new" as const,
-      ruleId: null,
-      baseRevision: 0,
-      current: true,
-      status: "proposed" as const,
-      reasons: [],
-      fetchedAt,
-      sha256: "d".repeat(64),
-      createdAt: fetchedAt,
-    });
-    snapshot.survey = {
-      enabled: true,
-      attention: 2,
-      targets: [],
-      proposals: [proposal(2), proposal(3)],
-    };
-    const focused = (page: Page, text: string) =>
-      page.waitForFunction(
-        (expected) =>
-          document.activeElement?.getAttribute("role") === "status" &&
-          document.activeElement.textContent === expected,
-        text,
-      );
-    const page = await browser.newPage();
-    page.on("dialog", (dialog) => void dialog.accept());
-    try {
-      await page.goto(`${origin}/schedules`);
-      const rows = page
-        .locator('section[aria-labelledby="maintenance-survey"] li')
-        .filter({ hasText: "新しい停止時間" });
-      await rows.nth(1).waitFor();
-      writeAnswer = { after: lost };
-      // Rejected, the answer lost: the earlier proposal's rule does not make it accepted.
-      await rows.first().getByRole("button", { name: "却下", exact: true }).click();
-      await focused(
-        page,
-        "ソニー銀行の新しい停止時間：この提案は決定済みで、確認待ちの一覧から外れました。採用・却下のどちらになったかは、メンテナンス時間の一覧で確認してください。",
-      );
-      // Accepted, the answer lost: its own rule holds the change.
-      await rows.first().getByRole("button", { name: "採用", exact: true }).click();
-      await focused(
-        page,
-        "ソニー銀行の新しい停止時間：この提案は採用済みで、メンテナンス時間に反映されています。",
-      );
-      expect(snapshot.maintenance.map((r) => r.id).sort()).toEqual([
-        "sony-bank-survey-1",
-        "sony-bank-survey-3",
-      ]);
-      expect(writes.map((w) => w.body)).toEqual([{ decision: "reject" }, { decision: "accept" }]);
-    } finally {
-      await page.close();
-    }
-  }, 30000);
-
   test("収集を依頼 shows the history first and posts one stored request only after confirmation", async () => {
     snapshot.leases = [
       { source: "sony-bank", leaseRef: "synthetic-lease", startedAt: "2026-10-05T00:00:00.000Z" },
@@ -1619,66 +1323,34 @@ describe.if(runnable)("operator schedule administration", () => {
     }
   }, 30000);
 
-  test("a failed refresh labels the earlier answer, holds the decisions read from it, and clears on recovery", async () => {
-    // Synthetic: an invented page, proposal and lease; no provider page is read.
+  test("a failed refresh labels the earlier answer, holds the request read from it, and clears on recovery", async () => {
+    // Synthetic: an invented page and lease; no provider page is read.
     stoppedLease();
-    snapshot.survey = {
-      enabled: true,
-      attention: 1,
-      targets: [],
-      proposals: [
-        {
-          id: 7,
-          targetId: "sony-bank",
-          source: "sony-bank",
-          kind: "new",
-          ruleId: null,
-          baseRevision: 0,
-          current: true,
-          timezone: "Asia/Tokyo",
-          pattern: { kind: "weekly", weekdays: [0], start: "01:00", end: "04:00" },
-          enabled: true,
-          scope: "collection",
-          status: "proposed",
-          reasons: [],
-          referenceUrl: "https://example.test/sony-maintenance",
-          fetchedAt: "2026-10-05T00:00:00.000Z",
-          sha256: "c".repeat(64),
-          createdAt: "2026-10-05T00:00:00.000Z",
-        },
-      ],
-    };
     const warning = "更新できませんでした。前回読み込んだ収集スケジュールを表示しています。";
     const requestHeld = "前回読み込んだ状態です。更新できるまで依頼は送信できません。";
-    const decisionHeld = "前回読み込んだ提案です。更新できるまで採用・却下はできません。";
     const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
     try {
       await page.goto(`${origin}/schedules`);
-      await page.getByText("1件の提案を確認してください。", { exact: false }).waitFor();
       const card = page.locator(".schedule-card").filter({ hasText: "ソニー銀行" });
       await card.getByRole("button", { name: "収集を依頼", exact: true }).click();
       const send = card.getByRole("button", { name: "依頼を送信", exact: true });
-      const section = page.locator('section[aria-labelledby="maintenance-survey"]');
-      const accept = section.getByRole("button", { name: "採用", exact: true });
-      const reject = section.getByRole("button", { name: "却下", exact: true });
       const release = page.getByRole("button", { name: "停止した実行を解除", exact: true });
       const save = card.getByRole("button", { name: "設定を保存", exact: true });
       expect(await send.isEnabled()).toBe(true);
-      expect(await accept.isEnabled()).toBe(true);
       expect(await page.getByText(warning, { exact: true }).count()).toBe(0);
 
       // Every read now fails; a refocus refetches, and the earlier answer stays.
       snapshotStatus = 503;
       await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
       await page.getByRole("alert").getByText(warning, { exact: true }).waitFor();
-      // The earlier answer, its proposal count included, is shown only under the warning.
+      // The earlier answer, its held lease included, is shown only under the warning.
       expect(
         await page.evaluate(
-          ([text, count]) => {
+          ([text, held]) => {
             const nodes = [...document.querySelectorAll("main *")];
             const label = nodes.find((node) => node.textContent === text);
             const shown = nodes.find(
-              (node) => node.children.length === 0 && node.textContent?.includes(count!),
+              (node) => node.children.length === 0 && node.textContent?.includes(held!),
             );
             return (
               label !== undefined &&
@@ -1686,18 +1358,12 @@ describe.if(runnable)("operator schedule administration", () => {
               (label.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
             );
           },
-          [warning, "件の提案を確認してください。"],
+          [warning, "停止した実行を解除"],
         ),
       ).toBe(true);
-      expect(await page.getByText("1件の提案を確認してください。", { exact: false }).count()).toBe(
-        1,
-      );
-      // Decisions read from the earlier answer are held, each saying why.
+      // A request read from the earlier answer is held, and says why.
       expect(await send.isDisabled()).toBe(true);
       expect(await card.getByText(requestHeld, { exact: true }).count()).toBe(1);
-      expect(await accept.isDisabled()).toBe(true);
-      expect(await reject.isDisabled()).toBe(true);
-      expect(await section.getByText(decisionHeld, { exact: true }).count()).toBe(1);
       // Writes the server checks against the revision or lease shown stay available.
       expect(await save.isEnabled()).toBe(true);
       expect(await release.isEnabled()).toBe(true);
@@ -1705,17 +1371,14 @@ describe.if(runnable)("operator schedule administration", () => {
       expect(writes).toEqual([]);
       expect(collections).toEqual([]);
 
-      // Reads recover: the warning and the holds go, and the actions return.
+      // Reads recover: the warning and the hold go, and the action returns.
       snapshotStatus = 200;
       const reads = snapshotReads;
       await page.getByRole("button", { name: "収集スケジュールを再試行", exact: true }).click();
       await page.getByText(warning, { exact: true }).waitFor({ state: "detached" });
       expect(snapshotReads).toBeGreaterThan(reads);
       expect(await send.isEnabled()).toBe(true);
-      expect(await accept.isEnabled()).toBe(true);
-      expect(await reject.isEnabled()).toBe(true);
       expect(await page.getByText(requestHeld, { exact: true }).count()).toBe(0);
-      expect(await page.getByText(decisionHeld, { exact: true }).count()).toBe(0);
       expect(writes).toEqual([]);
       expect(collections).toEqual([]);
     } finally {
@@ -1839,63 +1502,6 @@ describe.if(runnable)("operator schedule administration", () => {
             .waitFor(),
         () => writes.length,
       );
-    } finally {
-      await page.close();
-    }
-  }, 30000);
-
-  test("a refused survey decision leaves the focus on 却下, and a press while it is sent is ignored", async () => {
-    oneProposal();
-    writeAnswer = { before: invalid };
-    const page = await browser.newPage();
-    try {
-      await page.goto(`${origin}/schedules`);
-      const proposal = page
-        .locator('section[aria-labelledby="maintenance-survey"] li')
-        .filter({ hasText: "停止時間の変更" });
-      await refusedInFlight(
-        page,
-        proposal.getByRole("button", { name: "却下", exact: true }),
-        () =>
-          proposal
-            .getByRole("alert")
-            .getByText("入力した時刻・出典・確認日時を確認してください。", { exact: true })
-            .waitFor(),
-        () => writes.length,
-      );
-      expect(writes[0]?.body).toEqual({ decision: "reject" });
-    } finally {
-      await page.close();
-    }
-  }, 30000);
-
-  test("a refused survey acceptance leaves the focus on 採用, and a press while it is sent asks nothing more", async () => {
-    oneProposal();
-    writeAnswer = { before: invalid };
-    const page = await browser.newPage();
-    // A press that reached the decision again would ask again before sending.
-    let asked = 0;
-    page.on("dialog", (dialog) => {
-      asked += 1;
-      void dialog.accept();
-    });
-    try {
-      await page.goto(`${origin}/schedules`);
-      const proposal = page
-        .locator('section[aria-labelledby="maintenance-survey"] li')
-        .filter({ hasText: "停止時間の変更" });
-      await refusedInFlight(
-        page,
-        proposal.getByRole("button", { name: "採用", exact: true }),
-        () =>
-          proposal
-            .getByRole("alert")
-            .getByText("入力した時刻・出典・確認日時を確認してください。", { exact: true })
-            .waitFor(),
-        () => writes.length,
-      );
-      expect(writes[0]?.body).toEqual({ decision: "accept" });
-      expect(asked).toBe(1);
     } finally {
       await page.close();
     }

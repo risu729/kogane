@@ -89,23 +89,23 @@ describe("observation page reads", () => {
   it("answer each route exactly as the route does, and write nothing", async () => {
     const before = await tableCounts();
     const cases: [string, string, Record<string, unknown>][] = [
-      ["/api/meta", "kogane.store.read", { page: "meta" }],
-      ["/api/overview", "kogane.store.read", { page: "overview" }],
-      ["/api/overview?detail=full", "kogane.store.read", { page: "overview", detail: "full" }],
+      ["/api/meta", "kogane.store.read", { view: "meta" }],
+      ["/api/overview", "kogane.store.read", { view: "overview" }],
+      ["/api/overview?detail=full", "kogane.store.read", { view: "overview", detail: "full" }],
       [
         "/api/overview?detail=summary",
         "kogane.store.read",
-        { page: "overview", detail: "summary" },
+        { view: "overview", detail: "summary" },
       ],
       [
         "/api/filter-options?kind=transactions",
         "kogane.store.read",
-        { page: "filter-options", kind: "transactions" },
+        { view: "filter-options", kind: "transactions" },
       ],
       [
         "/api/filter-options?kind=balances&view=balances",
         "kogane.store.read",
-        { page: "filter-options", kind: "balances", view: "balances" },
+        { view: "filter-options", kind: "balances", measure: "balances" },
       ],
       ["/api/transactions", "kogane.observations.list", { kind: "transactions" }],
       [
@@ -172,13 +172,13 @@ describe("observation page reads", () => {
         "kogane.observations.get",
         { kind: "artifact", id: ids.artifact },
       ],
-      ["/api/v2/balances/latest", "kogane.balances.read", { collection: "latest" }],
+      ["/api/v2/balances/latest", "kogane.balances.read", { view: "latest" }],
       [
         "/api/v2/balances/latest?source=other-test&limit=50",
         "kogane.balances.read",
-        { collection: "latest", source: "other-test", limit: 50 },
+        { view: "latest", source: "other-test", limit: 50 },
       ],
-      ["/api/v2/balances/history", "kogane.balances.read", { collection: "history" }],
+      ["/api/v2/balances/history", "kogane.balances.read", { view: "history" }],
     ];
     for (const [query, tool, args] of cases) {
       const served = await page.expectSameAnswer(query, tool, args);
@@ -187,7 +187,7 @@ describe("observation page reads", () => {
       if (!/\/\d+$/u.test(path)) expect(validApiResponse(path, served.body), query).toBe(true);
     }
     // The comparisons are not of empty pages.
-    const latest = await page.mcp("kogane.balances.read", { collection: "latest" });
+    const latest = await page.mcp("kogane.balances.read", { view: "latest" });
     expect(
       latest.body.data.items.map((item: { observationId: number }) => item.observationId),
     ).toEqual([ids.balance]);
@@ -239,14 +239,14 @@ describe("observation page reads", () => {
         { kind: "artifacts", cursor: "0" },
         400,
       ],
-      ["/api/filter-options", "kogane.store.read", { page: "filter-options" }, 400],
+      ["/api/filter-options", "kogane.store.read", { view: "filter-options" }, 400],
       [
         "/api/filter-options?kind=transactions&view=balances",
         "kogane.store.read",
-        { page: "filter-options", kind: "transactions", view: "balances" },
+        { view: "filter-options", kind: "transactions", measure: "balances" },
         400,
       ],
-      ["/api/meta?kind=balances", "kogane.store.read", { page: "meta", kind: "balances" }, 400],
+      ["/api/meta?kind=balances", "kogane.store.read", { view: "meta", kind: "balances" }, 400],
       // `detail` is the balance list's alone.
       [
         "/api/transactions?detail=full",
@@ -270,13 +270,13 @@ describe("observation page reads", () => {
       [
         "/api/v2/balances/latest?limit=7",
         "kogane.balances.read",
-        { collection: "latest", limit: 7 },
+        { view: "latest", limit: 7 },
         400,
       ],
       [
         "/api/v2/balances/latest?cursor=not-a-cursor",
         "kogane.balances.read",
-        { collection: "latest", cursor: "not-a-cursor" },
+        { view: "latest", cursor: "not-a-cursor" },
         400,
       ],
     ] as [string, string, Record<string, unknown>, number][]) {
@@ -291,13 +291,13 @@ describe("observation page reads", () => {
       ["kogane.observations.list", { kind: "transactions", limit: 50 }],
       ["kogane.observations.list", { kind: "transactions", source: "" }],
       ["kogane.observations.list", { kind: "transactions", q: "x".repeat(513) }],
-      ["kogane.observations.list", { kind: "transactions", view: "all" }],
+      ["kogane.observations.list", { kind: "transactions", measure: "all" }],
       ["kogane.observations.list", { kind: "balances", detail: "compact" }],
       ["kogane.observations.get", { kind: "transaction", id: 0 }],
       ["kogane.observations.get", { kind: "transaction", id: "1" }],
       ["kogane.observations.get", { kind: "raw", id: 1 }],
-      ["kogane.store.read", { page: "raw" }],
-      ["kogane.balances.read", { collection: "latest", offset: 0 }],
+      ["kogane.store.read", { view: "raw" }],
+      ["kogane.balances.read", { view: "latest", offset: 0 }],
     ] as const) {
       const overHttp = await page.http(tool, args);
       expect(overHttp.status, JSON.stringify(args)).toBe(400);
@@ -305,6 +305,22 @@ describe("observation page reads", () => {
       const overMcp = await page.mcp(tool, args);
       expect(overMcp.isError).toBe(true);
       expect(overMcp.body).toEqual(overHttp.body);
+    }
+  });
+
+  // An unknown key is `(body)`: a refusal never repeats the caller's own text.
+  it("refuse the selector names of before ADR 0128's amendment", async () => {
+    for (const [tool, args, refs] of [
+      ["kogane.store.read", { page: "meta" }, ["(body)", "view"]],
+      ["kogane.store.read", { view: "meta", page: "meta" }, ["(body)"]],
+      ["kogane.balances.read", { view: "latest", collection: "latest" }, ["(body)"]],
+      ["kogane.balances.read", { view: "summaries" }, ["view"]],
+      ["kogane.observations.list", { kind: "balances", view: "balances" }, ["(body)"]],
+    ] as const) {
+      const answer = await page.mcp(tool, args);
+      expect(answer.isError, JSON.stringify(args)).toBe(true);
+      expect(answer.body.error).toBe("invalid_request");
+      expect([...answer.body.refs].sort(), JSON.stringify(args)).toEqual(refs);
     }
   });
 
@@ -329,7 +345,7 @@ describe("observation page reads", () => {
     const last = (await env.DB.prepare(
       "SELECT coalesce(max(rowid),0) AS n FROM audit_records",
     ).first<number>("n"))!;
-    expect((await page.mcp("kogane.store.read", { page: "overview" })).isError).toBe(false);
+    expect((await page.mcp("kogane.store.read", { view: "overview" })).isError).toBe(false);
     expect(
       (await page.http("kogane.observations.get", { kind: "balance", id: ids.balance })).status,
     ).toBe(200);

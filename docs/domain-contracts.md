@@ -164,6 +164,21 @@ policy it applies; none has a default.
   instrument statuses under which a holding is valued. Amounts are added with
   `sumQuantities`; nothing is rounded except out of the FX pivot.
 
+## `portfolio-value.ts` — asset value on a date
+
+[ADR 0056, amendment of 2026-12-24](adr/0056-as-of-price-fx-selection.md#amendment-2026-12-24-asset-value-on-a-date);
+[calculation and reports §2](calculation-and-reports.md#asset-value-on-a-date).
+
+- `ASSET_PRICE_POLICY` and `ASSET_FX_POLICY` are the owner-approved policies;
+  `BALANCE_VALUE_RULES` is the closed table of balances that count, one direct
+  reading per account, and is part of the context id.
+- `valuePortfolioOnDate(input)` takes a computed `ValuationOnDate`, its
+  securities, the balances and every selection, and returns one `valued` or
+  `not_valued` item each (`PORTFOLIO_ITEM_REASONS`), the counts, the sum of the
+  valued items as a total whose status is always `partial`, the same sum per
+  source, and the coverage. A selection an item needs and was not handed throws.
+- `balanceCurrencies` names exactly the rates the balances will read.
+
 ## `scope.ts` — what set a number covers, and adoption
 
 - `ScopeDefinition` (perimeter, sorted source refs, account / product /
@@ -505,7 +520,8 @@ admitted by CORE 0071, refused by the change lifecycle until a planner exists
 - [ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md):
   `adaptSelectionToLots(selection, request)` reads selected revisions with a
   `security-quantity` claim, a leg in a requested instrument unit or a
-  reserved kind (`LOT_ADAPTER_KINDS`: `trade` mapped, `transfer` held
+  kind of its list (`LOT_ADAPTER_KINDS`: `trade` mapped, a stored event kind
+  since migration 0180 with no writer yet, `transfer` held
   `transfer_contract_pending`, `corporate_action` held
   `corporate_action_unsupported`) and maps a `trade` to an acquisition or
   disposal: one security movement, one cash movement with its fee breakdowns

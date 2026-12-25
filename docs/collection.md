@@ -241,7 +241,7 @@ Rules that hold for every collector below:
 
   `services/processor/test/collector-plans.test.ts` runs every collector's
   real `*RunPlan` function through registration against the whole CORE schema
-  and the operator bootstrap, and fails when any of these is broken.
+  and the ingest bootstrap, and fails when any of these is broken.
 
 - The terminal contract has optional `operationId`/`attemptId` fields. An
   operations-API collection reaches a collector through the same private named
@@ -252,10 +252,8 @@ Rules that hold for every collector below:
   [ops-api.md](ops-api.md#collector-execution-adr-0048)); no collector writes
   `operationId` into the terminal on that path. Acceptance is not execution: a
   request is started by the Processor's dispatch lane, and it collects the job's
-  daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
-  for GLOBAL PASS every offered month,
-  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)),
+  daily scope, and for some sources the whole history as well
+  ([ADR 0158](adr/0158-recent-months-daily.md#what-a-requested-run-reads)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
 
@@ -350,8 +348,14 @@ This read adds no provider call or automatic retry. See
 with `{ view: "status" }` answer, one line per configured job, whether its
 collection works
 ([ADR 0045, amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job);
-the collection quality page shows it as a table at its top). The rules, as
-the code applies them:
+the collection quality page shows it as a table at its top). The default answer
+is a summary held to 8 KB a page
+([amendment of 2026-12-25](adr/0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)):
+`states` counts every job by state, the lines come `needs-owner`, `failing`,
+`degraded`, `ok`, `disabled`, a line leaves out empty lists, a zero failure
+count and a `source` equal to the job, and `coverage.nextOffset` is where the
+next page starts. `detail: "full"` is every line whole, in job order and
+unpaged; the fields below are its. The rules, as the code applies them:
 
 - A receipt that `failed`, was `uncertain` or `not_dispatched` is
   **recovered** when a visible successful fetch run (`success` with no
@@ -384,8 +388,10 @@ the code applies them:
   [usage checks](#usage-checks-adr-0152), lists those that do not read unused:
   `in_use` (until a run reads it as unused), `unreadable` (the newest run could
   not tell), or `overdue` (none could tell for more than 35 Asia/Tokyo days, or
-  ever), with `checkedAt` and the issue to take up. A disabled job lists them
-  and stays `disabled`.
+  ever), with `checkedAt` and the issue to take up. The summary names the checks
+  no run could ever tell (`checkedAt` null) in `neverConclusive` instead. A
+  disabled job stays `disabled` and leaves out a check that no run ever
+  answered.
 - `providerLinksCapturedAt`, `providerLinkErrors` and `providerLinkUpdates` on
   an enabled job that collects `moneyforward-me`, read the newest accounts index
   with a published `moneyforward-link-status` parse
@@ -411,8 +417,10 @@ the code applies them:
   about one account. Neither list changes the job's `state` (owner decision
   2026-11-29): the job keeps `ok` or `failing` from its own runs. While the
   newest index's parse is pending, the previous read index is shown, with its
-  own capture time. Each listed link adds about 310 bytes, so many failing links
-  can take the answer past the 8 KB a line set usually stays within.
+  own capture time. Each listed link adds about 310 bytes to the job's line. A
+  line too long for a page (about 25 links in error, or 35 that update) is
+  `413 result_limit_exceeded` in the summary, with `retryWith` naming
+  `detail: "full"`, which serves it.
 
 Limits: a recovery is seen only within the source's newest 100 runs; a
 keepalive is reported on its own line; a disabled job's datasets are not read.
@@ -592,6 +600,8 @@ was contacted and no production bucket was read or written.
 | `account-detail-NN.html`        | `provider_response`  |
 | `account-NN-month-YYYY-MM.html` | `provider_response`  |
 | `account-NN-asset-history.js`   | `provider_response`  |
+| `link-list-before.json`         | `provider_response`  |
+| `link-list-after.json`          | `provider_response`  |
 | `manifest.json`                 | `collector_manifest` |
 
 Sanitizer: none is applied to the pages — the retired legacy path stored
@@ -609,8 +619,10 @@ Terminal fields: `producer: collector-moneyforward-me`; one unit per account
 (`unitKind: account`) holding its detail page, its monthly fragments and its
 [asset history](sources/moneyforward.md#daily-asset-history-observed-2026-12-24)
 (evidence only: no parser, and a run without it is still complete) — the
-run-wide `accounts.html` index belongs to no unit; `declared_coverage` month
-ranges cover only consecutive monthly fragments actually captured for each
+run-wide `accounts.html` index and the
+[lists of every link](sources/moneyforward.md#every-link-listed-and-refreshed-on-2026-12-24)
+(evidence only, as the asset history) belong to no unit; `declared_coverage`
+month ranges cover only consecutive monthly fragments actually captured for each
 account. One contiguous interval retains `months-<unit>`; gaps split it into
 `months-<unit>-<start-month>` intervals. A missing month inside the outer bounds
 is not declared captured. These manifest-based ranges do not prove the
@@ -889,6 +901,25 @@ and UTF-8 JSON media type are checked at registration. No browser state is
 stored. See [ADR 0141](adr/0141-epos-inquiry-observations.md) for the
 independent unit policy and the limits on accounting use.
 
+### JAL Mileage Bank (`services/collector-jal-mileage-bank`, `kogane-jal-mileage-bank-collector`)
+
+The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
+with the owner's passkey in a fresh Browser Run session and reads the
+[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
+0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
+the run.
+
+Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
+`collector-jal-mileage-bank` publishes `miles-balance` (`miles-balance.json`)
+and one unit per month of the activity, `miles-activity:YYYY-MM`
+(`miles-activity/YYYY-MM.json`, [ADR 0156](adr/0156-jmb-mileage-activity.md)). A
+scheduled run reads three months and a requested run the 13 the page offers. The
+balance and the activity do not depend on each other. When the page no longer
+says that no mile expires, the balance is still stored and the run logs
+`expiryDisplay: "unread"`. The [usage check](#usage-checks-adr-0152)
+`expiring-miles` reports a month with an amount above zero
+([ADR 0151](adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)).
+
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
@@ -921,6 +952,58 @@ sanitized JSON projection, `points-balance.json`. When the page shows
 something the collector does not know, the run fails with `limited-points` or
 `unknown-section`, so a scheduled run reports it
 ([ADR 0145](adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
+
+### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
+
+The [Worker](../services/collector-yodobashi/README.md) signs in once with a
+fresh Browser Run session and reads the
+[account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
+disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
+sign-in stops the run, and the form is never submitted a second time.
+
+Source `yodobashi` and producer `collector-yodobashi` publish one unit and
+artifact, `balance` and `balance.json`. The
+[usage check](#usage-checks-adr-0152) `point-history` says whether the history
+page still shows no activity. Its rows are not collected
+([ADR 0144](adr/0144-yodobashi-gold-point.md)).
+
+### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
+
+The [Worker](../services/collector-smart-ex/README.md) signs in once with a
+fresh Browser Run session, reads the
+[usage history](sources/smart-ex.md#usage-history-2026-12-24-utc), then opens
+the travel site from the member menu and reads the two
+[EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
+CORE 0174 seeds a disabled daily job at 08:00 JST. A verification request stops
+the run, and the form is never submitted a second time.
+
+Source `smart-ex` and producer `collector-smart-ex` publish `usage-history`
+(`usage-history.json`, the whole 15 months in every run,
+[ADR 0155](adr/0155-smart-ex-usage-history.md)), `points-balance`
+(`points-balance.json`) and one unit per month, `points-history:YYYY-MM`
+(`points-history/YYYY-MM.json`). A scheduled run reads three months and a
+requested run the 12 the page offers. A page in another form fails only its own
+unit, except that the points need the usage history's way back to the menu
+([ADR 0153](adr/0153-smart-ex-points.md#collection)).
+
+### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
+
+The [Worker](../services/collector-mufg-card/README.md) signs in once per login
+ID, each with a fresh Browser Run session, and reads the
+[member inquiry](sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months).
+One login ID is one card. CORE 0178 seeds a disabled daily job at 08:15 JST. A
+challenge or an unclear sign-in stops the run before the next login.
+
+Source `mufg-card` and producer `collector-mufg-card` publish, per card alias,
+`overview/{alias}.json` (`billing-overview`) and one
+`confirmed/{alias}/YYYY-MM.json` (`confirmed-usage`) per month with a bill. A
+scheduled run reads the two newest confirmed months, a requested run every month
+the provider offers. A month the page states has no bill has no unit. When the
+list of months cannot be read, the unit `confirmed:{alias}` says why.
+
+The [usage checks](#usage-checks-adr-0152) `other-payment-method`,
+`revolving-plan` and `unconfirmed-usage` carry the card alias as their scope
+([ADR 0148](adr/0148-mufg-card.md#amendment-2026-12-24-collection)).
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 
@@ -1189,11 +1272,11 @@ which reads terminals (03 §4).
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
 
-| Artifact key            | Role                | Bytes                                                              |
-| ----------------------- | ------------------- | ------------------------------------------------------------------ |
+| Artifact key            | Role                | Bytes                                                                     |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived        |
-| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                        |
+| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
 ([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
@@ -1522,8 +1605,8 @@ The `mizuho-weekly` maintenance rule defers the Sunday run until 08:15 JST
 (Saturday 22:00 to Sunday 08:15). The official window ends at 08:00
 (`config/maintenance-research.json`); revision 2 of the rule (2026-11-08,
 owner-instructed) adds 15 minutes because the run deferred to 08:00:01 JST that
-morning failed at login with `login-unrecognized-page`. A re-survey proposal
-that reads 08:00 as the official end is no reason to move it back.
+morning failed at login with `login-unrecognized-page`. An official page
+that states 08:00 as the end is no reason to move it back.
 
 Sanitizer: `sanitizeMizuhoPage` (`packages/parsers/src/parsers/mizuho-html.ts`)
 reduces each page to its account/history DOM before anything is planned, and
@@ -1606,7 +1689,11 @@ the collector's own record, so it is `collector_manifest` now.
     `partial` unit report carrying the same code;
   - each stored monthly report is a `document` unit `monthly-report-YYYY-MM`
     (`artifactCount: 1`, `complete`) with a `declared_coverage` `month` range
-    over that month and a unit `terminal` report `success`.
+    over that month and a unit `terminal` report `success`;
+  - each run that got a core response adds the run reports
+    `usage-check.yen-term-deposit` and `usage-check.foreign-term-deposit`
+    ([ADR 0152](adr/0152-usage-checks.md),
+    [what they read](sources/sbi-shinsei-bank.md#daily-usage-checks-2026-12-24)).
 - `transformations`: one `redacted` step per provider capture
   (`sbi-shinsei-token-sanitizer` v3: the rotating CSRF token stripped, the
   balance summary's name fields kept as sent; v2 runs replaced those with
@@ -1827,16 +1914,19 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 | `manifest.json`                    | `collector_manifest` | the collector manifest; each entry names a stored object                     |
 | `<kind>-<basis8>-<sha256>.pdf/zip` | `provider_document`  | validated native PDF / P&L ZIP bytes extracted from the JSON Buffer response |
 
-- `requestedScope`: `full_snapshot`; `account` holds the classic datasets,
+- `requestedScope`: `full_snapshot`, or `unspecified` for a run that skipped
+  older documents. `account` holds the classic datasets,
   and `full-cashflows` holds the additional all-type lists after the classic
   reads finish. Both are kind `collection`; each counts only its own datasets.
   `manifest.json` names no unit (ADR 0021 — it named the unit
   without being counted, so every run failed its seal with
   `run_inventory_incomplete` and was retried each tick until the ADR 0024
   amendment of 2026-09-26 made that refusal a block). No ranges.
-- A successful run declares `coverageStatus: complete`: the collector walks
-  every historical execution and cash-flow page to exhaustion and verifies the
-  provider's own pagination totals before finishing.
+- A successful run declares `coverageStatus: complete`, meaning everything it
+  set out to read: the collector walks every historical execution and cash-flow
+  page to exhaustion and verifies the provider's own pagination totals before
+  finishing. It says nothing about a document the run skipped, which has no
+  unit.
 - The classic execution filter covers retail and exchange spot trades.
   [Executions 0.3.0](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
   checks the spot flags and publishes the venue and stated commission
@@ -1882,6 +1972,13 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 - `transformations`: one `redacted` step per JSON dataset
   (`sbi-vc-trade-worker`); the unredacted envelope carried the session key and
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
+- **Which documents a run downloads**
+  ([ADR 0158](adr/0158-recent-months-daily.md)): a scheduled run takes the
+  report PDFs and P&L ZIPs of the current and the previous basis month. On the
+  1st and the 15th in Tokyo, and when it is requested, it takes every offered
+  one. The indices are read whole and every listed annual report is downloaded
+  each time. A skipped document has no unit. `range` (`recent` or `all`) is in
+  the manifest and the `sbi_vc_collection` log line.
 - Report evidence adds independent year-index, annual-index, per-document and
   CSV-check units. Monthly and P&L indices cover 2018 through the capture's
   Tokyo year; annual zero is explicit complete-empty index evidence. Each listed

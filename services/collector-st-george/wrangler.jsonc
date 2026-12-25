@@ -42,6 +42,7 @@
       "constraints": {
         "regions": ["APAC"],
       },
+      "rollout_active_grace_period": 300,
     },
   ],
   "durable_objects": {

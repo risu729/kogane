@@ -88,9 +88,10 @@ CI uses the same `hk check` entry point, and what to do when adding a workspace.
 
 Each source implementation lives under `services/collector-<source>`. Twelve
 have daily automatic jobs; SMBC Direct and V Point Pay automatic login remain
-unsupported, and the PRESTIA bank, EPOS, WESTER Points and two Recruit ID jobs
-are seeded disabled. Their presence below does not claim unattended collection.
-The runtime each of them needs, and why, is in the
+unsupported, and the PRESTIA bank, Smart EX, EPOS, WESTER Points, Yodobashi, two
+Recruit ID, JAL Mileage Bank and My Digital Connect jobs are seeded disabled.
+Their presence below does not claim unattended collection. The runtime each of
+them needs, and why, is in the
 [collector runtime inventory](docs/collector-runtime-profiles.md).
 
 - [SMCC Vpass](services/collector-vpass/README.md)
@@ -103,8 +104,12 @@ The runtime each of them needs, and why, is in the
 - [St.George](services/collector-st-george/README.md)
 - [三井住友銀行 SMBCダイレクト](services/collector-smbc-direct/README.md)
 - [EPOS Net](services/collector-epos/README.md) (card, points and Visa prepaid)
+- [JAL Mileage Bank](services/collector-jal-mileage-bank/README.md)
 - [Recruit ID](services/collector-recruit/README.md) (Recruit points and Ponta)
 - [WESTER Points](services/collector-wester-points/README.md)
+- [Yodobashi Gold Point](services/collector-yodobashi/README.md)
+- [Smart EX](services/collector-smart-ex/README.md) (EX points)
+- [My Digital Connect](services/collector-mufg-card/README.md) (MUFG card)
 - [PRESTIA GLOBAL PASS](services/collector-globalpass/README.md)
 - [PRESTIA bank](services/collector-prestia-bank/README.md) (see
   [ADR 0042](docs/adr/0042-prestia-bank-worker.md))
