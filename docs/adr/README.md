@@ -712,5 +712,6 @@ for current behavior.
   everything on the 1st, the 15th and on request.
 - [ADR 0160 – Collectors read their login from Recludat at sign-in](0160-collector-logins-from-recludat.md)
   — proposed until the PR merges; the owner chose the connection form on
-  2026-12-25. A Worker binding carries the sign-in address; Kogane will keep no
-  password and no passkey key. Not built yet.
+  2026-12-25. A Worker binding carries the sign-in address, and Recludat checks
+  which Worker calls; Kogane will keep no password and no passkey key. Not built
+  yet.

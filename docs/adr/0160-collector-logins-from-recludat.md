@@ -1,10 +1,10 @@
 # ADR 0160 – Collectors read their login from Recludat at sign-in
 
-- Status: proposed until the PR merges. The owner chose the connection form
-  (decision 1: a Worker binding only, the address in Kogane's configuration, no
-  list in Recludat) on 2026-12-25 03:38 UTC. The entrypoint's name, its other
-  properties, decisions 2 to 8 and the order are an agent's design. Nothing is
-  built yet.
+- Status: proposed until the PR merges. The owner chose decision 1 on
+  2026-12-25: at 03:38 UTC a Worker binding with the address in Kogane's
+  configuration and no list of sites in Recludat, and at 05:17 UTC the check of
+  the calling Worker. The entrypoint's name, its other properties, decisions 2
+  to 8 and the order are an agent's design. Nothing is built yet.
 - Date: 2026-12-25 UTC
 - Scope: how a collector gets a provider's username, password or passkey
   signature. Session keys, relay tokens and device identifiers stay Worker
@@ -34,15 +34,19 @@ issuer, before Recludat existed.
 - Read at sign-in, with a list in Recludat of the sites Kogane may ask for. The
   list limits what a changed Kogane could read, but the same address is then
   kept in two places.
-- Read at sign-in through a Worker binding only, with the address in Kogane's
+- Read at sign-in through a Worker binding, with the address in Kogane's
   configuration. Chosen by the owner.
+- As the check of the caller, the binding alone, or also Cloudflare's identity
+  token of the calling Worker. The owner chose both.
 
 ## Decision
 
 1. A collector Worker has a service binding to an entrypoint of the Recludat
    vault Worker. Its `props` carry one fixed address, the provider's sign-in
-   page. Recludat keeps no list of Kogane's sites, and Kogane holds no extra
-   key.
+   page. With each call the collector sends a short-lived
+   [identity token](https://developers.cloudflare.com/workers/configuration/federated-credentials/oidc-tokens/)
+   that Cloudflare signs for that Worker. Recludat answers only the Worker IDs
+   it lists. It keeps no list of Kogane's sites, and Kogane holds no extra key.
 
    ```jsonc
    "services": [{
@@ -50,7 +54,8 @@ issuer, before Recludat existed.
      "service": "recludat-vault",
      "entrypoint": "KoganeLogin",
      "props": { "consumer": "kogane", "url": "https://<sign-in page>" }
-   }]
+   }],
+   "oidc_tokens": [{ "binding": "IDENTITY", "audience": "<Recludat's audience>" }]
    ```
 
 2. The code can't name another site: no call takes an address, an item ID or a
@@ -84,8 +89,9 @@ issuer, before Recludat existed.
    signature is in hand and before it is submitted. Some write it before the
    site's challenge today.
 
-8. A returned value stays in memory. It is registered with the trace as a secret
-   and never stored or logged, and neither is the body of the sign-in request.
+8. A returned value or token stays in memory. It is registered with the trace as
+   a secret and never stored or logged, and neither is the body of the sign-in
+   request.
 
 Collectors move one at a time, each in its own PR, Yodobashi first. A collector
 that has not moved keeps its Worker secrets. The code never reads both. An old
@@ -99,6 +105,8 @@ owner's approval for that deletion.
   every agent that merges here, because a merge deploys. The owner accepted the
   first sentence with decision 1.
 - A changed password is used at the next sign-in without any step in Kogane.
+- A new collector, or one whose Worker is created again, has to be listed in
+  Recludat before it can sign in.
 - When Recludat or Bitwarden is down, every collector that has to sign in fails
   that run. A lost connection to Bitwarden needs the owner to connect it again.
 - The mark and the addresses of an item can be edited in the vault, also by an
@@ -113,10 +121,12 @@ owner's approval for that deletion.
 
 ## Open before any code
 
-- The entrypoint does not exist. Recludat's own project decides on building it
-  and on how it authorizes a caller. The closed statuses are settled there too.
-- Kogane's release has not been tried with this binding. Kogane's deploy token
-  gets no rights on the vault Worker.
+- The entrypoint does not exist. Recludat's own project decides on building it,
+  and the closed statuses are settled there too.
+- Kogane's release has not been tried with this binding. Its deploy token gets
+  no rights on the vault Worker.
+- Identity tokens are in beta, and a check inside Recludat is not built or
+  tried.
 - If the binding can't be deployed that way, or needs more than decision 1 says,
   the owner decides again.
 
