@@ -191,16 +191,25 @@ test("a known account's half-loaded or changed card fails the run", async () => 
 
 test("an account shown outside the cards is not taken for none", async () => {
   for (const [rest, expected] of [
-    ['<p><a href="open.action">Open a term deposit</a></p>', "unused"],
+    ['<p>Offers <a href="open.action"><span>Open a term deposit</span></a></p>', "unused"],
     [
       '<h2>More</h2><ul id="tdSummaryList"><li><dl><dt class="account-number">Account</dt><dd>1</dd></dl></li></ul>',
       "in_use",
     ],
-    ["<h2>Term deposits</h2>", "unreadable"],
+    [
+      '<ul id="tdList"><li><h2><a href="td.action">Savings</a></h2><dl><dt class="principal">Principal</dt><dd>$5</dd></dl></li></ul>',
+      "unreadable",
+    ],
+    ["<h2>Term&nbsp;Deposits</h2>", "unreadable"],
+    ['<h2><a href="td.action">Term\nDeposit</a></h2>', "unreadable"],
+    ["<p><strong>Term <b>Deposits</b></strong></p>", "unreadable"],
+    ["<section>Term deposits</section>", "unreadable"],
     ["<table><tr><td>Something</td></tr></table>", "unreadable"],
     ["<div hidden><table><tr><td>Term deposit</td></tr></table></div>", "unused"],
   ])
     assert.equal((await readPortfolio(card, rest)).termDeposit, expected, rest);
+  // In the list, but not one of its cards.
+  assert.equal((await readPortfolio(card + "<div>Term deposits</div>")).termDeposit, "unreadable");
 });
 
 test("a hidden account card cannot turn a partial portfolio into complete membership", async () => {

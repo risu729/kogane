@@ -85,23 +85,33 @@ export async function extractPortfolio() {
     });
   }
   if (accounts.length < 1) fail();
-  // An account shown elsewhere on the page. The observed page had no table and
-  // no such label outside the cards, and named term deposits only in links.
+  // An account shown elsewhere on the page. The page observed on 2026-12-25 had
+  // no table outside the cards; its links offered to open a term deposit.
   const outside = (selector) =>
     Array.from(document.querySelectorAll(selector)).filter(
-      (item) => visible(item) && !item.closest("#acctSummaryList"),
+      (item) => visible(item) && !cards.some((card) => card.contains(item)),
     );
+  const prose = () => {
+    let text = "";
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (
+        parent &&
+        visible(parent) &&
+        !parent.closest("a,button,nav,script,style,option") &&
+        !cards.some((card) => card.contains(parent))
+      )
+        text += node.data;
+    }
+    return text;
+  };
   if (outside(labels.map((label) => "dt." + label).join()).length > 0) termDeposit = "in_use";
   else if (
     termDeposit === "unused" &&
-    (outside("table").length > 0 ||
-      outside("h1,h2,h3,h4,h5,h6,p,li,dt,dd,span,div").some(
-        (item) =>
-          !item.closest("a,button,nav") &&
-          Array.from(item.childNodes).some(
-            (node) => node.nodeType === Node.TEXT_NODE && /term deposit/i.test(node.data),
-          ),
-      ))
+    (outside("table,dt").length > 0 ||
+      outside("h1,h2,h3,h4,h5,h6").some((item) => /term deposit/i.test(clean(item))) ||
+      /term[\s-]+deposit/i.test(prose()))
   )
     termDeposit = "unreadable";
   if (new Set(accounts.map((account) => account.accountKey)).size !== accounts.length) fail();

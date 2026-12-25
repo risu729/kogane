@@ -11,6 +11,7 @@ import {
   readNotices,
   validateRequest,
 } from "./browser.mjs";
+import * as realExtractors from "./extract.mjs";
 import { createServer } from "./server.mjs";
 
 const secret = "SYNTHETIC_PRIVATE_CREDENTIAL_729";
@@ -312,6 +313,51 @@ test("the usage check's answer leaves the browser with the accounts", async () =
     } finally {
       await context.close();
     }
+  }
+});
+
+test("a portfolio that pauses after its first card is read whole", async () => {
+  const card = (index) => `<li><h2><a href="accountDetails.action?index=${index}">Synthetic</a></h2>
+    <dl><dt class="bsb-number">BSB</dt><dd>123-456</dd><dt class="account-number">No</dt><dd>1234567${index}</dd>
+    <dt class="account-balance">Balance</dt><dd>$1.00</dd><dt class="available-balance">Available</dt><dd>$1.00</dd></dl></li>`;
+  // The parser waits for the script, which answers late.
+  const paused = `<ul id="acctSummaryList">${card(0)}<script src="loginPage.action?late"></script>${card(1)}</ul>`;
+  const context = await offlineContext();
+  try {
+    await routeFixture(context, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.search === "?late") {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        return route.fulfill({ contentType: "text/javascript", body: "" });
+      }
+      const index = url.searchParams.get("index");
+      const body =
+        url.pathname === "/ibank/loginPage.action"
+          ? login
+          : index === null
+            ? paused
+            : `<div id="transhisttabs"></div><div id="accountDetailWrap">${card(index)}</div>`;
+      return route.fulfill({ contentType: "text/html", body });
+    });
+    const page = await context.newPage();
+    // The bank's page can be there before the click has returned.
+    const locator = page.locator.bind(page);
+    page.locator = (selector) => {
+      const found = locator(selector);
+      if (selector === "#logonButton") {
+        const click = found.click.bind(found);
+        found.click = async (options) => {
+          await click(options);
+          await page.waitForURL("**/viewAccountPortfolio.html", { waitUntil: "commit" });
+        };
+      }
+      return found;
+    };
+    const result = await collectFromPage(page, credential, realExtractors);
+    assert.equal(result.snapshot.accounts.length, 2);
+    assert.equal(result.termDeposit, "unused");
+  } finally {
+    await context.close();
   }
 });
 

@@ -275,18 +275,20 @@ observed on 2026-12-25.
 - `in_use`: a card has other labels than the four known ones (BSB, account
   number, account and available balance), or names a term deposit or a maturity;
   or an account label stands outside the cards.
-- `unreadable`: the page has a table, or text about term deposits that is not a
-  link, outside the cards; or an account's page has no history tabs.
+- `unreadable`: outside the cards the page has a table, a field label (`dt`), a
+  heading that names term deposits, or other text about them that is not a link
+  or button; or an account's page has no history tabs.
 - `unused`: none of these. An account with exactly the known labels and history
-  tabs but another product name reads as `unused`.
+  tabs but another product name reads as `unused`, and so does one listed
+  outside the cards only by a link without a label or heading.
 
 A card without all four labels is left out of the snapshot, and the other
-accounts are collected as before, only when it cannot be one of them: every
-label has a value, and it names a term deposit or a maturity or has none of the
-four labels. Any other incomplete card fails the run, because a snapshot without
-an account ends that account's balance. So do a hidden card, a portfolio without
-any known card, and a card with the four labels whose values or details page
-cannot be read. A failed run answers nothing.
+accounts are collected as before, only when it does not look like one of them:
+every label has a value, and it names a term deposit or a maturity or has none
+of the four labels. Any other incomplete card fails the run, because a snapshot
+without an account ends that account's balance. So do a hidden card, a portfolio
+without any known card, and a card with the four labels whose values or details
+page cannot be read. A failed run answers nothing.
 
 If the snapshot contract rejects a history date, amount or other field,
 the Worker refuses the whole snapshot with `invalid-snapshot`. The failed

@@ -528,6 +528,9 @@ export async function collectFromPage(
         if (Date.now() >= portfolioDeadline) rejectRoute("portfolio-marker-missing");
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      // The first card can stand before the rest of the page has arrived, and a
+      // snapshot without an account ends that account's balance.
+      await page.waitForLoadState("domcontentloaded", { timeout: 30_000 });
     });
     // Before the extraction: a card it refuses is the one worth describing.
     await onStructure(page, { page: "portfolio" });
