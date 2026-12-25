@@ -500,7 +500,9 @@ about 16:40 UTC.
 
 ## Amendment: reconcile the App domain in normal delivery
 
-- Status: accepted by the owner; merged with its implementation 2026-11-12 in
+- Status: superseded by the
+  [2026-12-25 amendment](#amendment-infra-manages-the-app-hostname-2026-12-25);
+  was accepted by the owner; merged with its implementation 2026-11-12 in
   [#1305](https://github.com/risu729/kogane/pull/1305)
 - Date: 2026-11-11 13:40 UTC
 
@@ -524,3 +526,26 @@ Reuse the existing scoped token and add only permissions shown necessary by the
 actual endpoint. Public account-wide domain API permissions do not establish the
 legacy endpoint's grants. Offline checks do not prove effective permissions or
 live reconciliation; verify the authorized production workflow and readback.
+
+## Amendment: infra manages the App hostname (2026-12-25)
+
+- Status: proposed; accepted when its implementation is merged
+- Date: 2026-12-25
+- Supersedes: the amendment of 2026-11-11 above
+
+infra manages the hostnames of the Workers, `kogane-mcp.takuk.me` among them.
+The App's two configurations stop declaring it. The address, the Access
+application, its audience and the Portal's upstream URL do not change.
+
+- `cf deploy` 1.4.0 touches domains and routes only when the configuration
+  declares some, so a release leaves the hostname as infra set it.
+- `workersDev: true` stays explicit. `false` was considered and rejected: the
+  web pages, the release postcheck and the schedule alarm bootstrap use the
+  workers.dev address, and Access protects it.
+- A rollback target from before this change still declares the hostname.
+  Options: refuse such targets for the App, which leaves it no rollback until
+  newer releases exist; raise the compatibility floor, which takes the targets
+  from every Worker; or delete the declaration from the checkout before it is
+  built. Chosen: the last. The workflow already writes the release sha into the
+  checkout, both lines have had one form since they were added, and any other
+  form is refused ([ci-cd](../ci-cd.md#app-hostname)).
