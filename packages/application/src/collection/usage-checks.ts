@@ -70,6 +70,9 @@ export type NoUsageCheckReason = "to_build" | "in_use" | "no_page";
 export const WITHOUT_USAGE_CHECK: Readonly<
   Record<string, Readonly<Partial<Record<ProviderDataType, NoUsageCheckReason>>>>
 > = {
+  "card-use-notice": {
+    card_usage: "in_use",
+  },
   epos: {
     card_usage: "to_build",
     card_statement: "to_build",

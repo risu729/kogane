@@ -9,7 +9,7 @@ import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { guardSingleSubmit } from "./single-submit.mjs";
 import { openFurtherPages } from "./further-pages.mjs";
-import { createStructureReader, stepLine } from "./structure.mjs";
+import { answerLines, createStructureReader, stepLine } from "./structure.mjs";
 
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
@@ -780,6 +780,9 @@ export async function runBrowserCollection(input) {
           // A reader each: one slow page must not hide the next.
           read: (opening, where) => createStructureReader(run)(opening, where),
           report: (step) => console.log(stepLine(run, step)),
+          answer: (given) => {
+            for (const line of answerLines(run, given)) console.log(line);
+          },
           deadlineAt: startedAt + FURTHER_PAGES_UNTIL_MS,
         }),
     );

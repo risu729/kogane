@@ -441,6 +441,30 @@ or margin code keeps its id; a different date, side, quantity, price, trade
 currency, amount, settlement currency, account or security code gives another
 id).
 
+## Card-use notice mails (card-use-notice parser 1.0.0)
+
+2026-12-25. `card-use-notice@1.0.0` reads the mail SMBC Card or JCB sends within
+minutes of a card use ([ADR 0159](adr/0159-card-use-notice-mails.md)) into
+`card_use_notice_observations` (migration 0182), one row per mail:
+
+- `issuer_source_id`: `vpass` or `myjcb`, the source whose statement lists the
+  same use later
+- `notice_kind`: `purchase`, `cancellation` or `return`
+- `card_name` and `merchant` as printed
+- `usage_date` and `used_at`: the printed day, and the printed minute read as
+  Asia/Tokyo
+- `amount_text`, `amount_scale` and `currency`: the exact amount with the sign
+  the mail prints. A cancellation has been seen with either sign.
+- `mail_ref`: the SHA-256 of the original mail, which Fumi keeps
+- `delivered_to`: the address it arrived at
+- `observed_at`: when Fumi received it
+
+A missing, repeated or differently formed line, another kind, or a mail whose
+domain is not authenticated fails the parse with a `card_use_notice_*` code. The
+rows are not transactions, and nothing reads them yet. A published notice counts
+no economic row, so its cell carries `published_without_observations`. Like
+`aggregator_link_status`, the kind is declared outside `types.ts`.
+
 ## MoneyForward: the accounts index's link status is read (link-status parser 1.0.0)
 
 2026-11-29. The owner asked to see MoneyForward's own update errors and when it

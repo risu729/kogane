@@ -175,7 +175,7 @@ and every open cursor, and nothing else (`docs/read-rebuild-runbook.md`, G0-09).
   listable through that API. The ledger proves what the repository declares; it
   does not prove what the account runs.
 - `infra/dependency-resolution.md` is a snapshot with no CI guard, last
-  regenerated on 2026-11-23. `mise run ledger:deps` reads the root `bun.lock`
+  regenerated on 2026-12-24. `mise run ledger:deps` reads the root `bun.lock`
   for every workspace member and the `package-lock.json` of each npm-managed
   `container/` image, so a change to either leaves the file stale until someone
   regenerates it. U03, the merge of the per-package lockfiles into the root

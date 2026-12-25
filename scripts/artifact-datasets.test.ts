@@ -762,6 +762,15 @@ const SAMPLES: readonly Sample[] = [
     dataset: "notification-event",
     unitKey: "notification",
   },
+  // services/processor/src/card-use-notice.ts
+  {
+    source: "card-use-notice",
+    artifactKey: "fumi-offer-input.json",
+    role: "collector_derived",
+    mediaType: json,
+    dataset: "card-use-notice",
+    unitKey: "vpass",
+  },
   // The app API collector retired on 2026-12-23; nothing it wrote has a parser.
   {
     source: "v-point-pay",
@@ -917,6 +926,7 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  "card-use-notice": ["card-use-notice"],
   jal: ["miles-activity", "miles-balance"],
   yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
