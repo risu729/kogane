@@ -1009,6 +1009,9 @@ identifier's namespace, scope and value stay out of the graph.
 
 - Status: proposed
 - Date: 2026-12-05
+- Superseded in part by the
+  [2026-12-25 amendment](#amendment-an-overloaded-read-is-repeated-once-2026-12-25):
+  one repeat instead of two.
 
 ### Context
 
@@ -1140,3 +1143,51 @@ shipped list narrowed in memory),
 read), `services/app/test/page-read-events-filters.test.ts` (route and tool
 alike, the page's own check of the answer) and
 `apps/web/test/activity.browser.test.ts`.
+
+## Amendment: an overloaded read is repeated once (2026-12-25)
+
+- Status: accepted (owner, 2026-12-25 12:05 UTC)
+- Date: 2026-12-25
+
+### Context
+
+On 2026-12-25 between 06:53 and 06:56 UTC a run of MCP calls read about 290
+million rows of CORE in four minutes. 51 UI and MCP reads of that day failed as
+`overloaded`, most of them in these minutes, and lanes of the 06:50 Processor
+tick failed too. Each of those calls counted whole relations first, which
+[#2302](https://github.com/risu729/kogane/pull/2302) removed. The repeats made
+it worse: `catalogue` runs the whole operation again, the statements that had
+already answered included, so one call could read its rows three times, and most
+when the store was busiest. On the five days before, 0 to 6 reads a day failed
+this way.
+
+### Options considered
+
+1. Keep two repeats, after 0.5 and 2 s.
+2. **One repeat, after 2 to 3 s (chosen).** D1 judges its load over 10 seconds,
+   so the later repeat has the better chance; neither is sure to pass.
+3. Repeat only the statement that was refused. It would touch about 70 read
+   paths, for little gain once the opening counts are gone.
+4. Refuse expensive MCP reads by a limit. It would refuse the owner's own
+   questions.
+
+### Decision
+
+Option 2: `OVERLOADED_READ_RETRY_DELAYS_MS` is one wait of 2,000 ms plus up to
+half again at random. What is repeated, the answer and the log line are
+unchanged; `attempts` is now at most 2. The owner's daily check of production, a
+scheduled agent task outside this repository, reports a day in which CORE read
+more than 700 million rows or more than 10 reads failed as overloaded.
+
+### Consequences
+
+- A read adds at most one more run of itself to a busy store.
+- An overload that only the second repeat would have outlasted now fails.
+- A read that fails does so 2 to 3 s and one run after the first refusal, not
+  2.5 to 3.75 s and two runs.
+
+### Verification
+
+`services/app/test/catalogue-retry.test.ts`: an overloaded read answers on its
+second run after a wait within the bounds, and a lasting overload answers `503`
+after two runs with one closed log line.
