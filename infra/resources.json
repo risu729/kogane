@@ -286,9 +286,6 @@
             "directory": "../../apps/web/dist-production",
             "binding": "ASSETS"
           },
-          "customDomains": [
-            "kogane-mcp.takuk.me"
-          ],
           "varNames": [
             "ACCESS_AUDIENCE",
             "ACCESS_ISSUER",

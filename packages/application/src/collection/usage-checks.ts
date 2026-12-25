@@ -40,6 +40,15 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
     // FX, CFDs, futures, options and metals: each account is funded by a transfer.
     { check: "product-account-transfer", type: "settlement_cash", issue: 446 },
   ],
+  // services/collector-sbi-vc-trade/src/usage-checks.ts
+  "sbi-vc-trade": [
+    { check: "lending", type: "income", issue: 1227 },
+    { check: "leverage-execution", type: "execution", issue: 1228 },
+    // Crypto sent or received, and any type of cash flow never seen.
+    { check: "other-cash-flow", type: "asset_transfer", issue: 1227 },
+    { check: "staking-reward", type: "income", issue: 1227 },
+    { check: "wrap", type: "income", issue: 1227 },
+  ],
   "sbi-shinsei-bank": [
     { check: "foreign-term-deposit", type: "term_deposit", issue: 1242 },
     { check: "yen-term-deposit", type: "term_deposit", issue: 1242 },
@@ -125,12 +134,10 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   "sbi-securities": {
     position: "no_page",
   },
+  // The monthly files state the month-end values, and daily reports exist.
   "sbi-vc-trade": {
-    execution: "to_build",
-    asset_transfer: "to_build",
-    income: "to_build",
-    valuation_history: "to_build",
-    document: "to_build",
+    valuation_history: "in_use",
+    document: "in_use",
   },
   // The receipts are issued from the usage history, one press for each.
   "smart-ex": {

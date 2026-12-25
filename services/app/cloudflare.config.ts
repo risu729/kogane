@@ -15,9 +15,10 @@ export default defineConfig({
     compatibilityDate: "2026-09-05",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "src/worker.ts",
+    // The hostname of `/mcp` is not declared here: infra manages it. Keep
+    // workersDev explicit, because cf defaults it from the declared routes.
     workersDev: true,
     previewUrls: false,
-    domains: ["kogane-mcp.takuk.me"],
     observability: {
       enabled: true,
       redactQueryString: true,
