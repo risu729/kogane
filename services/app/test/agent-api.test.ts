@@ -729,7 +729,17 @@ describe("untrusted provider content (AT71)", () => {
         name: "kogane.portfolio-valuations.read",
         required: [],
         closed: false,
-        properties: ["category", "detail", "from", "metric", "offset", "profile", "to"],
+        properties: [
+          "category",
+          "currency",
+          "detail",
+          "from",
+          "metric",
+          "offset",
+          "profile",
+          "source",
+          "to",
+        ],
         annotations: readOnly,
       },
       {

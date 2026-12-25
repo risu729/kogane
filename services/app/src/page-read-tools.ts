@@ -39,6 +39,7 @@ import {
   PORTFOLIO_VALUATION_DETAILS,
   PORTFOLIO_VALUATION_METRICS,
   PORTFOLIO_VALUATION_PROFILES,
+  PORTFOLIO_VALUATION_SOURCES,
   PORTFOLIO_VALUATIONS_MAX_OFFSET,
   PORTFOLIO_VALUATIONS_PATH,
   readPortfolioValuations,
@@ -290,13 +291,15 @@ const TOOLS = {
     read: (env, params) => readAssetValue(env, query(params)),
   }),
   "kogane.portfolio-valuations.read": tool({
-    title: "Weekly portfolio valuation history",
+    title: "Portfolio valuation history",
     description:
-      "SBI証券's weekly My資産 asset history: one point per Saturday (00:00 JST) and metric (`valuation`, `acquisition_cost`, `profit_loss`), the latest witnessed revision of each point. `profile` is `full` (default) or `without-deposit`; `category` is `ALL` (default, the aggregate) or one held category (`DOMESTIC_DEPOSIT`, `DOMESTIC_STOCK_SPOT`, `FOREIGN_DEPOSIT`, `SBI_HYBRID_DEPOSIT`, `FOREIGN_STOCK_US`); `metric` narrows to one metric; `from` and `to` (YYYY-MM-DD, inclusive) bound the weeks. `detail: summary` (default, unpaged) answers per metric the number of weekly points, the `first` and `last` week and the weeks missing between them (`missingWeeks` counts them, `missing` lists the earliest 20). `detail: full` lists the points newest first, 500 a page: observationId, asOf, metric, amount {value, unit, status, scale} (the provider's exact integer yen), artifactId, fetchedAt, parser. Nothing is added, converted or valued. The same answer as GET /api/v2/portfolio-valuations, under records.read and a whole-store read grant. A malformed date is 400 invalid_date, `from` after `to` 400 invalid_date_range; a summary past 10,000 rows is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+      "Portfolio values a provider states itself; `source` picks one. `sbi-securities` (default): SBI証券's weekly My資産 history, one point per Saturday (00:00 JST) and metric (`valuation`, `acquisition_cost`, `profit_loss`; `metric` narrows). `profile` is `full` (default) or `without-deposit`; `category` is `ALL` (default) or one held category. `sbi-vc-trade`: the last day of each month in SBI VCトレード's monthly reports, one `valuation` per currency held then and the report's total as `ALL`, which already contains the others; `currency` narrows to one, and points add `currency`, and beside a currency its `balance` and `rate` (null for JPY). A parameter of the other source is 400 invalid_query. `from` and `to` (YYYY-MM-DD, inclusive) bound the dates. `detail: summary` (default, unpaged) answers per metric or currency the number of `points`, the `first` and `last`, and the dates missing between them (`missingWeeks` or `missingMonths` counts them, `missing` lists the earliest 20); a month `ALL` has and a currency lacks means none was held. `detail: full` lists the points newest first, 500 a page: observationId, asOf, metric, amount {value, unit, status, scale} (exact integer yen), artifactId, fetchedAt, parser. A point is its latest witnessed revision, a month its latest parsed report; nothing is added, converted or valued. The same answer as GET /api/v2/portfolio-valuations, under records.read and a whole-store read grant. A malformed date is 400 invalid_date, `from` after `to` 400 invalid_date_range; a summary past 10,000 rows is 413 result_limit_exceeded with `retryWith: {detail: \"full\"}`. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
     schema: z.strictObject({
+      source: z.enum(PORTFOLIO_VALUATION_SOURCES).optional(),
       profile: z.enum(PORTFOLIO_VALUATION_PROFILES).optional(),
       category: z.enum(PORTFOLIO_VALUATION_CATEGORIES).optional(),
       metric: z.enum(PORTFOLIO_VALUATION_METRICS).optional(),
+      currency: ROUTE_TEXT.optional(),
       from: ROUTE_TEXT.optional(),
       to: ROUTE_TEXT.optional(),
       detail: z.enum(PORTFOLIO_VALUATION_DETAILS).optional(),

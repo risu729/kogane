@@ -1,14 +1,15 @@
-// `GET /api/v2/portfolio-valuations`: the weekly portfolio valuation points
-// SBI証券's My資産 asset history publishes (ADR 0098 and its 2026-12-09
-// amendment), one latest witnessed revision of each point, as
-// `ObservationReader.listPortfolioValuationHistory` selects them. Read-only,
+// `GET /api/v2/portfolio-valuations`: the portfolio valuation points two
+// providers state themselves (ADR 0098 and its amendments). `source` picks
+// one: the weekly points of SBI証券's My資産 asset history (the default), each at
+// its latest witnessed revision, or the month-end values of SBI VCトレード's
+// monthly reports, each month whole from its latest parsed report, as the `ObservationReader` selects them. Read-only,
 // GET-only, under the reader authority every signed-in subject already has
 // over the other GET routes; `kogane.portfolio-valuations.read` answers the
 // same reader (ADR 0081).
 //
-// `detail=summary` (the default) says, per metric, how many weekly points the
-// store holds, the first and last week and the weeks missing between them,
-// so whether the history is whole can be read without walking it.
+// `detail=summary` (the default) says, per metric or per currency, how many
+// points the store holds, the first and the last, and the weeks or months
+// missing between them, so whether the history is whole can be read without walking it.
 // `detail=full` lists the points, newest first, 500 a page, continued by
 // `next.arguments` (ADR 0128). Amounts are the provider's exact integer yen
 // text; nothing is added, converted or valued.
@@ -18,6 +19,7 @@ import {
   type AssetHistoryCategory,
 } from "../../../packages/parsers/src/parsers/sbi-asset-history-schema.ts";
 import type {
+  PortfolioMonthEndHistoryQuery,
   PortfolioValuationHistoryQuery,
   PortfolioValuationHistoryRow,
 } from "../../../packages/read-model/src/index";
@@ -27,6 +29,7 @@ import { evidenceReader } from "./observations";
 
 export const PORTFOLIO_VALUATIONS_PATH = "/api/v2/portfolio-valuations";
 
+export const PORTFOLIO_VALUATION_SOURCES = ["sbi-securities", "sbi-vc-trade"] as const;
 /** The asset-history profiles the reader serves; the iDeCo ones were only ever observed empty. */
 export const PORTFOLIO_VALUATION_PROFILES = ["full", "without-deposit"] as const;
 export const PORTFOLIO_VALUATION_CATEGORIES = ASSET_HISTORY_CATEGORIES;
@@ -45,24 +48,38 @@ export const PORTFOLIO_VALUATIONS_MAX_OFFSET = 100_000;
  * the walk is bounded at 20 pages (one subject holds about 156 rows a year).
  */
 const PORTFOLIO_VALUATIONS_SUMMARY_ROWS = 10_000;
-/** Missing weeks the summary lists per metric; the rest are only counted. */
-const MISSING_WEEKS_LISTED = 20;
+/** Missing weeks or months one summary line lists; the rest are only counted. */
+const MISSING_LISTED = 20;
 
-const PARAMETERS = ["profile", "category", "metric", "from", "to", "offset", "detail"] as const;
-const SOURCE = "sbi-securities";
+/** Every parameter, with the source it belongs to when only one has it. */
+const PARAMETERS: Readonly<Record<string, Source | null>> = {
+  source: null,
+  profile: "sbi-securities",
+  category: "sbi-securities",
+  metric: "sbi-securities",
+  currency: "sbi-vc-trade",
+  from: null,
+  to: null,
+  offset: null,
+  detail: null,
+};
 const WEEK_MS = 7 * 86_400_000;
 
-type Metric = (typeof PORTFOLIO_VALUATION_METRICS)[number];
+type Source = (typeof PORTFOLIO_VALUATION_SOURCES)[number];
 
-interface ValuationRequest {
-  profile: PortfolioValuationHistoryQuery["profile"];
-  category: AssetHistoryCategory;
-  metric: Metric | undefined;
-  from: string | undefined;
-  to: string | undefined;
+interface Position {
   offset: number;
   detail: (typeof PORTFOLIO_VALUATION_DETAILS)[number];
 }
+type WeeklyRequest = Position & { source: "sbi-securities" } & Omit<
+    PortfolioValuationHistoryQuery,
+    "offset"
+  > & { category: AssetHistoryCategory };
+type MonthEndRequest = Position & { source: "sbi-vc-trade" } & Omit<
+    PortfolioMonthEndHistoryQuery,
+    "offset"
+  >;
+type ValuationRequest = WeeklyRequest | MonthEndRequest;
 
 function validDate(value: string): boolean {
   const time = Date.parse(`${value}T00:00:00Z`);
@@ -80,10 +97,12 @@ function oneOf<T extends string>(values: readonly T[], value: string | null, fal
 }
 
 function parse(params: URLSearchParams): ValuationRequest {
+  const source = oneOf(PORTFOLIO_VALUATION_SOURCES, params.get("source"), "sbi-securities");
   for (const key of params.keys()) {
     const value = params.get(key)!;
     if (
-      !(PARAMETERS as readonly string[]).includes(key) ||
+      !Object.hasOwn(PARAMETERS, key) ||
+      (PARAMETERS[key] ?? source) !== source ||
       params.getAll(key).length !== 1 ||
       !value ||
       value.length > 64 ||
@@ -109,13 +128,23 @@ function parse(params: URLSearchParams): ValuationRequest {
   // The summary is unpaged: a position on it is a request for something else.
   if (offsetText !== null && detail === "summary")
     throw new HttpError(400, "invalid_query", ["offset"]);
+  const range = {
+    ...(from === undefined ? {} : { from }),
+    ...(to === undefined ? {} : { to }),
+  };
+  if (source === "sbi-vc-trade") {
+    const currency = params.get("currency");
+    if (currency !== null && !/^[A-Za-z0-9]{1,20}$/u.test(currency))
+      throw new HttpError(400, "invalid_query");
+    return { source, ...(currency === null ? {} : { currency }), ...range, offset, detail };
+  }
   const metric = params.get("metric");
   return {
+    source,
     profile: oneOf(PORTFOLIO_VALUATION_PROFILES, params.get("profile"), "full"),
     category: oneOf(PORTFOLIO_VALUATION_CATEGORIES, params.get("category"), "ALL"),
-    metric: metric === null ? undefined : oneOf(PORTFOLIO_VALUATION_METRICS, metric, "valuation"),
-    from,
-    to,
+    ...(metric === null ? {} : { metric: oneOf(PORTFOLIO_VALUATION_METRICS, metric, "valuation") }),
+    ...range,
     offset,
     detail,
   };
@@ -133,65 +162,114 @@ function point(row: PortfolioValuationHistoryRow) {
   };
 }
 
-async function readPage(env: Env, request: ValuationRequest, offset: number) {
-  return evidenceReader(env.DB).listPortfolioValuationHistory({
-    profile: request.profile,
-    category: request.category,
-    ...(request.metric === undefined ? {} : { metric: request.metric }),
-    ...(request.from === undefined ? {} : { from: request.from }),
-    ...(request.to === undefined ? {} : { to: request.to }),
-    offset,
-  });
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/** A month-end point: the same fields, with the currency and the balance and rate beside it. */
+function monthEndPoint(row: PortfolioValuationHistoryRow) {
+  const extra = JSON.parse(row.extra_json) as Record<string, unknown>;
+  const currency = monthEndCurrency(row);
+  return {
+    ...point(row),
+    currency,
+    // Read from the same line, without digit grouping: the balance held and the
+    // yen per unit, null for yen itself.
+    ...(currency === "ALL" ? {} : { balance: text(extra["balance"]), rate: text(extra["rate"]) }),
+  };
 }
 
-/** Saturdays between `first` and `last` (both held) with no point. */
-function missingWeeks(weeks: ReadonlySet<string>, first: string, last: string): string[] {
+const monthEndCurrency = (row: PortfolioValuationHistoryRow): string =>
+  row.subject.slice("portfolio:month-end:".length);
+
+function readPage(env: Env, request: ValuationRequest, offset: number) {
+  const { source, detail: _, ...query } = request;
+  const reader = evidenceReader(env.DB);
+  return source === "sbi-vc-trade"
+    ? reader.listPortfolioMonthEndHistory({ ...query, offset })
+    : reader.listPortfolioValuationHistory({ ...(query as WeeklyRequest), offset });
+}
+
+const day = (time: number): string => new Date(time).toISOString().slice(0, 10);
+
+/** The Saturday after a Saturday. */
+const nextWeek = (date: string): string => day(Date.parse(`${date}T00:00:00Z`) + WEEK_MS);
+
+/** The last day of the month after `date`'s. */
+function nextMonthEnd(date: string): string {
+  const [year, month] = date.split("-").map(Number) as [number, number];
+  return day(Date.UTC(year, month + 1, 0));
+}
+
+/** Dates between the first and the last held one with no point. */
+function span(held: ReadonlySet<string>, next: (date: string) => string) {
+  const sorted = [...held].sort();
+  const first = sorted[0] ?? null;
+  const last = sorted.at(-1) ?? null;
   const missing: string[] = [];
-  for (
-    let time = Date.parse(`${first}T00:00:00Z`) + WEEK_MS;
-    time < Date.parse(`${last}T00:00:00Z`);
-    time += WEEK_MS
-  ) {
-    const week = new Date(time).toISOString().slice(0, 10);
-    if (!weeks.has(week)) missing.push(week);
-  }
-  return missing;
+  if (first !== null && last !== null)
+    for (let date = next(first); date < last; date = next(date))
+      if (!held.has(date)) missing.push(date);
+  return { points: held.size, first, last, missing };
 }
 
-async function summary(env: Env, request: ValuationRequest) {
-  const byMetric = new Map<string, Set<string>>();
+/** The dates held under each key, walked over every page of the request. */
+async function heldDates(
+  env: Env,
+  request: ValuationRequest,
+  key: (row: PortfolioValuationHistoryRow) => string,
+): Promise<Map<string, Set<string>>> {
+  const byKey = new Map<string, Set<string>>();
   let offset = 0;
   for (;;) {
     const rows = await readPage(env, request, offset);
     for (const row of rows.slice(0, PORTFOLIO_VALUATIONS_PAGE)) {
-      const weeks = byMetric.get(row.metric) ?? new Set<string>();
-      weeks.add(row.as_of);
-      byMetric.set(row.metric, weeks);
+      const dates = byKey.get(key(row)) ?? new Set<string>();
+      dates.add(row.as_of);
+      byKey.set(key(row), dates);
     }
-    if (rows.length <= PORTFOLIO_VALUATIONS_PAGE) break;
+    if (rows.length <= PORTFOLIO_VALUATIONS_PAGE) return byKey;
     offset += PORTFOLIO_VALUATIONS_PAGE;
     // Past the bound the summary would be a partial count: refused, never cut.
     if (offset >= PORTFOLIO_VALUATIONS_SUMMARY_ROWS)
       throw new HttpError(413, "result_limit_exceeded", [], { retryWith: { detail: "full" } });
   }
+}
+
+async function weeklySummary(env: Env, request: WeeklyRequest) {
+  const byMetric = await heldDates(env, request, (row) => row.metric);
   const metrics = PORTFOLIO_VALUATION_METRICS.filter(
     (metric) => request.metric === undefined || request.metric === metric,
   ).map((metric) => {
-    const weeks = byMetric.get(metric) ?? new Set<string>();
-    const sorted = [...weeks].sort();
-    const first = sorted[0] ?? null;
-    const last = sorted.at(-1) ?? null;
-    const missing = first !== null && last !== null ? missingWeeks(weeks, first, last) : [];
+    const { missing, ...held } = span(byMetric.get(metric) ?? new Set(), nextWeek);
     return {
       metric,
-      points: weeks.size,
-      first,
-      last,
+      ...held,
       missingWeeks: missing.length,
-      missing: missing.slice(0, MISSING_WEEKS_LISTED),
+      missing: missing.slice(0, MISSING_LISTED),
     };
   });
   return { metrics };
+}
+
+/**
+ * One line per currency, the total `ALL` first. A month missing from `ALL` has
+ * no report; one missing from a currency can also mean that none was held.
+ */
+async function monthEndSummary(env: Env, request: MonthEndRequest) {
+  const byCurrency = await heldDates(env, request, monthEndCurrency);
+  const currencies = [...byCurrency.keys()].sort(
+    (a, b) => Number(b === "ALL") - Number(a === "ALL") || (a < b ? -1 : 1),
+  );
+  return {
+    currencies: currencies.map((currency) => {
+      const { missing, ...held } = span(byCurrency.get(currency)!, nextMonthEnd);
+      return {
+        currency,
+        ...held,
+        missingMonths: missing.length,
+        missing: missing.slice(0, MISSING_LISTED),
+      };
+    }),
+  };
 }
 
 /**
@@ -206,14 +284,23 @@ export async function readPortfolioValuations(
   const request = parse(params);
   const scope = {
     apiVersion: 2,
-    source: SOURCE,
-    profile: request.profile,
-    category: request.category,
+    source: request.source,
+    ...(request.source === "sbi-securities"
+      ? { profile: request.profile, category: request.category }
+      : { currency: request.currency ?? null }),
     detail: request.detail,
   };
-  if (request.detail === "summary") return { ...scope, ...(await summary(env, request)) };
+  if (request.detail === "summary")
+    return {
+      ...scope,
+      ...(request.source === "sbi-securities"
+        ? await weeklySummary(env, request)
+        : await monthEndSummary(env, request)),
+    };
   const rows = await readPage(env, request, request.offset);
-  const items = rows.slice(0, PORTFOLIO_VALUATIONS_PAGE).map(point);
+  const items = rows
+    .slice(0, PORTFOLIO_VALUATIONS_PAGE)
+    .map(request.source === "sbi-securities" ? point : monthEndPoint);
   const hasMore = rows.length > PORTFOLIO_VALUATIONS_PAGE;
   const paged: PagedFields = {
     next: hasMore ? { arguments: { offset: request.offset + PORTFOLIO_VALUATIONS_PAGE } } : null,

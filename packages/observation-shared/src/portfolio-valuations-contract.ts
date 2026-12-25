@@ -1,6 +1,8 @@
-// The wire shape of a `full` page of `GET /api/v2/portfolio-valuations` (ADR
-// 0098, amendment of 2026-12-09): SBI証券's own weekly points, as the profit
-// and loss page draws them. The amounts are the provider's integer yen.
+// The wire shape of a `full` page of `GET /api/v2/portfolio-valuations` for its
+// default source (ADR 0098, amendment of 2026-12-09): SBI証券's own weekly
+// points, as the profit and loss page draws them. The amounts are the
+// provider's integer yen. The month-end points of `source=sbi-vc-trade` have
+// another shape, which no page reads.
 import { hasExactKeys, isOneOf, isRecord, isText } from "../../domain/src/guards.ts";
 import { validLocalDateText } from "../../domain/src/time.ts";
 import { validPagedFields, type PagedFields } from "./paging-contract.ts";

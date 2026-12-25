@@ -56,6 +56,7 @@ import {
 import { CANDIDATE_LIMIT, GLOBAL_PASS_NOTICE_LIMIT, RESULT_BOUND } from "./scope";
 import { sbiIncomeHistorySql, type SbiIncomeHistoryRow } from "./sbi-income-history";
 import {
+  portfolioMonthEndHistorySql,
   portfolioValuationHistorySql,
   type PortfolioValuationHistoryRow,
 } from "./portfolio-valuation-history";
@@ -272,6 +273,10 @@ export function createObservationReader(
     },
     async listPortfolioValuationHistory(query) {
       const page = portfolioValuationHistorySql(query);
+      return list<PortfolioValuationHistoryRow>(page.sql, page.args);
+    },
+    async listPortfolioMonthEndHistory(query) {
+      const page = portfolioMonthEndHistorySql(query);
       return list<PortfolioValuationHistoryRow>(page.sql, page.args);
     },
 
