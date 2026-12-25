@@ -411,8 +411,9 @@ EPOS only.
 ### The account site signs in with a script (read 2026-12-24)
 
 The first run in production, at 22:04 UTC, was accepted by `/vault` and then
-stopped at a page that only a script goes on from. Step 1 was observed there;
-the others are read from that page's public script.
+stopped at a page that only a script goes on from. The steps below were read
+from that page's public script, and the collector's run of 2026-12-25 02:53 UTC
+took all of them: 36 links listed three seconds after `/vault`, none due.
 
 1. `/vault` answers 302 to
    `https://account.moneyforward.com/yushan/auth/me?token&return_url`, a page
@@ -431,9 +432,9 @@ the others are read from that page's public script.
 The script skips steps 2 to 4 when `GET /users/info` already answers 200;
 without a session it answers 401.
 
-Not observed: steps 2 to 4 run by the collector, whether the ID sign-in accepts
-its passkey session without asking anything, and which answer sets the site's
-session cookie.
+In that run the ID sign-in accepted the passkey session at once, without the
+account selector or any question. Not observed: which answer sets the site's
+session cookie, and a run that has links to press.
 
 ## A securities account has no ledger (observed 2026-12-24)
 
