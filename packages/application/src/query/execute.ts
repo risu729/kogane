@@ -604,7 +604,7 @@ export async function executeQuery(input: QueryExecution): Promise<QueryOutcome>
     return fail("budget_exceeded", [`budget:scopePairs=${String(MAX_SCOPE_PAIRS)}`]);
 
   if (request.intent === "reported-state") {
-    const view = request.filters.view;
+    const { measure } = request.filters;
     const collected = await collect<BalanceRow>(pairs, need, (pair, readerOffset) =>
       reader.listLatestBalances({
         ...(pair.source === undefined ? {} : { source: pair.source }),
@@ -613,9 +613,9 @@ export async function executeQuery(input: QueryExecution): Promise<QueryOutcome>
           ? {}
           : { instrument: request.filters.instrument }),
         ...(request.filters.metric === undefined ? {} : { metric: request.filters.metric }),
-        ...(view === undefined
+        ...(measure === undefined
           ? {}
-          : { measureView: view === "summaries" ? "summaries" : "balances" }),
+          : { measureView: measure === "summaries" ? "summaries" : "balances" }),
         offset: readerOffset,
         limit: 501,
       }),

@@ -105,7 +105,7 @@ beforeAll(async () => {
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 const today = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
 
-/** Each read tool's default call, and its other collections or views. */
+/** Each read tool's default call, and its other views. */
 function calls(): [string, Record<string, unknown>][] {
   return [
     ["kogane.capabilities", {}],
@@ -121,28 +121,28 @@ function calls(): [string, Record<string, unknown>][] {
     ["kogane.card-settlements.read", {}],
     ["kogane.card-settlements.statements", {}],
     ["kogane.audit.search", {}],
-    ["kogane.identity.read", { collection: "connections" }],
-    ["kogane.identity.read", { collection: "accounts" }],
-    ["kogane.identity.read", { collection: "instruments" }],
-    ["kogane.identity.read", { collection: "coverage" }],
-    ["kogane.store.read", { page: "meta" }],
-    ["kogane.store.read", { page: "overview" }],
-    ["kogane.store.read", { page: "overview", detail: "full" }],
-    ["kogane.store.read", { page: "filter-options", kind: "balances" }],
+    ["kogane.identity.read", { view: "connections" }],
+    ["kogane.identity.read", { view: "accounts" }],
+    ["kogane.identity.read", { view: "instruments" }],
+    ["kogane.identity.read", { view: "coverage" }],
+    ["kogane.store.read", { view: "meta" }],
+    ["kogane.store.read", { view: "overview" }],
+    ["kogane.store.read", { view: "overview", detail: "full" }],
+    ["kogane.store.read", { view: "filter-options", kind: "balances" }],
     ["kogane.observations.list", { kind: "transactions" }],
     ["kogane.observations.list", { kind: "balances" }],
     ["kogane.observations.list", { kind: "balances", detail: "full" }],
     ["kogane.observations.list", { kind: "positions" }],
     ["kogane.observations.list", { kind: "artifacts" }],
     ["kogane.observations.get", { kind: "balance", id: balanceId }],
-    ["kogane.balances.read", { collection: "latest" }],
-    ["kogane.balances.read", { collection: "latest", detail: "full" }],
-    ["kogane.balances.read", { collection: "history" }],
-    ["kogane.balances.read", { collection: "history", detail: "full" }],
-    ["kogane.balances.read", { collection: "cash" }],
-    ["kogane.rewards.read", { collection: "holdings" }],
-    ["kogane.events.read", { collection: "activity" }],
-    ["kogane.events.read", { collection: "obligations" }],
+    ["kogane.balances.read", { view: "latest" }],
+    ["kogane.balances.read", { view: "latest", detail: "full" }],
+    ["kogane.balances.read", { view: "history" }],
+    ["kogane.balances.read", { view: "history", detail: "full" }],
+    ["kogane.balances.read", { view: "cash" }],
+    ["kogane.rewards.read", { view: "holdings" }],
+    ["kogane.events.read", { view: "activity" }],
+    ["kogane.events.read", { view: "obligations" }],
     ["kogane.reports.read", {}],
     ["kogane.collection-quality.read", {}],
     ["kogane.collection-quality.read", { detail: "full" }],
@@ -150,7 +150,7 @@ function calls(): [string, Record<string, unknown>][] {
     ["kogane.collection-quality.read", { source: "sony-bank", detail: "full" }],
     ["kogane.collection-quality.read", { source: "sony-bank", view: "accounts" }],
     ["kogane.collection-quality.read", { source: "sony-bank", view: "accounts", detail: "full" }],
-    ["kogane.evidence.read", { page: "meta" }],
+    ["kogane.evidence.read", { view: "meta" }],
     ["kogane.schedules.read", {}],
     ["kogane.schedules.read", { detail: "full" }],
     ["kogane.schedules.maintenance.read", {}],
@@ -183,14 +183,14 @@ describe("MCP read answer sizes (ADR 0123)", () => {
       ].join("\n"),
     );
     for (const call of [
-      'kogane.balances.read {"collection":"latest"}',
-      'kogane.balances.read {"collection":"history"}',
-      'kogane.balances.read {"collection":"cash"}',
+      'kogane.balances.read {"view":"latest"}',
+      'kogane.balances.read {"view":"history"}',
+      'kogane.balances.read {"view":"cash"}',
       "kogane.schedules.read {}",
       "kogane.collection-quality.read {}",
       'kogane.collection-quality.read {"source":"sony-bank"}',
       'kogane.collection-quality.read {"source":"sony-bank","view":"accounts"}',
-      'kogane.store.read {"page":"overview"}',
+      'kogane.store.read {"view":"overview"}',
       "kogane.schedules.maintenance.read {}",
       'kogane.observations.list {"kind":"balances"}',
       "kogane.decisions.pending {}",
@@ -201,16 +201,16 @@ describe("MCP read answer sizes (ADR 0123)", () => {
       sizes.get('kogane.observations.list {"kind":"balances","detail":"full"}'),
     ).toBeGreaterThan(10 * CLIENT_BYTES);
     // The two reads the amendment of 2026-11-19 summarizes were over it in full.
-    expect(sizes.get('kogane.store.read {"page":"overview","detail":"full"}')).toBeGreaterThan(
+    expect(sizes.get('kogane.store.read {"view":"overview","detail":"full"}')).toBeGreaterThan(
       CLIENT_BYTES,
     );
     expect(sizes.get('kogane.schedules.maintenance.read {"detail":"full"}')).toBeGreaterThan(
       CLIENT_BYTES,
     );
     // The full answers are what #1414 measured: far past what a client shows.
-    expect(
-      sizes.get('kogane.balances.read {"collection":"latest","detail":"full"}'),
-    ).toBeGreaterThan(10 * CLIENT_BYTES);
+    expect(sizes.get('kogane.balances.read {"view":"latest","detail":"full"}')).toBeGreaterThan(
+      10 * CLIENT_BYTES,
+    );
     expect(sizes.get('kogane.schedules.read {"detail":"full"}')).toBeGreaterThan(CLIENT_BYTES);
     expect(sizes.get('kogane.collection-quality.read {"detail":"full"}')).toBeGreaterThan(
       CLIENT_BYTES,
@@ -220,8 +220,8 @@ describe("MCP read answer sizes (ADR 0123)", () => {
 
 describe("kogane.balances.read summary (ADR 0123)", () => {
   it("is the full page line by line, on the route and the tool alike", async () => {
-    for (const collection of ["latest", "history"] as const) {
-      const path = `/api/v2/balances/${collection}`;
+    for (const view of ["latest", "history"] as const) {
+      const path = `/api/v2/balances/${view}`;
       const summary = await page.route(path);
       expect(summary.status).toBe(200);
       expect(validApiResponse(path, summary.body)).toBe(true);
@@ -236,21 +236,18 @@ describe("kogane.balances.read summary (ADR 0123)", () => {
       // A full page says nothing about detail; it is today's page.
       expect(full.body).not.toHaveProperty("detail");
       const derived =
-        collection === "latest"
+        view === "latest"
           ? latestBalanceSummary(full.body as never)
           : balanceHistorySummary(full.body as never);
       // The cursor names a fresh read instance's snapshot, the same on both.
       expect(summary.body).toEqual(derived);
-      expect(await page.http("kogane.balances.read", { collection })).toEqual({
+      expect(await page.http("kogane.balances.read", { view })).toEqual({
         status: 200,
         body: { schemaVersion: "kogane-page-read-v1", data: summary.body },
       });
-      expect((await page.mcp("kogane.balances.read", { collection })).body.data).toEqual(
-        summary.body,
-      );
+      expect((await page.mcp("kogane.balances.read", { view })).body.data).toEqual(summary.body);
       expect(
-        (await page.mcp("kogane.balances.read", { collection, detail: "full", limit: 10 })).body
-          .data,
+        (await page.mcp("kogane.balances.read", { view, detail: "full", limit: 10 })).body.data,
       ).toEqual(full.body);
     }
   });
@@ -262,7 +259,7 @@ describe("kogane.balances.read summary (ADR 0123)", () => {
     let cursor: string | null = null;
     do {
       const answer = await page.mcp("kogane.balances.read", {
-        collection: "latest",
+        view: "latest",
         ...(cursor ? { cursor } : {}),
       });
       lines.push(...answer.body.data.items);
@@ -280,12 +277,12 @@ describe("kogane.balances.read summary (ADR 0123)", () => {
   });
 
   it("continues a cursor under either detail and at another offered size", async () => {
-    const first = await page.mcp("kogane.balances.read", { collection: "latest" });
+    const first = await page.mcp("kogane.balances.read", { view: "latest" });
     const cursor = first.body.data.page.nextCursor as string;
     expect(first.body.data.page.limit).toBe(10);
-    const summary = await page.mcp("kogane.balances.read", { collection: "latest", cursor });
+    const summary = await page.mcp("kogane.balances.read", { view: "latest", cursor });
     const full = await page.mcp("kogane.balances.read", {
-      collection: "latest",
+      view: "latest",
       cursor,
       detail: "full",
       limit: 10,
@@ -296,7 +293,7 @@ describe("kogane.balances.read summary (ADR 0123)", () => {
       expect.arrayContaining(ids(first.body.data.items)),
     );
     const wider = await page.mcp("kogane.balances.read", {
-      collection: "latest",
+      view: "latest",
       cursor,
       limit: 50,
     });
@@ -304,23 +301,14 @@ describe("kogane.balances.read summary (ADR 0123)", () => {
   });
 
   it("names the inputs a cursor must repeat when it belongs to another query", async () => {
-    const first = await page.mcp("kogane.balances.read", { collection: "latest" });
+    const first = await page.mcp("kogane.balances.read", { view: "latest" });
     const cursor = first.body.data.page.nextCursor as string;
     const expected = {
       error: "cursor_mismatch",
-      mustMatch: [
-        "collection",
-        "source",
-        "account",
-        "instrument",
-        "metric",
-        "view",
-        "identityRead",
-      ],
+      mustMatch: ["view", "source", "account", "instrument", "metric", "measure", "identityRead"],
     };
     expect(
-      (await page.mcp("kogane.balances.read", { collection: "latest", cursor, source: "vpass" }))
-        .body,
+      (await page.mcp("kogane.balances.read", { view: "latest", cursor, source: "vpass" })).body,
     ).toEqual(expected);
     const route = await page.route(
       `/api/v2/balances/latest?source=vpass&cursor=${encodeURIComponent(cursor)}`,
@@ -334,7 +322,7 @@ describe("kogane.balances.read summary (ADR 0123)", () => {
       error: "invalid_detail",
     });
     const answer = await page.mcp("kogane.balances.read", {
-      collection: "latest",
+      view: "latest",
       detail: "compact",
     });
     expect(answer.isError).toBe(true);
@@ -934,15 +922,15 @@ describe("kogane.store.read overview summary (ADR 0123, amendment 2026-11-19)", 
     expect(validApiResponse("/api/overview", summary.body)).toBe(true);
     expect(validApiResponse("/api/overview", full.body)).toBe(true);
     const envelope = (data: unknown) => ({ schemaVersion: "kogane-page-read-v1", data });
-    expect((await page.mcp("kogane.store.read", { page: "overview" })).body).toEqual(
+    expect((await page.mcp("kogane.store.read", { view: "overview" })).body).toEqual(
       envelope(summary.body),
     );
-    expect(await page.http("kogane.store.read", { page: "overview" })).toEqual({
+    expect(await page.http("kogane.store.read", { view: "overview" })).toEqual({
       status: 200,
       body: envelope(summary.body),
     });
     expect(
-      (await page.mcp("kogane.store.read", { page: "overview", detail: "full" })).body,
+      (await page.mcp("kogane.store.read", { view: "overview", detail: "full" })).body,
     ).toEqual(envelope(full.body));
     // Every fetch and parse run of the window is counted under its status.
     const lines = summary.body as {
@@ -963,15 +951,15 @@ describe("kogane.store.read overview summary (ADR 0123, amendment 2026-11-19)", 
       status: 400,
       body: expect.objectContaining({ error: "invalid_detail" }),
     });
-    const tool = await page.mcp("kogane.store.read", { page: "overview", detail: "compact" });
+    const tool = await page.mcp("kogane.store.read", { view: "overview", detail: "compact" });
     expect(tool.isError).toBe(true);
     expect(tool.body.error).toBe("invalid_request");
     // Only the overview has a detail: the other pages refuse it as the routes do.
     for (const [path, args] of [
-      ["/api/meta?detail=full", { page: "meta", detail: "full" }],
+      ["/api/meta?detail=full", { view: "meta", detail: "full" }],
       [
         "/api/filter-options?kind=balances&detail=full",
-        { page: "filter-options", kind: "balances", detail: "full" },
+        { view: "filter-options", kind: "balances", detail: "full" },
       ],
     ] as const) {
       expect((await page.route(path)).body).toMatchObject({ error: "invalid_query" });
@@ -1328,7 +1316,7 @@ describe("kogane.store.read overview past its byte budget (ADR 0123, amendment 2
       .run();
     const message = await page.mcpMessage({
       method: "tools/call",
-      params: { name: "kogane.store.read", arguments: { page: "overview" } },
+      params: { name: "kogane.store.read", arguments: { view: "overview" } },
     });
     const text = message["result"].content[0].text as string;
     // What the client shows is this text: within the budget, in bytes.
@@ -1345,7 +1333,7 @@ describe("kogane.store.read overview past its byte budget (ADR 0123, amendment 2
     expect(error.newest.parser).toHaveLength(1_500);
     expect(error.failureCodes).toContain("parser_rejected");
     // The same answer on /api/agent/v1 and, under `data`, on the route.
-    expect(await page.http("kogane.store.read", { page: "overview" })).toEqual({
+    expect(await page.http("kogane.store.read", { view: "overview" })).toEqual({
       status: 200,
       body: answer,
     });
@@ -1375,10 +1363,10 @@ describe("kogane.store.read overview past its byte budget (ADR 0123, amendment 2
       status: 413,
       body: expect.objectContaining(refusal),
     });
-    const tool = await page.mcp("kogane.store.read", { page: "overview" });
+    const tool = await page.mcp("kogane.store.read", { view: "overview" });
     expect(tool.isError).toBe(true);
     expect(tool.body).toEqual(refusal);
-    expect(await page.http("kogane.store.read", { page: "overview" })).toEqual({
+    expect(await page.http("kogane.store.read", { view: "overview" })).toEqual({
       status: 413,
       body: refusal,
     });

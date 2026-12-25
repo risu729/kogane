@@ -1,7 +1,7 @@
 // Cash per account (ADR 0123, amendment 2026-11-20): the latest cash
 // measurements of one published balance snapshot, one line per account, with
 // exact subtotals per unit and per source. `GET /api/v2/balances/cash` and
-// `kogane.balances.read` `collection: cash` both answer from `cashPerAccount`
+// `kogane.balances.read` `view: cash` both answer from `cashPerAccount`
 // (ADR 0081).
 //
 // It reads nothing. The caller hands it the projection's latest rows of the

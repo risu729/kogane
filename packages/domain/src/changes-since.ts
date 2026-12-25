@@ -117,11 +117,11 @@ export interface ChangesSinceHandler {
 export const CHANGES_SINCE_HANDLERS = {
   // A source's sealed runs, newest first. `kogane.evidence.read` serves the
   // configured evidence source only: any other source is 404 (ADR 0127).
-  runs: { tool: "kogane.evidence.read", arguments: { page: "runs" }, sourceArgument: "source" },
+  runs: { tool: "kogane.evidence.read", arguments: { view: "runs" }, sourceArgument: "source" },
   // The newest sealed new run's artifacts.
   captures: {
     tool: "kogane.evidence.read",
-    arguments: { page: "artifacts" },
+    arguments: { view: "artifacts" },
     idArgument: { name: "runId", field: "newestSealedRunId" },
   },
   // The artifact of the newest new parse a reader may see, with its parse runs.
@@ -141,7 +141,7 @@ export const CHANGES_SINCE_HANDLERS = {
   // amendment of 2026-11-20).
   events: {
     tool: "kogane.events.read",
-    arguments: { collection: "activity" },
+    arguments: { view: "activity" },
     sinceArgument: "since",
   },
   // Why a source has nothing new: its jobs, latest runs and failures.
