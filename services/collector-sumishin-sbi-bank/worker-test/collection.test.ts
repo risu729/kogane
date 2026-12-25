@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { SbiBankFailure, type MemberSession } from "../src/collection";
 import type { Assertion } from "../src/passkey";
 import worker, { alarmCollection } from "../src/worker";
@@ -30,7 +31,7 @@ async function terminalOf(result: { runIds: string[] }) {
 async function quietly<T>(task: (logged: () => string) => Promise<T>) {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
-    return await task(() => JSON.stringify(logs.mock.calls));
+    return await task(() => traceText([JSON.stringify(logs.mock.calls)]));
   } finally {
     logs.mockRestore();
   }
@@ -60,7 +61,7 @@ test("stores a verifiable run of the months asked for, and logs no value", () =>
     await verifyReferencedObjects(env.DATA, manifest);
     const whole = await terminalOf(await alarmCollection(env, true, { sign, launch: launched }));
     expect(whole.artifacts).toHaveLength(15);
-    // The run ids are random hexadecimal, so they can hold any short amount by chance.
+    // Run ids are random hexadecimal, so they can hold any short amount by chance.
     const log = logged().replaceAll(manifest.runId, "").replaceAll(whole.runId, "");
     expect(log).toContain('\\"activityCount\\":13');
     expect(log).not.toMatch(/12,?300|架空|9900000001|activity:JPY/u);

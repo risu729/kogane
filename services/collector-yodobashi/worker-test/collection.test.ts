@@ -1,6 +1,7 @@
 import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture";
 import { type MemberSession, YodobashiFailure } from "../src/collection";
 import { createHandler } from "../src/worker";
@@ -50,8 +51,8 @@ test("stores one balance and logs the history state without any value", async ()
     expect(manifest).toMatchObject({ providerOutcome: "success", source: "yodobashi" });
     expect(manifest.artifacts).toHaveLength(1);
     await verifyReferencedObjects(env.DATA, manifest);
-    // The run id is random hexadecimal, so it can hold any short amount by chance.
-    const printed = JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
+    // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
+    const printed = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
     expect(printed).toContain('\\"history\\":\\"activity\\"');
     expect(printed).not.toMatch(/1200|2096年|synthetic@|syntheticpassword/u);
   } finally {
