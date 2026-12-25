@@ -19,6 +19,8 @@ export interface ChartSeries {
   label: string;
   /** The colour's class, one per thing drawn (styles/charts.css). */
   tone: "total" | "domestic" | "us" | "cost";
+  /** What the readout says on a date without a point; 記録なし unless given. */
+  missing?: string;
   /** Ascending dates. */
   points: ChartPoint[];
 }
@@ -112,7 +114,8 @@ export function LineChart({
     return {
       ...one,
       value,
-      text: value === undefined ? "記録なし" : `${formatDecimalText(value)} ${unit}`,
+      text:
+        value === undefined ? (one.missing ?? "記録なし") : `${formatDecimalText(value)} ${unit}`,
     };
   });
 

@@ -1943,3 +1943,24 @@ with one.
 `pageNumber`, `totalSize`, `totalNumOfPages` and `list`. Both kinds were
 queried with both `historical` values, and each answer was an empty list.
 `lendingRequest` and `cancelLendingRequest` on the same path are writes.
+
+## 2026-12-25: yen of a spot trade
+
+The stored spot executions were joined to the JPY cash flows of the same trades,
+by aggregate checks over the stored rows only
+([#557](https://github.com/risu729/kogane/issues/557)). All of them trade BTC
+against yen.
+
+- The yen of a sale is quantity × price cut to a whole yen.
+- The yen of a purchase is quantity × price raised to a whole yen.
+- A positive `commissionAmount` on a sale is **paid to** the customer: the
+  `COMMISSION` cash flow has the same amount with a plus sign, on every sale
+  seen. Purchases had a commission of zero.
+- A negative commission, and a commission on a purchase, were not seen.
+- The sum of the signed quantities equalled the reported BTC balance exactly.
+- The profit and loss fields of the executions were all zero, so the exchange
+  states no gain.
+
+`baseCurrencyAmount` beside the BTC balance is a whole number of yen as text.
+The gain over time is computed from these facts
+([ADR 0051, amendment of 2026-12-25](../adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade)).

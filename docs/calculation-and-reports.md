@@ -56,8 +56,8 @@ dividend or an execution, and exact sums of those. So:
 
 ### Gains over time
 
-The page 損益の推移 (`/profit-loss`) draws three things and never adds them into
-one number:
+For the stocks at SBI Securities, the page 損益の推移 (`/profit-loss`) draws
+three things and never adds them into one number:
 
 - **the gain not yet taken**, week by week, for Japanese stocks, US stocks and
   their sum, with their value and cost, exactly as SBI Securities states them
@@ -78,8 +78,17 @@ the parser (ADR 0106) and stop newer rows of that list from appearing.
 
 In the stored weeks (checked on 2026-12-25) the stated gain of US stock always
 equals value minus cost; for Japanese stock it differs by a small amount in
-some weeks. The page shows the three stated amounts and derives none. BTC,
-funds, foreign currency and sales of US stock are not included yet.
+some weeks. The page shows the three stated amounts and derives none. Funds,
+foreign currency and sales of US stock are not included yet.
+
+For the BTC at SBI VC Trade Kogane computes the gain itself, because the
+exchange states none
+([ADR 0051, amendment of 2026-12-25](adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade),
+`GET /api/v2/bitcoin-gains` and `kogane.bitcoin-gains.read`): the cost of what
+is held under the moving average, the gain of each sale, and for each day the
+exchange's own yen amount beside the balance minus that cost. A day whose
+balance the trades do not explain has no gain and says why. Another cost method
+gives other gains.
 
 ## 1. A price is an observation with a basis
 

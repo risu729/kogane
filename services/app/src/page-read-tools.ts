@@ -43,10 +43,16 @@ import {
   PORTFOLIO_VALUATIONS_PATH,
   readPortfolioValuations,
 } from "./portfolio-valuations-api";
+import { BITCOIN_GAINS_VIEWS } from "../../../packages/observation-shared/src/bitcoin-gains-contract.ts";
 import {
   INVESTMENT_INCOME_DETAILS,
   INVESTMENT_INCOME_VIEWS,
 } from "../../../packages/observation-shared/src/investment-income-contract.ts";
+import {
+  BITCOIN_GAINS_MAX_OFFSET,
+  BITCOIN_GAINS_PATH,
+  readBitcoinGains,
+} from "./bitcoin-gains-api";
 import {
   INVESTMENT_INCOME_MAX_OFFSET,
   INVESTMENT_INCOME_PATH,
@@ -304,6 +310,18 @@ const TOOLS = {
     capability: "records.read",
     routes: [INVESTMENT_INCOME_PATH],
     read: (env, params) => readInvestmentIncome(env, query(params)),
+  }),
+  "kogane.bitcoin-gains.read": tool({
+    title: "Cost and gains of the BTC at SBI VC Trade",
+    description:
+      "What the BTC at SBI VC Trade cost and gained in yen, computed from every stored spot trade under the moving average (移動平均), so it need not be added up again. `view: summary` (unpaged) answers the trade count, `heldQuantity`, `heldCost`, `realisedGain` of all sales and the `latest` day. `view: days` lists the last balance captured on each Tokyo day: `quantity`, `value` (the exchange's own yen amount beside the balance), `cost`, and `gain` = value minus cost, not yet taken. `view: trades` lists the trades, those of one direction in one second as one item with its `fills`: `yen` paid or received (whole yen as the exchange books it, with the commission it pays on a sale), `soldCost` (the part of the cost a sale took), `gain`, and `heldQuantity`, `heldCost` and `realisedGain` after it. The `gain` of a day is not yet taken and `realisedGain` is: name them apart, never as one sum. A day has no gain when its `reasonCode` is `balance_not_explained_by_trades` (BTC came or went another way), `cost_unknown` or `provider_value_missing`; null is never zero. Not a tax result: another cost method gives other gains, and the trades with their fills are here to apply one. BTC against yen only; days before collection began are not listed. Newest first, 100 a page. The same answer as GET /api/v2/bitcoin-gains, under records.read and a whole-store read grant. 400 invalid_query or invalid_offset. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(BITCOIN_GAINS_VIEWS),
+      offset: offsetUpTo(BITCOIN_GAINS_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [BITCOIN_GAINS_PATH],
+    read: (env, params) => readBitcoinGains(env, query(params)),
   }),
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",

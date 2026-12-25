@@ -294,3 +294,61 @@ instrument (`instrument_unresolved`), a holder without a wrapper key
 rate stays unknown. It produces no snapshot, split or transfer input and no
 FX rate. The open items above (transfers, fee and FX evidence, the book key's
 wrapper, opening costs, corporate actions, date-only ordering) stay open.
+
+## Amendment (2026-12-25): the first caller, the BTC at SBI VC Trade
+
+- Status: proposed (accepted once live)
+- Issue: [#557](https://github.com/risu729/kogane/issues/557)
+
+The owner asked on 2026-12-25 for gains as a graph over time, for figures that
+an agent need not compute again, and for no tax calculation in Kogane. SBI VC
+Trade reports every spot trade but no usable gain, so this is the first gain
+Kogane computes itself.
+
+**Inputs.** The stored `sbi-vc-executions` rows of BTC/JPY from every published
+capture, one row per execution id, because a page lists only a part of the
+history. The caller (`packages/domain/src/bitcoin-gains.ts`) builds
+`provisional-lot-input-v0` inputs from them directly instead of through the C
+adapter ([ADR 0059](0059-lot-adapter-from-selected-revisions.md)), which needs
+security-quantity claims that nothing writes. The engine is unchanged.
+
+**Policy.** `moving-average`, `trade-date`, purpose `investment-analysis`, a
+sale's share of the cost rounded half-even to a whole yen and the rest carried.
+Moving average needs no choice of lot and matches the one running balance the
+exchange shows. Another method gives other gains, so every answer names its
+`method`, and the page and the tool say so. The purpose is never `tax`, which
+the engine still refuses.
+
+**Yen of a trade.** What the exchange books, not quantity × price:
+[Yen of a spot trade](../sources/sbi-vc-trade.md#2026-12-25-yen-of-a-spot-trade).
+A commission of a shape that was not observed (negative, or on a purchase)
+leaves that trade's yen, and every cost behind it, unknown.
+
+**Trades of one second.** Two sales in one second are an order tie to the
+engine. All trades of one direction in one second are therefore one input with
+the sum of their quantities and yen, and one item of the answer with its
+`fills`. A purchase and a sale in one second stay a tie: every cost from there
+on is unknown.
+
+**A day's gain.** The yen amount the exchange states beside the last balance of
+a Tokyo day, minus the cost of what the trades up to that capture leave. It is
+given only while those trades explain the balance exactly. BTC that came or went
+another way has no cost here, so the day keeps its value and says
+`balance_not_explained_by_trades`; the other reasons are `cost_unknown` and
+`provider_value_missing`. A day without a balance is not listed and breaks the
+line on the page.
+
+**Where.** `GET /api/v2/bitcoin-gains?view=summary|days|trades`,
+`kogane.bitcoin-gains.read`, and the BTC panels of the page 損益の推移. Nothing
+is stored: the answer is computed on each read from at most 5,000 trades and
+5,000 days, past which it is `413 result_limit_exceeded`, never a part.
+
+Not covered: another coin or another quote currency, transfers of BTC in or out
+(they have no cost; none was seen in the stored records on 2026-12-25), leverage
+trades and lending rewards.
+
+Tested by `packages/domain/test/bitcoin-gains.test.ts` (arithmetic, ties,
+unknown costs and unexplained balances),
+`services/app/test/page-read-bitcoin-gains.test.ts` (route, tool, repeated
+captures, days, paging) and `apps/web/test/profit-loss.browser.test.ts` (the
+page), with synthetic trades only.
