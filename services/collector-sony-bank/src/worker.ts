@@ -5,6 +5,11 @@ import {
   scheduledResult,
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
+import {
+  oldestRecentMonth,
+  readRange,
+  type ReadRange,
+} from "../../../packages/collection/src/read-range";
 import { atStage, emitDiagnostic, failure } from "./diagnostics";
 import {
   persistRefusalCode,
@@ -49,13 +54,9 @@ interface SharedResult {
  * is never called, so the run's bytes exist once (G1-15).
  */
 /** Module-only executor; the entrypoint exposes it solely through validated private RPC. */
-export async function runSharedCollection(
-  env: Env,
-  window: {
-    from: string;
-    to: string;
-  },
-): Promise<SharedResult> {
+export async function runSharedCollection(env: Env, read: ReadWindow): Promise<SharedResult> {
+  // What the canonical history files hold: every retained row, or the window's.
+  const window = { from: read.range === "all" ? null : read.from, to: read.to };
   return withCollectionLease(env, "sony-bank", async () => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
@@ -76,12 +77,12 @@ export async function runSharedCollection(
       trace.secret(credential.loginPwd);
       const collection = await collectSonyBank({
         credential,
-        from: window.from,
-        to: window.to,
+        from: read.from,
+        to: read.to,
         runId,
         fetcher: trace.fetch((input, init) => fetch(input, init)),
         onStage: trace.setStage,
-        includeRetainedHistory: true,
+        includeRetainedHistory: read.range === "all",
         includeSupplementaryData: true,
         progress,
       });
@@ -113,7 +114,7 @@ export async function runSharedCollection(
       startedAt,
       completedAt,
       status,
-      window: { from: null, to: window.to },
+      window,
       transactionCount,
       artifacts,
       failures,
@@ -202,7 +203,7 @@ export async function runSharedCollection(
         status === "success" && supplements.some((entry) => entry.failures.length > 0)
           ? "partial"
           : status,
-      window: { from: null, to: window.to },
+      window,
       transactionCount,
       artifactCount: persisted.reduce((sum, entry) => sum + entry.artifactCount, 0),
       failureCount:
@@ -220,8 +221,8 @@ export async function runSharedCollection(
  * and a month's last day would never be requested again once the next run's
  * window starts on the new month. On the first of a month the run therefore
  * requests the whole previous month; the new month's first day comes the next day.
- * The scheduled run additionally requests all retained history through the same
- * end date, so any later successful run recovers missed month-end dates.
+ * A run that reads everything additionally requests all retained history through
+ * the same end date.
  */
 export function defaultWindow(now: Date): {
   from: string;
@@ -229,6 +230,28 @@ export function defaultWindow(now: Date): {
 } {
   const to = new Date(now.getTime() + (9 - 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
   return { from: `${to.slice(0, 8)}01`, to };
+}
+/** How many months of the ledger a daily run reads; no older row has changed (ADR 0158). */
+const RECENT_MONTHS = 2;
+
+export interface ReadWindow {
+  readonly range: ReadRange;
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * The dates one run requests: the recent months on most days, and everything,
+ * with the month window beside it (ADR 0099), on the 1st and the 15th in Tokyo
+ * and when `requested`. The range follows the day the run was `due`, the dates
+ * the day it started.
+ */
+export function readWindow(now: Date, due: Date, requested: boolean): ReadWindow {
+  const range = readRange(due, requested);
+  const month = defaultWindow(now);
+  return range === "all"
+    ? { range, ...month }
+    : { range, from: `${oldestRecentMonth(now, RECENT_MONTHS)}-01`, to: month.to };
 }
 function requiredSecret(value: string | undefined, name: string): string {
   if (!value) throw new Error(`Missing Worker secret: ${name}`);
@@ -239,11 +262,14 @@ function requiredSecret(value: string | undefined, name: string): string {
 export async function alarmCollection(
   env: Env,
   _cron: string,
-  _scheduledTime: number,
+  scheduledTime: number,
+  requested = false,
 ): Promise<ScheduledResult> {
   try {
-    const window = defaultWindow(new Date());
-    const result = await runSharedCollection(env, window);
+    const result = await runSharedCollection(
+      env,
+      readWindow(new Date(), new Date(scheduledTime), requested),
+    );
     return result.persistence === "incomplete"
       ? scheduledFailure(new Error("collection_failed"), result.runIds)
       : scheduledResult(result);
