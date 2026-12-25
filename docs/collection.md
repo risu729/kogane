@@ -924,9 +924,10 @@ says that no mile expires, the balance is still stored and the run logs
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
-`point.recruit.co.jp` with a fresh Browser Run session each. CORE 0170 seeds two
-disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
-submits the normal login form once and stops on any other page.
+`point.recruit.co.jp` with a fresh Browser Run session each and the login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170
+seeds two disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05
+JST. Each run submits the normal login form once and stops on any other page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |

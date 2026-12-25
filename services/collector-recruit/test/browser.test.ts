@@ -275,7 +275,7 @@ test("a value that would press a key is refused before a browser starts", async 
           createTrace("ponta", "synthetic", { sink: { log: () => {}, warn: () => {} } }),
         ),
       ),
-    ).toBe("not-configured");
+    ).toBe("login-unsupported");
   expect(closed).toBe(0);
 });
 

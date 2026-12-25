@@ -5,7 +5,8 @@
 [Recruit observations](../../docs/sources/recruit-point.md) ·
 [Ponta observations](../../docs/sources/ponta.md) ·
 [ADR 0142](../../docs/adr/0142-recruit-point-balances.md) ·
-[ADR 0146](../../docs/adr/0146-ponta-balance.md)
+[ADR 0146](../../docs/adr/0146-ponta-balance.md) ·
+[ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)
 
 One Worker, `kogane-recruit-collector`, reads two member pages of
 `point.recruit.co.jp` with one Recruit ID. Each page is its own connection.
@@ -23,9 +24,14 @@ would let a failure of one page hide the other. The daily cost is two sign-ins.
 
 Each run opens a fresh desktop browser with the `BROWSER` binding. Browser Run
 handles both the normal sign-in and the page. There is no Container, Durable
-Object, saved login, local session transfer or credential in R2. The owner
-supplies `RECRUIT_EMAIL` and `RECRUIT_PASSWORD` as Worker secrets. A missing one
-stops the run before launch.
+Object, saved login, local session transfer or credential in R2.
+
+The run first reads the Recruit ID and password from Recludat's vault with the
+[shared reader](../../packages/collection/src/recludat-login.ts). The `LOGIN`
+binding's `url` property is the sign-in page, and the `IDENTITY` binding gives a
+new identity token for each read. A temporary failure of the vault is asked
+again once, after 60 seconds. Without exactly one login the run stops before a
+browser starts, and nothing is sent to the provider.
 
 1. The run opens the member page. The provider sends a signed-out browser to
    its login form with the request that leads back to that page.
@@ -39,7 +45,7 @@ stops the run before launch.
    after the run has ended.
 3. It waits up to four seconds for the provider to forward itself to the page.
    It clicks nothing else. A CAPTCHA, a code request, a notice to accept or any
-   other page ends the run. Nothing is retried.
+   other page ends the run. Nothing at the provider is retried.
 4. It reads the known cells and closes the browser. It opens no link. The
    history pages ask for another identity check and are never opened.
 
@@ -52,10 +58,10 @@ The Processor owns the schedule. CORE 0170 seeds both jobs **disabled**. Manual
 requests use the same `ScheduledCollection` entrypoint, which takes the
 connection from the job's trigger, and a lease per connection. Only
 `GET /health` is public. Each navigation has a 20-second timeout, and the run
-stops waiting for the page after 150 seconds. The leases do not exclude each
-other: an operator's request can sign in for one connection while the other
-runs. If the provider then ends one session, that run fails and the next one
-starts afresh.
+stops waiting for the page 150 seconds after the login was read. The leases do
+not exclude each other: an operator's request can sign in for one connection
+while the other runs. If the provider then ends one session, that run fails and
+the next one starts afresh.
 
 ## What gets stored
 
@@ -74,7 +80,7 @@ failing:
 
 | Code | Meaning |
 | --- | --- |
-| `not-configured` | A secret is missing or contains a control character such as a line break. No browser was started. |
+| `login-none`, `login-several`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no usable login ([what each means](../collector-yodobashi/README.md#runtime-profile)). No browser was started. |
 | `browser-unavailable` | Browser Run did not start. |
 | `login-form-unsupported` | The login page is not the checked form. Nothing was submitted. |
 | `login-not-submitted` | The login page did not open or could not be filled. Nothing was submitted. |
@@ -90,14 +96,11 @@ displayed date, and the other programs both pages show.
 ## First production check
 
 1. Check that the release applied the
-   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
-   owner set both secrets with `wrangler secret put NAME --name
-   kogane-recruit-collector`, not in the dashboard: a secret saved there stops
-   the next release at this Worker. Never paste values into an issue. The first
-   deployment declares no required secret, because the pinned CLI refuses a new
-   Worker whose required secrets were never set. Afterwards declare both names
-   in `secrets.required` in `wrangler.jsonc` and as `bindings.secret()` in
-   `cloudflare.config.ts`, and regenerate the resource ledger.
+   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
+   [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+   lists the ID of this Worker, and the vault item carries it in its `kogane`
+   field. A Worker that is deleted and created again has a new ID and needs both
+   again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `recruit-point`, then one for `ponta`. If the

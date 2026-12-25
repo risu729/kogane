@@ -168,7 +168,7 @@ export async function openSession(
 ): Promise<MemberSession> {
   // The browser types a line break as Enter, which submits the form unchecked.
   if ([credentials.email, credentials.password].some((value) => !value || /\p{Cc}/u.test(value)))
-    throw new RecruitFailure("not-configured");
+    throw new RecruitFailure("login-unsupported");
   trace.secret(credentials.email);
   trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
