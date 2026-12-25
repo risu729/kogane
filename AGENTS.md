@@ -42,8 +42,8 @@ in [ADR 0047](docs/adr/0047-mcp-client-connection.md).
   the pause. Drop any planned or in-flight work that someone else has already
   done, and update your own branches for what others changed. When another PR
   already makes the same change as yours, keep the better one: close your own
-  with a pointer to it, or raise the pair with the owner if theirs is the weaker
-  one.
+  with a pointer to it, or theirs under the [closing rule](#merging) if it is
+  the weaker one. Raise the pair with the owner if theirs has to stay open.
 - Issues track individual items; the roadmap names which issues belong to which
   phase. Update the issue with progress and the roadmap when a phase's scope or
   order changes. Do not keep a second roadmap in an issue.
@@ -101,8 +101,7 @@ Add the relevant [area labels](docs/ci-cd.md#issue-labels).
 - Container image checks need a Docker daemon
   ([ADR 0043](docs/adr/0043-cf-container-deployment.md)): the container
   collectors' `cf-build` tasks (which run `cf-container-release.mjs validate`)
-  and the Docker-building `dry-run` tasks, including
-  `//experiments/cloudflare-runtime-probe:dry-run`, so also `mise run dry-run`
+  and the Docker-building `dry-run` tasks, so also `mise run dry-run`
   and `hk check --all`. Without a daemon, list those as not run locally and rely
   on hosted CI on the PR's exact head.
 
@@ -207,10 +206,19 @@ to rebase through the PR's rebase checkbox instead of pushing to or updating
 the branch.
 
 After a merge, delete the branch if GitHub did not, and close PRs the merge
-superseded with a comment linking it. An agent never pushes to, closes or
-reopens a PR that is not its own, except to close one its own merged PR
-superseded, or a PR the owner assigned to agents in the roadmap. A branch that
-is the base of an open PR is still in use.
+superseded under the rule below. A branch that is the base of an open PR is
+still in use.
+
+An agent never pushes to, closes or reopens a PR that is not its own, with two
+exceptions: a PR the owner assigned to agents in the roadmap, and closing a PR
+that duplicates another one or is already dealt with, whoever opened it (owner,
+2026-12-25 03:47 UTC: `重複や対応済みのPRは閉じていい`, "You may close PRs that
+are duplicates or already dealt with"). Before closing one, compare it with the
+commit or PR that replaces it: everything it set out to do must be done there.
+Then close it with a comment that says why and links the replacement. If
+something is missing there, or someone still works on the PR, leave it open.
+Never close a release PR or a Renovate PR; Renovate closes its own superseded
+ones.
 
 ## Pull request text
 
@@ -251,7 +259,9 @@ UTC.
   `card-settlement-auto-v1` in
   [ADR 0139](docs/adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers),
   `own-transfer-auto-v1` in
-  [ADR 0154](docs/adr/0154-own-transfer-auto-rule.md))
+  [ADR 0154](docs/adr/0154-own-transfer-auto-rule.md),
+  `securities-trade-auto-v1` in
+  [ADR 0157](docs/adr/0157-trade-events.md#the-writer))
   ([change lifecycle](docs/change-lifecycle.md#grants),
   [agent API](docs/agent-api.md#card-purchase-explanation)). Grants, Access, the
   operator list, secrets and deployment (R4) are never operations

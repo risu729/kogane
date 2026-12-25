@@ -380,6 +380,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0131_moneyforward_detail_balances_policy_1_0_3.sql",
     "0165_myjcb_history_and_document_policies.sql",
     "0181_myjcb_jpoint_history_policy_1_0_3.sql",
+    "0183_st_george_balances_policy_1_1_0.sql",
   ])
     db.exec(
       readFileSync(
@@ -442,6 +443,13 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
         EXPERIMENT_ROOT,
         "../../packages/storage-d1/migrations/core/0179_jmb_miles_activity.sql",
       ),
+      "utf8",
+    ),
+  );
+  // Adds the balance and statement policies of ドコモSMTBネット銀行 (ADR 0161).
+  db.exec(
+    readFileSync(
+      join(EXPERIMENT_ROOT, "../../packages/storage-d1/migrations/core/0184_sumishin_sbi_bank.sql"),
       "utf8",
     ),
   );

@@ -100,3 +100,9 @@
 .profit-loss-currency + .profit-loss-currency {
   margin-top: var(--space-5);
 }
+.profit-loss-trades {
+  min-width: 72rem;
+}
+.profit-loss-trades td {
+  white-space: nowrap;
+}

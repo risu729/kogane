@@ -54,7 +54,7 @@ import {
 } from "../../../packages/read-model/src/index";
 import { balanceProjectionReader, balanceReadConfigured, servableSnapshot } from "./balances-v2";
 import { centralStoreCapabilities } from "./capabilities";
-import { evidenceReader, type ObservationReader, type Overview } from "./observations";
+import { evidenceReader, type ContextRecords, type ObservationReader } from "./observations";
 import type { OperationCall } from "../../../packages/application/src/audit/call.ts";
 
 import { callReadTool, isReadToolName, type ReadToolName } from "./read-tools";
@@ -145,15 +145,18 @@ function failure(
  * outside the grant can neither be named in a context nor move its
  * publication or parser digests.
  */
-async function contextInputs(context: ToolContext, overview: Overview): Promise<ContextInputs> {
+async function contextInputs(
+  context: ToolContext,
+  records: ContextRecords,
+): Promise<ContextInputs> {
   const grant = context.grant;
-  const visibleSources = overview.sources
+  const visibleSources = records.sources
     .map((source) => source.id)
     .filter((id) => grantAllowsSource(grant, id))
     .sort();
   const parseRuns =
     grant.scopes.sources === "*"
-      ? overview.parseRuns
+      ? records.parseRuns
       : await context.reader.sourceParseRuns(visibleSources);
   const marks = await context.reader.publicationMarks(
     grant.scopes.sources === "*" ? null : visibleSources,
@@ -199,8 +202,8 @@ export async function callTool(
 async function proposeTool(body: unknown, context: ToolContext): Promise<ToolResult> {
   const parsed = parseProposalRequest(body, context.grant.budget.maxProposalTargets);
   if (!parsed.ok) return failure(parsed.code, "reconcile.propose", parsed.refs);
-  const overview = await context.reader.overview();
-  const opened = await openContext(context.grant, await contextInputs(context, overview));
+  const records = await context.reader.contextRecords();
+  const opened = await openContext(context.grant, await contextInputs(context, records));
   const outcome = await proposeReconciliation({
     grant: context.grant,
     opened,
@@ -237,10 +240,10 @@ async function agentRead(
     case "kogane.context.open": {
       const parsed = parseOpenBody(body);
       if (!parsed.ok) return failure(parsed.code, "context.open", parsed.refs);
-      const overview = await context.reader.overview();
+      const records = await context.reader.contextRecords();
       const opened = await openContext(
         context.grant,
-        await contextInputs(context, overview),
+        await contextInputs(context, records),
         parsed.value,
       );
       return {
@@ -263,8 +266,8 @@ async function agentRead(
     case "kogane.explain": {
       const parsed = parseExplainRequest(body);
       if (!parsed.ok) return failure(parsed.code, "explain", parsed.refs);
-      const overview = await context.reader.overview();
-      const opened = await openContext(context.grant, await contextInputs(context, overview));
+      const records = await context.reader.contextRecords();
+      const opened = await openContext(context.grant, await contextInputs(context, records));
       // The organization is the observation detail route's read, under the
       // context's identity mode (always `latest` here), so a served graph has
       // the adopted-claim and identity-decision levels.
@@ -332,8 +335,8 @@ export async function queryResponse(
   context: ToolContext,
   request: QueryRequest,
 ): Promise<ToolResult> {
-  const overview = await context.reader.overview();
-  const opened = await openContext(context.grant, await contextInputs(context, overview), {
+  const records = await context.reader.contextRecords();
+  const opened = await openContext(context.grant, await contextInputs(context, records), {
     query: request,
   });
   const outcome = await executeQuery({
@@ -350,7 +353,7 @@ export async function queryResponse(
     projection: balanceReadConfigured(context.env)
       ? holdingsProjection(balanceProjectionReader(context.env))
       : undefined,
-    overview,
+    overview: records,
   });
   if (!outcome.ok) return { status: ERROR_STATUS[outcome.error.code], body: outcome.error };
   return {

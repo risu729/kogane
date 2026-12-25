@@ -1,10 +1,10 @@
 # Collector admin bearer retirement
 
-- Status: done in code; the first slice (13 of 15 registrations) merged
-  2026-10-10 in #665, and the last two (SBI VC, St.George) on 2026-11-08
+- Status: complete. The first slice (13 of 15 registrations) merged 2026-10-10
+  in #665, and the last two (SBI VC, St.George) on 2026-11-08
   ([ADR 0069 amendment](../adr/0069-collector-admin-retirement.md#retirement-of-the-last-two-admin-routes-2026-11-08)).
-  Removing the two remaining secret registrations from the deployed Workers
-  is the only open step.
+  The secrets were gone from every deployed Worker on 2026-12-25
+  ([result](#deletion-result--2026-12-25)).
 - Date: 2026-10-10
 - Decision: [ADR 0069](../adr/0069-collector-admin-retirement.md)
 
@@ -98,3 +98,22 @@ read/write, bank request, deployed recovery proof or secret deletion is claimed.
 Completion evidence must distinguish code merged, code deployed, thirteen
 registrations deleted, and the two deferred recovery consumers. No production
 or deletion claim follows from local CI.
+
+## Deletion result — 2026-12-25
+
+This section was written after the plan. The owner approved deleting the unused
+`ADMIN_TRIGGER_TOKEN` on 2026-12-24.
+
+| Registrations                                                                                                            | Result                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Sony Bank, SMBC Direct, Mizuho, MyJCB, Mobile Suica, Money Forward, SBI Securities, PRESTIA Bank and Vpass (first slice) | deleted by 2026-12-24 18:59 UTC; each has been released again since                                   |
+| GLOBAL PASS, SBI Shinsei and V Point (first slice)                                                                       | deleted by 2026-12-25 00:03 UTC, while no release ran                                                 |
+| V Point Pay (first slice)                                                                                                | gone with its Worker, [deleted 2026-12-24](https://github.com/risu729/infra/actions/runs/51644962318) |
+| St.George `ADMIN_TRIGGER_TOKEN` and SBI VC `ADMIN_TOKEN`                                                                 | already absent on 2026-12-24                                                                          |
+
+Each deletion through the API removed only that binding and made one new
+version. A listing of secret names at 2026-12-25 00:04 UTC found
+`ADMIN_TRIGGER_TOKEN` on none of the 22 `kogane-` Workers. No value was read.
+The commit each Worker ran at the deletion was not recorded. No source or
+configuration names either secret, and
+`tests/collector-admin-retirement.test.ts` keeps it so.

@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { CARD_PURCHASE_WRITER_RELEASE } from "../src/card-purchase.ts";
 import { canonicalDigest } from "../src/context.ts";
 import { OWN_TRANSFER_WRITER_RELEASE } from "../src/own-transfer-proposals.ts";
-import type { AdoptedSelection } from "../src/knowledge-selector.ts";
+import { adoptedSetVersion, type AdoptedSelection } from "../src/knowledge-selector.ts";
 import {
   adaptedKnowledge,
   adaptSelection,
@@ -514,10 +514,14 @@ describe("writer releases", () => {
       setVersion: "b188672a6e01eb9bac4d419441152735fe251e2c93fc27b5dc5eb81fe4e87c65",
       manifestDigest: "3fb91a90437176d387ce9e549125c3566b1e3295a5602fa6f6e4251403a145a1",
     };
-    expect(selection.setVersion).toBe(legacy.setVersion);
+    // The same rows under selector v1 (v2 only reads one more claim book).
+    const { setVersion: _version, cutStanding: _standing, ...body } = selection;
+    expect(
+      await adoptedSetVersion({ ...body, selectorRelease: "knowledge-selector-v1" as never }),
+    ).toBe(legacy.setVersion);
     const state = await fold(selection, "9900");
     expect(state.manifest.writers).toEqual(["card-settlement-review"]);
-    expect(state.manifest.adapterRelease).toBe("reconstruction-adapter-b-v3");
+    expect(state.manifest.adapterRelease).toBe("reconstruction-adapter-b-v4");
     expect(quantityText(cellOf(state).reconstructed)).toBe("9900");
     expect(cellOf(state).applied.refs).toEqual(["ev-new@1#0"]);
     expect(cellOf(state).gaps).not.toContain("writer_unsupported");

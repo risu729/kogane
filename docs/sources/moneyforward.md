@@ -61,7 +61,7 @@ Only five collector read surfaces are allowed.
 4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
    account, since 2026-12-24
 5. The [list of every link](#every-link-listed-and-refreshed-on-2026-12-24),
-   before and after the refresh, since 2026-12-24
+   since 2026-12-25
 
 The months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
@@ -76,8 +76,8 @@ times, status, artifact order, dataset, media type, byte size, SHA-256, failure
 stage. Saving it last prevents incomplete runs being treated as successes based
 only on prefixes.
 
-Complete order: accounts index, the lists of links (if read), then each
-account's detail, its asset history (if read) and its monthly fragments. On
+Complete order: accounts index, then each account's detail, its asset history
+(if read) and its monthly fragments, and last the list of links (if read). On
 R2 write failure, saved artifacts must be a subsequence of that order and
 failures the exact complement of missing items. Distinguish provider read
 failures from R2 write failures, cross-checking status, failure stages/codes,
@@ -319,8 +319,7 @@ row id.
   `アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
 - The `更新` button posts `/faggregation_queue2/{id}` (a refresh request,
   [observed once below](#one-link-refreshed-on-2026-12-24)). The collector does
-  not send it, nor `金融機関からのデータ一括更新`; it refreshes links through
-  [the list of every link](#every-link-listed-and-refreshed-on-2026-12-24).
+  not send it, nor `金融機関からのデータ一括更新`.
 
 The 2026-11-20 and 2026-11-28 captures show one link in `設定エラー` since
 11-01 02:31 JST with its last fetch on 09-22 02:45 JST, and three `正常`.
@@ -394,20 +393,26 @@ recorded, in the owner's signed-in Chrome.
   error, 16 hours later.
 - **Result:** 28 links were pressed one after another. 26 ended normally and two
   with a temporary error. No limit, confirmation or second factor appeared.
-- **Not observed:** a refused press and a limit on presses per day.
+- **Not observed:** a limit on presses per day.
 
-A run stores the event's JSON unchanged (dataset `link-list`).
-`link-list-before.json` is the list before the presses.
-`link-list-after.json` is the last one read while waiting for them, so it exists
-only when a press was accepted; otherwise the first list also holds the next
-planned times. A refresh that fails before the list stores none. No parser reads
-them, so they have no Processor dataset.
+A run stores the event's JSON unchanged as `link-list.json` (dataset
+`link-list`). The runs of 2026-12-25 before that name have it as
+`link-list-before.json`. No parser reads it, so it has no Processor dataset.
+Compare it with the run before to see what MoneyForward updated by itself.
 
-Compare the first list with the run before to see what MoneyForward updated by
-itself, with two exceptions that look the same but are Kogane's presses: an
-update that ended after the wait, and the presses of a run that failed later,
-which stores no artifact at all. Recorded presses are in `provider_logins`, for
-EPOS only.
+### Presses from the collector are refused (2026-12-25)
+
+The run of 2026-12-25 09:51 UTC pressed 20 links from the collector's Worker.
+Every `POST /accounts/aggregate/{id}` was answered with 403 and HTML within a
+few milliseconds, while the sign-in and the list on the same host worked in the
+same run. One such request
+without a session, sent from elsewhere, got Cloudflare's block page ("Sorry, you
+have been blocked"). So the refusal most likely comes from a security service in
+front of MoneyForward's API. No press was accepted.
+
+Kogane does not try to get around it. The collector no longer sends presses
+([ADR 0132](../adr/0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).
+The 28 presses of 2026-12-24 were made in the owner's Chrome.
 
 ### The account site signs in with a script (read 2026-12-24)
 
@@ -435,7 +440,7 @@ without a session it answers 401.
 
 In that run the ID sign-in accepted the passkey session at once, without the
 account selector or any question. Not observed: which answer sets the site's
-session cookie, and a run that has links to press.
+session cookie.
 
 ## A securities account has no ledger (observed 2026-12-24)
 
@@ -485,6 +490,106 @@ run logs `moneyforward-asset-history-unavailable` with the account's ordinal and
 a reason and goes on without it, and a refused answer's cookies are ignored so
 that it can't end the run's session. No parser reads it, so it has no Processor
 dataset. Before a link is deleted, check that its last run stored this file.
+
+## Which accounts stay linked (owner, 2026-12-24 and 2026-12-25)
+
+The free plan shows four accounts at a time, and the collector reads the
+transactions, balances and asset history of those only. MoneyForward's pages
+offer no way to swap them: they say that adding another account needs a premium
+plan or the deletion of a link, and that a deletion erases the account's stored
+transactions, balances and asset history and can't be undone (read 2026-12-25).
+The owner decided (2026-12-24 14:35 UTC, 2026-12-25 06:21 UTC):
+
+- An account Kogane collects directly is unlinked once the conditions below
+  hold. An account whose only source is MoneyForward stays linked.
+- A free slot goes first to an account that is already collected directly, to
+  compare the two before its link is deleted. An account without a direct
+  collector comes last, because it would hold the slot until its link is
+  deleted.
+- An agent may delete a link without asking the owner once both hold: the direct
+  collector has been checked to collect everything of the account, without gaps
+  and on a schedule that goes on; and the last run before the deletion is sealed
+  and holds the account's `asset-history` file. The owner is told afterwards. If
+  either is unclear, or MoneyForward holds something Kogane does not, ask first.
+  The owner gave this as an exception to the read-only rule for provider pages
+  in [AGENTS.md](../../AGENTS.md).
+
+## A bank's new product is noticed by its kind (2026-12-24)
+
+A bank's table names each product's kind in `種類`. Kogane publishes only the
+bank's total, so a term deposit or a loan there would change one number and
+nothing else. Each successful run therefore reports the usage check
+`bank-product` ([ADR 0152](../adr/0152-usage-checks.md),
+`services/collector-moneyforward/src/usage-check.ts`), read from the detail
+pages it already holds, once per bank under the account's opaque identity:
+
+- `unused`: every row is an ordinary deposit (`普通`, `…普通預金`, `外貨`) that
+  is not overdrawn, or shows `0円`.
+- `in_use`: a row has another kind, with an amount or `-`, or the page has a
+  `portfolio_det_…` section other than the deposits.
+- `unreadable`: the page has another shape or is cut short.
+
+PRESTIA's `外貨定期預金` is known on PRESTIA's page only. Securities and card
+pages get no answer; those providers' own collectors watch them. A failed run
+keeps no page and answers nothing, and so does a run without account identities.
+The kinds come from the newest stored page of each account, counted on
+2026-12-24.
+
+This matters for SMBC, whose own collector has no scheduled run: this check is
+the only daily sight of a new product there. Its limits:
+
+- The collector reads the accounts shown on `/accounts`, which on the free
+  membership are only some of the linked ones. A bank that loses its place stops
+  answering, so the check reads `overdue` from 35 days after its last answer, or
+  stays `in_use`, until 70 days. That is also what a deliberate swap looks like.
+- A link in error keeps showing its last fetched page, so `unused` is then as
+  old as that fetch. `providerLinkErrors` in the status view names such a link.
+- The label MoneyForward gives an SMBC term deposit has not been seen. A deposit
+  folded into the `外貨` row would not show.
+
+## The MCP connector is a separate, narrower surface (2026-12-23)
+
+A read-only MoneyForward ME connector offered in the Muse assistant
+([official help](https://support.me.moneyforward.com/hc/ja/articles/63466971525785))
+was inventoried by calling it on 2026-12-23 JST
+([#2140](https://github.com/risu729/kogane/issues/2140)). Kogane does not use
+it: the collector above signs in with its own passkey and reads the web pages.
+The error metadata names the server `money-forward-me-mcp` version `1.0.0`. The
+account was on the free plan, and every window below is that plan's.
+
+| Tool                                   | Input                                | Answer                                                                                                                                    | Observed window                                                |
+| -------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `list_asset_balances`                  | 1 to 12 dates                        | per date and category, each account's `name` and `amount`                                                                                 | six months back                                                |
+| `list_asset_holdings`                  | none                                 | `name`, `asset_category`, `institution_name`, `account_name`, `current_value`; at most 10,000                                             | the latest stored values only                                  |
+| `list_household_summaries_by_category` | 1 to 24 months                       | per month, `income` and `expenses` by top-level category name                                                                             | about 12 months, from the tool's text; no refusal was observed |
+| `list_transactions`                    | an inclusive range of up to 184 days | `date`, `type`, `amount`, `description`, `category`, `subcategory`, account and institution name; over 500 matches is an error, no paging | one year back                                                  |
+
+Every amount is integer JPY, converted where the original was points or a
+foreign currency; the original currency, amount and rate are not returned.
+`list_transactions` leaves transfers out. No tool returns an ID or a time of
+last fetch. Kogane's collection compares like this:
+
+| Gap in the connector | What Kogane has                                                                                                                                                                                       | Improvement for Kogane                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Identity             | A stable hashed key per account (an unkeyed SHA-256 of the account and service IDs); no transaction or holding ID either, because the pages show none                                                                                                      | None                                                                                           |
+| Freshness            | The last fetch and link status of each institution the accounts index shows in full ([above](#link-status-observed-on-2026-11-28)), and in each run the stored [list of every link](#every-link-listed-and-refreshed-on-2026-12-24); no `asOf` per balance                                                     | None                                                                                           |
+| Currency             | JPY too, except that points keep their quantity, and the stored page has the rate ([detail measures](#detail-measures-observed-on-2026-11-09-and-verified-on-2026-11-10)). Original currencies come from the direct collectors | None                                                                                           |
+| Transfers            | Every row a calendar fragment shows, as a signed amount. The parser does not mark transfers, and whether the fragments leave any out was not checked                                                  | None                                                                                           |
+| History              | Transactions of 12 calendar months in each run for an account with a ledger, and every earlier capture kept. Published balances start at the first capture, but each run also stores every account's daily totals ([above](#daily-asset-history-observed-2026-12-24)), about 290 days when observed, which no parser reads yet | None from the connector, whose six months are shorter. Reading the stored totals would be one ([#2282](https://github.com/risu729/kogane/issues/2282)) |
+| Volume caps          | Requests are per account and month, and no cap on the rows of a fragment has been observed                                                                                                            | None                                                                                           |
+| Categories           | None: a calendar row has only a description and an amount, and the household summaries are not read                                                                                                   | None now: no page or roadmap unit uses a spending category                                     |
+
+`list_asset_holdings` returns a value per holding, while the collector publishes
+an institution's totals and no securities positions (the stored detail page of a
+securities account has a table of them that no parser reads). The direct
+collectors are the source for holdings, so this adds nothing where one reads the
+institution.
+
+So the connector shows no value that the collector should start reading now. If
+spending by category becomes a goal, look first for a web page the collector can
+read it from: a connector row cannot be matched to a stored one by ID. History
+beyond 12 months and accounts that are entered by hand stay with
+[#452](https://github.com/risu729/kogane/issues/452).
 
 ## Runtime feasibility and recommendation
 

@@ -48,6 +48,9 @@ const missing = (type: ProviderDataTypeEntry["type"], issue: number): ProviderDa
 export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   Record<string, readonly ProviderDataTypeEntry[]>
 > = {
+  // Mails about uses of cards that `vpass` and `myjcb` collect. SMBC Card's
+  // return notice has another subject and is not read (ADR 0159).
+  "card-use-notice": [partial("card_usage", ["card-use-notice"], 1979)],
   // EPOS Net only exposes the selected usage months and the visible first
   // points/history pages. There is no proof of an exhaustive transaction feed.
   epos: [
@@ -290,17 +293,30 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("term_deposit", 1243),
     partial("document", ["sony-bank-document-metadata"], 1250),
   ],
-  // St.George: account balances and the first page of each account's history;
-  // dated history, term deposits, eStatements and other account kinds are not
+  // St.George: account balances and the seven years of posted history the bank
+  // keeps; pending rows, term deposits, eStatements and other account kinds are not
   // collected (docs/sources/st-george.md, #450). The portfolio of 2026-12-25
   // held no term deposit (#1244). This catalogue describes offered types, not
   // live holdings, so term_deposit stays not_collected; a usage check watches
   // for the first account of another kind (usage-checks.ts).
   "st-george": [
     collected("balance", ["st-george-balances"]),
-    partial("cash_movement", ["st-george-transactions"], 450),
+    collected("cash_movement", ["st-george-transactions"]),
     missing("term_deposit", 1244),
-    missing("document", 450),
+    missing("document", 1254),
+  ],
+  // ドコモSMTBネット銀行: the yen ordinary deposit of the main account and the 13
+  // months its statement page offers (ADR 0161). Other deposits and loans are
+  // not read; usage checks watch the balance page for them. The points are
+  // stored without a parser (docs/sources/sumishin-sbi-bank.md).
+  "sumishin-sbi-bank": [
+    partial("balance", ["sumishin-sbi-bank-balance"], 456),
+    collected("cash_movement", ["sumishin-sbi-bank-activity"]),
+    missing("card_usage", 456),
+    missing("term_deposit", 456),
+    missing("reward_balance", 456),
+    missing("reward_activity", 456),
+    missing("reward_expiry", 456),
   ],
   // V Point: balances by kind with expiry, and history pages
   // (docs/sources/v-point.md §4).

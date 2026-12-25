@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import {
@@ -9,6 +9,10 @@ import {
 import { SmartExFailure } from "../src/collection";
 import type { Target } from "../src/targets";
 import worker, { alarmCollection } from "../src/worker";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 
 const launched = async () => ({
   signIn: async () => {},
@@ -91,14 +95,42 @@ test("a verification request fails the run under its own code", async () => {
   }
 });
 
-test("an unconfigured Worker starts no browser", async () => {
+test("signs in with the login that the vault gives for the sign-in page", async () => {
   const launch = vi.fn(launched);
-  for (const key of ["SMART_EX_ID", "SMART_EX_PASSWORD"]) {
-    const result = await alarmCollection({ ...env, [key]: "" }, false, { launch });
-    expect(result.status).toBe("failed");
-    expect((await terminalOf(result)).safeErrorCode).toBe("not-configured");
+  expect((await alarmCollection(env, false, { launch })).status).toBe("completed");
+  expect(launch).toHaveBeenCalledOnce();
+  expect(launch.mock.calls[0]).toMatchObject([
+    env.BROWSER,
+    { memberId: "9000000001", password: "synthpw1" },
+    {},
+  ]);
+});
+
+test("the time spent on reading the login is not taken from the collection", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const slow: OidcTokenBinding = {
+      getToken: async () => {
+        vi.setSystemTime(Date.now() + 250_000);
+        return "synthetic-token";
+      },
+    };
+    const result = await alarmCollection({ ...env, IDENTITY: slow }, false, { launch: launched });
+    expect(result.status).toBe("completed");
+  } finally {
+    vi.useRealTimers();
   }
+});
+
+test("a login that is not given starts no browser and leaves a failed run", async () => {
+  const launch = vi.fn(launched);
+  const refused = { ...env, IDENTITY: identity("another-token") };
+  const result = await alarmCollection(refused, false, { launch });
+  expect(result.status).toBe("failed");
   expect(launch).not.toHaveBeenCalled();
+  const manifest = await terminalOf(result);
+  expect(manifest.safeErrorCode).toBe("login-refused");
+  expect(manifest.artifacts).toHaveLength(0);
 });
 
 test("a write failure yields no reference to an unwritten terminal", async () => {

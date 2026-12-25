@@ -360,13 +360,7 @@ test("published security fingerprint is refused end-to-end without a writer or c
   if (result.status !== "ok") throw Error("unexpected");
   expect(result.manifest.rows[0]!.reasons).toContain("identity_fingerprint_only");
   expect(result.manifest.rows[0]!.reasons).not.toContain("family_mismatch");
-  expect(result.generationGates).toEqual([
-    "security_book_unsupported",
-    "security_selector_unsupported",
-    "security_event_vocabulary_missing",
-    "security_class_unknown",
-    "wrapper_unknown",
-  ]);
+  expect(result.generationGates).toEqual(["security_class_unknown", "wrapper_unknown"]);
   expect(result.writerEnabled).toBe(false);
   db.close();
 });

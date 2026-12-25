@@ -33,7 +33,7 @@ const policy = (
 });
 
 // The closed default opt-ins of migrations 0080, 0088, 0090, 0092, 0094, 0095, 0096,
-// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163, 0166, 0175 and 0179, plus Sony 0089 and the SBI income
+// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163, 0166, 0175, 0179 and 0184, plus Sony 0089 and the SBI income
 // parser pin moved by 0104.
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
@@ -69,6 +69,15 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
       required_parser_version: dataset === "miles-balance" ? "2.1.0" : null,
       replaces_previous_on_complete_empty: 0,
       snapshot_selection: dataset === "miles-balance" ? 1 : 0,
+      updated_at_ms: 1798156800000,
+    }),
+  ),
+  ...["activity", "balance"].map((dataset) =>
+    policy("sumishin-sbi-bank", dataset, "sumishin-sbi-bank-" + dataset, {
+      policy_id: "coverage-v1",
+      required_parser_version: dataset === "balance" ? "1.0.0" : null,
+      replaces_previous_on_complete_empty: 0,
+      snapshot_selection: dataset === "balance" ? 1 : 0,
       updated_at_ms: 1798156800000,
     }),
   ),

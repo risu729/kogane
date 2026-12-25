@@ -45,6 +45,7 @@ export const SNAPSHOT_DATASETS = [
   ["wester-points-balance", "points-balance"],
   ["yodobashi-balance", "balance"],
   ["st-george-balances", "account-snapshot"],
+  ["sumishin-sbi-bank-balance", "balance"],
   ["prestia-bank-balances", "prestia-bank-balance-html"],
 ] as const;
 

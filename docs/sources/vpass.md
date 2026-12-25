@@ -1,5 +1,30 @@
 # Vpass
 
+## 2026-12-25: Card-use notice mail
+
+SMBC Card's ご利用通知サービス mails each use within one to three minutes, from
+`statement@vpass.ne.jp` with the subject `ご利用のお知らせ【三井住友カード】`.
+The 40 mails of the five weeks before 2026-12-25 pass DKIM and DMARC for
+`vpass.ne.jp`. The text part has one line each:
+
+- `ご利用カード：` the card's product name
+- `◇利用日：YYYY/MM/DD HH:MM`
+- `◇利用先：` the shop, sometimes with the payment method after `／`
+- `◇利用取引：` `買物`, `取消` or `返品`
+- `◇利用金額：` `N円`, or `N.NNJPY` for some foreign shops
+
+The mail says that it reports an authorization and settles neither the use nor
+the bill, and that recurring payments and some electronic money (ETC, PiTaPa)
+are not notified. A 取消 prints the time of the cancellation, not of the use,
+and its amount has been seen with either sign. The one 返品 seen came under
+another subject, `ご利用明細のお知らせ`, which is not read.
+
+The same uses appeared in Kogane 51 to 136 hours after the mail, all 28 with an
+equal amount and a date at most one day apart. Three statement rows had no mail.
+The mail and the site print the card name differently (character width, spaces,
+a `／` suffix, `VISA` for `V`). [ADR 0159](../adr/0159-card-use-notice-mails.md)
+decides what Kogane does with the mails.
+
 ## 2026-11-19: Card product names in the stored credit captures
 
 A counts-only read of the stored `credit/authori.json` and `credit/revo.json`

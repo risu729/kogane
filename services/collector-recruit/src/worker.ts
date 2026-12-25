@@ -5,15 +5,57 @@ import {
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
+import {
+  LoginReadFailure,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
-import { collect, RecruitFailure } from "./collection";
+import { collect, type Collection } from "./collection";
 import { sourceForCron, type Source } from "./inquiry";
 import { persistRecruitRun } from "./storage";
 
 interface Dependencies {
   launch: typeof openSession;
   persist: typeof persistRecruitRun;
+}
+
+/** Reads the login before anything contacts the provider (ADR 0160). */
+async function signInAndCollect(
+  env: Env,
+  source: Source,
+  signal: AbortSignal,
+  trace: ReturnType<typeof createTrace>,
+  launch: typeof openSession,
+): Promise<Collection> {
+  let login: Awaited<ReturnType<typeof readPasswordLogin>>;
+  try {
+    login = await readPasswordLogin({
+      // The generated type knows the binding, not the other repository's entrypoint.
+      vault: env.LOGIN as unknown as RecludatVault,
+      identity: env.IDENTITY,
+      trace,
+      signal,
+    });
+  } catch (error) {
+    if (!(error instanceof LoginReadFailure)) throw error;
+    return { error: error.code, closeFailed: false };
+  }
+  const { username: email, password } = login;
+  const beforeLogin = async () => {
+    signal.throwIfAborted();
+    await recordProviderLogin(env.SCHEDULE_DB, source, "recruit-id");
+    signal.throwIfAborted();
+  };
+  // The time limit of the collection starts here: waiting for the vault uses none of it.
+  return collect(
+    source,
+    new Date().toISOString(),
+    () => launch(env.BROWSER, source, { email, password, beforeLogin }, trace),
+    Date.now,
+    signal,
+  );
 }
 
 async function execute(
@@ -26,31 +68,7 @@ async function execute(
     const runId = crypto.randomUUID();
     const trace = createTrace(source, runId);
     const startedAt = new Date().toISOString();
-    const data = await collect(
-      source,
-      startedAt,
-      () => {
-        // A new Worker is deployed disabled before the owner provisions either secret.
-        const { RECRUIT_EMAIL: email, RECRUIT_PASSWORD: password } = env;
-        if (!email || !password) throw new RecruitFailure("not-configured");
-        return launch(
-          env.BROWSER,
-          source,
-          {
-            email,
-            password,
-            beforeLogin: async () => {
-              signal.throwIfAborted();
-              await recordProviderLogin(env.SCHEDULE_DB, source, "recruit-id");
-              signal.throwIfAborted();
-            },
-          },
-          trace,
-        );
-      },
-      Date.now,
-      signal,
-    );
+    const data = await signInAndCollect(env, source, signal, trace, launch);
     signal.throwIfAborted();
     const outcome = {
       runId,

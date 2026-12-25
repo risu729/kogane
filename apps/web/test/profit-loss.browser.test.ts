@@ -82,6 +82,68 @@ const sale = (id: number, date: string, gain: string) => ({
 });
 const SALES = [sale(12, "2099-09-01", "-8000"), sale(11, "2099-05-01", "20000")];
 
+const coinDay = (
+  id: number,
+  date: string,
+  quantity: string,
+  amounts: [value: string | null, cost: string | null, gain: string | null],
+  reasonCode: string | null = null,
+) => {
+  const [value, cost, gain] = amounts;
+  return {
+    date,
+    capturedAt: `${date}T12:00:00Z`,
+    ref: `balance:${id}`,
+    quantity,
+    value,
+    cost,
+    gain,
+    reasonCode,
+  };
+};
+/** Two days, one missing, two more; on the newest the balance is not explained. */
+const COIN_DAYS = [
+  coinDay(5, "2099-12-30", "0.6", ["700000", null, null], "balance_not_explained_by_trades"),
+  coinDay(4, "2099-12-29", "0.5", ["612345.5", "500000", "112345.5"]),
+  coinDay(3, "2099-12-28", "0.5", ["590000", "500000", "90000"]),
+  coinDay(2, "2099-12-26", "0.5", ["480000", "500000", "-20000"]),
+  coinDay(1, "2099-12-25", "0.5", ["510000", "500000", "10000"]),
+];
+const fill = (id: number, quantity: string, commission = "0") => ({
+  ref: `transaction:${id}`,
+  quantity,
+  price: "1000000",
+  commission,
+});
+const COIN_TRADES = [
+  {
+    executedAt: "2099-12-20T09:00:00+09:00",
+    direction: "sell",
+    quantity: "0.5",
+    yen: "550007",
+    soldCost: "500000",
+    gain: "50007",
+    heldQuantity: "0.5",
+    heldCost: "500000",
+    realisedGain: "50007",
+    reasonCode: null,
+    fills: [fill(22, "0.2", "3"), fill(23, "0.3", "4")],
+  },
+  {
+    executedAt: "2099-12-01T09:00:00+09:00",
+    direction: "buy",
+    quantity: "1",
+    yen: "1000000",
+    soldCost: null,
+    gain: null,
+    heldQuantity: "1",
+    heldCost: "1000000",
+    realisedGain: "0",
+    reasonCode: null,
+    fills: [fill(21, "1")],
+  },
+];
+
 describe.if(runnable)("gains over time", () => {
   let server: ReturnType<typeof Bun.serve>;
   let origin: string;
@@ -91,10 +153,11 @@ describe.if(runnable)("gains over time", () => {
   let invalid = false;
   let dollars = false;
   let replaced = false;
+  let unknownCost = false;
   const requests: URL[] = [];
   beforeEach(() => {
     advertised = true;
-    empty = unstated = invalid = dollars = replaced = false;
+    empty = unstated = invalid = dollars = replaced = unknownCost = false;
     requests.length = 0;
   });
   /** The page's items behind `offset`, `size` a page, as the server pages them. */
@@ -157,6 +220,38 @@ describe.if(runnable)("gains over time", () => {
             ...paged(items, url, size),
           };
           expect(validApiResponse(url.pathname, answer, "full")).toBe(true);
+          return Response.json(answer);
+        }
+        if (url.pathname === "/api/v2/bitcoin-gains") {
+          const view = url.searchParams.get("view")!;
+          const trades = COIN_TRADES.map((trade, index) =>
+            unknownCost && index === 0
+              ? {
+                  ...trade,
+                  soldCost: null,
+                  gain: null,
+                  heldCost: null,
+                  realisedGain: null,
+                  reasonCode: "balance_not_explained_by_trades",
+                }
+              : trade,
+          );
+          const answer = {
+            apiVersion: 2,
+            source: "sbi-vc-trade",
+            instrument: "BTC",
+            method: "moving-average",
+            // The trades answered after a newer balance was stored.
+            capturedAt: empty
+              ? null
+              : replaced && view === "trades"
+                ? "2099-12-30T12:05:00Z"
+                : "2099-12-30T12:00:00Z",
+            tradesCapturedAt: empty ? null : "2099-12-30T12:00:00Z",
+            view,
+            ...paged(empty ? [] : view === "days" ? COIN_DAYS : trades, url, 100),
+          };
+          expect(validApiResponse(url.pathname, answer)).toBe(true);
           return Response.json(answer);
         }
         if (url.pathname.startsWith("/api/"))
@@ -262,10 +357,54 @@ describe.if(runnable)("gains over time", () => {
     await page.close();
   });
 
+  test("draws the BTC gain, its value beside its cost, and each trade", async () => {
+    const page = await open();
+    const gain = page.getByRole("slider", { name: /^持っている BTC の含み損益/u });
+    // The newest day has no gain, so the line ends on the day before.
+    expect(await gain.getAttribute("aria-valuetext")).toBe("2099-12-29: 含み損益 112,345.5 円");
+    // The day without a balance breaks the line.
+    const line = await gain.locator("path.chart-line").getAttribute("d");
+    expect(line!.split("M")).toHaveLength(3);
+    await page.getByText("1 日分は含み損益を計算できません。").waitFor();
+    const value = page.getByRole("slider", { name: /^BTC の評価額と買った値段/u });
+    expect(await value.getAttribute("aria-valuetext")).toBe(
+      "2099-12-30: 評価額 700,000 円、買った値段 計算できません",
+    );
+    await page.getByText("BTC の日ごとの数字 5 日分").click();
+    const days = page.getByRole("region", { name: "BTC の日ごとの数字" });
+    expect(await days.getByRole("row").nth(1).innerText()).toContain(
+      "残高が売買の記録と合いません",
+    );
+    const realised = page.getByRole("slider", { name: /^BTC を売って確定した損益の積み上げ/u });
+    expect(await realised.getAttribute("aria-valuetext")).toBe(
+      "2099-12-30: 確定した損益の積み上げ 50,007 円",
+    );
+    const trades = page.getByRole("region", { name: "BTC の売買の一覧" });
+    expect(await trades.getByRole("row").nth(1).innerText()).toContain("50,007 円");
+    expect(await trades.getByRole("link", { name: "約定の記録 2" }).getAttribute("href")).toBe(
+      "/observations/transaction/23",
+    );
+    await page.close();
+  });
+
+  test("a sale of an unknown cost leaves no realised BTC total", async () => {
+    unknownCost = true;
+    const page = await open();
+    await page.getByText("損益を計算できない売却があるため").waitFor();
+    expect(await page.getByRole("slider", { name: /^BTC を売って確定した/u }).count()).toBe(0);
+    const trades = page.getByRole("region", { name: "BTC の売買の一覧" });
+    expect(await trades.getByRole("row").nth(1).innerText()).toContain(
+      "残高が売買の記録と合いません",
+    );
+    await page.close();
+  });
+
   test("refuses pages of two captures instead of joining them", async () => {
     replaced = true;
     const page = await open();
-    await page.getByText("読み込んでいる間に新しい記録が届きました。").waitFor();
+    const refusals = page.getByText("読み込んでいる間に新しい記録が届きました。");
+    await refusals.nth(1).waitFor();
+    expect(await page.getByRole("region", { name: "BTC の売買の一覧" }).count()).toBe(0);
     expect(await page.getByRole("region", { name: "配当の一覧" }).count()).toBe(0);
     await page.close();
   });
@@ -289,6 +428,8 @@ describe.if(runnable)("gains over time", () => {
     await page.getByText("SBI証券の週ごとの記録がまだありません。").waitFor();
     await page.getByText("売却の記録はありません。").waitFor();
     await page.getByText("配当の記録はありません。").waitFor();
+    await page.getByText("BTC の残高の記録がまだありません。").waitFor();
+    await page.getByText("BTC の売買の記録はありません。").waitFor();
     expect(await page.getByRole("slider").count()).toBe(0);
     await page.close();
   });

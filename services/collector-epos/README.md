@@ -66,17 +66,19 @@ are still unverified.
 
 ## First production check
 
+The login got no answer in both production collections of 2026-12-24
+([route check](../../docs/sources/epos.md#route-check-2026-12-24-utc-browser-run-login-gets-no-answer)).
+Do not request another one without the owner's approval. The steps below apply
+once a route is approved.
+
 1. Verify that the Worker, the Processor binding and the disabled schedule
    deployed. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and the owner
-   provisioned both secrets. Never paste values into an issue. The first
-   deployment deliberately has no required secret bindings. The pinned CLI
-   refuses a new Worker with required secrets that have never been provisioned.
-   Keep the job disabled and the runtime check in place. After provisioning,
-   declare both names in `secrets.required` in `wrangler.jsonc` and as
-   `bindings.secret()` in `cloudflare.config.ts`, regenerate the resource ledger
-   and verify the deployment before enabling the schedule. The example file
-   supplies synthetic values for local tests only.
+   provisioned both secrets. Never paste values into an issue. Both are required
+   in the configuration, so a deployment without them fails. To replace one, use
+   `wrangler secret put`, because a value saved in the dashboard
+   [stops the next release](../../docs/ci-cd.md#a-worker-last-edited-in-the-dashboard).
+   The example file supplies synthetic values for local tests only.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request a single `collect` for `epos`. If the provider asks for

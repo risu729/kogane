@@ -74,8 +74,12 @@ import {
 } from "./time.ts";
 import { absentQuantity, exactQuantity, normalizeDecimal, type Quantity } from "./values.ts";
 
-/** The release of this module's selection rules; pinned in every manifest that reads it. */
-export const KNOWLEDGE_SELECTOR_RELEASE = "knowledge-selector-v1";
+/**
+ * The release of this module's selection rules; pinned in every manifest that
+ * reads it. v2 reads claims of the book `security-quantity`, which v1 reported
+ * unsupported because nothing wrote them (ADR 0157).
+ */
+export const KNOWLEDGE_SELECTOR_RELEASE = "knowledge-selector-v2";
 /** The shape of the loaded rows this module takes. */
 export const ADOPTED_SELECTION_INPUT = "adopted-selection-input-v1";
 /** The shape of what it returns. */
@@ -581,7 +585,7 @@ export const IDENTITY_CHANGE_REASONS = [
 export type IdentityChangeReason = (typeof IDENTITY_CHANGE_REASONS)[number];
 
 export const UNSUPPORTED_REASONS = [
-  /** A claim in a book no writer is admitted for (`security-quantity`). */
+  /** A claim in a book outside the contract. */
   "book_unsupported",
   /** A stored claim key that is not a canonical consumption key. */
   "claim_key_unreadable",
@@ -1355,7 +1359,6 @@ function selectBody(input: SelectorInput): AdoptedSelectionBody {
         markUnsupported(ref, "book_unsupported");
         continue;
       }
-      if (claim.book === "security-quantity") markUnsupported(ref, "book_unsupported");
       if (parseConsumptionKey(claim.consumptionKey) === null)
         markUnsupported(ref, "claim_key_unreadable");
       claims.push({

@@ -1,7 +1,6 @@
 # ADR 0158 – Read recent months daily and everything twice a month
 
-- Status: proposed until the PR merges. The owner approved the proposal on
-  2026-12-24 14:45 UTC.
+- Status: accepted (owner, 2026-12-24 14:45 UTC)
 - Date: 2026-12-24 UTC
 - Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade,
   SBI Securities, Sony Bank and Money Forward. GLOBAL PASS already does the
