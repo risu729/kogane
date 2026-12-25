@@ -69,6 +69,10 @@ const ALL_PAGES = [0, -1] as const;
  * current keys?"), D1's statistics-free planner probes the revision's key
  * index once for every current key, for every live key: seconds at a few
  * thousand events (docs/read-model.md, "Cost").
+ *
+ * That check is an anti-join, not a row-value `NOT IN`: for every key without a
+ * match, `NOT IN` reads all of `held_current` again to look for a NULL, and
+ * every key of a superseded or retired revision is without one.
  */
 export const STALE_CARD_PURCHASE_KEYS_SQL = `WITH current_keys AS MATERIALIZED (
          SELECT recognition_key FROM ${ALL_CURRENT_USAGE}
@@ -91,8 +95,10 @@ export const STALE_CARD_PURCHASE_KEYS_SQL = `WITH current_keys AS MATERIALIZED (
        FROM current_card_purchase_keys k
        JOIN current_card_purchase_recognitions c
          ON c.event_id = k.event_id AND c.revision = k.revision
+       LEFT JOIN held_current holder
+         ON holder.event_id = k.event_id AND holder.revision = k.revision
        WHERE c.state IN ('authorized', 'captured')
-         AND (k.event_id, k.revision) NOT IN (SELECT event_id, revision FROM held_current)
+         AND holder.event_id IS NULL
        ORDER BY k.event_id, k.recognition_key
        LIMIT ?3`;
 

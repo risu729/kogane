@@ -453,7 +453,12 @@ ranking still visits their whole published history. The Vpass ranking starts
 from [each card-month's newest captures](#vpass-statement-slots). The artifact
 and run lookups use their primary keys through the visibility views. The
 stale-key read and the unrecognised count use the same two selections.
-The stale-key read still checks every live recognition key. See
+The stale-key read still checks every live recognition key, by an anti-join on
+the revisions that hold a current key. Until 2026-12-25 it used a row-value
+`NOT IN`, for which SQLite reads the whole held set again for each key without a
+match, that is for every key of a superseded or retired revision.
+`tick-rows-read.test.ts` adds 550 such keys to a store with 55 live ones: the
+read grows by about 4 rows a key, the `NOT IN` text by about 100. See
 [ADR 0129](adr/0129-d1-rows-read-latest-state.md#parser-specific-capture-lookups-2026-12-21).
 `card-usage-scale.test.ts` compares every read with the shipped text
 (`card-usage-legacy-sql.ts`) on a smaller store and fails on a plan that scans
@@ -562,7 +567,7 @@ their reward claims per day), copied into Miniflare D1:
 | `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |     79 (24,401) |   1.00 | 3 / 3         |
 | `currentRewardBucketsSql("memo")`    | `captureRewardInput` |     60 (8,571) |     60 (17,101) |   1.00 | 2 / 2         |
 | the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
-| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  | 6,546 (13,516) |  9,578 (24,089) |   1.46 | 5 / 5         |
+| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  | 6,279 (13,516) |  9,248 (24,089) |   1.47 | 5 / 5         |
 | `currentCardUsageSql` page           | `cardPurchaseSweep`  | 5,755 (12,725) |  8,626 (23,137) |   1.50 | 68 / 85       |
 | `BALANCE_COVERAGE_SQL`               | `captureFixedInput`  |            224 |             224 |   1.00 | 2 / 2         |
 | Vpass binding insert                 | `identitySweep`      |     3 (75,890) |     3 (283,740) |   1.00 | (insert)      |
