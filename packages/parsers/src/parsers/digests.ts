@@ -191,7 +191,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sbi-shinsei-monthly-report.ts":
       "c2e459ad22ca534bc5a143d98092e1e58d5d889c95006159d46bac28a5e2d34b",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-savings-activity.ts":
-      "20b11cd373447cdb97ea9127c1c68ff6961a8673adef7bb422b6d5706979d033",
+      "18bb28327e2281f5203cef4f91567cfd9e8c2bbf24883e37223508c0f7cd4bec",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-top-balances-and-activity.ts":
       "09be9df1bab1d5ed7aec8576dec0948ae92cebf95c088a1ac01db4d91e6f5f34",
     "poc/observation-pipeline/src/parsers/sbi-shinsei-yen-deposit-account.ts":
@@ -253,7 +253,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/pdf-text.ts":
       "a0521d736fcde49e95d2e4a99849e1f6477838a406685b0073d800502368c5e4",
     "poc/observation-pipeline/src/sbi-shinsei-period-contract.ts":
-      "4700253c653f928185ec45e38deb598d03b446e4dfad48427ab688c00174cf28",
+      "48e0e30d983da7313454d9b3a861c80b56e04c8fba8548039e9ca054812d2116",
     "poc/observation-pipeline/src/scheduled-payment.ts":
       "c5780464419276cdaac1f49fa3610011872a1d17320e62718e83cc5acf897c68",
     "poc/observation-pipeline/src/st-george-contract.ts":
@@ -1123,8 +1123,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sbi-shinsei-savings-activity": {
-      version: "0.1.0",
-      codeDigest: "f5167ba170bc6b863ef77303bfb52f9b98834228bd684a69e1dae9cc27079877",
+      version: "0.1.1",
+      codeDigest: "5877e951f7859724db911f8211fad45febe956af0847552154784a7a1622b18c",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

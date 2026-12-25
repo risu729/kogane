@@ -17,6 +17,19 @@ export interface SavingsPeriodRow {
   balance: string;
   tradeTypeCode: string;
 }
+/**
+ * How far past the period's end a row may be dated. On a weekend the bank seems
+ * to list a movement under its next business day's date already, inferred from
+ * the order of its references (issue 2027). The longest run of bank holidays so
+ * far was ten days; a later date is a wrong answer.
+ */
+const NOT_YET_POSTED_DAYS = 14;
+/** True for a row dated after the period's end (both `YYYY-MM-DD`), within that limit. */
+export function isNotYetPosted(postingDate: string, toDate: string): boolean {
+  const days =
+    (Date.parse(`${postingDate}T00:00:00Z`) - Date.parse(`${toDate}T00:00:00Z`)) / 86_400_000;
+  return days > 0 && days <= NOT_YET_POSTED_DAYS;
+}
 const bad = (): never => {
   throw new Error("history_response_invalid");
 };
@@ -74,6 +87,8 @@ export function inspectSavingsPeriod(
 ): {
   empty: boolean;
   rows: SavingsPeriodRow[];
+  /** References of the rows dated after the period's end: listed, not posted yet. */
+  notYetPosted: ReadonlySet<string>;
   accountNo?: string;
   currency?: string;
   fromDate?: string;
@@ -113,7 +128,7 @@ export function inspectSavingsPeriod(
       Object.keys(response).length !== 2
     )
       bad();
-    return { empty: true, rows: [] };
+    return { empty: true, rows: [], notYetPosted: new Set() };
   }
   if (
     block.status !== "00000" ||
@@ -137,7 +152,8 @@ export function inspectSavingsPeriod(
   )
     bad();
   decimal(activity.currentBalance, "history");
-  const seen = new Set<string>();
+  const seen = new Set<string>(),
+    notYetPosted = new Set<string>();
   const verified = rows.map((value) => {
     const row = exact(value, [
       "txnReferenceNo",
@@ -159,7 +175,11 @@ export function inspectSavingsPeriod(
     if (amount.text.startsWith("-")) bad();
     decimal(row.balance, "history");
     const date = compactDate(row.postingDate, "history");
-    if (date < fromDate || date > toDate) bad();
+    if (date < fromDate) bad();
+    if (date > toDate) {
+      if (!isNotYetPosted(date, toDate)) bad();
+      notYetPosted.add(ref);
+    }
     return row as unknown as SavingsPeriodRow;
   });
   for (const [name, listKey, textKey] of [
@@ -180,5 +200,5 @@ export function inspectSavingsPeriod(
     // First-response enrichment covers only the thirty visible rows; money rows are all returned.
     if (entries.length !== Math.min(30, rows.length)) bad();
   }
-  return { empty: false, rows: verified, accountNo, currency, fromDate, toDate };
+  return { empty: false, rows: verified, notYetPosted, accountNo, currency, fromDate, toDate };
 }

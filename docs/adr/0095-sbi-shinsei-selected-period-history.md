@@ -109,3 +109,11 @@ remains in the view's unattributed list. Its exact account/currency/request
 range remains in the derived artifact, and its hashed account unit, terminal
 report, dated ranges and complete-empty parser claim retain the evidence.
 No amount or synthetic statement observation is created to force attribution.
+
+## Amendment 2026-12-26: a row dated after the period is left for later
+
+A row dated up to 14 days after the requested period no longer refuses the
+account's answer. The derived artifact keeps it, and the parser leaves it out
+until a run's period reaches its date. The evidence is in the
+[source page](../sources/sbi-shinsei-bank.md#selected-period-savings-history-observed-2026-11-10).
+A row dated before the period or later than that limit is still refused.
