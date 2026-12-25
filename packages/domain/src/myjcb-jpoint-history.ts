@@ -25,6 +25,11 @@ export interface JPointAcquisitionRow {
 export interface JPointHistory {
   schemaVersion: typeof JPOINT_HISTORY_SCHEMA;
   reportedTotal: string;
+  /**
+   * What `paymentText` of every row names. Absent: the payment month of a
+   * credit card. `granted`: the month a debit card was granted the points.
+   */
+  paymentTextBasis?: "granted";
   rows: JPointAcquisitionRow[];
 }
 export function jpointHistoryFailure(code: string): never {
@@ -45,7 +50,11 @@ export function jpointExpiry(row: Pick<JPointAcquisitionRow, "expiryMonth">): Te
 export function readJPointHistory(value: unknown): JPointHistory {
   if (
     !isRecord(value) ||
-    !hasExactKeys(value, ["schemaVersion", "reportedTotal", "rows"]) ||
+    !(
+      hasExactKeys(value, ["schemaVersion", "reportedTotal", "rows"]) ||
+      (hasExactKeys(value, ["schemaVersion", "reportedTotal", "paymentTextBasis", "rows"]) &&
+        value.paymentTextBasis === "granted")
+    ) ||
     value.schemaVersion !== JPOINT_HISTORY_SCHEMA ||
     !positive(value.reportedTotal) ||
     !Array.isArray(value.rows) ||
@@ -119,5 +128,10 @@ export function readJPointHistory(value: unknown): JPointHistory {
     total.quantity.value.value.scale !== 0
   )
     return jpointHistoryFailure("overview_total_mismatch");
-  return { schemaVersion: JPOINT_HISTORY_SCHEMA, reportedTotal: value.reportedTotal, rows };
+  return {
+    schemaVersion: JPOINT_HISTORY_SCHEMA,
+    reportedTotal: value.reportedTotal,
+    ...(value.paymentTextBasis === "granted" ? { paymentTextBasis: "granted" } : {}),
+    rows,
+  };
 }

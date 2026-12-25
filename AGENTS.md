@@ -131,7 +131,10 @@ again.
 
 Every merge to `main` releases every Worker the release ledger marks `deploy` to
 production through [deploy.yml](.github/workflows/deploy.yml)
-([CI/CD](docs/ci-cd.md#continuous-deployment)).
+([CI/CD](docs/ci-cd.md#continuous-deployment)). One release can carry several
+merges: a waiting release is cancelled when a newer one arrives, and the newer
+one releases both. Merge a change that needs an earlier one to be live first
+only after a release with the earlier change has succeeded.
 
 Agents act through the owner's GitHub account, which has admin rights and can
 bypass the ruleset. Never use that bypass. An agent's PR is one whose body

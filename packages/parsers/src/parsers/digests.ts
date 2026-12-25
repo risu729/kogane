@@ -37,7 +37,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/myjcb-debit-page.ts":
       "335ad22619bfe347fe927e331279eae8dea5e06a54d2b18a3b89fdbe6acb751f",
     "packages/domain/src/myjcb-jpoint-history.ts":
-      "a383c0942ccf64ed0d57b30a65c6454a452f6d93895393e948f327bb04f97635",
+      "17dfbb38f1cdf80823264bd2bbca7c79d9e16d3dda1573e5bcbb5e260ced16d0",
     "packages/domain/src/myjcb-jpoint-response.ts":
       "2ab195e078255201c9a9d4ce9d44100f505b10cdca430e9801623841bf472c5e",
     "packages/domain/src/myjcb-schedule-page-kind.ts":
@@ -99,7 +99,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/mizuho-html.ts":
       "cb3da7215fe2b22c0bb3168f14c0c482f89a0d8bcd861c1b5f0cd919f27e6e51",
     "poc/observation-pipeline/src/parsers/mizuho.ts":
-      "f2833f796bdf748567138dd644d54d061cedb08a8747472bb13165223fcaec41",
+      "c3e5fef79ca0eb074a49822c258c964e7ca9583fd472734282931ac59926b3e7",
     "poc/observation-pipeline/src/parsers/mobile-suica-sf-history.ts":
       "0f7aeb447cb33840f77b2171be25f70f08b6299f18216d7adb23e7f2ca7bb728",
     "poc/observation-pipeline/src/parsers/mobile-suica-walk.ts":
@@ -121,9 +121,9 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
       "39e4905f6c1d5ea2ac7637381e832c111d249a103e3fb6383c343fc69e11555a",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history-html.ts":
-      "813b2d40f4d0d93db29ab291040463a36a33c6bd25c4b03cb1d453d3cd51c6fc",
+      "7b77d39e2f5fdf3ccd0939b9206ae00d88cc04c7712407af120bd23af9fee146",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint-history.ts":
-      "8ecc35ba684218e3c6b545789aa7241b6a0a88ca23fe61ae3ee5e80ff300acab",
+      "8eb883b9af78cfead8adc97a9de6de68bc20ad4e4d6ce5190e33171893200f9c",
     "poc/observation-pipeline/src/parsers/myjcb-jpoint.ts":
       "f53f9d187aab2027151a01be3d4aae1f3792006583ffb40045b4cfa2020c1bf8",
     "poc/observation-pipeline/src/parsers/myjcb-skip-payment-schedule.ts":
@@ -457,8 +457,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mizuho-account-list": {
-      version: "1.0.2",
-      codeDigest: "b485f3b15c03986cc00b4d75fe6d032eebbf7b8584a7a1c8e410a80860357800",
+      version: "1.0.3",
+      codeDigest: "b62b31a7393fb849344de57673fda760b5eae159d19d9983727ef37923806ac6",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -472,8 +472,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mizuho-ordinary-history": {
-      version: "1.1.0",
-      codeDigest: "b485f3b15c03986cc00b4d75fe6d032eebbf7b8584a7a1c8e410a80860357800",
+      version: "1.2.0",
+      codeDigest: "b62b31a7393fb849344de57673fda760b5eae159d19d9983727ef37923806ac6",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -751,8 +751,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "myjcb-jpoint-history": {
-      version: "1.0.2",
-      codeDigest: "935a69a0472f2c6430079849191b66b70afde54221dfe27f1081cc2a8f5ecc53",
+      version: "1.0.3",
+      codeDigest: "23e23b34884d68c3ab0f58e04f78c5d5be4ecc978cec8f42a082d908701f8b30",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

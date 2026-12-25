@@ -309,3 +309,4 @@ export {
   type PortfolioValuationHistoryRow,
   portfolioValuationHistorySql,
 } from "./portfolio-valuation-history";
+export type { SbiIncomeHistoryQuery, SbiIncomeHistoryRow } from "./sbi-income-history";

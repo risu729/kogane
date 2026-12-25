@@ -122,6 +122,10 @@ export type Route =
   | { name: "balances" }
   | { name: "summaries" }
   | { name: "positions" }
+  /** The yen value of the assets on a chosen date. */
+  | { name: "assetValue" }
+  /** Gains over time: SBI証券's weekly points, its sales and its dividends. */
+  | { name: "profitLoss" }
   /** Every account as its providers last reported it on a chosen date. */
   | { name: "reportedState" }
   /** One account's balances reconstructed from adopted events beside the reported ones. */
@@ -199,6 +203,8 @@ export function matchRoute(path: string): Route {
     if (first === "balances") return { name: "balances" };
     if (first === "summaries") return { name: "summaries" };
     if (first === "positions") return { name: "positions" };
+    if (first === "asset-value") return { name: "assetValue" };
+    if (first === "profit-loss") return { name: "profitLoss" };
     if (first === "state") return { name: "reportedState" };
     if (first === "reconstruction") return { name: "reconstructedState" };
     if (first === "identities") return { name: "identities" };

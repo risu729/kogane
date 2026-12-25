@@ -28,6 +28,8 @@ import {
   REPORTED_HOLDINGS_CHANGE_PATH,
 } from "./reported-holdings-change-api";
 import { portfolioValuationsApi } from "./portfolio-valuations-api";
+import { investmentIncomeApi } from "./investment-income-api";
+import { ASSET_VALUE_PATH, assetValueApi } from "./asset-value-api";
 import { reconstructedStateApi, RECONSTRUCTED_STATE_PATH } from "./reconstructed-state-api";
 import { economicReadinessApi, ECONOMIC_READINESS_PATH } from "./economic-readiness-api";
 import { collectionQualityApi } from "./collection-quality-api";
@@ -69,6 +71,7 @@ function classify(path: string): string {
   if (path === CHANGES_SINCE_PATH) return "changes_since";
   if (path === REPORTED_STATE_PATH) return "reported_state";
   if (path === REPORTED_HOLDINGS_CHANGE_PATH) return "reported_holdings_change";
+  if (path === ASSET_VALUE_PATH) return "asset_value";
   if (path === RECONSTRUCTED_STATE_PATH) return "reconstructed_state";
   if (path === ECONOMIC_READINESS_PATH) return "economic_readiness";
   if (path === "/api/collection-quality" || path.startsWith("/api/collection-quality/"))
@@ -161,11 +164,17 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
     reportedHoldingsChangeApi(request, env, url, subject),
   );
   if (holdingsChangeResponse) return holdingsChangeResponse;
+  // The yen value of a date's assets; served where the reported state is (ADR 0056).
+  const assetValueResponse = await catalogue(() => assetValueApi(request, env, url, subject));
+  if (assetValueResponse) return assetValueResponse;
   // Reader authority and read-only: the weekly portfolio valuation points (ADR 0098).
   const valuationsResponse = await catalogue(() =>
     portfolioValuationsApi(request, env, url, subject),
   );
   if (valuationsResponse) return valuationsResponse;
+  // Reader authority and read-only: SBI証券's reported dividends and sales (ADR 0106).
+  const incomeResponse = await catalogue(() => investmentIncomeApi(request, env, url, subject));
+  if (incomeResponse) return incomeResponse;
   const reconstructedResponse = await catalogue(() =>
     reconstructedStateApi(request, env, url, subject),
   );
