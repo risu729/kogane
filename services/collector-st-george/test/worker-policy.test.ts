@@ -573,8 +573,8 @@ describe("durable collection policy", () => {
             termDeposit: "unused",
             statements:
               archives.length === 1
-                ? { files, result: "unused", fileless: [], walked: { [accountKey]: "2019-12-25" } }
-                : { files: [], result: "unused", fileless: [], walked: {} },
+                ? { files, result: "unused", missing: [], walked: { [accountKey]: "2019-12-25" } }
+                : { files: [], result: "unused", missing: [], walked: {} },
           };
         },
         async (run) => {
@@ -602,7 +602,7 @@ describe("durable collection policy", () => {
     expect([...state.values.keys()]).toEqual(["statements"]);
     expect(await coordinator().trigger()).toMatchObject({ status: "stored" });
     const stored = [`${accountKey}/2025-12-31`, `${accountKey}/2026-06-30`];
-    expect(archives[1]).toEqual({ stored, fileless: [], walked: { [accountKey]: "2019-12-25" } });
+    expect(archives[1]).toEqual({ stored, missing: [], walked: { [accountKey]: "2019-12-25" } });
     expect(state.values.get("statements")).toEqual(archives[1]);
   });
   test("a run at the limits is kept through a failed write; the archive grows, and never shrinks", async () => {
@@ -612,7 +612,7 @@ describe("durable collection policy", () => {
     const other = "b".repeat(64);
     state.values.set("statements", {
       stored: [`${other}/2024-06-30`],
-      fileless: [`${accountKey}/2025-06-30`, `${other}/2023-06-30`],
+      missing: [`${accountKey}/2025-06-30`, `${other}/2023-06-30`],
       walked: { [other]: "2020-01-01", [accountKey]: "2025-01-25" },
     });
     const bytes = new Uint8Array(2 * 1024 * 1024);
@@ -632,7 +632,7 @@ describe("durable collection policy", () => {
           statements: {
             files,
             result: "unreadable",
-            fileless: [`${accountKey}/2023-06-30`],
+            missing: [`${accountKey}/2023-06-30`],
             walked: { [accountKey]: "2024-01-25" },
           },
         }),
@@ -650,7 +650,7 @@ describe("durable collection policy", () => {
         `${other}/2024-06-30`,
       ],
       // One that has its file now is no longer without one.
-      fileless: [`${accountKey}/2023-06-30`, `${other}/2023-06-30`],
+      missing: [`${accountKey}/2023-06-30`, `${other}/2023-06-30`],
       walked: { [other]: "2020-01-01", [accountKey]: "2024-01-25" },
     });
   });
@@ -664,7 +664,7 @@ describe("durable collection policy", () => {
     const report = {
       files: [file],
       result: "unused",
-      fileless: [],
+      missing: [],
       walked: { [accountKey]: "2019-12-25" },
     };
     const large = (day: string) => ({
@@ -675,16 +675,17 @@ describe("durable collection policy", () => {
     const most = ["2026-06-30", "2025-06-30", "2024-06-30"].map(large);
     expect(read({ ...report, files: most })!.files).toHaveLength(3);
     expect(read(report)!.files.map(({ date }) => date)).toEqual(["2026-06-30"]);
-    const refused = { files: [], result: "unreadable" as const, fileless: [], walked: {} };
+    const refused = { files: [], result: "unreadable" as const, missing: [], walked: {} };
     for (const bad of [
       undefined,
       null,
       { ...report, other: 1 },
-      { ...report, fileless: undefined },
-      { ...report, fileless: [`${"b".repeat(64)}/2026-06-30`] },
-      { ...report, fileless: [`${accountKey}/2026-06-31`] },
+      { ...report, missing: undefined },
+      { ...report, missing: [`${"b".repeat(64)}/2026-06-30`] },
+      { ...report, missing: [`${accountKey}/2026-06-31`] },
+      { ...report, missing: [`${accountKey}x2026-06-30`] },
       { ...report, result: "Synthetic" },
-      { ...report, fileless: [], walked: { ["b".repeat(64)]: "2019-12-25" } },
+      { ...report, missing: [], walked: { ["b".repeat(64)]: "2019-12-25" } },
       { ...report, files: [file, file] },
       { ...report, files: [{ ...file, accountKey: "b".repeat(64) }] },
       { ...report, files: [{ ...file, date: "2026-06-31" }] },

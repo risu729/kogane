@@ -5,7 +5,7 @@ import { snapshot } from "./fixture";
 const accountKey = snapshot().accounts[0]!.accountKey;
 const archive = {
   stored: [`${accountKey}/2025-06-30`],
-  fileless: [],
+  missing: [],
   walked: { [accountKey]: "2025-01-25" },
 };
 const success = (extra = {}) =>
@@ -33,7 +33,7 @@ describe("the request to the container", () => {
       pdf,
     }));
     const { sent, output } = await ask(
-      success({ statements: { files, result: "unused", fileless: [], walked: {} } }),
+      success({ statements: { files, result: "unused", missing: [], walked: {} } }),
     );
     expect(sent).toEqual([{ egress: "direct", archive }]);
     expect(output.status === "success" && output.statements!.files).toHaveLength(3);

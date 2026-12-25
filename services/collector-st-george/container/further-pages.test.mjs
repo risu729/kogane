@@ -89,7 +89,7 @@ async function open(
     onRead,
     sentOn,
     startOn,
-    archive = { stored: [], fileless: [], walked: {} },
+    archive = { stored: [], missing: [], walked: {} },
     inspect = (page) => page.evaluate(readState),
   } = {},
 ) {
@@ -102,7 +102,8 @@ async function open(
       requests.push(
         [request.method(), url.pathname, request.postData()].filter((part) => part).join(" "),
       );
-      const { body, ...rest } = await answer(request.method(), url, request.postData());
+      const { body, lost, ...rest } = await answer(request.method(), url, request.postData());
+      if (lost) return route.abort();
       // Each account's page names its own number.
       const index = Number(url.searchParams.get("index"));
       const own = url.pathname.endsWith("accountDetails.action") && index > 0;
@@ -228,10 +229,7 @@ test("the history of every account is read before any eStatement page", async ()
   );
   assert.deepEqual(
     steps.map(([name]) => name),
-    [
-      ...["account-details-again", "history", "account-details-again", "history"],
-      ...["statements", "statements"],
-    ],
+    [...["account-details-again", "history", "account-details-again", "history"], "statements"],
   );
   assert.equal(histories.filter(Boolean).length, 2);
 });
@@ -574,7 +572,7 @@ test("every statement of seven years is read once, newest first, in ranges that 
   assert.deepEqual(statements, {
     files: YEARLY.map((date) => ({ accountKey: KEY, date, pdf: btoa(PDF) })),
     result: "unused",
-    fileless: [],
+    missing: [],
     walked: { [KEY]: "2019-12-25" },
   });
   assert.deepEqual(bank.ranges, [
@@ -592,7 +590,7 @@ test("a later run asks for the newest statements only and reads the new ones", a
   const bank = statementBank(YEARLY);
   const archive = {
     stored: YEARLY.slice(1).map((date) => `${KEY}/${date}`),
-    fileless: [],
+    missing: [],
     walked: { [KEY]: "2019-12-20" },
   };
   const { statements } = await open(bank.answer, { archive });
@@ -611,7 +609,7 @@ test("a walk goes on where the last run ended", async () => {
   const bank = statementBank(YEARLY);
   const archive = {
     stored: YEARLY.slice(0, 3).map((date) => `${KEY}/${date}`),
-    fileless: [],
+    missing: [],
     walked: { [KEY]: "2023-07-24" },
   };
   const { statements } = await open(bank.answer, { archive });
@@ -646,84 +644,108 @@ test("a statement that gives no file is not taken for stored and does not hide t
     assert.ok(steps.some(([page, ended]) => page === "statement-files" && ended === outcome));
     assert.deepEqual(statements.files.map(({ date }) => date).sort(), YEARLY.slice(1).sort());
     assert.deepEqual(
-      [statements.result, statements.fileless, statements.walked],
+      [statements.result, statements.missing, statements.walked],
       ["in_use", [`${KEY}/${YEARLY[0]}`], { [KEY]: "2019-12-25" }],
     );
     assert.ok(!text.includes("Shop"));
   }
 });
 
-test("a statement without a file stays reported, is asked for again, and can be stored later", async () => {
-  const archive = {
-    stored: YEARLY.slice(1, 6).map((date) => `${KEY}/${date}`),
-    fileless: [YEARLY[0], YEARLY[6]].map((date) => `${KEY}/${date}`),
-    walked: { [KEY]: "2019-12-25" },
+const keysOf = (days, key = KEY) => days.map((date) => `${key}/${date}`);
+/** The next run's archive, as the Worker's `archiveWith` makes it. */
+const nextArchive = (archive, { files, missing, walked }) => {
+  const stored = [
+    ...archive.stored,
+    ...files.map(({ accountKey, date }) => `${accountKey}/${date}`),
+  ];
+  return {
+    stored,
+    missing: [...new Set([...archive.missing, ...missing])].filter((key) => !stored.includes(key)),
+    walked: { ...archive.walked, ...walked },
   };
-  const bank = statementBank(YEARLY);
+};
+const pdf = { contentType: "application/pdf", body: PDF };
+
+test("a statement that could not be got is asked for again last, however old", async () => {
+  const archive = {
+    stored: keysOf(YEARLY.slice(1, 5)),
+    missing: keysOf([YEARLY[0], ...YEARLY.slice(5)]),
+    walked: { [KEY]: "2025-12-01" },
+  };
+  const bank = statementBank(YEARLY, {
+    file: (day) => (day === YEARLY[5] ? { status: 503 } : pdf),
+  });
   const { statements } = await open(bank.answer, { archive });
-  // Only the newest range is listed, so the older one still has no file.
-  assert.deepEqual(bank.read, [YEARLY[0]]);
-  assert.deepEqual(
-    [statements.files.length, statements.result, statements.fileless],
-    [1, "in_use", []],
-  );
-  const stored = YEARLY.slice(0, 6).map((date) => `${KEY}/${date}`);
-  const later = await open(statementBank([]).answer, { archive: { ...archive, stored } });
-  assert.equal(later.statements.result, "in_use");
+  assert.deepEqual(bank.read, [YEARLY[0], YEARLY[5], YEARLY[6]]);
+  // The walk ends before any of them is asked for.
+  assert.deepEqual(bank.ranges.slice(-3), [
+    ["2026-06-30", "2026-12-25"],
+    ["2021-06-30", "2023-05-30"],
+    ["2020-06-30", "2022-05-30"],
+  ]);
+  assert.equal(statements.result, "unreadable");
+  const next = nextArchive(archive, statements);
+  assert.deepEqual(next.missing, keysOf([YEARLY[5]]));
+  const later = await open(statementBank(YEARLY).answer, { archive: next });
+  assert.deepEqual([later.statements.files.length, later.statements.result], [1, "unused"]);
+  // One the bank no longer lists stays missing.
+  const gone = await open(statementBank(YEARLY.slice(0, 5)).answer, { archive: next });
+  assert.equal(gone.statements.result, "unreadable");
 });
 
 test("a statement the bank does not answer for does not hold up the others", async () => {
-  for (const bad of [
-    { status: 503, body: "" },
-    { body: "<!DOCTYPE html><h1>Request error</h1>" },
+  const error = { body: "<!DOCTYPE html><h1>Request error</h1>" };
+  const page = { body: "<!DOCTYPE html><h1>Page</h1>" };
+  for (const answers of [
+    [{ status: 503, body: "" }],
+    [{ lost: true }],
+    // What its page shows once it is opened.
+    [error, error],
+    [page, { status: 503, body: "" }],
+    [page, { lost: true }],
+    [page, pdf],
   ]) {
+    const left = [...answers];
     const bank = statementBank(YEARLY, {
-      file: (day) => (day === YEARLY[0] ? bad : { contentType: "application/pdf", body: PDF }),
+      file: (day) => (day === YEARLY[0] ? left.shift() : pdf),
     });
-    const { statements } = await open(bank.answer);
+    const { statements, steps } = await open(bank.answer);
+    assert.deepEqual(left, []);
+    // The next page opens at once.
+    const pages = steps.filter(([name]) => ["statements", "statement-list"].includes(name));
+    assert.ok(pages.every(([, end]) => end === "opened"));
     assert.deepEqual(statements.files.map(({ date }) => date).sort(), YEARLY.slice(1).sort());
     assert.deepEqual(
-      [statements.result, statements.fileless, statements.walked],
-      ["unreadable", [], {}],
+      [statements.result, statements.missing, statements.walked],
+      ["unreadable", keysOf([YEARLY[0]]), { [KEY]: "2019-12-25" }],
     );
   }
 });
 
-test("a login or a refusal in place of a file says nothing about it", async () => {
+test("a login or a refusal in place of a file ends the look, and the next run goes past it", async () => {
   const login = '<input name="userId"><input name="securityNumber"><input name="password">';
   for (const [bad, outcome] of [
     [{ status: 403, body: "" }, "http-denied"],
     [{ status: 429, body: "" }, "http-denied"],
     [{ body: `<!DOCTYPE html>${login}` }, "session-expired"],
   ]) {
-    const bank = statementBank(YEARLY, {
-      file: (day) => (day === YEARLY[1] ? bad : { contentType: "application/pdf", body: PDF }),
-    });
+    const bank = statementBank(YEARLY, { file: (day) => (day === YEARLY[0] ? bad : pdf) });
     const { steps, statements } = await open(bank.answer);
     assert.deepEqual(steps.at(-1), ["statement-files", outcome]);
     assert.deepEqual(
-      [statements.files.map(({ date }) => date), statements.result, statements.fileless],
-      [YEARLY.slice(0, 1), "unreadable", []],
+      [statements.result, statements.missing, statements.walked],
+      ["unreadable", keysOf([YEARLY[0]]), {}],
     );
-    assert.deepEqual(statements.walked, {});
+    const archive = nextArchive({ stored: [], missing: [], walked: {} }, statements);
+    const next = await open(bank.answer, { archive });
+    assert.deepEqual(next.steps.at(-1), ["statement-files", outcome]);
+    const all = nextArchive(archive, next.statements);
+    assert.deepEqual(all.stored.sort(), keysOf(YEARLY.slice(1)).sort());
+    assert.deepEqual(
+      [next.statements.result, all.missing, all.walked],
+      ["unreadable", keysOf([YEARLY[0]]), { [KEY]: "2019-12-25" }],
+    );
   }
-});
-
-test("an account whose bank does not answer for one statement comes after the others", async () => {
-  const half = YEARLY.map((day) => day.replace("06-30", "03-31"));
-  const bank = statementBank(
-    { 0: YEARLY, 1: half },
-    {
-      file: (day) =>
-        day === half[0] ? { status: 503 } : { contentType: "application/pdf", body: PDF },
-    },
-  );
-  await open(bank.answer, { accounts: 2 });
-  const older = bank.read.filter((day) => day < "2025");
-  assert.deepEqual(
-    older.map((day) => half.includes(day)),
-    [...YEARLY.slice(2).map(() => false), ...half.slice(2).map(() => true)],
-  );
 });
 
 test("each account keeps its own statements, and every newest range comes first", async () => {
@@ -745,7 +767,7 @@ test("each account keeps its own statements, and every newest range comes first"
   // The account that was walked less goes on first, and one alone is not all.
   const archive = {
     stored: [],
-    fileless: [],
+    missing: [],
     walked: { [other]: "2025-01-25", [KEY]: "2019-12-25" },
   };
   const late = statementBank({ 0: YEARLY, 1: half.slice(0, 2) });
@@ -755,12 +777,12 @@ test("each account keeps its own statements, and every newest range comes first"
   assert.deepEqual(cut.statements.walked, { [KEY]: "2019-12-25", [other]: "2025-01-25" });
 });
 
-test("no file is kept when two accounts' forms show one choice, or a form was not seen", async () => {
+test("no file is read before each account has shown its own choice", async () => {
   for (const [shown, outcome] of [
     [{ 0: "0", 1: "0" }, "account-changed"],
-    // The files of the first are the second's then.
     [{ 0: "1", 1: "1" }, "account-changed"],
     [{ 0: "0" }, "account-missing"],
+    [{ 1: "1" }, "account-missing"],
   ]) {
     const bank = statementBank({ 0: YEARLY, 1: YEARLY });
     const { statements, steps } = await open(
@@ -774,8 +796,9 @@ test("no file is kept when two accounts' forms show one choice, or a form was no
       },
       { accounts: 2 },
     );
-    assert.ok(steps.some(([, ended]) => ended === outcome));
-    assert.deepEqual(statements, { files: [], result: "unreadable", fileless: [], walked: {} });
+    assert.equal(steps.at(-1)[1], outcome);
+    assert.deepEqual([bank.ranges, bank.read], [[], []]);
+    assert.deepEqual(statements, { files: [], result: "unreadable", missing: [], walked: {} });
   }
 });
 
@@ -788,7 +811,7 @@ test("an account page of another account is not searched", async () => {
     ["statements", "link-missing"],
   ]);
   assert.deepEqual(histories, [undefined]);
-  assert.deepEqual(statements, { files: [], result: "unreadable", fileless: [], walked: {} });
+  assert.deepEqual(statements, { files: [], result: "unreadable", missing: [], walked: {} });
 });
 
 test("without an archive no statement is asked for and none is answered", async () => {
@@ -847,27 +870,28 @@ test("a list that is not the observed one is not taken for a whole one", async (
     const bank = statementBank(days, { list });
     const { steps, statements } = await open(bank.answer);
     assert.equal(steps.at(-1)[1], outcome);
-    assert.deepEqual(statements, { files: [], result: "unreadable", fileless: [], walked: {} });
+    assert.deepEqual(statements, { files: [], result: "unreadable", missing: [], walked: {} });
     assert.deepEqual(bank.read, []);
   }
 });
 
-test("one account's statements that cannot be read do not cost another's", async () => {
+test("one account's list that cannot be read does not cost another's", async () => {
   const bank = statementBank(YEARLY.slice(0, 2));
   const { statements } = await open(
     (method, url, body) => {
       const answer = bank.answer(method, url, body);
-      return url.pathname.endsWith("accountDetails.action") && url.searchParams.get("index") === "0"
-        ? { body: details() }
+      return new URLSearchParams(body ?? "").get("acctIndex") === "0"
+        ? { body: answer.body.replace("</table>", "</table>1 to 2 of 7") }
         : answer;
     },
     { accounts: 2 },
   );
+  const other = keyOf("12345671");
   assert.deepEqual(
     statements.files.map(({ accountKey }) => accountKey),
-    [keyOf("12345671"), keyOf("12345671")],
+    [other, other],
   );
-  assert.equal(statements.result, "unreadable");
+  assert.deepEqual([statements.result, Object.keys(statements.walked)], ["unreadable", [other]]);
 });
 
 test("a statement sent on to an order is not followed", async () => {
@@ -877,14 +901,12 @@ test("a statement sent on to an order is not followed", async () => {
   const { requests, steps, statements } = await open(bank.answer);
   assert.ok(steps.some(([page, end]) => page === "statement-files" && end === "route-refused"));
   assert.ok(!requests.some((request) => request.includes("confirm")));
-  // One page a range is opened to see what it is; the next run looks at the others.
-  const lacking = [0, 2, 4, 5].map((index) => `${KEY}/${YEARLY[index]}`);
-  assert.deepEqual(statements, { files: [], result: "in_use", fileless: lacking, walked: {} });
-  const archive = { stored: [], fileless: lacking, walked: {} };
-  const next = await open(bank.answer, { archive });
-  assert.deepEqual(next.statements.walked, { [KEY]: "2019-12-25" });
-  const all = new Set([...lacking, ...next.statements.fileless]);
-  assert.equal(all.size, YEARLY.length);
+  assert.deepEqual(statements, {
+    files: [],
+    result: "in_use",
+    missing: keysOf(YEARLY),
+    walked: { [KEY]: "2019-12-25" },
+  });
 });
 
 test("the account page the run left open is not loaded again", async () => {
@@ -925,7 +947,7 @@ test("a statement form that is not the observed one is left alone", async () => 
   }
 });
 
-test("a redirect to an unknown page is stopped and named, and later pages still open", async () => {
+test("a redirect to an unknown page is stopped and named", async () => {
   const { requests, parsed, steps } = await open(
     (_method, url) =>
       url.pathname.includes("viewStmt")
@@ -939,10 +961,7 @@ test("a redirect to an unknown page is stopped and named, and later pages still 
   assert.ok(!requests.some((request) => request.includes("acceptTerms")));
   assert.deepEqual(
     steps.filter(([name]) => name === "statements"),
-    [
-      ["statements", "route-refused"],
-      ["statements", "route-refused"],
-    ],
+    [["statements", "route-refused"]],
   );
   assert.deepEqual(
     parsed.find(({ page, part }) => page === "statements" && part === "step").refused,
@@ -972,7 +991,7 @@ test("a search button that is missing, disabled or not the only one sends nothin
       // The last account first.
       ...["opened", "search-missing", "opened", "search-failed"],
       ...["opened", "search-ambiguous", "opened", "search-missing"],
-      ...Array(4).fill("link-missing"),
+      "link-missing",
     ],
   );
 });

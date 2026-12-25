@@ -228,8 +228,8 @@ const exactKeys = (value, keys) =>
 /** What earlier runs stored of the eStatements (src/statements.ts); none from an older Worker. */
 const validArchive = (value) =>
   value === undefined ||
-  (exactKeys(value, ["stored", "fileless", "walked"]) &&
-    [value.stored, value.fileless].every(
+  (exactKeys(value, ["stored", "missing", "walked"]) &&
+    [value.stored, value.missing].every(
       (keys) =>
         Array.isArray(keys) && keys.every((key) => /^[a-f0-9]{64}\/\d{4}-\d{2}-\d{2}$/u.test(key)),
     ) &&

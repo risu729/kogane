@@ -119,11 +119,17 @@ const listedStatements = ({ selector, file }) => {
  * Where it is sent on to is only for the page itself, whose addresses are checked.
  */
 const readFile = async ({ href, timeout, limit }) => {
-  const answer = await fetch(href, { redirect: "manual", signal: AbortSignal.timeout(timeout) });
+  let answer;
+  let bytes;
+  try {
+    answer = await fetch(href, { redirect: "manual", signal: AbortSignal.timeout(timeout) });
+    bytes = new Uint8Array(await answer.arrayBuffer());
+  } catch {
+    return { kind: "unanswered" };
+  }
   if (answer.type === "opaqueredirect") return { kind: "moved" };
-  if (answer.status >= 500) return { kind: "failed" };
+  if (answer.status >= 500) return { kind: "unanswered" };
   if (!answer.ok) return { kind: "refused" };
-  const bytes = new Uint8Array(await answer.arrayBuffer());
   const start = new TextDecoder("latin1").decode(bytes.subarray(0, 512));
   if (!start.startsWith("%PDF-"))
     return { kind: /^\s*<(?:!doctype|html|head|!--)/iu.test(start) ? "html" : "other" };
@@ -139,8 +145,8 @@ const readFile = async ({ href, timeout, limit }) => {
  * address of its page. Answers `histories`, the history of each account in their
  * order: `extract`'s answer for the searched range with `historyFrom` and
  * `historyTo`, or nothing where it could not be read; and `statements`, the
- * files `archive` (src/statements.ts) lacks, the listed statements without a
- * file, how far back each account's list was read, and the answer of the usage check (ADR 0152), or nothing without an
+ * files `archive` (src/statements.ts) lacks, the listed statements it could not
+ * get, how far back each account's list was read, and the answer of the usage check (ADR 0152), or nothing without an
  * `archive`: a Worker that sends none takes no statements. `inspect` is the
  * collector's own page check, `read` writes the structure of the open page and
  * `report` one step's outcome. A login page, a refusal or a request for a code
@@ -156,11 +162,10 @@ export async function openFurtherPages(
   const files = [];
   const walked = {};
   const finished = new Set();
-  // Listed statements whose address gives no file the Worker would take.
-  const fileless = new Set();
-  // The choice each account's eStatement form showed.
-  const chosenBy = new Map();
-  let isMixed = false;
+  // By `<account key>/<date>`: the listed statements this run could not get, and
+  // those of them whose address gave something else than a file the Worker takes.
+  const missing = new Set();
+  const withoutFile = new Set();
   const links = [];
   let size = 0;
   let stopped = false;
@@ -225,6 +230,9 @@ export async function openFurtherPages(
         .catch(() => {});
     });
     await session.send("Fetch.enable", { patterns: [{ requestStage: "Request" }] });
+    // The browser's own error page would interrupt the next address.
+    const errorPage = () =>
+      page.waitForURL("chrome-error://**", { timeout: 2_000 }).catch(() => {});
     const step = async (where, action, describe = () => true) => {
       if (stopped) return false;
       refused.length = 0;
@@ -242,8 +250,7 @@ export async function openFurtherPages(
         stopped = true;
       } else if (refused.length > 0) {
         outcome = "route-refused";
-        // The browser's own error page would interrupt the next address.
-        await page.waitForURL("chrome-error://**", { timeout: 2_000 }).catch(() => {});
+        await errorPage();
       } else {
         const state = await within(inspect(page), INSPECT_TIMEOUT_MS, { reason: "unreadable" });
         reason = state.reason;
@@ -274,7 +281,12 @@ export async function openFurtherPages(
       const stands = standing === href;
       standing = undefined;
       if (stands) return;
-      await page.goto(href, { waitUntil: "domcontentloaded", timeout: OPEN_TIMEOUT_MS });
+      try {
+        return await page.goto(href, { waitUntil: "domcontentloaded", timeout: OPEN_TIMEOUT_MS });
+      } catch (error) {
+        await errorPage();
+        throw error;
+      }
     };
     for (const [ordinal, { accountKey, href: details }] of [...accounts.entries()].reverse()) {
       // The page was read before; only its links and its search are needed.
@@ -298,31 +310,36 @@ export async function openFurtherPages(
         );
     }
     if (!archive) return;
-    // The account whose eStatement form is open.
+    // The account whose eStatement form is open, and the choice each one showed.
     let shown;
+    const chosenBy = [];
+    const openForm = async (ordinal) => {
+      if (shown === ordinal) return true;
+      shown = undefined;
+      const isOpen = await step({ page: "statements", ordinal }, async () => {
+        await open(links[ordinal]);
+        if (refused.length > 0) return;
+        const chosen = await chosenAccount(page);
+        // One account shows one choice, and no other account shows it.
+        if (chosenBy.some((choice, other) => (other === ordinal) !== (choice === chosen)))
+          throw new StepEnd("account-changed");
+        chosenBy[ordinal] = chosen;
+      });
+      if (isOpen) shown = ordinal;
+      return isOpen;
+    };
+    // A form may show another account than the one it was opened for, so no file
+    // is read before each account has shown its own.
+    for (const ordinal of [...accounts.keys()].reverse()) if (!(await openForm(ordinal))) return;
+    const tried = new Set();
     /**
-     * Stores what a range lists and earlier runs did not. Answers `whole` when
-     * each of its statements is stored or known to give no file, `part` when the
-     * bank did not answer for one, and `unread` when the list or the rest of the
-     * files was not read.
+     * Reads the statements a range lists that no run asked for yet or, to
+     * `retry`, those that earlier runs could not get. Answers whether it asked
+     * for all of them; what it did not get is in `missing`.
      */
-    const readRange = async (ordinal, from, to) => {
+    const readRange = async (ordinal, from, to, retry = false) => {
       const { accountKey } = accounts[ordinal];
-      if (shown !== ordinal) {
-        shown = undefined;
-        const isOpen = await step({ page: "statements", ordinal }, async () => {
-          await open(links[ordinal]);
-          if (refused.length > 0) return;
-          const chosen = await chosenAccount(page);
-          // One account shows one choice, and no other account shows it.
-          for (const [other, choice] of chosenBy)
-            if ((other === ordinal) !== (choice === chosen)) isMixed = true;
-          if (isMixed) throw new StepEnd("account-changed");
-          chosenBy.set(ordinal, chosen);
-        });
-        if (!isOpen) return "unread";
-        shown = ordinal;
-      }
+      if (!(await openForm(ordinal))) return false;
       let listed = [];
       const isListed = await step({ page: "statement-list", ordinal }, async () => {
         await listStatements(page, from, to);
@@ -331,74 +348,65 @@ export async function openFurtherPages(
         );
         if (!listed.every(({ date }) => from <= date && date <= to))
           throw new StepEnd("list-unexpected");
+        refused.push(...listed.map(({ href }) => href).filter((href) => kindOf(href) !== "view"));
       });
       if (!isListed) {
         shown = undefined;
-        return "unread";
+        return false;
       }
-      const keyOf = ({ date }) => `${accountKey}/${date}`;
-      const isKnown = (item) => archive.fileless.includes(keyOf(item));
       const wanted = listed
+        .map((item) => ({ ...item, key: `${accountKey}/${item.date}` }))
         .filter(
-          (item) =>
-            !archive.stored.includes(keyOf(item)) &&
-            !files.some((file) => file.accountKey === accountKey && file.date === item.date),
-        )
-        // One that gave no file before is asked for again after the others.
-        .sort((a, b) => Number(isKnown(a)) - Number(isKnown(b)));
-      if (wanted.length === 0) return "whole";
+          ({ key }) =>
+            !archive.stored.includes(key) &&
+            !tried.has(key) &&
+            archive.missing.includes(key) === retry,
+        );
+      if (wanted.length === 0) return true;
       let ended = false;
-      let unanswered = false;
-      // A known one stays known when the bank does not answer for it.
-      const leave = (item) => {
-        unanswered ||= !isKnown(item);
-      };
+      let first;
+      // Only one page is opened to see what it is.
       let instead;
-      const bad = [];
-      const isRead = await step(
+      let isOpened = false;
+      await step(
         { page: "statement-files", ordinal },
         async () => {
-          for (const item of wanted) {
-            if (kindOf(item.href) !== "view") {
-              refused.push(item.href);
-              return;
-            }
+          for (const { key, href, date } of wanted) {
+            tried.add(key);
+            missing.add(key);
             const file = await named(
               "file-failed",
-              page.evaluate(readFile, {
-                href: item.href,
-                timeout: STEP_TIMEOUT_MS,
-                limit: MAX_FILE_BYTES,
-              }),
+              page.evaluate(readFile, { href, timeout: STEP_TIMEOUT_MS, limit: MAX_FILE_BYTES }),
             );
             if (denied || stopped) return;
             if (file.kind === "pdf") {
+              missing.delete(key);
               // The next run goes on from here.
               if (size + file.size > MAX_STATEMENT_BYTES) throw new StepEnd("files-full");
               size += file.size;
-              files.push({ accountKey, date: item.date, pdf: file.pdf });
-            } else if (file.kind === "failed") leave(item);
-            else if (file.kind !== "html" && file.kind !== "moved") bad.push({ ...file, ...item });
-            // Only one page is opened to see what it is; another waits for the next run.
-            else if (instead) leave(item);
-            else instead = { ...file, ...item };
+              files.push({ accountKey, date, pdf: file.pdf });
+              continue;
+            }
+            first ??= file.kind;
+            if (file.kind === "html" || file.kind === "moved")
+              instead ??= { key, href, kind: file.kind };
+            else if (file.kind !== "unanswered") withoutFile.add(key);
           }
           ended = true;
           if (instead) {
             shown = undefined;
-            await open(instead.href);
+            const answer = await open(instead.href);
+            isOpened = answer?.ok() && /html/iu.test(answer.headers()["content-type"]);
           }
-          const first = instead ?? bad[0] ?? (unanswered && { kind: "failed" });
-          if (first) throw new StepEnd(`file-${first.kind}`);
+          if (first) throw new StepEnd(`file-${instead?.kind ?? first}`);
         },
         (outcome) => outcome === "file-html" || outcome === "file-moved",
       );
-      if (isRead) return "whole";
-      if (stopped || !ended) return "unread";
-      if (instead && reason === "bank-request-error") leave(instead);
-      else if (instead) bad.push(instead);
-      for (const item of bad) fileless.add(keyOf(item));
-      return unanswered ? "part" : "whole";
+      if (stopped || !ended) return false;
+      // An error page of the bank says nothing about the statement.
+      if (instead && (refused.length > 0 || (isOpened && reason !== "bank-request-error")))
+        withoutFile.add(instead.key);
+      return true;
     };
     const today = bankDay(now());
     const limit = iso(back(today, HISTORY_YEARS * 12));
@@ -409,18 +417,13 @@ export async function openFurtherPages(
         ordinal,
         oldest: first > limit ? first : limit,
         reached: archive.walked[accountKey] ?? iso(today),
-        whole: true,
         ended: false,
       };
     });
     const walk = async (state, from, to) => {
-      const result = await readRange(state.ordinal, from, to);
-      if (result === "unread") state.ended = true;
-      if (result !== "whole") state.whole = false;
+      state.ended = !(await readRange(state.ordinal, from, to));
       if (state.ended) return;
       if (from < state.reached) state.reached = from;
-      // The next run begins again with what the bank did not answer.
-      if (!state.whole) return;
       walked[state.accountKey] = state.reached;
       if (state.reached > state.oldest) return;
       // Older ones there are none.
@@ -430,10 +433,8 @@ export async function openFurtherPages(
     // The newest range of every account first, every day.
     for (const state of walks) await walk(state, iso(back(today, STATEMENT_MONTHS)), iso(today));
     // Then back from where the last runs ended, the least walked account first,
-    // and of two equal ones the one whose form is open. One that would begin
-    // again tomorrow comes last.
-    const order = ({ whole, reached }) => `${Number(whole)} ${reached}`;
-    walks.reverse().sort((a, b) => (order(a) === order(b) ? 0 : order(a) < order(b) ? 1 : -1));
+    // and of two equal ones the one whose form is open.
+    walks.reverse().sort((a, b) => (a.reached === b.reached ? 0 : a.reached < b.reached ? 1 : -1));
     for (const state of walks)
       while (!state.ended && state.reached > state.oldest) {
         let to = iso(new Date(new Date(state.reached).getTime() - DAY_MS));
@@ -446,6 +447,17 @@ export async function openFurtherPages(
         }
         await walk(state, from, to);
       }
+    // Last what earlier runs could not get, so that it holds up nothing else.
+    for (const { accountKey, ordinal, ended: isEnded } of walks) {
+      if (isEnded) continue;
+      const known = archive.missing.filter((key) => key.startsWith(`${accountKey}/`));
+      for (const key of known.sort().reverse()) {
+        if (tried.has(key)) continue;
+        const from = key.slice(-10);
+        const to = iso(back(new Date(from), -STATEMENT_MONTHS));
+        if (!(await readRange(ordinal, from, to < iso(today) ? to : iso(today), true))) break;
+      }
+    }
   };
   try {
     await Promise.race([
@@ -462,21 +474,20 @@ export async function openFurtherPages(
     page.off?.("response", onResponse);
   }
   if (!archive) return { histories };
-  // A form may show another account than the one it was opened for. Only when
-  // each account's own was seen, and no two the same, are the files theirs.
-  if (isMixed || !accounts.every((_, ordinal) => links[ordinal] === "" || chosenBy.has(ordinal)))
-    return { histories, statements: { files: [], result: "unreadable", fileless: [], walked: {} } };
   const kept = files.map((file) => `${file.accountKey}/${file.date}`);
-  const lacking = [...archive.fileless, ...fileless].filter(
-    (key) => !kept.includes(key) && accounts.some(({ accountKey }) => key.startsWith(accountKey)),
+  const isWhole = accounts.every(
+    ({ accountKey }) =>
+      finished.has(accountKey) &&
+      ![...archive.missing, ...missing].some(
+        (key) => key.startsWith(`${accountKey}/`) && !kept.includes(key),
+      ),
   );
-  const all = accounts.every(({ accountKey }) => finished.has(accountKey));
   return {
     histories,
     statements: {
       files: [...files],
-      result: lacking.length > 0 ? "in_use" : all ? "unused" : "unreadable",
-      fileless: [...fileless],
+      result: withoutFile.size > 0 ? "in_use" : isWhole ? "unused" : "unreadable",
+      missing: [...missing],
       walked: { ...walked },
     },
   };

@@ -12,23 +12,24 @@ export interface StatementReport {
   files: StatementFile[];
   /**
    * The usage check's answer (ADR 0152): `unused` when every listed statement is
-   * stored, `in_use` when one gives no file, `unreadable` when not all were read.
+   * stored, `in_use` when one gave something else than a file, `unreadable` when
+   * not all were read.
    */
   result: UsageCheckResult;
-  /** `<account key>/<date>` of each listed statement that gave no file this run. */
-  fileless: string[];
-  /** By account, the day back to which each listed statement is stored or `fileless`. */
+  /** `<account key>/<date>` of each listed statement this run could not get. */
+  missing: string[];
+  /** By account, the day back to which each listed statement is stored or `missing`. */
   walked: Record<string, string>;
 }
 /** What earlier runs found, so that a run asks for the rest only. */
 export interface StatementArchive {
   /** `<account key>/<date>` of each stored file. */
   stored: string[];
-  /** Those listed whose address never gave a file. */
-  fileless: string[];
+  /** Those listed that no run could get yet. */
+  missing: string[];
   walked: Record<string, string>;
 }
-export const EMPTY_ARCHIVE: StatementArchive = { stored: [], fileless: [], walked: {} };
+export const EMPTY_ARCHIVE: StatementArchive = { stored: [], missing: [], walked: {} };
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_STATEMENT_BYTES = 6 * 1024 * 1024;
@@ -75,16 +76,14 @@ export function parseStatementReport(
   accountKeys: readonly string[],
 ): StatementReport {
   try {
-    const { files, result, fileless, walked, ...rest } = value as Record<string, unknown>;
+    const { files, result, missing, walked, ...rest } = value as Record<string, unknown>;
     if (
       !Array.isArray(files) ||
-      !Array.isArray(fileless) ||
-      !fileless.every(
-        (key) =>
-          typeof key === "string" &&
-          accountKeys.includes(key.slice(0, -11)) &&
-          isDay(key.slice(-10)),
-      ) ||
+      !Array.isArray(missing) ||
+      !missing.every((key) => {
+        const [accountKey = "", date, ...others] = String(key).split("/");
+        return accountKeys.includes(accountKey) && isDay(date) && others.length === 0;
+      }) ||
       typeof walked !== "object" ||
       walked === null ||
       !Object.entries(walked).every(([key, day]) => accountKeys.includes(key) && isDay(day)) ||
@@ -98,21 +97,21 @@ export function parseStatementReport(
       bytes: Uint8Array.from(atob(entry.pdf), (character) => character.charCodeAt(0)),
     }));
     checkStatementFiles(read, accountKeys);
-    return { files: read, result, fileless, walked: { ...(walked as Record<string, string>) } };
+    return { files: read, result, missing, walked: { ...(walked as Record<string, string>) } };
   } catch {
-    return { files: [], result: "unreadable", fileless: [], walked: {} };
+    return { files: [], result: "unreadable", missing: [], walked: {} };
   }
 }
 
 /** The archive once a run's files are stored. */
 export function archiveWith(
   archive: StatementArchive,
-  report: Pick<StatementReport, "files" | "fileless" | "walked">,
+  report: Pick<StatementReport, "files" | "missing" | "walked">,
 ): StatementArchive {
   const stored = new Set([...archive.stored, ...report.files.map(statementKey)]);
   return {
     stored: [...stored].sort(),
-    fileless: [...new Set([...archive.fileless, ...report.fileless])]
+    missing: [...new Set([...archive.missing, ...report.missing])]
       .filter((key) => !stored.has(key))
       .sort(),
     walked: { ...archive.walked, ...report.walked },

@@ -77,9 +77,9 @@ describe("St.George shared evidence", () => {
         { check: "term-deposit", scope: "", result },
       ]);
     for (const result of ["unused", "in_use", "unreadable"] as const)
-      expect(
-        await answers({ statements: { files: [], result, fileless: [], walked: {} } }),
-      ).toEqual([{ check: "unstored-statement", scope: "", result }]);
+      expect(await answers({ statements: { files: [], result, missing: [], walked: {} } })).toEqual(
+        [{ check: "unstored-statement", scope: "", result }],
+      );
     // A pending run stored before the check: its terminal, if already written,
     // must stay the same.
     expect((await buildSharedRunPlan(input())).run.reports).toEqual([]);
