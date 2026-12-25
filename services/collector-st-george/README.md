@@ -3,7 +3,7 @@
 This service promotes the St.George browser PoC into Kogane's existing
 collection, shared DATA storage, and observation-processing path. It reads the
 authenticated portfolio and the seven years of history the bank keeps for each
-observed account. It does not import statements.
+observed account, and stores their eStatements as the bank's own PDFs.
 
 ## Runtime profile
 
@@ -13,7 +13,8 @@ observed account. It does not import statements.
   [`Dockerfile`](Dockerfile). Inside it, Playwright's Chromium runs headed under
   Xvfb and Playwright attaches over CDP (`container/browser.mjs`).
 - In the browser: the bank's normal login form with its own field blur and Logon
-  handling, then the portfolio, each account's page and its history search.
+  handling, then the portfolio, each account's page, its history search and its
+  eStatements.
   There is no handoff to Worker `fetch`. Whether the same reads work over direct
   HTTP has not been observed; the public login JavaScript's dynamic form state
   and device signals are described in the
@@ -199,20 +200,16 @@ the [source notes](../../docs/sources/st-george.md#page-structure-2026-12-25).
 Once every account is read, the run opens further pages
 (`container/further-pages.mjs`, 2026-12-25): first the history of every account
 ([below](#evidence-and-coverage)), beginning with the last, whose page is still
-open. Then come the eStatement page and the eStatements of the last 23 months,
-which are only described with the same lines
-([#1254](https://github.com/risu729/kogane/issues/1254)); of the first one
-listed, the `statement-file` step says whether the bank sends a PDF, and keeps
-nothing of it. It follows the bank's own view link and presses its history
-search and its "View eStatement"; the browser refuses any other main-page
-address, any whose name says it requests, orders, confirms or changes something,
-any write by a script or an inner frame other than that search, and everything
-another tab would send. A `part: "step"` line says how each ended and names a
-refused route; the page of a history that could not be read is described as
-well. A login page, an HTTP 401, 403 or 429 or a request for a code ends these
-steps. They stop 160 s after the run's start (the run may take 180 s), and a
-step that fails costs the run neither its balances nor another account's
-history.
+open. Then come the [eStatements](#estatements). It follows the bank's own view
+links and presses its history search and its "View eStatement"; the browser
+refuses any other main-page address, any whose name says it requests, orders,
+confirms or changes something, any write by a script or an inner frame other
+than that search, and everything another tab would send. A `part: "step"` line
+says how each ended and names a refused route; the page of a history or a
+statement list that could not be read is described as well. A login page, an
+HTTP 401, 403 or 429 or a request for a code ends these steps. They stop 160 s
+after the run's start (the run may take 180 s), and a step that fails costs the
+run neither its balances nor another account's history.
 
 Describing a page makes no request. A line holds the ids, names, classes,
 handler names and routes the page's markup gives, with digits written as `#`; a
@@ -294,6 +291,54 @@ visible row with the observed empty message as its only cell. Hidden,
 repeated or contradicted markers leave the pending state unknown. This
 check is independent of the transaction history and never converts a
 pending item into a posted row.
+
+### eStatements
+
+Each listed eStatement is stored once, as the PDF the bank sends
+([#1254](https://github.com/risu729/kogane/issues/1254)): an artifact
+`statement/<account key>/<YYYY-MM-DD>.pdf` with the role `provider_export` and
+the date the bank lists it under. The original is kept unchanged and is not
+parsed.
+
+- For each account the run opens the eStatement page from that account's own
+  page and asks for the last 23 months (the form allows two years at once) with
+  "View eStatement". Once every account has its newest range, the run goes back
+  in ranges of the same length, the least walked account first, to seven years
+  ago, or to the account's first transaction when its history starts at zero: a
+  zero opening balance seven years ago is taken for the account's start.
+- The Durable Object keeps, under `statements`, which dates of which account are
+  stored, which listed ones are `missing`, and back to which day each account's
+  list was read. It is updated only once a run's files are in DATA. A run reads
+  only what no run asked for, always asks for the newest range, and goes on from
+  that day, so a first walk may take several runs.
+- No file is read before every account's form has shown a choice of its own; it
+  must keep it through the search. An account without an eStatement link
+  therefore stops all of them. Every row of the form's one table below the
+  heading must be a date in words inside the range with one file link, no file
+  may be linked elsewhere, and the list must not be cut into pages, or nothing
+  is taken from it. An empty list was never seen, so it counts as not read
+  (`list-empty`) and its page is described.
+- A file must begin like a PDF and is at most 2 MiB; a run takes at most 6 MiB.
+  A statement that gives something else, or for which the bank does not answer,
+  is remembered as `missing` and the others are read. Every run asks for the
+  missing ones again after everything else, by a range of their own, so that
+  they hold up nothing. One the bank no longer lists stays missing. Which
+  account and which missing one comes first changes by the day, because the time
+  or a refusal may end the run before the last.
+- The terminal answers the usage check `unstored-statement`: `in_use` when a
+  statement gave something else than such a file in this run, `unused` when
+  every listed statement of every account is stored, `unreadable` otherwise,
+  which includes a missing one and a first walk that is not finished.
+- Nothing here costs the run its balances or its history. Statements are never
+  ordered, and the delivery settings are never opened.
+- During a release the Worker may meet the container of the release before,
+  which refuses a request with the list of stored files before it opens a
+  browser; the Worker then asks once without it. A container that is sent no
+  such list, as by an older Worker, leaves the eStatements out. Roll the Worker
+  back only when no run waits for persistence: an older one cannot read a
+  waiting run with files.
+
+### Usage checks
 
 The terminal also answers the `term-deposit`
 [usage check](../../docs/adr/0152-usage-checks.md): does the owner hold an

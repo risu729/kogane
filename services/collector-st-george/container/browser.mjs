@@ -225,13 +225,26 @@ const exactKeys = (value, keys) =>
   typeof value === "object" &&
   !Array.isArray(value) &&
   Object.keys(value).every((key) => keys.includes(key));
+/** What earlier runs stored of the eStatements (src/statements.ts); none from an older Worker. */
+const validArchive = (value) =>
+  value === undefined ||
+  (exactKeys(value, ["stored", "missing", "walked"]) &&
+    [value.stored, value.missing].every(
+      (keys) =>
+        Array.isArray(keys) && keys.every((key) => /^[a-f0-9]{64}\/\d{4}-\d{2}-\d{2}$/u.test(key)),
+    ) &&
+    exactKeys(value.walked, Object.keys(value.walked ?? {})) &&
+    Object.entries(value.walked).every(
+      ([key, day]) => /^[a-f0-9]{64}$/u.test(key) && /^\d{4}-\d{2}-\d{2}$/u.test(day),
+    ));
 export function validateRequest(value) {
   if (
     // `runId` only labels trace lines: a malformed one is "unknown" there
     // (createTrace checks it) and never fails the run.
-    !exactKeys(value, ["credential", "egress", "relayUrl", "relayToken", "runId"]) ||
+    !exactKeys(value, ["credential", "egress", "relayUrl", "relayToken", "runId", "archive"]) ||
     !exactKeys(value.credential, ["userId", "securityNumber", "password"]) ||
-    !["direct", "tamia"].includes(value.egress)
+    !["direct", "tamia"].includes(value.egress) ||
+    !validArchive(value.archive)
   )
     fail("invalid-request");
   for (const key of ["userId", "securityNumber", "password"]) {
@@ -415,7 +428,7 @@ export async function collectFromPage(
   onNotices = () => {},
   trace = undefined,
   onStructure = async () => {},
-  onCollected = async () => [],
+  onCollected = async () => undefined,
   onTermDeposit = () => {},
 ) {
   // Named waits write `collector-trace` lines with the page they ended on
@@ -584,7 +597,7 @@ export async function collectFromPage(
       if (!projected || projected.accountKey !== account.accountKey) fail("snapshot-shape");
       // Listed like the others, yet its page is not like theirs.
       if (projected.historyTabs !== true && termDeposit === "unused") termDeposit = "unreadable";
-      opened.push(details.href);
+      opened.push({ accountKey: account.accountKey, href: details.href });
       accounts.push({
         accountKey: account.accountKey,
         label: account.label,
@@ -612,14 +625,19 @@ export async function collectFromPage(
     if (!fits(snapshot)) fail("snapshot-limit");
     // Whatever happens on a further page, the accounts above are the result;
     // a history found there takes the place of the first view's rows.
-    const histories = (await onCollected(page, opened).catch(() => [])) ?? [];
+    const further = await onCollected(page, opened).catch(() => undefined);
     for (const [index, account] of accounts.entries()) {
-      const history = histories[index];
+      const history = further?.histories?.[index];
       if (history?.accountKey !== account.accountKey) continue;
       accounts[index] = { ...account, ...history };
       if (!fits(snapshot)) accounts[index] = account;
     }
-    return { status: "success", snapshot, termDeposit };
+    return {
+      status: "success",
+      snapshot,
+      termDeposit,
+      ...(further?.statements && { statements: further.statements }),
+    };
   } catch (error) {
     await keepNotices(page, onNotices, loginSubmitted);
     throw error;
@@ -796,6 +814,7 @@ export async function runBrowserCollection(input) {
           // A reader each: one slow page must not hide the next.
           read: (opening, where) => createStructureReader(run)(opening, where),
           report: (step) => console.log(stepLine(run, step)),
+          archive: options.archive,
           deadlineAt: startedAt + FURTHER_PAGES_UNTIL_MS,
         }),
       (seen) =>
