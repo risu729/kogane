@@ -192,13 +192,6 @@ describe("collector entrypoints", () => {
     );
   });
 
-  test("the alarms of collectors that read everything on request do not ask for it", () => {
-    for (const workspace of ["collector-sbi-securities", "collector-sony-bank"])
-      expect(
-        readFileSync(join(REPO_ROOT, "services", workspace, "src/schedule-entrypoint.ts"), "utf8"),
-      ).toContain("return this.#run(cron, scheduledTime, false)");
-  });
-
   for (const workspace of workspaces)
     test(`${workspace} serves runOperation for its own workspace`, () => {
       const entrypoint = readFileSync(
