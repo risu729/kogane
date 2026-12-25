@@ -743,7 +743,8 @@ Rendering API.
 - The reason column holds booking numbers and routes, so treat it as personal.
 
 Not checked: the item limit in practice, a refund split over several items, and
-whether the sign-in works from Cloudflare.
+whether the sign-in works from Cloudflare. The page itself is described in
+[usage history](#usage-history-2026-12-24-utc).
 
 ## EX point pages, 2026-12-24 UTC
 
@@ -807,3 +808,54 @@ the open sources, also those that are not urgent. The route is one form sign-in
 in Browser Run. The first production run shows whether the site accepts it.
 
 [ADR 0153](../adr/0153-smart-ex-points.md) defines how the two pages are read.
+
+## Usage history, 2026-12-24 UTC
+
+Two sessions between 20:30 and 20:50 UTC (05:30 and 05:50 JST the next day)
+read the structure of the page and ran the collector's page functions on it. No
+value was recorded, and no receipt or detail was opened.
+
+**Controls.** Each posts the form `main` to `/RSV_P/pNN/ClientService`, where
+`NN` differs between sessions, with its code in `_ActionID`. The site's script
+accepts one submit for each loaded page.
+
+| Control                                         | `_ActionID`      | Use                                |
+| ----------------------------------------------- | ---------------- | ---------------------------------- |
+| Menu, ご利用履歴・領収書の発行 (`a[name=b-10]`) | `RSWP120AIDP010` | Opens the page (`RSWP360P102`)     |
+| 再検索 (`button.re_search_btn`)                 | `RSWP360AIDP042` | Lists the selected range           |
+| 戻る (`button[name=b5]`)                        | `RSWP360AIDP020` | Returns to the menu                |
+| Receipt (`input[name=b1]`)                      | `RSWP360AIDP043` | Never pressed                      |
+| Detail (`input[name=b6]`)                       | `RSWP360AIDP028` | Never pressed                      |
+
+**Order.** After EX旅先予約 opened the travel site, the menu item answered with
+an error page that asks for a new sign-in. The other order works: usage history,
+戻る, then EX旅先予約.
+
+**Range.** The page opens with about one month. Its heading, `h2.f22_h2_rcpt`,
+names the range it can show, `照会期間（ YYYY年M月D日 〜 YYYY年M月D日 ）`: the
+15 months that end yesterday. `sel-1` and `sel-3` select the first and last
+month (`YYYYMM`), `sel-2` and `sel-4` the days (`DD`). An earlier day leads to a
+page of its own (`RSWP360P804`) that says
+`15ヶ月より前の履歴は照会できません。`.
+
+**List.** `div.stat` in `.main-contents-wrap` holds the searched range and
+`合計 N 件`. All items were on one page, and `div.pager` was empty. The page
+says that it lists at most 600 items for a member. A range without items shows
+`合計 0 件` and, in `div.stat2`, `指定された期間の履歴はありません。`.
+
+**Items.** Each item is an `article` with one `.rcpt_each`:
+
+- The first item of a reservation has an `h3.f22_h3_rcpt_num` with an ordinal in
+  `span.number` and `お預かり番号：` with four digits. The items below it
+  without a heading belong to the same reservation and can be folded.
+- `table.date`, `table.genre` and `table.ride` hold 請求書記載日, 内容 and
+  乗車日 in `td.c`. The amount is in a table without a class. Days are written
+  `YYYY年M月D日` without a leading zero.
+- A cancelled reservation has a purchase, a cancellation of the same amount and
+  a refund fee. None of its items shows a ride day any more.
+
+Not listed there, as the page says: station purchases, annual fees, EX旅パック
+and uses of a family card. Never seen: a kind other than 購入, 取消 and
+払戻手数料, and a changed reservation.
+
+[ADR 0155](../adr/0155-smart-ex-usage-history.md) defines how the page is read.

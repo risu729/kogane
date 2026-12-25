@@ -236,6 +236,22 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
       codes: [],
     },
   },
+  "smart-ex-usage-history": {
+    "window-rows": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 4,
+      absence: "not-applicable",
+      codes: [],
+    },
+    "explicit-empty": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 0,
+      absence: "unknown",
+      codes: [],
+    },
+  },
   "epos-monthly-usage": { "complete-rows": complete(3), "explicit-empty": complete(0) },
   "epos-payments": { "complete-rows": complete(2) },
   "mufg-card-billing-overview": { "complete-rows": complete(3) },
