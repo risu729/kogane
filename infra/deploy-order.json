@@ -306,6 +306,22 @@
       "productionStrategy": "deploy"
     },
     {
+      "name": "mufg-card-worker",
+      "path": "services/collector-mufg-card",
+      "config": "wrangler.jsonc",
+      "worker": "kogane-mufg-card-collector",
+      "role": "producer",
+      "deploy": true,
+      "healthPath": "/health",
+      "healthAuth": "none",
+      "healthIdentity": "releaseSha",
+      "bundleTask": "//services/collector-mufg-card:bundle",
+      "bundleDir": "dist/mufg-card-worker",
+      "after": [],
+      "deployBackend": "cf",
+      "productionStrategy": "deploy"
+    },
+    {
       "name": "vpass-json",
       "path": "services/collector-vpass",
       "config": "wrangler.jsonc",
@@ -368,6 +384,7 @@
         "wester-points-worker",
         "yodobashi-worker",
         "smart-ex-worker",
+        "mufg-card-worker",
         "vpass-json",
         "vpoint-worker"
       ],

@@ -9,7 +9,7 @@ calls (`mcp`) — and the Processor's own two: claimed collection alarm
 occurrences (`alarm`) and lane ticks that wrote decisions or proposals (`lane`,
 plan S7, [below](#the-processors-own-records-alarm-and-lane)). S3 execution
 integration adds delegated calls for installed adapters (commands, operations
-requests, job, maintenance and survey settings) and common
+requests, job and maintenance settings) and common
 preparation/confirmation primitives. There is no delegation configuration: every
 MCP client is the delegated principal
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). Agent HTTP
@@ -80,18 +80,16 @@ authorization and service unchanged and records the outcome:
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `ui`         | `POST /api/command/v1/{plan,simulate,approve,commit,operation}`                                                                                                            | `command.plan`, `command.simulate`, `command.approve`, `command.commit`, `command.operation.get`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the Processor: `createPlan`, `approve` and `commit` batches                                            |
 | `ui`         | `POST /api/ops/v1/{collections,imports,replays,projections}`, `…/sessions/{source}/refresh`, `GET …/operations/{id}`, `GET …/operations`                                   | `ops.collection.request`, `ops.import.request`, `ops.replay.request`, `ops.projection.request`, `ops.session.refresh`, `ops.operation.get`, `ops.operation.list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the App: the acceptance batch of `packages/application/src/operations/requests.ts`                     |
-| `ui`         | `POST /api/ops/v1/schedules/{job}`, `/maintenance`, `/proposals/{id}`, `/leases/{source}`                                                                                  | `schedules.job.update`, `schedules.maintenance.update`, `schedules.survey.decide`, `schedules.lease.release`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | the Processor: `updateSchedule`, `updateMaintenance`, `decideSurveyProposal`, `releaseCollectionLease` |
-| `agent-http` | `POST /api/agent/v1/<tool>`                                                                                                                                                | the tool name without `kogane.` (`capabilities`, `context.open`, `financial.query`, `explain`, `purchases.explain`, `instruments.candidates`, `accounts.candidates`, `card-settlements.unmatched`, `card-settlements.debit-accounts`, `decisions.pending`, `changes.since`, `economic-readiness.read`, `card-settlements.read`, `card-settlements.statements`, `card-settlements.ownership`, `instruments.coverage`, `instruments.history`, `accounts.history`, `reported-state.read`, `reconstructed-state.read`, `identity.read`, `store.read`, `observations.list`, `observations.get`, `balances.read`, `rewards.read`, `reported-holdings-change.read`, `portfolio-valuations.read`, `events.read`, `reports.read`, `collection-quality.read`, `evidence.read`, `evidence.raw.read`, `schedules.read`, `audit.search`, `audit.get`, `reconcile.propose`, `schedules.maintenance.read`) | the App: the proposal batch of `packages/application/src/propose-store.ts`                             |
-| `mcp`        | `tools/call` on `/mcp` by an MCP client (`mcp-client:<sub>`, ADR 0047): the agent tools; the operations tools, which the MCP client applies and reads as itself (ADR 0084) | the same names; `schedules.maintenance.update` and `schedules.survey.decide`, delegated operations (below); `schedules.survey.read`; `schedules.lease.release`, whose tool refuses every call (`operation_not_delegable`, R3); a refusal before any tool is named is `mcp.request`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                                                                               |
+| `ui`         | `POST /api/ops/v1/schedules/{job}`, `/maintenance`, `/leases/{source}`                                                                                  | `schedules.job.update`, `schedules.maintenance.update`, `schedules.lease.release`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | the Processor: `updateSchedule`, `updateMaintenance`, `releaseCollectionLease` |
+| `agent-http` | `POST /api/agent/v1/<tool>`                                                                                                                                                | the tool name without `kogane.` (`capabilities`, `context.open`, `financial.query`, `explain`, `purchases.explain`, `instruments.candidates`, `accounts.candidates`, `card-settlements.unmatched`, `card-settlements.debit-accounts`, `decisions.pending`, `changes.since`, `economic-readiness.read`, `card-settlements.read`, `card-settlements.statements`, `card-settlements.ownership`, `instruments.coverage`, `instruments.history`, `accounts.history`, `reported-state.read`, `reconstructed-state.read`, `identity.read`, `store.read`, `observations.list`, `observations.get`, `balances.read`, `rewards.read`, `reported-holdings-change.read`, `asset-value.read`, `portfolio-valuations.read`, `investment-income.read`, `events.read`, `reports.read`, `collection-quality.read`, `evidence.read`, `evidence.raw.read`, `schedules.read`, `audit.search`, `audit.get`, `reconcile.propose`, `schedules.maintenance.read`) | the App: the proposal batch of `packages/application/src/propose-store.ts`                             |
+| `mcp`        | `tools/call` on `/mcp` by an MCP client (`mcp-client:<sub>`, ADR 0047): the agent tools; the operations tools, which the MCP client applies and reads as itself (ADR 0084) | the same names; `schedules.maintenance.update`, a delegated operation (below); `schedules.lease.release`, whose tool refuses every call (`operation_not_delegable`, R3); a refusal before any tool is named is `mcp.request`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                                                                               |
 
-The three schedule writers that were not one batch before are one now:
-a maintenance revision, its provenance update and its record (all through the
-one writer `writeMaintenanceRevision(env, write, append)`, whose `append` adds
-the record; slice S4); an accepted
-survey proposal's revision, its decision row and its record (a proposal
-decided by someone else in between rolls the revision back with them); a lease
-release and its record, which is the only durable trace of a release. Alarm
-reconciliation after a settings write stays outside the batch, as before.
+The two schedule writers that were not one batch before are one now: a
+maintenance revision, its provenance update and its record (all through the one
+writer `writeMaintenanceRevision(env, write, append)`, whose `append` adds the
+record; slice S4); a lease release and its record, which is the only durable
+trace of a release. Alarm reconciliation after a settings write stays outside
+the batch, as before.
 
 A record's principal is the subject until the adapter grades it: a subject the
 grant lists do not name is recorded as itself, `human` on `ui` and `agent` on
@@ -124,7 +122,8 @@ truncated; `instruments.history` and `accounts.history`: entries;
 `audit.search`: records on the page, truncated when a cursor follows;
 `audit.get`: one when a record is shown; `identity.read`, `store.read`,
 `observations.list`, `balances.read`, `rewards.read`,
-`reported-holdings-change.read`, `portfolio-valuations.read`, `events.read`,
+`reported-holdings-change.read`, `asset-value.read`,
+`portfolio-valuations.read`, `investment-income.read`, `events.read`,
 `collection-quality.read`, `evidence.read` and `schedules.read` (its jobs): the
 page's `items` or `rows`, else its first list (connections, transactions, the
 summary's metrics, …; one for `meta`, which has none), truncated when the page
@@ -132,15 +131,14 @@ says more follow (`coverage.truncated`, `page.hasMore`, a `nextCursor` or
 `paging.hasMore`), except that `collection-quality.read`'s account view counts
 the cells it read (its `cells`), never an account, and is truncated only on a
 summary page that more lines follow, and its status view counts its job lines
-(`sources`), never truncated; `reports.read`: the list's items, truncated when a
-cursor follows, and one for a report or its explanation; `observations.get` and
-`evidence.raw.read`: one, never the bytes; the others one). Whole-store and
-multi-source reads carry no scope. A replay names the earlier effect by the id
-the service answered with.
+(`sources`), truncated the same way; `reports.read`: the list's items, truncated
+when a cursor follows, and one for a report or its explanation;
+`observations.get` and `evidence.raw.read`: one, never the bytes; the others
+one). Whole-store and multi-source reads carry no scope. A replay names the
+earlier effect by the id the service answered with.
 
 **Maintenance windows (plan slice S4).** A maintenance revision's record carries
-its closed reason as `reason_code`: `operator-edit` for the operator's edit,
-`maintenance-survey-proposal-accepted` for an accepted proposal.
+its closed reason as `reason_code`: `operator-edit` for the operator's edit.
 `schedules.maintenance.read` (R0) is one `read` record on whichever agent path
 served it. `schedules.maintenance.update` exists on `mcp` as well as on `ui`;
 there it is graded by the caller's resolved MCP authority (any MCP client, as
@@ -188,7 +186,7 @@ these paths, so none of them is capped.
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `alarm` | `ScheduleAlarm` claims an occurrence of a `collection`-kind job (`src/schedule-alarm.ts`)                                                                                                                                  | `alarm.occurrence.claim`, R2, `accepted`                                                       | `alarm:<job id>`                       | target `schedule:<job id>`, scope the job's schedule source, refs `occurrence:<occurrence id>` and `schedule:<job id>@<revision>`, diff `none`; the dispatch outcome stays in the occurrence row                              |
 | `alarm` | the `processor-tick` alarm frees a collection lease whose holder went silent (`expireStaleLeases`, ADR 0085)                                                                                                               | `alarm.lease.expire`, R2, `applied`                                                            | `alarm:processor-tick`                 | target `collection-lease:<source>`, scope that source, diff `{"kind":"release","released":true}`; written only when the release changed the row (`changes()=1`) and the source is unlocked                                    |
-| `lane`  | a tick of `instrument_auto_adoption`, `account_connection_review`, `reconciliation_sweep`, `card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto`, `purchase_recognition` or `maintenance_survey` wrote rows | `lane.tick`, R2 with a rule decision or commit, R1 with proposals only; `applied`, or `failed` | `lane:<lane>`, hyphens for underscores | refs `decision-revisions:<a>-<b>`, `commit-seq:<epoch>:<a>-<b>`, `proposals:<kind>:<a>-<b>` per closed kind; diff `{"kind":"lane","decisionRevisions":…,"commits":…,"proposals":[{"kind":…,"count":…}]}`; no target, no scope |
+| `lane`  | a tick of `instrument_auto_adoption`, `account_connection_review`, `reconciliation_sweep`, `card_settlement_sweep`, `card_settlement_auto`, `own_transfer_auto` or `purchase_recognition` wrote rows | `lane.tick`, R2 with a rule decision or commit, R1 with proposals only; `applied`, or `failed` | `lane:<lane>`, hyphens for underscores | refs `decision-revisions:<a>-<b>`, `commit-seq:<epoch>:<a>-<b>`, `proposals:<kind>:<a>-<b>` per closed kind; diff `{"kind":"lane","decisionRevisions":…,"commits":…,"proposals":[{"kind":…,"count":…}]}`; no target, no scope |
 
 **The alarm record** is the last statement of the claim's own batch, joined
 to the occurrence row that batch inserted (id, `started_at`, `started`) and
@@ -228,8 +226,8 @@ still enabled with the same next reservation.
 **A lane record** is not in the lane's batches, because a lane writes in
 many. `runScheduled` (`src/worker.ts`, `src/lane-audit.ts`) reads a
 high-water mark of `decision_revisions`, `economic_commit_log` (in the current
-epoch), `reconciliation_proposals`, `card_settlement_candidates` and
-`maintenance_survey_proposals` before an audited lane runs — one statement,
+epoch), `reconciliation_proposals` and `card_settlement_candidates` before an
+audited lane runs — one statement,
 each part a seek on the table's key — and, after it, the lane's own rows above
 the mark:
 
@@ -242,10 +240,9 @@ the mark:
 | `card_settlement_auto`      | rule decisions of `rule:card-settlement-auto-v1`, the commit rows of that principal (a card settlement accepted or withdrawn, [ADR 0139](adr/0139-card-debit-account-settings.md#amendment-2026-12-12-rule-card-settlement-auto-v1-accepts-what-a-setting-covers)) |
 | `own_transfer_auto`         | rule decisions of `rule:own-transfer-auto-v1`, the commit rows of that principal (an own transfer adopted, [ADR 0154](adr/0154-own-transfer-auto-rule.md))                                                                                                         |
 | `purchase_recognition`      | rule decisions of `rule:card-purchase-recognition-v1`, the commit rows of that principal (ADR 0054); `reconciliation_proposals` of method `rule` (pending-to-posted candidates)                                                                                    |
-| `maintenance_survey`        | `maintenance_survey_proposals`                                                                                                                                                                                                                                     |
 
 Each reference is an inclusive range of positions — the rowid of the
-TEXT-keyed tables, the commit sequence, the survey proposal's integer key —
+TEXT-keyed tables, the commit sequence —
 and names the lane's own rows inside it; an operator's decision or an agent's
 proposal written in between is inside a range but not named, and not
 counted. `resolveLaneRef` reads a reference back. The diff counts the rows each
@@ -483,21 +480,18 @@ occurrence of that job.
 - A subject outside the actor shape (`actor_not_supported` for a subject
   `ACTOR_PATTERN` refuses; an agent-only `mcp-client:` subject fits the shape
   and its refusal is recorded, above): the record could not hold it, so the
-  request log carries `audit_write_failed` instead. The
-  same holds for any read, replay, refusal or failure record that cannot be
-  written: the answer never changes. An effect record is different: it is in
-  its writer's batch, so an effect whose record cannot be built or written is
-  not applied either, and the caller gets the writer's failure (the
-  schedules' `503 scheduling_unavailable`, the survey's
-  `503 decision_record_failed`, a command's 5xx, and the proposal tool's
-  `500 internal_error`; its `409 idempotency_conflict` is only for a
-  proposal whose decision is already recorded,
-  [agent API](agent-api.md#proposals-are-not-adoptions)). The command,
+  request log carries `audit_write_failed` instead. The same holds for any read,
+  replay, refusal or failure record that cannot be written: the answer never
+  changes. An effect record is different: it is in its writer's batch, so an
+  effect whose record cannot be built or written is not applied either, and the
+  caller gets the writer's failure (the schedules' `503 scheduling_unavailable`,
+  a command's 5xx, and the proposal tool's `500 internal_error`; its
+  `409 idempotency_conflict` is only for a proposal whose decision is already
+  recorded, [agent API](agent-api.md#proposals-are-not-adoptions)). The command,
   operations and schedule writers act only for a principal whose subject the
-  actor shape admitted (`principalFor`); the
-  proposal tool acts for any proved caller (ADR 0084: every one holds the
-  whole-store grant), so a subject outside the actor shape can read but
-  cannot propose.
+  actor shape admitted (`principalFor`); the proposal tool acts for any proved
+  caller (ADR 0084: every one holds the whole-store grant), so a subject outside
+  the actor shape can read but cannot propose.
 - `replayed` and `failed` records are not capped (ADR 0064 caps `prepared`,
   `read` and `refused` only).
 - With one principal on several paths (the owner's subject on `ui` and on the
@@ -507,10 +501,13 @@ occurrence of that job.
   and scoped audit reads use the common record. Command/job reversal references
   are checked against their original native effect. Maintenance uses its
   prepared/effect references and does not accept a caller-supplied reversal
-  reference. S6 survey acceptance was unavailable then (since 2026-11-07:
-  [ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07)).
-  Since ADR 0084 every MCP client the MCP Access application admits writes these
-  delegated effects as itself.
+  reference. Since ADR 0084 every MCP client the MCP Access application admits
+  writes these delegated effects as itself.
+- A record keeps the operation name it was written with. The names of removed
+  operations (`schedules.survey.read` and `schedules.survey.decide`, removed
+  2026-12-24,
+  [ADR 0050](adr/0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24))
+  are in no catalogue any more; their records stay readable under that name.
 
 Tests: `packages/storage-d1/test/audit-records-migration.test.ts` (the table's
 guards), `packages/application/test/audit.test.ts` (builder, effect statement,
@@ -595,8 +592,4 @@ real-client use were not checked. `MCP_DELEGATIONS` stayed empty then, and the
 committed MCP financial-reader grant received no schedule authority;
 [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md) (2026-11-07)
 removed both, and every MCP client now reads and revises maintenance windows
-over every schedule source, as itself. S6 survey acceptance remained unavailable
-pending the separate owner decision (delegated survey decisions since
-2026-11-07:
-[ADR 0050, 2026-11-07 amendment](adr/0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07));
-no survey grammar, grants, Access, authentication or deployment is changed.
+over every schedule source, as itself.

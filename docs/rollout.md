@@ -72,9 +72,8 @@ state, not a live readback.
 
 Scheduling uses fourteen active Processor-owned alarms; the two unsupported
 source jobs and the PRESTIA bank job are disabled. Active Worker Cron arrays
-are empty. Public maintenance rules are operator-edited; the official-site
-re-survey only proposes, and it is off (`MAINTENANCE_SURVEY_ENABLED` unset,
-every page `fetch: disabled`). See [schedules](schedules.md) and
+are empty. Public maintenance rules are edited by the operator or by an agent
+over MCP; no Worker reads the official pages. See [schedules](schedules.md) and
 [current status](current-status.md).
 
 The enablement paragraphs above are dated history. The safe-default column
@@ -163,8 +162,9 @@ Absent, `/mcp` accepts nobody ([ADR 0047](adr/0047-mcp-client-connection.md)).
 
 ## 3. Prerequisite resources, and who creates them
 
-None of these is created by merging anything. Four exist or are created once;
-the deploy that carries the configuration creates the queues.
+Merging alone creates none of these except the ingest rows, which every release
+applies. Four exist or are created once; the deploy that carries the
+configuration creates the queues.
 
 | Resource                                                                  | State today                             | Created by                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -172,11 +172,11 @@ the deploy that carries the configuration creates the queues.
 | READ migrations (`packages/storage-d1/migrations/read`)                   | applied through 0002                    | `wrangler d1 migrations apply kogane-read --remote --config services/processor/wrangler.read-migrations.jsonc`                                                                                                                           |
 | Queue `kogane-collection-terminals` and `kogane-collection-terminals-dlq` | exist (verified 2026-09-12)             | the first deploy that carries `services/processor/wrangler.jsonc`, or `wrangler queues create`                                                                                                                                           |
 | R2 event-notification rule on `kogane-raw-evidence`                       | exists (verified 2026-09-12)            | object-creation rule, prefix `runs/`, suffix `/terminal.json`, delivering to `kogane-collection-terminals`                                                                                                                               |
-| Ingest client, producers and routes                                       | applied; all 13 routes verified active  | `mise run bootstrap:ingest-clients`, then `wrangler d1 execute kogane-raw-evidence --remote --file infra/bootstrap/ingest-clients.sql --config services/processor/wrangler.jsonc`. Idempotent, safe to re-apply, and **not** a migration |
+| Ingest client, producers and routes                                       | applied; all 13 routes verified active  | `mise run bootstrap:ingest-clients`, then every release applies `infra/bootstrap/ingest-clients.sql` after the CORE migrations. Idempotent, and **not** a migration |
 
 The bootstrap SQL creates no schema and issues no credential: the Processor's
 client registers in process. To retire a route, set its `active` to `false`,
-re-render and re-apply; the Processor then answers `retryable` with
+re-render and release; the Processor then answers `retryable` with
 `inactive_ingest_route` for that source.
 
 ## 4. Deployment order
@@ -342,9 +342,10 @@ evidence reads.
 
 Dispatch the current main commit through Deploy and check the per-Worker release
 record, migration list and postchecks, including alarm reservations and deployed
-Cron readback. The deploy ledger currently contains twenty-two deployed Workers
-(twenty collectors, Processor and App). The credentials and service token are
-configured in production; do not recreate them as part of routine deployment.
+Cron readback. The deploy ledger currently contains twenty-three deployed
+Workers (21 collectors, Processor and App). The credentials and service token
+are configured in production; do not recreate them as part of routine
+deployment.
 
 ## 7. Verification boundary
 

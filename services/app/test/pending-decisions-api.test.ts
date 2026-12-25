@@ -1,8 +1,8 @@
 // What waits for the owner's decision over the real Worker and the real CORE
 // migrations (ADR 0126): `GET /api/v2/decisions/pending` for the operator's
 // ホーム page, the agent HTTP route and `kogane.decisions.pending` over MCP
-// answer one read. The store holds one undecided pending-to-posted proposal,
-// two undecided re-survey proposals and one open plan; each line's counts
+// answer one read. The store holds one undecided pending-to-posted proposal
+// and one open plan; each line's counts
 // against its own list are exercised in
 // packages/application/test/pending-decisions.test.ts. Every value is
 // invented.
@@ -46,23 +46,6 @@ beforeAll(async () => {
         { kind: "transaction", id: "transaction:2", revision: "parse_run:2" },
       ]),
       digest(1),
-    ),
-    ...[1, 2].map((id) =>
-      env.DB.prepare(`INSERT INTO maintenance_survey_fetches(id,target_id,source,url,fetched_at,outcome,sha256,object_key,extractor_version,windows)
-        VALUES(?,'synthetic-target','vpass','https://synthetic.invalid/notice','2099-01-01T00:00:00Z','extracted',?,?,'synthetic-v1',1)`).bind(
-        id,
-        digest(id),
-        `maintenance-survey/objects/00/${digest(id)}`,
-      ),
-    ),
-    ...[1, 2].map((id) =>
-      env.DB.prepare(`INSERT INTO maintenance_survey_proposals(id,fetch_id,target_id,source,kind,rule_id,base_revision,timezone,pattern_json,enabled,scope,status,reasons_json,proposal_key,created_at)
-        VALUES(?,?,'synthetic-target','vpass','new',NULL,0,'Asia/Tokyo','{}',1,'collection','proposed','[]',?,?)`).bind(
-        id,
-        id,
-        digest(100 + id),
-        `2099-01-0${String(id)}T00:00:00Z`,
-      ),
     ),
     env.DB.prepare(`INSERT INTO change_plans(plan_id,kind,payload_json,base_context_id,expected_revisions_json,simulation_json,created_by,created_at,expires_at,status)
       VALUES(?,'relation.accept','{}','synthetic','{}','{}','synthetic-operator',?,?,'planned')`).bind(
@@ -173,12 +156,6 @@ describe("GET /api/v2/decisions/pending", () => {
       ids: ["rp_synthetic"],
       oldestAt: "2099-01-02T00:00:00Z",
     });
-    expect(lines["maintenance-survey.proposal"]).toMatchObject({
-      state: "counted",
-      count: 2,
-      ids: ["1", "2"],
-      oldestAt: "2099-01-01T00:00:00Z",
-    });
     expect(lines["change-plan.open"]).toMatchObject({ state: "counted", count: 1, ids: [PLAN] });
     expect(lines["card-settlement.statement"]).toMatchObject({ state: "counted", count: 0 });
     expect(await tables()).toEqual(before);
@@ -256,13 +233,6 @@ describe("kogane.decisions.pending", () => {
       code: "evidence_restricted",
       refs: ["scope:source"],
     });
-    // Without schedules.read, the survey line says so; the others answer.
-    const noSchedules = await direct({}, {});
-    expect(noSchedules.status).toBe(200);
-    const surveyLine = (noSchedules.body as { kinds: Record<string, unknown>[] }).kinds.find(
-      (line) => line["kind"] === "maintenance-survey.proposal",
-    );
-    expect(surveyLine).toMatchObject({ state: "unavailable", reason: "unauthorized" });
     // A browser subject outside both lists holds the reader grant, which
     // cannot read a plan (`kogane.command.simulate` needs
     // interpretation.propose): the plans line names no plan id for it. A
@@ -343,7 +313,7 @@ describe("kogane.decisions.pending", () => {
         path: "agent-http",
         risk_class: "R0",
         result: "read",
-        diff_json: JSON.stringify({ kind: "read", rows: 9, truncated: false }),
+        diff_json: JSON.stringify({ kind: "read", rows: 8, truncated: false }),
       },
     ]);
   });

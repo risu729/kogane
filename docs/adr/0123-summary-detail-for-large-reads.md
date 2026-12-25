@@ -284,6 +284,9 @@ offered page size; what remains is that the refusal says nothing.
   `view: status` is `400 invalid_request` on the tool, and
   `?view=status&detail=...` is `400 invalid_query` on the route; the tool's
   description stays under the 2,048 characters a client accepts.
+  Changed on 2026-12-25: with more jobs and the usage checks the view reached
+  8 KB, so it takes the pair and pages its summary
+  ([ADR 0045](0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)).
 
 ## Verification
 
@@ -1612,7 +1615,8 @@ client shows; only the account view is, since the amendment of 2026-11-20.
    other parameter is `400 invalid_query`; an offset that is not a decimal
    integer is `400 invalid_offset`. The tool already had `offset` in its
    input schema; without a source it now reaches the reader instead of being
-   refused there. `view: status` still takes none.
+   refused there. `view: status` still takes none (until 2026-12-25,
+   [ADR 0045](0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)).
 2. **The summary's pages.** The answer keeps its lines and gains
    `coverage: { sources, lines, limit: 20, offset, truncated, nextOffset }`:
    the whole answer's source count and line count, and where the next page
@@ -1680,7 +1684,8 @@ Measured as the bytes of the tool's answer (`pageReadAnswerBytes`;
   terminal codes, about 200 bytes a line), 38 under no source make every page
   `413`, and a page with a long first line is refused with fewer (today there is
   one such job). `view: status` is one line per job with no byte bound (about 5
-  KB on the synthetic store; up to 200 jobs); it is left as it is.
+  KB on the synthetic store; up to 200 jobs); it is left as it is (until
+  2026-12-25, see above).
 
 ### Verification
 

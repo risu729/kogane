@@ -32,8 +32,10 @@ import { hasExactKeys, isOneOf, isRecord, isText } from "./guards.ts";
  *
  * v7 (ADR 0148): confirmed My Digital Connect purchases remain evidence only.
  * v8 (ADR 0149) records Mercari seller reports without a cash or wallet event.
+ * v9 (ADR 0155) records Smart EX purchases and refunds as the merchant's own
+ * list; the card statement stays the record of the charge.
  */
-export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v8";
+export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-v9";
 
 /**
  * The closed list of economic-event families.
@@ -57,6 +59,8 @@ export const TRANSACTION_FAMILY_REGISTRY_VERSION = "transaction-family-registry-
  * - `prepaid-funding`: stored value charged from a card, bank or other balance.
  * - `prepaid-notification`: a provider notice of stored-value use or charge.
  * - `marketplace-sale`: a seller report of price, costs and profit without proof of payout.
+ * - `merchant-purchase`: a purchase, refund or fee in the merchant's own list. The
+ *   card that paid lists the same money, so it is never spending of its own.
  * - `card-purchase`, `card-settlement`: the card families that have writers.
  */
 export const TRANSACTION_FAMILIES = [
@@ -73,6 +77,7 @@ export const TRANSACTION_FAMILIES = [
   "prepaid-funding",
   "prepaid-notification",
   "marketplace-sale",
+  "merchant-purchase",
   "card-purchase",
   "card-settlement",
 ] as const;
@@ -243,6 +248,10 @@ export const FAMILY_SUPPORT: Readonly<Record<TransactionFamily, FamilySupport>> 
     writer: "unsupported",
     reasons: ["no_event_writer", "writer_guard_pending"],
   },
+  "merchant-purchase": {
+    writer: "unsupported",
+    reasons: ["no_event_writer", "writer_guard_pending"],
+  },
   "card-purchase": { writer: "supported", reasons: [] },
   "card-settlement": { writer: "supported", reasons: [] },
 };
@@ -326,6 +335,18 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
       unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved"),
       unsupported("fx-exchange", "identity_fingerprint_only", "semantics_unobserved"),
     ],
+  },
+  {
+    sourceId: "jal",
+    parserName: "jal-mileage-bank-miles-activity",
+    observationKinds: ["transaction"],
+    identity: identity("none"),
+    statuses: {
+      kind: "closed",
+      values: ["reported-increase", "reported-decrease", "reported-unchanged"],
+    },
+    providerLinks: NO_LINK,
+    families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
   },
   {
     sourceId: "mercari-family",
@@ -631,6 +652,22 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     statuses: { kind: "closed", values: ["reported-award", "reported-expiry"] },
     providerLinks: ["value_date"],
     families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
+  },
+  {
+    // Fingerprint of the reservation number, billing day, kind and amount. The
+    // row names no card, so nothing links it to the charge on a statement.
+    sourceId: "smart-ex",
+    parserName: "smart-ex-usage-history",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: {
+      kind: "closed",
+      values: ["reported-purchase", "reported-cancellation", "reported-refund-fee"],
+    },
+    providerLinks: NO_LINK,
+    families: [
+      unsupported("merchant-purchase", "identity_fingerprint_only", "counterpart_not_stated"),
+    ],
   },
   {
     sourceId: "smbc-bank",

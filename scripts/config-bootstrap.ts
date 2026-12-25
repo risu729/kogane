@@ -7,7 +7,8 @@
 // the second apply changes nothing. Every statement is conditional on its own
 // absence, or converges one `active` flag, so the file can be applied to a
 // database that already carries some of its rows — after a partial apply, or
-// after the declaration gained a route.
+// after the declaration gained a route. Every release applies it after the CORE
+// migrations (docs/ci-cd.md).
 //
 // Nothing here is a credential. The Processor's client registers in process
 // (`directRegistrationPort`), so it has no bearer token and the legacy ingest
@@ -136,7 +137,7 @@ export function renderIngestClientsSql(config: IngestClientsConfig): string {
     "--",
     "-- Idempotent: every INSERT is conditional on its own absence and every UPDATE",
     "-- converges one `active` flag, so applying this file twice changes nothing.",
-    "-- It is applied by an operator, never by a migration (docs/processor.md §10).",
+    "-- Every release applies it after the CORE migrations (docs/processor.md §10).",
     "",
   ];
   for (const client of config.clients) {

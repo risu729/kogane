@@ -1,6 +1,6 @@
 // Functions executed in the provider's pages. Each is self contained: no
-// import or Worker closure may be referenced, even after bundling. The two
-// readers return the labelled cells of the EX point pages and nothing else.
+// import or Worker closure may be referenced, even after bundling. The three
+// readers return the labelled cells of their page and nothing else.
 
 /** Checks the sign-in form of one phase; `submit` then presses its button. */
 export function loginForm(
@@ -234,5 +234,108 @@ export function readHistory(month: string): unknown {
     rows,
     pagerItems: document.querySelectorAll("ul.c-pager li.c-pager_item").length,
     emptyMessage: rows.length ? null : lines(label),
+  };
+}
+
+/** Presses the one element of `selector`, if its action is exactly `action`.
+ * Every control of the reservation site posts the same form with its own code. */
+export function pressAction({ selector, action }: { selector: string; action: string }): boolean {
+  const found = document.querySelectorAll(selector);
+  const element = found[0];
+  if (
+    found.length !== 1 ||
+    !(element instanceof HTMLElement) ||
+    element
+      .getAttribute("onclick")
+      ?.match(/RSWP\d+AID\w+/gu)
+      ?.join() !== action
+  )
+    return false;
+  element.click();
+  return true;
+}
+
+/** Selects every day the usage history offers, which its heading names. The
+ * page itself opens with about one month. */
+export function selectUsageRange(): boolean {
+  const one = (selector: string) => {
+    const found = document.querySelectorAll(selector);
+    return found.length === 1 ? found[0]! : null;
+  };
+  const offered =
+    /（\s*(\d{4})年(\d{1,2})月(\d{1,2})日\s*〜\s*(\d{4})年(\d{1,2})月(\d{1,2})日\s*）/u.exec(
+      one("h2.f22_h2_rcpt")?.textContent ?? "",
+    );
+  if (!offered || one('input[name="_PageID"]')?.getAttribute("value") !== "RSWP360P102")
+    return false;
+  const part = (index: number) => offered[index]!.padStart(2, "0");
+  return [
+    ["sel-1", part(1) + part(2)],
+    ["sel-2", part(3)],
+    ["sel-3", part(4) + part(5)],
+    ["sel-4", part(6)],
+  ].every(([name, value]) => {
+    const select = one(`select[name="${name}"]`);
+    if (!(select instanceof HTMLSelectElement)) return false;
+    select.value = value!;
+    // A value the list does not offer leaves it without a selection.
+    return select.value === value;
+  });
+}
+
+/** Every item of the searched range, or null when the page is not the observed
+ * one. The controls that issue a receipt or open a detail are never read. */
+export function readUsage(): unknown {
+  const flat = (element: Element | null | undefined) =>
+    (element?.textContent ?? "").replace(/\s+/gu, "");
+  const one = (root: Document | Element, selector: string) => {
+    const found = root.querySelectorAll(selector);
+    return found.length === 1 ? found[0]! : null;
+  };
+  const offered = one(document, "h2.f22_h2_rcpt");
+  const summary = one(document, ".main-contents-wrap div.stat")?.querySelectorAll("p");
+  const empty = document.querySelectorAll(".main-contents-wrap div.stat2");
+  if (
+    one(document, 'input[name="_PageID"]')?.getAttribute("value") !== "RSWP360P102" ||
+    !offered ||
+    summary?.length !== 2 ||
+    empty.length > 1
+  )
+    return null;
+  const cells = {
+    billedOn: "table.date td.c",
+    kind: "table.genre td.c",
+    rideOn: "table.ride td.c",
+    amount: "table:not([class]) td.c",
+  };
+  const reservations: { number: string; rows: object[] }[] = [];
+  const articles = document.querySelectorAll(".main-contents-wrap article");
+  for (const article of articles) {
+    // Older items of a reservation are folded, so their text is read unseen.
+    const item = one(article, ".rcpt_each");
+    if (!item || Object.values(cells).some((selector) => !one(item, selector))) return null;
+    // Only the first item of a reservation has the heading with its number.
+    const heading = one(article, "h3.f22_h3_rcpt_num");
+    if (heading) {
+      const copy = heading.cloneNode(true) as Element;
+      for (const ordinal of copy.querySelectorAll("span.number")) ordinal.remove();
+      reservations.push({ number: flat(copy), rows: [] });
+    }
+    if (!reservations.length) return null;
+    reservations.at(-1)!.rows.push({
+      billedOn: flat(one(item, cells.billedOn)),
+      kind: flat(one(item, cells.kind)),
+      rideOn: flat(one(item, cells.rideOn)),
+      amount: flat(one(item, cells.amount)),
+    });
+  }
+  // An item outside an article would be lost.
+  if (document.querySelectorAll(".rcpt_each").length !== articles.length) return null;
+  return {
+    offered: flat(offered),
+    range: flat(summary[0]),
+    count: flat(summary[1]),
+    emptyMessage: empty.length ? flat(empty[0]) : null,
+    reservations,
   };
 }

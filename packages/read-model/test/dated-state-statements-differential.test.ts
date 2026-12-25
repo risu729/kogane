@@ -1,4 +1,4 @@
-// The payable window's due-date check (`DATED_STATEMENTS_SQL` and
+// The payable window's due-date check (`COMPARED_STATEMENTS_SQL` and
 // `DATED_STATEMENTS_BEFORE_WINDOW_SQL`) against the reads as shipped before it
 // checked a calendar date (dated-state-statements-legacy-sql.ts). A due date
 // is readable only when `payableStatus` reads it (`parseLocalDate`): a
@@ -21,6 +21,7 @@ import {
 import { parseLocalDate } from "../../domain/src/time";
 import {
   DATED_STATEMENTS_BEFORE_WINDOW_SQL,
+  DATED_STATEMENT_ACCOUNT_STATUS,
   DATED_STATEMENTS_SQL,
   type DatedStatementRow,
   type DatedStatementsBeforeWindowRow,
@@ -33,6 +34,10 @@ import {
   LEGACY_DATED_STATEMENTS_SQL,
 } from "./dated-state-statements-legacy-sql";
 import { withUnitScopedIdentity } from "./card-settlement-ownership-legacy-sql";
+
+// The mapping status beside `account_id` came after the frozen text
+// (ADR 0019, known net amendment); dated-state.test.ts covers it.
+const COMPARED_STATEMENTS_SQL = DATED_STATEMENTS_SQL.replace(DATED_STATEMENT_ACCOUNT_STATUS, "");
 
 const SHAPE = "payment_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
 const CALENDAR = `${SHAPE} AND date(payment_date,'+0 days')=payment_date`;
@@ -181,7 +186,7 @@ describe("the frozen statement reads", () => {
       withUnitScopedIdentity(text.replaceAll(`WHEN ${SHAPE}\n`, `WHEN ${CALENDAR}\n`));
     expect(LEGACY_DATED_STATEMENTS_SQL.split(SHAPE)).toHaveLength(2);
     expect(LEGACY_DATED_STATEMENTS_BEFORE_WINDOW_SQL.split(SHAPE)).toHaveLength(3);
-    expect(withCalendar(LEGACY_DATED_STATEMENTS_SQL)).toBe(DATED_STATEMENTS_SQL);
+    expect(withCalendar(LEGACY_DATED_STATEMENTS_SQL)).toBe(COMPARED_STATEMENTS_SQL);
     expect(withCalendar(LEGACY_DATED_STATEMENTS_BEFORE_WINDOW_SQL)).toBe(
       DATED_STATEMENTS_BEFORE_WINDOW_SQL,
     );
@@ -215,7 +220,7 @@ describe("a due date is readable exactly when the code reads it", () => {
       });
     // Every readable due date is on or after "", no capture is on or after "~":
     // the listed statements are exactly those with a readable due date.
-    const shown = listed(store, DATED_STATEMENTS_SQL, {
+    const shown = listed(store, COMPARED_STATEMENTS_SQL, {
       cutoff: reportedStateCutoff("2026-09-10"),
       from: "",
       undated: "~",
@@ -246,7 +251,7 @@ describe("the shipped statement reads against the frozen text", () => {
     for (let seed = 1; seed <= 30; seed += 1) {
       const store = randomStore(seed, false);
       for (const w of WINDOWS) {
-        const shipped = listed(store, DATED_STATEMENTS_SQL, w);
+        const shipped = listed(store, COMPARED_STATEMENTS_SQL, w);
         expect({ seed, date: w.date, rows: shipped }).toEqual({
           seed,
           date: w.date,
@@ -273,12 +278,12 @@ describe("the shipped statement reads against the frozen text", () => {
     for (let seed = 1; seed <= 40; seed += 1) {
       const store = randomStore(seed, true);
       for (const w of WINDOWS) {
-        const every = listed(store, DATED_STATEMENTS_SQL, { ...w, from: "", undated: "" });
+        const every = listed(store, COMPARED_STATEMENTS_SQL, { ...w, from: "", undated: "" });
         // The statements as of the cutoff are the same under both texts.
         expect(every).toEqual(
           listed(store, LEGACY_DATED_STATEMENTS_SQL, { ...w, from: "", undated: "" }),
         );
-        const shipped = listed(store, DATED_STATEMENTS_SQL, w);
+        const shipped = listed(store, COMPARED_STATEMENTS_SQL, w);
         const legacy = listed(store, LEGACY_DATED_STATEMENTS_SQL, w);
         const other = (row: DatedStatementRow) => !impossible(row.payment_date);
         // Every other due date is listed exactly as before, in the same order.
@@ -358,7 +363,7 @@ describe("the shipped statement reads against the frozen text", () => {
         }[]
       ).map((step) => step.detail);
     for (const [shipped, legacy] of [
-      [DATED_STATEMENTS_SQL, LEGACY_DATED_STATEMENTS_SQL],
+      [COMPARED_STATEMENTS_SQL, LEGACY_DATED_STATEMENTS_SQL],
       [DATED_STATEMENTS_BEFORE_WINDOW_SQL, LEGACY_DATED_STATEMENTS_BEFORE_WINDOW_SQL],
     ] as const) {
       // The calendar check changes no plan step; migration 0118's identity
@@ -396,7 +401,7 @@ describe("the shipped statement reads on the scaled store", () => {
     for (const offset of [0, 30, 60, 99]) {
       const w = window(new Date(end - offset * 86_400_000).toISOString().slice(0, 10));
       const args = [w.cutoff, w.from, w.undated] as SQLQueryBindings[];
-      const shipped = db.query(DATED_STATEMENTS_SQL).all(...args) as DatedStatementRow[];
+      const shipped = db.query(COMPARED_STATEMENTS_SQL).all(...args) as DatedStatementRow[];
       expect(shipped).toEqual(
         db.query(LEGACY_DATED_STATEMENTS_SQL).all(...args) as DatedStatementRow[],
       );
@@ -412,7 +417,7 @@ describe("the shipped statement reads on the scaled store", () => {
         (db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map(
           (step) => step.detail,
         );
-      expect(plan(DATED_STATEMENTS_SQL)).toEqual(
+      expect(plan(COMPARED_STATEMENTS_SQL)).toEqual(
         plan(withUnitScopedIdentity(LEGACY_DATED_STATEMENTS_SQL)),
       );
       expect(plan(DATED_STATEMENTS_BEFORE_WINDOW_SQL)).toEqual(

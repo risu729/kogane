@@ -47,6 +47,8 @@ asset history, are stored as unmodified responses in private shared DATA
   the whole period Money Forward keeps, which it erases when the link is
   deleted. If it can't be read, the run logs
   `moneyforward-asset-history-unavailable` and goes on.
+- The list of every link with its last and next update, before and after the
+  refresh described under the schedule.
 - A manifest per run (counts, SHA-256, byte sizes, R2 keys and failure stages).
 
 Response HTML contains balances/details, so its body is returned in neither

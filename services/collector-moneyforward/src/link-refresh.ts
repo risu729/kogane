@@ -11,8 +11,9 @@ import { MoneyForwardHttpError, MoneyForwardProtocolError } from "./diagnostics"
 
 export const LINK_LIST_PAGE = "https://moneyforward.com/vault?return_url=vpass://";
 const PAGE_HOST = "account.moneyforward.com";
-const PAGE_PATH = "/yushan/accounts";
-const LINKS_API = "https://api.account.moneyforward.com/accounts";
+const SITE = `https://${PAGE_HOST}/yushan/`;
+const API = "https://api.account.moneyforward.com";
+const LINKS_API = `${API}/accounts`;
 const LIST_EVENT = "account-list-update";
 
 /** A link updated more recently than this is not pressed again. */
@@ -58,6 +59,8 @@ export interface LinkRefreshPorts {
   send(url: URL, init: RequestInit): Promise<Response>;
   /** A link id, so that the caller keeps it out of its logs. */
   secret(id: string): void;
+  /** Each list as MoneyForward sent it, once it was read as one. */
+  onList(json: string): void;
   /** Called just before a press, with the institution's name as MoneyForward states it. */
   beforePress(institution: string): Promise<void>;
   sleep(ms: number): Promise<void>;
@@ -66,11 +69,7 @@ export interface LinkRefreshPorts {
 
 export async function refreshLinks(ports: LinkRefreshPorts): Promise<LinkRefreshResult> {
   const startedAt = ports.now();
-  const page = await ports.open(new URL(LINK_LIST_PAGE));
-  if (page.url.hostname !== PAGE_HOST || page.url.pathname !== PAGE_PATH)
-    throw new MoneyForwardProtocolError("unexpected-redirect", page.response.status);
-  void page.response.body?.cancel().catch(() => {});
-  if (page.response.status !== 200) throw new MoneyForwardHttpError(page.response.status);
+  await signIn(ports);
 
   const links = await readLinks(ports);
   for (const link of links) ports.secret(link.id);
@@ -118,6 +117,66 @@ export async function refreshLinks(ports: LinkRefreshPorts): Promise<LinkRefresh
   };
 }
 
+/**
+ * What the account site's own script does to sign in with the ME session: it
+ * trades the token its first page receives for the address of an ID sign-in,
+ * and the code that sign-in returns for the site's session.
+ */
+async function signIn(ports: LinkRefreshPorts): Promise<void> {
+  const entry = await landing(ports, new URL(LINK_LIST_PAGE), "/yushan/auth/me");
+  const login = new URL(`${API}/mfid/login`);
+  login.searchParams.set("return_url", queryValue(entry, "return_url"));
+  const authorize = await exchange(ports, login, {
+    authorization: `Bearer ${queryValue(entry, "token")}`,
+  });
+
+  const back = await landing(ports, authorize, "/yushan/mfid/callback");
+  const callback = new URL(`${API}/mfid/callback`);
+  callback.searchParams.set("code", queryValue(back, "code"));
+  callback.searchParams.set("state", queryValue(back, "state"));
+  // Where the site goes next is not needed: the answer is taken to set its session.
+  await exchange(ports, callback, { "content-type": "application/json" });
+}
+
+/** The address a page opened at `url` ends on, which must be the site's page at `path`. */
+async function landing(ports: LinkRefreshPorts, url: URL, path: string): Promise<URL> {
+  const page = await ports.open(url);
+  void page.response.body?.cancel().catch(() => {});
+  if (page.url.hostname !== PAGE_HOST || page.url.pathname !== path)
+    throw new MoneyForwardProtocolError("unexpected-redirect", page.response.status);
+  if (page.response.status !== 200) throw new MoneyForwardHttpError(page.response.status);
+  return page.url;
+}
+
+function queryValue(url: URL, name: string): string {
+  const value = url.searchParams.get(name);
+  if (!value) throw new MoneyForwardProtocolError("invalid-response");
+  return value;
+}
+
+/** The address the sign-in goes on to. An answer that names an account's `email` instead means a different account. */
+async function exchange(
+  ports: LinkRefreshPorts,
+  url: URL,
+  headers: Record<string, string>,
+): Promise<URL> {
+  const response = await ports.send(url, { headers: { accept: "*/*", ...headers } });
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
+    throw new MoneyForwardHttpError(response.status);
+  }
+  const answer: unknown = await response.json();
+  if (typeof answer !== "object" || answer === null)
+    throw new MoneyForwardProtocolError("invalid-response");
+  if ("email" in answer && answer.email)
+    throw new MoneyForwardProtocolError("session-not-authenticated");
+  const next = "redirect_url" in answer ? answer.redirect_url : undefined;
+  // The page's script may also be given an address relative to the page.
+  if (typeof next !== "string" || next === "" || !URL.canParse(next, SITE))
+    throw new MoneyForwardProtocolError("invalid-response");
+  return new URL(next, SITE);
+}
+
 async function readLinks(ports: LinkRefreshPorts): Promise<ProviderLink[]> {
   const response = await ports.send(new URL(LINKS_API), {
     headers: { accept: "text/event-stream" },
@@ -126,7 +185,10 @@ async function readLinks(ports: LinkRefreshPorts): Promise<ProviderLink[]> {
     void response.body?.cancel().catch(() => {});
     throw new MoneyForwardHttpError(response.status);
   }
-  return parseLinkList(await firstListEvent(response));
+  const json = await firstListEvent(response);
+  const links = parseLinkList(json);
+  ports.onList(json);
+  return links;
 }
 
 /** The stream stays open for later changes; only its first list is read. */

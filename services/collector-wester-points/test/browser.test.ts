@@ -3,6 +3,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { chromium, type Page } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import type { WesterFailure } from "../src/collection";
 import { ERROR_PAGE, FORM, inquiryPage, westerFixture } from "./markup";
 
@@ -155,7 +156,7 @@ test("one sign-in crosses the three hosts and reads the balances without the nam
   expect(posts[0]!.body.get("westerId")).toBe("900000000001");
   expect(posts[0]!.body.get("password")).toBe("synthetic");
   expect(closed).toBe(1);
-  const log = lines.join("\n");
+  const log = traceText(lines);
   expect(log).toContain("login1.do");
   expect(log).not.toMatch(/900000000001|one-time-value|架空|1200/u);
 });

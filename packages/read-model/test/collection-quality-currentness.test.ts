@@ -51,6 +51,10 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   // those frozen fragments before comparing the original full SQL digests.
   // ADR 0149 adds Mercari sales to the event identity allowlist;
   // services/processor/test/mercari-pipeline.test.ts proves that delta.
+  // ADR 0022 (amendment 2026-12-24) adds Mizuho history to it;
+  // services/processor/test/mizuho-pipeline.test.ts proves that delta.
+  // ADR 0155 adds the Smart EX usage history to it;
+  // services/processor/test/smart-ex-pipeline.test.ts proves that delta.
   // ADR 0143 adds the unit-capture rule for parsers without a stable row id;
   // unit-captures.test.ts proves that delta.
   const renderedTransactions = beforePublishedCaptureIndex(
@@ -75,7 +79,9 @@ test("extraction retains the frozen base SQL apart from history gates and captur
       "",
     )
     .replace("                           'epos-payment-history',\n", "")
+    .replace(",\n                           'smart-ex-usage-history'\n", "\n")
     .replace(",\n                           'prestia-bank-statement'\n", "\n")
+    .replace("                           'mizuho-ordinary-history',\n", "")
     .replace(",\n                           'mercari-sales-history'\n", "\n")
     .replace(
       ") THEN 'sony-bank-deposit-history'\n                        WHEN p.parser_name = 'sbi-shinsei-savings-activity' THEN 'sbi-shinsei-top-balances-and-activity' ELSE p.parser_name END,",

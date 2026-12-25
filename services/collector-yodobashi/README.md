@@ -75,7 +75,7 @@ outcome of the balance.
 
 ## First production check
 
-1. An operator applies the
+1. The release applies the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql), and the owner
    sets both secrets with
    `wrangler secret put NAME --name kogane-yodobashi-collector`, not in the

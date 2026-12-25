@@ -194,7 +194,7 @@ full-deploy step explicitly consents to trigger synchronization, which
 declared workersDev:false, the App its declared workersDev:true and Custom
 Domain under the Action's domain guard, and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
-22 deployed Workers keep ADR 0039's order and the authenticated App/Processor
+23 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
 
 The manual **Container account readback** workflow defaults to a read-only
@@ -337,7 +337,14 @@ Until the Action can pass `--force`, set a secret with
     `wrangler d1 migrations list --remote`, so the release log names the
     migrations that were pending before it ran and shows none pending after:
     Wrangler reports what it applied per invocation only, and a release record
-    is not a substitute for the database's own answer.
+    is not a substitute for the database's own answer. After the CORE
+    migrations, every release also applies the ingest client declaration
+    (`infra/bootstrap/ingest-clients.sql`) and logs how many rows changed: 0
+    when nothing was declared since. A person applied this file until
+    2026-12-24, and a source whose rows were forgotten collected without
+    registering
+    ([#1270](https://github.com/risu729/kogane/issues/1270)). A rollback does
+    not apply it.
 12. **Re-verifies the release manifest** against the working tree. This is the
     last step before a credential reaches a Worker upload.
 13. **Uploads the Workers** the plan selected, in the ledger's order, one
@@ -381,6 +388,10 @@ rollback of a commit older than this rule (before
 [#985](https://github.com/risu729/kogane/pull/985)) still reads `inactive` as
 not succeeded and fails closed with "none of the newest 100 production
 deployments succeeded". Roll back only to a commit that contains it.
+
+A Processor from before 2026-12-24 also stops every run of a schedule job that
+has extra runs; remove them first
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-daily-job-may-have-further-runs-2026-12-24)).
 
 Concurrency alone would not be enough. GitHub states that ordering is not
 guaranteed, a manual dispatch or re-run of an older commit can start after a
@@ -784,9 +795,10 @@ The integrator cannot create any of these. The repository owner must, once:
    has nothing to do.
 
 2. **Environment secret** `CLOUDFLARE_API_TOKEN` — a token with **Editor on
-   the 22 individual deployed Workers** named by `infra/deploy-order.json`
+   the 23 individual deployed Workers** named by `infra/deploy-order.json`
    (`deploy: true`), plus these account permissions:
-   - `D1: Edit` — apply CORE and READ migrations;
+   - `D1: Edit` — apply CORE and READ migrations and the ingest client
+     declaration;
    - `Queues: Edit` — update the Processor's existing queue consumer
      configuration;
    - `Containers: Edit` — publish the GlobalPass, SBI Shinsei and St.George
@@ -871,7 +883,7 @@ and the existing branch rules.
 2. Run `Deploy` manually (`workflow_dispatch`) with the current `main` sha. It
    deploys every Worker the ledger marks `deploy` — there is no `only` input,
    because a partial release used to record the whole commit as live and leave
-   the rest behind (above). All twenty-two, twenty collectors and two consumers,
+   the rest behind (above). All twenty-three, 21 collectors and two consumers,
    are already dry-run on every commit, and the run stops before its first
    upload if anything about the checkout, the credentials or the manifest is
    wrong. If a smaller first blast radius is wanted anyway, the honest way is a
@@ -955,7 +967,7 @@ contracts remain in the release and workflow tests.
 | G5-14      | Tests: explicit RPC dependencies are ordered and the workflow deploy steps follow them (ADR 0039).                                                                                                                                                                                      |
 | G5-15      | Tests: every ledger entry still carries the Wrangler `name` its configuration declares, so a directory move cannot create a new resource.                                                                                                                                               |
 | G5-16      | Tests: the trusted pre-checkout floor rejects pre-retirement targets and API failures; rollback also refuses a target that is not an ancestor or whose migration list is not a prefix; its record keeps the deployed migration list and is per target. No workflow restores a database. |
-| G5-17      | Tests: only the credential preflight, the migration steps and the deploy steps reference the Cloudflare token, `secrets-json` is never used, and no collector secret name appears in an Actions file.                                                                                   |
+| G5-17      | Tests: only the credential preflight, the migration steps, the ingest client step and the deploy steps reference the Cloudflare token, `secrets-json` is never used, and no collector secret name appears in an Actions file.                                                                                   |
 | G5-18      | Completed: legacy Workers and notification paths were retired after archival and empty-backlog verification; see legacy-retirement.md.                                                                                                                                                  |
 
 ## Issue labels

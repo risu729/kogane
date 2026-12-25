@@ -609,7 +609,7 @@ describe("serial workflow resumes publication once without bypassing a Container
       }
       if (failureAt) expect(failed).toBe(true);
     }
-    expect(count.size).toBe(22);
+    expect(count.size).toBe(23);
     for (const name of allNames) {
       if (CONTAINER_TARGETS.some((target) => target.name === name)) expect(count.get(name)).toBe(1);
       else {
@@ -635,6 +635,7 @@ describe("serial workflow resumes publication once without bypassing a Container
     for (const name of [
       "Compare the schema with the recorded release",
       "Apply the CORE migrations",
+      "Register the declared ingest clients",
       "Apply the READ migrations",
     ])
       expect(steps.find((s) => s.name === name)?.body).not.toContain(

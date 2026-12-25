@@ -32,6 +32,7 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as mufgCard from "../services/collector-mufg-card/src/storage.ts";
 import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
 import * as recruit from "../services/collector-recruit/src/inquiry.ts";
 import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
@@ -162,6 +163,15 @@ const COLLECTORS: Readonly<Record<string, readonly TerminalIdentity[]>> = {
       source: westerPoints.WESTER_POINTS_SOURCE,
       producerName: "WESTER_POINTS_PRODUCER",
       producer: westerPoints.WESTER_POINTS_PRODUCER,
+    },
+  ],
+  "collector-mufg-card": [
+    {
+      file: "src/storage.ts",
+      sourceName: "MUFG_CARD_SOURCE",
+      source: mufgCard.MUFG_CARD_SOURCE,
+      producerName: "MUFG_CARD_PRODUCER",
+      producer: mufgCard.MUFG_CARD_PRODUCER,
     },
   ],
   "collector-sbi-securities": [

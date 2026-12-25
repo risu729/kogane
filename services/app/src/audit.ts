@@ -314,9 +314,13 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
         rows: data["cells"],
         truncated: ((data["coverage"] ?? {}) as Record<string, unknown>)["truncated"] === true,
       };
-    // The status view (ADR 0045, amendment 2026-11-19) counts its job lines; it is never cut.
+    // The status view counts its job lines; its summary is truncated while
+    // more lines follow (ADR 0045, amendment 2026-12-25).
     if (data["view"] === "status" && Array.isArray(data["sources"]))
-      return { rows: data["sources"].length, truncated: false };
+      return {
+        rows: data["sources"].length,
+        truncated: ((data["coverage"] ?? {}) as Record<string, unknown>)["truncated"] === true,
+      };
   }
   if (
     operation === "identity.read" ||
@@ -325,7 +329,9 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
     operation === "balances.read" ||
     operation === "rewards.read" ||
     operation === "reported-holdings-change.read" ||
+    operation === "asset-value.read" ||
     operation === "portfolio-valuations.read" ||
+    operation === "investment-income.read" ||
     operation === "events.read" ||
     operation === "collection-quality.read" ||
     operation === "evidence.read" ||
@@ -350,6 +356,8 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
         dataCoverage["truncated"] === true ||
         page["hasMore"] === true ||
         typeof data["nextCursor"] === "string" ||
+        // The asset value's summary counts the items it left out for its bytes.
+        (typeof data["itemsOmitted"] === "number" && data["itemsOmitted"] > 0) ||
         // The one paging contract (ADR 0128): a read with no deprecated field says it here.
         ((data["paging"] ?? {}) as Record<string, unknown>)["hasMore"] === true,
     };

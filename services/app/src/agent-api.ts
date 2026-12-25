@@ -74,7 +74,6 @@ import {
   readScheduleTool,
   SCHEDULE_READ_TOOL,
   SCHEDULE_UPDATE_TOOL,
-  SURVEY_READ_TOOL,
   scheduleToolsFor,
   schedulesServed,
 } from "./schedule-tools";
@@ -109,12 +108,6 @@ import {
   pageReadServed,
   pageReadStore,
 } from "./page-read-tools";
-import {
-  callDelegatedSurveyTool,
-  delegatedSurveyTools,
-  EXECUTABLE_SURVEY_CAPABILITIES,
-  isDelegatedSurveyTool,
-} from "./delegated-survey-tools";
 import {
   callDelegatedDecisionTool,
   delegatedDecisionTools,
@@ -293,11 +286,7 @@ export async function agentApi(
                 delegation: await mcpDelegationCapabilities(env, caller, delegationNow, [
                   ...(ops ? EXECUTABLE_OPS_CAPABILITIES : []),
                   ...(delegatedSchedulesServed(env)
-                    ? [
-                        ...EXECUTABLE_SCHEDULE_CAPABILITIES,
-                        "schedules.maintenance.update" as const,
-                        ...EXECUTABLE_SURVEY_CAPABILITIES,
-                      ]
+                    ? [...EXECUTABLE_SCHEDULE_CAPABILITIES, "schedules.maintenance.update" as const]
                     : []),
                   ...(commandsEnabled(env) && env.PIPELINE
                     ? [...EXECUTABLE_COMMAND_CAPABILITIES, ...EXECUTABLE_DECISION_CAPABILITIES]
@@ -315,11 +304,6 @@ export async function agentApi(
         // (ADR 0081 point 3): the release stays the operator's in the UI.
         if (schedules && name === LEASE_RELEASE_TOOL && caller.kind === "mcp-client")
           return toolCall(request, env, caller, name, async () => leaseReleaseTool());
-        if (isDelegatedSurveyTool(name) && caller.kind === "mcp-client")
-          return toolCall(request, env, caller, name, async (audit) => {
-            if (!audit) throw new HttpError(503, "delegation_execution_unavailable");
-            return callDelegatedSurveyTool(body, env, await delegation(), audit);
-          });
         if (isDelegatedScheduleTool(name) && caller.kind === "mcp-client")
           return toolCall(request, env, caller, name, async (audit) => {
             if (!audit) throw new HttpError(503, "delegation_execution_unavailable");
@@ -348,10 +332,6 @@ export async function agentApi(
         // The maintenance read is graded by this API's grant, as on its HTTP route.
         if (schedules && name === SCHEDULE_READ_TOOL)
           return toolCall(request, env, caller, name, () => readScheduleTool(body, env, grant));
-        if (schedules && name === SURVEY_READ_TOOL)
-          return toolCall(request, env, caller, name, () =>
-            readScheduleTool(body, env, grant, "survey"),
-          );
         return null;
       },
       async () => [
@@ -368,7 +348,6 @@ export async function agentApi(
               ...delegatedScheduleTools(env, await delegation()),
               ...delegatedMaintenanceTools(env, await delegation()),
               ...(schedules ? LEASE_RELEASE_MCP_TOOLS : []),
-              ...delegatedSurveyTools(env, await delegation()),
             ]
           : []),
         ...((await purchases()) ? PURCHASES_MCP_TOOLS : []),
@@ -420,7 +399,9 @@ export async function agentApi(
 
 /**
  * `GET /api/v2/query`: the same service the agent calls, for the human UI.
- * Parameters are the query spec's own fields; nothing else is accepted.
+ * Parameters are the query spec's own fields, except that the measure is `view`
+ * here, as on the UI's other routes (ADR 0128, amendment 2026-11-22); nothing
+ * else is accepted, the spec's `measure` included.
  */
 export async function sharedQueryApi(
   request: Request,
@@ -443,7 +424,8 @@ export async function sharedQueryApi(
     else if (key === "limit") {
       if (!/^[1-9][0-9]{0,3}$/u.test(value)) throw new HttpError(400, "invalid_query");
       limit = Number(value);
-    } else filters.push([key, value]);
+    } else if (key === "measure") throw new HttpError(400, "unsupported_semantics");
+    else filters.push([key === "view" ? "measure" : key, value]);
   }
   if (intent === null) throw new HttpError(400, "invalid_query");
   const parsed = parseQueryRequest({

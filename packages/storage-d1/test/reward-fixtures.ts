@@ -155,6 +155,7 @@ export function rewardInput(options: { evaluatedAt: string }): {
       },
       rules: [RULE],
       buckets,
+      vPointActivity: [],
       membership: [],
       offers: [OFFER],
       simulations: [RETAINED_SIMULATION, DIGEST_ONLY_SIMULATION],

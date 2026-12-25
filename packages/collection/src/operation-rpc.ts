@@ -213,6 +213,14 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "0 23 * * *",
   },
   {
+    connectionId: "mufg-card",
+    workspace: "collector-mufg-card",
+    source: "mufg-card",
+    terminalSource: "mufg-card",
+    action: "collect",
+    cron: "15 23 * * *",
+  },
+  {
     connectionId: "st-george",
     workspace: "collector-st-george",
     source: "st-george",
@@ -314,8 +322,8 @@ export async function runCollectorOperation(
     /**
      * The accepted request itself. A collector may treat it as the operator's
      * explicit decision where its alarm would wait for one (St George's
-     * login block, SBI VC's login cooldown), and PRESTIA reads every statement
-     * PDF on one (ADR 0042) and GLOBAL PASS every offered month (ADR 0026); the alarm never passes it.
+     * login block, SBI VC's login cooldown), or read more than the
+     * alarm's run does (ADR 0158); the alarm never passes it.
      */
     request: CollectorOperationRequest,
   ) => Promise<ScheduledResult>,

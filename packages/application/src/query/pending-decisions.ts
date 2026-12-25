@@ -15,9 +15,8 @@
 //   Each line also needs the capability its own read tool needs
 //   (`PENDING_DECISION_CAPABILITIES`, the catalogue's capability for the
 //   handler's tool), so the summary shows no id the grant could not read
-//   through that tool: the survey line needs `schedules.read` and counts only
-//   the grant's `scheduleSources`, as the survey read does; the plans line
-//   needs `interpretation.propose`, as `kogane.command.simulate` does.
+//   through that tool: the plans line needs `interpretation.propose`, as
+//   `kogane.command.simulate` does.
 // - Each line counts its own list's items. The account and instrument lines
 //   run their reviews' own bounded reads and view filters
 //   (`accountCandidateView`, `instrumentCandidateView`); the others are the
@@ -82,7 +81,6 @@ export const PENDING_DECISION_CAPABILITIES: Record<PendingDecisionKind, AgentCap
   "instrument-candidate.open": "records.read",
   "instrument-candidate.held": "records.read",
   "pending-posted.link": "records.read",
-  "maintenance-survey.proposal": "schedules.read",
   "change-plan.open": "interpretation.propose",
 };
 
@@ -99,8 +97,6 @@ export interface PendingDecisionsServed {
   cardSettlements: boolean;
   /** Card purchase recognition (`cardPurchasesAvailable`). */
   cardPurchases: boolean;
-  /** The schedule settings routes (`SCHEDULES_ENABLED`). */
-  schedules: boolean;
   /** The change lifecycle routes (`COMMANDS_ENABLED`). */
   commands: boolean;
 }
@@ -272,22 +268,6 @@ export const PENDING_POSTED_LINKS_SQL = `WITH scanned AS MATERIALIZED (
 SELECT id,(SELECT count(*) FROM ranked WHERE rank=1) AS total,(SELECT min(created_at) FROM ranked) AS oldest,
  (SELECT count(*) FROM scanned) AS scanned
 FROM ranked WHERE rank=1 ORDER BY position LIMIT ?2`;
-
-/**
- * `maintenance-survey.proposal`: survey proposals no decision names, of the
- * sources in `?3` (a JSON array, or NULL for every source), in id order as the
- * survey read lists them (services/processor maintenance-survey/decisions.ts);
- * each decision by its key. `?1` the count bound plus one, `?2` the ids shown.
- */
-export const PENDING_SURVEY_PROPOSALS_SQL = `WITH waiting AS MATERIALIZED (
- SELECT p.id,p.created_at FROM maintenance_survey_proposals p
- WHERE NOT EXISTS(SELECT 1 FROM maintenance_survey_decisions d WHERE d.proposal_id=p.id)
-  AND (?3 IS NULL OR p.source IN (SELECT value FROM json_each(?3)))
- ORDER BY p.id LIMIT ?1
-)
-SELECT CAST(id AS TEXT) AS id,(SELECT count(*) FROM waiting) AS total,
- (SELECT min(created_at) FROM waiting) AS oldest
-FROM waiting ORDER BY waiting.id LIMIT ?2`;
 
 /**
  * `change-plan.open`: plans `planned` or `approved` that have not expired at
@@ -576,20 +556,6 @@ export async function readPendingDecisions(input: {
         ),
       )
     : unavailable("pending-posted.link", "not_served", true);
-  const scheduleSources = grant.scopes.scheduleSources ?? [];
-  const survey = !served.schedules
-    ? unavailable("maintenance-survey.proposal", "not_served", true)
-    : !grantAllows(grant, PENDING_DECISION_CAPABILITIES["maintenance-survey.proposal"])
-      ? unavailable("maintenance-survey.proposal", "unauthorized", true)
-      : await one("maintenance-survey.proposal", () =>
-          sqlLine(
-            sql,
-            "maintenance-survey.proposal",
-            PENDING_SURVEY_PROPOSALS_SQL,
-            [bound, shown, scheduleSources === "*" ? null : JSON.stringify([...scheduleSources])],
-            true,
-          ),
-        );
   const plans = !served.commands
     ? unavailable("change-plan.open", "not_served", true)
     : !grantAllows(grant, PENDING_DECISION_CAPABILITIES["change-plan.open"])
@@ -613,7 +579,7 @@ export async function readPendingDecisions(input: {
     false,
     () => instrumentLines(sql),
   );
-  const lines = [...settlement, ...accounts, ...instruments, posted, survey, plans];
+  const lines = [...settlement, ...accounts, ...instruments, posted, plans];
   return {
     ok: true,
     answer: {

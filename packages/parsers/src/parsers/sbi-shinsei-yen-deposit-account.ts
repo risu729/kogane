@@ -1,5 +1,5 @@
 import type { ArtifactMeta, Observation, Parser, ParseResult } from "../types.ts";
-import { containerClaim } from "./coverage.ts";
+import { containerClaim, ParseDiagnostics } from "./coverage.ts";
 import {
   acceptsSbiShinseiDataset,
   assertSuccessfulRun,
@@ -32,7 +32,7 @@ const DEBIT_FIELDS = [
 
 export const sbiShinseiYenDepositAccount: Parser = {
   name: "sbi-shinsei-yen-deposit-account",
-  version: "0.1.2",
+  version: "0.1.3",
   accepts: (artifact: ArtifactMeta) => acceptsSbiShinseiDataset(artifact, DATASET),
 
   parse(bytes: Uint8Array, artifact: ArtifactMeta): ParseResult {
@@ -72,9 +72,16 @@ export const sbiShinseiYenDepositAccount: Parser = {
       `${DATASET}.responseParam`,
     );
     const observedAt = providerTimestamp(response["transactionTime"]);
+    // A time or structured deposit's row was never seen (issue 1242), so it is
+    // neither read nor copied into the savings rows' context; the stored
+    // response keeps it. Refusing it would leave this artifact's last snapshot
+    // current, and its old balances in conflict with the top page's new ones.
+    const contractLists = (["tdDetails", "sdDetails"] as const).filter(
+      (field) => ((response[field] as unknown[] | undefined)?.length ?? 0) > 0,
+    );
     const context = Object.fromEntries(
       Object.entries(response).filter(
-        ([key]) => !["debitAccountDetails", "savingsDetails"].includes(key),
+        ([key]) => !["debitAccountDetails", "savingsDetails", ...contractLists].includes(key),
       ),
     );
     const preservedContextSections = [
@@ -161,16 +168,30 @@ export const sbiShinseiYenDepositAccount: Parser = {
     );
     for (const field of ["tdDetails", "sdDetails", "debuntureDetails", "loanDetails"] as const) {
       if (response[field] !== undefined)
-        exactArray(response[field], `${DATASET}.responseParam.${field}`, 0);
+        exactArray(
+          response[field],
+          `${DATASET}.responseParam.${field}`,
+          field === "tdDetails" || field === "sdDetails" ? Infinity : 0,
+        );
     }
+    // The savings rows are complete without it, so membership holds.
+    const diagnostics = new ParseDiagnostics();
+    for (const field of contractLists)
+      diagnostics.report({
+        code: "row_unreadable",
+        locator: `json:$.responseParam.${field}`,
+        severity: "warning",
+        impact: "none",
+        message: `${DATASET}.responseParam.${field}: deposit contracts are not read`,
+      });
     return {
       observations,
-      warnings: [],
-      issues: [],
+      warnings: diagnostics.warnings,
+      issues: diagnostics.issues,
       coverage: [
         containerClaim({
           artifact,
-          issues: [],
+          issues: diagnostics.issues,
           observedCount: observations.length,
           evidenceRefs: [
             "json:$.responseParam.debitAccountDetails",

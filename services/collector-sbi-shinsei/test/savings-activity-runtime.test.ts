@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { parseCollectionResult } from "../src/local/windows-chrome-collector";
+import { foreignHoldings, NO_CONTRACT, yenHoldings } from "./holdings-fixture";
 import { reportDownloadFixture, reportListFixture } from "./monthly-report-fixtures";
 
 const source = readFileSync(`${import.meta.dir}/../container/server.mjs`, "utf8");
@@ -8,6 +9,14 @@ const body = source.slice(
   source.indexOf("async function collectAuthenticatedReadsInPage("),
   source.indexOf("async function collect({"),
 );
+const YEN_PATH = "/SFC/app/AIYD_YenDepositAdapter/getYenProductDetails";
+const FOREIGN_PATH =
+  "/SFC/app/AIFD_ForeignCurrencyDepositsAdapter/getForeignCurrencyProductDetails";
+const validateHandoff = new Function(
+  "MAX_RESPONSE_BYTES",
+  `${source.slice(source.indexOf("function failure("), source.indexOf("async function waitForXvfb("))}
+  return validateHandoff;`,
+)(10 * 1024 * 1024) as (value: string) => string;
 const HISTORY_PATH = "/SFC/app/IFAI_AccountAdapter/getCasaAccountActivitySpecificPeriod";
 const account = (accountNo: string, currency = "JPY", productCode = "601") => ({
   accountNo,
@@ -37,6 +46,8 @@ async function runInPage(options: {
   historyDescription?: string;
   reportPdf?: string;
   afterHistoryRead?: () => void;
+  /** The contract lists' answers; a missing one fails its read. */
+  contractLists?: { yen?: Record<string, any>; foreign?: Record<string, any> };
 }) {
   const run = new Function(`return (${body})`)() as (session: {
     authorization: string;
@@ -77,6 +88,10 @@ async function runInPage(options: {
       else if (path.endsWith("/downloadStatement")) {
         const { year, month } = request.requestParam;
         value = reportDownloadFixture(`${year}-${month}`, options.reportPdf);
+      } else if (path === YEN_PATH || path === FOREIGN_PATH) {
+        const answer = options.contractLists?.[path === YEN_PATH ? "yen" : "foreign"];
+        if (answer === undefined) throw new Error("synthetic network failure");
+        value = structuredClone(answer);
       } else {
         expect(path).toBe(HISTORY_PATH);
         expect(request.requestParam).toMatchObject({ type: "1", eventType: "3" });
@@ -110,6 +125,8 @@ async function runInPage(options: {
       csrfToken: "synthetic-initial-token",
       storedReportPeriods: [],
     });
+    // What the page returns is what the container's own check lets through.
+    expect(validateHandoff(result)).toBe(result);
     return { result, calls, maximum };
   } finally {
     globalThis.fetch = original;
@@ -150,6 +167,71 @@ test("scheduled same-page reads serialize every savings account and retain succe
       message: "provider_read_failed",
     },
   ]);
+});
+
+const usage = (result: string) =>
+  Object.fromEntries(
+    parseCollectionResult(result, new Date(), []).usageChecks.map((report) => [
+      report.reportRef,
+      report.outcome,
+    ]),
+  );
+
+const EMPTY_LISTS = { yen: yenHoldings(NO_CONTRACT), foreign: foreignHoldings(NO_CONTRACT) };
+
+test("the contract lists are read last, with their pages' own requests", async () => {
+  const { result, calls } = await runInPage({
+    savingsDetails: THREE_ACCOUNTS,
+    reportPeriods: ["2099-01"],
+    contractLists: EMPTY_LISTS,
+  });
+  const requestParam = {
+    moduleCode: "ALL",
+    inquiryType: "F",
+    pageNo: "1",
+    sortOrderType: "DDA",
+    uniqueRefNo: "",
+  };
+  expect(calls.slice(-2)).toEqual([
+    {
+      path: YEN_PATH,
+      body: { requestParam },
+      token: `synthetic-token-${calls.length - 2}`,
+      signal: true,
+    },
+    {
+      path: FOREIGN_PATH,
+      body: { requestParam: { ...requestParam, currencyType: "ALL" } },
+      token: `synthetic-token-${calls.length - 1}`,
+      signal: true,
+    },
+  ]);
+  expect(result).not.toContain("synthetic-token");
+  expect(usage(result)).toEqual({
+    "usage-check.foreign-term-deposit": "success",
+    "usage-check.yen-term-deposit": "success",
+  });
+});
+
+test.each([
+  ["failed", {}],
+  ["oversized", { yen: { ...EMPTY_LISTS.yen, pad: "A".repeat(256 * 1024) } }],
+])("a %s contract list costs only its own check", async (_name, yen) => {
+  const { result } = await runInPage({
+    savingsDetails: THREE_ACCOUNTS,
+    reportPeriods: ["2099-01"],
+    contractLists: { ...yen, foreign: EMPTY_LISTS.foreign },
+  });
+  expect(JSON.parse(result).termDeposits.yen).toBe("");
+  expect(usage(result)).toEqual({
+    "usage-check.foreign-term-deposit": "success",
+    "usage-check.yen-term-deposit": "failed",
+  });
+  const parsed = parseCollectionResult(result, new Date(), []);
+  expect(parsed.failures).toEqual([]);
+  expect(
+    parsed.artifacts.filter((artifact) => artifact.dataset === "savings-activity"),
+  ).toHaveLength(3);
 });
 
 test("history keeps its own byte budget and reports count the history already held", async () => {
@@ -201,6 +283,7 @@ test("history and reports share one deadline; later accounts fail closed without
     });
     expect(calls.filter((call) => call.path === HISTORY_PATH)).toHaveLength(1);
     expect(calls.some((call) => call.path.endsWith("/downloadStatement"))).toBe(false);
+    expect(calls.some((call) => [YEN_PATH, FOREIGN_PATH].includes(call.path))).toBe(false);
     const handoff = JSON.parse(result);
     expect(handoff.history.accounts.map((entry: any) => entry.errorCode ?? "read")).toEqual([
       "read",

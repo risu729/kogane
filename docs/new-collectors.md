@@ -83,7 +83,11 @@ Kogane runs three kinds of route today:
 A login form in Browser Run needs `guardSingleSubmit`
 (`packages/collection/src/single-submit.ts`) before the login page is opened.
 Without it, an answer that calls `location.reload()` makes Chromium send the
-login again, many times in one run, and the provider can lock the account.
+login again, many times in one run, and the provider can lock the account. A
+page that posts more than once to sign in needs a guard of its own that counts
+them, as
+[My Digital Connect](../services/collector-mufg-card/README.md#runtime-profile)
+has.
 
 A source whose only workable route is the last row stops at step 2. The owner
 put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
@@ -233,11 +237,11 @@ fail until a step is done.
 - The schedule: an entry in `config/alarm-jobs.json` (`enabled: false`) and a
   disabled `collection_schedules` row in a migration. Guard:
   `scripts/alarm-config.test.ts`, which pins the job counts and applies
-  migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173` and `0174`,
-  so extend it to apply the new migration.
+  migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173`, `0174`
+  and `0178`, so extend it to apply the new migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
-  snapshot that migration `0065` seeded, and neither it nor
-  `config/maintenance-survey.json` has a PRESTIA bank entry. Record what the
+  snapshot that migration `0065` seeded, and it has no PRESTIA bank entry.
+  Record what the
   route check found about maintenance in `docs/sources/<source>.md`. A window
   becomes a rule only through a maintenance edit (the schedule settings or
   `kogane.schedules.maintenance.update`,
@@ -286,10 +290,9 @@ once the Worker exists and the token covers it. The owner sets the new secrets
 in the production check ([step 5](#1-order-of-work)); the merge waits for them
 only if the deploy refuses the Worker without them.
 
-`infra/bootstrap/ingest-clients.sql` is applied to production by an operator,
-not by CD
+Every release applies `infra/bootstrap/ingest-clients.sql` to production
 ([processor: resources](processor.md#10-resources-to-create-before-the-flag-is-turned-on));
-until it is, the source's runs do not register. Never ask the owner for a
+until one has, the source's runs do not register. Never ask the owner for a
 password, code or HAR capture.
 
 ## 4. Done when, common to every new source

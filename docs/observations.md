@@ -142,7 +142,7 @@ successful parse published. No migration is required. Tests in
 `packages/parsers/test/sbi-vc-refusals.test.ts` cover both directions,
 malformed labels and a disagreement after a valid historical row.
 
-## JMB valid miles
+## JMB valid miles and activity
 
 [ADR 0151](adr/0151-jmb-mileage-balance.md) takes one
 [mileage detail projection](sources/jal.md#jmb-balance-projection) from
@@ -150,8 +150,15 @@ malformed labels and a disagreement after a valid historical row.
 `JMB_MILE` as of the displayed day and preserves the rendered count in
 `extra._kogane.displayed`. `extra._kogane.expiryDisplay` is `none-displayed`
 while the page says that no mile expires and `unread` for any other display.
-No accrual, use, cancellation or expiry rows are established. Keep
-JAL Pay, status, bookings and credit balances separate.
+Keep JAL Pay, status, bookings and credit balances separate.
+
+[ADR 0156](adr/0156-jmb-mileage-activity.md) reads one month of the
+[activity table](sources/jal.md#mileage-activity-2026-12-25-utc) from
+`miles-activity:YYYY-MM`. `jal-mileage-bank-miles-activity` emits each row's
+total of miles and bonus miles in `JMB_MILE` on the same account, by displayed
+day. The status repeats the sign, and only the text says whether miles were
+earned, used, expired or corrected. `_kogane` keeps the two parts, the valid
+miles after the row, the flight and the FLY ON points.
 
 ## Merpay points
 
@@ -219,6 +226,16 @@ stay in `_kogane.validThroughRows` of their part. `smart-ex-points-history`
 reads one month of earned and expired points by reflection day, with the
 ride day and reservation number kept apart in `_kogane`. Neither enters net
 assets.
+
+## Smart EX usage history
+
+[ADR 0155](adr/0155-smart-ex-usage-history.md) reads the whole range of the
+[usage history](sources/smart-ex.md#usage-history-2026-12-24-utc) from one
+`usage-history.json`. `smart-ex-usage-history` emits `reported-purchase`,
+`reported-cancellation` and `reported-refund-fee` on `smart-ex:member:usage` in
+JPY with the displayed sign, by billing day. `_kogane` keeps the reservation
+number, the ride day (null once cancelled) and the range. The card statement
+holds the same money, so these rows are never spending of their own.
 
 ## Yodobashi Gold Point member balance
 
@@ -712,6 +729,17 @@ evidence. Synthetic read-model tests freeze shipped SQL and verify the intended
 delta on scaled/random CORE stores and plans; collector tests verify the actual
 failed and successful terminal paths.
 
+## Mizuho: read pages of shorter periods (ordinary-history 1.2.0)
+
+2026-12-24. When a history does not fit on one page the collector reads it as
+shorter periods. `mizuho-ordinary-history@1.2.0` reads such a page from the unit
+`ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` and refuses a row
+whose day lies outside it (`artifact-page-period-mismatch`). Rows, amounts and
+external ids are unchanged. The transaction list now shows a Mizuho row once
+over all captures
+([ADR 0022, amendment 2026-12-24](adr/0022-registration-artifact-datasets.md#amendment-2026-12-24-mizuho-history-rows-have-an-identity-in-the-list)).
+`mizuho-account-list@1.0.3` changes only its code digest (the shared module).
+
 ## Mizuho: read the empty ordinary history page (ordinary-history 1.1.0)
 
 2026-11-09. The history page Mizuho has returned since 2026-11-01 lists no
@@ -1028,6 +1056,28 @@ names a clock time that does not exist, if any, becomes an `error` run under
 this release, so whether any stored capture carries such a value is not
 established. Tests: `packages/parsers/test/sony-bank-refusals.test.ts`,
 `packages/parsers/test/parser-digests.test.ts`.
+
+## SBI Shinsei yen deposits: a deposit contract is left unread (yen deposit parser 0.1.3)
+
+2026-12-24, issue [#1242](https://github.com/risu729/kogane/issues/1242).
+`sbi-shinsei-yen-deposit-account` 0.1.2 refused a `yen-deposit-account` response
+with a row in `tdDetails` or `sdDetails`. No such row has been observed. The
+last snapshot from before the contract would then have stayed current, and once
+the savings balance changed, that old amount and the top page's new one would
+both have been in conflict, leaving the account with no adopted balance. 0.1.3
+reads the savings rows as before and records one `row_unreadable` issue of
+impact `none` for each list that has rows, so the snapshot stays complete. The
+rows are not copied into `extra`; the stored response keeps them.
+
+| Parser                          | Previous | Release |
+| ------------------------------- | -------- | ------- |
+| sbi-shinsei-yen-deposit-account | 0.1.2    | 0.1.3   |
+
+A response without such a row reads exactly as in 0.1.2, and no other parser's
+digest changed. No migration and no operator step: the repair lane re-parses
+stored captures under 0.1.3, and no policy row pins this parser's version.
+Tests: `packages/parsers/test/sbi-shinsei-parsers.test.ts` and
+`services/processor/test/sbi-shinsei-term-deposit.test.ts`.
 
 ## SBI Shinsei activity rows record the provider-id origin (activity parser 0.1.3)
 
@@ -4211,4 +4261,6 @@ card alias. The billing overview records two labelled amounts, each
 with a due day, and one exchangeable point display. The confirmed
 detail is scoped to a payment month and preserves separate usage days.
 Neither dataset states full account history or an actual bank withdrawal.
-An empty or unrecognized shape cannot retire a prior snapshot.
+An empty or unrecognized shape cannot retire a prior snapshot. Since 1.0.1 a
+usage line counts the full-width `１` payment and has a month note such as
+`１月分`, which is kept as shown and not interpreted.

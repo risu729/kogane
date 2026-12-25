@@ -6,6 +6,7 @@ import {
   usageCheckReport,
   type UsageCheckResult,
 } from "../../../packages/collection/src/index";
+import { activityArtifact, activityUnit, captureMonth } from "./activity";
 import { capture, type Collection, type Result } from "./collection";
 
 export interface JalMileageBankRun extends Collection {
@@ -32,15 +33,27 @@ function expiringMiles(result: Result): UsageCheckResult {
 }
 
 export async function jalMileageBankRunPlan(input: JalMileageBankRun): Promise<PersistRunPlan> {
-  const { result } = input;
-  const artifacts = [];
-  if ("body" in result) {
-    if (capture(JSON.parse(result.body)).body !== result.body)
+  const { result, activity } = input;
+  if ("body" in result && capture(JSON.parse(result.body)).body !== result.body)
+    throw new Error("noncanonical-jmb-capture");
+  for (const row of activity)
+    if ("body" in row && captureMonth(JSON.parse(row.body)) !== row.body)
       throw new Error("noncanonical-jmb-capture");
-    const bytes = new TextEncoder().encode(result.body);
+  const inquiries = [
+    { ...result, unitKey: UNIT, artifactKey: ARTIFACT },
+    ...activity.map(({ month, ...row }) => ({
+      ...row,
+      unitKey: activityUnit(month),
+      artifactKey: activityArtifact(month),
+    })),
+  ];
+  const artifacts = [];
+  for (const inquiry of inquiries) {
+    if (!("body" in inquiry)) continue;
+    const bytes = new TextEncoder().encode(inquiry.body);
     artifacts.push({
-      artifactKey: ARTIFACT,
-      unitKey: UNIT,
+      artifactKey: inquiry.artifactKey,
+      unitKey: inquiry.unitKey,
       mediaType: "application/json",
       role: "sanitized_provider_capture",
       sha256: await sha256Hex(bytes),
@@ -48,10 +61,19 @@ export async function jalMileageBankRunPlan(input: JalMileageBankRun): Promise<P
       body: { kind: "bytes" as const, bytes },
     });
   }
-  // One unit is the whole run, so the run carries the unit's own reason.
-  const failure = "error" in result ? { safeErrorCode: result.error } : {};
-  const outcome = "error" in result ? "failed" : "success";
-  const coverageStatus = "error" in result ? "unknown" : "complete";
+  const units = inquiries.map((inquiry) => {
+    const unit = { unitKey: inquiry.unitKey, unitKind: "container" as const };
+    return "error" in inquiry
+      ? {
+          ...unit,
+          artifactCount: 0,
+          coverageStatus: "unknown" as const,
+          safeErrorCode: inquiry.error,
+        }
+      : { ...unit, artifactCount: 1, coverageStatus: "complete" as const };
+  });
+  const errors = inquiries.flatMap((inquiry) => ("error" in inquiry ? [inquiry.error] : []));
+  const outcome = errors.length === 0 ? "success" : artifacts.length ? "partial" : "failed";
   return {
     run: {
       source: JAL_MILEAGE_BANK_SOURCE,
@@ -65,31 +87,24 @@ export async function jalMileageBankRunPlan(input: JalMileageBankRun): Promise<P
         scopeKind: "unspecified",
         startValue: null,
         endValue: null,
-        unitKeys: [UNIT],
+        unitKeys: units.map((unit) => unit.unitKey),
       },
       providerOutcome: outcome,
-      coverageStatus,
+      coverageStatus:
+        outcome === "success" ? "complete" : outcome === "partial" ? "partial" : "unknown",
       persistenceComplete: true,
-      ...failure,
-      units: [
-        {
-          unitKey: UNIT,
-          unitKind: "container",
-          artifactCount: artifacts.length,
-          coverageStatus,
-          ...failure,
-        },
-      ],
+      ...(errors[0] ? { safeErrorCode: errors[0] } : {}),
+      units,
       ranges: [],
       reports: [
-        {
-          reportRef: UNIT + "-terminal",
+        ...units.map((unit) => ({
+          reportRef: unit.unitKey.replace(":", ".") + "-terminal",
           reportKind: "terminal",
-          scope: "unit",
-          unitKey: UNIT,
-          outcome,
-          ...failure,
-        },
+          scope: "unit" as const,
+          unitKey: unit.unitKey,
+          outcome: "safeErrorCode" in unit ? ("failed" as const) : ("success" as const),
+          ...("safeErrorCode" in unit ? { safeErrorCode: unit.safeErrorCode } : {}),
+        })),
         usageCheckReport("expiring-miles", expiringMiles(result)),
         ...(input.closeFailed
           ? [

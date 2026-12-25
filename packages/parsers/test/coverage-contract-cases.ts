@@ -16,12 +16,15 @@ import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
 import { dPointBalance, dPointHistory } from "../src/parsers/d-point.ts";
 import { smartExPointsBalance, smartExPointsHistory } from "../src/parsers/smart-ex.ts";
+import { smartExUsageHistory } from "../src/parsers/smart-ex-usage.ts";
 import { dPointDetails, dPointMonth, dPointEmptyMonth } from "./d-point-fixture.ts";
 import {
   smartExBalance,
   smartExBalanceWithoutLimited,
   smartExEmptyMonth,
+  smartExEmptyUsage,
   smartExMonth,
+  smartExUsage,
 } from "./smart-ex-fixture.ts";
 import {
   eposMonthlyUsage,
@@ -59,7 +62,8 @@ import { smbcForeignBalance } from "./smbc-foreign-fixture.ts";
 import { recruitPointBalances } from "../src/parsers/recruit-point.ts";
 import { recruitBalancesFixture } from "./recruit-point-fixture.ts";
 import { jmbMileageBalance } from "../src/parsers/jmb.ts";
-import { jmbFixture } from "./jmb-fixture.ts";
+import { jmbMileageActivity } from "../src/parsers/jmb-activity.ts";
+import { jmbActivityMonth, jmbEmptyMonth, jmbFixture } from "./jmb-fixture.ts";
 import { merpayPointsBalance } from "../src/parsers/merpay.ts";
 import { merpayFixture } from "./merpay-fixture.ts";
 import { mercariSalesHistory } from "../src/parsers/mercari.ts";
@@ -529,6 +533,25 @@ export const CONTRACT_PARSERS: ContractParser[] = [
     },
   ),
   cases(
+    jmbMileageActivity,
+    meta("jal", "miles-activity", {
+      artifactKey: "miles-activity/2096-02.json",
+      fetchUnitKey: "miles-activity:2096-02",
+    }),
+    {
+      "window-rows": json(jmbActivityMonth()),
+      "explicit-empty": json(jmbEmptyMonth("2096-02")),
+      "other-signs": json({
+        ...jmbActivityMonth(),
+        rows: [
+          ["96/02/01", "架空の特典交換", "-300", "0", "-300", "700", "0", "0"],
+          ["96/02/02", "架空の調整", "20", "-20", "0", "700", "0", "0"],
+        ],
+      }),
+      "lost-row": json({ ...jmbActivityMonth(), rows: jmbActivityMonth().rows.slice(1) }),
+    },
+  ),
+  cases(
     merpayPointsBalance,
     meta("mercari-family", "points-balance", {
       artifactKey: "points-balance.json",
@@ -662,6 +685,19 @@ export const CONTRACT_PARSERS: ContractParser[] = [
       "window-rows": json(smartExMonth()),
       "explicit-empty": json(smartExEmptyMonth()),
       "other-month": json(smartExEmptyMonth("2096/01")),
+    },
+  ),
+  cases(
+    smartExUsageHistory,
+    meta("smart-ex", "usage-history", {
+      artifactKey: "usage-history.json",
+      fetchUnitKey: "usage-history",
+      fetchedAt: "2096-03-01T00:00:00.000Z",
+    }),
+    {
+      "window-rows": json(smartExUsage()),
+      "explicit-empty": json(smartExEmptyUsage()),
+      "count-differs": json({ ...smartExUsage(), count: "合計5件" }),
     },
   ),
   cases(

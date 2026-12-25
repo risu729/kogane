@@ -3,6 +3,7 @@ import {
   smartExBalance,
   smartExEmptyMonth,
   smartExMonth,
+  smartExUsage,
 } from "../../../packages/parsers/test/smart-ex-fixture";
 import { usageCheckReport } from "../../../packages/collection/src/index";
 import { capture, collect, SmartExFailure, type MemberSession } from "../src/collection";
@@ -20,11 +21,13 @@ const props = {
   version: "smart-ex-collector-v1",
 };
 const page = (target: Target): unknown =>
-  target.dataset === "points-balance"
-    ? smartExBalance()
-    : target.month === "2096-02"
-      ? smartExMonth()
-      : smartExEmptyMonth(target.month.replace("-", "/"));
+  target.dataset === "usage-history"
+    ? smartExUsage()
+    : target.dataset === "points-balance"
+      ? smartExBalance()
+      : target.month === "2096-02"
+        ? smartExMonth()
+        : smartExEmptyMonth(target.month.replace("-", "/"));
 const session: MemberSession = {
   async signIn() {},
   read: async (target) => page(target),
@@ -34,14 +37,16 @@ const run = (over: Partial<MemberSession> = {}, now = clock, signal?: AbortSigna
   collect(startedAt, recent, async () => ({ ...session, ...over }), now, signal);
 
 describe("what a run asks for", () => {
-  test("a scheduled run reads the balance and three months in Japan, newest first", () => {
+  test("a scheduled run reads the usage history, the balance and three months in Japan, newest first", () => {
     expect(recent.map(unitKey)).toEqual([
+      "usage-history",
       "points-balance",
       "points-history:2096-03",
       "points-history:2096-02",
       "points-history:2096-01",
     ]);
     expect(recent.map(artifactKey)).toEqual([
+      "usage-history.json",
       "points-balance.json",
       "points-history/2096-03.json",
       "points-history/2096-02.json",
@@ -50,9 +55,9 @@ describe("what a run asks for", () => {
   });
   test("a requested run reads the 12 months the page offers", () => {
     const every = requestedTargets(startedAt, true).map(unitKey);
-    expect(every).toHaveLength(13);
+    expect(every).toHaveLength(14);
     expect(every.at(-1)).toBe("points-history:2095-04");
-    expect(new Set(every).size).toBe(13);
+    expect(new Set(every).size).toBe(14);
   });
 });
 
@@ -73,10 +78,11 @@ describe("one Smart EX run", () => {
 
   test("a month with more pages than the one read does not claim to be complete", async () => {
     const read = async (target: Target) =>
-      target === recent[2] ? { ...smartExMonth(), pagerItems: 2 } : page(target);
+      target === recent[3] ? { ...smartExMonth(), pagerItems: 2 } : page(target);
     const plan = await smartExRunPlan({ ...props, ...(await run({ read })) });
     expect(plan.run).toMatchObject({ providerOutcome: "success", coverageStatus: "partial" });
     expect(plan.run.units.map((unit) => unit.coverageStatus)).toEqual([
+      "complete",
       "complete",
       "complete",
       "partial",
@@ -90,7 +96,7 @@ describe("one Smart EX run", () => {
       return plan.run.reports.find((report) => report.reportKind === "usage-check");
     };
     const february = (value: unknown) => async (target: Target) =>
-      target === recent[2] ? value : page(target);
+      target === recent[3] ? value : page(target);
     const month = smartExMonth();
     const used = { ...month, rows: [{ ...month.rows[0]!, action: "利用", amount: "-10" }] };
     expect(await answer(february(month))).toEqual(
@@ -110,17 +116,17 @@ describe("one Smart EX run", () => {
       read: async (target) => (target.dataset === "points-balance" ? null : page(target)),
     });
     const { run: manifest, artifacts } = await smartExRunPlan({ ...props, ...data });
-    expect(artifacts).toHaveLength(3);
+    expect(artifacts).toHaveLength(4);
     expect(manifest).toMatchObject({
       providerOutcome: "partial",
       coverageStatus: "partial",
       safeErrorCode: "inquiry-unsupported",
     });
-    expect(manifest.units[0]).toMatchObject({
+    expect(manifest.units[1]).toMatchObject({
       artifactCount: 0,
       safeErrorCode: "inquiry-unsupported",
     });
-    expect(manifest.reports[0]).toMatchObject({ outcome: "failed" });
+    expect(manifest.reports[1]).toMatchObject({ outcome: "failed" });
   });
 
   test("a lost session ends the run with its reason, and the rest was not attempted", async () => {
@@ -131,6 +137,7 @@ describe("one Smart EX run", () => {
       },
     });
     expect(data.results.map((result) => ("error" in result ? result.error : "stored"))).toEqual([
+      "stored",
       "stored",
       "session-ended",
       "not-attempted",
@@ -184,7 +191,7 @@ describe("one Smart EX run", () => {
 });
 
 describe("what may be stored of a page", () => {
-  const [balance, month] = [recent[0]!, recent[2]!];
+  const [usage, balance, , month] = recent as [Target, Target, Target, Target];
   test("a row the parser does not read yet is stored as displayed", () => {
     const value = smartExMonth();
     const used = {
@@ -193,10 +200,15 @@ describe("what may be stored of a page", () => {
       rows: [{ ...value.rows[0]!, action: "利用", amount: "-10", reason: "" }],
     };
     expect(JSON.parse(capture(month, used))).toEqual(used);
+    const bought = smartExUsage();
+    bought.reservations[0]!.rows[0]!.kind = "変更";
+    expect(JSON.parse(capture(usage, bought))).toEqual(bought);
   });
   test("a key, month or text outside the projection is refused", async () => {
     const shown = smartExBalance();
     const rows = smartExMonth();
+    const bought = smartExUsage();
+    const trip = bought.reservations[0]!;
     const bad: [Target, unknown][] = [
       [balance, null],
       [balance, { ...shown, memberName: "private" }],
@@ -205,6 +217,9 @@ describe("what may be stored of a page", () => {
       [balance, { ...shown, label: "private\u0000" }],
       [balance, { ...shown, label: "private".repeat(200) }],
       [month, smartExEmptyMonth("2096/01")],
+      [usage, { ...bought, memberName: "private" }],
+      [usage, { ...bought, reservations: [{ ...trip, train: "private" }] }],
+      [usage, { ...bought, reservations: [{ ...trip, rows: [{ ...trip.rows[0]!, card: "" }] }] }],
       [month, { ...rows, pagerItems: null }],
       [month, { ...rows, rows: [{ ...rows.rows[0]!, memberId: "private" }] }],
       [month, { ...rows, rows: Array.from({ length: 1001 }, () => rows.rows[0]) }],

@@ -427,8 +427,10 @@ describe("collection quality page reads", () => {
         "/api/collection-quality/sony-bank?offset=0&detail=full",
         { source: "sony-bank", offset: 0, detail: "full" },
       ],
-      // The status view (ADR 0045, amendment 2026-11-19): its one query, which takes no `detail`.
+      // The status view and its paged summary (ADR 0045, amendment 2026-12-25).
       ["/api/collection-quality?view=status", { view: "status" }],
+      ["/api/collection-quality?view=status&offset=1", { view: "status", offset: 1 }],
+      ["/api/collection-quality?view=status&detail=full", { view: "status", detail: "full" }],
     ] as const) {
       const route = await page.route(query);
       expect(route.status, query).toBe(200);
@@ -566,12 +568,10 @@ describe("collection quality page reads", () => {
       { source: "sony-bank", view: "accounts", detail: "compact" },
       { source: "sony-bank", view: "unknown" },
       { source: "sony-bank/accounts" },
-      // The status view is the summary's: it names no source and no page.
+      // The status view is the whole store's: it names no source, and its
+      // full answer has no page.
       { view: "status", source: "sony-bank" },
-      { view: "status", offset: 0 },
-      // It is compact already, so it takes no `detail` (ADR 0123).
-      { view: "status", detail: "full" },
-      { view: "status", detail: "summary" },
+      { view: "status", detail: "full", offset: 0 },
     ]) {
       const overHttp = await page.http(QUALITY, args);
       expect(overHttp.status, JSON.stringify(args)).toBe(400);
@@ -675,7 +675,43 @@ describe("the audit rows of the report and collection quality reads", () => {
       // The cells the account view read, never its accounts.
       read("mcp", "collection-quality.read", cells.body.data.cells.length),
       // The status view counts its job lines.
-      read("mcp", "collection-quality.read", status.body.data.sources.length),
+      read(
+        "mcp",
+        "collection-quality.read",
+        status.body.data.sources.length,
+        status.body.data.coverage.truncated,
+      ),
+    ]);
+
+    // With more jobs than a page holds, the page's lines are counted and more follow.
+    await env.DB.batch(
+      Array.from({ length: 60 }, (_, index) =>
+        env.DB.prepare(
+          `INSERT INTO collection_schedules(id,source,kind,enabled,supported,timezone,pattern_json,updated_at,updated_by)
+           VALUES(?,NULL,'processor',0,1,'UTC','{"kind":"interval","minutes":60}','2099-01-01T00:00:00.000Z','synthetic')`,
+        ).bind(`synthetic-${index}`),
+      ),
+    );
+    onTestFinished(async () => {
+      await env.DB.prepare("DELETE FROM collection_schedules WHERE updated_by='synthetic'").run();
+    });
+    const page1 = await page.mcp(QUALITY, { view: "status" });
+    expect(page1.body.data.sources).toHaveLength(50);
+    expect(page1.body.data.coverage).toMatchObject({ truncated: true, nextOffset: 50 });
+    const page2 = await page.mcp(QUALITY, { view: "status", offset: 50 });
+    expect(page2.body.data.coverage).toMatchObject({ truncated: false, nextOffset: null });
+    expect(page1.body.data.sources.length + page2.body.data.sources.length).toBe(
+      page1.body.data.coverage.lines,
+    );
+    expect(
+      (
+        await env.DB.prepare(
+          "SELECT diff_json FROM audit_records ORDER BY rowid DESC LIMIT 2",
+        ).all<{ diff_json: string }>()
+      ).results.map((record) => JSON.parse(record.diff_json)),
+    ).toEqual([
+      { kind: "read", rows: page2.body.data.sources.length, truncated: false },
+      { kind: "read", rows: 50, truncated: true },
     ]);
   });
 });
