@@ -366,9 +366,9 @@ page lists all of them and can refresh each one. Only the structure was
 recorded, in the owner's signed-in Chrome.
 
 - **Page:** `https://moneyforward.com/vault?return_url=vpass://`, opened with a
-  MoneyForward ME session, redirects to
-  `https://account.moneyforward.com/yushan/accounts`. It needs no sign-in of its
-  own.
+  MoneyForward ME session, ends on
+  `https://account.moneyforward.com/yushan/accounts`. The owner has nothing to
+  enter, but the page's script signs in on the way (next section).
 - **List:** the page reads `GET https://api.account.moneyforward.com/accounts`,
   an event stream that stays open. Its first `account-list-update` event holds
   `{ account_list: [...] }`, 37 links in 16 KB. Each has `id`, `service_name`,
@@ -390,8 +390,34 @@ recorded, in the owner's signed-in Chrome.
   error, 16 hours later.
 - **Result:** 28 links were pressed one after another. 26 ended normally and two
   with a temporary error. No limit, confirmation or second factor appeared.
-- **Not observed:** a refused press, a limit on presses per day, and whether the
-  collector's passkey session is accepted there as the browser's is.
+- **Not observed:** a refused press and a limit on presses per day.
+
+### The account site signs in with a script (read 2026-12-24)
+
+The first run in production, at 22:04 UTC, was accepted by `/vault` and then
+stopped at a page that only a script goes on from. Step 1 was observed there;
+the others are read from that page's public script.
+
+1. `/vault` answers 302 to
+   `https://account.moneyforward.com/yushan/auth/me?token&return_url`, a page
+   that is the same HTML for everyone.
+2. The script asks
+   `GET https://api.account.moneyforward.com/mfid/login?return_url` with the
+   token as `Authorization: Bearer`. The answer is `{ redirect_url }`, the
+   address of an ID sign-in. A malformed token gets 401.
+3. That sign-in returns to
+   `https://account.moneyforward.com/yushan/mfid/callback?code&state`.
+4. The script asks
+   `GET https://api.account.moneyforward.com/mfid/callback?code&state`. The
+   answer is `{ redirect_url }`, or `{ email }` when the ID is another
+   account's.
+
+The script skips steps 2 to 4 when `GET /users/info` already answers 200;
+without a session it answers 401.
+
+Not observed: steps 2 to 4 run by the collector, whether the ID sign-in accepts
+its passkey session without asking anything, and which answer sets the site's
+session cookie.
 
 ## A securities account has no ledger (observed 2026-12-24)
 

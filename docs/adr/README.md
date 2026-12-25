@@ -72,7 +72,9 @@ for current behavior.
   filters, row identities and review decisions); scheduled payments amendment
   2026-11-21 accepted (#1495; `reported-state-v4`: the newest published MyJCB
   skip-payment page before the cutoff is listed beside the payables, never
-  added)
+  added); known net amendment 2026-12-24 (`reported-state-v5`: yen deposits
+  minus the card bills still to be debited, with what it leaves out by reason;
+  not a net worth)
 - [ADR 0020: Prices are provider observations promoted by a closed rule list](0020-price-promotion-by-rule.md)
 - [ADR 0021: Collectors state the registration contract; the Processor's refusals stay](0021-collector-registration-contract.md)
 - [ADR 0022: Give registered shared-R2 artifacts their parser dataset](0022-registration-artifact-datasets.md)
@@ -569,7 +571,7 @@ for current behavior.
   — accepted; `moneyforward-link-status` emits closed `aggregator_link_status`
   rows (migration 0113), joined to the account within the same fetch run only;
   owner decision 2026-11-29: a link error is listed on the status view without
-  changing the job state; the 2026-12-24 amendment (proposed) presses
+  changing the job state; the 2026-12-24 amendment presses
   MoneyForward's 更新 for every healthy link once a day before the collection
 - [ADR 0133: The Processor reviews every MoneyForward connection against the direct captures by account number](0133-processor-account-connection-reviews.md)
   — accepted (part of #545; owner-chosen 2026-11-29); lane
@@ -642,7 +644,7 @@ for current behavior.
   recognizes MoneyForward when SBI Securities explicitly names it. A second
   2026-12-21 amendment (proposed) adds EPOS Net (manifest 1.2.0), explained by
   Kogane's own login or by one MoneyForward refresh of EPOS in the stated
-  minute. The 2026-12-24 amendment (proposed) explains an EPOS notice by the
+  minute. The 2026-12-24 amendment explains an EPOS notice by the
   press of MoneyForward's 更新 that Kogane recorded up to four minutes earlier.
   All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)

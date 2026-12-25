@@ -197,7 +197,7 @@ collectors are what keeps a seal refusal from happening at all
 ([ADR 0021](adr/0021-collector-registration-contract.md),
 [collection: the registration contract](collection.md#shared-data-bucket-per-source-u09)):
 `services/processor/test/collector-plans.test.ts` registers every collector's
-real `*RunPlan` output against the whole CORE schema and the operator
+real `*RunPlan` output against the whole CORE schema and the ingest
 bootstrap (`infra/bootstrap/ingest-clients.sql`), and fails on any block, any
 retryable stage or any unsealed run.
 
@@ -1105,19 +1105,17 @@ account needs:
    declared in `config/ingest-clients.json` and rendered by
    `mise run bootstrap:ingest-clients` to `infra/bootstrap/ingest-clients.sql`
    (committed; a test fails when it is stale). The file is idempotent —
-   insert-if-absent for every row, `active` converged — so it is applied, and
-   re-applied after any change to the declaration, with:
-
-   ```sh
-   wrangler d1 execute kogane-raw-evidence --remote --file infra/bootstrap/ingest-clients.sql --config services/processor/wrangler.jsonc
-   ```
-
-   It is not a migration: it creates no schema, and it is applied by an
-   operator, not by CD. No token is generated — the client registers in process
-   through `directRegistrationPort` and cannot authenticate to the retired HTTP
-   ingest Worker. To retire a route, set its `active` to `false`, re-render and
-   re-apply; the Processor then answers `retryable` with `inactive_ingest_route`
-   for that source.
+   insert-if-absent for every row, `active` converged — and every release
+   applies it right after the CORE migrations
+   ([CI and CD](ci-cd.md#what-the-release-job-does-in-order)), so merging a
+   change to the declaration is all it takes. It is not a migration: it creates
+   no schema. No token is generated — the client registers in process through
+   `directRegistrationPort` and cannot authenticate to the retired HTTP ingest
+   Worker. To retire a route, set its `active` to `false`, re-render, name the
+   exception in `scripts/config-bootstrap.test.ts`, which expects every
+   collector's route to be active, and release; the Processor then answers
+   `retryable` with `inactive_ingest_route` for that source. A flag changed
+   directly in D1 lasts only until the next release.
 
 Until (1) exists, the consumer has nothing to consume; until (3) exists,
 registration answers `retryable` with `inactive_ingest_client` and records it

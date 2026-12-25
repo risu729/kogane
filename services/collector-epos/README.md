@@ -67,7 +67,7 @@ are still unverified.
 ## First production check
 
 1. Verify that the Worker, the Processor binding and the disabled schedule
-   deployed. Check that the operator applied the
+   deployed. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and the owner
    provisioned both secrets. Never paste values into an issue. The first
    deployment deliberately has no required secret bindings. The pinned CLI
