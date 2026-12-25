@@ -154,7 +154,10 @@ export function reader(
   const calls: string[] = [];
   return {
     calls,
-    countedSources: async () => rows.sources ?? OVERVIEW.sources,
+    countedSources: async () => {
+      calls.push("countedSources");
+      return rows.sources ?? OVERVIEW.sources;
+    },
     // Like the SQL reader: only listed sources are read, and one with no run has no row.
     fetchRunCounts: async (sources) => {
       const listed = [...new Set(sources)].sort();

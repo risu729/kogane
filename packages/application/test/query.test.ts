@@ -341,7 +341,7 @@ describe("coverage run counts are read inside the scope (out-of-scope activity s
     });
     expect(busy.outcome.result.completeness).toBe("complete");
     // The count read names only the in-scope source.
-    expect(busy.calls).toEqual(["runCounts:fixture-a"]);
+    expect(busy.calls).toEqual(["countedSources", "runCounts:fixture-a"]);
     expect(JSON.stringify(busy.outcome.result)).not.toContain("fixture-b");
   });
 
@@ -363,7 +363,7 @@ describe("coverage run counts are read inside the scope (out-of-scope activity s
         scopes: [{ sourceRef: "fixture-a", collectionRunCount: 1 }],
         collectionRunCount: 1,
       });
-      expect(busy.calls).toEqual(["runCounts:fixture-a"]);
+      expect(busy.calls).toEqual(["countedSources", "runCounts:fixture-a"]);
     }
   });
 

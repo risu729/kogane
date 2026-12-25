@@ -80,6 +80,16 @@ describe("the records a context is opened from", () => {
       args: () => ({ intent: "activity" }),
     },
     {
+      call: "a holdings query",
+      tool: "kogane.financial.query",
+      args: () => ({ intent: "holdings" }),
+    },
+    {
+      call: "a reported-state query",
+      tool: "kogane.financial.query",
+      args: () => ({ intent: "reported-state" }),
+    },
+    {
       call: "a coverage query",
       tool: "kogane.financial.query",
       args: () => ({ intent: "coverage" }),
@@ -87,7 +97,7 @@ describe("the records a context is opened from", () => {
     },
     { call: "an explanation", tool: "kogane.explain", args: () => ({ ref: transaction }) },
   ])
-    it(`${tool} answers ${call} without counting the store`, async () => {
+    it(`${tool} answers ${call} without a count it does not report`, async () => {
       const answer = await page.http(tool, args());
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       expect(statements.length).toBeGreaterThan(0);
