@@ -2413,9 +2413,10 @@ reported no details and offered no file controls. This does not establish
 absence across all retained periods. Debit export response bytes remain
 unverified; credit envelope contracts are not applied to debit. Durable
 root-card switching, scheduled production capture, a complete fifteen-month
-archive and live parser validation remain unproved. The document catalogue
-therefore stays partial and
-[issue 1251](https://github.com/risu729/kogane/issues/1251) remains open.
+archive and live parser validation were unproved on 2026-11-12. The run of
+2026-12-24 21:00 UTC kept and published every file the site offered for both
+credit cards, 27 files for nine card-months. A month without a statement offers
+none.
 
 ## Past-month refusals from 2026-11-15 (diagnostic)
 
@@ -2690,3 +2691,26 @@ yes-or-no result of adding up the rows, never a quantity.
   `myjcb-debit-other-not-offered`, keeps the page, and asks
   again on every run, so the statements are read once the card gains them. Every
   other error page stays a refusal.
+
+## Which cards have J-POINT (2026-12-25)
+
+Observed signed in, by switching the display to each card and reading the same
+routes the collector uses. Only product keys, headers, counts and yes-or-no
+answers were taken.
+
+| Card             | `pointJson.json`                               | Point pages                          |
+| ---------------- | ---------------------------------------------- | ------------------------------------ |
+| JCB Card W       | A total                                        | Inquiry and 27 months of history     |
+| Kyoto JCB debit  | A total of its own, not the root card's answer | Inquiry and 27 months of history     |
+| Recruit Card JCB | An error identifier, `pointJsonInfo` null      | The site's error page                |
+| MUFG JCB debit   | An error identifier, `pointJsonInfo` null      | The site's error page, no point menu |
+| Mizuho JCB debit | An error identifier, `pointJsonInfo` null      | The site's error page, no point menu |
+
+- The Kyoto card's pages name the programme
+  `Ｊ－ＰＯＩＮＴ＿Ｄオリジナルシリーズ`.
+- Its history has the root card's three tables, classes and statuses. The first
+  header of each is `獲得月（付与月）` instead of `獲得月（支払月）`.
+- The remaining points of its rows add up to its total, and its normal and
+  bonus parts add up to it too.
+- Points of the Recruit card are Recruit points, read from Recruit's own site.
+  Neither the MUFG nor the Mizuho debit card shows points or cashback here.

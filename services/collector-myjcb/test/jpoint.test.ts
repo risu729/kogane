@@ -35,6 +35,11 @@ describe("observed JPOINT acquisition", () => {
     [page.replace("JCBカードW", "JCB JCBカードW（仮）"), true],
     [page.replace("JCBカードW", "JCB W plus L"), false],
     [page.replace("JCBカードW", "リクルートカード"), false],
+    [page.replace("JCBカードW", "【架空】京銀ＪＣＢデビット（仮）"), true],
+    [page.replace("JCBカードW", "京銀JCBデビット / JCBカードW"), false],
+    [page.replace("JCBカードW", "京銀JCBデビット / 京銀JCBデビット"), false],
+    [page.replace("JCBカードW", "三菱-JCBデビット"), false],
+    [page.replace("JCBカードW", "みずほJCBデビット"), false],
     ["<div>JCBカードW</div>", false],
     [page + page, false],
   ] as const)("only current product marker is eligible: %#", (html, eligible) => {

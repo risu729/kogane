@@ -155,12 +155,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
       444,
     ),
     // Observed credit CSV/PDF/OFX and debit CSV/PDF originals are retained as
-    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment); full live
-    // archival remains unverified.
-    partial("document", ["myjcb-statement-document-metadata"], 1251),
+    // evidence only (ADR 0107, ADR 0101's 2026-12-10 amendment). The run of
+    // 2026-12-24 kept every credit file the site offered.
+    collected("document", ["myjcb-statement-document-metadata"]),
     collected("reward_balance", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
     collected("reward_activity", ["myjcb-jpoint-history"]),
-    partial("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"], 1251),
+    collected("reward_expiry", ["myjcb-jpoint-balance", "myjcb-jpoint-history"]),
   ],
   // PRESTIA bank: account summary (native balances, term principal) and the
   // last 180 days of yen and foreign savings activity; product details are not
