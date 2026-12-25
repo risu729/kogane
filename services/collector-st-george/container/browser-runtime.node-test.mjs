@@ -121,7 +121,10 @@ after(async () => {
 });
 
 test("validates a fixed egress and never reflects invalid credentials", () => {
-  assert.equal(validateRequest({ credential, egress: "direct" }).egress, "direct");
+  const KEY = "a".repeat(64);
+  const archive = { stored: [`${KEY}/2026-06-30`], walked: { [KEY]: "2019-12-25" } };
+  for (const input of [{}, { archive }, { archive: { stored: [], walked: {} } }])
+    assert.equal(validateRequest({ credential, egress: "direct", ...input }).egress, "direct");
   for (const input of [
     { credential, egress: "automatic" },
     { credential, egress: "direct", relayToken: secret },
@@ -133,6 +136,10 @@ test("validates a fixed egress and never reflects invalid credentials", () => {
       relayUrl: "wss://other.workers.dev/tcp",
     },
     { credential, egress: "direct", retry: true },
+    { credential, egress: "direct", archive: { ...archive, stored: [`${KEY}/../x`] } },
+    { credential, egress: "direct", archive: { ...archive, walked: [KEY] } },
+    { credential, egress: "direct", archive: { ...archive, walked: { [KEY]: "x" } } },
+    { credential, egress: "direct", archive: { stored: [] } },
     { credential: { ...credential, token: secret }, egress: "direct" },
   ]) {
     try {
@@ -252,8 +259,13 @@ test("normal form handlers run once and only schema projection leaves the browse
     assert.equal(submits, 1);
     assert.equal(handlersRan, true);
     assert.deepEqual(opened, [
-      "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
+      {
+        accountKey: "a".repeat(64),
+        href: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
+      },
     ]);
+    // The Worker then answers `unreadable`.
+    assert.equal("statements" in result, false);
     assert.equal(detailsGets, 1);
     assert.equal(result.snapshot.accounts[0].historyState, "unknown");
     assert.equal(result.termDeposit, "unused");
@@ -648,6 +660,7 @@ test("a history found on a further page replaces the first view's rows of its ow
     historyFrom: "2019-12-25",
     historyTo: "2026-12-25",
   };
+  const statements = { files: [], result: "unused", walked: {} };
   for (const [found, replaced] of [
     [[history], true],
     [[undefined], false],
@@ -671,9 +684,10 @@ test("a history found on a further page replaces the first view's rows of its ow
         credential,
         extractors,
         ...Array.from({ length: 6 }),
-        async () => found,
+        async () => found && { histories: found, statements },
       );
       assert.equal(result.status, "success");
+      assert.equal(result.statements, found && statements);
       const { accounts } = parseStGeorgeSnapshot(result.snapshot);
       assert.equal(accounts.length, 1);
       assert.equal(accounts[0].currentBalanceText, "$1.00");

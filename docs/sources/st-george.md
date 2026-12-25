@@ -181,11 +181,21 @@ accounts:
   now `#viewStmt_processSubmit`, with a table of one column: a heading, then one
   row for each statement with its date in words. 23 months gave two.
 - Each statement links
-  `GET /ibank/viewStmt_processStatement.action?newPage&index`. What that answers
-  is not observed yet.
+  `GET /ibank/viewStmt_processStatement.action?newPage&index`.
 - Every page of the bank took 10 to 14 seconds until its document was complete,
   most of it after the bank's own answer had arrived. One account page took
   over 15 seconds, so that run has no history search for that account.
+
+**eStatement file**, from a fifth requested run (11:37 UTC, `runId`
+`a6053353-1608-47b0-9b3e-bf7ca02e01df`), of both accounts:
+
+- The address of a listed statement answers with a PDF, in about two seconds.
+- The form page lists statements before any search, and the search over 23
+  months gave two for each account, in the table described above.
+- What a range without statements looks like, and how far back the list goes, is
+  not observed yet.
+- No single request explains the 10 to 14 seconds of a page: its scripts, style
+  sheets and pictures each take three to five seconds, in turn.
 
 The daily run collects this history
 ([collector README](../../services/collector-st-george/README.md#evidence-and-coverage)).
