@@ -11,37 +11,40 @@ The `kogane-wester-collector` Worker opens a fresh desktop browser with the
 `BROWSER` binding for the whole collection: one sign-in and one read-only page.
 There is no Container, Durable Object, saved login or stored browser state.
 
-The run first reads the WESTER ID and password from Recludat's vault with the
-[shared reader](../../packages/collection/src/recludat-login.ts). The `LOGIN`
-binding's `url` property is the sign-in form's address, and the `IDENTITY`
-binding gives a new identity token for each read. A temporary failure of the
-vault is asked again once, after 60 seconds. Without exactly one login, or with
-an ID that is not 12 digits or a control character in the password, the run ends
-with one of the
-[`login-` codes of the read](../collector-yodobashi/README.md#runtime-profile)
-before the browser starts, and nothing is sent to the provider.
+The run signs in with the owner's passkey. The sign-in form asks for one by
+itself as soon as it opens, and
+[Recludat's vault signs that request](../../docs/adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets).
+The key never leaves the vault, and the run reads no WESTER ID or password. The
+`LOGIN` binding's `url` property is the sign-in form's address, and the
+`IDENTITY` binding gives an identity token for the call. The form is not
+submitted: a sign-in with it was
+[asked for a one-time password](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run).
 
 The run opens the address behind the `ポイント履歴` link of
 [My Page](https://wester.jr-odekake.net/mypage). Its redirects end at the
 sign-in form on `auth.westjr.co.jp`, and after the sign-in at the points page
-`https://icoca.jr-odekake.net/pc/pointref.do`. The Worker checks the form, its
-fields, its one `ログイン` button and the absence of a challenge before each
-step, records the `wester-web` sign-in attempt and presses the button once. A
-verification request, a rejected sign-in or any other page ends the run. Nothing
-at the provider is retried, and no control on the points page is pressed.
+`https://icoca.jr-odekake.net/pc/pointref.do`. The shared
+[passkey answer](../../packages/collection/src/offered-passkey.ts) holds the
+page's request until the Worker has checked the form, its two empty fields and
+the absence of a challenge. Then the vault signs, once and without a second
+attempt. The Worker checks the form again, records the `wester-web` sign-in
+attempt and hands the signature to the page. It waits up to 30 seconds for the
+points page. A verification request, a rejected sign-in or any other page ends
+the run. Nothing at the provider is retried, the run never falls back to the
+password, and no control on any page is pressed.
 
-A page that answers the sign-in with `location.reload()` would make the browser
-send it again. Every later POST to that address is stopped before it leaves
-([guard](../../packages/collection/src/single-submit.ts)), and the run ends with
-`login-unconfirmed`. A 307 or 308 answer still carries the sign-in on to its
-next address, once. The guard covers this tab and this address only.
+One request with the signature may leave the browser, and none once the run has
+ended. Every later one is stopped
+([guard](../../packages/collection/src/single-submit.ts)). The guard finds the
+signature in the usual text forms, and of requests to the sign-in host that it
+cannot read, one may leave for each address. It covers this tab only.
 
 The Processor owns the schedule. CORE 0169 seeds a **disabled** daily job at
 07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 20 seconds. Later than 120 seconds after the login was read,
-neither the sign-in nor the reading starts. Logs contain
-closed codes and a redacted trace; the member's name never leaves the page.
+is limited to 20 seconds. Later than 240 seconds after the run began, neither
+the sign-in nor the reading starts. Logs contain closed codes and a redacted
+trace; the member's name never leaves the page.
 
 ## What gets stored
 
@@ -66,8 +69,10 @@ instead of storing a partial balance:
 | `unknown-section`                                       | The main content has a heading, a table or a text other than the known ones, for example `チャージ専用`, `30P` or a new notice                                                                     |
 | `inquiry-unsupported`                                   | The known sections changed: for example a limited section that is not the one zero row, one or three dated basic rows, or a grouped amount such as `1,200ポイント`; none of these was observed yet |
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                                                                  |
-| `login-form-unsupported`                                | The form did not open or is not the observed one; nothing was sent                                                                                                                                 |
-| `login-unconfirmed`                                     | The sign-in may have been sent and the browser is still on the sign-in host                                                                                                                        |
+| `login-form-unsupported`                                | The form did not open, is not the observed one or did not ask for a passkey; nothing was sent                                                                                                                                 |
+| `login-unconfirmed`                                     | The page got the signature and the browser is still on the sign-in host                                                                                                                        |
+| `login-not-submitted` | The page no longer waited when the signature came; nothing was sent |
+| `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no signature ([what each means](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)); nothing was sent |
 | `navigation-failed`                                     | The sign-in host was left, but the points page did not open                                                                                                                                        |
 | `browser-unavailable`, `run-deadline` | No Browser Run session, or out of time                                                                                                                                                 |
 
@@ -82,14 +87,14 @@ failure.
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
    [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
    has to list the ID of this Worker, and the vault item has to release the
-   login to it: `<Worker ID>+username+password` in the field `kogane`. A Worker
+   login to it: `<Worker ID>+passkey` in the field `kogane`. A Worker
    that is deleted and created again has a new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `wester`. The first one, on 2026-12-25, was
    [asked for a one-time password](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run),
-   which this collector does not answer. Request no other and keep the schedule
-   disabled until it does.
+   after the password. Request one with the passkey. If it is asked for a code
+   as well, stop and keep the schedule disabled.
 3. Check registration, publication and the balance in READ, then enable the
    schedule. Report only counts, stages and closed codes.
 

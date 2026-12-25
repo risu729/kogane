@@ -59,7 +59,8 @@ last balance and confirms no reward promotion or transaction.
 
 ## Amendment 2026-12-24 UTC — detail page and collection
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2216](https://github.com/risu729/kogane/pull/2216))
 - Scope: [JAL Mileage Bank](https://github.com/risu729/kogane/issues/497), after
   the owner asked at about 14:00 UTC to move the open issues forward.
 

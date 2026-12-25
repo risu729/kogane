@@ -32,8 +32,9 @@ export function useIdentityAccountList(source: string, offset: number) {
       getJson<IdentityPage<IdentityAccountListRow>>(path("account-list", source, offset), signal),
   });
 }
-export function useIdentityInstruments(source: string, offset: number) {
+export function useIdentityInstruments(source: string, offset: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["identity-instruments", source, offset],
     queryFn: ({ signal }) =>
       getJson<IdentityPage<IdentityInstrumentRow>>(path("instruments", source, offset), signal),

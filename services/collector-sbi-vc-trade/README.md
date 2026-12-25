@@ -142,14 +142,16 @@ cron shape:
   marks the provider's report as read as an intrinsic download side effect.
 - Every document has its own unit. A failed index, download or separate CSV
   comparison keeps other successful documents and the classic account eligible.
-  CORE 0097 enables only evidence metadata for the two canonical document
-  datasets, with no economic rows. CSVs are checked against the existing API
-  captures. The
+  CORE 0097 admits the two canonical document datasets from a partial run. Their
+  metadata is evidence only; the monthly report's month-end yen values are
+  published as valuations. CSVs are checked against the existing API captures.
+  The
   [cash-flow comparison](../../docs/sources/sbi-vc-trade.md#monthly-cash-flow-comparison-2026-12-21)
   counts every occurrence of a timestamp and currency pair. A mismatch fails
-  only the check. Missing API views never mean zero rows. Annual files
-  are originals without a parser. Daily reports are not collected and valuation
-  history is not read yet; see the protocol evidence of
+  only the check. Missing API views never mean zero rows. Annual files are
+  originals without a parser. Daily reports are not collected, and of the
+  monthly report only the month-end values are read; see the protocol evidence
+  of
   [2026-11-10](../../docs/sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10)
   and
   [2026-12-24](../../docs/sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).

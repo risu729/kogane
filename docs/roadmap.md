@@ -341,8 +341,8 @@ candidates
 This is an implemented input slice of
 [#550](https://github.com/risu729/kogane/issues/550), with synthetic validation,
 not production acceptance or Phase 4 completion. Old sealed correct matches stay
-unchanged, SMBC dates are not assigned an unobserved posting role, no non-card
-writer is enabled, and family/history coverage remains unknown.
+unchanged, SMBC dates are not assigned an unobserved posting role, and
+family/history coverage remains unknown.
 
 The reported state on a date lists the payments MyJCB's skip-payment page
 still scheduled as of the date, per captured page, beside the card statements
@@ -367,8 +367,12 @@ a net worth
 
 The executions SBI Securities lists become `trade` events by rule, with
 quantity, trade date and settlement date and no cost
-([ADR 0157](adr/0157-trade-events.md#the-writer)). Folding them into holdings on
-a date is open.
+([ADR 0157](adr/0157-trade-events.md#the-writer)). The reconstructed state folds
+them into the quantity of each holding by trade date. The page 振替・売買の記録
+(`/activity`) lists both kinds and takes a wrong transfer back
+([ADR 0081 amendment](adr/0081-ui-parity-through-mcp.md#amendment-one-event-kind-the-trade-date-basis-and-a-page-2026-12-24)).
+Still open: transfers between currencies, and a posting time for SMBC's card
+settlements.
 
 Issues: [#549](https://github.com/risu729/kogane/issues/549),
 [#550](https://github.com/risu729/kogane/issues/550),
@@ -440,9 +444,10 @@ publishes the venue and stated commission. Leverage filters have been observed
 on trader Socket.IO. Their HTTP behavior and populated rows remain unverified
 under [#1228](https://github.com/risu729/kogane/issues/1228).
 [#1249](https://github.com/risu729/kogane/issues/1249)
-adds monthly PDF/P&L ZIP evidence and the annual index with its files, with no
-second financial publication. No annual report has been offered yet, and the
-month-end values in the monthly PDFs are not read yet; daily reports are
+adds monthly PDF/P&L ZIP evidence and the annual index with its files. Of these
+only the month-end yen values in the monthly PDFs are published, as valuations
+beside the existing balances. No annual report has been offered yet; daily
+reports are
 [not collected](sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode).
 This records implementation/observation scope, not deployed acceptance; see
 [the dated source evidence](sources/sbi-vc-trade.md#18-simple-mode-documents-and-spot-execution-correspondence-2026-11-10).
