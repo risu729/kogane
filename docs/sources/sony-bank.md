@@ -1103,22 +1103,16 @@ collected older years after rollover. Raw detail CSV stays private evidence and
 has no movement parser. Its length cannot enlarge annual parser output (at most
 26 observations per year).
 
-The foreign-deposit document read uses the observed five-year query and
-downloads the single observed page only when its stated total equals its unique
-list rows and is at most ten. Larger totals are partial with
-`document_list_incomplete`; the next-page request has not been observed. PDF
+The foreign-deposit document read asks for the whole list, page by page
+([below](#document-pages-and-query-range-2026-12-24)), and downloads the PDFs
+only when the pages add up to the stated total and every entry is valid. PDF
 bytes must start `%PDF-` and fit the one-MiB bound. The shared DATA writer
 stores content-addressed objects once; an identical PDF offered in another run
 references the same bytes, and a changed PDF creates a new hash revision. The
 private provider list preserves document identities/dates and maps list order to
 generated ordinal PDF artifact names. No provider filenames or financial fields
-enter operational metadata. Full foreign-document retention remains unconfirmed,
-so a complete read of the observed query is a `success` run whose coverage is
-`partial` and whose manifest names
-`coverageLimit: document_retention_unconfirmed`
-([ADR 0100, amendment 2026-12-18](../adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).
-Fund report schemas remain unsupported after the observed account-unavailable
-response; no empty fund report list is inferred.
+enter operational metadata. Fund report schemas remain unsupported after the
+observed account-unavailable response; no empty fund report list is inferred.
 
 Core deposits/WALLET, realised evidence and documents persist as three terminal
 runs sharing an acquisition-session reference. Every persisted run ID is
@@ -1363,3 +1357,34 @@ with a non-zero balance or a flag change on an account type the owner holds. The
 totals `assetTtl` and `loanTtl` are published as before. See
 [observations](../observations.md#unobserved-provider-shapes-no-longer-publish-as-facts-sony-gross-balance-110-sbi-vc-position-summary-030-cashflows-023-executions-023).
 No provider was contacted and production was not read for this change.
+
+## Document pages and query range (2026-12-24)
+
+Read in the owner's signed-in Chrome, read routes only, for
+[issue 1250](https://github.com/risu729/kogane/issues/1250).
+
+- **Query range.** `電子交付書面閲覧` was asked with the start dates 2021-12-24
+  and 2001-12-24 and the same end date. Both answered HTTP 200 without an error
+  and with the same `extractionAgrCnt`, `returnCnt` and `deliveryDocInfo`
+  length. The bank accepts the earlier date; that alone would not show a silent
+  cut-off on its side. The gains detail below does: these documents belong to
+  foreign-deposit contracts, and no foreign-deposit entry is older than the
+  five-year query, so there is no older document to miss. Documents already
+  stored are kept if the bank drops them later.
+- **Next page.** The list still fits one page, so the button was not pressed.
+  The page's own public script
+  (`/pages/aa/_next/static/chunks/49536-5c8a66533e35cc32.js`) shows the request:
+  the same POST `/custom-web00/dbba/delive-doc/inquiry/cust` with the same
+  search fields, `maxCnt` 10 and `startCnt` = (page - 1) x 10 + 1, under
+  `eventId` `DBBA1800S1fE13` (`E14` for the previous page, `E11` for the first
+  search). It shows an error above 999 results; the collector stops at 100,
+  because it holds the PDFs in memory until they are stored.
+- **Gains detail.** The `集計明細` search of `/pages/ea/eada110a/` was asked for
+  2001 through 2026 (`totalDtlStartYr`, `totalDtlEndYr`) and stated the same
+  `totalDtlGrsCnt` as the default two years. No earlier year has a row, so the
+  current-year and previous-year summaries cover every year there is, and the
+  years already stored are kept after rollover.
+- **Other document tabs.** `投資信託` still answers `EIA20107` (no fund
+  account).
+
+`優遇プログラム Club S` is a service rank, not money, and is not collected.

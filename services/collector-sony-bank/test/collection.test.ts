@@ -1175,12 +1175,19 @@ const realised = JSON.parse(
 );
 const realisedCsv =
   "お取り引き日,商品,契約番号,明細番号,通貨,摘要,入金額,出金額,残高,適用レート,取引円換算額,特約レート,為替差損益,平均購入レート,利息円貨額\n2099/01/01,普通,synthetic-contract,synthetic-detail,USD,synthetic,10,,3,2,20,,-123,4,7\n";
+type DocumentPage = {
+  extractionAgrCnt: number;
+  returnCnt: number;
+  deliveryDocInfo: unknown[];
+};
 function supplementProvider(
   options: {
     csvShort?: boolean;
     documentTotal?: number;
     badPdf?: boolean;
     extraDocuments?: unknown[];
+    /** Changes one answered page of the document list, by its 1-based first row. */
+    alterPage?: (startCnt: number, page: DocumentPage) => DocumentPage;
   } = {},
 ) {
   const core = provider(0);
@@ -1200,27 +1207,34 @@ function supplementProvider(
         return new Response(options.csvShort ? realisedCsv.split("\n")[0] + "\n" : realisedCsv, {
           headers: { "content-type": "application/octet-stream" },
         });
-      if (path.endsWith("/cust"))
+      if (path.endsWith("/cust")) {
+        const all = [
+          {
+            deliveryDocTyp: "20",
+            currencyNm: "synthetic",
+            acquisitionDt: "2099-01-01",
+            deliveryDocItem: "001",
+            contractDttm: "2099-01-01",
+            depositAmt: "123",
+            browseTyp: "0",
+            deliveryDocNum: 1,
+          },
+          ...(options.extraDocuments ?? []),
+        ];
+        const start = Number(body.startCnt);
+        const rows = all.slice(start - 1, start - 1 + Number(body.maxCnt));
+        const page: DocumentPage = {
+          extractionAgrCnt: options.documentTotal ?? all.length,
+          returnCnt: rows.length,
+          deliveryDocInfo: rows,
+        };
         return Response.json({
           errors: [],
           responseBizCommon: { bizResult: "0", exceptionRsn: [] },
-          extractionAgrCnt: options.documentTotal ?? 1 + (options.extraDocuments?.length ?? 0),
-          returnCnt: 1 + (options.extraDocuments?.length ?? 0),
-          deliveryDocInfo: [
-            {
-              deliveryDocTyp: "20",
-              currencyNm: "synthetic",
-              acquisitionDt: "2099-01-01",
-              deliveryDocItem: "001",
-              contractDttm: "2099-01-01",
-              depositAmt: "123",
-              browseTyp: "0",
-              deliveryDocNum: 1,
-            },
-            ...(options.extraDocuments ?? []),
-          ],
+          ...(options.alterPage?.(start, page) ?? page),
           currencyMst: [],
         });
+      }
       if (path.endsWith("pdf-download"))
         return new Response(options.badPdf ? "not pdf" : "%PDF-synthetic");
       throw new Error("unexpected synthetic route");
@@ -1274,6 +1288,125 @@ test("every document must be valid and unique before the first PDF request", asy
   }
 });
 
+const twentyThree = Array.from({ length: 22 }, (_, index) => ({
+  deliveryDocTyp: "20",
+  deliveryDocNum: index + 2,
+}));
+async function documentSupplement(options: Parameters<typeof supplementProvider>[0]) {
+  const mock = supplementProvider(options);
+  const { value } = await capture(() =>
+    collectSonyBank({
+      credential: { branchNum: "001", accountNum: "1234567", loginPwd: privateValue },
+      from: "2099-04-01",
+      to: "2099-04-02",
+      runId,
+      fetcher: mock.fetcher,
+      includeSupplementaryData: true,
+    }),
+  );
+  const lists = mock.requests.filter((request) => request.path.endsWith("/cust"));
+  const downloads = mock.requests.filter((request) => request.path.endsWith("/pdf-download"));
+  return {
+    lists,
+    downloads,
+    documents: value.supplements.find((item) => item.kind === "documents")!,
+  };
+}
+
+test("reads every page of the document list the way the page does", async () => {
+  const { lists, downloads, documents } = await documentSupplement({
+    extraDocuments: twentyThree,
+  });
+  expect(lists.map((request) => [request.body.startCnt, request.body.maxCnt])).toEqual([
+    [1, 10],
+    [11, 10],
+    [21, 10],
+  ]);
+  expect(lists.map((request) => (request.event as { eventId: string }).eventId)).toEqual([
+    "DBBA1800S1fE11",
+    "DBBA1800S1fE13",
+    "DBBA1800S1fE13",
+  ]);
+  expect(downloads.map((request) => request.body.deliveryDocNum)).toEqual(
+    Array.from({ length: 23 }, (_, index) => index + 1),
+  );
+  expect(documents.failures).toEqual([]);
+  expect(documents.window).toEqual({ from: "2001-12-24", to: "2099-04-02" });
+  expect(
+    documents.artifacts
+      .filter((item) => item.dataset === "delivered-documents")
+      .map((item) => item.filename),
+  ).toEqual([
+    "delivered-documents.json",
+    "delivered-documents-0002.json",
+    "delivered-documents-0003.json",
+  ]);
+});
+
+for (const [name, alter] of [
+  ["a changed total", (page: DocumentPage) => ({ ...page, extractionAgrCnt: 24 })],
+  [
+    "a short page",
+    (page: DocumentPage) => ({
+      ...page,
+      returnCnt: 9,
+      deliveryDocInfo: page.deliveryDocInfo.slice(1),
+    }),
+  ],
+  ["an empty page", (page: DocumentPage) => ({ ...page, returnCnt: 0, deliveryDocInfo: [] })],
+  ["a wrong returned count", (page: DocumentPage) => ({ ...page, returnCnt: 9 })],
+] as const) {
+  test(`stops at a second document page with ${name}, before any PDF`, async () => {
+    const { lists, downloads, documents } = await documentSupplement({
+      extraDocuments: twentyThree,
+      alterPage: (start, page) => (start === 11 ? alter(page) : page),
+    });
+    expect(lists).toHaveLength(2);
+    expect(downloads).toEqual([]);
+    expect(documents.failures.map((item) => item.diagnostics?.reason)).toEqual([
+      "document_list_incomplete",
+    ]);
+  });
+}
+
+test.each([
+  [100, 10, 100, []],
+  [101, 1, 0, ["document_list_incomplete"]],
+] as const)(
+  "a list of %d documents is read up to the collector's bound",
+  async (total, pages, pdfs, reasons) => {
+    const { lists, downloads, documents } = await documentSupplement({
+      extraDocuments: Array.from({ length: total - 1 }, (_, index) => ({
+        deliveryDocTyp: "20",
+        deliveryDocNum: index + 2,
+      })),
+    });
+    expect(lists).toHaveLength(pages);
+    expect(downloads).toHaveLength(pdfs);
+    expect(documents.failures.map((item) => item.diagnostics?.reason)).toEqual([...reasons]);
+  },
+);
+
+test("a second page that repeats the first is refused before any PDF", async () => {
+  const { downloads, documents } = await documentSupplement({
+    extraDocuments: twentyThree.slice(0, 19),
+    alterPage: (start, page) =>
+      start === 11
+        ? {
+            ...page,
+            deliveryDocInfo: [{ deliveryDocTyp: "20", deliveryDocNum: 1 }, ...twentyThree].slice(
+              0,
+              10,
+            ),
+          }
+        : page,
+  });
+  expect(downloads).toEqual([]);
+  expect(documents.failures.map((item) => item.diagnostics?.reason)).toEqual([
+    "document_list_invalid",
+  ]);
+});
+
 for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: true }]) {
   test(`supplemental scheduled runs isolate core, preserve all terminal IDs and fail closed ${JSON.stringify(options)}`, async () => {
     const mock = supplementProvider(options);
@@ -1296,8 +1429,6 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
         ),
       );
       const supplementFailed = Boolean(options.csvShort || options.documentTotal || options.badPdf);
-      // A complete five-year document read is a successful run (ADR 0100,
-      // amendment 2026-12-18), so a day with no supplement failure is success.
       expect(value.status).toBe(supplementFailed ? "partial" : "success");
       expect(value.runIds).toHaveLength(3);
       expect(scheduledResult(value)).toEqual({
@@ -1330,10 +1461,7 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
       ).toHaveLength(options.csvShort ? 0 : 2);
       const documentsFailed = Boolean(options.documentTotal || options.badPdf);
       expect(manifests[2]?.providerOutcome).toBe(documentsFailed ? "partial" : "success");
-      // Unproved retention lowers the run's coverage, never its outcome, and
-      // every unit of a complete read is complete, so the fetch run registers
-      // as a clean success downstream.
-      expect(manifests[2]?.coverageStatus).toBe("partial");
+      expect(manifests[2]?.coverageStatus).toBe(documentsFailed ? "partial" : "complete");
       if (!documentsFailed) {
         expect(manifests[2]?.units.length).toBeGreaterThan(1);
         expect(manifests[2]?.units.every((unit) => unit.coverageStatus === "complete")).toBe(true);
@@ -1355,7 +1483,7 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
       expect(mock.requests.find((r) => r.path.endsWith("/cust"))?.body).toMatchObject({
         productTyp: "01",
         browseTyp: "0",
-        searchStartDt: "2094-04-02",
+        searchStartDt: "2001-12-24",
         searchEndDt: "2099-04-02",
         maxCnt: 10,
         startCnt: 1,

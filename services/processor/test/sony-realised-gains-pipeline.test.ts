@@ -61,7 +61,7 @@ async function persist(
   runId: string,
   at: string,
   artifacts: RawArtifact[],
-  options: { partial?: boolean; coverageLimit?: "document_retention_unconfirmed" } = {},
+  options: { partial?: boolean } = {},
 ) {
   const { partial = false } = options;
   const result = await persistSharedRun(sharedBucket(env.EVIDENCE), {
@@ -83,7 +83,6 @@ async function persist(
           },
         ]
       : [],
-    ...(options.coverageLimit === undefined ? {} : { coverageLimit: options.coverageLimit }),
   });
   expect(result.result.outcome).toBe("persisted");
   expect(await registerCollectionRun(env, { source: "sony-bank", runId })).toMatchObject({
@@ -158,9 +157,8 @@ test("annual publication replaces overlapping revisions and retains older years 
   expect(await sweep(env)).toMatchObject({ parsed: 0, error: 0 });
 }, 60000);
 test("delivered PDFs keep one DATA object across runs and changed bytes create an immutable revision", async () => {
-  // The production shape of a complete document read (ADR 0100, amendment
-  // 2026-12-18): the list and its PDFs in a `success` run whose coverage is
-  // limited by unproved retention.
+  // The production shape of a complete document read: the list and its PDFs in
+  // one `success` run (ADR 0100, amendment 2026-12-24).
   const list: RawArtifact = {
     dataset: "delivered-documents",
     filename: "delivered-documents.json",
@@ -179,15 +177,11 @@ test("delivered PDFs keep one DATA object across runs and changed bytes create a
     "%PDF-synthetic-one",
     "%PDF-synthetic-two",
   ].entries()) {
-    await persist(
-      `sony-documents-${index}`,
-      `2002-02-0${index + 1}T00:00:00.000Z`,
-      [list, pdf(body)],
-      { coverageLimit: "document_retention_unconfirmed" },
-    );
+    await persist(`sony-documents-${index}`, `2002-02-0${index + 1}T00:00:00.000Z`, [
+      list,
+      pdf(body),
+    ]);
     expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
-    // Unproved retention lowers coverage only: the fetch run reads as a
-    // clean success, so collection quality does not call it unsuccessful.
     expect(
       await env.DB.prepare(
         "SELECT status, failure_count FROM observation_fetch_runs WHERE source_id = 'sony-bank' ORDER BY id DESC LIMIT 1",

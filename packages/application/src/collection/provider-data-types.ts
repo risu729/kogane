@@ -279,8 +279,8 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("term_deposit", 442),
   ],
   // Sony: ordinary retained history, WALLET and the provider's annual realised
-  // FX/after-tax-interest summaries. Foreign delivered PDFs are archived from
-  // the observed five-year query; full retention and fund documents remain unproved.
+  // FX/after-tax-interest summaries, and every delivered foreign-deposit PDF.
+  // Fund documents need a fund account, which is not open.
   // The inspected account's yen time and FX-linked lists (2026-11-09) and its
   // foreign time and foreign installment lists (2026-12-09) were empty (#1243;
   // docs/sources/sony-bank.md). This catalogue describes offered types, not
@@ -289,9 +289,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     collected("balance", ["sony-bank-gross-balance"]),
     collected("cash_movement", ["sony-bank-history-json", "sony-bank-history-csv"]),
     collected("card_usage", ["sony-bank-wallet-history"]),
-    partial("valuation_history", ["sony-bank-realised-gains"], 1250),
+    collected("valuation_history", ["sony-bank-realised-gains"]),
     missing("term_deposit", 1243),
-    partial("document", ["sony-bank-document-metadata"], 1250),
+    collected("document", ["sony-bank-document-metadata"]),
   ],
   // St.George: account balances and the seven years of posted history the bank
   // keeps; pending rows, term deposits and other account kinds are not collected

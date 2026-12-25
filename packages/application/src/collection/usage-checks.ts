@@ -161,9 +161,7 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     term_deposit: "no_page",
   },
   "sony-bank": {
-    valuation_history: "to_build",
     term_deposit: "to_build",
-    document: "to_build",
   },
   "sumishin-sbi-bank": {
     card_usage: "to_build",
