@@ -73,7 +73,7 @@ The owner runs it. Do not set the secret in the dashboard.
 
 ## First production check
 
-1. Check that the operator applied the
+1. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
    owner set the secret. The first deployment declares no required secret,
    because the pinned CLI refuses a new Worker whose required secrets were never

@@ -2,8 +2,9 @@
 // complete capture before the end of a chosen date (Asia/Tokyo), with the card
 // statements due around it and the payments the card company's skip-payment
 // page scheduled (docs/reported-state.md). The page lists provider figures as
-// they were reported and never adds, converts or compares them: a container
-// without a capture is named in the coverage, not shown as zero.
+// they were reported and never adds, converts or compares them itself: the one
+// figure it shows is the answer's known net, beside everything that figure
+// leaves out. A container without a capture is named, not shown as zero.
 import { useState, type ReactNode } from "react";
 import { ApiError, useFeatures } from "../api.ts";
 import { SettlementQuantity, SETTLEMENT_STATUS } from "../reconciliation-display.tsx";
@@ -82,6 +83,35 @@ const LIABILITY_GAPS: Record<string, string> = {
 const WINDOW_REASONS: Record<string, string> = {
   due_before_window: "引落予定日が基準日の31日より前",
   undated_captured_before_window: "引落予定日が不明で、基準日の45日より前に取得",
+};
+
+const NET_KINDS: Record<string, string> = {
+  deposit: "預金",
+  balance: "そのほかの残高",
+  position: "保有銘柄",
+  bill: "カードの請求",
+  scheduled: "スキップ払いの予定",
+};
+const NET_REASONS: Record<string, string> = {
+  capture_stale: "最新の取得が基準日の4日以上前",
+  not_reported: "基準日までの取得結果に預金残高の記載がない",
+  account_unresolved: "どの口座のものか決まっていない",
+  readings_disagree: "同じ口座の表示が食い違う",
+  bill_listed_twice: "同じカード・同じ月の請求の表示が食い違う",
+  refund_total: "返金（マイナスの請求）。口座に入金されるか次の請求から引かれるか不明",
+  obligation_not_compared: "請求額の表示。ほかの請求と重複していないか確かめていない",
+  amount_not_exact: "金額を読み取れない",
+  other_currency: "円以外の通貨（換算しない）",
+  not_addable: "預金と足し引きしてよいか決まっていない",
+  not_valued: "評価額の決め方がまだない",
+  debit_unconfirmed: "引落予定日が基準日以前で、引落を確認できていない",
+  debit_after_reading: "残高の取得日以後に引落。残高に反映されているか不明",
+  due_date_unknown: "引落予定日が不明",
+  meaning_unconfirmed: "1回分か残り全額か確認できていない",
+};
+const NET_ABSENT: Record<string, string> = {
+  filtered: "一部の口座だけの表示では計算しません。",
+  no_deposit_added: "足せる円預金がないため、計算していません（0 ではありません）。",
 };
 
 const label = (labels: Record<string, string>, code: string): string =>
@@ -418,13 +448,84 @@ function ScheduledPayments({ state }: { state: ReportedState }): ReactNode {
   );
 }
 
+function KnownNetPanel({ state }: { state: ReportedState }): ReactNode {
+  const { knownNet } = state;
+  return (
+    <Panel
+      id="reported-state-known-net"
+      title="把握できている範囲の差引"
+      note="足してよいと分かっている円預金から、基準日より後に引き落とされるカードの請求を引いた額です。純資産ではありません。"
+    >
+      <div className="panel-body">
+        {knownNet.reasonCode === null ? (
+          <Kv>
+            <KvRow label={`円預金（${knownNet.deposits.length} 口座）`}>
+              <SettlementQuantity value={knownNet.depositsTotal} />
+            </KvRow>
+            <KvRow label={`基準日より後に引き落とされる請求（${knownNet.bills.length} 件）`}>
+              <SettlementQuantity value={knownNet.billsTotal} />
+            </KvRow>
+            <KvRow label="差引">
+              <strong>
+                <SettlementQuantity value={knownNet.net} />
+              </strong>
+            </KvRow>
+          </Kv>
+        ) : (
+          <p>{label(NET_ABSENT, knownNet.reasonCode)}</p>
+        )}
+        {knownNet.reasonCode !== null ? null : (
+          <details className="inline-disclosure">
+            <summary>計算に入れたもの</summary>
+            <ul className="plain-list" aria-label="計算に入れたもの">
+              {knownNet.deposits.map((deposit) => (
+                <li key={deposit.ref}>
+                  <SourceAccount source={deposit.sourceId} account={deposit.sourceAccount} />{" "}
+                  <SettlementQuantity value={deposit.amount} />
+                </li>
+              ))}
+              {knownNet.bills.map((bill) => (
+                <li key={bill.ref}>
+                  <SourceAccount source={bill.sourceId} account={bill.sourceAccount} />{" "}
+                  請求上の引落予定日 {bill.paymentDate} <SettlementQuantity value={bill.amount} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {knownNet.notCounted.length === 0 ? null : (
+          <>
+            <p>次のものは計算に入れていません。</p>
+            <ul className="warning-list" aria-label="計算に入れていないもの">
+              {knownNet.notCounted.map((entry) => (
+                <li key={`${entry.kind}/${entry.sourceId}/${entry.reasonCode}`}>
+                  {entry.sourceId}{" "}
+                  <span className="dim">
+                    · {label(NET_KINDS, entry.kind)} · {label(NET_REASONS, entry.reasonCode)}
+                  </span>
+                  : {entry.count} 件
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p>
+          この一覧にないもの（
+          {state.coverage.liabilitiesMissing.map((code) => label(LIABILITY_GAPS, code)).join("、")}
+          ）も入っていません。
+        </p>
+      </div>
+    </Panel>
+  );
+}
+
 function CoverageNotes({ state }: { state: ReportedState }): ReactNode {
   const { coverage } = state;
   return (
     <Notice tone="warn" role="note">
       <p>
         <strong>この一覧は資産や負債の合計ではありません。</strong>
-        取得元ごとの報告を並べたもので、合算・換算・純資産の計算はしていません。
+        取得元ごとの報告を並べたもので、換算や純資産の計算はしていません。
       </p>
       {coverage.containersWithoutSnapshot.length === 0 ? null : (
         <>
@@ -552,8 +653,8 @@ export function ReportedStatePage(): ReactNode {
           基準日の終わり（日本時間）までに各取得元が報告した、最新の完全な取得結果を口座ごとに表示します。
         </p>
         <p className="footnote">
-          金額は取得元の表示のままです。合算・通貨換算はしていません。取得結果のない取得元は 0
-          として扱わず、下の注記に挙げます。
+          金額は取得元の表示のままで、通貨換算はしていません。足し引きしたのは「把握できている範囲の差引」だけです。取得結果のない取得元は
+          0 として扱わず、下の注記に挙げます。
         </p>
       </div>
       {!features.reportedStateOnDate ? (
@@ -610,6 +711,7 @@ export function ReportedStatePage(): ReactNode {
                       </Kv>
                     </div>
                   </Panel>
+                  <KnownNetPanel state={state} />
                   <CoverageNotes state={state} />
                   {state.accounts.length === 0 ? (
                     <EmptyState>

@@ -172,6 +172,13 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
         account("reward-account", "provider-member-ex-point");
         plan.account.key = ["smart-ex:member:points"];
         plan.account.label = "EXポイント";
+      } else if (
+        a === "smart-ex:member:usage" &&
+        input.kind === "transaction" &&
+        input.currency === "JPY"
+      ) {
+        account("merchant-purchases", "provider-member-purchases-without-card-link");
+        plan.account.label = "スマートEX 利用履歴";
       }
       break;
     case "mufg-card":

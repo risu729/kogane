@@ -307,6 +307,7 @@ const CASES: Case[] = [
   ...contractCases([
     "d-point-history",
     "smart-ex-points-history",
+    "smart-ex-usage-history",
     "mercari-sales-history",
     "epos-monthly-usage",
     "mufg-card-confirmed-usage",

@@ -241,7 +241,7 @@ Rules that hold for every collector below:
 
   `services/processor/test/collector-plans.test.ts` runs every collector's
   real `*RunPlan` function through registration against the whole CORE schema
-  and the operator bootstrap, and fails when any of these is broken.
+  and the ingest bootstrap, and fails when any of these is broken.
 
 - The terminal contract has optional `operationId`/`attemptId` fields. An
   operations-API collection reaches a collector through the same private named
@@ -955,16 +955,21 @@ page still shows no activity. Its rows are not collected
 ### Smart EX (`services/collector-smart-ex`, `kogane-smart-ex-collector`)
 
 The [Worker](../services/collector-smart-ex/README.md) signs in once with a
-fresh Browser Run session, opens the travel site from the member menu and reads
-the two [EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
+fresh Browser Run session, reads the
+[usage history](sources/smart-ex.md#usage-history-2026-12-24-utc), then opens
+the travel site from the member menu and reads the two
+[EX point pages](sources/smart-ex.md#ex-point-pages-2026-12-24-utc).
 CORE 0174 seeds a disabled daily job at 08:00 JST. A verification request stops
 the run, and the form is never submitted a second time.
 
-Source `smart-ex` and producer `collector-smart-ex` publish `points-balance`
+Source `smart-ex` and producer `collector-smart-ex` publish `usage-history`
+(`usage-history.json`, the whole 15 months in every run,
+[ADR 0155](adr/0155-smart-ex-usage-history.md)), `points-balance`
 (`points-balance.json`) and one unit per month, `points-history:YYYY-MM`
 (`points-history/YYYY-MM.json`). A scheduled run reads three months and a
 requested run the 12 the page offers. A page in another form fails only its own
-unit ([ADR 0153](adr/0153-smart-ex-points.md#collection)).
+unit, except that the points need the usage history's way back to the menu
+([ADR 0153](adr/0153-smart-ex-points.md#collection)).
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)
 

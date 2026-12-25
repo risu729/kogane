@@ -243,12 +243,12 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("valuation_history", 1249),
     partial("document", ["sbi-vc-document-metadata"], 1249),
   ],
-  // Smart EX: the EX point balance by last valid day and the earned and expired
-  // points of the last 12 months. The card charges, refunds and fees of the
-  // usage history are not read yet, and no month with used points was seen
-  // (docs/sources/smart-ex.md).
+  // Smart EX: the purchases, cancellations and refund fees of the 15 months the
+  // usage history offers, the EX point balance by last valid day and the earned
+  // and expired points of the last 12 months. No month with used points was
+  // seen, and no receipt is issued (docs/sources/smart-ex.md).
   "smart-ex": [
-    missing("cash_movement", 460),
+    collected("cash_movement", ["smart-ex-usage-history"]),
     missing("document", 460),
     collected("reward_balance", ["smart-ex-points-balance"]),
     partial("reward_activity", ["smart-ex-points-history"], 460),

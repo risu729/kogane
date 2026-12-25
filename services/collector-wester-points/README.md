@@ -70,7 +70,7 @@ failure.
 
 ## First production check
 
-1. Check that the operator applied the
+1. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
    owner set both secrets with
    `wrangler secret put NAME --name kogane-wester-collector`, not in the
