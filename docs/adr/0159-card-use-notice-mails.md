@@ -1,4 +1,4 @@
-# ADR 0158 – Show a card use from the issuer's mail before the statement lists it
+# ADR 0159 – Show a card use from the issuer's mail before the statement lists it
 
 - Status: proposed until the PR merges (design approved by the owner 2026-12-25
   03:26 UTC)

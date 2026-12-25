@@ -1,4 +1,4 @@
-// The mails a card issuer sends within minutes of a card use (ADR 0158): which
+// The mails a card issuer sends within minutes of a card use (ADR 0159): which
 // ones are read, and what their text says.
 //
 // The reader is fail-closed: a line that is missing, repeated or in another form

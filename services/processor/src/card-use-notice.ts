@@ -1,4 +1,4 @@
-// Fumi hands Kogane a copy of each card-use notice (ADR 0158). The offered input
+// Fumi hands Kogane a copy of each card-use notice (ADR 0159). The offered input
 // is stored as evidence, one run per mail, and the `card-use-notice` parser reads
 // it. Nothing is claimed: Fumi's rules decide what happens to the mail, and no
 // login or collection starts from it.

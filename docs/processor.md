@@ -1241,11 +1241,11 @@ result and a closed reason code (`unknown_notice`, `domain_unverified`,
 `report_outside_window`, `attempt_expired`, `store_unavailable`,
 `manifest_mismatch`), never the mail text.
 
-## 16. Card-use notice receiver (ADR 0158)
+## 16. Card-use notice receiver (ADR 0159)
 
 The Worker also exports `FumiCardUseNotice`, to which Fumi hands a copy of each
 card-use notice of SMBC Card and JCB
-([ADR 0158](adr/0158-card-use-notice-mails.md)). Only Fumi's service binding
+([ADR 0159](adr/0159-card-use-notice-mails.md)). Only Fumi's service binding
 reaches it. `src/card-use-notice.ts` builds the manifest, `offer()` writes one
 [`card-use-notice` run](collection.md#card-use-notice-fumicardusenotice-of-servicesprocessor)
 to the shared bucket, and `receipt()` answers from that run's terminal:

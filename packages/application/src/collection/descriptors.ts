@@ -574,7 +574,7 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       dataset: "notification-event",
     },
   ],
-  // One mail Fumi offered, as offered (ADR 0158). The Processor writes it.
+  // One mail Fumi offered, as offered (ADR 0159). The Processor writes it.
   "card-use-notice": [
     {
       key: "fumi-offer-input.json",

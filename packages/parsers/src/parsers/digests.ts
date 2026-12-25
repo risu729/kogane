@@ -11,7 +11,7 @@ import type { ParserDigests } from "../../scripts/parser-digests.ts";
 export const PARSER_DIGESTS: ParserDigests = {
   sourceDigests: {
     "packages/domain/src/card-use-notice.ts":
-      "d7388030a10c85579d5b6a77d435aebef5c54be19c3957737463f51e8ce13218",
+      "2654ad12d2829928ee5a0663f4ba956f1241caad157594a76a07c38bafb68e22",
     "packages/domain/src/coverage.ts":
       "d3444ac617de5c63c31f6ee2fd9e8eda19daa3a7a28880566c2d97ed34bf8c57",
     "packages/domain/src/d-point.ts":
@@ -79,11 +79,11 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/aggregator-link-status.ts":
       "12e3d48acf85b6dc34a830e6ca529dc0816aeb50ea1105530a1358ca6ce5bbbf",
     "poc/observation-pipeline/src/card-use-notice.ts":
-      "e610918f1ff8077a638e8ea3210c530616fe50d9438ae369dd874b3bb5781ed3",
+      "abbdd3c249b777d2ebca70b5e1e873550ca12ec2ec44cfd6a44bd0c544a50b1a",
     "poc/observation-pipeline/src/money.ts":
       "abdc4ec01a822393810025e3fd2476e47d469f9ad3add42829237b2fecc1ef84",
     "poc/observation-pipeline/src/parsers/card-use-notice.ts":
-      "2285a3da3e933b342c1e0c3b5d8cbee0b59bb4710992290f7dd1fb5cd32612f4",
+      "8aa5df2ccd7138dffb9867825b0859949fa7dbf06e37c072d92b8be51f3f478b",
     "poc/observation-pipeline/src/parsers/coverage.ts":
       "eb7d778cc33f2b0ce41ddcf1352dfdc1be2940b04bcbe61125fdacf911b30742",
     "poc/observation-pipeline/src/parsers/d-point.ts":
@@ -258,7 +258,7 @@ export const PARSER_DIGESTS: ParserDigests = {
   releases: {
     "card-use-notice": {
       version: "1.0.0",
-      codeDigest: "23363a83d433fae848fce979ef23ce87b514b6aeb179c5eb1b65574be569fd8b",
+      codeDigest: "d474f03554183875048814f74f048f2526c0221fd5e0bfe840316e343cf34d05",
       sources: [
         "packages/domain/src/card-use-notice.ts",
         "packages/domain/src/coverage.ts",

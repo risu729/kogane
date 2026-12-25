@@ -80,7 +80,7 @@ for current behavior.
 - [ADR 0022: Give registered shared-R2 artifacts their parser dataset](0022-registration-artifact-datasets.md)
 - [ADR 0023: Do not trust a card binding for collector-vpass runs until the collector writes one](0023-vpass-collector-card-binding.md)
 - [ADR 0024: The collection scan does not spend registrations on terminals already judged](0024-collection-scan-judged-terminals.md)
-  — amendment 2026-12-24 (proposed): an oversized terminal is hashed once
+  — amendment 2026-12-24 (accepted): an oversized terminal is hashed once
   per stored object, and over 64 MiB it is recorded under a digest of its size
   and etag
 - [ADR 0025: The MyJCB metadata extractor reads both manifest shapes](0025-myjcb-shared-manifest-metadata.md)
@@ -707,6 +707,9 @@ for current behavior.
 - [ADR 0157 – A securities trade is an event of its own kind, `trade`](0157-trade-events.md)
   — accepted. Migration 0180 adds the kind by rebuilding the event table under
   its own name; the SBI Securities writer follows.
-- [ADR 0158 – Show a card use from the issuer's mail before the statement lists it](0158-card-use-notice-mails.md)
+- [ADR 0158 – Read recent months daily and everything twice a month](0158-recent-months-daily.md)
+  — proposed until the PR merges. Scheduled runs read recent months, and
+  everything on the 1st, the 15th and on request.
+- [ADR 0159 – Show a card use from the issuer's mail before the statement lists it](0159-card-use-notice-mails.md)
   — proposed until the PR merges. A notice is stored apart from transactions, so
   the statement row stays the only one that counts.

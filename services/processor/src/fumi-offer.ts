@@ -1,6 +1,6 @@
 // The offer protocol Fumi speaks to a mail owner (`fumi-offer-v1`): the strict
 // request envelope, its digest and the receipt. Shared by the login-notice owner
-// (ADR 0140) and the card-use notice receiver (ADR 0158).
+// (ADR 0140) and the card-use notice receiver (ADR 0159).
 
 export type OwnerResult =
   | "handled"

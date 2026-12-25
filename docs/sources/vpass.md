@@ -22,7 +22,7 @@ another subject, `ご利用明細のお知らせ`, which is not read.
 The same uses appeared in Kogane 51 to 136 hours after the mail, all 28 with an
 equal amount and a date at most one day apart. Three statement rows had no mail.
 The mail and the site print the card name differently (character width, spaces,
-a `／` suffix, `VISA` for `V`). [ADR 0158](../adr/0158-card-use-notice-mails.md)
+a `／` suffix, `VISA` for `V`). [ADR 0159](../adr/0159-card-use-notice-mails.md)
 decides what Kogane does with the mails.
 
 ## 2026-11-19: Card product names in the stored credit captures

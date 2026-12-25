@@ -35,7 +35,7 @@ export class FumiLoginNotice extends WorkerEntrypoint<Env> {
   }
 }
 /**
- * Fumi hands this entrypoint a copy of each card-use notice (ADR 0158). It
+ * Fumi hands this entrypoint a copy of each card-use notice (ADR 0159). It
  * claims nothing: Fumi's own rules still decide what happens to the mail.
  * Private capability like `FumiLoginNotice`.
  */

@@ -447,7 +447,7 @@ const fields = {
     "observedAt",
     "rawLocator",
   ],
-  // A card use the issuer mailed about (ADR 0158, migration 0181). Declared
+  // A card use the issuer mailed about (ADR 0159, migration 0181). Declared
   // outside the `Observation` union for the same reason
   // (`packages/parsers/src/card-use-notice.ts`).
   card_use_notice: [
@@ -597,7 +597,7 @@ export function linkStatusRows(parserName: string, observations: readonly unknow
   }
 }
 
-/** The parsers that may emit `card_use_notice` rows (ADR 0158). */
+/** The parsers that may emit `card_use_notice` rows (ADR 0159). */
 const CARD_USE_NOTICE_PARSERS: readonly string[] = ["card-use-notice"];
 
 /**

@@ -2701,5 +2701,5 @@ pass DKIM and DMARC for `qa.jcb.co.jp`. The text has one line each for
 that the shop can differ from the statement, and that fees and subscriptions can
 be notified at another time than the use. No cancellation mail has been seen.
 Neither use has appeared on MyJCB yet, so no pair is confirmed.
-[ADR 0158](../adr/0158-card-use-notice-mails.md) decides what Kogane does with
+[ADR 0159](../adr/0159-card-use-notice-mails.md) decides what Kogane does with
 the mails.

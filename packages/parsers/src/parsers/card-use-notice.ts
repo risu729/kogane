@@ -1,4 +1,4 @@
-// A card-use notice mail as Fumi offered it (ADR 0158): one mail, one row.
+// A card-use notice mail as Fumi offered it (ADR 0159): one mail, one row.
 import {
   CARD_USE_NOTICE_INPUT_SCHEMA,
   cardUseNoticeTemplate,

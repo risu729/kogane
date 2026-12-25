@@ -1,5 +1,5 @@
 -- "The card issuer mailed that this card was used." The seventh observation
--- table, one row per notice mail that Fumi hands over a copy of (ADR 0158).
+-- table, one row per notice mail that Fumi hands over a copy of (ADR 0159).
 --
 -- A row is not a transaction. The card's own statement lists the same use days
 -- later, and only that row is ever counted: no balance, purchase, settlement,

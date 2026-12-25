@@ -1,4 +1,4 @@
-// Fumi's copy of a card-use notice (ADR 0158): what is stored, what Fumi is told,
+// Fumi's copy of a card-use notice (ADR 0159): what is stored, what Fumi is told,
 // and that the stored mail becomes one row that no transaction reader sees.
 // Every notice is synthetic.
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";

@@ -1,4 +1,4 @@
-// Migration 0181: `card_use_notice_observations` (ADR 0158). Every row and
+// Migration 0181: `card_use_notice_observations` (ADR 0159). Every row and
 // value here is synthetic.
 import { Database } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";

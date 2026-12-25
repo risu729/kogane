@@ -444,7 +444,7 @@ id).
 ## Card-use notice mails (card-use-notice parser 1.0.0)
 
 2026-12-25. `card-use-notice@1.0.0` reads the mail SMBC Card or JCB sends within
-minutes of a card use ([ADR 0158](adr/0158-card-use-notice-mails.md)) into
+minutes of a card use ([ADR 0159](adr/0159-card-use-notice-mails.md)) into
 `card_use_notice_observations` (migration 0181), one row per mail:
 
 - `issuer_source_id`: `vpass` or `myjcb`, the source whose statement lists the
