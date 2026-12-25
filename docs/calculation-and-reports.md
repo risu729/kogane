@@ -28,9 +28,11 @@ disposals to lots for investment analysis over a provisional input contract
 selector's adopted revisions exists
 ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md)), but it holds the
 recorded securities trades ([ADR 0157](adr/0157-trade-events.md)), whose
-instrument class and amount are not recorded, so nothing real reaches the
-engine: there is no transfer handling, no persistence, no realized or unrealized
-P&L calculated by Kogane.
+instrument class and amount are not recorded, so none of them reaches the
+engine. The BTC at SBI VC Trade is the one real input the engine gets, from a
+caller of its own ([gains over time](#gains-over-time)). There is no transfer
+handling, no persistence, and no realized or unrealized P&L of securities
+calculated by Kogane.
 
 The [roadmap](roadmap.md) separates the remaining work: price/FX acquisition and
 as-of valuation can start from reported holdings; lots and disposal allocation
@@ -57,8 +59,8 @@ dividend or an execution, and exact sums of those. So:
 
 ### Gains over time
 
-The page 損益の推移 (`/profit-loss`) draws three things and never adds them into
-one number:
+For the stocks at SBI Securities, the page 損益の推移 (`/profit-loss`) draws
+three things and never adds them into one number:
 
 - **the gain not yet taken**, week by week, for Japanese stocks, US stocks and
   their sum, with their value and cost, exactly as SBI Securities states them
@@ -79,8 +81,18 @@ the parser (ADR 0106) and stop newer rows of that list from appearing.
 
 In the stored weeks (checked on 2026-12-25) the stated gain of US stock always
 equals value minus cost; for Japanese stock it differs by a small amount in
-some weeks. The page shows the three stated amounts and derives none. BTC,
-funds, foreign currency and sales of US stock are not included yet.
+some weeks. The page shows the three stated amounts and derives none. Funds,
+foreign currency and sales of US stock are not included yet.
+
+For the BTC at SBI VC Trade Kogane computes the gain itself, because the
+exchange states none
+([ADR 0051, amendment of 2026-12-25](adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade),
+`GET /api/v2/bitcoin-gains` and `kogane.bitcoin-gains.read`): the cost of what
+is held under the moving average, the gain of each sale, and for each day the
+exchange's own yen amount beside the balance minus that cost. When a balance is
+not explained by the trades, no trade and no day has a cost or a gain from the
+last explained balance until an explained balance of zero, and each says why.
+Another cost method gives other gains.
 
 ## 1. A price is an observation with a basis
 

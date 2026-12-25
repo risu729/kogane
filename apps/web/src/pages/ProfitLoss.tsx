@@ -1,4 +1,5 @@
-// 損益の推移: how SBI証券's stocks have gained or lost over time (#557). Three
+// 損益の推移: how SBI証券's stocks and, in bitcoin-gains.tsx, the BTC at SBI
+// VCトレード have gained or lost over time (#557). For stocks three
 // things are drawn apart and never added into one number: the gain not yet
 // taken, week by week, as SBI証券 states it (ADR 0098); the gain of each sale;
 // and the dividends received (ADR 0106, amendment of 2026-12-25). The page
@@ -18,6 +19,7 @@ import {
   type StockSale,
 } from "../../../../packages/observation-shared/src/investment-income-contract.ts";
 import { useFeatures } from "../api.ts";
+import { BitcoinGainsPanels } from "./bitcoin-gains.tsx";
 import type { ChartPoint } from "../chart-scale.ts";
 import { LineChart, type ChartSeries } from "../line-chart.tsx";
 import { formatDecimalText } from "../money.ts";
@@ -372,10 +374,11 @@ export function ProfitLossPage(): ReactNode {
       <div className="page-head">
         <h1>損益の推移</h1>
         <p className="lede">
-          SBI証券の株について、含み損益、売って確定した損益、受け取った配当の推移を示します。
+          SBI証券の株と、SBI VCトレードの BTC
+          について、含み損益と売って確定した損益の推移を示します。株は受け取った配当の推移も示します。
         </p>
         <p className="footnote">
-          3つは別々の金額です。1つの数字にはまとめません。BTC、投資信託、外貨の損益はまだ含みません。
+          それぞれ別々の金額です。1つの数字にはまとめません。投資信託と外貨の損益はまだ含みません。税金の計算結果ではありません。
         </p>
       </div>
       {!features.reportedStateOnDate ? (
@@ -421,6 +424,7 @@ export function ProfitLossPage(): ReactNode {
               )}
             </QueryBoundary>
           </Panel>
+          <BitcoinGainsPanels />
         </>
       )}
     </>
