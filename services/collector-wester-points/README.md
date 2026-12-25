@@ -14,9 +14,10 @@ There is no Container, Durable Object, saved login or stored browser state.
 The run first reads the WESTER ID and password from Recludat's vault with the
 [shared reader](../../packages/collection/src/recludat-login.ts). The `LOGIN`
 binding's `url` property is the sign-in form's address, and the `IDENTITY`
-binding gives a new identity token for each read. Without exactly one login, or
-with a line break or another control character in it, the run ends with one of
-the
+binding gives a new identity token for each read. A temporary failure of the
+vault is asked again once, after 60 seconds. Without exactly one login, or with
+an ID that is not 12 digits or a control character in the password, the run ends
+with one of the
 [`login-` codes of the read](../collector-yodobashi/README.md#runtime-profile)
 before the browser starts, and nothing is sent to the provider.
 
@@ -27,7 +28,7 @@ sign-in form on `auth.westjr.co.jp`, and after the sign-in at the points page
 fields, its one `ログイン` button and the absence of a challenge before each
 step, records the `wester-web` sign-in attempt and presses the button once. A
 verification request, a rejected sign-in or any other page ends the run. Nothing
-is retried, and no control on the points page is pressed.
+at the provider is retried, and no control on the points page is pressed.
 
 A page that answers the sign-in with `location.reload()` would make the browser
 send it again. Every later POST to that address is stopped before it leaves

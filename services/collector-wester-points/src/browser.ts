@@ -98,8 +98,9 @@ export async function openSession(
   credentials: Credentials,
   trace: Trace,
 ): Promise<MemberSession> {
+  // The vault item can be edited, and another kind of ID would be a wrong sign-in.
   // Puppeteer types a line break as Enter, which would submit a half-filled form.
-  if ([credentials.westerId, credentials.password].some((value) => !value || /\p{Cc}/u.test(value)))
+  if (!/^\d{12}$/u.test(credentials.westerId) || !/^\P{Cc}+$/u.test(credentials.password))
     throw new WesterFailure("login-unsupported");
   trace.secret(credentials.westerId);
   trace.secret(credentials.password);

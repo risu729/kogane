@@ -129,11 +129,11 @@ beforeEach(() => {
   };
 });
 
-function open(beforeLogin = async () => {}, password = "synthetic") {
+function open(beforeLogin = async () => {}, password = "synthetic", westerId = "900000000001") {
   const trace = createTrace("wester-points", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
-  return openSession({} as BrowserRun, { westerId: "900000000001", password, beforeLogin }, trace);
+  return openSession({} as BrowserRun, { westerId, password, beforeLogin }, trace);
 }
 
 const code = (task: Promise<unknown>) =>
@@ -208,8 +208,11 @@ describe("the sign-in is sent once, whatever the answer does", () => {
     await session.close();
   });
 
-  test("a secret with a line break starts no browser", async () => {
-    expect(await code(open(undefined, "synthetic\n"))).toBe("login-unsupported");
+  test("a login that the form can't take starts no browser", async () => {
+    for (const password of ["", "synthetic\n"])
+      expect(await code(open(undefined, password))).toBe("login-unsupported");
+    for (const westerId of ["", "synthetic@example.invalid", "90000000000", "900000000001\n"])
+      expect(await code(open(undefined, undefined, westerId))).toBe("login-unsupported");
     expect(closed).toBe(0);
   });
 });
