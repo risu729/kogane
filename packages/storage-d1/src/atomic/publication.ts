@@ -109,8 +109,8 @@ export interface PublicationConsistency {
 
 /**
  * Publication gaps: keys the projection and the writers disagree about
- * (`publication_gate_gaps`, migration 0028; its exclusions of candidates and
- * adoptions match nothing since ADR 0162).
+ * (`publication_gate_gaps`, since migration 0189 every row of
+ * `publication_gate_mismatches`).
  */
 export async function publicationConsistency(
   db: D1Like,

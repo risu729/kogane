@@ -105,9 +105,12 @@ const OK_STATUS_ALLOW_LIST: Record<string, number> = {
 
 /** Migrations that may state the legacy rule: those up to the gate itself. */
 const LAST_LEGACY_MIGRATION = 26;
-/** Writers after it. 0188 publishes the results the removed candidate lane left
+/** Writers after it. Both publish results the removed candidate lane left
  * unpublished, as the publish batch would have (ADR 0162). */
-const LATER_WRITER_MIGRATIONS = ["0188_publish_candidate_parses.sql"];
+const LATER_WRITER_MIGRATIONS = [
+  "0188_publish_candidate_parses.sql",
+  "0189_drop_release_candidates.sql",
+];
 
 const PREDICATE = /superseded_by_parse_run_id\s+IS\s+NULL/giu;
 const OK_STATUS = /status\s*=\s*'ok'/gu;

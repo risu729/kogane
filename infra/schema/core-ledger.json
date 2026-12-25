@@ -2201,6 +2201,21 @@
         }
       ],
       "sha256": "7d38c7859089ecc6690933d488b4ea3ed2f275a269aa2f53982f1ecf78e2bb5d"
+    },
+    {
+      "file": "0189_drop_release_candidates.sql",
+      "statementCount": 11,
+      "insertStatements": [
+        {
+          "table": "publication_events",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "published_parse_runs",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "c390c8004b690ab0ea4d78bfe2e9c9052820dcfe7c69f8ecd914076917ccdebd"
     }
   ],
   "tables": [
@@ -2944,80 +2959,6 @@
       ],
       "appendOnly": true,
       "sqlSha256": "c8557b0e9f1b26f5"
-    },
-    {
-      "name": "active_releases",
-      "classification": "core-keep",
-      "planRow": "parser releases and activations",
-      "strict": true,
-      "withoutRowid": false,
-      "columns": [
-        {
-          "name": "source_id",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 1
-        },
-        {
-          "name": "dataset",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 2
-        },
-        {
-          "name": "parser_name",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 3
-        },
-        {
-          "name": "release_id",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "metadata_extractor_release",
-          "type": "TEXT",
-          "notNull": true,
-          "default": "'legacy-metadata-v1'",
-          "pk": 0
-        },
-        {
-          "name": "activated_at",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        }
-      ],
-      "primaryKey": [
-        "source_id",
-        "dataset",
-        "parser_name"
-      ],
-      "foreignKeys": [
-        {
-          "column": "release_id",
-          "references": "parser_releases(release_id)",
-          "onDelete": "NO ACTION",
-          "onUpdate": "NO ACTION"
-        }
-      ],
-      "indexes": [],
-      "triggers": [
-        "active_releases_no_delete"
-      ],
-      "noUpdateTriggers": [],
-      "noDeleteTriggers": [
-        "active_releases_no_delete"
-      ],
-      "appendOnly": false,
-      "sqlSha256": "54d7e6b3ce58ce00"
     },
     {
       "name": "aggregator_link_status_observations",
@@ -15245,89 +15186,6 @@
       "sqlSha256": "c9d58c86a8de85c4"
     },
     {
-      "name": "parse_run_candidates",
-      "classification": "core-keep",
-      "planRow": "parser releases and activations",
-      "strict": true,
-      "withoutRowid": false,
-      "columns": [
-        {
-          "name": "parse_run_id",
-          "type": "INTEGER",
-          "notNull": false,
-          "default": null,
-          "pk": 1
-        },
-        {
-          "name": "release_id",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "fingerprint",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "state",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "created_at",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        }
-      ],
-      "primaryKey": [
-        "parse_run_id"
-      ],
-      "foreignKeys": [
-        {
-          "column": "parse_run_id",
-          "references": "parse_runs(id)",
-          "onDelete": "NO ACTION",
-          "onUpdate": "NO ACTION"
-        },
-        {
-          "column": "release_id",
-          "references": "parser_releases(release_id)",
-          "onDelete": "NO ACTION",
-          "onUpdate": "NO ACTION"
-        }
-      ],
-      "indexes": [
-        {
-          "name": "parse_run_candidates_release",
-          "unique": false,
-          "partial": false,
-          "columns": [
-            "release_id",
-            "state",
-            "parse_run_id"
-          ]
-        }
-      ],
-      "triggers": [
-        "parse_run_candidates_no_delete",
-        "parse_run_candidates_preserve_identity"
-      ],
-      "noUpdateTriggers": [],
-      "noDeleteTriggers": [
-        "parse_run_candidates_no_delete"
-      ],
-      "appendOnly": false,
-      "sqlSha256": "ed052b26c29150f9"
-    },
-    {
       "name": "parse_runs",
       "classification": "core-keep",
       "planRow": "parse runs and observations",
@@ -16860,14 +16718,6 @@
           ]
         },
         {
-          "name": "publication_events_previous_run",
-          "unique": false,
-          "partial": false,
-          "columns": [
-            "previous_parse_run_id"
-          ]
-        },
-        {
           "name": "publication_events_target",
           "unique": false,
           "partial": false,
@@ -17376,229 +17226,6 @@
       "noDeleteTriggers": [],
       "appendOnly": false,
       "sqlSha256": "55cd20581437a930"
-    },
-    {
-      "name": "release_activation_events",
-      "classification": "core-keep",
-      "planRow": "parser releases and activations",
-      "strict": true,
-      "withoutRowid": false,
-      "columns": [
-        {
-          "name": "id",
-          "type": "INTEGER",
-          "notNull": false,
-          "default": null,
-          "pk": 1
-        },
-        {
-          "name": "source_id",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "dataset",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "parser_name",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "previous_release_id",
-          "type": "TEXT",
-          "notNull": false,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "new_release_id",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "kind",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "actor",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "reason",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "expected_previous",
-          "type": "TEXT",
-          "notNull": false,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "pointers_moved",
-          "type": "INTEGER",
-          "notNull": true,
-          "default": "0",
-          "pk": 0
-        },
-        {
-          "name": "occurred_at",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "foreignKeys": [],
-      "indexes": [
-        {
-          "name": "release_activation_events_scope",
-          "unique": false,
-          "partial": false,
-          "columns": [
-            "source_id",
-            "dataset",
-            "parser_name",
-            "id"
-          ]
-        }
-      ],
-      "triggers": [
-        "release_activation_events_no_delete",
-        "release_activation_events_no_update"
-      ],
-      "noUpdateTriggers": [
-        "release_activation_events_no_update"
-      ],
-      "noDeleteTriggers": [
-        "release_activation_events_no_delete"
-      ],
-      "appendOnly": true,
-      "sqlSha256": "f363ed48d2d32ea4"
-    },
-    {
-      "name": "release_comparisons",
-      "classification": "core-keep",
-      "planRow": "parser releases and activations",
-      "strict": true,
-      "withoutRowid": false,
-      "columns": [
-        {
-          "name": "id",
-          "type": "INTEGER",
-          "notNull": false,
-          "default": null,
-          "pk": 1
-        },
-        {
-          "name": "source_id",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "dataset",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "parser_name",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "base_release_id",
-          "type": "TEXT",
-          "notNull": false,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "candidate_release_id",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "summary_json",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        },
-        {
-          "name": "computed_at",
-          "type": "TEXT",
-          "notNull": true,
-          "default": null,
-          "pk": 0
-        }
-      ],
-      "primaryKey": [
-        "id"
-      ],
-      "foreignKeys": [
-        {
-          "column": "candidate_release_id",
-          "references": "parser_releases(release_id)",
-          "onDelete": "NO ACTION",
-          "onUpdate": "NO ACTION"
-        }
-      ],
-      "indexes": [
-        {
-          "name": "release_comparisons_scope",
-          "unique": false,
-          "partial": false,
-          "columns": [
-            "source_id",
-            "dataset",
-            "parser_name",
-            "id"
-          ]
-        }
-      ],
-      "triggers": [
-        "release_comparisons_no_delete",
-        "release_comparisons_no_update"
-      ],
-      "noUpdateTriggers": [
-        "release_comparisons_no_update"
-      ],
-      "noDeleteTriggers": [
-        "release_comparisons_no_delete"
-      ],
-      "appendOnly": true,
-      "sqlSha256": "27d28c2575d7d8e9"
     },
     {
       "name": "report_artifacts",
@@ -20575,7 +20202,7 @@
         "parse_run_id",
         "mismatch"
       ],
-      "sqlSha256": "a958221f07028041"
+      "sqlSha256": "19fde0470906e23a"
     },
     {
       "name": "publication_gate_mismatches",
@@ -20604,21 +20231,6 @@
         "release_id"
       ],
       "sqlSha256": "ef3de448458b6422"
-    },
-    {
-      "name": "release_candidate_runs",
-      "columns": [
-        "release_id",
-        "state",
-        "fingerprint",
-        "parse_run_id",
-        "fetch_artifact_id",
-        "parser_name",
-        "parser_version",
-        "source_id",
-        "dataset"
-      ],
-      "sqlSha256": "9d4aed2f7b749ee5"
     },
     {
       "name": "trusted_vpass_card_bindings",
@@ -20889,13 +20501,6 @@
       "timing": "BEFORE",
       "event": "INSERT",
       "sqlSha256": "71e56cfac1c8b4e7"
-    },
-    {
-      "name": "active_releases_no_delete",
-      "table": "active_releases",
-      "timing": "BEFORE",
-      "event": "DELETE",
-      "sqlSha256": "60c1dc7d5217cba9"
     },
     {
       "name": "aggregator_link_status_observations_no_delete",
@@ -23957,20 +23562,6 @@
       "sqlSha256": "5d2b9c25fd10243f"
     },
     {
-      "name": "parse_run_candidates_no_delete",
-      "table": "parse_run_candidates",
-      "timing": "BEFORE",
-      "event": "DELETE",
-      "sqlSha256": "aba8e93c84d99b1e"
-    },
-    {
-      "name": "parse_run_candidates_preserve_identity",
-      "table": "parse_run_candidates",
-      "timing": "BEFORE",
-      "event": "UPDATE",
-      "sqlSha256": "ac7f60ec4197155c"
-    },
-    {
       "name": "parse_runs_bump_revision_delete",
       "table": "parse_runs",
       "timing": "AFTER",
@@ -24767,34 +24358,6 @@
       "timing": "BEFORE",
       "event": "UPDATE",
       "sqlSha256": "4cd919f2eb4fa091"
-    },
-    {
-      "name": "release_activation_events_no_delete",
-      "table": "release_activation_events",
-      "timing": "BEFORE",
-      "event": "DELETE",
-      "sqlSha256": "19a4d681ddf24919"
-    },
-    {
-      "name": "release_activation_events_no_update",
-      "table": "release_activation_events",
-      "timing": "BEFORE",
-      "event": "UPDATE",
-      "sqlSha256": "8f3b88aaa7967d4f"
-    },
-    {
-      "name": "release_comparisons_no_delete",
-      "table": "release_comparisons",
-      "timing": "BEFORE",
-      "event": "DELETE",
-      "sqlSha256": "826bd2033531dcb3"
-    },
-    {
-      "name": "release_comparisons_no_update",
-      "table": "release_comparisons",
-      "timing": "BEFORE",
-      "event": "UPDATE",
-      "sqlSha256": "3b4e2eb77ab49667"
     },
     {
       "name": "report_artifacts_no_delete",
@@ -25868,11 +25431,6 @@
       "sqlSha256": "3b74b359dae6a2b3"
     },
     {
-      "name": "parse_run_candidates_release",
-      "table": "parse_run_candidates",
-      "sqlSha256": "72dceae20185f415"
-    },
-    {
       "name": "parse_runs_pending",
       "table": "parse_runs",
       "sqlSha256": "3b1a51f0b7f8cc3b"
@@ -25923,11 +25481,6 @@
       "sqlSha256": "384b7702f30f524f"
     },
     {
-      "name": "publication_events_previous_run",
-      "table": "publication_events",
-      "sqlSha256": "650835c840aa9df2"
-    },
-    {
       "name": "publication_events_target",
       "table": "publication_events",
       "sqlSha256": "adebe72a05377bde"
@@ -25956,16 +25509,6 @@
       "name": "reconciliation_provider_ids",
       "table": "transaction_observations",
       "sqlSha256": "260bd2ad3194d296"
-    },
-    {
-      "name": "release_activation_events_scope",
-      "table": "release_activation_events",
-      "sqlSha256": "38c32ba6d19c3902"
-    },
-    {
-      "name": "release_comparisons_scope",
-      "table": "release_comparisons",
-      "sqlSha256": "4699af2739a52326"
     },
     {
       "name": "report_artifacts_context",
@@ -26054,10 +25597,10 @@
     }
   ],
   "summary": {
-    "tableCount": 167,
-    "viewCount": 49,
-    "triggerCount": 655,
-    "explicitIndexCount": 164,
+    "tableCount": 163,
+    "viewCount": 48,
+    "triggerCount": 648,
+    "explicitIndexCount": 160,
     "byClassification": {
       "core-keep": [
         "account_connection_reviews",
@@ -26066,7 +25609,6 @@
         "account_mappings",
         "accounts",
         "acquisition_sessions",
-        "active_releases",
         "aggregator_link_status_observations",
         "allocations",
         "approvals",
@@ -26151,7 +25693,6 @@
         "own_transfer_proposals",
         "parse_coverage_claims",
         "parse_input_references",
-        "parse_run_candidates",
         "parse_runs",
         "parser_releases",
         "pending_posted_reviewed_rows",
@@ -26167,8 +25708,6 @@
         "raw_object_verification_events",
         "raw_objects",
         "reconciliation_proposals",
-        "release_activation_events",
-        "release_comparisons",
         "report_artifacts",
         "report_events",
         "retention_classes",
@@ -26236,7 +25775,6 @@
     },
     "tablesWithoutAppendOnlyGuards": [
       "account_connection_review_state",
-      "active_releases",
       "allocations",
       "approvals",
       "audit_overflow_counters",
@@ -26276,7 +25814,6 @@
       "ops_requests",
       "origin_template_policies",
       "own_transfer_auto_cursor",
-      "parse_run_candidates",
       "parse_runs",
       "position_parsers",
       "price_promotion_cursor",
@@ -26425,8 +25962,9 @@
       "0184_sumishin_sbi_bank.sql",
       "0185_securities_trades.sql",
       "0186_sumishin_sbi_bank_schedule.sql",
-      "0188_publish_candidate_parses.sql"
+      "0188_publish_candidate_parses.sql",
+      "0189_drop_release_candidates.sql"
     ],
-    "schemaSha256": "f8a7af57aa807d11a3a3784d9c603f365fc1731327af189106d79a9ccc1ab914"
+    "schemaSha256": "c9a0da30385a94a02da5788ce2f2f83f39c2b627208769606d4b2c4a7292e75d"
   }
 }

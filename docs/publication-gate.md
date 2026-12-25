@@ -189,7 +189,7 @@ the replay-plan estimate and `/status` freshness kept reading
   review;
 - `packages/storage-d1/migrations/core/*.sql` may state it only up to 0026, the
   migration that introduced the projection and backfilled it from that rule, and
-  in 0188, which published the remaining unpublished results;
+  in 0188 and 0189, which published the remaining unpublished results;
 - `status = 'ok'` outside tests appears only in the reviewed writers and the
   named concept, again with exact counts: it is the execution-attempt fact,
   never the publication fact.
@@ -207,22 +207,16 @@ leave it out, and that `publication_gate_mismatches` lists it. Adopting it
 through the same pointer move the writer performs flips exactly those paths.
 
 `/publication/consistency` and `/publication/repair` read
-`publication_gate_gaps` (migration 0028): the same comparison minus the rows of
-`parse_run_candidates` and minus runs an activation replaced. No activation was
-ever made, and no writer of this build stores a candidate, so a run that a
-writer left out is `legacy_only` there and the repair publishes it. The
-exception is a result that a build with the candidate code stores after
-migration 0188 ran, in the minutes before the new Processor is live or after a
-rollback: neither route shows it.
-`SELECT count(*) FROM parse_run_candidates WHERE state<>'adopted'` finds it, and
-the migration that drops the table settles it first.
+`publication_gate_gaps`, which since migration 0189 is every row of
+`publication_gate_mismatches`. No writer stores such a run on purpose, so the
+repair publishes it.
 
 ## Operations
 
 - `GET /publication/consistency` (observation-pipeline, private service
   binding like `/status`): `published`, `legacyOnly`, `projectionOnly`,
   `mismatches` and a bounded `sample` of keys and run ids, read from
-  `publication_gate_gaps` (migration 0028). No values.
+  `publication_gate_gaps`. No values.
 - `POST /publication/repair` `{ actor, reason, limit? }`: publishes at most
   `limit` (default 200, max 1000) gap runs the pointer does not name, one
   `repair` event each with the operator id; returns `repaired` and
@@ -250,11 +244,9 @@ production Worker rollback.
 
 ## Rollback
 
-- Worker rollback targets must know the publication gate and must be at or above
-  the [rollback floor](ci-cd.md). A build that still has the candidate code
-  finds every candidate settled and marked `adopted`, so it changes nothing a
-  reader sees until somebody requests a replay, whose results it would again
-  keep unpublished.
+- Worker rollback targets must be at or above the [rollback floor](ci-cd.md).
+  A build with the removed candidate code is below it: it reads tables that
+  migration 0189 dropped.
 - Rolling back the migration is neither needed nor supported: the tables are
   additive and nothing depends on their absence.
 

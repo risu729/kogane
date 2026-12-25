@@ -10,9 +10,8 @@ parser is published, and a newer version replaces an older one.
 Until 2026-12-25 this page also described how a parse result could be stored
 unpublished, compared with the published one and then activated or rolled back.
 It was never used for a release and was removed
-([ADR 0162](adr/0162-remove-release-candidates.md)). The tables
-`parse_run_candidates`, `active_releases`, `release_comparisons` and
-`release_activation_events` hold no live state; a later migration drops them.
+([ADR 0162](adr/0162-remove-release-candidates.md)). Migration 0189 dropped
+its four tables.
 
 ## Transform manifest and input fingerprint
 

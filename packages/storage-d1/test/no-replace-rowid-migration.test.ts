@@ -140,7 +140,6 @@ function rowidHoles(db: Database): string[] {
  * written down in docs/design.md#mutation-policy.
  */
 const UNGUARDED = [
-  "active_releases",
   "calculation_policies",
   "calculation_results",
   "calculation_runs",
@@ -164,13 +163,10 @@ const UNGUARDED = [
   "observation_artifact_metadata",
   "ops_collector_dispatches",
   "ops_request_stages",
-  "parse_run_candidates",
   "parse_runs",
   "provider_maintenance_rules",
   "publication_events",
   "published_parse_runs",
-  "release_activation_events",
-  "release_comparisons",
   "report_artifacts",
   "report_events",
   "retention_classes",
