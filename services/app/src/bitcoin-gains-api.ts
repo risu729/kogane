@@ -87,7 +87,7 @@ function trade(row: SpotTradeRow): SpotTrade {
     direction: row.direction,
     quantity,
     price: decimal(row.price),
-    commission: row.corrected === 1 ? null : decimal(row.commission),
+    commission: row.corrected === 0 ? decimal(row.commission) : null,
   };
 }
 
@@ -96,7 +96,7 @@ function balance(row: BitcoinBalanceRow) {
   if (quantity === null) throw new HttpError(409, "bitcoin_record_unreadable");
   const yen = providerYen(row.yen_text);
   return {
-    capturedAt: row.captured_at,
+    statedAt: row.stated_at,
     quantity,
     value: yen?.value.status === "exact" ? yen.value.value : null,
   };
@@ -104,7 +104,7 @@ function balance(row: BitcoinBalanceRow) {
 
 const dayAnswer = (day: CoinDay, row: BitcoinBalanceRow): BitcoinDay => ({
   date: row.day,
-  capturedAt: day.capturedAt,
+  capturedAt: row.captured_at,
   ref: `balance:${row.id}`,
   quantity: decimalToString(day.quantity),
   value: text(day.value),
@@ -147,7 +147,11 @@ export async function readBitcoinGains(
   if (tradeRows.length > BITCOIN_ROWS_MAX || balanceRows.length > BITCOIN_ROWS_MAX)
     throw new HttpError(413, "result_limit_exceeded");
   // Two accounts are two books; one was ever seen, so more is refused, not mixed.
-  if (new Set([...tradeRows, ...balanceRows].map((row) => row.account)).size > 1)
+  const rows = [...tradeRows, ...balanceRows];
+  if (
+    new Set(rows.map((row) => row.source_account)).size > 1 ||
+    new Set(rows.flatMap((row) => row.fx_account ?? [])).size > 1
+  )
     throw new HttpError(409, "several_accounts");
   const history = coinHistory(tradeRows.map(trade), balanceRows.map(balance));
   const { trades } = history;

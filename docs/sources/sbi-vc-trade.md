@@ -1959,6 +1959,7 @@ against yen.
 - A negative commission, and a commission on a purchase, were not seen.
 - The sum of the signed quantities up to each stored balance equalled that BTC
   balance exactly. A coin with nothing held is listed as zero.
+- `fxAccountId` is one id, the same on the executions and on the balances.
 - `isCorrectedOrderExec` was false on every row; what a correction does is not
   known.
 - The profit and loss fields of the executions were all zero, so the exchange

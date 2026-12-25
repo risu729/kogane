@@ -102,8 +102,8 @@ describe("trades", () => {
       trade("01-03T10:00:00", "sell", "2", "150"),
       trade("01-04T10:00:00", "buy", "1", "100"),
     ]);
-    expect(oversold.map((row) => row.cost)).toEqual(["100", null, null]);
-    expect(oversold.map((row) => row.held)).toEqual(["1", null, null]);
+    expect(oversold.map((row) => row.cost)).toEqual([null, null, null]);
+    expect(oversold.map((row) => row.held)).toEqual([null, null, null]);
     const tied = read([
       trade("01-02T10:00:00", "buy", "1", "100"),
       trade("01-03T10:00:00", "buy", "1", "100"),
@@ -117,7 +117,7 @@ describe("trades", () => {
 });
 
 const day = (at: string, quantity: string, value: string | null): StatedCoinBalance => ({
-  capturedAt: `2099-${at}Z`,
+  statedAt: `2099-${at}Z`,
   quantity: d(quantity),
   value: value === null ? null : d(value),
 });
@@ -219,6 +219,17 @@ describe("a balance the trades do not explain", () => {
       realised: null,
       days: [doubted, null, null],
     });
+  });
+
+  test("more sold than bought casts the same doubt back to the last explained balance", () => {
+    const history = coinHistory(
+      [...trades.slice(0, 2), trade("01-05T10:00:00", "sell", "2", "300")],
+      [day("01-03T00:00:00", "2", "200"), day("01-07T00:00:00", "0", "0")],
+    );
+    expect(history.trades.map((one) => one.reasonCode)).toEqual([null, doubted, doubted]);
+    expect(history.days.map((one) => one.reasonCode)).toEqual([null, doubted]);
+    const last = coinHistory([trades[0]!, trade("01-05T10:00:00", "sell", "3", "300")], []);
+    expect(last.trades.map((one) => one.reasonCode)).toEqual([doubted, doubted]);
   });
 
   test("a trade that does not state its yen says so", () => {

@@ -220,11 +220,9 @@ function Trades({ data }: { data: BitcoinGains }): ReactNode {
           <tbody>
             {[...trades].reverse().map((trade) => {
               const bought = trade.direction === "buy";
-              const missing = bought
-                ? "なし"
-                : trade.reasonCode === null
-                  ? "計算できません"
-                  : REASONS[trade.reasonCode];
+              const reason =
+                trade.reasonCode === null ? "計算できません" : REASONS[trade.reasonCode];
+              const missing = bought ? "なし" : reason;
               return (
                 <tr key={trade.fills[0]!.ref}>
                   <th scope="row">{tokyoTime(trade.executedAt)}</th>
@@ -259,7 +257,7 @@ function Trades({ data }: { data: BitcoinGains }): ReactNode {
                     <Amount value={trade.heldQuantity} unit="BTC" />
                   </td>
                   <td className="num">
-                    <Amount value={trade.heldCost} />
+                    <Amount value={trade.heldCost} missing={reason} />
                   </td>
                 </tr>
               );

@@ -1703,11 +1703,12 @@ realised gain and the latest day with what is held and its cost; `offset` with
 it is `400 invalid_query`. `view: days` lists the last balance of each Tokyo day
 with the exchange's yen amount, the cost and the gain not yet taken, or the
 `reasonCode` for none. `view: trades` lists the trades with the yen, the cost a
-sale took, its gain, the running totals and the `fills`. From a balance the
-trades do not explain on, costs and gains are null with that `reasonCode`. Both
-lists are newest first, 100 a page, continued by `next.arguments`; `capturedAt`
-is the newest balance's capture and `tradesCapturedAt` the newest trade's, and
-pages with different ones are of different states. More than one account is
+sale took, its gain, the running totals and the `fills`. When a balance is not
+explained by the trades, costs and gains are null with that `reasonCode` from
+the last explained balance until an explained balance of zero. Both lists are
+newest first, 100 a page, continued by `next.arguments`; `capturedAt` is the
+newest balance's capture and `tradesCapturedAt` the newest trade's, and pages
+with different ones are of different states. More than one account is
 `409 several_accounts`, an unreadable stored row
 `409 bitcoin_record_unreadable`. It is not a tax result: another cost method
 gives other gains.

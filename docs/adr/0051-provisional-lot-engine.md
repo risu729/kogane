@@ -335,18 +335,19 @@ the sum of their quantities and yen, and one item of the answer with its
 on is unknown.
 
 **A day's gain.** The yen amount the exchange states beside the last balance of
-a Tokyo day, minus the cost of what the trades up to that capture leave. A day
-without a yen amount says `provider_value_missing`. A day without a balance is
-not listed and breaks the line on the page; the exchange lists a coin it holds
-none of as zero.
+a Tokyo day, minus the cost of what the trades up to the exchange's own time of
+that balance leave; the run reads the trades after it. A day without a yen
+amount says `provider_value_missing`. A day without a balance is not listed and
+breaks the line on the page; the exchange lists a coin it holds none of as zero.
 
 **A balance the trades do not explain.** BTC that came or went another way has
 no cost here, and it may have done so at any time since the last balance that
-was explained. From that balance on, every trade loses its cost and gain and
-every day its gain (`balance_not_explained_by_trades`, `cost_unknown`), also
-when a later balance happens to agree. An explained balance of zero starts anew;
-the running total of gains stays unknown. A transfer in and out again between
-two balances, or before the first stored one, cannot be noticed.
+was explained. From there on every trade loses its cost and gain and every day
+its gain (`balance_not_explained_by_trades`, `cost_unknown`), also when a later
+balance happens to agree. An explained balance of zero starts anew; the running
+total of gains stays unknown. More sold than bought casts the same doubt, and
+neither it nor an order tie starts anew. A transfer in and out again between two
+balances, or before the first stored one, cannot be noticed.
 
 **Refused as a whole.** More than one account (`409 several_accounts`; one was
 ever seen, and two are two books) and a stored row without a readable quantity

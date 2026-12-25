@@ -13,7 +13,8 @@
 // that came or went another way has no cost here, and it may have done so at any
 // time after the last balance that was explained: from there on no trade has a
 // cost or a gain and no day has a gain, until a balance of zero that the trades
-// explain starts anew. Nothing here is a tax result: another cost method gives
+// explain starts anew. More sold than bought says the same thing, and nothing
+// starts anew after it. Nothing here is a tax result: another cost method gives
 // other gains from the same trades.
 import type { ExactDecimal, Quantity } from "./values.ts";
 import {
@@ -47,9 +48,9 @@ export interface SpotTrade {
   commission: ExactDecimal | null;
 }
 
-/** The balance the exchange stated at one capture, with its own yen amount. */
+/** The balance the exchange stated at one instant, with its own yen amount. */
 export interface StatedCoinBalance {
-  capturedAt: string;
+  statedAt: string;
   quantity: ExactDecimal;
   value: ExactDecimal | null;
 }
@@ -127,6 +128,7 @@ function byInstant(a: string, b: string): number {
 function bookedYen(trade: SpotTrade): ExactDecimal | null {
   if (trade.price === null || trade.commission === null) return null;
   const sale = trade.direction === "sell";
+  if (compareDecimals(trade.price, ZERO) < 0) return null;
   const sign = compareDecimals(trade.commission, ZERO);
   if (sign < 0 || (sign > 0 && !sale)) return null;
   const whole = multiplyByRatio(
@@ -192,13 +194,17 @@ function lotInput(fills: readonly SpotTrade[], quantity: ExactDecimal, yen: Exac
 }
 
 /** Every trade with the cost and gain it leaves by the trades alone, oldest first. */
-function tradesAlone(trades: readonly SpotTrade[]): TradeResult[] {
+function tradesAlone(trades: readonly SpotTrade[]): {
+  results: TradeResult[];
+  /** Where more was sold than bought, or null. */
+  oversoldAt: number | null;
+} {
   const groups = grouped(trades).map((fills) => ({
     fills,
     quantity: sum(fills.map((fill) => fill.quantity))!,
     yen: sum(fills.map(bookedYen)),
   }));
-  if (groups.length === 0) return [];
+  if (groups.length === 0) return { results: [], oversoldAt: null };
   const lots = computeLots(
     groups.map(({ fills, quantity, yen }) => lotInput(fills, quantity, yen)),
     POLICY,
@@ -211,11 +217,15 @@ function tradesAlone(trades: readonly SpotTrade[]): TradeResult[] {
   let held: ExactDecimal | null = ZERO;
   let cost: ExactDecimal | null = ZERO;
   let realised: ExactDecimal | null = ZERO;
-  return groups.map(({ fills, quantity, yen }): TradeResult => {
+  let oversoldAt: number | null = null;
+  const results = groups.map(({ fills, quantity, yen }, index): TradeResult => {
     const [first] = fills as [SpotTrade];
     const ref = `transaction:${first.observationId}@parse_run:${first.parseRunId}`;
     // From here on the trades cannot be put in order, or more was sold than bought.
-    if (indeterminateFrom?.refs.includes(ref)) held = cost = null;
+    if (indeterminateFrom?.refs.includes(ref)) {
+      held = cost = null;
+      if (indeterminateFrom.reasonCode === "negative_holding") oversoldAt ??= index;
+    }
     let soldCost: ExactDecimal | null = null;
     let gain: ExactDecimal | null = null;
     if (first.direction === "buy") {
@@ -249,17 +259,18 @@ function tradesAlone(trades: readonly SpotTrade[]): TradeResult[] {
             : "cost_unknown",
     };
   });
+  return { results, oversoldAt };
 }
 
 /**
  * Every trade and every stated balance with its cost and gain. The balances are
- * in the order of their captures; the trades may come in any order.
+ * in the order of the instants they state; the trades may come in any order.
  */
 export function coinHistory(
   trades: readonly SpotTrade[],
   balances: readonly StatedCoinBalance[],
 ): { trades: TradeResult[]; days: CoinDay[] } {
-  const results = tradesAlone(trades);
+  const { results, oversoldAt } = tradesAlone(trades);
   /** Trades whose cost a balance contradicts. */
   const contradicted = new Set<number>();
   let broken = false;
@@ -270,7 +281,7 @@ export function coinHistory(
     for (; settled < end; settled += 1) contradicted.add(settled);
   };
   const days = balances.map((balance): CoinDay => {
-    while (next < results.length && byInstant(results[next]!.executedAt, balance.capturedAt) <= 0)
+    while (next < results.length && byInstant(results[next]!.executedAt, balance.statedAt) <= 0)
       next += 1;
     const last = results[next - 1];
     const held = last === undefined ? ZERO : last.heldQuantity;
@@ -287,9 +298,10 @@ export function coinHistory(
       broken = false;
     }
     if (held !== null && !explained) broken = true;
+    if (oversoldAt !== null && next > oversoldAt) broken = true;
     if (broken) contradictUntil(next);
     else if (explained) settled = next;
-    if (held === null) return refused(null, "cost_unknown");
+    if (held === null && !broken) return refused(null, "cost_unknown");
     if (!explained) return refused(null, "balance_not_explained_by_trades");
     if (broken) return refused(null, "cost_unknown");
     const cost = last === undefined ? ZERO : last.heldCost;
@@ -297,7 +309,7 @@ export function coinHistory(
     if (balance.value === null) return refused(cost, "provider_value_missing");
     return { ...balance, cost, gain: subtractDecimals(balance.value, cost), reasonCode: null };
   });
-  if (broken) contradictUntil(results.length);
+  if (broken || oversoldAt !== null) contradictUntil(results.length);
 
   let realised: ExactDecimal | null = ZERO;
   return {

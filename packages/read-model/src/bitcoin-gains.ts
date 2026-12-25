@@ -9,16 +9,17 @@ export const BITCOIN_ROWS_MAX = 5_000;
 export interface SpotTradeRow {
   id: number;
   parse_run_id: number;
-  /** Tells two accounts apart; it is never shown. */
-  account: string;
+  source_account: string;
+  /** The exchange's own account id, when the row has one; never shown. */
+  fx_account: string | null;
   captured_at: string;
   executed_at: string;
   direction: string | null;
   quantity: string | null;
   price: string | null;
   commission: string | null;
-  /** 1 when the exchange marks the execution corrected, a case not seen yet. */
-  corrected: number | null;
+  /** 0 unless the exchange marks the execution corrected, a case not seen yet. */
+  corrected: unknown;
 }
 
 /**
@@ -29,12 +30,12 @@ export interface SpotTradeRow {
  */
 export const BITCOIN_TRADES_SQL = `WITH ranked AS (
  SELECT t.id,t.parse_run_id,t.as_of AS executed_at,t.extra_json,fa.fetched_at AS captured_at,
-  t.source_account||'/'||coalesce(json_extract(t.extra_json,'$.fxAccountId'),'') AS account,
+  t.source_account,json_extract(t.extra_json,'$.fxAccountId') AS fx_account,
   row_number() OVER(PARTITION BY t.source_account,t.external_id ORDER BY fa.fetched_at DESC,t.id DESC) AS position
  FROM ${activeStateProjection.observationChain("transaction_observations", "t")}
  WHERE ${activeStateProjection.predicate} AND fa.source_id='sbi-vc-trade' AND p.parser_name='sbi-vc-executions'
 )
-SELECT id,parse_run_id,account,captured_at,executed_at,
+SELECT id,parse_run_id,source_account,fx_account,captured_at,executed_at,
  json_extract(extra_json,'$._kogane.direction') AS direction,
  json_extract(extra_json,'$._kogane.quantity.text') AS quantity,
  json_extract(extra_json,'$._kogane.price.text') AS price,
@@ -47,9 +48,13 @@ ORDER BY executed_at,id LIMIT ${BITCOIN_ROWS_MAX + 1}`;
 
 export interface BitcoinBalanceRow {
   id: number;
-  account: string;
+  source_account: string;
+  fx_account: string | null;
   day: string;
+  /** The end of the run, which reads the trades after the balance. */
   captured_at: string;
+  /** The exchange's own time of the balance: a trade after it is not in it. */
+  stated_at: string;
   quantity: string | null;
   /** The yen amount the exchange states beside the balance, as it sent it. */
   yen_text: string | null;
@@ -61,13 +66,13 @@ export interface BitcoinBalanceRow {
  */
 export const BITCOIN_DAYS_SQL = `WITH listed AS (
  SELECT b.id,date(fa.fetched_at,'+9 hours') AS day,fa.fetched_at AS captured_at,b.amount_text AS quantity,b.extra_json,
-  b.source_account||'/'||coalesce(json_extract(b.extra_json,'$.fxAccountId'),'') AS account
+  b.source_account,json_extract(b.extra_json,'$.fxAccountId') AS fx_account,coalesce(b.observed_at,fa.fetched_at) AS stated_at
  FROM ${activeStateProjection.observationChain("balance_observations", "b")}
  WHERE ${activeStateProjection.predicate} AND fa.source_id='sbi-vc-trade' AND p.parser_name='sbi-vc-cash-balances'
   AND b.metric='cash_balance' AND b.instrument='BTC'
 ), latest AS (
- SELECT *,row_number() OVER(PARTITION BY account,day ORDER BY captured_at DESC,id DESC) AS position FROM listed
+ SELECT *,row_number() OVER(PARTITION BY source_account,fx_account,day ORDER BY captured_at DESC,id DESC) AS position FROM listed
 )
-SELECT id,account,day,captured_at,quantity,
+SELECT id,source_account,fx_account,day,captured_at,stated_at,quantity,
  CASE WHEN json_type(extra_json,'$.baseCurrencyAmount')='text' THEN json_extract(extra_json,'$.baseCurrencyAmount') END AS yen_text
 FROM latest WHERE position=1 ORDER BY captured_at,id LIMIT ${BITCOIN_ROWS_MAX + 1}`;

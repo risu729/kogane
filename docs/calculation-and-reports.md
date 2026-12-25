@@ -88,10 +88,10 @@ exchange states none
 ([ADR 0051, amendment of 2026-12-25](adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade),
 `GET /api/v2/bitcoin-gains` and `kogane.bitcoin-gains.read`): the cost of what
 is held under the moving average, the gain of each sale, and for each day the
-exchange's own yen amount beside the balance minus that cost. From a
-balance the trades do not explain on, no trade and no day has a cost or a gain,
-and each says why. Another cost method
-gives other gains.
+exchange's own yen amount beside the balance minus that cost. When a balance is
+not explained by the trades, no trade and no day has a cost or a gain from the
+last explained balance until an explained balance of zero, and each says why.
+Another cost method gives other gains.
 
 ## 1. A price is an observation with a basis
 
