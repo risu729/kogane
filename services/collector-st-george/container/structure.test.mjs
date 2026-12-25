@@ -160,6 +160,35 @@ test("each account card keeps its own labels, so another product stands out", as
   assert.deepEqual(parts.links, [
     { in: "acctSummaryList", card: 2, shown: true, routes: [{ path: "/ibank/term.action" }] },
   ]);
+  assert.equal(parts.labels, undefined);
+});
+
+test("a label outside the account cards stands out", async () => {
+  const { parts, text } = await describe(
+    `<ul id="acctSummaryList"><li><dl><dt class="account-balance">Balance</dt><dd>$1.00</dd></dl></li></ul>
+    <dl><dt class="total-row">Total balance Shop A</dt><dd>$1.00</dd></dl>`,
+    { page: "portfolio" },
+  );
+  assert.deepEqual(parts.labels, [{ classes: ["total-row"], words: ["balance"] }]);
+  assert.ok(!text.includes("Shop") && !text.includes("1.00"));
+});
+
+test("a request that held the page up is named by its route", () => {
+  const lines = structureLines(
+    {
+      slow: [
+        { host: "", path: "/ibank/wait.action", query: ["id"], seconds: 10 },
+        { host: "tracker.example", path: "/x", query: [], seconds: 4 },
+        { host: "www.stgeorge.com.au", path: "/a.js", query: [], seconds: "4 Shop" },
+      ],
+    },
+    { ...run, page: "portfolio" },
+  );
+  assert.deepEqual(JSON.parse(lines[0]).items, [
+    { route: { path: "/ibank/wait.action", query: ["id"] }, seconds: 10 },
+    { route: { host: "other" }, seconds: 4 },
+    { route: { host: "www.stgeorge.com.au", path: "/a.js" } },
+  ]);
 });
 
 test("a history of 500 rows does not hide a later link, and row ids repeat as one", async () => {

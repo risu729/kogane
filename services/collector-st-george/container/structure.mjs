@@ -175,8 +175,19 @@ export function describePage() {
       shown: visible(card),
       labels: all(card, "dt", 30).map(label),
     })),
-    labels: all(document, "#accountDetailWrap dt", 100).map(label),
+    // On the portfolio, those outside the cards.
+    labels: all(document, "dt", 100)
+      .filter((node) => !cards.some((card) => card.contains(node)))
+      .map(label),
     limits: limits(),
+    // What held the page up: whole seconds for each request of three or more.
+    slow: performance
+      .getEntriesByType("resource")
+      .filter(({ duration }) => duration >= 3_000)
+      .slice(0, 20)
+      .flatMap(({ name, duration }) =>
+        target(name).map((route) => ({ ...route, seconds: Math.floor(duration / 1_000) })),
+      ),
   };
 }
 
@@ -331,6 +342,11 @@ const PARTS = {
     }),
   labels: labelOf,
   limits: limitOf,
+  slow: (request) =>
+    compact({
+      route: routeOf(request),
+      seconds: Number.isSafeInteger(request.seconds) ? request.seconds : undefined,
+    }),
 };
 
 export const lineOf = ({ runId, invocation, page, ordinal }, fields) =>

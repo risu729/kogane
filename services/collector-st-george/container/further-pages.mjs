@@ -16,6 +16,8 @@ const ORDER =
   /request|confirm|submit|order|accept|agree|update|save|register|change|cancel|delete|remove|opt(?:in|out)|enrol|activate|subscribe|switch|pay|send|apply|close/iu;
 const SIGNED_OUT = /\/(?:loginPage|logon\w*|processLogoff)\./iu;
 const STEP_TIMEOUT_MS = 15_000;
+// An account page took over 15 s on 2026-12-25, others 12 to 14 s.
+const OPEN_TIMEOUT_MS = 40_000;
 const INSPECT_TIMEOUT_MS = 5_000;
 // How long the rows of an answered search may take to appear.
 const ROWS_TIMEOUT_MS = 4_000;
@@ -81,6 +83,19 @@ const day = (date) =>
 
 // Runs in the page: the target of the account page's own eStatement link.
 const statementsLink = () => document.querySelector("a#acctDetEStatement")?.href ?? "";
+// Runs in the page: the statements its list offers to view.
+const statementFiles = () =>
+  [...document.querySelectorAll('a[href*="viewStmt_processStatement.action"]')].map(
+    ({ href }) => href,
+  );
+/** Runs in the page: what the address of a statement gives, by its first bytes. */
+const fileKind = async (href) => {
+  const answer = await fetch(href);
+  if (!answer.ok) return "refused";
+  const start = new TextDecoder("latin1").decode((await answer.arrayBuffer()).slice(0, 512));
+  if (start.startsWith("%PDF-")) return "pdf";
+  return /^\s*<(?:!doctype|html|head|!--)/iu.test(start) ? "html" : "other";
+};
 
 /**
  * `accounts` are the details addresses the run already read. Answers the history
@@ -191,6 +206,8 @@ export async function openFurtherPages(
       }
       return !stopped && (outcome === "opened" || outcome === "stayed");
     };
+    // The run left the last account's page open, which can take 15 s to load.
+    let standing = page.url();
     const open = async (href, kind = "view") => {
       if (!href) throw new StepEnd("link-missing");
       if (kindOf(href) === "details" && kind !== "details") throw new StepEnd("link-unexpected");
@@ -198,10 +215,13 @@ export async function openFurtherPages(
         refused.push(href);
         return;
       }
-      await page.goto(href, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT_MS });
+      const stands = standing === href;
+      standing = undefined;
+      if (stands) return;
+      await page.goto(href, { waitUntil: "domcontentloaded", timeout: OPEN_TIMEOUT_MS });
     };
     const statements = [];
-    for (const [ordinal, details] of accounts.entries()) {
+    for (const [ordinal, details] of [...accounts.entries()].reverse()) {
       // The page was read before; only its links and its search are needed.
       const opened = await step(
         { page: "account-details-again", ordinal },
@@ -221,8 +241,26 @@ export async function openFurtherPages(
         );
     }
     for (const [ordinal, href] of statements.entries())
-      if (await step({ page: "statements", ordinal }, () => open(href)))
-        await step({ page: "statement-list", ordinal }, () => listStatements(page, now()));
+      if (
+        (await step({ page: "statements", ordinal }, () => open(href))) &&
+        (await step({ page: "statement-list", ordinal }, () => listStatements(page, now())))
+      )
+        await step(
+          { page: "statement-file", ordinal },
+          async () => {
+            const [file] = await page.evaluate(statementFiles);
+            if (!file) throw new StepEnd("file-missing");
+            if (kindOf(file) !== "view") {
+              refused.push(file);
+              return;
+            }
+            const kind = await named("file-failed", page.evaluate(fileKind, file));
+            if (kind === "pdf") return;
+            if (kind === "html") await open(file);
+            throw new StepEnd(`file-${kind}`);
+          },
+          (outcome) => outcome === "file-html",
+        );
   };
   try {
     await Promise.race([

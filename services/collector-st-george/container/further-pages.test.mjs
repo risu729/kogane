@@ -78,6 +78,7 @@ async function open(
     clock = at,
     onRead,
     sentOn,
+    startOn,
     inspect = (page) => page.evaluate(readState),
   } = {},
 ) {
@@ -112,6 +113,8 @@ async function open(
       });
       await bank.send("Fetch.enable", { patterns: [{ urlPattern: "*/error.action*" }] });
     }
+    if (startOn !== undefined)
+      await page.goto(`${origin}/ibank/accountDetails.action?index=${startOn}`);
     const lines = [];
     const histories = await openFurtherPages(
       page,
@@ -453,6 +456,7 @@ test("the eStatements of the last two years are asked for with the form's own bu
         ? '<table><tr><td>01/06/2024</td></tr></table><a href="/ibank/viewStmt_open.action?id=1">PDF</a>'
         : statementForm(),
   }));
+  assert.deepEqual(steps.pop(), ["statement-file", "file-missing"]);
   assert.equal(
     requests.at(-1),
     "POST /ibank/viewStmt_processSubmit.action stmtType=1&dateFrom=25%2F01%2F2025&dateTo=25%2F12%2F2026",
@@ -482,7 +486,49 @@ test("a date picker that comes and goes does not hold up the button", async () =
         ? "<h1>List</h1>"
         : picker.replace("<script>", statementForm() + "<script>"),
   }));
-  assert.deepEqual(steps.at(-1), ["statement-list", "opened"]);
+  assert.deepEqual(steps.at(-2), ["statement-list", "opened"]);
+});
+
+test("the first listed statement is asked for once and only its kind is told", async () => {
+  const link = (query) => `<a href="/ibank/viewStmt_processStatement.action?${query}">View</a>`;
+  for (const [answer, outcome, query = "newPage=true&index=0"] of [
+    [{ contentType: "application/pdf", body: "%PDF-1.4 Shop A" }, "opened"],
+    [{ body: "<!DOCTYPE html><h1>Shop A</h1><iframe></iframe>" }, "file-html"],
+    [{ contentType: "application/json", body: "{}" }, "file-other"],
+    [{ status: 500, body: "<html>Shop A" }, "file-refused"],
+    [undefined, "route-refused", "action=order"],
+  ]) {
+    const { requests, steps, text } = await open((method, url) =>
+      url.pathname.endsWith("viewStmt_processStatement.action")
+        ? answer
+        : {
+            body: url.pathname.endsWith("accountDetails.action")
+              ? details({ links: LINKS })
+              : method === "POST"
+                ? link(query) + link("newPage=true&index=1")
+                : statementForm(),
+          },
+    );
+    assert.deepEqual(steps.at(-1), ["statement-file", outcome]);
+    // A page instead of a file is opened, so that its structure can be read.
+    const files = requests.filter((request) => request.includes("viewStmt_processStatement"));
+    assert.equal(files.length, { "file-html": 2, "route-refused": 0 }[outcome] ?? 1);
+    assert.ok(!text.includes("Shop"));
+  }
+});
+
+test("the account page the run left open is not loaded again", async () => {
+  const { requests, histories } = await open(
+    (method) => ({
+      body: details({ rows: method === "POST" ? answered(ROWS) : "" }),
+    }),
+    { accounts: 2, startOn: 1 },
+  );
+  assert.deepEqual(
+    requests.map((request) => request.split(" ")[0]),
+    ["GET", "POST", "GET", "POST"],
+  );
+  assert.equal(histories.filter(Boolean).length, 2);
 });
 
 test("a statement form that is not the observed one is left alone", async () => {
@@ -546,8 +592,9 @@ test("a search button that is missing, disabled or not the only one sends nothin
   assert.deepEqual(
     steps.map(([, outcome]) => outcome),
     [
-      ...["opened", "search-missing", "opened", "search-ambiguous"],
-      ...["opened", "search-failed", "opened", "search-missing"],
+      // The last account first.
+      ...["opened", "search-missing", "opened", "search-failed"],
+      ...["opened", "search-ambiguous", "opened", "search-missing"],
       ...Array(4).fill("link-missing"),
     ],
   );
