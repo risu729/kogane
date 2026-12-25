@@ -1,9 +1,9 @@
-// Opens the pages a signed-in run does not collect yet, once its accounts are
-// read, so that their structure lines say how to collect them: a date-range
-// search of each account and its eStatements of the last two years (#1246, #450,
-// #1254). It only follows the bank's own view links and presses its history
-// search and "View eStatement", and never changes the run's result. While it
-// looks, the browser sends no other write to the bank.
+// Reads what a signed-in run needs further pages for, once its balances are
+// read: the history of each account over the seven years the bank keeps (#1246,
+// #450). Then it describes the eStatements of the last two years, which are not
+// collected yet (#1254). It only follows the bank's own view links and presses
+// its history search and "View eStatement", and never costs the run its
+// balances. While it works, the browser sends no other write to the bank.
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const DETAILS = "/ibank/accountDetails.action";
 // What the history search and the eStatement form send. Ordering an older
@@ -17,12 +17,16 @@ const ORDER =
 const SIGNED_OUT = /\/(?:loginPage|logon\w*|processLogoff)\./iu;
 const STEP_TIMEOUT_MS = 15_000;
 const INSPECT_TIMEOUT_MS = 5_000;
-// What the page may take to show an answer it received.
-const RENDER_MS = 1_000;
-// A page that asks again and again is described by its first answers.
-const MAX_ANSWERS = 3;
-const MAX_ANSWER_LENGTH = 2_000_000;
-const YEARS_BACK = [1, 7];
+// How long the rows of an answered search may take to appear.
+const ROWS_TIMEOUT_MS = 4_000;
+const HISTORY_YEARS = 7;
+// The bank gives at most this many transactions for one search.
+const FULL_ANSWER = 500;
+const MAX_TRANSACTIONS = 5_000;
+const MONEY = /^-?\$?(?:\d{1,12}|\d{1,3}(?:,\d{3}){1,3})\.\d{2}$/u;
+// Set on the rows a search finds in its table, which are not its answer.
+const EARLIER = "data-kogane-earlier";
+const HISTORY_ROWS = "#transaction-date-range table#txnHistoryTable tbody > tr";
 // The eStatement form states a limit of two years.
 const STATEMENT_MONTHS = 23;
 const ENDING = new Set(["authentication-challenge", "http-denied", "session-expired"]);
@@ -61,6 +65,13 @@ const maySend = (method, raw) =>
   ["GET", "HEAD", "OPTIONS"].includes(method) ||
   (method === "POST" && ["details", "history"].includes(kindOf(raw)));
 
+const DAY_MS = 86_400_000;
+/** The bank's day at this moment, as midnight UTC. */
+const bankDay = (at) =>
+  new Date(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(at) + "T00:00:00Z",
+  );
+const iso = (date) => date.toISOString().slice(0, 10);
 const day = (date) =>
   [
     String(date.getUTCDate()).padStart(2, "0"),
@@ -72,18 +83,20 @@ const day = (date) =>
 const statementsLink = () => document.querySelector("a#acctDetEStatement")?.href ?? "";
 
 /**
- * `accounts` are the details addresses the run already read. `inspect` answers
- * the collector's own page check, `read` writes the structure of the open page,
- * `report` one step's outcome and `answer` how the bank answered a search. A
- * login page, a refusal or a request for a code ends every later step. Never
- * throws, and returns by `deadlineAt`; a step still running then ends with the
- * browser, and its requests are refused.
+ * `accounts` are the details addresses the run already read. Answers the history
+ * of each account in their order: `extract`'s answer for the searched range with
+ * `historyFrom` and `historyTo`, or nothing where it could not be read. `inspect`
+ * is the collector's own page check, `read` writes the structure of the open page
+ * and `report` one step's outcome. A login page, a refusal or a request for a
+ * code ends every later step. Never throws, and returns by `deadlineAt`; a step
+ * still running then ends with the browser, and its requests are refused.
  */
 export async function openFurtherPages(
   page,
   accounts,
-  { inspect, read, report, answer = () => {}, deadlineAt, now = Date.now },
+  { extract, inspect, read, report, deadlineAt, now = Date.now },
 ) {
+  const histories = accounts.map(() => undefined);
   let stopped = false;
   let timer;
   let session;
@@ -92,11 +105,6 @@ export async function openFurtherPages(
   // Pages refused to the main frame, and requests refused to anything else.
   const refused = [];
   const held = [];
-  // This step's searches; a late answer to an earlier one is not among them.
-  const asked = [];
-  const onRequest = (request) => {
-    if (asksBank(request) && asked.length < MAX_ANSWERS) asked.push(request);
-  };
   const onResponse = (response) => {
     const request = response.request();
     if (
@@ -127,7 +135,6 @@ export async function openFurtherPages(
   const steps = async () => {
     session = await page.context().newCDPSession(page);
     const { frameTree } = await session.send("Page.getFrameTree");
-    page.on("request", onRequest);
     page.on("response", onResponse);
     // The search and where it is sent on to: the login says the session is over.
     const searches = new Set();
@@ -149,11 +156,10 @@ export async function openFurtherPages(
         .catch(() => {});
     });
     await session.send("Fetch.enable", { patterns: [{ requestStage: "Request" }] });
-    const step = async (where, action) => {
+    const step = async (where, action, describe = () => true) => {
       if (stopped) return false;
       refused.length = 0;
       held.length = 0;
-      asked.length = 0;
       let outcome;
       try {
         outcome = (await action()) ?? "opened";
@@ -176,11 +182,9 @@ export async function openFurtherPages(
         }
       }
       report({ ...where, outcome, routes: [...refused, ...held] });
-      const given = asked.map((request) => within(answerTo(request), INSPECT_TIMEOUT_MS));
-      for (const found of await Promise.all(given)) if (found) answer({ ...where, ...found });
       if (stopped || refused.length > 0) return false;
       // Also after a search that could not be made: the page says why.
-      await read(page, where);
+      if (describe(outcome)) await read(page, where);
       if (!stopped && (denied || signedOut)) {
         report({ ...where, outcome: ended(), routes: [...refused, ...held] });
         stopped = true;
@@ -196,19 +200,29 @@ export async function openFurtherPages(
       }
       await page.goto(href, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT_MS });
     };
+    const statements = [];
     for (const [ordinal, details] of accounts.entries()) {
-      let statements;
       // The page was read before; only its links and its search are needed.
-      const opened = await step({ page: "account-details-again", ordinal }, async () => {
-        await open(details, "details");
-        statements = await page.evaluate(statementsLink);
-      });
-      if (!opened) continue;
-      for (const years of YEARS_BACK)
-        await step({ page: `date-range-${years}y`, ordinal }, () => search(page, years, now()));
-      if (await step({ page: "statements", ordinal }, () => open(statements)))
-        await step({ page: "statement-list", ordinal }, () => listStatements(page, now()));
+      const opened = await step(
+        { page: "account-details-again", ordinal },
+        async () => {
+          await open(details, "details");
+          statements[ordinal] = await page.evaluate(statementsLink);
+        },
+        () => false,
+      );
+      if (opened)
+        await step(
+          { page: "history", ordinal },
+          async () => {
+            histories[ordinal] = await readHistory(page, extract, now());
+          },
+          (outcome) => outcome !== "opened",
+        );
     }
+    for (const [ordinal, href] of statements.entries())
+      if (await step({ page: "statements", ordinal }, () => open(href)))
+        await step({ page: "statement-list", ordinal }, () => listStatements(page, now()));
   };
   try {
     await Promise.race([
@@ -222,9 +236,9 @@ export async function openFurtherPages(
   } finally {
     stopped = true;
     clearTimeout(timer);
-    page.off?.("request", onRequest);
     page.off?.("response", onResponse);
   }
+  return histories;
 }
 
 /** What `promise` gives within `ms`, else, or when it fails, `otherwise`. */
@@ -240,23 +254,6 @@ const asksBank = (request) =>
 /** Whether a request is a search or what one was sent on to. */
 const fromSearch = (request) =>
   Boolean(request) && (asksBank(request) || fromSearch(request.redirectedFrom()));
-/** What a request was answered, with its text when that is no page of its own. */
-async function answerTo(request) {
-  const response = await request.response();
-  if (!response) return undefined;
-  const type = response.headers()["content-type"] ?? "";
-  const text = request.isNavigationRequest() ? "" : await response.text().catch(() => "");
-  return {
-    path: new URL(response.url()).pathname.split(";")[0],
-    status: response.status(),
-    type,
-    // Only a form or JSON has names to tell.
-    sent: /json|urlencoded/iu.test(request.headers()["content-type"] ?? "")
-      ? (request.postData() ?? "")
-      : "",
-    body: text.length <= MAX_ANSWER_LENGTH ? text : "",
-  };
-}
 /** Why a step stopped, in this file's own words. */
 class StepEnd extends Error {
   constructor(outcome) {
@@ -270,14 +267,98 @@ const named = (outcome, action) =>
     throw new StepEnd(outcome);
   });
 
+const dateOf = ({ dateText }) => dateText.split("/").reverse().join("-");
+/** Whether the Worker takes this row: it refuses the whole snapshot, balances included, for another. */
+function acceptable(row) {
+  const date = new Date(`${dateOf(row)}T00:00:00Z`);
+  const moved = row.debitText || row.creditText;
+  return (
+    !Number.isNaN(date.getTime()) &&
+    iso(date) === dateOf(row) &&
+    MONEY.test(moved) &&
+    !moved.startsWith("-") &&
+    MONEY.test(row.balanceText) &&
+    row.description.length <= 4_096 &&
+    row.category.length <= 256 &&
+    !/[\u0000-\u001f]/u.test(row.description + row.category)
+  );
+}
+
+/**
+ * All the bank keeps of the open account's history, newest first. The parser
+ * compares it with the opening and closing balances the bank gives.
+ */
+async function readHistory(page, extract, at) {
+  const to = bankDay(at);
+  const from = new Date(to);
+  from.setUTCFullYear(from.getUTCFullYear() - HISTORY_YEARS);
+  // The page asks for its first view by itself. Coming later than the search,
+  // that would look like its answer.
+  await named("page-busy", page.waitForLoadState("networkidle", { timeout: STEP_TIMEOUT_MS }));
+  const parts = await searchRange(page, extract, from, to);
+  const found = parts.filter(Boolean);
+  if (found.length === 0) throw new StepEnd("history-empty");
+  const balances = found.flatMap((part) => [part.openingBalanceText, part.closingBalanceText]);
+  const transactions = found.flatMap((part) => part.transactions);
+  if (!balances.every((text) => MONEY.test(text)) || !transactions.every(acceptable))
+    throw new StepEnd("history-unexpected");
+  // An answer without rows may as well be a failed one. Between two others the
+  // balances would show it; before the oldest the account must start at zero.
+  const started = !/[1-9]/u.test(found.at(-1).openingBalanceText);
+  if (!parts[0] || !(parts.at(-1) || started)) throw new StepEnd("history-part-empty");
+  if (transactions.length > MAX_TRANSACTIONS) throw new StepEnd("history-long");
+  return {
+    accountKey: found[0].accountKey,
+    historyState: "observed",
+    openingBalanceText: found.at(-1).openingBalanceText,
+    closingBalanceText: found[0].closingBalanceText,
+    transactions,
+    historyFrom: iso(from),
+    historyTo: iso(to),
+  };
+}
+
+/**
+ * The answers for a range, newest first, with nothing in place of one without
+ * transactions. A full answer is asked for again in halves.
+ */
+async function searchRange(page, extract, from, to) {
+  if ((await search(page, from, to)) === "unanswered") throw new StepEnd("unanswered");
+  const [first, last] = [iso(from), iso(to)];
+  const until = Date.now() + ROWS_TIMEOUT_MS;
+  let full = false;
+  while (!full) {
+    const earlier = await page.locator(`[${EARLIER}]`).count();
+    const found = await page.evaluate(extract, "transaction-date-range");
+    const inRange = found.transactions.every((row) => first <= dateOf(row) && dateOf(row) <= last);
+    // Not all rows may have come: the bank ends its answer with the balances on
+    // both sides.
+    const whole = found.openingBalanceText !== null && found.closingBalanceText !== null;
+    if (earlier === 0 && found.historyState === "observed" && whole && inRange) {
+      if (found.transactions.length < FULL_ANSWER) return [found];
+      full = true;
+    } else if (Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    } else {
+      const rows = await page.locator(HISTORY_ROWS).count();
+      // A notice that there is nothing in the range, or its two balances only.
+      if (earlier === 0 && rows <= 2) return [undefined];
+      if (earlier > 0 || rows < FULL_ANSWER) throw new StepEnd("history-unreadable");
+      full = true;
+    }
+  }
+  const days = Math.round((to - from) / DAY_MS);
+  if (days === 0) throw new StepEnd("history-cut");
+  const middle = new Date(from.getTime() + Math.floor(days / 2) * DAY_MS);
+  const newer = await searchRange(page, extract, new Date(middle.getTime() + DAY_MS), to);
+  return [...newer, ...(await searchRange(page, extract, from, middle))];
+}
+
 /**
  * The history search a person makes: the date-range tab, two dates, Search.
  * Answers `stayed` when the page answered without a new document.
  */
-async function search(page, years, at) {
-  const to = new Date(at);
-  const from = new Date(at);
-  from.setUTCFullYear(from.getUTCFullYear() - years);
+async function search(page, from, to) {
   const options = { timeout: 3_000 };
   await named(
     "tab-failed",
@@ -302,6 +383,9 @@ async function search(page, years, at) {
   }
   if (searches.length !== 1)
     throw new StepEnd(searches.length === 0 ? "search-missing" : "search-ambiguous");
+  await page.locator(HISTORY_ROWS).evaluateAll((rows, name) => {
+    for (const row of rows) row.setAttribute(name, "");
+  }, EARLIER);
   return press(page, searches[0], "search-failed");
 }
 
@@ -329,19 +413,13 @@ async function listStatements(page, at) {
     await named("date-failed", field.press("Tab", options));
   }
   const views = [];
-  for (const button of await page.locator("a:visible,button:visible,input:visible").all()) {
-    const { target, label } = await button.evaluate((node) => ({
-      target: ["href", "onclick", "formaction"]
-        .map((name) => node.getAttribute(name) ?? "")
-        .join(" "),
-      label: node.textContent?.trim() || node.value || "",
-    }));
-    if (
-      target.includes("viewStmt_processSubmit.action") &&
-      /^view\b.*\be-?statements?\b/isu.test(label) &&
-      !ORDER.test(label)
-    )
-      views.push(button);
+  // By its address: the date picker's own links come and go meanwhile.
+  const targets = ["href", "onclick", "formaction"].map(
+    (name) => `[${name}*="viewStmt_processSubmit.action"]:visible`,
+  );
+  for (const button of await page.locator(targets.join()).all()) {
+    const label = await button.evaluate((node) => node.textContent?.trim() || node.value || "");
+    if (/^view\b.*\be-?statements?\b/isu.test(label) && !ORDER.test(label)) views.push(button);
   }
   if (views.length !== 1) throw new StepEnd(views.length === 0 ? "view-missing" : "view-ambiguous");
   return press(page, views[0], "view-failed");
@@ -362,11 +440,10 @@ async function press(page, button, failure) {
     .waitForRequest((request) => kindOf(request.url()) === "history", wait)
     .then((request) => request.response())
     .then(
-      (response) => (response ? "stayed" : loaded),
+      // A redirect goes on to the answer, or to the login.
+      (response) => (response ? (response.status() < 400 ? "stayed" : "unanswered") : loaded),
       () => loaded,
     );
   await named(failure, button.click({ timeout: 3_000, noWaitAfter: true }));
-  const outcome = await Promise.race([loaded, replied]);
-  if (outcome === "stayed") await new Promise((resolve) => setTimeout(resolve, RENDER_MS));
-  return outcome;
+  return Promise.race([loaded, replied]);
 }

@@ -2,8 +2,9 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { readState } from "./browser.mjs";
+import { extractAccountDetails } from "./extract.mjs";
 import { mayLoad, openFurtherPages } from "./further-pages.mjs";
-import { answerLines, createStructureReader, stepLine } from "./structure.mjs";
+import { createStructureReader, stepLine } from "./structure.mjs";
 
 const origin = "https://ibanking.stgeorge.com.au";
 const run = { runId: "11111111-1111-4111-8111-111111111111", invocation: "abc123" };
@@ -21,15 +22,25 @@ after(async () => {
 });
 
 const row = (cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`;
+const balance = (name, amount) => row(["", name, "", "", "", amount]);
+const HEAD = `<thead><tr>${["Date", "Description", "Category", "Debit", "Credit", "Balance"]
+  .map((name) => `<th>${name}</th>`)
+  .join("")}</tr></thead>`;
+/** What the bank writes for a range: newest first, between the balances around it. */
+const answered = (rows, [closing, opening] = ["$4.00", "$10.00"]) =>
+  balance("Closing Balance", closing) + rows.join("") + balance("Opening Balance", opening);
+const NOTHING = row(["No transactions found"]);
 /** A synthetic account page: tabs, a date-range form and the view links. */
 const details = ({ rows = "", search = "<button>Search</button>", links = "" } = {}) => `
   <div id="transhisttabs"><a href="#transaction-date-range"
     onclick="document.getElementById('transaction-date-range').hidden=false;return false">Select a date range</a></div>
+  <div id="accountDetailWrap"><dl><dt class="bsb-number">BSB</dt><dd>123-456</dd>
+    <dt class="account-number">Account</dt><dd>12345678</dd></dl>
   <div id="transaction-date-range" ${rows ? "" : "hidden"}>
     <form method="post" action="/ibank/accountDetails.action?index=0">
       <input id="acctDetDateFrom" name="dateFrom"><input id="acctDetDateTo" name="dateTo">${search}</form>
     <p>You can see up to 500 transactions from the last 7 years. Showing 1 to 25 of 60</p>
-    <table id="txnHistoryTable"><tbody>${rows}</tbody></table></div>${links}`;
+    <table id="txnHistoryTable">${HEAD}<tbody>${rows}</tbody></table></div></div>${links}`;
 const LINKS = `<a id="acctDetEStatement" href="/ibank/viewStmt_processSelectedAcct.action?newPage=true&index=0">View</a>`;
 /** The eStatement form as observed: two choices, two dates, and a link that submits it. */
 const statementForm = (view = "View eStatement") => `
@@ -40,20 +51,31 @@ const statementForm = (view = "View eStatement") => `
     <a href="javascript:void 0" onclick="const f=document.getElementById('viewStmt_processSelectedAcct');f.action='/ibank/viewStmt_processSubmit.action';f.submit()">${view}</a>
     <a href="/ibank/orderAccountStatement.do">Order a statement</a></form>`;
 /** A search that asks in the background and writes the rows into the page, as the bank's does. */
-const backgroundSearch = `<a href="#" onclick="
+const searchIn = (delay) => `<a href="#" onclick="
   fetch('/ibank/showTransactionHistory.action', { method: 'POST', body: new URLSearchParams(new FormData(this.closest('form'))) })
-    .then((answer) => answer.json())
-    .then(async (given) => { await new Promise((done) => setTimeout(done, 300)); return given; })
-    .then(({ list }) => { document.querySelector('#txnHistoryTable tbody').innerHTML =
-      list.map((item) => '<tr><td>' + item.date + '</td><td>' + item.desc + '</td><td>' + item.debit + '</td></tr>').join(''); });
+    .then((answer) => answer.text())
+    .then((rows) => setTimeout(() => { document.querySelector('#txnHistoryTable tbody').innerHTML = rows; }, ${delay}));
   return false">Search</a>`;
-
+const backgroundSearch = searchIn(300);
+/** The days a search asked for, as `YYYY-MM-DD`. */
+const asked = (body) =>
+  ["dateFrom", "dateTo"].map((name) =>
+    new URLSearchParams(body).get(name).split("/").reverse().join("-"),
+  );
+/** A bank that answers a search in the page with what `rows` writes for its two days. */
+const searched =
+  (rows, page = { search: backgroundSearch }) =>
+  (_method, url, body) =>
+    url.pathname.endsWith("showTransactionHistory.action")
+      ? { body: rows(...asked(body)) }
+      : { body: details(page) };
 /** Opens the further pages of a synthetic bank whose pages `answer` writes. */
 async function open(
   answer,
   {
     accounts = 1,
     until = 30_000,
+    clock = at,
     onRead,
     sentOn,
     inspect = (page) => page.evaluate(readState),
@@ -70,7 +92,7 @@ async function open(
       );
       await route.fulfill({
         contentType: "text/html",
-        ...(await answer(request.method(), url)),
+        ...(await answer(request.method(), url, request.postData())),
       });
     });
     const page = await context.newPage();
@@ -91,22 +113,22 @@ async function open(
       await bank.send("Fetch.enable", { patterns: [{ urlPattern: "*/error.action*" }] });
     }
     const lines = [];
-    await openFurtherPages(
+    const histories = await openFurtherPages(
       page,
       Array.from(
         { length: accounts },
         (_, index) => `${origin}/ibank/accountDetails.action?index=${index}`,
       ),
       {
+        extract: extractAccountDetails,
         inspect,
         read: async (current, where) => {
           await createStructureReader(run, (line) => lines.push(line))(current, where);
           await onRead?.(current, where);
         },
         report: (step) => lines.push(stepLine(run, step)),
-        answer: (given) => lines.push(...answerLines(run, given)),
-        deadlineAt: at + until,
-        now: () => at,
+        deadlineAt: clock + until,
+        now: () => clock,
       },
     );
     // Once the look is over, the browser sends nothing more.
@@ -114,6 +136,7 @@ async function open(
     const parsed = lines.map((line) => JSON.parse(line));
     return {
       requests,
+      histories,
       parsed,
       text: lines.join("\n"),
       steps: parsed
@@ -125,45 +148,78 @@ async function open(
   }
 }
 
-test("each view page is opened once and a date range is searched as a person would", async () => {
-  const rows =
-    row(["", "Opening Balance", "", "", "", "$10.00"]) +
-    row(["01/06/2024", "Shop A", "Food", "$4.00", "", "$6.00"]) +
-    row(["02/06/2024", "Shop B", "Food", "$3.00", "", "$3.00"]) +
-    row(["03/06/2024", "Bonus interest", "", "", "$1.00", "$4.00"]);
-  const { requests, parsed, steps, text } = await open((method, url) => ({
+const ROWS = [
+  row(["03/06/2024", "Bonus interest", "", "", "$1.00", "$4.00"]),
+  row(["02/06/2024", "Shop B", "Food", "$3.00", "", "$3.00"]),
+  row(["01/06/2024", "Shop A", "Food", "$4.00", "", "$6.00"]),
+];
+
+test("the seven years of history are searched once and read, then the eStatements opened", async () => {
+  const { requests, histories, steps, text } = await open((method, url) => ({
     body: url.pathname.endsWith("accountDetails.action")
-      ? details({ links: LINKS, rows: method === "POST" ? rows : "" })
+      ? details({ links: LINKS, rows: method === "POST" ? answered(ROWS) : "" })
       : "<h1>Page</h1>",
   }));
-  const from = (year) =>
-    `POST /ibank/accountDetails.action dateFrom=25%2F12%2F${year}&dateTo=25%2F12%2F2026`;
   assert.deepEqual(requests, [
     "GET /ibank/accountDetails.action",
-    from(2025),
-    from(2019),
+    "POST /ibank/accountDetails.action dateFrom=25%2F12%2F2019&dateTo=25%2F12%2F2026",
     "GET /ibank/viewStmt_processSelectedAcct.action",
   ]);
   assert.deepEqual(steps, [
     ["account-details-again", "opened"],
-    ["date-range-1y", "opened"],
-    ["date-range-7y", "opened"],
+    ["history", "opened"],
     ["statements", "opened"],
     ["statement-list", "choice-missing"],
   ]);
-  const found = parsed.find(({ page, part }) => page === "date-range-1y" && part === "tables");
-  assert.deepEqual(found.items[0].shapes, [
-    "empty opening empty empty empty money: 1",
-    "date text text money empty money: 2",
-    "date interest empty empty money money: 1",
-  ]);
-  assert.ok(found.items[0].yearsBack >= 1);
+  const [{ accountKey, transactions, ...history }] = histories;
+  assert.match(accountKey, /^[a-f0-9]{64}$/u);
+  assert.deepEqual(history, {
+    historyState: "observed",
+    openingBalanceText: "$10.00",
+    closingBalanceText: "$4.00",
+    historyFrom: "2019-12-25",
+    historyTo: "2026-12-25",
+  });
   assert.deepEqual(
-    parsed.find(({ page, part }) => page === "date-range-1y" && part === "limits").items,
-    ["500 transaction", "7 year", "paged"],
+    transactions.map(({ dateText, creditText }) => [dateText, creditText]),
+    [
+      ["03/06/2024", "$1.00"],
+      ["02/06/2024", ""],
+      ["01/06/2024", ""],
+    ],
   );
   for (const value of ["Shop", "Food", "4.00", "06/2024", "2024", "Bonus"])
     assert.ok(!text.includes(value), value);
+});
+
+test("the history of every account is read before any eStatement page", async () => {
+  const { steps, histories } = await open(
+    (method, url) => ({
+      body: url.pathname.endsWith("accountDetails.action")
+        ? details({
+            links: LINKS,
+            rows: method === "POST" ? answered(ROWS) : "",
+          })
+        : "<h1>Page</h1>",
+    }),
+    { accounts: 2 },
+  );
+  assert.deepEqual(
+    steps.map(([name]) => name),
+    [
+      ...["account-details-again", "history", "account-details-again", "history"],
+      ...["statements", "statement-list", "statements", "statement-list"],
+    ],
+  );
+  assert.equal(histories.filter(Boolean).length, 2);
+});
+
+test("the day is the bank's, not the clock's", async () => {
+  const { requests } = await open(
+    (method) => ({ body: details({ rows: method === "POST" ? answered(ROWS) : "" }) }),
+    { clock: Date.UTC(2026, 11, 24, 13, 30) },
+  );
+  assert.match(requests[1], /dateFrom=25%2F12%2F2019&dateTo=25%2F12%2F2026$/u);
 });
 
 test("an order, another site and an unknown address are never loaded", () => {
@@ -201,53 +257,166 @@ test("an order, another site and an unknown address are never loaded", () => {
   assert.equal(mayLoad("GET", "not an address"), false);
 });
 
-test("a search that answers inside the page is described by its keys and its rows", async () => {
-  const list = Array.from({ length: 30 }, (_, index) => ({
-    date: "01/06/2024",
-    desc: "Shop A",
-    debit: index % 2 ? "$4.00" : "",
-    id: 9_876_543 + index,
-  }));
-  const { requests, steps, parsed, text } = await open((_method, url) =>
+test("a history that fills one answer is asked for again in halves", async () => {
+  // One row a day, newest first, ending on 25/12/2026.
+  const days = Array.from({ length: 700 }, (_, index) =>
+    new Date(at - index * 86_400_000).toISOString().slice(0, 10),
+  );
+  const { requests, histories, steps } = await open(
+    searched((from, to) => {
+      const found = days.filter((day) => from <= day && day <= to).slice(0, 500);
+      if (found.length === 0) return NOTHING;
+      return answered(
+        found.map((day) =>
+          row([day.split("-").reverse().join("/"), "Shop A", "", "$1.00", "", "$5.00"]),
+        ),
+        ["$4.00", "$0.00"],
+      );
+    }),
+  );
+  assert.deepEqual(steps[1], ["history", "opened"]);
+  const [history] = histories;
+  assert.deepEqual(
+    history.transactions.map(({ dateText }) => dateText.split("/").reverse().join("-")),
+    days,
+  );
+  assert.deepEqual([history.historyFrom, history.historyTo], ["2019-12-25", "2026-12-25"]);
+  const ranges = requests
+    .filter((request) => request.includes("showTransactionHistory"))
+    .map((request) => asked(request.split(" ").at(-1)));
+  assert.deepEqual(ranges[0], ["2019-12-25", "2026-12-25"]);
+  // The answered ranges meet without a gap or a shared day.
+  const answeredRanges = ranges
+    .filter(([from, to]) => days.filter((day) => from <= day && day <= to).length < 500)
+    .toReversed();
+  assert.equal(answeredRanges[0][0], "2019-12-25");
+  assert.equal(answeredRanges.at(-1)[1], "2026-12-25");
+  for (const [index, [from]] of answeredRanges.slice(1).entries())
+    assert.equal(Date.parse(from) - Date.parse(answeredRanges[index][1]), 86_400_000);
+});
+
+test("an answer that is not a whole history is left out and described", async () => {
+  const bad = (change) => answered([ROWS[0], change(ROWS[1])]);
+  for (const [rows, outcome] of [
+    [NOTHING, "history-empty"],
+    [ROWS.join(""), "history-unreadable"],
+    [balance("Closing Balance", "$4.00") + ROWS.join(""), "history-unreadable"],
+    [bad((text) => text.replace("02/06/2024", "02/06/2018")), "history-unreadable"],
+    // The Worker would refuse the whole snapshot for one of these.
+    ...[
+      ["$3.00", "$3.00 CR"],
+      ["$3.00", "-$3.00"],
+      ["$3.00", "$9,999,999,999,999.00"],
+      ["02/06/2024", "31/06/2024"],
+      ["Shop B", "Shop \u0001"],
+      ["Shop B", "x".repeat(4_097)],
+      ["Food", "x".repeat(257)],
+    ].map(([from, to]) => [bad((text) => text.replace(from, () => to)), "history-unexpected"]),
+  ]) {
+    const { histories, steps, parsed } = await open(searched(() => rows));
+    assert.deepEqual(steps[1], ["history", outcome]);
+    assert.deepEqual(histories, [undefined]);
+    assert.ok(parsed.some(({ page, part }) => page === "history" && part === "tables"));
+  }
+});
+
+/** An account with 700 days of a row each; `older` answers a search that ends before them. */
+const splitHistory = (older, opening = "$0.00") =>
+  searched(
+    (from, to) => {
+      if (to < "2025-01-01") return older;
+      const days = Array.from({ length: 700 }, (_, index) =>
+        new Date(at - index * 86_400_000).toISOString().slice(0, 10),
+      ).filter((day) => from <= day && day <= to);
+      return answered(
+        days
+          .slice(0, 500)
+          .map((day) =>
+            row([day.split("-").reverse().join("/"), "Shop A", "", "$1.00", "", "$5.00"]),
+          ),
+        ["$4.00", opening],
+      );
+    },
+    { search: searchIn(20) },
+  );
+
+test("a part without rows is taken only where the account starts at zero", async () => {
+  for (const [opening, notice, outcome] of [
+    ["$0.00", NOTHING, "opened"],
+    ["$0.00", balance("Closing Balance", "$0.00") + balance("Opening Balance", "$0.00"), "opened"],
+    ["$7.00", NOTHING, "history-part-empty"],
+    ["$7.00", "", "history-part-empty"],
+  ]) {
+    const { steps, histories } = await open(splitHistory(notice, opening));
+    assert.deepEqual(steps[1], ["history", outcome]);
+    assert.equal(histories[0] !== undefined, outcome === "opened");
+  }
+});
+
+test("a newest part without rows is not taken for an idle account", async () => {
+  const { steps } = await open(
+    searched(
+      (from, to) =>
+        from > "2023-01-01"
+          ? NOTHING
+          : answered(
+              Array(to > "2024-01-01" ? 500 : 10).fill(
+                row(["01/06/2021", "Shop A", "", "$1.00", "", "$5.00"]),
+              ),
+            ),
+      { search: searchIn(20) },
+    ),
+  );
+  assert.deepEqual(steps[1], ["history", "history-part-empty"]);
+});
+
+test("a day with too many transactions and too long a history are left out", async () => {
+  const many = (count) => (from, to) =>
+    answered(
+      Array(count(from, to)).fill(
+        row([to.split("-").reverse().join("/"), "Shop A", "", "$1.00", "", "$5.00"]),
+      ),
+    );
+  for (const [count, outcome] of [
+    [() => 500, "history-cut"],
+    [
+      (from, to) => (Date.parse(to) - Date.parse(from) > 200 * 86_400_000 ? 500 : 400),
+      "history-long",
+    ],
+  ]) {
+    const { steps, histories } = await open(searched(many(count), { search: searchIn(5) }));
+    assert.deepEqual(steps[1], ["history", outcome]);
+    assert.deepEqual(histories, [undefined]);
+  }
+});
+
+test("rows that stood in the panel before the search are not its answer", async () => {
+  const page = { search: backgroundSearch, rows: answered(ROWS.slice(0, 1)) };
+  const { histories } = await open(searched(() => answered(ROWS), page));
+  assert.equal(histories[0].transactions.length, 3);
+});
+
+test("the page's own first view is waited for, not taken for the answer", async () => {
+  const firstView = `<script>fetch("/ibank/showTransactionHistory.action", { method: "POST" })
+    .then((answer) => answer.text())
+    .then((rows) => { document.querySelector("#txnHistoryTable tbody").innerHTML = rows; });</script>`;
+  const { histories } = await open(async (_method, url, body) => {
+    if (!url.pathname.endsWith("showTransactionHistory.action"))
+      return { body: details({ search: backgroundSearch, links: firstView }) };
+    // Slower than the time the rows of a search may take.
+    if (!body) await new Promise((resolve) => setTimeout(resolve, 5_000));
+    return { body: answered(body ? ROWS : ROWS.slice(0, 1)) };
+  });
+  assert.equal(histories[0].transactions.length, 3);
+});
+
+test("a search the bank answers with an error is no empty history", async () => {
+  const { steps } = await open((_method, url) =>
     url.pathname.endsWith("showTransactionHistory.action")
-      ? {
-          contentType: "application/json;charset=UTF-8",
-          body: JSON.stringify({ list, total: 31, holder: { name: "J Smith", 12345678: true } }),
-        }
+      ? { status: 500, body: NOTHING }
       : { body: details({ search: backgroundSearch }) },
   );
-  assert.equal(requests.filter((request) => request.includes("showTransactionHistory")).length, 2);
-  assert.deepEqual(steps.slice(1, 3), [
-    ["date-range-1y", "stayed"],
-    ["date-range-7y", "stayed"],
-  ]);
-  const answers = parsed.filter(({ page, part }) => page === "date-range-7y" && part === "answer");
-  assert.deepEqual(
-    answers.map(({ path, status, type, of, items }) => [path, status, type, of, items]),
-    [
-      [
-        ...["/ibank/showTransactionHistory.action", 200, "json", "request"],
-        ["dateFrom: date 1", "dateTo: date 1"],
-      ],
-      [
-        ...["/ibank/showTransactionHistory.action", 200, "json", "answer"],
-        [
-          "list[]: row 30",
-          "list[].date: date 30",
-          "list[].desc: text 30",
-          "list[].debit: empty 15, money 15",
-          "list[].id: integer 30",
-          "total: integer 1",
-          "other.other: boolean 1",
-          "other.name: text 1",
-        ],
-      ],
-    ],
-  );
-  const table = parsed.find(({ page, part }) => page === "date-range-7y" && part === "tables");
-  assert.equal(table.items[0].rows, 30);
-  for (const value of ["Shop", "4.00", "2024", "98765", "Smith", "12345678", "31"])
-    assert.ok(!text.replaceAll("31557600", "").includes(value), value);
+  assert.deepEqual(steps[1], ["history", "unanswered"]);
 });
 
 test("a search refused or sent to the login in the background ends the look", async () => {
@@ -270,28 +439,10 @@ test("a search refused or sent to the login in the background ends the look", as
     );
     assert.deepEqual(steps, [
       ["account-details-again", "opened"],
-      ["date-range-1y", outcome],
+      ["history", outcome],
     ]);
     assert.equal(requests.length, 2);
   }
-});
-
-test("a search is described by its own answers, and by no more than three", async () => {
-  // Every search asks five times, four of them without a form; the answer is
-  // too long to describe.
-  const asking = backgroundSearch.replace(
-    "fetch(",
-    "for (let n = 0; n < 4; n++) fetch('/ibank/showTransactionHistory.action', { method: 'POST', body: 'date=1' }); fetch(",
-  );
-  const body = JSON.stringify({ list: [], text: "x".repeat(2_000_001) });
-  const { parsed } = await open((_method, url) =>
-    url.pathname.endsWith("showTransactionHistory.action")
-      ? { contentType: "application/json", body }
-      : { body: details({ search: asking }) },
-  );
-  const answers = parsed.filter(({ page, part }) => page === "date-range-7y" && part === "answer");
-  assert.equal(answers.length, 3);
-  assert.ok(answers.every((line) => line.of === undefined));
 });
 
 test("the eStatements of the last two years are asked for with the form's own button", async () => {
@@ -311,14 +462,27 @@ test("the eStatements of the last two years are asked for with the form's own bu
     ["statement-list", "opened"],
   ]);
   const described = parsed.filter(({ page }) => page === "statement-list");
-  assert.deepEqual(described.find(({ part }) => part === "answer").items, [
-    "stmtType: digits 1",
-    "dateFrom: date 1",
-    "dateTo: date 1",
-  ]);
   assert.deepEqual(described.find(({ part }) => part === "links").items[0].routes, [
     { path: "/ibank/viewStmt_open.action", query: ["id"] },
   ]);
+});
+
+test("a date picker that comes and goes does not hold up the button", async () => {
+  // Leaving a date field shows a picker full of links for a short while.
+  const picker = `<div id="picker" hidden>${"<a href='#'>1</a>".repeat(40)}</div><script>
+    document.getElementById("stmtToDate").onblur = () => {
+      const picker = document.getElementById("picker");
+      picker.hidden = false;
+      setTimeout(() => picker.remove(), 60);
+    };</script>`;
+  const { steps } = await open((method, url) => ({
+    body: url.pathname.endsWith("accountDetails.action")
+      ? details({ links: LINKS })
+      : method === "POST"
+        ? "<h1>List</h1>"
+        : picker.replace("<script>", statementForm() + "<script>"),
+  }));
+  assert.deepEqual(steps.at(-1), ["statement-list", "opened"]);
 });
 
 test("a statement form that is not the observed one is left alone", async () => {
@@ -350,10 +514,13 @@ test("a redirect to an unknown page is stopped and named, and later pages still 
     { accounts: 2 },
   );
   assert.ok(!requests.some((request) => request.includes("acceptTerms")));
-  assert.deepEqual(steps.slice(3, 5), [
-    ["statements", "route-refused"],
-    ["account-details-again", "opened"],
-  ]);
+  assert.deepEqual(
+    steps.filter(([name]) => name === "statements"),
+    [
+      ["statements", "route-refused"],
+      ["statements", "route-refused"],
+    ],
+  );
   assert.deepEqual(
     parsed.find(({ page, part }) => page === "statements" && part === "step").refused,
     [{ path: "/ibank/acceptTerms.action", query: ["token"] }],
@@ -379,10 +546,9 @@ test("a search button that is missing, disabled or not the only one sends nothin
   assert.deepEqual(
     steps.map(([, outcome]) => outcome),
     [
-      ...["opened", "search-missing", "search-missing", "link-missing"],
-      ...["opened", "search-ambiguous", "search-ambiguous", "link-missing"],
-      ...["opened", "search-failed", "search-failed", "link-missing"],
-      ...["opened", "search-missing", "search-missing", "link-missing"],
+      ...["opened", "search-missing", "opened", "search-ambiguous"],
+      ...["opened", "search-failed", "opened", "search-missing"],
+      ...Array(4).fill("link-missing"),
     ],
   );
 });
@@ -448,15 +614,11 @@ test("another tab sends nothing", async () => {
 test("a search waits for the new page, not for a changed fragment", async () => {
   const search =
     '<a href="#" onclick="setTimeout(() => this.closest(\'form\').submit(), 100)">Search</a>';
-  const { requests, parsed } = await open((method) => ({
-    body: details({ search, rows: method === "POST" ? row(["01/06/2024", "x"]) : "" }),
+  const { requests, histories } = await open((method) => ({
+    body: details({ search, rows: method === "POST" ? answered(ROWS) : "" }),
   }));
-  assert.equal(requests.filter((request) => request.startsWith("POST")).length, 2);
-  for (const name of ["date-range-1y", "date-range-7y"])
-    assert.equal(
-      parsed.find(({ page, part }) => page === name && part === "tables").items[0].rows,
-      1,
-    );
+  assert.equal(requests.filter((request) => request.startsWith("POST")).length, 1);
+  assert.equal(histories[0].transactions.length, 3);
 });
 
 test("a script's or an inner frame's write is refused and named; its reads pass", async () => {
@@ -481,7 +643,7 @@ test("an eStatement link that leads nowhere is not taken for the list", async ()
   const { steps } = await open(() => ({
     body: details({ links: '<a id="acctDetEStatement" href="#">View</a>' }),
   }));
-  assert.deepEqual(steps[3], ["statements", "link-unexpected"]);
+  assert.deepEqual(steps[2], ["statements", "link-unexpected"]);
 });
 
 test("a page check that hangs does not hold up the next step", async () => {

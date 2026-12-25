@@ -229,7 +229,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/sony-realised-gains.ts":
       "b1d9b8d794174e144f919376aa88bb56d4720434aec384141c5f15dc0c00b9a1",
     "poc/observation-pipeline/src/parsers/st-george.ts":
-      "278eeb68604bfd69d6a81fb0ed314a8559ffb90d4da023bc4918321c8cd013b3",
+      "0d59360ff19ae3c1f76f9f5f1f032cba37b35a312c131b778bfdca4f5d0b5cd1",
     "poc/observation-pipeline/src/parsers/util.ts":
       "15ecd270250b82e4009b0b0b05469f5030849a555a9b671f7062941c90cf49dd",
     "poc/observation-pipeline/src/parsers/v-point-pay.ts":
@@ -251,7 +251,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/scheduled-payment.ts":
       "c5780464419276cdaac1f49fa3610011872a1d17320e62718e83cc5acf897c68",
     "poc/observation-pipeline/src/st-george-contract.ts":
-      "768d352de3b50e4b4eebecf7c3eedba95d480fc3f877767cf54219dcede5091f",
+      "4e6d39954bea612b2d82cfb0be07e807618b795e05a543522fb89a9353c0a880",
     "poc/observation-pipeline/src/types.ts":
       "788f30258f5b92a28cd4f806d167d4bb816173e58b6103f277c9787d197e7bf7",
   },
@@ -1458,8 +1458,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "st-george-balances": {
-      version: "1.0.1",
-      codeDigest: "28dd8aebdc2f9151ec9f3c739bef68e52a96fac86abd37f0ccd355bf35c6f608",
+      version: "1.1.0",
+      codeDigest: "639c7ce43e38c6dcf5341752586298551bf4eb22c5e2ce3bef1b0d3902ffcffe",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1473,8 +1473,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "st-george-transactions": {
-      version: "1.0.1",
-      codeDigest: "28dd8aebdc2f9151ec9f3c739bef68e52a96fac86abd37f0ccd355bf35c6f608",
+      version: "1.1.0",
+      codeDigest: "639c7ce43e38c6dcf5341752586298551bf4eb22c5e2ce3bef1b0d3902ffcffe",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

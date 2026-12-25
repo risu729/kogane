@@ -2137,6 +2137,12 @@
         }
       ],
       "sha256": "03a5f77a1f17113af346c292403e20ed68e75203fd30489cf7c6d0b639747f0f"
+    },
+    {
+      "file": "0183_st_george_balances_policy_1_1_0.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "c49c8b84f3e56c483161a73e1b99b70c71b3de250b9ee73787941f874b5fd0cb"
     }
   ],
   "tables": [

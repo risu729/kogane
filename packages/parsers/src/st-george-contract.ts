@@ -19,6 +19,13 @@ export interface StGeorgeAccount {
   historyState: "observed" | "empty" | "unknown";
   pendingState: "empty" | "unknown";
   transactions: StGeorgeTransaction[];
+  /**
+   * The days (`YYYY-MM-DD`) the history search asked for. Null when it gave
+   * nothing and the rows are those of the first view; absent in a capture from
+   * before the search (2026-12-25).
+   */
+  historyFrom?: string | null;
+  historyTo?: string | null;
 }
 
 export interface StGeorgeSnapshot {
@@ -72,6 +79,11 @@ export function stGeorgeDate(value: string): string {
   return iso;
 }
 
+function day(value: unknown): string {
+  const iso = text(value, 10);
+  return stGeorgeDate(iso.split("-").reverse().join("/")) === iso ? iso : fail();
+}
+
 export function parseStGeorgeSnapshot(value: unknown): StGeorgeSnapshot {
   const root = object(value, ["schema", "observedAt", "currency", "currencyEvidence", "accounts"]);
   if (
@@ -95,6 +107,10 @@ export function parseStGeorgeSnapshot(value: unknown): StGeorgeSnapshot {
     return fail();
   const keys = new Set<string>();
   const accounts: StGeorgeAccount[] = root.accounts.map((input) => {
+    const searched =
+      typeof input === "object" &&
+      input !== null &&
+      ("historyFrom" in input || "historyTo" in input);
     const account = object(input, [
       "accountKey",
       "label",
@@ -105,6 +121,7 @@ export function parseStGeorgeSnapshot(value: unknown): StGeorgeSnapshot {
       "historyState",
       "pendingState",
       "transactions",
+      ...(searched ? ["historyFrom", "historyTo"] : []),
     ]);
     const accountKey = text(account.accountKey, 64);
     if (!/^[a-f0-9]{64}$/u.test(accountKey) || keys.has(accountKey)) return fail();
@@ -127,7 +144,7 @@ export function parseStGeorgeSnapshot(value: unknown): StGeorgeSnapshot {
       !["empty", "unknown"].includes(String(pendingState))
     )
       return fail();
-    if (!Array.isArray(account.transactions) || account.transactions.length > 500) return fail();
+    if (!Array.isArray(account.transactions) || account.transactions.length > 5_000) return fail();
     if ((historyState === "observed") !== account.transactions.length > 0) return fail();
     const transactions: StGeorgeTransaction[] = account.transactions.map((inputRow) => {
       const row = object(inputRow, [
@@ -150,6 +167,11 @@ export function parseStGeorgeSnapshot(value: unknown): StGeorgeSnapshot {
       stGeorgeMinor(balanceText);
       return { dateText, description, category, debitText, creditText, balanceText };
     });
+    const { historyFrom, historyTo } = account;
+    if (searched && (historyFrom !== null || historyTo !== null)) {
+      const [from, to] = [day(historyFrom), day(historyTo)];
+      if (from > to || historyState !== "observed") return fail();
+    }
     return {
       accountKey,
       label,
@@ -160,6 +182,12 @@ export function parseStGeorgeSnapshot(value: unknown): StGeorgeSnapshot {
       historyState: historyState as StGeorgeAccount["historyState"],
       pendingState: pendingState as StGeorgeAccount["pendingState"],
       transactions,
+      ...(searched
+        ? {
+            historyFrom: historyFrom as string | null,
+            historyTo: historyTo as string | null,
+          }
+        : {}),
     };
   });
   return {

@@ -130,6 +130,23 @@ test("summary rows never expand the limit of 500 transactions or discard valid b
   }
 });
 
+test("a history search's answer is read from its own table", async () => {
+  const searched = history.replaceAll("Synthetic purchase", "Synthetic interest");
+  const detail = await withPage(
+    "/ibank/accountDetails.action?index=2",
+    details.replace(
+      '<div id="transaction-all">',
+      `<div id="transaction-date-range">${searched}</div><div id="transaction-all">`,
+    ),
+    (page) => page.evaluate(extractAccountDetails, "transaction-date-range"),
+  );
+  assert.equal(detail.historyState, "observed");
+  assert.deepEqual(
+    detail.transactions.map(({ description }) => description),
+    ["Synthetic interest"],
+  );
+});
+
 test("masked account identity and arbitrary scripted anchor are refused", async () => {
   for (const html of [
     card.replace("12345678", "XXXX5678"),
@@ -200,16 +217,26 @@ test("an account shown outside the cards is not taken for none", async () => {
       '<ul id="tdList"><li><h2><a href="td.action">Savings</a></h2><dl><dt class="principal">Principal</dt><dd>$5</dd></dl></li></ul>',
       "unreadable",
     ],
-    ["<h2>Term&nbsp;Deposits</h2>", "unreadable"],
-    ['<h2><a href="td.action">Term\nDeposit</a></h2>', "unreadable"],
-    ["<p><strong>Term <b>Deposits</b></strong></p>", "unreadable"],
-    ["<section>Term deposits</section>", "unreadable"],
+    ["<h2>Term&nbsp;Deposits</h2><p>Balance</p><p>$5,000.00</p>", "unreadable"],
+    ["<p><strong>Term <b>Deposits</b></strong></p><div>01/02/2030</div>", "unreadable"],
+    ["<section>Term-deposit $5.00</section>", "unreadable"],
+    // An offer does not hide an account behind it.
+    [
+      "<p>Term deposits: earn more. Your term deposit</p><p>" +
+        "Synthetic ".repeat(18) +
+        "$5,000.00</p>",
+      "unreadable",
+    ],
+    // An offer, not an account: the page of 2026-12-25 named one.
+    ["<h2>Term deposits</h2><p>Earn 5.00% p.a. or 4.75 % for 12 months</p>", "unused"],
     ["<table><tr><td>Something</td></tr></table>", "unreadable"],
     ["<div hidden><table><tr><td>Term deposit</td></tr></table></div>", "unused"],
   ])
     assert.equal((await readPortfolio(card, rest)).termDeposit, expected, rest);
   // In the list, but not one of its cards.
-  assert.equal((await readPortfolio(card + "<div>Term deposits</div>")).termDeposit, "unreadable");
+  const { termDeposit, seen } = await readPortfolio(card + "<div>Term deposits $5.00</div>");
+  assert.equal(termDeposit, "unreadable");
+  assert.deepEqual(seen, ["amount", "mention"]);
 });
 
 test("a hidden account card cannot turn a partial portfolio into complete membership", async () => {
