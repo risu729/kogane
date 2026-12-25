@@ -506,7 +506,9 @@ release waited for it. The image has no Japanese font. Without one,
 Japanese text draws as missing-glyph boxes, which can be narrower than the real
 characters, and the overflow assertions then catch less. So
 `//apps/web:browser` downloads Noto Sans JP from a tag, checks its SHA-256 and
-fails when Fontconfig does not choose it for Japanese.
+fails when Fontconfig does not choose it for Japanese. It asks GitHub's raw host
+first and jsDelivr's copy of the same tag second: on 2026-12-25 the raw host
+answered 503 for longer than the retries lasted and failed a pull request's CI.
 
 [Standard public Ubuntu runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 provide four CPUs and 16 GB RAM; this repository is public. Mise defaults to
