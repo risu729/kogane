@@ -341,8 +341,8 @@ candidates
 This is an implemented input slice of
 [#550](https://github.com/risu729/kogane/issues/550), with synthetic validation,
 not production acceptance or Phase 4 completion. Old sealed correct matches stay
-unchanged, SMBC dates are not assigned an unobserved posting role, no non-card
-writer is enabled, and family/history coverage remains unknown.
+unchanged, SMBC dates are not assigned an unobserved posting role, and
+family/history coverage remains unknown.
 
 The reported state on a date lists the payments MyJCB's skip-payment page
 still scheduled as of the date, per captured page, beside the card statements
@@ -367,8 +367,12 @@ a net worth
 
 The executions SBI Securities lists become `trade` events by rule, with
 quantity, trade date and settlement date and no cost
-([ADR 0157](adr/0157-trade-events.md#the-writer)). Folding them into holdings on
-a date is open.
+([ADR 0157](adr/0157-trade-events.md#the-writer)). The reconstructed state folds
+them into the quantity of each holding by trade date. The page 振替・売買の記録
+(`/activity`) lists both kinds and takes a wrong transfer back
+([ADR 0081 amendment](adr/0081-ui-parity-through-mcp.md#amendment-one-event-kind-the-trade-date-basis-and-a-page-2026-12-24)).
+Still open: transfers between currencies, and a posting time for SMBC's card
+settlements.
 
 Issues: [#549](https://github.com/risu729/kogane/issues/549),
 [#550](https://github.com/risu729/kogane/issues/550),
