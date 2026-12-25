@@ -1,4 +1,12 @@
-// Default-scheduling Container deployment guards. No collector is invoked.
+// Container deployment guards. No collector is invoked.
+//
+// Every target has one application on the `default` scheduling policy. While a
+// collector moves to the `durable_object` policy (ADR 0043, amendment of
+// 2026-12-24), its Worker also declares a second class whose Durable Object
+// starts the container itself: the target's `managed` entry,
+// `{ className, appName }`. Cloudflare keeps that application under its
+// namespace ID, and its image belongs to the Worker version, so neither is
+// pinned here.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -64,6 +72,7 @@ export function requireExportsWrangler(version) {
 
 /** Only the exact three known v1 histories may become equivalent SQLite exports. */
 export function normalizeContainerRollback(target, config) {
+  if (target.managed) fail("rollback_predates_managed");
   if (!CONTAINER_TARGETS.includes(target)) fail("rollback_target_unknown");
   if (
     config.name !== target.worker ||
@@ -191,10 +200,12 @@ export function localContainerImages(root, target, inspect = dockerImageIdentity
     }
     configs.push(config);
   }
-  if (configs.length !== 1) fail("output_shape");
-  const config = configs[0];
+  if (target.managed && !configs.some((config) => config?.name === target.managed.appName))
+    fail("rollback_predates_managed");
+  if (configs.length !== (target.managed ? 2 : 1)) fail("output_shape");
+  const config = configs.find((entry) => entry?.name === target.appName);
   if (
-    config.name !== target.appName ||
+    config === undefined ||
     config.schedulingPolicy !== "default" ||
     config.maxInstances !== target.maxInstances ||
     config.instanceType !== "basic" ||
@@ -209,7 +220,35 @@ export function localContainerImages(root, target, inspect = dockerImageIdentity
     appName: target.appName,
     localTag: tag,
     ...inspect(tag),
+    ...(target.managed ? { managed: localManagedImage(target.managed, configs, inspect) } : {}),
   };
+}
+
+/** The one named image every managed application of this repository starts. */
+export const MANAGED_IMAGE_NAME = "collector";
+
+function localManagedImage(managed, configs, inspect) {
+  const config = configs.find((entry) => entry?.name === managed.appName);
+  const tag = config?.images?.[MANAGED_IMAGE_NAME]?.localReference;
+  if (
+    config?.schedulingPolicy !== "durable-object" ||
+    !same(Object.keys(config.images ?? {}), [MANAGED_IMAGE_NAME]) ||
+    typeof tag !== "string"
+  )
+    fail("managed_output_identity");
+  return { localTag: tag, ...inspect(tag) };
+}
+
+/** Every local tag a prepared target needs on the daemon that publishes it. */
+export function preparedImageTags(image) {
+  return [image.localTag, ...(image.managed ? [image.managed.localTag] : [])];
+}
+
+/** Whether the daemon still holds exactly the images recorded for the target. */
+export function samePreparedImages(image, inspect = dockerImageIdentity) {
+  return [image, ...(image.managed ? [image.managed] : [])].every((entry) =>
+    sameDockerImageIdentity(entry, inspect(entry.localTag)),
+  );
 }
 
 export function verifyLocalContainerImages(recorded, actual) {
@@ -236,6 +275,96 @@ export function isBasicApplicationConfiguration(config) {
   );
 }
 
+function namespaceBindings(target, bindings, className) {
+  return bindings.filter(
+    (b) =>
+      b.type === "durable_object_namespace" &&
+      b.class_name === className &&
+      (b.script_name === undefined || b.script_name === target.worker),
+  );
+}
+
+function boundNamespaceId(target, bindings, className) {
+  const found = namespaceBindings(target, bindings, className);
+  if (found.length !== 1 || !/^[a-f0-9]{32}$/u.test(found[0].namespace_id ?? ""))
+    fail("namespace_binding");
+  return found[0].namespace_id;
+}
+
+/** `null` while the active Worker version does not have the managed class yet. */
+function managedNamespaceId(target, bindings) {
+  if (!Array.isArray(bindings)) fail("namespace_binding_set");
+  if (namespaceBindings(target, bindings, target.managed.className).length === 0) return null;
+  return boundNamespaceId(target, bindings, target.managed.className);
+}
+
+/**
+ * The managed application of the active Worker version: `null` before the
+ * version that adds its class, otherwise the namespace, the image that version
+ * carries, and whether the application exists. Wrangler creates it after the
+ * Worker upload, so a publication that stopped in between leaves a version
+ * without one; the next publication creates it.
+ */
+export function managedSnapshot(target, resources, app, accountId) {
+  const namespaceId = managedNamespaceId(target, resources?.bindings);
+  const containers = resources?.script_runtime?.containers;
+  const declared = Array.isArray(containers)
+    ? containers.filter((entry) => entry?.name === target.managed.appName)
+    : [];
+  if (namespaceId === null) {
+    if (declared.length > 0) fail("managed_version");
+    return null;
+  }
+  if (
+    declared.length !== 1 ||
+    declared[0].class_name !== target.managed.className ||
+    !same(Object.keys(declared[0].images ?? {}), [MANAGED_IMAGE_NAME])
+  )
+    fail("managed_version");
+  const image = declared[0].images[MANAGED_IMAGE_NAME];
+  if (typeof image !== "string" || !managedImagePattern(target).test(image))
+    fail("managed_version");
+  if (
+    app !== null &&
+    (app.id !== namespaceId ||
+      app.name !== target.managed.appName ||
+      app.account_id !== accountId ||
+      app.scheduling_policy !== "durable_object" ||
+      app.durable_objects?.namespace_id !== namespaceId)
+  )
+    fail("managed_application_identity");
+  return { namespaceId, image, application: app !== null };
+}
+
+/**
+ * Unlike a `default` application's image, a named image keeps the local
+ * build's whole repository name in the registry.
+ */
+const managedImagePattern = (target) =>
+  new RegExp(
+    `^registry\\.cloudflare\\.com/[a-z0-9_-]{1,64}/cloudflare-build/[a-f0-9]{12}/${target.managed.appName}-${MANAGED_IMAGE_NAME}@sha256:[a-f0-9]{64}$`,
+    "u",
+  );
+
+/** Whether the publication that `snapshot` describes still lacks its application. */
+export function managedApplicationPending(target, snapshot) {
+  return target.managed !== undefined && snapshot.managed?.application !== true;
+}
+
+/** Prove that the live version starts the image this release built. */
+export async function verifyManagedRegistryImage({ target, image, snapshot, ...options }) {
+  if (!target.managed) return;
+  const repository = image.managed?.localTag?.replace(/:[^:/]+$/u, "");
+  if (!repository || !snapshot.managed) fail("managed_version");
+  await verifyRegistryImage({
+    ...options,
+    target: { appName: repository },
+    image: snapshot.managed.image,
+    imageId: image.managed.imageId,
+    imageIdKind: image.managed.imageIdKind,
+  });
+}
+
 /** Capture only operational IDs and configuration; no health/provider text. */
 export function applicationSnapshot(target, app, bindings, accountId) {
   if (
@@ -248,22 +377,20 @@ export function applicationSnapshot(target, app, bindings, accountId) {
     !same(app.constraints?.regions, ["APAC"])
   )
     fail("application_identity");
+  // The class of a managed application is absent until its first publication.
+  const classes =
+    target.managed && managedNamespaceId(target, bindings) !== null
+      ? [...target.classes, target.managed.className]
+      : target.classes;
   if (
     !Array.isArray(bindings) ||
-    bindings.filter((b) => b.type === "durable_object_namespace").length !== target.classes.length
+    bindings.filter((b) => b.type === "durable_object_namespace").length !== classes.length
   )
     fail("namespace_binding_set");
-  const namespaces = target.classes.map((className) => {
-    const found = bindings.filter(
-      (b) =>
-        b.type === "durable_object_namespace" &&
-        b.class_name === className &&
-        (b.script_name === undefined || b.script_name === target.worker),
-    );
-    if (found.length !== 1 || !/^[a-f0-9]{32}$/u.test(found[0].namespace_id ?? ""))
-      fail("namespace_binding");
-    return { className, namespaceId: found[0].namespace_id };
-  });
+  const namespaces = target.classes.map((className) => ({
+    className,
+    namespaceId: boundNamespaceId(target, bindings, className),
+  }));
   if (
     app.durable_objects?.namespace_id !==
     namespaces.find((n) => n.className === target.className).namespaceId
@@ -295,6 +422,11 @@ export function applicationSnapshot(target, app, bindings, accountId) {
 export function verifyApplicationIdentity(before, after) {
   for (const key of ["name", "appId", "appName", "namespaces"])
     if (!same(before[key], after[key])) fail("namespace_changed");
+  // A managed class may appear, but never disappear or move to another
+  // namespace. Its application can read as absent for a moment (ADR 0060,
+  // amendment of 2026-12-12), so the publication reads await it instead.
+  if (before.managed && before.managed.namespaceId !== after.managed?.namespaceId)
+    fail("namespace_changed");
 }
 
 /** Unknown allocation entries are never evidence, including inactive zero-percent entries. */
@@ -342,7 +474,8 @@ export function verifyApplicationBaseline(before, current, versions) {
   if (
     current.workerVersion !== before.workerVersion ||
     current.version !== before.version ||
-    current.image !== before.image
+    current.image !== before.image ||
+    current.managed?.application !== before.managed?.application
   )
     fail("baseline_changed");
   verifyApplicationVersions(versions);
@@ -369,6 +502,7 @@ export async function waitForApplicationRollout(
         (snapshot.version !== publication.version || snapshot.image !== publication.image)
       )
         fail("rollout_pending");
+      if (publication?.managed && !snapshot.managed?.application) fail("rollout_pending");
       verifyApplicationRollout(snapshot, versions);
       return snapshot;
     } catch (error) {
@@ -673,6 +807,7 @@ export function apiOperation(path, body) {
     )
       return "worker_version";
   }
+  if (/^containers\/applications\/[a-f0-9]{32}$/u.test(path)) return "managed_application";
   fail("api_request_unknown");
 }
 
@@ -718,6 +853,8 @@ export function cloudflareApi({
       reject("api_unavailable");
     }
     if (deadline !== undefined && now() >= deadline) fail("rollout_pending");
+    // Absent until the publication that adds the class has created it.
+    if (operation === "managed_application" && response.status === 404) return null;
     // Production credentials POST returns 201; every GET still requires 200.
     if (
       response.status !== 200 &&
@@ -767,10 +904,17 @@ export async function readApplication(target, api, accountId) {
     `workers/scripts/${target.worker}/versions/${allocation[0].version_id}`,
   );
   const app = await api(`containers/applications/${target.appId}`);
-  return {
-    ...applicationSnapshot(target, app, version.resources?.bindings, accountId),
-    workerVersion: allocation[0].version_id,
-  };
+  const snapshot = applicationSnapshot(target, app, version.resources?.bindings, accountId);
+  const managed = target.managed
+    ? { managed: await readManaged(target, version.resources, api, accountId) }
+    : {};
+  return { ...snapshot, ...managed, workerVersion: allocation[0].version_id };
+}
+
+async function readManaged(target, resources, api, accountId) {
+  const namespaceId = managedNamespaceId(target, resources?.bindings);
+  const app = namespaceId === null ? null : await api(`containers/applications/${namespaceId}`);
+  return managedSnapshot(target, resources, app, accountId);
 }
 
 function quietExec(binary, args, options = {}) {
@@ -1073,6 +1217,14 @@ async function main() {
           image: current.image,
           imageId: image.imageId,
           imageIdKind: image.imageIdKind,
+          registryNamespace,
+          deadline,
+          ...credentials,
+        });
+        await verifyManagedRegistryImage({
+          target,
+          image,
+          snapshot: current,
           registryNamespace,
           deadline,
           ...credentials,

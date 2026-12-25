@@ -1093,9 +1093,10 @@ statement months), not rows of a confirmed statement, and not a balance.
   2026-11-21: the reported state on a date lists them, never added or matched,
   [ADR 0019's scheduled payments amendment](0019-dated-reported-state.md#scheduled-payments-amendment--2026-11-21)).
   A candidate release of this parser is not compared by release adoption, whose
-  comparison reads the four older tables only. The kind has no identity run or
-  account mapping. Whether the headings use half-width parentheses was recorded
-  as half-width and is matched exactly.
+  comparison reads the four older tables only (removed on 2026-12-25,
+  [ADR 0162](0162-remove-release-candidates.md)). The kind has no identity run
+  or account mapping. Whether the headings use half-width parentheses was
+  recorded as half-width and is matched exactly.
 
 ### Verification
 

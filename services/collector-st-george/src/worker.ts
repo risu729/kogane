@@ -98,13 +98,6 @@ export default {
     // `ScheduledCollection` binding. There is no public trigger.
     return Response.json({ error: "not-found" }, { status: 404 });
   },
-  async scheduled(controller, env): Promise<void> {
-    // A platform retry must not create a second bank login attempt.
-    controller.noRetry();
-    const state = env.SESSION_STATE.get(env.SESSION_STATE.idFromName("st-george"));
-    const response = await state.fetch(new Request("https://state/trigger", { method: "POST" }));
-    if (!response.ok) throw new Error("st-george-collection-not-completed");
-  },
 } satisfies ExportedHandler<Env>;
 
 function collectionConfiguration(env: Env) {

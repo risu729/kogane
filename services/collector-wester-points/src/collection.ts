@@ -7,6 +7,7 @@ import { readWesterPointsBalance } from "../../../packages/domain/src/wester";
 export const FAILURES = [
   "browser-unavailable",
   "login-form-unsupported",
+  "login-not-submitted",
   "login-unconfirmed",
   "verification-required",
   "navigation-failed",
@@ -62,7 +63,7 @@ export async function collect(
   now: () => number = Date.now,
   signal?: AbortSignal,
 ): Promise<Collection> {
-  const deadline = Date.parse(startedAt) + 120_000;
+  const deadline = Date.parse(startedAt) + 240_000;
   const proceed = () => {
     signal?.throwIfAborted();
     if (now() >= deadline) throw new WesterFailure("run-deadline");

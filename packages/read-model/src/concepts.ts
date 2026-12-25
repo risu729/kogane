@@ -50,8 +50,7 @@ export const successfulParses = {
  * membership in `published_parse_runs`, the adoption pointer per (artifact,
  * parser) that the observation-pipeline writer moves in the same transaction
  * that marks a run `ok` (docs/publication-gate.md). A successful run that is
- * not published is not current, whatever its supersession pointer says; that
- * is what keeps a future candidate result out of every normal read.
+ * not published is not current, whatever its supersession pointer says.
  */
 export const publishedParses = {
   relation: "published_parse_runs",

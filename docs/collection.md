@@ -932,10 +932,11 @@ says that no mile expires, the balance is still stored and the run logs
 ### Recruit ID (`services/collector-recruit`, `kogane-recruit-collector`)
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
-`point.recruit.co.jp` with a fresh Browser Run session each and the login from
-Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170
-seeds two disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05
-JST. Each run submits the normal login form once and stops on any other page.
+`point.recruit.co.jp` with a fresh Browser Run session each
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170 seeds two
+disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
+signs in once with a passkey signature from Recludat and stops on any other
+page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |
@@ -950,9 +951,10 @@ one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
 
 ### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
 
-The [Worker](../services/collector-wester-points/README.md) reads its login from
-Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
-with a fresh Browser Run session and reads the
+The [Worker](../services/collector-wester-points/README.md) signs in once with a
+passkey signature from Recludat
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)) in a fresh Browser Run
+session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
 CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
 the run.
@@ -1002,11 +1004,11 @@ unit, except that the points need the usage history's way back to the menu
 ### Sumishin SBI Net Bank (`services/collector-sumishin-sbi-bank`, `kogane-sumishin-sbi-bank-collector`)
 
 The [Worker](../services/collector-sumishin-sbi-bank/README.md) signs in once
-with a passkey signature in a fresh Browser Run session, opens the balance,
+in a fresh Browser Run session, where Recludat signs the page's passkey request
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)), opens the balance,
 statement and point pages and keeps the JSON
 [the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
 without the customer number. CORE 0186 seeds a disabled daily job at 07:40 JST.
-Nothing supplies the signature yet, so a run ends as `not-configured`.
 
 Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
 `balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`

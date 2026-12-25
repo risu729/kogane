@@ -112,7 +112,7 @@ describe("one WESTER Points inquiry", () => {
     expect(calls).toEqual(["login", "close"]);
     calls.length = 0;
     let time = clock();
-    const late = await run({ ...over, signIn: async () => void (time += 120_000) }, () => time);
+    const late = await run({ ...over, signIn: async () => void (time += 240_000) }, () => time);
     expect(late.result).toEqual({ error: "run-deadline" });
     expect(calls).toEqual(["close"]);
   });

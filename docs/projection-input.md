@@ -84,16 +84,15 @@ D1 counts rows written by triggers in `meta.changes` (workerd's `rowsWritten`),
 and `packages/storage-d1`'s `bun:sqlite` double counts the same way (it reads
 `total_changes()`). A statement that writes one ledger row therefore reports
 **two** changes: the row and the revision bump. Nothing may derive a business
-count from `meta.changes` on a ledger table. The three places that did now
-count the rows their statement returns instead (`RETURNING`): the repaired
-publications in `packages/storage-d1/src/atomic/publication.ts`,
-`pointersMoved` in `services/processor/src/release-adoption.ts`, and
-the sealed runs in `packages/storage-d1/src/core/identity-store.ts`. Guards that
-only ask "did this match a row?" are unaffected, and no guard that requires
-exactly one row sits on a ledger table. `projection-input.test.ts` ("D1 counts
-the revision bump in meta.changes") shows the two-versus-one count under
-Miniflare, and `packages/storage-d1/test/decision-commit.test.ts` shows it for
-a commit batch, so the reason is on record.
+count from `meta.changes` on a ledger table. The places that did now count the
+rows their statement returns instead (`RETURNING`): the repaired publications in
+`packages/storage-d1/src/atomic/publication.ts` and the sealed runs in
+`packages/storage-d1/src/core/identity-store.ts`. Guards that only ask "did this
+match a row?" are unaffected, and no guard that requires exactly one row sits on
+a ledger table. `projection-input.test.ts` ("D1 counts the revision bump in
+meta.changes") shows the two-versus-one count under Miniflare, and
+`packages/storage-d1/test/decision-commit.test.ts` shows it for a commit batch,
+so the reason is on record.
 
 Every remaining `meta.changes` reader in `services/**` and `packages/**`, with
 the table its statement writes, as audited for this change:
@@ -102,7 +101,6 @@ the table its statement writes, as audited for this change:
 | -------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------- |
 | `worker.ts` parse claim, replay plans, job inserts                                           | `observation_parse_jobs`, `observation_replay_plans` | truthiness / sum, excluded tables |
 | `worker.ts` publish batch `[0]`                                                              | `parse_runs` (ledger)                                | truthiness only (`2` is truthy)   |
-| `release-adoption.ts` activation and rollback fence `[0]`                                    | `active_releases`                                    | truthiness                        |
 | `reconciliation-job.ts` proposal insert                                                      | `reconciliation_proposals`                           | `=== 1`, not in the ledger        |
 | `reconciliation-commands.ts`, storage-d1 `identity-commands.ts` `[0]`                        | `decision_operations`                                | `=== 1`, not in the ledger        |
 | storage-d1 `decision-outbox.ts` completion and receipt publication                           | `decision_outbox`, `operation_receipts`              | `=== 1` / sum, excluded tables    |

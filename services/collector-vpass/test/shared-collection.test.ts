@@ -28,7 +28,7 @@ import {
   vpassCardRunPlan,
   type VpassCardRun,
 } from "../src/shared-collection";
-import worker from "../src/worker";
+import { alarmCollection } from "../src/worker";
 import { vpassStatementPage } from "../../../packages/parsers/src/parsers/vpass";
 
 const sessionRunId = "2026-09-11T21-00-00-000Z";
@@ -1062,14 +1062,11 @@ describe("G1-15 shared mode writes once", () => {
             return Response.json({ status: "sealed" });
           },
         },
-      } as unknown as Parameters<typeof worker.scheduled>[1];
+      } as unknown as Parameters<typeof alarmCollection>[0];
       try {
-        await expect(
-          worker.scheduled(
-            { scheduledTime: Date.parse("2026-09-05T00:00:00Z") } as ScheduledController,
-            env,
-          ),
-        ).rejects.toThrow("Missing Worker secret");
+        expect(
+          (await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"))).status,
+        ).toBe("failed");
         expect(legacyWrites).toBe(0);
         expect(enqueued).toBe(0);
         expect(imports).toBe(0);

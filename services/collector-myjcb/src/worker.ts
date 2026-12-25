@@ -46,16 +46,6 @@ export default {
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
-  async scheduled(_controller, env): Promise<void> {
-    {
-      const shared = await runSharedCollection(env, "scheduled");
-      // A run whose terminal was not written is not a finished run (G1-01).
-      if (sharedRunFailed(shared)) {
-        throw new Error(`MyJCB shared collection did not complete; run=${shared.runId}`);
-      }
-      return;
-    }
-  },
 } satisfies ExportedHandler<MyJcbEnv>;
 interface SharedResult {
   readonly runId: string;
@@ -69,12 +59,6 @@ interface SharedResult {
   }[];
   readonly persistence: string;
   readonly terminalKey: string;
-}
-function sharedRunFailed(result: SharedResult): boolean {
-  return (
-    result.status === "failed" ||
-    (result.persistence !== "persisted" && result.persistence !== "already_persisted")
-  );
 }
 /**
  * The shared-target run (unified plan U09): the same collection, persisted to

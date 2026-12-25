@@ -15,12 +15,12 @@ const recludat = services[0]!;
 const VAULT = `
 import { WorkerEntrypoint } from "cloudflare:workers";
 export class KoganeLogin extends WorkerEntrypoint {
-  async login(token) {
+  async assertion(token, request) {
     const { consumer, url } = this.ctx.props;
     if (token !== "synthetic-token" || consumer !== "kogane") return { status: "refused" };
     if (url !== "https://point.recruit.co.jp/member/OIDCLogin/index/") return { status: "none" };
-    const { MEMBER_ID: username, PASSWORD: password } = this.env;
-    return { status: "ok", logins: [{ username, password }] };
+    return { status: "ok", assertion: { credentialId: "aWQ", clientDataJSON: request.challenge,
+      authenticatorData: "ZGF0YQ", signature: "c2ln", userHandle: "dXNlcg" } };
   }
 }
 export default {};
@@ -51,7 +51,6 @@ export default defineConfig({
             compatibilityDate: "2026-09-07",
             modules: true,
             script: VAULT,
-            bindings: { MEMBER_ID: "synthetic@example.invalid", PASSWORD: "syntheticpassword" },
           },
         ],
       },

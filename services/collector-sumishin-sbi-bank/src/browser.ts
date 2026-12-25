@@ -6,6 +6,7 @@ import puppeteer, {
 } from "@cloudflare/puppeteer";
 import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { installPasskeyBridge } from "../../../packages/collection/src/passkey-bridge";
+import { signatureFinder } from "../../../packages/collection/src/single-submit";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { SbiBankFailure, type Answer, type Failure, type MemberSession } from "./collection";
 import { arrival, control } from "./page";
@@ -14,7 +15,8 @@ import { afterSignIn, API, BALANCE, POINTS, STATEMENT } from "./reads";
 const ORIGIN = "https://www.netbk.co.jp";
 const LOGIN = ORIGIN + "/contents/pages/wpl010101E/i010101CT/DI01010240";
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 30_000 };
-/** The page is still drawing one month when its answer has arrived. */
+/** The page still works on an answer that has arrived: it draws a month, or
+ * makes its passkey offer. */
 const DRAWN_MS = 700;
 type Trace = ReturnType<typeof createTrace>;
 
@@ -44,21 +46,19 @@ function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<
  */
 async function limitRequests(browser: Browser, page: Page, trace: Trace) {
   const client = await browser.target().createCDPSession();
-  let signature: string | undefined;
+  let holds = (_text: string) => false;
   let sent = false;
   let reading = false;
-  // A page may write base64 or base64url, and a form escapes both.
-  const plain = (text: string) => text.replace(/%2B|\+/giu, "-").replace(/%2F|\//giu, "_");
   client.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
     const { method, url } = request;
-    const carries =
-      signature !== undefined && plain(url + (request.postData ?? "")).includes(signature);
+    const carries = holds(url) || holds(request.postData ?? "");
     const next =
       carries && sent
         ? "stop"
         : reading
           ? afterSignIn(method, url, resourceType === "Document")
           : "send";
+    if (carries && next === "send") trace.count("signature-sent", 1);
     sent ||= carries;
     if (next !== "send") trace.response({ url: url.split(/[?#]/u)[0], method, status: 0 });
     const done =
@@ -77,8 +77,8 @@ async function limitRequests(browser: Browser, page: Page, trace: Trace) {
   await tab.send("Network.setBypassServiceWorker", { bypass: true });
   await client.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   return {
-    onSignature: (value: string) => {
-      signature = value;
+    onSignature: (signature: string) => {
+      holds = signatureFinder(signature);
     },
     onlyReads: () => {
       reading = true;
@@ -86,14 +86,14 @@ async function limitRequests(browser: Browser, page: Page, trace: Trace) {
   };
 }
 
-/** The answer one of the page's own requests gets while `action` runs. The site
- * asks another host, so a preflight goes to the same address first. */
-async function answerTo(
+/** Waits until one of the page's own requests is answered while `action` runs.
+ * The site asks another host, so a preflight goes to the same address first. */
+async function answered(
   page: Page,
   path: string,
   action: () => Promise<unknown>,
   query: Record<string, string> = {},
-): Promise<Answer> {
+) {
   const wanted = (response: HTTPResponse) => {
     const url = new URL(response.url());
     return (
@@ -107,6 +107,11 @@ async function answerTo(
     action(),
   ]);
   if (!response.ok()) throw new Error("answer-refused");
+  return response;
+}
+
+async function answerTo(...request: Parameters<typeof answered>): Promise<Answer> {
+  const response = await answered(...request);
   return {
     query: Object.fromEntries(new URL(response.url()).searchParams),
     body: await response.json(),
@@ -170,13 +175,19 @@ export async function openSession(
   refused.catch(() => {});
   // A signature that comes after the sign-in was given up is not used.
   let waiting = true;
+  // None is asked for before the link was pressed, also when the page asks on
+  // opening. So a login page that fails has used no signature.
+  let onPressed = () => {};
+  const pressed = new Promise<void>((resolve) => (onPressed = resolve));
   try {
     const { page, onlyReads } = await step(trace, "member-tab", "browser-unavailable", async () => {
       const tab = await browser.newPage();
       await tab.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
       const { onSignature, onlyReads } = await limitRequests(browser, tab, trace);
-      await installPasskeyBridge(tab, ORIGIN, async (request) => {
+      const answer: SignPasskey = async (request) => {
         try {
+          await pressed;
+          if (!waiting) throw new SbiBankFailure("login-unconfirmed");
           const assertion = await sign(request);
           if (!waiting) throw new SbiBankFailure("login-unconfirmed");
           for (const value of Object.values(assertion)) if (value) trace.secret(value);
@@ -190,6 +201,9 @@ export async function openSession(
           onRefusal();
           throw refusal;
         }
+      };
+      await installPasskeyBridge(tab, ORIGIN, answer, {
+        onAnswer: (taken) => trace.count("signature-taken", taken ? 1 : 0),
       });
       return { page: tab, onlyReads };
     });
@@ -212,13 +226,22 @@ export async function openSession(
       async signIn() {
         try {
           await step(trace, "login-page", "login-form-unsupported", async () => {
-            const response = await page.goto(LOGIN, NAV);
-            if (!response?.ok()) throw new Error("login-page");
-            await press(page, "パスキーでログイン");
+            // The link is there before the page listens to it. The page is
+            // ready once it has made its own offer.
+            await answered(page, "login/v1/doAutoFilLogin", async () => {
+              const response = await page.goto(LOGIN, NAV);
+              if (!response?.ok()) throw new Error("login-page");
+            });
+            await new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
+            // This answer has what the passkey is to sign.
+            await answered(page, "login/v1/doPasskeyLogin", () =>
+              press(page, "パスキーでログイン"),
+            );
           });
           await step(trace, "member-login", "login-unconfirmed", async () => {
-            // The signature is made within this time too.
-            const settled = page.waitForFunction(arrival, { timeout: 60_000, polling: 250 });
+            onPressed();
+            // The signature, which can take a minute, is made within this time too.
+            const settled = page.waitForFunction(arrival, { timeout: 90_000, polling: 250 });
             settled.catch(() => {});
             const handle = await Promise.race([settled, refused]);
             if ((await handle.jsonValue()) === "challenge")
@@ -226,6 +249,7 @@ export async function openSession(
           });
         } finally {
           waiting = false;
+          onPressed();
           onlyReads();
         }
       },

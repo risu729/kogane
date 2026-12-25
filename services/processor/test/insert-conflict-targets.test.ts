@@ -13,7 +13,6 @@
 import { afterAll, expect } from "bun:test";
 import {
   LEGACY_METADATA_RELEASE,
-  MANIFEST_METADATA_RELEASE,
   extractMetadata,
   persistProjection,
 } from "../src/metadata-extractors/index.ts";
@@ -166,7 +165,6 @@ const extraction = (inputs: MetadataExtraction["inputs"]): MetadataExtraction =>
   status: "ok",
   output: { mime: null, period: "synthetic-period", statementState: "synthetic-state" },
   inputs,
-  inputDigest: "b".repeat(64),
   manifestArtifactId: null,
 });
 const NOW = "2026-11-19T00:00:00.000Z";
@@ -181,20 +179,8 @@ test("a recomputed metadata projection and its inputs are one row each", async (
     balance,
   );
   const computed = extraction([{ artifactId: 630, role: "subject", rawSha256: "a".repeat(64) }]);
-  const first = await persistProjection(
-    env.DB,
-    artifact(630),
-    MANIFEST_METADATA_RELEASE,
-    computed,
-    NOW,
-  );
-  const second = await persistProjection(
-    env.DB,
-    artifact(630),
-    MANIFEST_METADATA_RELEASE,
-    computed,
-    NOW,
-  );
+  const first = await persistProjection(env.DB, artifact(630), computed, NOW);
+  const second = await persistProjection(env.DB, artifact(630), computed, NOW);
   expect(second).toBe(first);
   expect(
     await count("SELECT count(*) n FROM metadata_projections WHERE fetch_artifact_id=630"),
@@ -219,7 +205,6 @@ test("a metadata projection or input the schema refuses raises instead of being 
     persistProjection(
       env.DB,
       artifact(631),
-      MANIFEST_METADATA_RELEASE,
       { ...extraction([]), status: "refused" as never },
       NOW,
     ),
@@ -233,7 +218,6 @@ test("a metadata projection or input the schema refuses raises instead of being 
     persistProjection(
       env.DB,
       artifact(631),
-      MANIFEST_METADATA_RELEASE,
       extraction([
         { artifactId: 631, role: "subject", rawSha256: "a".repeat(64) },
         { artifactId: 631, role: "collector_manifest", rawSha256: null as never },
@@ -253,7 +237,6 @@ test("a metadata projection or input the schema refuses raises instead of being 
   const id = await persistProjection(
     env.DB,
     artifact(631),
-    MANIFEST_METADATA_RELEASE,
     extraction([
       { artifactId: 631, role: "subject", rawSha256: "a".repeat(64) },
       { artifactId: 631, role: "collector_manifest", rawSha256: "c".repeat(64) },
@@ -286,7 +269,6 @@ test("an input refused after its projection was written raises without adding to
   const first = await persistProjection(
     env.DB,
     artifact(634),
-    MANIFEST_METADATA_RELEASE,
     extraction([{ artifactId: 634, role: "subject", rawSha256: "a".repeat(64) }]),
     NOW,
   );
@@ -296,7 +278,6 @@ test("an input refused after its projection was written raises without adding to
     persistProjection(
       env.DB,
       artifact(634),
-      MANIFEST_METADATA_RELEASE,
       extraction([
         { artifactId: 634, role: "subject", rawSha256: "a".repeat(64) },
         { artifactId: 634, role: "collector_manifest", rawSha256: null as never },
@@ -329,15 +310,9 @@ test("a projection an earlier writer left without its inputs gets them from the 
       (fetch_artifact_id,extractor_release,input_digest,output_json,output_digest,status,created_at)
       VALUES(635,?,?,'{}','synthetic','ok',?)`,
   )
-    .bind(MANIFEST_METADATA_RELEASE, computed.inputDigest, NOW)
+    .bind(LEGACY_METADATA_RELEASE, "unknown", NOW)
     .run();
-  const id = await persistProjection(
-    env.DB,
-    artifact(635),
-    MANIFEST_METADATA_RELEASE,
-    computed,
-    NOW,
-  );
+  const id = await persistProjection(env.DB, artifact(635), computed, NOW);
   expect(
     await count("SELECT count(*) n FROM metadata_projections WHERE fetch_artifact_id=635"),
   ).toBe(1);
@@ -369,15 +344,15 @@ test("the legacy extractor keeps an artifact's first metadata row, and a refused
       throw new Error("synthetic_no_read");
     },
   };
-  await extractMetadata(context, artifact(632), LEGACY_METADATA_RELEASE);
-  await extractMetadata(context, artifact(632), LEGACY_METADATA_RELEASE);
+  await extractMetadata(context, artifact(632));
+  await extractMetadata(context, artifact(632));
   expect(
     await count("SELECT count(*) n FROM observation_artifact_metadata WHERE fetch_artifact_id=632"),
   ).toBe(1);
   // The table has no CHECK today; one a later migration adds is not skipped.
   await refuse("observation_artifact_metadata", "fetch_artifact_id<>633");
   try {
-    await expect(extractMetadata(context, artifact(633), LEGACY_METADATA_RELEASE)).rejects.toThrow(
+    await expect(extractMetadata(context, artifact(633))).rejects.toThrow(
       /CHECK constraint failed/u,
     );
   } finally {
@@ -390,7 +365,7 @@ test("the legacy extractor keeps an artifact's first metadata row, and a refused
 
 test("a registered release is skipped by its id and counted once; a refused release raises", async () => {
   const parser = PARSERS[0]!;
-  const identity = await releaseIdentity(parser, LEGACY_METADATA_RELEASE);
+  const identity = await releaseIdentity(parser);
   // The deployed registry, registered (the sweeps above may already have done
   // it, unless an earlier file's sweep set this isolate's once-only flag),
   // then registered again: the second pass writes and counts nothing.
@@ -404,12 +379,24 @@ test("a registered release is skipped by its id and counted once; a refused rele
   // A new release: written once, then skipped by its id.
   const synthetic: RegisteredRelease = {
     parser,
-    metadataExtractorRelease: LEGACY_METADATA_RELEASE,
     ...identity,
     releaseId: `${parser.name}-${parser.version}-${"c".repeat(16)}`,
   };
   expect((await releaseInsert(env.DB, synthetic, NOW).run()).meta.changes).toBe(1);
   expect((await releaseInsert(env.DB, synthetic, NOW).run()).meta.changes).toBe(0);
+  // Other code under a name and version that exist: a parser change needs a
+  // version bump.
+  await expect(
+    releaseInsert(
+      env.DB,
+      {
+        ...synthetic,
+        releaseId: `${parser.name}-${parser.version}-${"e".repeat(16)}`,
+        manifest: { ...identity.manifest, codeDigest: "f".repeat(64) },
+      },
+      NOW,
+    ).run(),
+  ).rejects.toThrow(/code digest changed without a version change/u);
   // A manifest without its code digest: `OR IGNORE` skipped it with no error.
   const refused: RegisteredRelease = {
     ...synthetic,

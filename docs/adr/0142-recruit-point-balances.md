@@ -94,6 +94,11 @@ about 2,000 POSTs before the run gave up. The Worker therefore intercepts
 requests, lets one login POST through at the guarded submit and stops any other,
 before it or after it.
 
+Since 2026-12-25 the Worker submits no form: it signs in with a passkey
+signature
+([ADR 0160](0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets)),
+and one request with the signature may leave the browser.
+
 The Worker does not hide that its browser is automated. If the provider answers
 the sign-in with a check, the run ends and the jobs stay disabled.
 

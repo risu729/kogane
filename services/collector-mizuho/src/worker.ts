@@ -189,15 +189,6 @@ export function createHandler(overrides: Partial<Dependencies> = {}) {
       const result = await execute(env);
       return scheduledResult(result.body);
     },
-    async scheduled(controller: ScheduledController, env: Env): Promise<void> {
-      // A failed daily invocation must not submit the password again through
-      // a platform retry; the next configured daily event is independent.
-      controller.noRetry();
-      const result = await execute(env);
-      // execute logs safe phases and one result for every entrypoint,
-      // including the service-binding alarm path used by production.
-      if (result.httpStatus === 502) throw new Error("mizuho-scheduled-collection-failed");
-    },
   } satisfies ExportedHandler<Env> & { alarmCollection(env: Env): Promise<ScheduledResult> };
 }
 

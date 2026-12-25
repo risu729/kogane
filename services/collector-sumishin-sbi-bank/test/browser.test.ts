@@ -23,6 +23,7 @@ import {
   dataPage,
   homePath,
   LOGIN_PAGE,
+  loginLink,
   monthAnswer,
   pointsAnswer,
   STATEMENT_PAGE,
@@ -165,6 +166,8 @@ beforeEach(() => {
     [PAGES + "wpl021103/i021103CT/DI02110300"]: dataPage("wpl021103/v1/doShow", "POST"),
   };
   api = {
+    "login/v1/doAutoFilLogin": () => ({}),
+    "login/v1/doPasskeyLogin": () => ({}),
     login: () => ({ next: homePath }),
     "wpl020101A/v1/doInit": balanceAnswer,
     "wpl020201/v2/doInit": () => ({ params: {} }),
@@ -195,6 +198,12 @@ const open = (sign: SignPasskey = signs, beforeLogin = async () => {}) =>
       sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
     }),
   );
+/** The values the trace has under this name. */
+const counted = (wanted: string) =>
+  lines
+    .map((line) => JSON.parse(line))
+    .filter(({ kind, name }) => kind === "count" && name === wanted)
+    .map(({ value }) => value);
 const code = (task: Promise<unknown>) =>
   task.then(
     () => "completed",
@@ -252,6 +261,7 @@ test("one passkey sign-in reads the three pages through their own requests", asy
   );
   const log = traceText(lines);
   expect(log).toContain("doMonthlyShow");
+  expect(counted("signature-taken")).toEqual([1]);
   expect(log).not.toMatch(/2096|2095|synthetic-|12,?300|架空|9900000001|c3ludGhldGlj/u);
 }, 30_000);
 
@@ -338,6 +348,9 @@ test("a sign-in that did not succeed leaves only the reads too", async () => {
     LOGIN_PAGE +
     `<input autocomplete="one-time-code"><script>setInterval(() => fetch("${MEMO}", { method: "POST" }), 50)</script>`;
   api["wpl020201/v2/doDecideMemoEdit"] = () => ({});
+  // The page stays: a sign-in that reached the home page before the first look
+  // at the field would have succeeded.
+  api["login"] = () => ({ next: "#" });
   const session = await open();
   expect(await code(session.signIn())).toBe("verification-required");
   arrived = [];
@@ -365,7 +378,7 @@ test("a page that asks again gets no second signature", async () => {
   api["login"] = () => ({ next: "/contents/pages/wpl010101E/i010101CT/DI01010240?again" });
   pages[LOGIN] = LOGIN_PAGE.replace(
     "</script>",
-    'if (location.search) { document.querySelector("#passkey").click(); setTimeout(() => { location.href = "' +
+    'if (location.search) { signIn(); setTimeout(() => { location.href = "' +
       homePath +
       '"; }, 500); }</script>',
   );
@@ -376,11 +389,24 @@ test("a page that asks again gets no second signature", async () => {
   await session.close();
 }, 20_000);
 
+test("no signature is asked for before the link was pressed or after the end", async () => {
+  const ask = `navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32) } }).catch(() => {})`;
+  pages[LOGIN] = `<script>${ask}</script>`;
+  const closedPage = await open();
+  setTimeout(() => void closedPage.close(), 1000);
+  expect(await code(closedPage.signIn())).toBe("login-form-unsupported");
+  pages[LOGIN] =
+    `${loginLink()}<input autocomplete="one-time-code">` +
+    `<script>setTimeout(() => ${ask}, 2500)</script>`;
+  const session = await open();
+  expect(await code(session.signIn())).toBe("verification-required");
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  expect(asked).toEqual([]);
+  await session.close();
+}, 20_000);
+
 test("a page that asks on opening keeps the signature made for that request", async () => {
-  pages[LOGIN] = LOGIN_PAGE.replace(
-    "</script>",
-    "document.querySelector('#passkey').onclick(new Event('click'));</script>",
-  );
+  pages[LOGIN] = LOGIN_PAGE.replace("</script>", "signIn();</script>");
   const session = await open(async (request) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     return signs(request);
@@ -414,6 +440,7 @@ for (const [form, body] of [
     const session = await open(async () => ({ ...signature, signature: odd }));
     await session.signIn();
     expect(sends).toBe(1);
+    expect(counted("signature-sent")).toEqual([1]);
     await session.close();
   }, 20_000);
 }
@@ -451,8 +478,7 @@ test("a signature is not given when the sign-in ends while its attempt is record
 
 test("a login page on another origin gets no signature", async () => {
   pages[LOGIN] = `<script>location.href = "https://other.netbk.co.jp/login"</script>`;
-  pages["https://other.netbk.co.jp/login"] =
-    `<a href="#" onclick="ask()">パスキーでログイン</a><script>
+  pages["https://other.netbk.co.jp/login"] = `${loginLink("ask()")}<script>
     const ask = () => navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32) } })
       .catch(() => document.body.insertAdjacentHTML("beforeend", '<input autocomplete="one-time-code">'));
   </script>`;
@@ -464,8 +490,7 @@ test("a login page on another origin gets no signature", async () => {
 
 test("a frame of the page gets no signature", async () => {
   pages[LOGIN] =
-    `<a href="#">パスキーでログイン</a><iframe src="/frame"></iframe>` +
-    `<input autocomplete="one-time-code" hidden>`;
+    `${loginLink()}<iframe src="/frame"></iframe><input autocomplete="one-time-code" hidden>`;
   pages["https://www.netbk.co.jp/frame"] = `<script>
     navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32) } })
       .catch(() => { parent.document.querySelector("input").hidden = false; });
@@ -473,6 +498,14 @@ test("a frame of the page gets no signature", async () => {
   const session = await open();
   // The page shows the field only after the frame's request was refused.
   expect(await code(session.signIn())).toBe("verification-required");
+  expect(asked).toEqual([]);
+  await session.close();
+}, 20_000);
+
+test("a page that refuses the press ends the run before a signature", async () => {
+  delete api["login/v1/doPasskeyLogin"];
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
   expect(asked).toEqual([]);
   await session.close();
 }, 20_000);

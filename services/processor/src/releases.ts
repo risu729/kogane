@@ -19,38 +19,19 @@ import {
   validTransformManifest,
   type TransformManifest,
 } from "../../../packages/domain/src/context.ts";
-import {
-  LEGACY_METADATA_RELEASE,
-  type MetadataExtractorRelease,
-} from "./metadata-extractors/index.ts";
+import { LEGACY_METADATA_RELEASE } from "./metadata-extractors/index.ts";
 
 /** The metadata a parser may read besides the raw bytes (`ArtifactMeta`). */
 const PARSER_INPUT_CONTRACT_VERSION = "artifact-meta-v1";
 /** Observations plus typed issues and coverage claims (contract v2, A03). */
 const PARSER_OUTPUT_CONTRACT_VERSION = "parse-result-v2";
 
-/** Release ids are used as `observation_parse_jobs.target_release`, so they
- * must satisfy that route's pattern: letters, digits, dot, underscore, dash. */
-export const RELEASE_ID_PATTERN = /^[A-Za-z0-9._-]{1,100}$/u;
+/** Letters, digits, dot, underscore, dash: a release id is safe in a URL and a log. */
+const RELEASE_ID_PATTERN = /^[A-Za-z0-9._-]{1,100}$/u;
 
-export interface ReleaseRow {
-  release_id: string;
-  parser_name: string;
-  semantic_version: string;
-  code_digest: string;
-  input_contract_version: string;
-  output_contract_version: string;
-  metadata_extractor_release: string;
-  dependency_digests_json: string;
-  registered_at: string;
-}
-
-function transformManifest(
-  parser: Pick<Parser, "name" | "version">,
-  metadataExtractorRelease: MetadataExtractorRelease = LEGACY_METADATA_RELEASE,
-): TransformManifest {
+function transformManifest(parser: Pick<Parser, "name" | "version">): TransformManifest {
   // The digest is a property of the parser module, so a build that deploys a
-  // second version of the same parser (the candidate lane) reuses it and is
+  // second version of the same parser reuses it and is
   // told apart by the semantic version inside the manifest. That the recorded
   // version matches the deployed one is checked in CI
   // (packages/parsers/test/parser-digests.test.ts), not here, so a
@@ -63,7 +44,7 @@ function transformManifest(
     codeDigest: recorded.codeDigest,
     inputContractVersion: PARSER_INPUT_CONTRACT_VERSION,
     outputContractVersion: PARSER_OUTPUT_CONTRACT_VERSION,
-    metadataExtractorRelease,
+    metadataExtractorRelease: LEGACY_METADATA_RELEASE,
     dependencyDigests: Object.fromEntries(
       recorded.sources.map((path) => [path, PARSER_DIGESTS.sourceDigests[path]!]),
     ),
@@ -80,9 +61,8 @@ export interface ParserReleaseIdentity {
  * with a different metadata extractor release is a different release. */
 export async function releaseIdentity(
   parser: Pick<Parser, "name" | "version">,
-  metadataExtractorRelease: MetadataExtractorRelease = LEGACY_METADATA_RELEASE,
 ): Promise<ParserReleaseIdentity> {
-  const manifest = transformManifest(parser, metadataExtractorRelease);
+  const manifest = transformManifest(parser);
   if (!validTransformManifest(manifest)) throw new Error("parser_manifest_invalid");
   const manifestDigest = await canonicalDigest(manifest);
   const releaseId = `${parser.name}-${parser.version}-${manifestDigest.slice(0, 16)}`;
@@ -138,19 +118,16 @@ export async function inputFingerprint(input: {
 
 export interface RegisteredRelease extends ParserReleaseIdentity {
   parser: Pick<Parser, "name" | "version">;
-  metadataExtractorRelease: MetadataExtractorRelease;
 }
 
-/** Release identities of the deployed registry under one extractor release. */
+/** Release identities of the deployed registry. */
 async function deployedReleases(
-  metadataExtractorRelease: MetadataExtractorRelease = LEGACY_METADATA_RELEASE,
   parsers: readonly Pick<Parser, "name" | "version">[] = PARSERS,
 ): Promise<RegisteredRelease[]> {
   return Promise.all(
     parsers.map(async (parser) => ({
       parser: { name: parser.name, version: parser.version },
-      metadataExtractorRelease,
-      ...(await releaseIdentity(parser, metadataExtractorRelease)),
+      ...(await releaseIdentity(parser)),
     })),
   );
 }
@@ -163,8 +140,8 @@ async function deployedReleases(
  * changed parser at the same version. A release the schema refuses (a CHECK or
  * NOT NULL failure) raises; `OR IGNORE` skipped it without an error and the
  * parse went on under an id with no `parser_releases` row. The parse attempt
- * and the register route answer any registration that raises as
- * `parser_release_conflict`, the refused row included; in the sweep's batch
+ * answers any registration that raises as `parser_release_conflict`, the
+ * refused row included; in the sweep's batch
  * (`registerDeployedReleases`) it fails the sweep.
  */
 export function releaseInsert(
@@ -210,36 +187,10 @@ export async function registerDeployedReleases(
 ): Promise<number> {
   if (registered && !force) return 0;
   const now = new Date().toISOString();
-  const releases = await deployedReleases(LEGACY_METADATA_RELEASE, parsers);
+  const releases = await deployedReleases(parsers);
   const results = await db.batch(releases.map((release) => releaseInsert(db, release, now)));
   registered = true;
   // Each statement's own `changes`: 1 for a new release, 0 for a skipped one
   // (`parser_releases` has no trigger that writes).
   return results.reduce((total, result) => total + result.meta.changes, 0);
-}
-
-export async function lookupRelease(db: D1Database, releaseId: string): Promise<ReleaseRow | null> {
-  if (!RELEASE_ID_PATTERN.test(releaseId)) return null;
-  return db
-    .prepare("SELECT * FROM parser_releases WHERE release_id=?")
-    .bind(releaseId)
-    .first<ReleaseRow>();
-}
-
-/**
- * The release normal job creation and normal parses use for one dataset, or
- * null when the dataset has no pointer and the deployed registry decides -
- * which is the behaviour of every Worker that predates migration 0028.
- */
-export async function activeRelease(
-  db: D1Database,
-  scope: { sourceId: string; dataset: string | null; parserName: string },
-): Promise<{ release_id: string; metadata_extractor_release: string } | null> {
-  if (scope.dataset === null) return null;
-  return db
-    .prepare(
-      "SELECT release_id,metadata_extractor_release FROM active_releases WHERE source_id=? AND dataset=? AND parser_name=?",
-    )
-    .bind(scope.sourceId, scope.dataset, scope.parserName)
-    .first<{ release_id: string; metadata_extractor_release: string }>();
 }

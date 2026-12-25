@@ -8,22 +8,9 @@
 // a new extractor adds a row; the parse runs that used the old one keep
 // pointing at it.
 
-/** Releases known to this build. `legacy-metadata-v1` is the compatibility
- * extractor: the rules `hydrateMeta` applied before A04, including its reuse
- * of an existing `observation_artifact_metadata` row, plus the MyJCB
- * shared-manifest lookup for inputs those rules refused (ADR 0025). Its input
- * digest is always `unknown`, because the code that produced the historical
- * values is not recorded anywhere and is never reconstructed from today's. */
+/** The one extractor release of this build. Every projection and every parser
+ * release names it, so a later extractor is told apart from it. */
 export const LEGACY_METADATA_RELEASE = "legacy-metadata-v1";
-/** Re-reads the collector manifest every time and records the exact input
- * evidence, so a correction to the extraction rules can be applied and
- * compared without touching what an old parse read. */
-export const MANIFEST_METADATA_RELEASE = "manifest-metadata-v2";
-const METADATA_EXTRACTOR_RELEASES = [LEGACY_METADATA_RELEASE, MANIFEST_METADATA_RELEASE] as const;
-export type MetadataExtractorRelease = (typeof METADATA_EXTRACTOR_RELEASES)[number];
-export function isMetadataExtractorRelease(value: string): value is MetadataExtractorRelease {
-  return (METADATA_EXTRACTOR_RELEASES as readonly string[]).includes(value);
-}
 
 /** Safe failure codes only; never provider text, values or URLs. */
 export class MetadataError extends Error {}
@@ -48,17 +35,14 @@ interface MetadataInput {
 }
 
 export interface MetadataExtraction {
-  /** 'ok' produced a value, 'absent' read the inputs and there is none,
-   * 'error' could not complete. The row exists in all three cases, which is
-   * what distinguishes "no value" from "never extracted". */
-  status: "ok" | "absent" | "error";
+  /** 'ok' produced a value, 'absent' read the inputs and there is none. The
+   * row exists in both cases, which is what distinguishes "no value" from
+   * "never extracted". */
+  status: "ok" | "absent";
   output: MetadataOutput;
   inputs: MetadataInput[];
-  /** Digest of the evidence read, or 'unknown' for the compatibility path. */
-  inputDigest: string;
   /** Manifest artifact recorded by `observation_artifact_metadata`, if any. */
   manifestArtifactId: number | null;
-  errorCode?: string;
 }
 
 /** The artifact fields every extractor may read. */

@@ -11,10 +11,12 @@ with the `BROWSER` binding for the whole collection: one passkey sign-in and
 three pages. There is no Container, Durable Object, saved login or stored
 browser state.
 
-**Nothing supplies the passkey yet.** No private key is to reach Kogane, only a
-signature, and the Worker has no secret. Until that exists, a run ends as
-`not-configured` before a browser starts. `sign` in `src/worker.ts` is the place
-to connect it.
+The passkey stays in Recludat's vault, and the Worker has no secret. When the
+bank's page asks for the passkey, the Worker passes the request on with its
+`LOGIN` binding and a token of its own, and gets one signature back
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)). The vault
+finds the passkey by the sign-in page's address in `wrangler.jsonc`. The Worker
+asks for nothing else.
 
 **The sign-in can do more than read.** At this bank a passkey session also makes
 transactions without a further check. The owner chose it knowing that
@@ -47,20 +49,24 @@ Three things are not covered:
 - Neither is a page that Chromium loads ahead because the bank's page asks for
   it (speculation rules). In a test only GET requests left that way.
 
-The run opens the login page and presses `パスキーでログイン` ("sign in with a
-passkey"). The [shared bridge](../../packages/collection/src/passkey-bridge.ts)
-puts a script into the page that takes the place of the browser's own passkey
-dialog. It hands the page's request to the Worker and gives the signature back
-to that request. The Worker answers only the first request of the tab's main
-frame, and takes the origin from the browser. An offer the page makes beside its
-form (`mediation: "conditional"`) stays unanswered. The `netbk-web` sign-in
-attempt is recorded with the signature in hand, before the page can send it. The
-user name and password form is never used.
+The run opens the login page and waits for the answer of `doAutoFilLogin`, which
+the page calls by itself when it is ready. It then presses `パスキーでログイン`
+("sign in with a passkey") and waits for the answer of `doPasskeyLogin`. A press
+before the page is ready is lost. The
+[shared bridge](../../packages/collection/src/passkey-bridge.ts) puts a script
+into the page that takes the place of the browser's own passkey dialog. It hands
+the page's request to the Worker and gives the signature back to that request.
+The Worker answers only the first request of the tab's main frame, and takes the
+origin from the browser. An offer the page makes beside its form
+(`mediation: "conditional"`) stays unanswered. The `netbk-web` sign-in attempt
+is recorded with the signature in hand, before the page can send it. The user
+name and password form is never used.
 
 One request that carries the signature may leave the browser. A second one is
 stopped, also when a redirect (307 or 308) asks for it; the run then ends as
 `login-unconfirmed`. The address the bank takes it at is not recorded, so the
-Worker looks for the signature in every request, as base64 or base64url.
+Worker looks for the signature in every request, in the forms that
+[`signatureFinder`](../../packages/collection/src/single-submit.ts) knows.
 
 A CAPTCHA, a one-time code or any page other than the home page ends the run, a
 notice of the bank included. Nothing is retried, and no notice is accepted.
@@ -73,7 +79,7 @@ month"), one month after another. It opens no transfer, order or settings page.
 The Processor owns the schedule. CORE 0186 seeds a **disabled** daily job at
 07:40 JST (`40 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page has
-30 seconds and the sign-in, signature included, 60. After 240 seconds no
+30 seconds and the sign-in, signature included, 90. After 240 seconds no
 signature is given and no further page is opened. Logs contain closed codes and
 a redacted trace without query strings.
 
@@ -107,9 +113,9 @@ first of them. A run is `partial` when only some units failed:
 
 | Code | Meaning |
 | --- | --- |
-| `not-configured` | Nothing supplies the passkey |
-| `login-form-unsupported` | The login page or its passkey link did not open; no signature was asked for |
-| `passkey-unavailable` | The passkey was not signed with; nothing was sent |
+| `login-form-unsupported` | The login page did not open or did not become ready, or the bank did not answer the press of its passkey link; no signature was asked for |
+| `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no signature; nothing was sent. [Recludat's table](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane) says what each status means. It is not asked again in the run |
+| `passkey-unavailable` | The passkey was not signed with for another reason; nothing was sent |
 | `verification-required` | The bank asked for a one-time code or showed a CAPTCHA |
 | `login-unconfirmed` | The home page did not open; a signature may have been sent |
 | `balance-unavailable`, `activity-unavailable`, `points-unavailable` | The page did not open or its answer did not come |
@@ -119,14 +125,12 @@ first of them. A run is `partial` when only some units failed:
 
 ## First production check
 
-1. Connect the passkey signature, put the Worker into the release
-   (`infra/deploy-order.json`) and bind it in the Processor.
+1. Recludat must list this Worker's ID, and the saved login must release its
+   passkey to it: `<Worker ID>+passkey` in the item's `kogane` field.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `sumishin-sbi-bank`. Whether the bank accepts
-   the passkey from Browser Run is unknown until then. So is whether the page
-   shows its passkey link in a browser without a passkey device; without the
-   link the run ends as `login-form-unsupported`. If the bank asks for more
+   the passkey from Browser Run is unknown until then. If the bank asks for more
    verification, stop and keep the schedule disabled.
 3. Record from the trace which address takes the signature and which requests
    follow until the home page. Limit the signature to that address and let the

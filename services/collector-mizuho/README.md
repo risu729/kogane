@@ -41,9 +41,8 @@ bank access.
   holds the `mizuho-bank` execution lease (`withCollectionLease` in
   `src/worker.ts`, D1 `SCHEDULE_DB`) and writes shared DATA
   (`kogane-raw-evidence`) with the terminal last (`src/storage.ts`).
-- Retries: the collector never resubmits the password. Its `scheduled`
-  handler calls `controller.noRetry()`, but no Cron Trigger invokes it
-  (`triggers.crons` is empty).
+- Retries: the collector never resubmits the password. It has no Cron
+  Trigger, so no platform retry applies (`triggers.crons` is empty).
 - Budgets: `wrangler.jsonc` sets no `limits`; the CPU and subrequest budgets in
   effect are not recorded in the repository.
 

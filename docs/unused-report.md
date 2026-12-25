@@ -82,7 +82,7 @@ these, kept on purpose:
 - `packages/parsers/src/` and the `packages/domain/src/` modules a parser
   imports. Their bytes are code-digested (`src/parsers/digests.ts`), and
   registering a parser name and version with a different digest is refused
-  ([release adoption](release-adoption.md)), so even removing an `export`
+  ([parser releases](release-adoption.md)), so even removing an `export`
   keyword needs a parser version bump. `packages/parsers/src/snapshot-query.ts`
   is not digested, but `UNIT_SCOPES` and `UnitScope` there name the closed
   `dataset_snapshot_policies.unit_scope` values, and only `UnitScope` reads

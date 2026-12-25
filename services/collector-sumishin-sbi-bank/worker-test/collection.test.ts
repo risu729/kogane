@@ -1,11 +1,21 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { SbiBankFailure, type MemberSession } from "../src/collection";
-import type { Assertion } from "../../../packages/collection/src/passkey";
+import * as providerLogin from "../../../packages/collection/src/provider-login";
+import * as lease from "../../../packages/collection/src/schedule-lease";
+import type { openSession } from "../src/browser";
 import worker, { alarmCollection } from "../src/worker";
 import { balanceAnswer, monthAnswer, pointsAnswer } from "../test/bank";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
+const asked = {
+  origin: "https://www.netbk.co.jp",
+  request: { challenge: "c3ludGhldGlj", rpId: "netbk.co.jp", allowCredentials: [] },
+};
 
 const launched = async (): Promise<MemberSession> => ({
   signIn: async () => {},
@@ -20,9 +30,6 @@ const launched = async (): Promise<MemberSession> => ({
   points: async () => ({ query: {}, body: pointsAnswer() }),
   close: async () => {},
 });
-const sign = async (): Promise<Assertion> => {
-  throw new Error("unused");
-};
 async function terminalOf(result: { runIds: string[] }) {
   const terminal = await readTerminal(env.DATA, "sumishin-sbi-bank", result.runIds[0]!);
   if (terminal.outcome !== "found") throw new Error("missing-terminal");
@@ -50,7 +57,7 @@ test("the health response carries no binding", async () => {
 
 test("stores a verifiable run of the months asked for, and logs no value", () =>
   quietly(async (logged) => {
-    const recent = await alarmCollection(env, false, { sign, launch: launched });
+    const recent = await alarmCollection(env, false, { launch: launched });
     expect(recent).toMatchObject({ status: "completed", failureCode: null });
     const manifest = await terminalOf(recent);
     expect(manifest).toMatchObject({
@@ -59,7 +66,7 @@ test("stores a verifiable run of the months asked for, and logs no value", () =>
     });
     expect(manifest.artifacts).toHaveLength(5);
     await verifyReferencedObjects(env.DATA, manifest);
-    const whole = await terminalOf(await alarmCollection(env, true, { sign, launch: launched }));
+    const whole = await terminalOf(await alarmCollection(env, true, { launch: launched }));
     expect(whole.artifacts).toHaveLength(15);
     // Run ids are random hexadecimal, so they can hold any short amount by chance.
     const log = logged().replaceAll(manifest.runId, "").replaceAll(whole.runId, "");
@@ -67,13 +74,92 @@ test("stores a verifiable run of the months asked for, and logs no value", () =>
     expect(log).not.toMatch(/12,?300|架空|9900000001|activity:JPY/u);
   }));
 
-test("without a signer no browser starts", () =>
-  quietly(async () => {
-    const launch = vi.fn(launched);
-    const result = await alarmCollection(env, false, { launch });
+test("the vault signs what the page asks, and its refusal is the run's reason", () =>
+  quietly(async (logged) => {
+    const record = vi.spyOn(providerLogin, "recordProviderLogin");
+    const launch = (...[browser, sign, beforeLogin]: Parameters<typeof openSession>) => {
+      expect(browser).toBe(env.BROWSER);
+      return launched().then((session) => ({
+        ...session,
+        signIn: async () => {
+          expect(await sign(asked)).toEqual({
+            credentialId: "aWQ",
+            clientDataJSON: "c3ludGhldGlj",
+            authenticatorData: "ZGF0YQ",
+            signature: "c2ln",
+            userHandle: "dXNlcg",
+          });
+          expect(record).not.toHaveBeenCalled();
+          await beforeLogin();
+          expect(record).toHaveBeenCalledWith(env.SCHEDULE_DB, "sumishin-sbi-bank", "netbk-web");
+        },
+      }));
+    };
+    // Each call to the vault takes a token, so one token is one call.
+    const getToken = vi.fn(async () => "synthetic-token");
+    const counted = { ...env, IDENTITY: { getToken } };
+    expect((await alarmCollection(counted, false, { launch })).status).toBe("completed");
+    expect(getToken).toHaveBeenCalledOnce();
+    record.mockClear();
+    const refused = { ...env, IDENTITY: identity("another-token") };
+    const result = await alarmCollection(refused, false, { launch });
     expect(result.status).toBe("failed");
-    expect((await terminalOf(result)).safeErrorCode).toBe("not-configured");
-    expect(launch).not.toHaveBeenCalled();
+    expect((await terminalOf(result)).safeErrorCode).toBe("login-refused");
+    expect(record).not.toHaveBeenCalled();
+    record.mockRestore();
+    expect(logged()).not.toMatch(/another-token|synthetic-token|c2ln/u);
+  }));
+
+test("nothing is signed or submitted once the time is up", () =>
+  quietly(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const record = vi.spyOn(providerLogin, "recordProviderLogin");
+    const getToken = vi.fn(async () => "synthetic-token");
+    try {
+      const launch = async (...[, sign, beforeLogin]: Parameters<typeof openSession>) => ({
+        ...(await launched()),
+        signIn: async () => {
+          vi.setSystemTime(Date.now() + 240_000);
+          await expect(beforeLogin()).rejects.toEqual(new SbiBankFailure("run-deadline"));
+          await sign(asked);
+        },
+      });
+      const late = { ...env, IDENTITY: { getToken } };
+      const result = await alarmCollection(late, false, { launch });
+      expect((await terminalOf(result)).safeErrorCode).toBe("run-deadline");
+      expect(getToken).not.toHaveBeenCalled();
+      expect(record).not.toHaveBeenCalled();
+    } finally {
+      record.mockRestore();
+      vi.useRealTimers();
+    }
+  }));
+
+test("nothing is signed once the lease is lost", () =>
+  quietly(async () => {
+    const getToken = vi.fn(async () => "synthetic-token");
+    const controller = new AbortController();
+    const spy = vi
+      .spyOn(lease, "withCollectionLease")
+      .mockImplementation((async (
+        _env: unknown,
+        _source: unknown,
+        run: (signal: AbortSignal) => Promise<unknown>,
+      ) => run(controller.signal)) as never);
+    try {
+      const launch = vi.fn(async (...[, sign]: Parameters<typeof openSession>) => ({
+        ...(await launched()),
+        signIn: async () => {
+          controller.abort(new Error("lease-lost"));
+          await sign(asked);
+        },
+      }));
+      await alarmCollection({ ...env, IDENTITY: { getToken } }, false, { launch });
+      expect(launch).toHaveBeenCalledOnce();
+      expect(getToken).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   }));
 
 test("a sign-in that needs a code fails the run under its own reason", () =>
@@ -82,7 +168,6 @@ test("a sign-in that needs a code fails the run under its own reason", () =>
       throw new SbiBankFailure("verification-required");
     };
     const result = await alarmCollection(env, false, {
-      sign,
       launch: async () => ({ ...(await launched()), signIn }),
     });
     expect(result.status).toBe("failed");
@@ -99,7 +184,7 @@ test("a write failure yields no reference to an unwritten terminal", async () =>
   const persist = async () => {
     throw new Error("private");
   };
-  expect(await alarmCollection(env, false, { sign, launch: launched, persist })).toEqual({
+  expect(await alarmCollection(env, false, { launch: launched, persist })).toEqual({
     status: "failed",
     runIds: [],
     failureCode: "collection_failed",

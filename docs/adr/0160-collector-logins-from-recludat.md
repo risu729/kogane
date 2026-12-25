@@ -196,9 +196,13 @@ design.
   frame at the expected origin, so one browser session signs in once at most.
   Whether a site accepts this from Browser Run is unproven.
 - **Attempts.** The read and the signature of one run can use 26 of the 32
-  invocations. A collector that signs in with a passkey therefore reads its
-  username once, without the second attempt of decision 5.
+  invocations. A collector that signs in with a passkey therefore reads a
+  username, if it needs one, once and without the second attempt of decision 5.
 - **Order.** JAL Mileage Bank is the first of these. It sends the member number
   before JAL asks for the passkey, so it writes the login record of decision 7
   before the number. A signature that then fails leaves a sign-in that was begun
-  and not finished; it is not repeated in that run.
+  and not finished; it is not repeated in that run. Recruit ID's and WESTER's
+  pages ask for the passkey by themselves when they open
+  ([shared answer](../../packages/collection/src/offered-passkey.ts)), so those
+  collectors need no username, and write the login record once they have the
+  signature and before the page gets it.
