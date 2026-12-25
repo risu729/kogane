@@ -46,7 +46,11 @@ test("stores a verifiable balance and the months asked for, and logs no value", 
     expect(JSON.stringify(logs.mock.calls)).toContain('\\"activityCount\\":3');
     const whole = await terminalOf(await alarmCollection(env, true, { launch: launched }));
     expect(whole.artifacts).toHaveLength(14);
-    expect(JSON.stringify(logs.mock.calls)).not.toMatch(
+    // The run ids are random hexadecimal, so they can hold any short amount by chance.
+    const log = JSON.stringify(logs.mock.calls)
+      .replaceAll(manifest.runId, "")
+      .replaceAll(whole.runId, "");
+    expect(log).not.toMatch(
       /900000001|privateKey|1,?200|架空|AA0001|96\/0|2096-02|miles-activity:/u,
     );
   } finally {

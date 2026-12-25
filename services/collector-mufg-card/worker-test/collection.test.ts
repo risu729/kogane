@@ -54,7 +54,8 @@ test.each([
     });
     expect(manifest.artifacts).toHaveLength(n);
     await verifyReferencedObjects(env.DATA, manifest);
-    const log = JSON.stringify(logs.mock.calls);
+    // The run id is random hexadecimal, so it can hold any short amount by chance.
+    const log = JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
     expect(log).toContain("in_use");
     expect(log).not.toMatch(/card-synthetic|syntheticuser|syntheticpass|7391|2400|2096/u);
   } finally {
@@ -84,7 +85,10 @@ test("each login gets a session of its own, and a rejected one leaves the other"
       unit.safeErrorCode ? [[unit.unitKey, unit.safeErrorCode]] : [],
     ),
   ).toEqual([["overview:card-syntheticfixture", "login-rejected"]]);
-  expect(JSON.stringify(manifest)).not.toMatch(/syntheticuser|syntheticpass|7391/u);
+  // The run id is random hexadecimal, so it can hold any short number by chance.
+  expect(JSON.stringify(manifest).replaceAll(manifest.runId, "")).not.toMatch(
+    /syntheticuser|syntheticpass|7391/u,
+  );
 });
 
 test("a missing or unusable secret starts no browser", async () => {
