@@ -60,7 +60,7 @@ Only five collector read surfaces are allowed.
 4. The [asset history script](#daily-asset-history-observed-2026-12-24) of each
    account, since 2026-12-24
 5. The [list of every link](#every-link-listed-and-refreshed-on-2026-12-24),
-   before and after the refresh, since 2026-12-24
+   since 2026-12-25
 
 The 12 months are JST calendar months, computed once per run from the run's
 start instant (the terminal's `startedAt`), so every account is asked for the
@@ -318,8 +318,7 @@ row id.
   `アクセス許可が失効したため連携を再設定していただく必要があります。 失敗日時：MM/DD HH:MM`.
 - The `更新` button posts `/faggregation_queue2/{id}` (a refresh request,
   [observed once below](#one-link-refreshed-on-2026-12-24)). The collector does
-  not send it, nor `金融機関からのデータ一括更新`; it refreshes links through
-  [the list of every link](#every-link-listed-and-refreshed-on-2026-12-24).
+  not send it, nor `金融機関からのデータ一括更新`.
 
 The 2026-11-20 and 2026-11-28 captures show one link in `設定エラー` since
 11-01 02:31 JST with its last fetch on 09-22 02:45 JST, and three `正常`.
@@ -393,20 +392,25 @@ recorded, in the owner's signed-in Chrome.
   error, 16 hours later.
 - **Result:** 28 links were pressed one after another. 26 ended normally and two
   with a temporary error. No limit, confirmation or second factor appeared.
-- **Not observed:** a refused press and a limit on presses per day.
+- **Not observed:** a limit on presses per day.
 
-A run stores the event's JSON unchanged (dataset `link-list`).
-`link-list-before.json` is the list before the presses.
-`link-list-after.json` is the last one read while waiting for them, so it exists
-only when a press was accepted; otherwise the first list also holds the next
-planned times. A refresh that fails before the list stores none. No parser reads
-them, so they have no Processor dataset.
+A run stores the event's JSON unchanged as `link-list.json` (dataset
+`link-list`). The runs of 2026-12-25 before that name have it as
+`link-list-before.json`. No parser reads it, so it has no Processor dataset.
+Compare it with the run before to see what MoneyForward updated by itself.
 
-Compare the first list with the run before to see what MoneyForward updated by
-itself, with two exceptions that look the same but are Kogane's presses: an
-update that ended after the wait, and the presses of a run that failed later,
-which stores no artifact at all. Recorded presses are in `provider_logins`, for
-EPOS only.
+### Presses from the collector are refused (2026-12-25)
+
+The run of 2026-12-25 09:51 UTC pressed 20 links from the collector's Worker.
+Every `POST /accounts/aggregate/{id}` was answered with 403 and HTML within a
+few milliseconds, while the sign-in and the list on the same host worked in the
+same run. One request without a session, sent from elsewhere, got Cloudflare's
+block page ("Sorry, you have been blocked"), so the refusal comes from
+MoneyForward's security service and not from its API. No link was updated.
+
+Kogane does not try to get around it. The collector no longer sends presses
+([ADR 0132](../adr/0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).
+The 28 presses of 2026-12-24 were made in the owner's Chrome.
 
 ### The account site signs in with a script (read 2026-12-24)
 
@@ -434,7 +438,7 @@ without a session it answers 401.
 
 In that run the ID sign-in accepted the passkey session at once, without the
 account selector or any question. Not observed: which answer sets the site's
-session cookie, and a run that has links to press.
+session cookie.
 
 ## A securities account has no ledger (observed 2026-12-24)
 

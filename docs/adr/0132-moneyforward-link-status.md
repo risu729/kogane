@@ -93,8 +93,10 @@ Choose option 3.
   with any other shape (`linkStatusRows`, `parse_contract_invalid`).
 - No request is added: MoneyForward's 更新 buttons are never used (changed by
   the
-  [amendment of 2026-12-24](#every-healthy-link-updated-before-the-collection-2026-12-24-utc)),
-  and fixing a link stays the owner's action in MoneyForward.
+  [amendment of 2026-12-24](#every-healthy-link-updated-before-the-collection-2026-12-24-utc)
+  and back by the
+  [one of 2026-12-25](#only-the-list-of-every-link-is-read-2026-12-25-utc)), and
+  fixing a link stays the owner's action in MoneyForward.
 
 Owner decision (2026-11-29 16:20 UTC): a MoneyForward link error is listed on
 the `moneyforward-me` line of the collection status view, without changing
@@ -164,7 +166,9 @@ adopted from the comparison.
 
 ### Every healthy link updated before the collection (2026-12-24 UTC)
 
-- Status: accepted (merged 2026-12-24 in
+- Status: superseded by the
+  [next amendment](#only-the-list-of-every-link-is-read-2026-12-25-utc):
+  MoneyForward refuses the presses (merged 2026-12-24 in
   [#2198](https://github.com/risu729/kogane/pull/2198))
 
 MoneyForward logs in to each linked institution by itself, at a time that
@@ -214,6 +218,32 @@ temporary error is due again about 16 hours later, before the next press, so its
 login notice stays unexplained. If automatic updates of other links still come
 between two presses, the owner's fallback is to compare each notice with the
 link's last fetch at that time instead.
+
+### Only the list of every link is read (2026-12-25 UTC)
+
+- Status: accepted (the owner named this way back when asking for the presses,
+  2026-12-24 13:40 UTC)
+
+The first run with links to press, on 2026-12-25 at 09:53 UTC, found 20 of 25
+due. All 20 presses were answered with status 403, which
+[comes from MoneyForward's security service](../sources/moneyforward.md#presses-from-the-collector-are-refused-2026-12-25).
+Kogane does not work around such a block, with another request shape, network or
+browser either. So:
+
+- The collector no longer presses 更新, waits for updates, reads the index a
+  second time or records a press. `LINK_REFRESH_ENABLED` is gone.
+- It still signs in to the account site and reads the list of every link once,
+  after the index and with a copy of the session, and stores it as
+  `link-list.json`. That request is answered normally. The list has the last
+  update and the next planned one of every link, which `/accounts` shows for
+  only four.
+- A list that can't be read, within 60 seconds in all, is logged as
+  `moneyforward-link-list-unavailable` with a closed code and never fails the
+  collection.
+- The saved pages hold whatever MoneyForward last fetched, as before 2026-12-24.
+
+Login notices are to be explained by comparing each one with the link's last
+update instead. How is not decided here.
 
 ## Consequences
 

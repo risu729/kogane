@@ -106,14 +106,14 @@ The Processor's `ScheduleAlarm` calls `ScheduledCollection.runScheduled`
 [`config/alarm-jobs.json`](../../config/alarm-jobs.json), daily at 06:15 JST
 (21:15 UTC). GitHub Actions is not the scheduler.
 
-Before it reads the pages, a run presses Money Forward's 更新 once for each
-healthy link that Money Forward updates by itself and last tried more than 20
-hours ago, and waits for the updates to end, five minutes in all
-(`src/link-refresh.ts`,
-[ADR 0132](../../docs/adr/0132-moneyforward-link-status.md#every-healthy-link-updated-before-the-collection-2026-12-24-utc)).
-`LINK_REFRESH_ENABLED` in `wrangler.jsonc` turns it off. A refresh that fails
-does not fail the run; the `moneyforward-link-refresh` log line has the counts
-or the closed code. What a run saves is still what Money Forward last fetched.
+After the accounts index, a run signs in to Money Forward's account site and
+stores its list of every link, with each link's last and next update
+(`src/link-list.ts`,
+[ADR 0132](../../docs/adr/0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).
+A list that can't be read does not fail the run; the
+`moneyforward-link-list-unavailable` log line has the closed code. The collector
+does not press Money Forward's 更新, so a run saves what Money Forward last
+fetched.
 
 <a id="中央raw-evidenceへの保存"></a>
 
