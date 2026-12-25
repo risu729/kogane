@@ -766,10 +766,10 @@ violation here:
   (phase 6, via `observation_links`).
 - No net worth, no totals, no aggregation across accounts or currencies
   (phases 11 to 13).
-- No charts. A chart is a claim about a trend, and every claim here should
-  be a row someone can trace. No charting library is a dependency either,
-  so drawing one would mean adding a package rather than calling something
-  already installed.
+- No chart library. The page 損益の推移 is the only one with charts (the owner
+  asked for them on 2026-12-25): a small SVG component,
+  `apps/web/src/line-chart.tsx`, draws amounts of one unit over dates, and every
+  amount it draws is also in a table on the page, where it can be traced.
 - No cross-source identity. `source_account` is shown as the provider
   wrote it, under its own source. Canonical accounts are phase 4.
 

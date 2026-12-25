@@ -26,6 +26,7 @@ export const NAV_ICONS = {
   artifacts: "M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h6",
   purchases: "M5 8h14l-1 13H6z M9 8V6a3 3 0 0 1 6 0v2",
   assetValue: "M7 4l5 7 5-7 M12 11v9 M7 13h10 M7 16.5h10",
+  profitLoss: "M4 4v16h16 M7 15l4-4 3 2 5-7",
   state: "M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4 M8 14h3 M8 17h6",
   reconstruction: "M4 20h16 M5 16l4-5 4 3 6-8 M15 6h4v4",
   reports: "M6 3h12v18H6z M9 7h6 M9 11h6 M9 15h3 M15 17l1.5 1.5L19 16",
