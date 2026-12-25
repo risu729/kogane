@@ -1448,12 +1448,29 @@ first check that refuses the answer, from the closed list
 `memo-count`). `providerStatus` adds the activity `statusID` when it is a
 5-digit code, and `dayOffset` adds, for a date check, the whole days from the
 requested (or echoed) bound to the refused date. The diagnosis repeats the
-contract's checks in a separate module so that the
-`sbi-shinsei-savings-activity` parser's code digest does not change;
+contract's checks in a separate module so that a change to the diagnosis does
+not change the `sbi-shinsei-savings-activity` parser's code digest;
 `services/collector-sbi-shinsei/test/period-diagnosis.test.ts` checks that both
 refuse the same answers. Neither the raw answer nor any amount, account number
 or description is logged, and the stored manifest still carries only
 `provider_response_invalid`.
+
+A row can be dated after the period's end: on a weekend the bank already lists
+some credits and debits of a yen account under the next business day's date.
+Read from the stored answers on 2026-12-25
+([issue 2027](https://github.com/risu729/kogane/issues/2027)): one account has
+five rows of one kind whose `txnReferenceNo` is lower than that of a row with
+an earlier date, so each was issued before its own posting date. Two of them
+are from the time this history is collected, and the three runs that refused
+the account's history (12-11, 12-18 and 12-19, 21:00 UTC, all on a weekend in
+Japan) are exactly those between such a row's issue and its date. The refused
+answers were not kept, so the row has not been seen in one. In one of those
+runs the account's balance in the top overview did not hold the row yet.
+
+The contract therefore accepts a row dated up to 14 days after the end
+(`isNotYetPosted`; the longest run of bank holidays was ten days), and the
+parser leaves it out with a `row_unreadable` issue of impact `none`. The run
+whose period reaches the date lists the same reference, and it is read then.
 
 The account-coverage view currently attributes cells from observation rows only.
 A complete-empty savings history has no transaction observation, so this cell

@@ -46,6 +46,38 @@ test("reads all money rows beyond the visible enrichment page with exact native 
   });
 });
 
+test("a row dated after the period's end is left for the run that has it posted", async () => {
+  const input = await fixture();
+  const rows = input.response.responseParam.activity.responseParam.activityDetails;
+  // The scope ends on 2099-01-15; the fourteenth day after it is still accepted.
+  rows[0].postingDate = "2099/01/18";
+  rows[2].postingDate = "2099/01/29";
+  const result = parse(input);
+  const references = result.observations.map((row) => (row as { externalId?: string }).externalId);
+  expect(references).toHaveLength(29);
+  expect(references).not.toContain(rows[0].txnReferenceNo);
+  expect(references).not.toContain(rows[2].txnReferenceNo);
+  // The rows after a skipped one keep their own place in the stored answer.
+  expect(result.observations[0]).toMatchObject({
+    externalId: rows[1].txnReferenceNo,
+    rawLocator: "json:$.response.responseParam.activity.responseParam.activityDetails[1]",
+  });
+  const issue = { code: "row_unreadable", severity: "info", impact: "none" };
+  expect(result.issues).toMatchObject([issue, issue]);
+  expect(result.coverage?.[0]).toMatchObject({ completeness: "complete", observedCount: 29 });
+
+  // Posted: the same reference is read once the period reaches its date.
+  rows[0].postingDate = "2099/01/15";
+  expect(parse(input).observations[0]).toMatchObject({
+    externalId: rows[0].txnReferenceNo,
+    asOf: "2099-01-15",
+  });
+
+  // A date no run of bank holidays explains is a wrong answer.
+  rows[0].postingDate = "2099/01/30";
+  expect(() => parse(input)).toThrow();
+});
+
 test("observed empty status binds the no-echo response to its requested account and range", async () => {
   const input = await fixture();
   const block = input.response.responseParam.activity;

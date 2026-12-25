@@ -79,8 +79,8 @@ const cases: [string, (response: any) => void, Record<string, unknown>][] = [
   ],
   [
     "row-posting-date-after-to",
-    (r) => (rows(r)[3].postingDate = "2099/01/18"),
-    { check: "row-posting-date-after-to", dayOffset: 3 },
+    (r) => (rows(r)[3].postingDate = "2099/01/30"),
+    { check: "row-posting-date-after-to", dayOffset: 15 },
   ],
   [
     "row-posting-date-before-from",
@@ -123,6 +123,36 @@ test("the unchanged fixture passes the contract, so nothing is named", () => {
   const input = fixture();
   expect(() => inspectSavingsPeriod(input.response, input.scope)).not.toThrow();
   expect(diagnoseSavingsPeriod(input.response, input.scope)).toEqual({ check: "unclassified" });
+});
+
+test("a row dated on a coming business day is kept with the answer", () => {
+  const input = fixture();
+  rows(input.response)[0].postingDate = "2099/01/18";
+  rows(input.response)[1].postingDate = "2099/01/29";
+  expect(diagnoseSavingsPeriod(input.response, input.scope)).toEqual({ check: "unclassified" });
+  const result = parseSavingsHistory(
+    {
+      fromDate: input.scope.fromDate,
+      toDate: input.scope.toDate,
+      accounts: [
+        {
+          accountNo: input.scope.accountNo,
+          currency: input.scope.currency,
+          productCode: input.scope.productCode,
+          raw: JSON.stringify(input.response),
+        },
+      ],
+    },
+    { responseParam: { overview: { responseParam: { savingsDetails: [input.scope] } } } },
+    new Date("2099-01-15T03:00:00Z"),
+  );
+  expect(result.failures).toEqual([]);
+  expect(result.artifacts.map((artifact) => artifact.dataset)).toEqual([
+    "period-activity-capture",
+    "savings-activity",
+  ]);
+  // The stored answer still holds the row the parser leaves for later.
+  expect(String(result.artifacts[0]!.body)).toContain("2099/01/18");
 });
 
 for (const [name, mutate, expected] of cases) {
