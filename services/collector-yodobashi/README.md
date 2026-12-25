@@ -24,7 +24,7 @@ sent to the provider:
 | `login-none` | No active vault item matches the sign-in page and carries this Worker's ID in its `kogane` field |
 | `login-several` | More than one item does. This collector is written for one account, so it does not take the first of several |
 | `login-missing` | The item has no username or no password |
-| `login-unsupported` | The vault can't evaluate the item, the `kogane` field of a matching item holds something else than Worker IDs, a value has a line break or another control character, or the answer has an unknown form |
+| `login-unsupported` | The vault can't evaluate the item, the `kogane` field of a matching item is hidden, occurs twice or holds anything but Worker IDs, a value has a line break or another control character, or the answer has an unknown form |
 | `login-refused` | The vault does not accept this Worker or its binding |
 | `login-disconnected` | Recludat has no usable connection to Bitwarden |
 | `login-unavailable` | Both attempts failed: no identity token, no answer within 60 seconds, a failed call or a temporary failure that the vault reported |

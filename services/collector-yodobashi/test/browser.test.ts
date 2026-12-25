@@ -233,6 +233,19 @@ test("a page that submits its form by itself sends nothing", async () => {
   expect([posts, recorded]).toEqual([[], 0]);
 });
 
+test("a page that submits its form while the attempt is recorded sends nothing", async () => {
+  const late = `document.querySelector("#password").addEventListener("input", ({ target }) => {
+    if (target.value.length === ${MEMBER.password.length})
+      setTimeout(() => target.form.submit(), 900);
+  })`;
+  form = `${FORM}<script>${late}</script>`;
+  const session = await open({ beforeLogin: () => Bun.sleep(1_000) });
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  await run.closed();
+  expect(posts).toEqual([]);
+});
+
 test("a submitted login without an answer is unconfirmed and not sent again", async () => {
   login = { accepted: false, silent: true };
   const session = await open({}, 2_000);

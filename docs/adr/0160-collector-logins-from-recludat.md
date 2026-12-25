@@ -145,8 +145,9 @@ collector's PR records its first run through Recludat.
 
 Recludat's project changed
 [the entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-on 2026-12-25 at 10:06 UTC, and this record follows it. The owner's two choices
-in decision 1 stay as they are.
+on 2026-12-25 at 10:06 UTC, and this record follows it. That each item says
+which Worker may read it is the owner's decision of that day, recorded there.
+The rest is an agent's design, and the owner's two choices in decision 1 stay.
 
 - **Selection.** Decision 2 used the `kogane` field only to choose between
   several fitting items. It now holds the ID of the collector's Worker, or
