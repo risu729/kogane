@@ -721,7 +721,7 @@ test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with 
     [yen, "2026-09-20", "1200", "prestia-bank-activity@1.1.0"],
     [yen, "2026-09-10", "-100", "prestia-bank-activity@1.1.0"],
     [yen, "2026-09-10", "-100", "prestia-bank-activity@1.1.0"],
-    ["prestia-bank:account:XXXX468:JPY", "2026-08-10", "500", "prestia-bank-statement@1.0.0"],
+    ["prestia-bank:account:XXXX468:JPY", "2026-08-10", "500", "prestia-bank-statement@1.0.1"],
   ]);
 
   // Publish every activity page as 1.0.0 stored it: the same rows with neither key nor view.
