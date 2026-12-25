@@ -133,6 +133,19 @@ Whether a passkey sign-in skips the code is unknown: the official pages describe
 [two-step authentication](https://recruit-help.jp/rid/s/article/000012467) as an
 addition to ID and password, and
 [passkeys](https://point.recruit.co.jp/recruitid/doc/announcement/passkey.html)
-without naming the code. Until there is a way to
-answer the page, no further collection is requested and both schedules stay
-disabled.
+without naming the code.
+
+The Worker therefore signs in with the passkey since then
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets)).
+It answers the request that the page makes by itself, so it presses nothing.
+What the page sends with the signature, and to which address, is not known,
+because `robots.txt` keeps automated readers off the sign-in pages. The
+schedules stay disabled until one run has shown the member page.
+
+The first run with the passkey, at 17:32 UTC the same day, got the page's
+request and its signature. The page took the signature and, within a quarter of
+a second, posted to `/member/passkey/error/result` and stayed where it was. No
+request with the signature was seen, so most likely a script of the page failed
+with the answer and the provider refused nothing. The run ended as
+`login-unconfirmed`. The trace now names the fields the page reads from the
+answer and the class of an error its scripts report.

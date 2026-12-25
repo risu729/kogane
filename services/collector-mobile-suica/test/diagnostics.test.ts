@@ -1,6 +1,6 @@
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { afterEach, expect, spyOn, test } from "bun:test";
-import worker from "../src/worker";
+import { alarmCollection } from "../src/worker";
 import { collectMobileSuica } from "../src/mobile-suica";
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
 
@@ -26,9 +26,7 @@ test("configuration failure remains distinguishable from manifest and central im
     COLLECTOR_SCHEMA_VERSION: "mobile-suica-worker-poc-v2",
     DATA: data,
   } as unknown as Env;
-  await expect(worker.scheduled({} as ScheduledController, env)).rejects.toThrow(
-    "collection incomplete",
-  );
+  expect((await alarmCollection(env, "", 0)).status).toBe("failed");
   const terminal = [...data.entries].find(([key]) => key.endsWith("/terminal.json"));
   expect(JSON.parse(new TextDecoder().decode(terminal![1].bytes)).providerOutcome).toBe("failed");
   expect(records).toContainEqual(
@@ -64,9 +62,7 @@ test("R2 failure records its own stage without leaking error text", async () => 
     DATA: data,
     COLLECTOR_SCHEMA_VERSION: "mobile-suica-worker-poc-v2",
   } as unknown as Env;
-  await expect(worker.scheduled({} as ScheduledController, env)).rejects.toThrow(
-    "collection incomplete",
-  );
+  expect((await alarmCollection(env, "", 0)).status).toBe("failed");
   expect(data.putKeys.some((key) => key.endsWith("/terminal.json"))).toBe(false);
 
   expect(records).not.toContainEqual(expect.objectContaining({ stage: "central-import" }));

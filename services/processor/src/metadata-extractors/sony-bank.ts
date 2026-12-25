@@ -41,7 +41,6 @@ export async function extractSonyBank(
     status: "ok",
     output: { mime: WALLET_HISTORY_MEDIA_TYPE, period: null, statementState: null },
     inputs: [{ artifactId: manifest.id, role: "collector_manifest", rawSha256: manifest.sha256 }],
-    inputDigest: "",
     manifestArtifactId: manifest.id,
   };
 }

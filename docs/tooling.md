@@ -50,7 +50,7 @@ fixed toolchain:
   An Oxfmt update that rewrites a file in a parser's digest closure changes
   that parser's code digest, so it ships with that parser's version bump and
   the re-parse the bump implies
-  ([release adoption](release-adoption.md#transform-manifest-and-input-fingerprint)).
+  ([parser releases](release-adoption.md#transform-manifest-and-input-fingerprint)).
   The owner accepted that cost for oxfmt 0.82.0 on 2026-12-11 at 10:53 UTC
   (`バージョン上げるのもまぁ仕方ない`, "bumping the versions can't be helped").
 - **Bun** is the package manager and the test runner for pure TypeScript. The

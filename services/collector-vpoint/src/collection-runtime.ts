@@ -246,13 +246,6 @@ function failure(
   const detail = logFailure(runId, stage, error);
   return { operation, ...detail, message: detail.failureCode, stage };
 }
-export function outcomeManifest(outcome: CollectionOutcome): CollectionManifest {
-  return outcome.manifest;
-}
-/** How a message names the run without quoting anything a provider sent. */
-export function runReference(outcome: CollectionOutcome): string {
-  return `terminal=${outcome.terminal.terminalKey}; outcome=${outcome.terminal.outcome}`;
-}
 class VPointReauthenticationPendingError extends Error {
   constructor() {
     super("V Point email reauthentication is pending");

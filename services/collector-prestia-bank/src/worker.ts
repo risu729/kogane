@@ -148,11 +148,6 @@ export function createHandler(overrides: Partial<Dependencies> = {}) {
       const result = await execute(env, { everyStatement });
       return scheduledResult(result.body);
     },
-    async scheduled(controller: ScheduledController, env: Env): Promise<void> {
-      controller.noRetry();
-      const result = await execute(env);
-      if (result.httpStatus !== 200) throw new Error("prestia-bank-scheduled-collection-failed");
-    },
   } satisfies ExportedHandler<Env> & {
     alarmCollection(env: Env, everyStatement?: boolean): Promise<ScheduledResult>;
   };

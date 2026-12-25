@@ -1,6 +1,7 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
 import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { installPasskeyBridge } from "../../../packages/collection/src/passkey-bridge";
+import { signatureFinder } from "../../../packages/collection/src/single-submit";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { JmbFailure, type Failure, type MemberSession } from "./collection";
 import {
@@ -59,20 +60,29 @@ async function settle(
 }
 
 /**
- * One sign-in sends the login API two requests: the JMB number and the
- * passkey's answer. A page that reloads itself makes Chromium repeat a form
- * POST, and a script can loop, so anything beyond that is stopped before it
- * leaves the browser. Other requests, such as the site's own checks, pass.
- * `guardSingleSubmit` allows one request per address and does not fit here.
+ * One sign-in sends the login API the JMB number and then the passkey's answer.
+ * The page also sends it one request by itself when it opens. A page that
+ * reloads itself makes Chromium repeat a form POST, and a script can loop, so
+ * one request with the signature may leave, whatever its address, and the login
+ * API gets two others before the number and two from the number on, itself
+ * included. Anything beyond that is stopped before it leaves the browser. Other requests, such as the site's own checks,
+ * pass. `guardSingleSubmit` allows one request per address and does not fit here.
  */
 async function limitLogin(page: Page, onRepeat: () => void) {
   const client = await page.createCDPSession();
   const sent = new Map<string, number>();
+  let part: "open" | "number" = "open";
+  let holds: ((text: string) => boolean) | undefined;
   client.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
     const address = request.url.split(/[?#]/u)[0]!;
-    const limit = address === LOGIN_API ? 2 : resourceType === "Document" ? 1 : Infinity;
-    const count = request.method === "POST" ? (sent.get(address) ?? 0) + 1 : 0;
-    sent.set(address, Math.max(count, sent.get(address) ?? 0));
+    const { postData, hasPostData } = request;
+    const login = address === LOGIN_API;
+    // A body that the browser does not show can hold the signature too.
+    const signed = holds && (postData === undefined ? login && hasPostData : holds(postData));
+    const kind = signed ? "signature" : login ? part : address;
+    const limit = signed ? 1 : login ? 2 : resourceType === "Document" ? 1 : Infinity;
+    const count = request.method === "POST" ? (sent.get(kind) ?? 0) + 1 : 0;
+    sent.set(kind, Math.max(count, sent.get(kind) ?? 0));
     const answer =
       count > limit
         ? client.send("Fetch.failRequest", { requestId, errorReason: "Aborted" })
@@ -86,6 +96,14 @@ async function limitLogin(page: Page, onRepeat: () => void) {
   await client.send("Network.enable");
   await client.send("Network.setBypassServiceWorker", { bypass: true });
   await client.send("Fetch.enable", { patterns });
+  return {
+    onNumber: () => {
+      part = "number";
+    },
+    onSignature: (signature: string) => {
+      holds = signatureFinder(signature);
+    },
+  };
 }
 
 async function openForm(page: Page) {
@@ -160,6 +178,7 @@ export async function openSession(
   const proceed = (expected: typeof phase) => {
     if (phase !== expected || stopped) throw new JmbFailure("login-unconfirmed");
   };
+  let limits: Awaited<ReturnType<typeof limitLogin>>;
   const answer: SignPasskey = async (request) => {
     early ||= phase === "form";
     try {
@@ -168,6 +187,7 @@ export async function openSession(
       const assertion = await sign(request);
       proceed("signing");
       phase = "signed";
+      limits.onSignature(assertion.signature);
       return assertion;
     } catch (error) {
       const reason = error instanceof JmbFailure ? error : new JmbFailure("login-unconfirmed");
@@ -180,7 +200,7 @@ export async function openSession(
       const tab = await browser.newPage();
       await tab.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
       await installPasskeyBridge(tab, LOGIN_ORIGIN, answer);
-      await limitLogin(tab, onRepeat);
+      limits = await limitLogin(tab, onRepeat);
       return tab;
     });
     page.setDefaultTimeout(NAV.timeout);
@@ -215,6 +235,7 @@ export async function openSession(
               // The passkey can be asked for once only, so an early request ends it.
               if (stopped || early) throw new JmbFailure("login-form-unsupported");
               phase = "sent";
+              limits.onNumber();
             }),
           );
           await step(trace, "login-return", "login-unconfirmed", () =>

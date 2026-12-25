@@ -17,10 +17,13 @@ import {
   requestCollection,
   requestImport,
   requestProjectionRebuild,
+  requestReplay,
 } from "../../../packages/application/src/operations/requests.ts";
 import { RegistrationBudget } from "../../../packages/application/src/collection/index.ts";
 import { fullCoreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import { PARSERS } from "../../../packages/parsers/src/parsers/registry.ts";
 import { dispatchOperations, opsDispatchEnabled } from "../src/operations/dispatch.ts";
+import { releaseIdentity, releaseInsert } from "../src/releases.ts";
 import {
   collectionHarness,
   persistSyntheticRun,
@@ -95,6 +98,86 @@ test("the lane is off unless OPS_DISPATCH_ENABLED is set, and off is not done", 
     "adopted:pending",
     "projected:pending",
   ]);
+});
+
+async function register(
+  harness: CollectionHarness,
+  parser: { name: string; version: string },
+): Promise<string> {
+  const identity = await releaseIdentity(parser);
+  await releaseInsert(sqliteD1(harness.db) as never, { parser, ...identity }, NOW).run();
+  return identity.releaseId;
+}
+
+let replays = 0;
+/** Accepts a replay request of its own key, dispatches it once and reads the plan it left. */
+async function replayed(
+  harness: ReturnType<typeof withDispatch>,
+  parserRelease: string,
+  before = "planned",
+) {
+  const accepted = await requestReplay({
+    store: harness.store,
+    principal: PRINCIPAL,
+    now: NOW,
+    nowMs: Date.parse(NOW),
+    request: {
+      scope: { source: SOURCE, from: null, to: null },
+      parserRelease,
+      idempotencyKey: `replay-${++replays}`,
+    },
+  });
+  if (!accepted.ok) throw new Error("acceptance failed");
+  harness.db.run("UPDATE observation_replay_plans SET status=? WHERE operation_id=?", [
+    before,
+    accepted.receipt.operationId,
+  ]);
+  // Work the plan already has, as when an operator started it before the dispatch.
+  harness.db.run("PRAGMA foreign_keys=OFF");
+  harness.db.run(
+    `INSERT INTO observation_parse_jobs(fetch_artifact_id,parser_name,parser_version,status,lane,replay_plan_id)
+     SELECT ?1,parser_name,parser_version,'pending','replay',id FROM observation_replay_plans WHERE operation_id=?2`,
+    [replays, accepted.receipt.operationId],
+  );
+  const summary = await dispatchOperations(harness.env);
+  const record = await receipt(harness, accepted.receipt.operationId);
+  if (!record.ok) throw new Error("receipt missing");
+  const plan = harness.db
+    .query("SELECT status FROM observation_replay_plans WHERE operation_id=?")
+    .get(accepted.receipt.operationId);
+  const job = harness.db
+    .query("SELECT status,last_error_code FROM observation_parse_jobs WHERE fetch_artifact_id=?")
+    .get(replays);
+  return { summary, plan, job, receipt: record.receipt };
+}
+
+test("a replay of the deployed version starts its plan", async () => {
+  const harness = withDispatch();
+  const release = await register(harness, PARSERS[0]!);
+  const { summary, plan, job, receipt: record } = await replayed(harness, release);
+  expect(summary).toMatchObject({ claimed: 1, dispatched: 1 });
+  expect(plan).toEqual({ status: "running" });
+  expect(job).toEqual({ status: "pending", last_error_code: null });
+  // Started is not parsed.
+  expect(stageStates(record.stages)).toEqual([
+    "parsed:pending",
+    "adopted:pending",
+    "projected:pending",
+  ]);
+});
+
+test("a replay of a release this build does not deploy is refused and leaves no running plan", async () => {
+  const harness = withDispatch();
+  const release = await register(harness, { name: PARSERS[0]!.name, version: "0.0.1" });
+  // Also when an operator started, paused or cancelled the plan first.
+  for (const before of ["planned", "running", "paused", "cancelled"]) {
+    const { summary, plan, job, receipt: record } = await replayed(harness, release, before);
+    expect(summary).toMatchObject({ claimed: 1, dispatched: 0, failed: 1 });
+    expect(plan).toEqual({ status: "cancelled" });
+    expect(job).toEqual({ status: "failed", last_error_code: "replay_cancelled" });
+    expect(record.status).toBe("blocked");
+    expect(record.failureCode).toBe("replay_release_not_deployed");
+  }
 });
 
 test("an import request registers the stored terminal and completes only that stage", async () => {

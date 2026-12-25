@@ -429,9 +429,7 @@ Read from the public script of the sign-in page, not observed in a run:
 
 - The passkey form posts the JMB number to `/account/login`, gets a challenge
   and posts the passkey's answer to the same address. Each answer has a result
-  code such as `CO-SC0002`. The collector therefore stops a third request. If
-  JAL sends one for its risk check, every run ends as `login-unconfirmed` with
-  `repeat-stopped` in its log.
+  code such as `CO-SC0002`.
 - Errors are written into `#JS_error` or lead to `/contents/error` and
   `/contents/deny_error`.
 - A risk check can ask for a one-time password by email or SMS under the heading
@@ -460,6 +458,19 @@ forbids hindering other users' access and commercial use of the information. The
 page for Japan refused the request and was not read.
 [JMB's terms](https://www.jal.co.jp/jalmile/kiyaku/kiyaku_content.html) require
 the member to keep the password from others. The collector uses no password.
+
+### First sign-in from Browser Run, 2026-12-25 UTC
+
+One requested collection ran at 16:31 UTC. The passkey form opened, the number
+was sent once, JAL asked for the passkey and Recludat signed the request. The
+signature never left the browser: the page had sent the login API one request by
+itself when it opened, before anything was typed, and the collector's limit of
+two requests then stopped the third. The run ended as `login-unconfirmed`. JAL
+answered `CO-SC0001` both times, refused nothing and asked for no code. What the
+page's own request holds was not recorded.
+
+The limit now counts the request with the signature apart from the others.
+Whether JAL accepts the signature is still open.
 
 ## Mileage activity, 2026-12-25 UTC
 

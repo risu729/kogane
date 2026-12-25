@@ -1241,9 +1241,9 @@ describe("replay selection against the migrated CORE schema", () => {
     await run(4, "sony-bank-gross-balance", "1.0.0", "error");
     await run(5, "smbc-direct-balance", "1.0.0", "error");
     // A MyJCB skip page: the newest completed projection under the release
-    // the processor reads (no `active_releases` row: `legacy-metadata-v1`) is
-    // what the replay reads. A newer `error` row and a newer row of another
-    // extractor release (a bounded re-extraction) are not the parser's input.
+    // the processor reads (`legacy-metadata-v1`) is what the replay reads. A
+    // newer `error` row and a newer row of another extractor release are not
+    // the parser's input.
     for (const [id, release, json, status] of [
       [1, "legacy-metadata-v1", '{"period":null,"statementState":null}', "absent"],
       [2, "legacy-metadata-v1", '{"period":"detailMonth-8","statementState":"unknown"}', "ok"],
@@ -1366,21 +1366,6 @@ describe("replay selection against the migrated CORE schema", () => {
       statementState: "unknown",
       period: "detailMonth-8",
     });
-    // Once the dataset's active release reads another extractor release, the
-    // replay reads that release's projection, as the worker's
-    // `extractorRelease(active?.metadata_extractor_release)` does.
-    await db.batch([
-      db.prepare(
-        "INSERT INTO parser_releases(release_id,parser_name,semantic_version,code_digest,input_contract_version,output_contract_version,metadata_extractor_release,dependency_digests_json,registered_at) VALUES('r-skip','myjcb-skip-payment-schedule','0.1.1','c','i','o','manifest-metadata-v2','{}','2026-09-10T00:00:00Z')",
-      ),
-      db.prepare(
-        "INSERT INTO active_releases(source_id,dataset,parser_name,release_id,metadata_extractor_release,activated_at) VALUES('myjcb','credit-schedule','myjcb-skip-payment-schedule','r-skip','manifest-metadata-v2','2026-09-10T00:00:00Z')",
-      ),
-    ]);
-    const [active] = await select({ parser: "myjcb-skip-payment-schedule" });
-    expect(
-      replayStatementMetadata(active as Parameters<typeof replayStatementMetadata>[0]),
-    ).toEqual({ statementState: "unknown", period: "detailMonth-9" });
   });
   test("globalpass-activity selects pages whose latest parse was rejected, one per raw object, newest run first", async () => {
     const all = async (filter: Parameters<typeof globalPassReplaySelectionSql>[0]) =>

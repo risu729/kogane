@@ -109,11 +109,6 @@ export function createHandler(overrides: Partial<Dependencies> = {}) {
     async alarmCollection(env: Env): Promise<ScheduledResult> {
       return alarmCollection(env, "", 0, overrides);
     },
-    async scheduled(controller: ScheduledController, env: Env): Promise<void> {
-      controller.noRetry();
-      if ((await createExecutor(overrides)(env)).status !== "completed")
-        throw new Error("epos-scheduled-collection-failed");
-    },
   } satisfies ExportedHandler<Env> & { alarmCollection(env: Env): Promise<ScheduledResult> };
 }
 export default createHandler();
