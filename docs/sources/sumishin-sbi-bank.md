@@ -392,8 +392,9 @@ before that, and the second one at 20:17 UTC ended at
 
 ### Further check after the passkey
 
-On 2026-12-25 at 20:17 UTC the bank took the signature from Browser Run, asked
-for a further check and showed no home page. Nothing was read.
+On 2026-12-25 at 20:17 UTC the bank took the signature from Browser Run. The
+page then started a further check, and the home page did not open within 90
+seconds. Nothing was read.
 
 - The trace: `fido2/start` answered 299, then an authorization round over
   `authz.netbk.co.jp` and `authn.www.netbk.co.jp` ended at
@@ -403,7 +404,7 @@ for a further check and showed no home page. Nothing was read.
 - The login page's script calls `doTelCertification` only when the answer to the
   signature has `telAuthKbn` `1`. It has a dialog for a further check, and its
   texts name `SMS認証` (a code by SMS) and `電話着信認証` (a phone call). The
-  run did not record which one was shown, because it keeps no page text.
+  run did not record whether a dialog opened or which one.
 - The bank [says](https://www.netbk.co.jp/contents/security/measures/mail.html)
   that it judges by cookies and IP address whether a sign-in comes from an
   unusual environment. A browser without its earlier cookies counts as one, and

@@ -447,20 +447,24 @@ for (const [form, body] of [
 }
 
 test("the signature leaves only for the address that takes it", async () => {
-  let sends = 0;
-  api["elsewhere"] = () => ++sends;
+  let elsewhere = 0;
+  let taken = 0;
+  api["elsewhere"] = () => ++elsewhere;
+  api["signature"] = () => ++taken;
   pages[LOGIN] = LOGIN_PAGE.replace(
     'const response = await fetch("',
     `const body = credential.toJSON().response.signature;
     await fetch("${apiHost}elsewhere", { method: "POST", body }).catch(() => {});
     await fetch("${SIGNATURE}?" + body).catch(() => {});
+    await fetch("${SIGNATURE}", { method: "POST", body });
     const response = await fetch("`,
   );
   const session = await open();
   await session.signIn();
-  expect(sends).toBe(0);
+  // A stopped request does not use up the one that may leave.
+  expect([elsewhere, taken]).toEqual([0, 1]);
   expect(arrived).not.toContain(`GET ${SIGNATURE}`);
-  expect(counted("signature-sent")).toEqual([]);
+  expect(counted("signature-sent")).toEqual([1]);
   await session.close();
 }, 20_000);
 
