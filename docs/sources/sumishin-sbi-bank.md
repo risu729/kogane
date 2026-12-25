@@ -6,7 +6,9 @@
 > [schedules](../schedules.md) before using these notes as operational
 > instructions.
 
-Research date: 2026-08-26
+Research date: 2026-08-26. The
+[route check of 2026-12-25](#route-check-2026-12-25-utc) saw the member pages
+and replaces what this page guesses about sign-in and page data.
 
 ## Conclusion
 
@@ -270,6 +272,89 @@ implementation references exist. APK analysis is therefore phase 2. Obtain split
 APKs from the user's device or legitimate Play distribution and record signing
 certificates and hashes. Do not use third-party APK mirrors as trusted sources.
 Do not clone device bindings or bypass authentication.
+
+## Route check, 2026-12-25 UTC
+
+Between 06:37 and 07:00 UTC an agent opened the member pages in the owner's own
+Chrome, after the owner had read and ticked the notice that stopped the
+[check of 2026-12-24](../new-collector-feasibility.md#member-sign-ins-2026-12-24-utc).
+Only field names and shapes were recorded. No setting was changed, nothing was
+ordered, and no file was downloaded.
+
+### Sign-in
+
+The login page (`/contents/pages/wpl010101E/i010101CT/DI01010240`) asks for the
+user name and offers `パスキーでログイン` ("sign in with a passkey"), which
+needs no user name. In the owner's Chrome the owner's password manager answered
+the passkey, twice, without a one-time code, a CAPTCHA or an approval on the
+phone. No notice came between the sign-in and the home page any more. The page
+also calls `doAutoFilLogin` by itself when it opens, which suggests that a
+browser can offer the passkey without a press. The user name and password form
+was not used.
+
+From Cloudflare's Browser Rendering API, without signing in, the site's own
+page and script loaded. The API host answered the balance and statement
+addresses with the same JSON refusal (403, code `10002`) that a call without
+the page's own headers got in the signed-in Chrome, not with an Akamai block
+page. The cloud session gets 403 for every file of the site. Whether the bank
+accepts the passkey from Browser Run is unknown until the first run.
+
+### Pages and their data
+
+The pages are an Angular application. Each page loads its data as JSON from
+`https://api.www.netbk.co.jp/web/`, all values as text. Every answer has the
+customer number in `params.customerNumber` and the time of the answer in
+`params.transactionDate`.
+
+| Page (`/contents/pages/…`) | Request | Content |
+| --- | --- | --- |
+| Balances `wpl020101A/i020101CT/DI02010105` | GET `wpl020101A/v1/doInit` | One list for each kind of product, see below |
+| Statement `wpl020201/i020201CT/DI02020100` | GET `wpl020201/v1/doMonthlyShow` | One month of one account and currency |
+| Statement search `wpl020201C/i020201CT/DI02020150` | GET `wpl020201/v2/doShow` | A chosen period, in months |
+| Points `wpl021103/i021103CT/DI02110300?CallerScreen=2` | POST `wpl021103/v1/doShow` | Point balances and history |
+| Debit card `wpl020810/i020810CT/DI02081000?CallerScreen=2` | On the older `/wpl/NBGate/` address | Debit card use by month; its data was not looked at |
+
+- **Balances.** `mainAccountData` has one row per product and currency of the
+  main account, with `pdName`, `bal`, `payableBal`, `crncyCode`, `exRate`,
+  `excgToYen`, `unsettledAmt`, `acctType`, `busCode`, `pdType` and
+  `finalTransDate`. Each other product has a list of its own, empty when there
+  is none: `prpsAccountData` (purpose-specific accounts),
+  `etradeSettleAcctBalData` (SBI Hybrid deposit), `yenOrdinaryBalData`,
+  `yenTermDepositBalData`, `yenStructureDepositBalData`,
+  `otherOrdinaryBalData` and `otherTermDepositBalData` (foreign currency) and
+  `loanData`. `yenOrdinaryBalData` repeats the yen of the accounts by product,
+  so the two lists must not be added. The securities lists (`etrade…`,
+  `kabushiki…`, `toushi…`) belong to SBI Securities.
+- **Statement.** The page opens with the current month; `前の月` ("previous
+  month") goes back twelve more, 13 months in all. Each row of `sbji020201Tr01`
+  has a 20-digit `irideDetailNo`, `dpstWthdrwlDate` (`YYYYMMDD`), `sumry` (the
+  text), `depositAmount`, `withdrawalAmount`, `balance` after the row,
+  `sumryCode`, `ediData`, `memoOutput` and `invoiceFlg`. `ttlNumOfTransDtl` is
+  the number of rows and `scStartKey` was empty; it looks like the key of a
+  further page, which was not seen. Two months asked for at the same moment made
+  the page report a client error, so months have to be read one after another.
+- **Statement search.** Periods are the last 100 rows, this or last month, this
+  or last year, or two dates. The rows have the same fields, grouped by month
+  in `sbji020201Tr02ByMon`. The same page offers CSV and PDF. The seven years
+  the bank [promises](#ordinarysbi-hybrid-deposit-statements) were not walked.
+- **Currencies.** The statement page lists yen and nine or more foreign
+  currencies for the main account whether or not they are held.
+- **Points.** `totalPoint`, `usuallyPointBalance`, `limitPointBalance`, a list
+  `expirationBalanceInfo` for the expiries and `pointDetailInfo` for the
+  history, with paging. The page shows three years. The field names inside the
+  two lists were not seen. `docomoPointStatus` says whether a d ACCOUNT is
+  linked.
+
+The reads used GET or, for the points, a POST that only carries the period.
+Transfers and orders have pages of their own.
+
+### Proposed route
+
+One browser session in Browser Run signs in with a copy of the passkey, as the
+[JAL Mileage Bank collector](../../services/collector-jal-mileage-bank/README.md)
+does, opens the balance, statement and point pages and keeps the JSON the pages
+themselves receive. It calls no API on its own. The official CSV is not needed:
+the JSON has the same rows and a row number.
 
 ## Third-party client code review
 
