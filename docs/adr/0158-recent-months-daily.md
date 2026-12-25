@@ -30,7 +30,8 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
 
 - A scheduled run reads the recent months. On the 1st and the 15th in Tokyo it
   reads everything, and so does every requested run
-  (`packages/collection/src/read-range.ts`).
+  (`packages/collection/src/read-range.ts`). The day is the one the run was due
+  on, so a run that starts late keeps its range.
 - How many months are recent is each source's own number, taken from what was
   seen to change: SBI VC Trade documents 2. Its annual reports, one file a
   year, are downloaded by every run.
