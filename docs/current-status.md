@@ -74,8 +74,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   production runs on 2026-12-25. The provider
   [did not answer Browser Run](sources/yodobashi.md#browser-run-visits-2026-12-25-utc)
   under its own name. With an ordinary Chrome name the form opened, but the one
-  sign-in that the owner allowed got no answer, and no further one is made.
-  Synthetic cases cover one dated point balance and its reward
+  sign-in that the owner allowed got no answer, and the owner put the collector
+  on hold that day. Synthetic cases cover one dated point balance and its reward
   holding. A fresh unattended sign-in, production ingestion and READ are
   unverified, and point history rows have
   [no reader](https://github.com/risu729/kogane/issues/508).
