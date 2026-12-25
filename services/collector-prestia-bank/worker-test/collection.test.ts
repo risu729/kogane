@@ -31,6 +31,7 @@ function collection() {
     statements: [] as PrestiaStatement[],
     statementListedCount: 0,
     statementFullWalk: false,
+    statementMessageCodes: [] as string[],
     signoffFailed: false,
   };
 }
@@ -127,6 +128,7 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
           ],
           statementListedCount: 13,
           statementError: "statement-type-unknown",
+          statementMessageCodes: ["ACKSYN01", "none"],
         }),
       })(env);
       expect(response.body).toMatchObject({
@@ -137,6 +139,8 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
         statementFullWalk: false,
         statementError: "statement-type-unknown",
       });
+      // The log line is the only place that names the refused lists.
+      expect(log.mock.calls.flat().map(String).join("\n")).toContain("ACKSYN01");
       const terminal = await readTerminal(env.DATA, "prestia-bank", response.body.runId!);
       if (terminal.outcome !== "found") throw Error("missing-terminal");
       expect(terminal.manifest.providerOutcome).toBe("partial");

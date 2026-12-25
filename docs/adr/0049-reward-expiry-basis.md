@@ -1192,3 +1192,53 @@ programme, holding and tier) with the new closed code
 `services/processor/test/reward-membership-bound.test.ts` captures 200 tiers
 (and a second claim of a stored tier, which is not a new current row) and
 refuses 201.
+
+## Amendment: the V Point bucket is regular and its listed history is the basis
+
+- Status: proposed (accepted when its pull request merges)
+- Date: 2026-12-24
+- Issue: #554
+
+### Context
+
+The amendment of 2026-10-09 left the V Point common bucket `unclassified` and
+its history unread, because one display settles neither. By now 108 stored runs
+can be compared
+([V Point](../sources/v-point.md#2026-12-24-what-the-displayed-expiry-follows)).
+The displayed expiry moves with activity, which a fixed expiry never does. It is
+the day before the anniversary of the newest listed movement in 89 runs, and
+later in 19, where the provider counted an activity its history does not list.
+
+### Options considered
+
+1. Leave everything unclassified. The evidence is there, and the unclassified
+   kind withholds the usable quantity and the reason for the expiry; rejected.
+2. Compute a date from the listed history as `partial`. It would have been too
+   early in 19 of 108 runs, and `estimateExpiry` would have called each a
+   conflict with the provider; rejected.
+3. Compute an "at the earliest" date as a new kind of answer. It adds a second
+   date beside a displayed one that is better in every observed run; rejected.
+4. Classify the bucket, name the newest listed movement as the basis and keep
+   the computed side unavailable with its reason; chosen.
+
+### Decision
+
+1. `reward-promotion-v3` maps the common bucket with `point_type` 0 to
+   `regular`. Another number stays `unclassified`. The old claims stay.
+2. The READ capture (`reward-projection-input-v4`) holds the history rows of the
+   run its V Point buckets came from, at most 5,000 (`activity_set_too_large`).
+   `vPointActivityKind` names earning and use by `point_div` 1 and 2 and
+   `point_type` 0, 1 and 2. Any other row keeps its numbers and is no movement
+   of the terms.
+3. The history's completeness is always `unknown`, so the computed side answers
+   `history_completeness_unknown` with the newest listed movement as its anchor.
+   No date is shown from the list, because unlisted activity would make it too
+   early and the effect of a cancellation has not been seen.
+4. A qualifying-activity policy states its last usable day. For V Point it is
+   `day-before-anniversary` (`reward-expiry-v5`); before, a computed date would
+   have been one day late. An anniversary clamped from 29 February stays.
+5. Promotion takes the newest capture first, and its rows in stored order.
+   A new release re-promotes the whole store over many ticks; before, a slot
+   could show an older amount as current until its newest row was reached.
+
+The amendment replaces decision 2 of 2026-10-09 for `point_type` 0.

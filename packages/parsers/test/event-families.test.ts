@@ -72,6 +72,7 @@ import {
   prestiaBankActivity,
   renderPrestiaBankActivity,
 } from "../src/parsers/prestia-bank-activity.ts";
+import { prestiaBankStatement } from "../src/parsers/prestia-bank-statement.ts";
 import { vPointBalanceInfo, vPointHistoryPage, vPointSmfgPoint } from "../src/parsers/v-point.ts";
 import { vPointPayNotificationEvent } from "../src/parsers/v-point-pay.ts";
 import { vpassStatementPage } from "../src/parsers/vpass.ts";
@@ -80,6 +81,7 @@ import { CONTRACT_PARSERS } from "./coverage-contract-cases.ts";
 import { FIXTURES_ROOT } from "./fixture-root.ts";
 import { mizuhoAccountHtml, mizuhoHistoryHtml, mizuhoHistoryRow } from "./mizuho-fixture.ts";
 import { skipMeta, skipPage } from "./myjcb-skip-payment-fixture.ts";
+import { savingsStatement } from "./prestia-bank-statement-fixture.ts";
 
 /** PARSERS entries whose rows are balances, valuations, scheduled payments or none. */
 const NOT_IN_REGISTRY = [
@@ -305,6 +307,7 @@ const CASES: Case[] = [
   ...contractCases([
     "d-point-history",
     "smart-ex-points-history",
+    "smart-ex-usage-history",
     "mercari-sales-history",
     "epos-monthly-usage",
     "mufg-card-confirmed-usage",
@@ -447,6 +450,23 @@ const CASES: Case[] = [
           },
         ],
       }),
+    ),
+  ),
+  one(
+    prestiaBankStatement,
+    "foreign-savings",
+    meta("prestia", "prestia-bank-statement-pdf", {
+      artifactKey: "statement/2026-09.pdf",
+      fetchUnitKey: "statement:2026-09",
+      mime: "application/pdf",
+    }),
+    savingsStatement(
+      { number: "24682468", currency: "USD" },
+      [
+        ["2026/09/01", "1.00", "", ["合成手数料"], "4.00"],
+        ["2026/09/03", "", "10.00", ["合成入金", "SYNTHETIC"], "14.00"],
+      ],
+      ["2026/09/30", "14.00"],
     ),
   ),
   one(

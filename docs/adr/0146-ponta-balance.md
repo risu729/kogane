@@ -53,3 +53,12 @@ projection, duplicate displays, large amounts, malformed dates and
 different month padding. The sealed-run test verifies one published
 balance, one member identity, the stored civil day and retention of the
 last complete inquiry following an inconsistent detail block.
+
+## Amendment 2026-12-24 UTC — collection
+
+- Status: proposed
+
+The passbook is collected as the connection `ponta` of the Recruit ID Worker
+([ADR 0142, amendment 2026-12-24](0142-recruit-point-balances.md#amendment-2026-12-24-utc--one-worker-for-both-recruit-id-pages)).
+The page reader joins each count to its unit by removing white space inside a
+block, and the closed projection above stays the only stored form.

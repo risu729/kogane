@@ -1152,3 +1152,30 @@ reach `success` needs a person to approve a new challenge: its terminal reports
 
 The artifact/role table and the run-size limit are in
 [`docs/collection.md`](../collection.md#smbc-direct-kogane-smbc-direct-backfill-poc).
+
+## Transfers to another bank (observed 2026-12-24)
+
+Read from the stored `smbc-direct-transactions` rows in production, as counts
+and shapes only. A yen row of a transfer prints the holder on the other side in
+halfwidth kana after a fixed text:
+
+| Text before the holder       | Side             |
+| ---------------------------- | ---------------- |
+| `パソコン振込` and one space | debit            |
+| `CT` and one space           | debit and credit |
+| `振込` and a fullwidth space | credit           |
+
+`statedHolder` (`packages/domain/src/stated-counterpart.ts`) reads all three.
+Nine transfers to or from SBI Shinsei print the identical holder on both banks'
+rows and are the only ones of their day and amount
+([ADR 0154](../adr/0154-own-transfer-auto-rule.md#amendment-2026-12-24-transfers-between-smbc-and-sbi-shinsei)).
+
+## The row date is the day the balance moved (2026-12-24)
+
+Each yen row carries the balance after it (`balanceAfter`). Taking the newest
+capture of every month, the 1,142 stored rows in date order chain without a
+break: for all 1,141 consecutive pairs, the earlier balance plus the later
+amount is the later balance. Of the five stored account balances, four equal the
+balance after a row of that day or before it; the fifth was read after the last
+stored row. No balance included a row dated later. So `date` is the ledger date
+of the row, not only the day the transfer was asked for.

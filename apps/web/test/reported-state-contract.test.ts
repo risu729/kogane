@@ -40,6 +40,15 @@ describe("reported state HTTP contract", () => {
     };
     expect(mutate(() => {})).toBe(true);
     expect(mutate((copy) => (copy["total"] = "80000"))).toBe(false);
+    // The known net must be the rule's own result for the rows listed.
+    expect(body.knownNet).toMatchObject({ reasonCode: null, deposits: [{}], bills: [{}] });
+    expect(mutate((copy) => (copy["knownNet"]["net"] = copy["knownNet"]["depositsTotal"]))).toBe(
+      false,
+    );
+    expect(mutate((copy) => (copy["knownNet"]["deposits"] = []))).toBe(false);
+    expect(mutate((copy) => (copy["knownNet"]["notCounted"] = []))).toBe(false);
+    expect(mutate((copy) => (copy["knownNet"]["netWorth"] = "1"))).toBe(false);
+    expect(mutate((copy) => delete copy["knownNet"])).toBe(false);
     expect(mutate((copy) => (copy["accounts"][0]["subtotal"] = "1"))).toBe(false);
     expect(mutate((copy) => (copy["coverage"]["liabilitiesCoverage"] = "complete"))).toBe(false);
     expect(mutate((copy) => (copy["coverage"]["netAssets"] = "80000"))).toBe(false);
@@ -54,6 +63,7 @@ describe("reported state HTTP contract", () => {
     expect(mutate((copy) => (copy["manifest"]["filters"]["account"] = "acct-sbi"))).toBe(false);
     expect(mutate((copy) => delete copy["manifest"]["rows"])).toBe(false);
     expect(mutate((copy) => (copy["manifest"]["rows"][0][2] = "guessed"))).toBe(false);
+    expect(mutate((copy) => copy["manifest"]["policies"].pop())).toBe(false);
     expect(mutate((copy) => (copy["manifest"]["statementAccounts"][0] = ["balance:1"]))).toBe(
       false,
     );

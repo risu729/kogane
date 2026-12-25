@@ -130,6 +130,7 @@ test("the audited lanes are the ones that write decisions or proposals, and ever
     "card_settlement_sweep",
     "instrument_auto_adoption",
     "maintenance_survey",
+    "own_transfer_auto",
     "purchase_recognition",
     "reconciliation_sweep",
   ]);

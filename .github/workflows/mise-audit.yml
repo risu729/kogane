@@ -30,13 +30,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Install mise
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.0
         with:
-          version: 2026.12.15
+          version: 2026.12.16
           install: false
           cache: false
       - name: Audit tool versions
-        uses: risu729/hk-config/.github/actions/mise-audit@v11.2.0
+        uses: risu729/repo-checks/.github/actions/mise-audit@v11.2.0
         with:
           monorepo: 'true'
       - name: Upload to code scanning

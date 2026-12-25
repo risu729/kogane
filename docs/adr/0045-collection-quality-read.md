@@ -815,3 +815,11 @@ account snapshot raised the status read to 80,938 rows versus 169,651
 for the detail pages. Individual sources can cost more when a capture
 is waiting. These are synthetic measurements. After rollout, verify
 the status endpoint and the App's aggregate overload count.
+
+## Amendment 2026-12-24: usage checks in the status view
+
+[ADR 0152](0152-usage-checks.md) adds `uncollectedUse` to a job's line: the
+usage checks of its sources that do not read unused, on disabled jobs too,
+[except those no run ever answered](0152-usage-checks.md#amendment-2026-12-24-utc--a-disabled-job-leaves-out-checks-that-never-ran).
+A check that reads `in_use` or `overdue` also makes an enabled job `degraded`,
+at the same place in the order: below `failing`, above `ok`.

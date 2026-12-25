@@ -18,11 +18,16 @@ collection (fetch run) of the same source followed before the next receipt as
 recovered
 ([collection](collection.md#is-anything-stuck-the-collection-status-view)).
 
-Save a daily time/weekdays or an interval and enable/disable the job. A save
-that keeps the job enabled with the same pattern and zone keeps an occurrence
-that is due but not yet claimed, such as a run deferred by maintenance, so it
-still runs once after the window; any other save computes the next occurrence
-from the save's time
+Save a daily time/weekdays or an interval and enable/disable the job. A daily
+job may have up to three further runs (**実行時刻を追加**, "add a run time"),
+each with its own time and weekdays; two runs of one job cannot share a time.
+They are runs of the same job: one next occurrence, the earliest of them, one
+lease and one history
+([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-daily-job-may-have-further-runs-2026-12-24)).
+A save that keeps the job enabled with the same pattern and zone keeps an
+occurrence that is due but not yet claimed, such as a run deferred by
+maintenance, so it still runs once after the window; any other save computes the
+next occurrence from the save's time
 ([ADR 0039 amendment](adr/0039-alarm-schedule-management.md#amendment-a-save-keeps-a-deferred-run-the-fall-back-hour-and-the-retry-period-2026-12-01)).
 A save whose answer does not say what is stored, or a version conflict, reads
 the job back and says how the stored settings compare with the change
@@ -58,9 +63,9 @@ job); and a verification time that is missing or more than five minutes after
 the browser's now (the browser's clock may trail the Processor's). The Processor
 checks all of it again. An `invalid_reference` it answers anyway (the registered
 reference changed after the page read it) is said on the URL field. A job edit
-likewise says beside the field that a daily job needs a time and at least one
-weekday, and an interval job a whole number of minutes from 5 to 1440, and its
-save stays unavailable until then.
+likewise says beside the field that each run of a daily job needs a time no
+other run of it has and at least one weekday, and an interval job a whole number
+of minutes from 5 to 1440, and its save stays unavailable until then.
 
 Sources marked `not-found` have no known window; that is not a claim that
 maintenance never happens. A rule changes only through an operator's edit or an
@@ -471,7 +476,9 @@ page and one from an MCP client are the same kind of stored operation.
   the job's last run, whether an execution holds the source's lease (the request
   then waits), the next scheduled run and the maintenance status, and says that
   the collector runs its daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement))
+  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
+  for GLOBAL PASS every offered month,
+  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month))
   and that a started collection cannot be taken back. **依頼を送信** sends the
   request; **やめる** sends nothing. After a send whose answer did not say
   whether the request was stored, **やめる** keeps that key and window: the

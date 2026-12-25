@@ -83,7 +83,11 @@ Kogane runs three kinds of route today:
 A login form in Browser Run needs `guardSingleSubmit`
 (`packages/collection/src/single-submit.ts`) before the login page is opened.
 Without it, an answer that calls `location.reload()` makes Chromium send the
-login again, many times in one run, and the provider can lock the account.
+login again, many times in one run, and the provider can lock the account. A
+page that posts more than once to sign in needs a guard of its own that counts
+them, as
+[My Digital Connect](../services/collector-mufg-card/README.md#runtime-profile)
+has.
 
 A source whose only workable route is the last row stops at step 2. The owner
 put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
@@ -208,6 +212,19 @@ fail until a step is done.
   `trace.fetch`, each logical step and wait in `trace.op`, every credential
   and code it holds registered with `trace.secret`, and `createDiagnostics`
   given `onStage: trace.setStage`.
+- It checks, on every scheduled run, whether the owner has started to hold or
+  use each thing the source offers and the collector does not store, and adds
+  `usageCheckReport(check, result)` to its terminal's `reports[]`
+  ([usage checks](collection.md#usage-checks-adr-0152),
+  [ADR 0152](adr/0152-usage-checks.md)). Read a page the run already opens, or
+  one more cheap one; answer `unused` only from an explicit empty state, and
+  `unreadable` when unsure. Do not fail the run for it. When each run sees only
+  one card or connection, pass its opaque key as `scope`, never a name, number
+  or amount. In the same PR name the check in `USAGE_CHECKS`; for what it does
+  not watch, give the reason in `WITHOUT_USAGE_CHECK`
+  (`packages/application/src/collection/usage-checks.ts`; guard:
+  `packages/application/test/usage-checks.test.ts`). Remove a check in the PR
+  that starts collecting its data.
 - It serves `runOperation` for its own workspace (guard:
   `tests/collector-operation-rpc.test.ts`; add the collector's import and
   terminal source there). Add its connection to
@@ -220,7 +237,8 @@ fail until a step is done.
 - The schedule: an entry in `config/alarm-jobs.json` (`enabled: false`) and a
   disabled `collection_schedules` row in a migration. Guard:
   `scripts/alarm-config.test.ts`, which pins the job counts and applies
-  migrations `0065`, `0066` and `0134`, so extend it to apply the new migration.
+  migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173`, `0174`
+  and `0178`, so extend it to apply the new migration.
 - Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
   snapshot that migration `0065` seeded, and neither it nor
   `config/maintenance-survey.json` has a PRESTIA bank entry. Record what the
@@ -272,10 +290,9 @@ once the Worker exists and the token covers it. The owner sets the new secrets
 in the production check ([step 5](#1-order-of-work)); the merge waits for them
 only if the deploy refuses the Worker without them.
 
-`infra/bootstrap/ingest-clients.sql` is applied to production by an operator,
-not by CD
+Every release applies `infra/bootstrap/ingest-clients.sql` to production
 ([processor: resources](processor.md#10-resources-to-create-before-the-flag-is-turned-on));
-until it is, the source's runs do not register. Never ask the owner for a
+until one has, the source's runs do not register. Never ask the owner for a
 password, code or HAR capture.
 
 ## 4. Done when, common to every new source

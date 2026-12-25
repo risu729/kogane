@@ -1,11 +1,24 @@
-import { MoneyForwardHttpError, MoneyForwardProtocolError, type Stage } from "./diagnostics";
+import {
+  logEvent,
+  MoneyForwardHttpError,
+  MoneyForwardProtocolError,
+  type Stage,
+} from "./diagnostics";
+import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
+import { refreshLinks, type LinkRefreshResult } from "./link-refresh";
 import type { MoneyForwardCredential, RawArtifact } from "./types";
 import { createAssertion } from "./webauthn";
 
 const ID_ORIGIN = "https://id.moneyforward.com";
 const ME_ORIGIN = "https://moneyforward.com";
-const ALLOWED_HOSTS = new Set(["id.moneyforward.com", "moneyforward.com"]);
+const ACCOUNT_ORIGIN = "https://account.moneyforward.com";
+const ALLOWED_HOSTS = new Set([
+  "id.moneyforward.com",
+  "moneyforward.com",
+  "account.moneyforward.com",
+  "api.account.moneyforward.com",
+]);
 type Fetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 const BROWSER_HEADERS = {
   "accept-language": "ja,en-US;q=0.9,en;q=0.8",
@@ -20,10 +33,15 @@ export interface MoneyForwardCollection {
   artifacts: RawArtifact[];
   accountDetailCount: number;
   monthlyFragmentCount: number;
+  /** Below `accountDetailCount` when an account's history could not be read. */
+  assetHistoryCount: number;
 }
 
 /** How many calendar months, the current JST month included, each account is asked for. */
 const MONTH_WINDOW = 12;
+
+/** How long one asset history may take, its body included, before the run goes on without it. */
+const ASSET_HISTORY_TIMEOUT_MS = 30_000;
 
 export async function collectMoneyForward(options: {
   credential: MoneyForwardCredential;
@@ -35,12 +53,25 @@ export async function collectMoneyForward(options: {
    * JST month boundary. Without it, the clock is read once here.
    */
   startedAt?: Date;
+  /** Shortened in tests. */
+  assetHistoryTimeoutMs?: number;
   /** Records the login just before the passkey assertion is submitted (ADR 0140); never throws. */
   beforeLogin?: () => Promise<void>;
+  /** Presses MoneyForward's 更新 before the pages are read; absent, nothing is pressed. */
+  linkRefresh?: {
+    /** Records what the press will cause, before it is sent; never throws. */
+    beforePress: (institution: string) => Promise<void>;
+    onResult: (result: LinkRefreshResult) => void;
+    /** The refresh stopped, or the index could not be read after it; the collection goes on. */
+    onFailure: (error: unknown) => void;
+    /** A link id that the caller's log must not show. */
+    secret?: (id: string) => void;
+    sleep?: (ms: number) => Promise<void>;
+  };
 }): Promise<MoneyForwardCollection> {
   const months = recentMonths(options.startedAt ?? new Date(), MONTH_WINDOW);
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const cookies = new CookieJar();
+  let cookies = new CookieJar();
   const onStage = (stage: Stage) => {
     try {
       options.onStage?.(stage);
@@ -146,9 +177,15 @@ export async function collectMoneyForward(options: {
     throw new MoneyForwardProtocolError("unexpected-redirect", accounts.response.status);
   }
   onStage("accounts-index");
-  const accountsHtml = await accounts.response.text();
+  let accountsHtml = await accounts.response.text();
   if (looksSignedOut(accountsHtml))
     throw new MoneyForwardProtocolError("session-not-authenticated");
+  if (options.linkRefresh) {
+    onStage("link-refresh");
+    const refreshed = await runLinkRefresh(options.linkRefresh, cookies.clone(), fetcher);
+    if (refreshed) ({ cookies, accountsHtml } = refreshed);
+    onStage("accounts-index");
+  }
   const detailPaths = extractAccountDetailPaths(accountsHtml);
   const artifacts: RawArtifact[] = [
     {
@@ -159,7 +196,9 @@ export async function collectMoneyForward(options: {
     },
   ];
   let monthlyFragmentCount = 0;
+  let assetHistoryCount = 0;
   for (const [index, path] of detailPaths.entries()) {
+    const ordinal = String(index + 1).padStart(2, "0");
     onStage("account-detail");
     const response = await fetchWithCookies(
       new URL(path, ME_ORIGIN),
@@ -179,11 +218,30 @@ export async function collectMoneyForward(options: {
     const detailHtml = await response.text();
     artifacts.push({
       dataset: "account-detail",
-      filename: `account-detail-${String(index + 1).padStart(2, "0")}.html`,
+      filename: `account-detail-${ordinal}.html`,
       mediaType: "text/html; charset=utf-8",
       body: detailHtml,
     });
-    const context = extractAccountContext(detailHtml);
+    // A securities account has no transactions to ask for (ADR 0027, amendment 2026-12-24).
+    const context = isLedgerlessDetail(detailHtml) ? null : extractAccountContext(detailHtml);
+    onStage("asset-history");
+    const history = await assetHistory(
+      path,
+      ordinal,
+      cookies,
+      fetcher,
+      options.assetHistoryTimeoutMs ?? ASSET_HISTORY_TIMEOUT_MS,
+    );
+    if (history !== null) {
+      artifacts.push({
+        dataset: "asset-history",
+        filename: `account-${ordinal}-asset-history.js`,
+        mediaType: "text/javascript; charset=utf-8",
+        body: history,
+      });
+      assetHistoryCount += 1;
+    }
+    if (context === null) continue;
     for (const month of months) {
       onStage("monthly-detail");
       const fragment = await fetchWithCookies(
@@ -213,14 +271,129 @@ export async function collectMoneyForward(options: {
       }
       artifacts.push({
         dataset: "monthly-transactions",
-        filename: `account-${String(index + 1).padStart(2, "0")}-month-${month.label}.html`,
+        filename: `account-${ordinal}-month-${month.label}.html`,
         mediaType: "text/html; charset=utf-8",
         body: await fragment.text(),
       });
       monthlyFragmentCount += 1;
     }
   }
-  return { artifacts, accountDetailCount: detailPaths.length, monthlyFragmentCount };
+  return {
+    artifacts,
+    accountDetailCount: detailPaths.length,
+    monthlyFragmentCount,
+    assetHistoryCount,
+  };
+}
+
+/**
+ * The script behind the 全期間 button of the detail page's 資産の時系列推移
+ * chart: one total per day, which Money Forward erases when the link is
+ * deleted. It is an addition to the page: without a usable answer the run goes
+ * on, logs the reason and stores nothing for it.
+ */
+async function assetHistory(
+  detailPath: string,
+  ordinal: string,
+  cookies: CookieJar,
+  fetcher: Fetcher,
+  timeoutMs: number,
+): Promise<string | null> {
+  const url = new URL("/update_chart/all", ME_ORIGIN);
+  // The path's id is the page's `account[id_hash]` (`account-identity.ts` checks it).
+  url.searchParams.set("account_id_hash", detailPath.slice("/accounts/show/".length));
+  url.searchParams.set("include_lia", "true");
+  url.searchParams.set("type", "account");
+  const unavailable = (reasonCode: string, httpStatus?: number): null => {
+    logEvent({
+      event: "moneyforward-asset-history-unavailable",
+      source: "moneyforward-me",
+      account: ordinal,
+      reasonCode,
+      ...(httpStatus === undefined ? {} : { httpStatus }),
+    });
+    return null;
+  };
+  try {
+    const response = await fetchWithCookies(
+      url,
+      {
+        headers: {
+          ...BROWSER_HEADERS,
+          accept: "text/javascript, application/javascript, */*; q=0.01",
+          referer: new URL(detailPath, ME_ORIGIN).toString(),
+          "x-requested-with": "XMLHttpRequest",
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+      cookies,
+      fetcher,
+      "when-ok",
+    );
+    if (!response.ok) return unavailable("http-status", response.status);
+    const body = await response.text();
+    // The days of the chart's axis; an error page or a chart without days has none.
+    if (!/categoriesData\s*=\s*\[\s*'\d{4}-\d{2}-\d{2}'/u.test(body)) {
+      return unavailable("unexpected-body", response.status);
+    }
+    return body;
+  } catch {
+    return unavailable("request-failed");
+  }
+}
+
+/** One request of the refresh, its body included. */
+const REFRESH_REQUEST_TIMEOUT_MS = 20_000;
+/** The whole refresh, its sign-in and the second index included; the waits end at five minutes. */
+const REFRESH_TIMEOUT_MS = 6 * 60 * 1000;
+
+/**
+ * The index read again after the refresh, with the session as the refresh left
+ * it. Null when either did not work: the collection then goes on with the index
+ * and the session it had before, so `cookies` must be a copy.
+ */
+async function runLinkRefresh(
+  refresh: NonNullable<Parameters<typeof collectMoneyForward>[0]["linkRefresh"]>,
+  cookies: CookieJar,
+  fetcher: Fetcher,
+): Promise<{ cookies: CookieJar; accountsHtml: string } | null> {
+  const whole = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+  const bounded: Fetcher = (input, init) =>
+    fetcher(input, {
+      ...init,
+      signal: AbortSignal.any([whole, AbortSignal.timeout(REFRESH_REQUEST_TIMEOUT_MS)]),
+    });
+  try {
+    const result = await refreshLinks({
+      open: async (url) =>
+        selectActiveAccount(await followGetRedirects(url, cookies, bounded), cookies, bounded),
+      send: (url, init) => {
+        const headers = new Headers({ ...BROWSER_HEADERS, origin: ACCOUNT_ORIGIN });
+        new Headers(init.headers).forEach((value, name) => headers.set(name, value));
+        headers.set("referer", `${ACCOUNT_ORIGIN}/`);
+        return fetchWithCookies(url, { ...init, headers }, cookies, bounded);
+      },
+      beforePress: refresh.beforePress,
+      secret: refresh.secret ?? (() => {}),
+      sleep: refresh.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+      now: () => Date.now(),
+    });
+    refresh.onResult(result);
+    const { url, response } = await followGetRedirects(
+      new URL("/accounts", ME_ORIGIN),
+      cookies,
+      bounded,
+    );
+    if (url.hostname !== "moneyforward.com" || url.pathname !== "/accounts" || !response.ok)
+      throw new MoneyForwardProtocolError("unexpected-redirect", response.status);
+    const accountsHtml = await response.text();
+    if (looksSignedOut(accountsHtml))
+      throw new MoneyForwardProtocolError("session-not-authenticated");
+    return { cookies, accountsHtml };
+  } catch (error) {
+    refresh.onFailure(error);
+    return null;
+  }
 }
 
 async function selectActiveAccount(
@@ -323,6 +496,8 @@ async function fetchWithCookies(
   init: RequestInit,
   cookies: CookieJar,
   fetcher: Fetcher,
+  /** `when-ok` keeps a refused answer from ending the session the other requests use. */
+  absorb: "always" | "when-ok" = "always",
 ): Promise<Response> {
   if (!ALLOWED_HOSTS.has(url.hostname) || url.protocol !== "https:") {
     throw new MoneyForwardProtocolError("unexpected-redirect");
@@ -331,7 +506,7 @@ async function fetchWithCookies(
   const cookie = cookies.header(url);
   if (cookie) headers.set("cookie", cookie);
   const response = await fetcher(url, { ...init, headers, redirect: "manual" });
-  cookies.absorb(url, response);
+  if (absorb === "always" || response.ok) cookies.absorb(url, response);
   return response;
 }
 

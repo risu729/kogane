@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreSourceId } from "../packages/application/src/collection/descriptors.ts";
 import { OPERATION_CONNECTIONS } from "../packages/collection/src/operation-rpc.ts";
+import { readDeployOrder } from "../mise-tasks/_lib/deploy-order.ts";
 import { REPO_ROOT } from "../scripts/config-bootstrap.ts";
 import { parseJsonc } from "../scripts/jsonc.ts";
 import { collectorBindingName } from "../services/processor/src/collector-binding.ts";
@@ -27,16 +28,22 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import * as mufgCard from "../services/collector-mufg-card/src/storage.ts";
+import * as recruit from "../services/collector-recruit/src/inquiry.ts";
+import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
 import * as sbiSecurities from "../services/collector-sbi-securities/src/shared-run.ts";
 import * as sbiShinsei from "../services/collector-sbi-shinsei/src/shared-collection.ts";
 import * as sbiVcTrade from "../services/collector-sbi-vc-trade/src/shared-collection.ts";
+import * as smartEx from "../services/collector-smart-ex/src/storage.ts";
 import * as sonyBank from "../services/collector-sony-bank/src/shared-collection.ts";
 import * as stGeorge from "../services/collector-st-george/src/shared-collection.ts";
 import * as vpass from "../services/collector-vpass/src/shared-collection.ts";
+import * as jalMileageBank from "../services/collector-jal-mileage-bank/src/storage.ts";
+import * as westerPoints from "../services/collector-wester-points/src/storage.ts";
 import * as vpoint from "../services/collector-vpoint/src/shared-run.ts";
 
-/** The terminal source each scheduled collector writes, from its own module. */
-const TERMINAL_SOURCES: Readonly<Record<string, string>> = {
+/** The terminal sources each scheduled collector writes, from its own module. */
+const TERMINAL_SOURCES: Readonly<Record<string, string | readonly string[]>> = {
   "collector-globalpass": globalpass.SHARED_SOURCE,
   "collector-mizuho": mizuho.MIZUHO_SOURCE,
   "collector-mobile-suica": mobileSuica.MOBILE_SUICA_SOURCE,
@@ -44,13 +51,20 @@ const TERMINAL_SOURCES: Readonly<Record<string, string>> = {
   "collector-myjcb": myjcb.SOURCE,
   "collector-prestia-bank": prestiaBank.PRESTIA_BANK_SOURCE,
   "collector-epos": epos.EPOS_SOURCE,
+  "collector-mufg-card": mufgCard.MUFG_CARD_SOURCE,
+  // One Worker, one connection for each of its two member pages (ADR 0142).
+  "collector-recruit": [recruit.RECRUIT_POINT_SOURCE, recruit.PONTA_SOURCE],
+  "collector-yodobashi": yodobashi.YODOBASHI_SOURCE,
   "collector-sbi-securities": sbiSecurities.SBI_SECURITIES_SOURCE,
   "collector-sbi-shinsei": sbiShinsei.SHARED_SOURCE,
   "collector-sbi-vc-trade": sbiVcTrade.SHARED_SOURCE,
+  "collector-smart-ex": smartEx.SMART_EX_SOURCE,
   "collector-sony-bank": sonyBank.SOURCE,
   "collector-st-george": stGeorge.ST_GEORGE_SOURCE,
   "collector-vpass": vpass.SOURCE,
   "collector-vpoint": vpoint.VPOINT_SOURCE,
+  "collector-jal-mileage-bank": jalMileageBank.JAL_MILEAGE_BANK_SOURCE,
+  "collector-wester-points": westerPoints.WESTER_POINTS_SOURCE,
 };
 
 const workspaces = [...new Set(OPERATION_CONNECTIONS.map((entry) => entry.workspace))].sort();
@@ -58,11 +72,36 @@ const workspaces = [...new Set(OPERATION_CONNECTIONS.map((entry) => entry.worksp
 describe("operation connections", () => {
   test("every connection's terminal source is the one its collector writes", () => {
     expect(workspaces).toEqual(Object.keys(TERMINAL_SOURCES).sort());
-    for (const connection of OPERATION_CONNECTIONS)
-      expect([connection.connectionId, connection.terminalSource]).toEqual([
-        connection.connectionId,
-        TERMINAL_SOURCES[connection.workspace]!,
-      ]);
+    for (const workspace of workspaces)
+      expect([
+        workspace,
+        [
+          ...new Set(
+            OPERATION_CONNECTIONS.filter((entry) => entry.workspace === workspace).map(
+              (entry) => entry.terminalSource,
+            ),
+          ),
+        ],
+      ]).toEqual([workspace, [TERMINAL_SOURCES[workspace]!].flat()]);
+  });
+
+  test("the Recruit Worker reads each trigger as the connection that sends it", () => {
+    const connections = OPERATION_CONNECTIONS.filter(
+      (entry) => entry.workspace === "collector-recruit",
+    );
+    expect(connections.map((entry) => recruit.sourceForCron(entry.cron))).toEqual([
+      ...([recruit.RECRUIT_POINT_SOURCE, recruit.PONTA_SOURCE] as const),
+    ]);
+    const jobs = JSON.parse(readFileSync(join(REPO_ROOT, "config/alarm-jobs.json"), "utf8")) as {
+      id: string;
+      workspace: string;
+      cron: string;
+    }[];
+    expect(
+      jobs
+        .filter((job) => job.workspace === "collector-recruit")
+        .map((job) => [job.id, recruit.sourceForCron(job.cron)]),
+    ).toEqual(connections.map((entry) => [entry.connectionId, entry.terminalSource]));
   });
 
   test("each CORE source has at most one connection per action, and every connection is reachable", () => {
@@ -86,7 +125,16 @@ describe("operation connections", () => {
       readFileSync(join(REPO_ROOT, "services/processor/wrangler.jsonc"), "utf8"),
       "wrangler.jsonc",
     ) as { services: { binding: string; entrypoint: string }[] };
-    for (const workspace of workspaces)
+    // Not bound until its Worker is in the release (docs/ci-cd.md); a dispatch
+    // reads the missing binding as no collector (`collectorBinding`).
+    // `mise-tasks/_lib/deploy-order.test.ts` names the Workers that wait.
+    const undeployed = readDeployOrder()
+      .workers.filter((worker) => worker.role === "producer" && !worker.deploy)
+      .map((worker) => worker.path.replace("services/", ""));
+    const bound = config.services.map((service) => service.binding);
+    for (const workspace of undeployed)
+      expect(bound).not.toContain(collectorBindingName(workspace));
+    for (const workspace of workspaces.filter((name) => !undeployed.includes(name)))
       expect(config.services).toContainEqual(
         expect.objectContaining({
           binding: collectorBindingName(workspace),
@@ -104,6 +152,12 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-st-george": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every statement (ADR 0042).
   "collector-prestia-bank": "this.#run(cron, time, true)",
+  // A requested run reads every offered month (ADR 0026).
+  "collector-globalpass": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every month of the history.
+  "collector-smart-ex": "this.#run(cron, time, true)",
+  // Not a login decision either: a requested run reads every confirmed month.
+  "collector-mufg-card": "this.#run(cron, time, true)",
   "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
 };
 
@@ -121,6 +175,17 @@ describe("collector entrypoints", () => {
     );
   });
 
+  test("GLOBAL PASS's alarm decides by the day, and a request reaches the run", () => {
+    const entrypoint = readFileSync(
+      join(REPO_ROOT, "services/collector-globalpass/src/schedule-entrypoint.ts"),
+      "utf8",
+    );
+    expect(entrypoint).toContain("return this.#run(cron, scheduledTime, false)");
+    expect(entrypoint).toContain(
+      "return alarmCollection(this.env, cron, scheduledTime, requested)",
+    );
+  });
+
   for (const workspace of workspaces)
     test(`${workspace} serves runOperation for its own workspace`, () => {
       const entrypoint = readFileSync(
@@ -132,8 +197,8 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment) and PRESTIA reads every statement;
-      // the rest run exactly as the alarm.
+      // (ADR 0069, 2026-11-08 amendment), PRESTIA reads every statement
+      // and GLOBAL PASS every month; the rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");
       // V Point shares its collection runtime between scheduled RPC and durable owner jobs.

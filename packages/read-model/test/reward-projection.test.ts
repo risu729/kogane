@@ -12,7 +12,6 @@ import {
   REWARD_PROJECTION_RELEASE,
   rewardEvaluationInstant,
   savedSimulationRequest,
-  UNCLASSIFIED_REWARD_HISTORY,
   type RewardExpiryProjectionRow,
   type RewardProjectionInputContent,
 } from "../src/reward-projection.ts";
@@ -22,6 +21,7 @@ import {
   type ExpiryRuleSqlRow,
   type RewardBucketSqlRow,
 } from "../src/rewards.ts";
+import { V_POINT_ACTIVITY_WINDOW } from "../src/v-point-activity.ts";
 import { migratedDatabase } from "./schema-template";
 
 interface ProgramRow {
@@ -158,6 +158,7 @@ function projection(
     },
     rules: ruleRows,
     buckets,
+    vPointActivity: [],
     membership: [],
     offers: [],
     simulations: [],
@@ -457,7 +458,7 @@ describe("the stored buckets against the seeded rules", () => {
     }
   });
 
-  test("the V Point regular bucket records the verified rule and the unclassified history it could not use", () => {
+  test("the V Point regular bucket records the verified rule and an empty history", () => {
     const regular = row(projection(), "rule:v-point:regular-inactivity", "regular");
     const computed = regular.expiryBasis.computed;
     expect(computed.rule).toEqual({
@@ -472,7 +473,7 @@ describe("the stored buckets against the seeded rules", () => {
       deadlineCalendar: { zone: "Asia/Tokyo", dayBoundary: "end-of-day", zoneBasis: "assumed" },
     });
     expect(computed.activity).toEqual({
-      windowRef: UNCLASSIFIED_REWARD_HISTORY.windowRef,
+      windowRef: V_POINT_ACTIVITY_WINDOW,
       completeness: "unknown",
       earliestObserved: null,
       anchorActivityRef: null,
@@ -697,7 +698,7 @@ describe("a stored offer whose terms cannot be read", () => {
       manifest: {
         evaluatedAt: "2026-09-11T15:00:00.000Z",
         evaluationCalendar: REWARD_EVALUATION_CALENDAR,
-        promotionRelease: "reward-promotion-v2",
+        promotionRelease: "reward-promotion-v3",
         policyRelease: REWARD_PROJECTION_RELEASE,
         claimsHighWater: 0,
         ruleCount: 0,
@@ -708,6 +709,7 @@ describe("a stored offer whose terms cannot be read", () => {
       },
       rules: [],
       buckets: [],
+      vPointActivity: [],
       membership: [],
       offers,
       simulations: [saved("offer:a"), saved("offer:b"), saved("offer:c")],

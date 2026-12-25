@@ -390,6 +390,19 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
     sourceAuthority: "provider-reported",
     legacyActivity: { kind: "unknown" },
   }),
+  // The same money is on the statement of the card that paid.
+  entry([transaction("smart-ex", "smart-ex-usage-history")], {
+    metricId: "smart-ex.reported-purchases",
+    measurementKind: "flow",
+    subjectKind: "account",
+    unitDimension: "currency",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "smart-ex:member:usage",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
   // The online membership can include store activity after linkage.
   entry([balance("yodobashi", "yodobashi-balance", ["displayed_yodobashi_gold_points"])], {
     metricId: "yodobashi.displayed-gold-points",
@@ -1252,6 +1265,7 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       transaction("sbi-vc-trade", "sbi-vc-cashflows"),
       transaction("mobile-suica", "mobile-suica-sf-history"),
       transaction("prestia", "prestia-bank-activity"),
+      transaction("prestia", "prestia-bank-statement"),
     ],
     {
       metricId: "account.cash-movement",
