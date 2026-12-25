@@ -1164,6 +1164,6 @@ configuration change does not assert those production results.
 ### Replay publication target
 
 The results of an accepted replay publish like an ordinary parse. A
-`parserRelease` that this build does not deploy blocks the operation with
-`replay_release_not_deployed`
+`parserRelease` whose parser version this build does not deploy blocks the
+operation with `replay_release_not_deployed`
 ([observation lanes](observation-lanes.md#bounded-operator-replay)).

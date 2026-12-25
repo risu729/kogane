@@ -691,12 +691,12 @@ happened to 48 PRESTIA activity pages ([ADR 0042](0042-prestia-bank-worker.md)).
 **Decision.** The results of a requested replay publish through the ordinary
 lane's rules, which never let an older version replace a newer one. A replay
 stays R1: it changes when the deployed parser reads a capture, not what is
-adopted in the end. A release that this build does not deploy is refused and its
-plan cancelled, because the plan would never finish and would hold one of the
-two plans a sweep advances. The Processor decides that, not the App, because
-only it knows the deployed parsers. It decides once, at the dispatch: a plan
-whose parser is replaced while it runs stays `running` until an operator cancels
-it.
+adopted in the end. A release whose parser version this build does not deploy is
+refused and its plan cancelled, because the plan would never finish and would
+hold one of the two plans a sweep advances. The Processor decides that, not the
+App, because only it knows the deployed parsers. It decides once, at the
+dispatch: a plan whose parser is replaced before all its jobs are created stays
+`running` until an operator cancels it.
 
 **Consequences.** R1 also asks that an effect can be undone by a further
 operation. None takes a published parse back, but the repair lane would publish

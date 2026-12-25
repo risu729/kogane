@@ -21,7 +21,8 @@ A release is **not** `parser.version`. It is a `TransformManifest`
 digest, input and output contract versions, metadata extractor release and the
 digests of the modules the parser depends on. The release id is
 `<parser>-<version>-<first 16 hex of the manifest digest>`. A replay requested
-over MCP names it, and the Processor refuses one that this build does not deploy
+over MCP names it, and the Processor refuses one whose parser version this build
+does not deploy
 ([bounded replay](observation-lanes.md#bounded-operator-replay)).
 
 `packages/parsers/scripts/parser-digests.ts` hashes each parser's own

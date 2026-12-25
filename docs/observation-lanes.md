@@ -194,9 +194,9 @@ beside each lane/status count. A completed plan does not prove that every
 matching job in another lane finished.
 
 A replay requested over MCP or `POST /api/ops/v1/replays` names a parser
-release. The Processor refuses one that this build does not deploy
-(`replay_release_not_deployed`) and cancels its plan, because the plan would
-never finish
+release. The Processor refuses one whose parser version this build does not
+deploy (`replay_release_not_deployed`) and cancels its plan, because the plan
+would never finish
 ([ADR 0063, 2026-12-25 amendment](adr/0063-delegated-ai-operation-path.md#amendment-a-requested-replay-publishes-2026-12-25)).
 Otherwise it is the same as a plan of the internal helper.
 
