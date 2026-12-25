@@ -298,8 +298,16 @@ recording the alias class on every new settlement accept.
   the 0070 objects listed below for it before the rename and recreates them
   after, and carries 0070's child tables as the 0051 rebuild carried its FK
   graph.
+  _Pointer (2026-12-24): the kind for trades is migration 0180
+  ([ADR 0157](0157-trade-events.md)). It rebuilds the table under its own name,
+  so nothing is renamed, no other 0070 object is dropped and no child table is
+  carried. The securities writer and a kind for FX are still open._
 
 ### Production gate
+
+_Amended 2026-12-24 by
+[ADR 0154](0154-own-transfer-auto-rule.md#adr-0054s-production-gate): the gate
+is met, and the isolated remote run is replaced by the production commit log._
 
 Own-transfer adoption cannot be enabled before both card writers write
 claims, seals and commit rows, `unlogged_economic_revisions` has no row after
@@ -326,17 +334,20 @@ revisions show as unlogged and are read fail-closed. Schema-floor rules as in
 ### Rebuilding a table 0070 reads
 
 SQLite re-checks every trigger and view when a table is renamed, so the
-create-copy-drop-rename rebuild of 0051 fails on a table that a 0070 trigger
-or view reads, unless those objects are dropped first. Indexes and triggers
-attached to the rebuilt table go with it, and foreign keys from the 0070
-tables point at it. Any later migration that rebuilds one of the tables
-below therefore drops the listed 0070 objects before the rename and recreates
-them, unchanged, after it (child tables are carried as 0051 carried its FK
-graph). `PRAGMA legacy_alter_table` is not relied on: its behaviour on remote
-D1 is not verified. The list is pinned by a storage test (every 0070 index,
-trigger and view reading or attached to a pre-0070 table, with the views that
-read those views; the 0070 tables are the foreign-key children). Pre-0070
-objects that read the same tables are the rebuild's own concern, as before.
+create-copy-drop-rename rebuild of 0051 fails on a table that a 0070 trigger or
+view reads, unless those objects are dropped first. Indexes and triggers
+attached to the rebuilt table go with it, and foreign keys from the 0070 tables
+point at it. Any later migration that rebuilds one of the tables below therefore
+drops the listed 0070 objects before the rename and recreates them, unchanged,
+after it (child tables are carried as 0051 carried its FK graph).
+`PRAGMA legacy_alter_table` is not relied on: its behaviour on remote D1 is not
+verified. _Pointer (2026-12-24): a rebuild that drops the table and creates it
+under its own name with `PRAGMA defer_foreign_keys` renames nothing, so it drops
+only what is attached to the table ([ADR 0157](0157-trade-events.md), migration
+0180)._ The list is pinned by a storage test (every 0070 index, trigger and view
+reading or attached to a pre-0070 table, with the views that read those views;
+the 0070 tables are the foreign-key children). Pre-0070 objects that read the
+same tables are the rebuild's own concern, as before.
 
 | Table rebuilt                    | 0070 objects to drop before the rename and recreate after                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

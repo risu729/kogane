@@ -1,5 +1,16 @@
-import { env, runInDurableObject, applyD1Migrations, type D1Migration } from "cloudflare:test";
+import {
+  applyD1Migrations,
+  createExecutionContext,
+  env,
+  runInDurableObject,
+  type D1Migration,
+} from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  COLLECTOR_OPERATION_VERSION,
+  OPERATION_CONNECTIONS,
+} from "../../../packages/collection/src/operation-rpc";
+import { ScheduledCollection } from "../src/schedule-entrypoint";
 import { alarmCollection } from "../src/worker";
 import type { HealthState } from "../src/types";
 
@@ -363,3 +374,44 @@ test.each(["state_failure", "terminal_persistence_failed", "collection_busy_or_u
     });
   },
 );
+
+test("a requested collection reads every document, a scheduled one by the day it was due", async () => {
+  const stub = env.SESSION_STATE.getByName("singleton");
+  const healthy: HealthState = {
+    ...health,
+    lastHttpStatus: 200,
+    lastErrorCode: null,
+    consecutiveFailures: 0,
+    lastReauthErrorCode: null,
+  };
+  const asked: unknown[] = [];
+  await runInDurableObject(stub, async (instance) => {
+    vi.spyOn(instance, "runKeepAlive").mockResolvedValue(healthy);
+    vi.spyOn(instance, "runCollection").mockImplementation(async (range) => {
+      asked.push(range);
+      return {
+        runId: "run",
+        status: "success",
+        artifactCount: 0,
+        failureCount: 0,
+        manifestKey: "",
+      };
+    });
+  });
+  const entrypoint = new ScheduledCollection(createExecutionContext(), env);
+  const connection = OPERATION_CONNECTIONS.find(
+    (entry) => entry.connectionId === "sbi-vc-trade" && entry.action === "collect",
+  )!;
+  // Due at 06:05 on the 15th and on the 16th in Tokyo; both start later than that.
+  await entrypoint.runScheduled(connection.cron, Date.parse("2026-10-14T21:05:00Z"));
+  await entrypoint.runScheduled(connection.cron, Date.parse("2026-10-15T21:05:00Z"));
+  await entrypoint.runOperation({
+    version: COLLECTOR_OPERATION_VERSION,
+    operationId: `op_${"a".repeat(64)}`,
+    connectionId: connection.connectionId,
+    source: connection.source,
+    action: connection.action,
+    requestedAtMs: 0,
+  });
+  expect(asked).toEqual(["all", "recent", "all"]);
+});

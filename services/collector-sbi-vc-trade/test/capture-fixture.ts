@@ -122,7 +122,7 @@ async function capture() {
     COLLECTOR_SCHEMA_VERSION: "synthetic-sbi-vc-unit-test",
     DATA: bucket,
   } as unknown as Env);
-  const summary = await worker.runCollection();
+  const summary = await worker.runCollection("all");
   const terminal = await readTerminal(bucket, "sbi-vc-trade", summary.runId);
   if (terminal.outcome !== "found") throw new Error("synthetic_terminal_missing");
   return {

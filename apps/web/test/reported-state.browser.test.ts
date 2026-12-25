@@ -48,7 +48,7 @@ describe.if(runnable)("reported state on a date", () => {
     source: "sbi-securities",
     dataset: "income-payments",
     parser: "sbi-income-payments",
-    version: "0.1.3",
+    version: "0.1.4",
     fetchedAt: "2026-09-08T03:00:00Z",
     claim: "complete",
   });
@@ -151,13 +151,47 @@ describe.if(runnable)("reported state on a date", () => {
     expect(main).toContain("50,000 JPY");
     // An unreadable balance stays unknown, never zero.
     expect(main).toContain("不明（stored:unparsed） · JPY");
-    // Nothing is added: no sum of the JPY figures appears anywhere, grouped
-    // as the shared formatter writes it or not.
+    // Only the known net is added: no other sum of the JPY figures appears
+    // anywhere, grouped as the shared formatter writes it or not.
     for (const combined of ["62000", "80000", "92000", "112000"]) {
       expect(main).not.toContain(combined);
       expect(main).not.toContain(`${combined.slice(0, -3)},${combined.slice(-3)}`);
     }
     expect(main).toContain("この一覧は資産や負債の合計ではありません。");
+    await page.close();
+  }, 30_000);
+
+  test("the known net adds one deposit, subtracts the bill to come and names what it leaves out", async () => {
+    const page = await open();
+    await choose(page, "2026-09-10");
+    const panel = page.getByRole("region", { name: "把握できている範囲の差引", exact: true });
+    const text = (await panel.innerText()).replaceAll(/\s+/gu, " ");
+    expect(text).toContain("把握できている範囲の差引");
+    expect(text).toContain("純資産ではありません。");
+    expect(text).toContain("円預金（1 口座） 70,000 JPY");
+    expect(text).toContain("基準日より後に引き落とされる請求（1 件） 30,000 JPY");
+    expect(text).toContain("差引 40,000 JPY");
+    const left = (
+      await panel.getByRole("list", { name: "計算に入れていないもの" }).innerText()
+    ).replaceAll(/\s+/gu, " ");
+    expect(left).toContain("smbc-bank · 預金 · どの口座のものか決まっていない: 2 件");
+    expect(left).toContain("mizuho-bank · 預金 · 基準日までの取得結果に預金残高の記載がない: 1 件");
+    expect(left).toContain("sbi-securities · 保有銘柄 · 評価額の決め方がまだない: 2 件");
+    expect(left).toContain(
+      "vpass · カードの請求 · 引落予定日が基準日以前で、引落を確認できていない: 1 件",
+    );
+    expect(left).toContain("myjcb · スキップ払いの予定 · 1回分か残り全額か確認できていない: 2 件");
+    await page.close();
+  }, 30_000);
+
+  test("without an addable deposit the known net is not computed, never zero", async () => {
+    served = emptyWorld;
+    const page = await open();
+    await choose(page, "2026-09-10");
+    const panel = page.getByRole("region", { name: "把握できている範囲の差引", exact: true });
+    const text = await panel.innerText();
+    expect(text).toContain("足せる円預金がないため、計算していません（0 ではありません）。");
+    expect(text).not.toContain("JPY");
     await page.close();
   }, 30_000);
 

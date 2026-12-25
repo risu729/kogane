@@ -38,6 +38,16 @@ export function reportedStateWorld(): DatedStore {
       { account: "smbc-b", metric: "account_balance", instrument: "JPY", minor: null },
     ],
   });
+  const shinsei = store.capture({
+    source: "sbi-shinsei-bank",
+    dataset: "top-accounts-balance-and-activity",
+    parser: "sbi-shinsei-top-balances-and-activity",
+    fetchedAt: "2026-09-09T02:00:00Z",
+    balances: [
+      { account: "shinsei-a", metric: "account_balance", instrument: "JPY", minor: 70_000 },
+    ],
+  });
+  store.identify(shinsei, "sbi-shinsei-bank", "acct-shinsei", "identified");
   const september = store.statement({
     card: "card-a",
     period: "2026-09",

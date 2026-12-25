@@ -309,7 +309,7 @@ function querySpecSchema(): Record<string, unknown> {
           from: DATE,
           to: DATE,
           q: FILTER_VALUE,
-          view: { type: "string", enum: ["balances", "summaries"] },
+          measure: { type: "string", enum: ["balances", "summaries"] },
         },
       },
       cursor: { type: ["string", "null"], maxLength: 2048 },

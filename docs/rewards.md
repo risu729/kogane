@@ -100,8 +100,8 @@ of falling into `needs-rule-verification`.
   there). Route search rejects an `unknown` validity or deadline as
   `needs_rule_verification` (see "Search eligibility at each hop"), which is why
   a standing offer stores `open-ended` and `null` instead of `unknown`.
-- No migration: both columns already hold JSON text, and nothing writes offer
-  rows today (§3).
+- No schema change: both columns already hold JSON text. The seeded offers use
+  them (§3).
 
 <a id="2-期限の状態"></a>
 
@@ -148,7 +148,7 @@ validates exact keys.
   `provider_expiry_unparsed`). It includes the claim's `observedAt` and
   source-fact references. With no display it is `null`.
 - `computed` — A derivation under 1 rule version, carrying
-  `EXPIRY_DERIVATION_RELEASE` (`reward-expiry-v4`).
+  `EXPIRY_DERIVATION_RELEASE` (`reward-expiry-v5`).
   - `status`: `date` (a civil date on the rule's deadline calendar), `no-expiry`
     (only for verified, unbounded `family='none'`; for a tier-dependent rule,
     only with a required-tier claim covering the evaluation day), or
@@ -202,7 +202,12 @@ rule's calendar day of that instant: for an `Asia/Tokyo` rule, the Tokyo day at
 every hour, and a deadline on a Tokyo date is `deadline_passed` from 00:00 JST
 the next day
 ([ADR 0049 amendment of 2026-12-01](adr/0049-reward-expiry-basis.md#amendment-the-read-projection-evaluates-on-the-rules-calendar-day)).
-It gives no activities (`UNCLASSIFIED_REWARD_HISTORY`)
+For V Point it gives the history rows of the same run as the buckets
+(`vPointActivityHistory`), always with completeness `unknown`, because the
+provider also counts activity it does not list
+([V Point](sources/v-point.md#2026-12-24-what-the-displayed-expiry-follows)).
+The basis names the newest listed movement and no date is computed. Every other
+programme gets no activities (`UNCLASSIFIED_REWARD_HISTORY`)
 ([ADR 0049 amendment of 2026-11-23](adr/0049-reward-expiry-basis.md#amendment-an-instant-counts-on-the-rules-deadline-calendar)).
 
 | reasonCode                           | Meaning                                                                                                                   |
@@ -285,7 +290,10 @@ No promotion of these observations is enabled.
 [The membership terms](sources/yodobashi.md#expiry-terms) refer to the
 last addition. The member view supplies a date without establishing that
 event or any future renewal. Keep `rule:yodobashi:validity` unsupported
-with `needs-rule-verification`. No claim promotion is enabled.
+with `needs-rule-verification`. The exact member slot
+`yodobashi:member:points` in `YODOBASHI_GOLD_POINT` becomes one
+`unclassified` holding. Its displayed through-day is the observed expiry of the
+whole total. No deadline is computed from it.
 
 [CORE 0146](adr/0143-d-point-observations.md) registers `program:d-point`
 in `points:d-point`. [The d POINT guide](sources/d-point.md)
@@ -338,25 +346,34 @@ provider display is still returned as an observation. The day boundary is
 recorded and checked but not yet consumed: a computed deadline is a civil date,
 not an instant (a limit). Every seeded reference reads as before.
 
-No `conversion_offers` rows are seeded. The candidate named by the review (a JRE
-POINT-to-Suica top-up) has search-excerpt evidence only [W13], can only be
-stored as `needs-rule-verification`, and cannot be simulation input. ANA, JAL
-and `楽天` (Rakuten) mileage/point rules are likewise not created until
-`docs/sources` records a terms quotation [W09] [W10] [W11] [W12] [W14].
-
 The V Point history parser also retains numeric `point_div` (earning, use,
 expiry, correction, cancellation, etc.) and `point_type` as
-`unmapped-provider-enum`. Some public-UI labels are recorded, but which values
-are a regular-point movement under the terms, and which date starts the period,
-remain unconfirmed. Observed detail rows therefore cannot be classified as
-expiry-extending qualifying activity. For current real data, common buckets
-under `rule:v-point:regular-inactivity` remain in the list with unclassified
-kind, with computed expiry `unavailable` / `bucket_kind_unclassified`. Even
-synthetic verified regular buckets have unknown history input, so no date is
-derived. Store-limited buckets under `rule:v-point:fixed-expiry-lot` have
-`fixed_deadline_not_derivable`; their deadlines depend only on the provider
-display. V Point Pay and Mobile Suica SF have `rule_not_verified`. This is the
-intended consequence of not inventing expiry from the last transaction date.
+`unmapped-provider-enum`. The READ capture names earning and use from them
+(`vPointActivityKind`); every other row is no movement of the terms. The common
+bucket under `rule:v-point:regular-inactivity` is `regular`, and its computed
+expiry is `unavailable` / `history_completeness_unknown` with the newest listed
+movement as its anchor, so no date is derived. Store-limited buckets under
+`rule:v-point:fixed-expiry-lot` have `fixed_deadline_not_derivable`; their
+deadlines depend only on the provider display. V Point Pay and Mobile Suica SF
+have `rule_not_verified`. This is the intended consequence of not inventing
+expiry from the last transaction date.
+
+### Seeded exchange offers
+
+CORE 0176 stored 12 offers as the providers' pages stated them on 2026-12-24:
+ten from J-POINT ([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two
+from V Point ([V Point](sources/v-point.md#exchange-offers)). They fed a table
+of what each holding would become, on the rewards page and in
+`kogane.rewards.read` ([#2214](https://github.com/risu729/kogane/pull/2214)).
+The owner did not want it (2026-12-25 03:44 UTC): an agent looks a rate up when
+one is needed. The table is removed, and rates are neither added nor kept
+current.
+
+The 12 rows stay, because `conversion_offers` is append-only. `/offers/simulate`
+still reads them, for a named offer and for a goal search, and the READ capture
+carries them in its input; no page or agent tool shows them. An answer from them
+states the terms of 2026-12-24, so check the provider's page before relying on
+one.
 
 <a id="4-simulationの限界"></a>
 
@@ -488,10 +505,9 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
     original balance observation, with no quantity or deadline inferred for
     any expiring lot. The seeded rule is unsupported pending verification.
   - V Point `available_point_bucket`: prefix `v-point:store-limited:` is
-    `restricted`; common buckets are `unclassified`. Regular points also display
-    expiry, so kind is not inferred from its presence. Public-UI labels for some
-    enums are recorded but are not an established kind mapping for this
-    promotion.
+    `restricted`; the common bucket is `regular` when its `point_type` is 0 and
+    `unclassified` otherwise. Kind is not inferred from a displayed expiry,
+    which regular points have too.
   - V Point `displayed_point_balance` (points earned last month):
     `qualification`, because it is not a holding.
   - V Point Pay `prepaid_balance_after_event` and Mobile Suica
@@ -1094,7 +1110,9 @@ terms, production-scale pagination performance, or real stored-simulation data
 
 ### 2026-10-09: Current set and unclassified kinds
 
-Current claims use `reward_bucket_claims_v2` / `reward-promotion-v2`. V Point
+Current claims use `reward_bucket_claims_v2` / `reward-promotion-v3`. Since v3
+the V Point common bucket with `point_type` 0 is `regular`; any other number
+stays `unclassified` (ADR 0049, amendment of 2026-12-24). V Point
 ranks slots only within the same capture selected by shared
 `ELIGIBLE_VPOINT_RUNS`, without filling slots absent from an older array. Even
 an empty array can be an eligible run when history-page-0001 is published as a
@@ -1109,10 +1127,11 @@ quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and
 computed expiry is unavailable for the same reason. READ uses
 `reward_expiry_estimates_v2`. Old tables/claims stay as history;
 snapshots/continuations from an older release are not returned as newly
-established values. Normal migration, v2 re-promotion and READ rebuild are
-required, with expiry returning 503 meanwhile. Incomplete promotion does not
-seal input and returns `reward_promotion_incomplete`. Connecting real activity
-classification/windows/terms transitions is unimplemented; #554 is not complete.
+established values. A new promotion release re-promotes the stored rows and
+rebuilds READ, with expiry returning 503 meanwhile. Promotion takes the newest
+capture first, so until it ends a holding can be missing from the holdings
+answer but never shows an older amount as current. Incomplete promotion does
+not seal input and returns `reward_promotion_incomplete`.
 See the ADR0049 amendment (accepted when #632 merged).
 
 <a id="v2への通常復旧の適用条件"></a>

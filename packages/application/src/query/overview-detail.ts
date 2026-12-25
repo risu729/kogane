@@ -1,6 +1,6 @@
 // The `summary` detail of the store overview (ADR 0123, amendment
 // 2026-11-19), derived from its `full` answer alone, so `GET /api/overview`
-// and `kogane.store.read` `{page: overview}` (ADR 0081) shape it once. The
+// and `kogane.store.read` `{view: overview}` (ADR 0081) shape it once. The
 // full answer lists up to 500 fetch runs and 500 parse runs; the summary
 // collapses each window by status and keeps, for every status that is not a
 // success, a line per source or parser with its newest run's ids, for the

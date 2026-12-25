@@ -531,7 +531,7 @@ const STATUS_STATE_LABELS: Record<CollectionStatusState, string> = {
   disabled: "定期実行を停止中",
   "needs-owner": "本人の操作待ち",
   failing: "失敗が続いています",
-  degraded: `取得は成功、${STATUS_DEGRADED_AFTER_DAYS}日を超えて解析・公開されていないデータあり`,
+  degraded: `取得は成功、${STATUS_DEGRADED_AFTER_DAYS}日を超えて解析・公開されていないデータ、使い始めたのに集めていないデータ、使い始めたか確認できていないデータのいずれかあり`,
   ok: "問題は見つかっていません",
 };
 const RUN_STATUS_LABELS: Record<CollectionStatusRun["status"], string> = {
@@ -643,13 +643,37 @@ function ProviderLinkUpdates({ line, data }: LinkProps): ReactNode {
   );
 }
 
+const USE_STATE_LABELS: Record<
+  NonNullable<CollectionStatus["sources"][number]["uncollectedUse"]>[number]["state"],
+  string
+> = {
+  in_use: "使い始めたが未収集",
+  unreadable: "使い始めたか読み取れず",
+  overdue: "使い始めたか確認できていない",
+};
+/** Data Kogane does not collect that may now be in use (ADR 0152). */
+function UncollectedUse({ line }: Pick<LinkProps, "line">): ReactNode {
+  if (!line.uncollectedUse?.length) return null;
+  return (
+    <ul aria-label="集めていないデータの確認">
+      {line.uncollectedUse.map((entry) => (
+        <li key={`${entry.check} ${entry.type} ${entry.issue}`}>
+          {USE_STATE_LABELS[entry.state]} <code>{entry.check}</code>
+          {entry.checkedAt === null ? "" : ` · 最後の確認 ${entry.checkedAt}`} ·{" "}
+          <a href={`https://github.com/risu729/kogane/issues/${entry.issue}`}>#{entry.issue}</a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The status view (ADR 0045, amendment 2026-11-19): one line per configured job. */
 function StatusTable(): ReactNode {
   const query = useQuery({
     queryKey: ["collection-quality", "status"],
     queryFn: ({ signal }) =>
       getJson<CollectionStatus>(
-        `${COLLECTION_QUALITY_PATH}?view=${COLLECTION_STATUS_VIEW}`,
+        `${COLLECTION_QUALITY_PATH}?view=${COLLECTION_STATUS_VIEW}&detail=full`,
         signal,
       ),
   });
@@ -683,6 +707,7 @@ function StatusTable(): ReactNode {
                     </th>
                     <td>
                       {STATUS_STATE_LABELS[line.state]} <code>{line.state}</code>
+                      <UncollectedUse line={line} />
                       <ProviderLinkErrors line={line} data={data} />
                       <ProviderLinkUpdates line={line} data={data} />
                     </td>

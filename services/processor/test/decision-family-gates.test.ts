@@ -2,8 +2,8 @@
 // spelling the three decidable families out. This freezes the two inline
 // checks they replaced and proves the route's gates answer exactly as before
 // for every change kind (and malformed kinds), every route, and every family
-// list an envelope can carry. ADR 0139 added the `card-debit-account` family;
-// the frozen checks name it beside the three.
+// list an envelope can carry. ADR 0139 added the `card-debit-account` family
+// and ADR 0154 `economic-event`; the frozen checks name them beside the three.
 import { describe, expect, test } from "bun:test";
 import { CHANGE_KINDS } from "../../../packages/application/src/index.ts";
 import { delegatedDecisionAllowed, delegatedPlanAllowed } from "../src/change-commands.ts";
@@ -35,7 +35,8 @@ function legacyDecision(planKind: string, commandFamilies: readonly string[]): b
     (family !== "identity" &&
       family !== "relation" &&
       family !== "card-settlement" &&
-      family !== "card-debit-account") ||
+      family !== "card-debit-account" &&
+      family !== "economic-event") ||
     !commandFamilies.includes(family)
   );
 }
@@ -43,12 +44,21 @@ function legacyDecision(planKind: string, commandFamilies: readonly string[]): b
 function legacyPlan(kind: unknown): boolean {
   return !(
     typeof kind !== "string" ||
-    !["identity", "relation", "card-settlement", "card-debit-account"].includes(kind.split(".")[0]!)
+    !["identity", "relation", "card-settlement", "card-debit-account", "economic-event"].includes(
+      kind.split(".")[0]!,
+    )
   );
 }
 // ----------------------------------------------------------------------------
 
-const FAMILIES = ["plan", "card-settlement", "relation", "identity", "card-debit-account"] as const;
+const FAMILIES = [
+  "plan",
+  "card-settlement",
+  "relation",
+  "identity",
+  "card-debit-account",
+  "economic-event",
+] as const;
 const subsets = <T>(items: readonly T[]): T[][] =>
   items.reduce<T[][]>((all, item) => [...all, ...all.map((s) => [...s, item])], [[]]);
 
@@ -80,6 +90,10 @@ describe("the command route's delegated family gates are unchanged", () => {
       "card-settlement.accept",
       "card-settlement.reject",
       "card-settlement.withdraw",
+      "economic-event.adopt",
+      "economic-event.correct",
+      "economic-event.withdraw",
+      "economic-event.move",
       "card-debit-account.record",
       "card-debit-account.end",
       "card-debit-account.withdraw",

@@ -8,15 +8,21 @@ import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import {
   cardPurchaseEventId,
+  cardPurchaseMerge,
   cardPurchaseRetirement,
   cardPurchaseRevision,
+  cardPurchaseSplit,
   classifyCardUsage,
   recognitionKey,
   type CardPurchaseDraft,
   type CardUsageFact,
 } from "../../domain/src/card-purchase.ts";
 import { exactQuantity, normalizeDecimal } from "../../domain/src/values.ts";
-import { cardPurchaseRecognitionWrites } from "../../storage-d1/src/atomic/card-purchase-recognition.ts";
+import {
+  cardPurchaseMergeWrites,
+  cardPurchaseRecognitionWrites,
+  cardPurchaseSplitWrites,
+} from "../../storage-d1/src/atomic/card-purchase-recognition.ts";
 import {
   type CurrentCardUsageRow,
   currentCardUsageSql,
@@ -412,6 +418,64 @@ describe("recognition keys against current card usage", () => {
     );
   }, 30_000);
 
+  test("a current key of a superseded revision does not keep the live revision", async () => {
+    const store = new CardStore();
+    const row: UsageRow = {
+      date: "2026/05/10",
+      merchant: "架空店舗J",
+      amount: "800",
+      paymentType: "1回払",
+    };
+    myjcbPending(store, "2026-05-12T00:00:00.000Z", [row]);
+    store.identify(
+      store.myjcbLedger({
+        run: store.run("myjcb"),
+        connection: "conn-a",
+        detailMonth: 1,
+        state: "confirmed",
+        period: "2026年6月お支払い分",
+        fetchedAt: "2026-05-12T00:00:00.000Z",
+        rows: [row],
+      }),
+      myjcbRoot("conn-a", "acct-jcb"),
+      { version: 1 },
+    );
+    const drafts = await recognizeAll(store.db);
+    const current = usage(store.db);
+    const pendingRow = current.find((entry) => entry.display_state === "pending")!;
+    const pending = drafts.get(pendingRow.observation_id)!;
+    const posted = drafts.get(
+      current.find((entry) => entry.display_state === "posted")!.observation_id,
+    )!;
+    // Revision 2 of the pending event is the reviewed link, holding both keys;
+    // revision 3 is the link undone, holding the pending key alone; revision 4
+    // is live again while the pending row is current.
+    const apply = (writes: readonly { sql: string; binds: readonly unknown[] }[]) =>
+      store.db.transaction(() =>
+        writes.map((entry) => store.db.run(entry.sql, entry.binds as SQLQueryBindings[]).changes),
+      )();
+    const merge = (await cardPurchaseMerge({ survivor: pending, absorbed: posted }))!;
+    expect(apply(cardPurchaseMergeWrites({ merge, now: NOW }))[0]).toBe(1);
+    const split = (await cardPurchaseSplit({
+      merged: merge.draft,
+      pendingSidecar: pending.sidecar,
+      absorbed: merge.absorbed,
+    }))!;
+    expect(apply(cardPurchaseSplitWrites({ split, now: NOW }))[0]).toBe(1);
+    const { eventId } = pending.revision;
+    const fact = factOf(pendingRow);
+    const revised = await cardPurchaseRevision({ action: "revise", eventId, revision: 4, fact });
+    expect(write(store.db, revised!, 3)).toBe(true);
+    expect(stale(store.db)).toEqual([]);
+
+    // The pending row goes, and the posted key revision 2 held stays current.
+    myjcbPending(store, "2026-06-10T00:00:00.000Z", [LATER_PENDING]);
+    expect(usage(store.db).map((entry) => entry.recognition_key)).toContain(posted.keys[0]!.key);
+    expect(
+      stale(store.db).map((entry) => [entry.event_id, entry.revision, entry.recognition_key]),
+    ).toEqual([[eventId, 4, pendingRow.recognition_key!]]);
+  }, 30_000);
+
   test("unrecognised current rows are the rows no live revision holds", async () => {
     const store = new CardStore();
     vpassCapture(store, "customized", "2026-05-10T00:00:00.000Z", [VPASS_PENDING]);
@@ -440,8 +504,8 @@ describe("recognition keys against current card usage", () => {
     store.appendRow(parsed, { externalId: null, extraJson: "{}" });
     expect(usage(store.db).some((entry) => entry.recognition_key === null)).toBe(true);
     expect(unrecognized(store.db)).toBe(2);
-    // Nor does it hide a stale key: \`held_current\` is compared with \`NOT IN\`,
-    // which a NULL would turn into "no row is stale".
+    // Nor does it hide a stale key (a NULL among the revisions holding a
+    // current key would, under a `NOT IN` check).
     expect(stale(store.db)).toEqual(staleBefore);
   }, 30_000);
 

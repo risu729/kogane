@@ -1,0 +1,575 @@
+// Drives the real browser module against synthetic pages in an offline
+// Chromium. Only the Browser Run launch and a few Puppeteer names differ.
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { chromium } from "playwright";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
+import { collect, type MufgCardFailure } from "../src/collection";
+import {
+  connection,
+  detailPage,
+  emptyPage,
+  HOLDER,
+  HOP,
+  LOGIN,
+  MEMBER,
+  monthView,
+  overviewPage,
+  overviewView,
+  usageRow,
+} from "./markup";
+
+const HOST = "https://www2.cr.mufg.jp/newsplus/";
+const ACTION = HOST + "loginaction.html";
+const HOME = HOST + "member";
+const INQUIRY = "https://www2.mufgcard.com/inet/dy/meisaisyokai/";
+/** Each check has its own marker. */
+const checked = (body: URLSearchParams) =>
+  body.get("webAddAuthVFlg") === "1" ? "errMsgberrMsga" : "errAAMsgberrAAMsga";
+
+const chrome = await chromium.launch({
+  executablePath: process.env["CHROMIUM_PATH"] ?? chromium.executablePath(),
+});
+afterAll(() => chrome.close());
+
+interface Post {
+  url: string;
+  body: URLSearchParams;
+  signsIn: boolean;
+}
+type Reply = string | { path: string } | { status: number; body?: string };
+/** A request that gets no answer. */
+const NEVER = "never";
+let posts: Post[] = [];
+let refused = 0;
+let closed = 0;
+let tabFails = false;
+let bypassed = false;
+let tabs = () => 0;
+const lines: string[] = [];
+/** Each test replaces the answers it needs. */
+let check: (body: URLSearchParams) => Reply;
+let pages: Record<string, Reply>;
+let months: Record<string, string>;
+
+function answer(url: URL, post: Post | null): Reply {
+  if (url.href === ACTION && post) return post.signsIn ? pages[ACTION]! : check(post.body);
+  if (url.href.startsWith(INQUIRY + "detail.html"))
+    return (
+      months[(post ? post.body : url.searchParams).get("selectdt")!] ??
+      "通信エラーが発生いたしました"
+    );
+  return pages[url.href] ?? { status: 404 };
+}
+
+/** The shortest wait that a page answered locally still meets. */
+const WAIT = 1_500;
+
+await mock.module("@cloudflare/puppeteer", () => ({
+  default: {
+    launch: async () => {
+      const context = await chrome.newContext({ serviceWorkers: "block", offline: true });
+      tabs = () => context.pages().length;
+      return {
+        newPage: async () => {
+          if (tabFails) throw new Error("synthetic");
+          const page = await context.newPage();
+          // Fetch pauses each redirect hop again. A Playwright route does not.
+          const cdp = await context.newCDPSession(page);
+          cdp.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
+            const url = new URL(request.url);
+            const isPost = request.method !== "GET";
+            const post = isPost
+              ? {
+                  url: url.href,
+                  body: new URLSearchParams(request.postData ?? ""),
+                  signsIn: resourceType === "Document",
+                }
+              : null;
+            if (post && url.href === ACTION) posts.push(post);
+            const reply = answer(url, post);
+            if (reply === NEVER) return;
+            const html =
+              typeof reply === "string" ? reply : "status" in reply ? (reply.body ?? "") : "";
+            void cdp
+              .send("Fetch.fulfillRequest", {
+                requestId,
+                responseCode:
+                  typeof reply === "string" ? 200 : "path" in reply ? 302 : reply.status,
+                responseHeaders: [
+                  typeof reply !== "string" && "path" in reply
+                    ? { name: "location", value: reply.path }
+                    : { name: "content-type", value: "text/html; charset=utf-8" },
+                ],
+                body: Buffer.from("<!doctype html><meta charset=utf-8>" + html).toString("base64"),
+              })
+              // Closing the session can overtake the reply to a favicon request.
+              .catch(() => {});
+          });
+          await cdp.send("Fetch.enable");
+          const waitForFunction = page.waitForFunction.bind(page);
+          const waitForNavigation = page.waitForNavigation.bind(page);
+          return Object.assign(page, {
+            setBypassServiceWorker: async (bypass: boolean) => {
+              expect(page.url()).toBe("about:blank");
+              bypassed = bypass;
+            },
+            setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
+            createCDPSession: async () => {
+              const guard = await context.newCDPSession(page);
+              const send = guard.send.bind(guard) as (name: string, value?: object) => unknown;
+              return Object.assign(guard, {
+                send: (name: string, value?: object) => {
+                  if (name === "Fetch.failRequest") refused++;
+                  return send(name, value);
+                },
+              });
+            },
+            waitForNavigation: (options: object) =>
+              waitForNavigation({ ...options, timeout: WAIT }),
+            // Playwright takes the page function's argument before its options.
+            waitForFunction: (task: () => unknown, options: object, argument?: unknown) =>
+              waitForFunction(task, argument as undefined, { ...options, timeout: WAIT }),
+          });
+        },
+        close: async () => {
+          closed++;
+          await context.close();
+        },
+      };
+    },
+  },
+}));
+const { openSession } = await import("../src/browser");
+
+beforeEach(() => {
+  posts = [];
+  refused = 0;
+  closed = 0;
+  tabFails = false;
+  bypassed = false;
+  lines.length = 0;
+  check = checked;
+  pages = {
+    [HOST + "?cardBrand=0011"]: LOGIN,
+    [ACTION]: { path: HOME },
+    [HOME]: MEMBER,
+    [HOST + "seamless_login.html?siteCd=0002"]: HOP,
+    [INQUIRY + "index.html"]: overviewPage(),
+  };
+  months = {
+    "209603": emptyPage("209603"),
+    "209602": detailPage("209602"),
+    "209601": detailPage("209601"),
+    "209512": emptyPage("209512"),
+  };
+});
+
+function open(beforeLogin = async () => {}) {
+  const trace = createTrace("mufg-card", "synthetic", {
+    sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
+  });
+  return openSession({} as BrowserRun, connection, trace, beforeLogin);
+}
+async function member() {
+  const session = await open();
+  await session.signIn();
+  return session;
+}
+const code = (task: Promise<unknown>) =>
+  task.then(
+    () => "completed",
+    (error: MufgCardFailure) => error.code,
+  );
+
+test("one sign-in with the phone digits reads the overview, the bills and the open month", async () => {
+  let recorded = 0;
+  const startedAt = new Date().toISOString();
+  const run = await collect(
+    startedAt,
+    [connection],
+    () =>
+      open(async () => {
+        expect(posts).toEqual([]);
+        recorded++;
+      }),
+    true,
+  );
+  expect(recorded).toBe(1);
+  expect(bypassed).toBe(true);
+  expect(closed).toBe(1);
+  expect(refused).toBe(0);
+  expect(posts.map((post) => [post.signsIn, post.body.get("webAddAuthVFlg")])).toEqual([
+    [false, "1"],
+    [false, "2"],
+    [true, null],
+  ]);
+  expect(posts[0]!.body.get("webPassword")).toBe(connection.password);
+  expect(posts[1]!.body.has("webPassword")).toBe(false);
+  expect(posts[2]!.body.get("webPassword")).toBe(connection.password);
+  expect(posts[2]!.body.get("webAddAuthType")).toBe("3");
+  expect(posts[2]!.body.get("webPhoneNum")).toBe(connection.phoneLast4);
+  expect(posts[2]!.body.has("webBirthDay")).toBe(false);
+  const { card } = connection;
+  expect(run).toEqual({
+    closeFailed: false,
+    cards: [
+      {
+        card,
+        overview: { body: JSON.stringify({ card, ...overviewView() }) },
+        months: ["2096-02", "2096-01"].map((month) => ({
+          month,
+          result: { body: expect.any(String) },
+        })),
+        checks: { otherMethods: "unused", revolving: "unused", unconfirmed: "unused" },
+      },
+    ],
+  });
+  const [first] = run.cards[0]!.months;
+  expect(JSON.parse((first!.result as { body: string }).body)).toEqual({ card, ...monthView() });
+  const log = traceText(lines);
+  expect(log).toContain("detail.html");
+  expect(log).not.toMatch(/syntheticuser|syntheticpass|7391|架空|2,400|9999|2096/u);
+});
+
+describe("a sign-in ends with its reason and is not repeated", () => {
+  const MESSAGE = "架空の理由";
+  test.each([
+    ["login-rejected", 1, () => void (check = () => `errMsgb${MESSAGE}errMsga`)],
+    [
+      "login-rejected",
+      2,
+      () =>
+        void (check = (body) =>
+          body.get("webAddAuthVFlg") === "2" ? `errAAMsgb${MESSAGE}errAAMsga` : checked(body)),
+    ],
+    [
+      "login-rejected",
+      3,
+      () =>
+        void (pages[ACTION] = LOGIN.replace('style="display:none"><p></p>', `><p>${MESSAGE}</p>`)),
+    ],
+    [
+      "verification-required",
+      1,
+      () => void (check = () => "errMsgb本人確認のため認証コードが必要ですerrMsga"),
+    ],
+    [
+      "verification-required",
+      3,
+      () =>
+        void (pages[ACTION] =
+          `<p id="errorText1">${MESSAGE}</p><p>認証コードを入力してください</p>`),
+    ],
+    ["login-unconfirmed", 3, () => void (pages[ACTION] = { path: HOST + "?cardBrand=0011" })],
+    ["login-unconfirmed", 3, () => void (pages[ACTION] = "<p>架空の案内</p>")],
+    [
+      "verification-required",
+      3,
+      () => void (pages[ACTION] = "<p>認証コードを入力してください</p>"),
+    ],
+    [
+      "verification-required",
+      3,
+      () => void (pages[ACTION] = '<input autocomplete="one-time-code">'),
+    ],
+  ] as [string, number, () => void][])("%s after %d posts", async (reason, count, arrange) => {
+    arrange();
+    const session = await open();
+    expect(await code(session.signIn())).toBe(reason);
+    expect(posts).toHaveLength(count);
+    await session.close();
+    expect(lines.join("\n")).not.toContain(MESSAGE);
+  });
+
+  // The page takes a failed check for a passed one, and posts its form when the
+  // answer has no marker. Neither may send the next secret.
+  test.each([
+    ["1", 1, { status: 503, body: "errMsgberrMsga" }],
+    ["1", 1, { status: 307, body: "errMsgberrMsga" }],
+    ["1", 1, ""],
+    ["1", 1, NEVER],
+    ["2", 2, { status: 503, body: "errAAMsgberrAAMsga" }],
+    ["2", 2, ""],
+    ["2", 2, NEVER],
+  ] as [string, number, Reply][])(
+    "check %s without a usable answer ends the sign-in after %d posts",
+    async (flag, count, reply) => {
+      check = (body) => (body.get("webAddAuthVFlg") === flag ? reply : checked(body));
+      const session = await open();
+      expect(await code(session.signIn())).toBe("login-unconfirmed");
+      expect(posts).toHaveLength(count);
+      expect(posts.some((post) => post.signsIn)).toBe(false);
+      await session.close();
+    },
+  );
+
+  test.each([
+    ["while the password is typed", "loginFormNavi", "input", true, []],
+    ["after its first check", "submit1", "click", false, [false]],
+    ["before its second check", "submit", "click", true, [false, true]],
+    ["after its second check", "submit", "click", false, [false, false]],
+  ] as const)(
+    "a page that posts more than its checks %s is not trusted",
+    async (_name, id, event, first, sent) => {
+      pages[HOST + "?cardBrand=0011"] =
+        LOGIN +
+        `<script>
+          function extra() { try { ask({ extra: "1", webAddAuthVFlg: "2" }, /$/); } catch {} }
+          at("${id}").addEventListener("${event}", extra, ${first});
+        </script>`;
+      const session = await open();
+      expect(await code(session.signIn())).toBe("login-unconfirmed");
+      expect(posts.map((post) => post.body.has("extra"))).toEqual([...sent]);
+      expect(posts.some((post) => post.signsIn)).toBe(false);
+      await session.close();
+    },
+  );
+
+  test("a page that reloads itself after the post does not send the password again", async () => {
+    pages[ACTION] = "<script>location.reload()</script>";
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    expect(posts).toHaveLength(3);
+    expect(refused).toBeGreaterThan(0);
+    await session.close();
+  });
+});
+
+test("an unfamiliar form, a challenge or an unrecorded attempt posts nothing", async () => {
+  const captcha = '<iframe title="reCAPTCHA" width="300" height="80"></iframe>';
+  for (const [html, reason] of [
+    [LOGIN.replace('type="password"', 'type="text"'), "login-form-unsupported"],
+    [LOGIN.replace('value="0011"', 'value="0012"'), "login-form-unsupported"],
+    [LOGIN.replace('class="addAuthPU button00"', ""), "login-form-unsupported"],
+    [
+      LOGIN.replace('action="/newsplus', 'action="https://other.invalid/newsplus'),
+      "login-form-unsupported",
+    ],
+    [
+      LOGIN.replace('class="addAuthPU', 'formtarget="_blank" class="addAuthPU'),
+      "login-form-unsupported",
+    ],
+    ['<base target="_blank">' + LOGIN, "login-form-unsupported"],
+    [captcha + LOGIN, "verification-required"],
+    [
+      LOGIN +
+        `<script>document.forms[0].webPassword.addEventListener("input", () => {
+          if (!document.querySelector("iframe")) document.body.insertAdjacentHTML("beforeend", '${captcha}');
+        });</script>`,
+      "verification-required",
+    ],
+  ] as [string, string][]) {
+    pages[HOST + "?cardBrand=0011"] = html;
+    const session = await open();
+    expect(await code(session.signIn())).toBe(reason);
+    await session.close();
+  }
+  pages[HOST + "?cardBrand=0011"] = LOGIN;
+  const session = await open(async () => {
+    throw new Error("synthetic");
+  });
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  expect(posts).toEqual([]);
+}, 60_000);
+
+test("a changed dialog stops before the further fact is sent", async () => {
+  for (const html of [
+    LOGIN.replace('maxlength="4"', 'maxlength="8"'),
+    LOGIN.replace("電話番号下4桁", "電話番号下8桁"),
+    LOGIN.replace("追加確認項目の入力", "架空の確認"),
+    LOGIN.replace('class="addAuthLogin', 'formaction="https://other.invalid/" class="addAuthLogin'),
+  ]) {
+    posts = [];
+    pages[HOST + "?cardBrand=0011"] = html;
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-form-unsupported");
+    expect(posts).toHaveLength(1);
+    await session.close();
+  }
+}, 60_000);
+
+test("an inquiry page that does not open is not read", async () => {
+  for (const change of [
+    { [HOME]: MEMBER.replace("siteCd=0002", "siteCd=0003") },
+    { [HOST + "seamless_login.html?siteCd=0002"]: "<p>架空</p>" },
+    { [INQUIRY + "index.html"]: '<h1 class="h1">架空</h1>' },
+  ]) {
+    const kept = pages;
+    pages = { ...pages, ...change };
+    const session = await member();
+    expect(await code(session.overview())).toBe("navigation-failed");
+    await session.close();
+    pages = kept;
+  }
+}, 60_000);
+
+test("a code asked for in words stops the other logins too", async () => {
+  const text = "<p>本人確認</p><p>認証コードを入力してください</p>";
+  const kept = pages;
+  for (const change of [
+    { [HOST + "seamless_login.html?siteCd=0002"]: text },
+    { [INQUIRY + "index.html"]: text },
+    { [INQUIRY + "index.html"]: '<h1 class="h1">請求額・利用明細照会</h1>' + text },
+    { [HOME]: '<a href="/newsplus/logout.html">ログアウト</a>' + text },
+  ]) {
+    pages = { ...kept, ...change };
+    const session = await member();
+    expect(await code(session.overview())).toBe("verification-required");
+    await session.close();
+  }
+  // The same words on a page that reads as expected ask for nothing.
+  pages = { ...kept, [INQUIRY + "index.html"]: overviewPage() + "<p>本人確認について</p>" };
+  const session = await member();
+  expect((await session.overview()).view).toEqual(overviewView());
+  await session.close();
+}, 60_000);
+
+test("a page that sends its form to another tab does not keep that tab", async () => {
+  pages[HOST + "?cardBrand=0011"] =
+    LOGIN +
+    `<script>
+      at("submit").addEventListener("click", () => { at("loginFormNaviPU").target = "_blank"; }, true);
+    </script>`;
+  const session = await open();
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  expect(tabs()).toBe(1);
+  await session.close();
+});
+
+test("a dialog does not hold up the pages", async () => {
+  pages[HOME] = MEMBER + "<script>setTimeout(() => { alert('架空'); confirm('架空'); })</script>";
+  const session = await member();
+  expect((await session.overview()).view).toEqual(overviewView());
+  await session.close();
+});
+
+test("a CAPTCHA that a press puts into the page stops the other logins too", async () => {
+  pages[INQUIRY + "index.html"] =
+    overviewPage() +
+    `<script>
+      addEventListener("click", (event) => {
+        event.preventDefault();
+        document.body.insertAdjacentHTML("beforeend", '<iframe title="reCAPTCHA"></iframe>');
+      });
+    </script>`;
+  const session = await member();
+  await session.overview();
+  expect(await code(session.months())).toBe("verification-required");
+  await session.close();
+});
+
+test("an overview of another card layout or number of bills is refused", async () => {
+  for (const html of [
+    overviewPage(undefined, undefined, "<tr><th>カード番号</th><td>別</td></tr>"),
+    overviewPage(undefined, undefined, "<tr><td><select></select></td></tr>"),
+    overviewPage([]),
+  ]) {
+    pages[INQUIRY + "index.html"] = html;
+    const session = await member();
+    expect(await code(session.overview())).toBe("inquiry-unsupported");
+    await session.close();
+  }
+}, 60_000);
+
+test("the revolving plan is unused only when the page says it is not registered", async () => {
+  for (const [plan, answer] of [
+    ["登録済", "in_use"],
+    ["", "unreadable"],
+    ["未確認", "unreadable"],
+  ] as const) {
+    pages[INQUIRY + "index.html"] = overviewPage(undefined, plan);
+    const session = await member();
+    expect((await session.overview()).revolving).toBe(answer);
+    await session.close();
+  }
+  // The value in a row of its own.
+  pages[INQUIRY + "index.html"] = overviewPage().replace(
+    "<td>未登録</td></tr>",
+    "</tr><tr><td>未登録</td></tr>",
+  );
+  const session = await member();
+  expect(await session.overview()).toEqual({ view: overviewView(), revolving: "unreadable" });
+  await session.close();
+}, 60_000);
+
+describe("a confirmed month", () => {
+  const [line] = monthView().rows as [string[]];
+  const one = (row: string) => ({ rows: HOLDER + row, total: "1,200円" });
+  test.each([
+    ["a second cardholder", { rows: HOLDER + usageRow(line) + HOLDER + usageRow(line) }],
+    ["no cardholder line", { rows: usageRow(line) + usageRow(line) }],
+    ["filled overseas cells", one(usageRow(line).replace('colspan="3"', "") + "<td></td>")],
+    ["a further page", { after: '<a href="#">次へ</a>' }],
+    ["an unknown total", { total: "－" }],
+  ] as [string, object][])("%s is refused", async (_name, change) => {
+    months["209602"] = detailPage("209602", change);
+    const session = await member();
+    await session.overview();
+    await session.months();
+    expect(await code(session.confirmed("2096-02"))).toBe("inquiry-unsupported");
+    await session.close();
+  });
+
+  test("says when another payment method is billed", async () => {
+    months["209602"] = detailPage("209602", { other: "架空払い" });
+    const session = await member();
+    await session.overview();
+    expect(await session.months()).toEqual({
+      unconfirmed: ["2096-03"],
+      confirmed: ["2096-02", "2096-01", "2095-12"],
+    });
+    expect(await session.confirmed("2096-02")).toMatchObject({
+      state: "bill",
+      total: "2400",
+      otherMethods: "in_use",
+    });
+    expect(await session.confirmed("2095-12")).toEqual({ state: "empty" });
+    await session.close();
+  });
+
+  test("the page of another month than the one asked for is not read", async () => {
+    months["209601"] = detailPage("209602");
+    const session = await member();
+    await session.overview();
+    await session.months();
+    expect(await code(session.confirmed("2096-01"))).toBe("navigation-failed");
+    await session.close();
+  });
+
+  test.each([
+    ["with a gap", (html: string) => html.replace(/<option value="209601">.*?<\/option>/u, "")],
+    [
+      "without a chosen month",
+      (html: string) =>
+        html + '<script>document.querySelector("select").selectedIndex = -1</script>',
+    ],
+  ])("a month list %s is not trusted", async (_name, change) => {
+    months["209602"] = change(detailPage("209602"));
+    const session = await member();
+    await session.overview();
+    expect(await code(session.months())).toBe("navigation-failed");
+    await session.close();
+  });
+});
+
+test("the unconfirmed month is in use once it lists a dated line", async () => {
+  for (const [html, answer] of [
+    [detailPage("209603", { state: "未確定分" }), "in_use"],
+    [detailPage("209603", { state: "未確定分", rows: "" }), "unreadable"],
+  ] as const) {
+    months["209603"] = html;
+    const session = await member();
+    await session.overview();
+    await session.months();
+    expect(await session.unconfirmed("2096-03")).toBe(answer);
+    await session.close();
+  }
+}, 60_000);
+
+test("a browser without a tab is closed again", async () => {
+  tabFails = true;
+  expect(await code(open())).toBe("browser-unavailable");
+  expect(closed).toBe(1);
+});

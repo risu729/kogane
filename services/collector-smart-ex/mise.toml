@@ -1,0 +1,49 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+
+[tasks.types]
+description = "Generate Smart EX Worker binding types."
+run = "./node_modules/.bin/wrangler types worker-configuration.d.ts --env-file .dev.vars.example --strict-vars false"
+
+[tasks.typecheck]
+description = "Type-check the read-only Smart EX collector."
+depends = ["//services/collector-smart-ex:types"]
+run = "./node_modules/.bin/tsc --noEmit"
+
+[tasks.test]
+description = "Test Smart EX collection without contacting the provider."
+depends = ["//services/collector-smart-ex:types", "//apps/web:browser"]
+run = [
+  "node ../../mise-tasks/_lib/coverage-run.mjs bun test ./test",
+  "node ../../mise-tasks/_lib/coverage-run.mjs vitest run",
+]
+
+[tasks.dry-run]
+description = "Validate Smart EX deployment without uploading it."
+depends = ["//services/collector-smart-ex:cf-build", "//services/collector-smart-ex:types"]
+run = "./node_modules/.bin/wrangler deploy --dry-run"
+
+[tasks."bundle"]
+description = "Build the Smart EX Worker deployment bundle."
+depends = ["//services/collector-smart-ex:cf-build", "//services/collector-smart-ex:types"]
+run = "./node_modules/.bin/wrangler deploy --dry-run --outdir ../../dist/smart-ex-worker"
+
+[tasks.ci]
+description = "Verify the Smart EX collector."
+depends = [
+  "//services/collector-smart-ex:cf-typecheck",
+  "//services/collector-smart-ex:typecheck",
+  "//services/collector-smart-ex:test",
+]
+
+[tasks."cf-build"]
+description = "Build and validate the prebuilt cf production artifact without credentials."
+depends = ["//services/collector-smart-ex:types"]
+run = [
+  "./node_modules/.bin/cf build --mode production",
+  "./node_modules/.bin/cf deploy --prebuilt --mode production --worker kogane-smart-ex-collector --dry-run",
+]
+
+[tasks."cf-typecheck"]
+description = "Type-check the native cf build and production configurations."
+depends = ["//services/collector-smart-ex:types"]
+run = "./node_modules/.bin/tsc --noEmit --project tsconfig.cloudflare.json"

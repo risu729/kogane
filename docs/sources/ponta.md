@@ -99,3 +99,14 @@ whitespace and joining each positive ungrouped count to its unit.
 These synthetic witnesses have the same amount and civil day. The parser
 accepts one or two month and day digits. Refuse unverified zero, missing
 or conflicting values, a changed layout or another route.
+
+### 2026-12-24 UTC — one collector with Recruit Point
+
+The passbook and the Recruit balance page use the same host, Recruit ID and
+[login form](recruit-point.md#2026-12-24-utc--the-login-form-and-the-workers-route),
+so one [Worker](../../services/collector-recruit/README.md) reads both, as two
+connections with their own sign-in and run. The passbook's exact heading tag and
+the nesting inside the two Ponta blocks were not recorded in the member check.
+The reader therefore compares the blocks' text without white space, and a page
+it cannot read leaves counts of the known elements in the trace. The history
+stays uncollected: its rows do not say which are Ponta's.

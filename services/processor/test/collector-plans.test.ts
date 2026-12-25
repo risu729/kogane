@@ -982,6 +982,61 @@ test("moneyforward-me: the account unit is the v2 identity, with no secret, and 
   expect(registered.runStatus).toBe("success");
 });
 
+test("moneyforward-me: an account without a ledger registers beside one with months (ADR 0027 amendment 2026-12-24)", async () => {
+  const page = (dataset: string, filename: string, body: string) => ({
+    dataset,
+    filename,
+    mediaType: "text/html; charset=utf-8",
+    body,
+  });
+  const plan = await moneyForwardRunPlan({
+    schemaVersion: "moneyforward-worker-poc-v1",
+    runId: RUN_ID,
+    startedAt: STARTED_AT,
+    completedAt: COMPLETED_AT,
+    status: "success",
+    accountDetailCount: 2,
+    monthlyFragmentCount: 1,
+    artifacts: [
+      page(
+        "accounts-index",
+        "accounts.html",
+        `<a href="/accounts/show/synthetic-a">x</a><a href="/accounts/show/synthetic-b">x</a>`,
+      ),
+      page(
+        "account-detail",
+        "account-detail-01.html",
+        `<input name="account[id_hash]" value="synthetic-a"><input name="service[id]" value="synthetic-s">`,
+      ),
+      page("monthly-transactions", "account-01-month-2099-01.html", "<div>synthetic</div>"),
+      page(
+        "account-detail",
+        "account-detail-02.html",
+        `<html><body><section class="accounts-form">synthetic</section></body></html>`,
+      ),
+      {
+        dataset: "asset-history",
+        filename: "account-02-asset-history.js",
+        mediaType: "text/javascript; charset=utf-8",
+        body: "var categoriesData = ['2099-01-01']",
+      },
+      {
+        dataset: "link-list",
+        filename: "link-list-before.json",
+        mediaType: "application/json",
+        body: `{"account_list":[]}`,
+      },
+    ],
+    failures: [],
+  });
+  const registered = await registerPlan(plan, 7);
+  expect(registered.runStatus).toBe("success");
+  // The asset history counts in its account's unit, the list of links in none.
+  expect(registered.units.map((unit) => unit.artifacts).sort()).toEqual([2, 2]);
+  for (const unit of registered.units)
+    expect(unit.unit_key).toMatch(/^moneyforward-account-v2-[0-9a-f]{64}$/u);
+});
+
 test("moneyforward-me: sparse captured months register as separate sealed CORE ranges (#452)", async () => {
   const page = (dataset: string, filename: string, body: string) => ({
     dataset,

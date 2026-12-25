@@ -39,7 +39,9 @@ sources and accounts.
    the operator later accepts does not meet; and the owner's direction of
    2026-10-09 (ADR 0063) is conditional direct application by a delegated
    principal, not proposal-only. Rejected for the client's own changes; the
-   survey keeps its proposals.
+   survey keeps its proposals. (Removed 2026-12-24 with the re-survey lane,
+   its reason and its writer option:
+   [ADR 0050, 2026-12-24 amendment](0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24).)
 3. **Reuse `scopes.sources`.** Rejected: it couples financial read scope with a
    settings write scope, and schedule source ids are a different namespace
    (`config/alarm-jobs.json`).
