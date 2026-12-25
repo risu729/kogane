@@ -36,7 +36,7 @@ jobs:
           install: false
           cache: false
       - name: Audit tool versions
-        uses: risu729/repo-checks/.github/actions/mise-audit@v12.1.0
+        uses: risu729/repo-checks/.github/actions/mise-audit@v12.2.0
         with:
           monorepo: 'true'
       - name: Upload to code scanning

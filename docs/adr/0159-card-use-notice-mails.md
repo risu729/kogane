@@ -1,7 +1,6 @@
 # ADR 0159 – Show a card use from the issuer's mail before the statement lists it
 
-- Status: proposed until the PR merges (design approved by the owner 2026-12-25
-  03:26 UTC)
+- Status: accepted (design approved by the owner 2026-12-25 03:26 UTC)
 - Date: 2026-12-25 UTC
 - Scope: the card-use notices of SMBC Card and JCB
   ([#1979](https://github.com/risu729/kogane/issues/1979))
@@ -62,21 +61,36 @@ electronic money, and three of its statement rows had no notice.
   transfer or identity reader can count it (INV06).
 - The mail starts no login and no collection.
 
-### Showing (a later change)
+### Showing
 
-- A row 「通知のみ」 stands beside the card's purchases, on the page and in
-  `kogane.purchases.explain`, with a subtotal of its own. The confirmed and
+- The uses of the last 90 days that only a notice reports stand in a list
+  「通知のみの利用」 beside the purchases, with a subtotal of their own: on the
+  first page of the whole list, and as `notices` in the same answer of
+  `kogane.purchases.explain`. A statement month, one event or a later page has
+  no such list, because a notice belongs to no statement yet. The confirmed and
   unconfirmed totals do not change.
+- The mail's card name decides the card. It is folded with the names of the
+  collected cards (width, spaces, parentheses, `VISA` and `V`, a suffix after
+  `／`), and has to fit exactly one.
 - It is hidden while a statement row of the same card has the equal amount and a
   date at most one day away. One statement row hides one notice, the earliest
   first. The shop is not compared, because the two texts differ.
-- A cancellation notice removes one earlier notice of the same card, amount and
-  shop that no statement row matches.
-- After 14 days in which the card's statement was read, an unmatched notice
-  leaves the subtotal and says that no statement row was found. A late row still
-  hides it.
+- A cancellation notice first removes the latest earlier notice of the same
+  card, amount and shop. A use made again after it is then the one that the
+  statement row hides. A 返品 removes nothing: the statement keeps the purchase
+  and lists the refund.
+- When the card's statement was read 14 days or more after the use, an unmatched
+  notice leaves the subtotal and says that no statement row was found. A late
+  row still hides it. The time of that read is known from the card's rows, so a
+  card without any row in any month keeps its uses in the subtotal.
 - An amount in another currency is shown in that currency and is not part of the
-  yen subtotal. A card name that fits no collected card shows as unknown.
+  yen subtotal. The statement lists that use in yen, so the two cannot be
+  compared, and the notice leaves the list after the same 14 days.
+- A card name that fits no collected card, or more than one, shows as unknown.
+  It is not part of the subtotal either, because no statement row can hide it.
+- The answer counts what it does not list: uses on the statement, cancelled
+  uses, uses in another currency that left, and cancellations or returns that
+  removed nothing.
 - All of this is computed when the page is read. Nothing is written, adopted or
   removed.
 

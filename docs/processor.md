@@ -314,10 +314,9 @@ catalogued every page group and five artifacts through Service Binding calls
 in one invocation, against Cloudflare's limit of 32 Worker invocations per
 request. That importer, its signed continuations and its queue are gone
 (§8, [legacy-retirement.md](legacy-retirement.md)). Registration now runs in
-process here, and the Processor declares no Service Binding, so it makes no
-such call at all; `scripts/service-binding-chain.test.ts` fails if a
-collector or the Processor ever gains one, and pins the longest chain in the
-account at two Workers (App → Processor).
+process here and makes no such call at all. The Processor's bindings only start
+collectors. `scripts/service-binding-chain.test.ts` checks both and
+[counts the longest chain](operations.md#11-invocation-budget-probe-issue-87).
 
 The question the issue asked still applied to the successor: registration was
 bounded by artifact count (500 per call) and nothing else. Every call added
@@ -732,7 +731,7 @@ accounts whose rows name each other, reading only what changed since its cursor
 `securities-trade-auto-v1` keeps one `trade` event per execution SBI Securities
 lists and withdraws the event of a row another one replaced. It reads the
 listings only when one is new, or an account, instrument or identity epoch was
-added (`securities_trade_cursor`, migration 0183;
+added (`securities_trade_cursor`, migration 0184;
 [economic events](economic-events.md#automatic-securities-trades),
 [ADR 0157](adr/0157-trade-events.md#the-writer)).
 
@@ -1269,5 +1268,6 @@ text.
 
 An offer that is not a valid `fumi-offer-v1` request throws.
 
-Fumi does not adopt this manifest yet, so nothing arrives and no page shows the
-rows.
+Nothing arrives until Fumi adopts this manifest. The purchases page shows the
+Vpass rows
+([uses only a mail reports](economic-events.md#uses-only-a-mail-reports)).

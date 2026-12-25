@@ -167,7 +167,7 @@ describe("what it answers today", () => {
     expect(result.contextId).toMatch(/^[0-9a-f]{64}$/u);
   });
 
-  test("CORE 0183 takes a security-quantity claim of a trade and of nothing else; the trade is held", async () => {
+  test("CORE 0184 takes a security-quantity claim of a trade and of nothing else; the trade is held", async () => {
     const h = world();
     const row = h.bankRow("sec-row-1");
     const trade = (kind: "card_settlement" | "trade", state: "debited" | "executed") => () =>

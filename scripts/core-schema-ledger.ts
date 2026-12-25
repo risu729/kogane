@@ -346,7 +346,7 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "bounded own-transfer scan progress",
   },
-  // ADR 0157 (0183): what securities-trade-auto-v1 has judged by, one row of
+  // ADR 0157 (0184): what securities-trade-auto-v1 has judged by, one row of
   // rowid marks; its events move the revision on their own.
   securities_trade_cursor: {
     classification: "operational-mutable",

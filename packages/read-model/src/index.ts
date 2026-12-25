@@ -46,6 +46,7 @@ export {
   type FilterOptionsKind,
   type FilterOptionsQuery,
   type LatestBalanceQuery,
+  type ContextRecords,
   type ObservationReader,
   type ObservationReference,
   type ParsingHealth,

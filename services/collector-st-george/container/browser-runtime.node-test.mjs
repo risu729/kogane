@@ -11,6 +11,7 @@ import {
   readNotices,
   validateRequest,
 } from "./browser.mjs";
+import { parseStGeorgeSnapshot } from "../../../packages/parsers/src/st-george-contract.ts";
 import * as realExtractors from "./extract.mjs";
 import { createServer } from "./server.mjs";
 
@@ -626,6 +627,62 @@ test("a page evaluation failure after submit is diagnosed at login-result-state"
     assert.equal(JSON.stringify(events).includes(secret), false);
   } finally {
     await context.close();
+  }
+});
+
+test("a history found on a further page replaces the first view's rows of its own account", async () => {
+  const row = (description) => ({
+    dateText: "01/06/2024",
+    description,
+    category: "",
+    debitText: "$1.00",
+    creditText: "",
+    balanceText: "$1.00",
+  });
+  const history = {
+    accountKey: "a".repeat(64),
+    historyState: "observed",
+    openingBalanceText: "$2.00",
+    closingBalanceText: "$1.00",
+    transactions: [row("Synthetic purchase")],
+    historyFrom: "2019-12-25",
+    historyTo: "2026-12-25",
+  };
+  for (const [found, replaced] of [
+    [[history], true],
+    [[undefined], false],
+    [undefined, false],
+    [[{ ...history, accountKey: "b".repeat(64) }], false],
+    [[{ ...history, transactions: Array(500).fill(row("x".repeat(5_000))) }], false],
+  ]) {
+    const context = await offlineContext();
+    try {
+      await routeFixture(context, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body:
+            new URL(route.request().url()).pathname === "/ibank/loginPage.action"
+              ? login
+              : portfolio,
+        }),
+      );
+      const result = await collectFromPage(
+        await context.newPage(),
+        credential,
+        extractors,
+        ...Array.from({ length: 6 }),
+        async () => found,
+      );
+      assert.equal(result.status, "success");
+      const { accounts } = parseStGeorgeSnapshot(result.snapshot);
+      assert.equal(accounts.length, 1);
+      assert.equal(accounts[0].currentBalanceText, "$1.00");
+      assert.equal(accounts[0].historyState, replaced ? "observed" : "unknown");
+      assert.equal(accounts[0].historyFrom, replaced ? "2019-12-25" : null);
+      assert.equal(accounts[0].transactions.length, replaced ? 1 : 0);
+    } finally {
+      await context.close();
+    }
   }
 });
 

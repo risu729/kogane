@@ -2139,7 +2139,13 @@
       "sha256": "03a5f77a1f17113af346c292403e20ed68e75203fd30489cf7c6d0b639747f0f"
     },
     {
-      "file": "0183_securities_trades.sql",
+      "file": "0183_st_george_balances_policy_1_1_0.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "c49c8b84f3e56c483161a73e1b99b70c71b3de250b9ee73787941f874b5fd0cb"
+    },
+    {
+      "file": "0184_securities_trades.sql",
       "statementCount": 4,
       "insertStatements": [
         {
@@ -26369,7 +26375,7 @@
       "0179_jmb_miles_activity.sql",
       "0180_trade_event_kind.sql",
       "0182_card_use_notice_observations.sql",
-      "0183_securities_trades.sql"
+      "0184_securities_trades.sql"
     ],
     "schemaSha256": "f8a7af57aa807d11a3a3784d9c603f365fc1731327af189106d79a9ccc1ab914"
   }

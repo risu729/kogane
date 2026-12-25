@@ -17,7 +17,7 @@
 //
 // What a run reads: only its marks while no execution listing was identified or
 // published and no account, instrument or identity epoch was added since the
-// last run (`securities_trade_cursor`, migration 0183). Otherwise the newest
+// last run (`securities_trade_cursor`, migration 0184). Otherwise the newest
 // `SECURITIES_TRADE_WINDOWS` listings of each market by index, the rows of the
 // ones that decide a date, and the rule's events. An older listing is not read:
 // its dates are then not judged, so nothing changes there.

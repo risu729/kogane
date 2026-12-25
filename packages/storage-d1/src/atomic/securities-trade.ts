@@ -1,4 +1,4 @@
-// The batch of one securities trade revision (ADR 0157, CORE 0180 and 0183),
+// The batch of one securities trade revision (ADR 0157, CORE 0180 and 0184),
 // as a writer of the common consumption guard (ADR 0054):
 //
 //   decision (carries every precondition) → revision → leg → supersede pointer
