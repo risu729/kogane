@@ -434,6 +434,16 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
       "utf8",
     ),
   );
+  // Adds the JMB activity and advances the balance reader again (ADR 0156).
+  db.exec(
+    readFileSync(
+      join(
+        EXPERIMENT_ROOT,
+        "../../packages/storage-d1/migrations/core/0179_jmb_miles_activity.sql",
+      ),
+      "utf8",
+    ),
+  );
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

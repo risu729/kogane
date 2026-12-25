@@ -898,9 +898,12 @@ with the owner's passkey in a fresh Browser Run session and reads the
 the run.
 
 Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
-`collector-jal-mileage-bank` publishes one unit, `miles-balance`, with one
-sanitized JSON projection, `miles-balance.json`. When the page no longer says
-that no mile expires, the balance is still stored and the run logs
+`collector-jal-mileage-bank` publishes `miles-balance` (`miles-balance.json`)
+and one unit per month of the activity, `miles-activity:YYYY-MM`
+(`miles-activity/YYYY-MM.json`, [ADR 0156](adr/0156-jmb-mileage-activity.md)). A
+scheduled run reads three months and a requested run the 13 the page offers. The
+balance and the activity do not depend on each other. When the page no longer
+says that no mile expires, the balance is still stored and the run logs
 `expiryDisplay: "unread"`. The [usage check](#usage-checks-adr-0152)
 `expiring-miles` reports a month with an amount above zero
 ([ADR 0151](adr/0151-jmb-mileage-balance.md#amendment-2026-12-24-utc--detail-page-and-collection)).
