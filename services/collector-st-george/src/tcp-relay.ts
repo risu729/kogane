@@ -247,7 +247,7 @@ export function startTcpRelay(options: {
   // A connection may last as long as the container's run (container/browser.mjs).
   relayDeadline = setTimeout(
     () => observeFailure("relay-deadline", new Error("relay_limit")),
-    270_000,
+    230_000,
   );
   log("log", "awaiting-data", "started");
 

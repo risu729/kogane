@@ -72,7 +72,7 @@ The container is destroyed in a `finally` block, at once when the run loses its
 lease, and has a 30-second idle sleep fallback (on `SIGTERM` the server answers
 the request under way and exits). An image rollout ends the browser too, so it
 leaves a container alone for its first 300 seconds. If the object driving it
-stops, the container ends the browser at its own limit of 270 seconds, before
+stops, the container ends the browser at its own limit of 230 seconds, before
 anyone may free the lease (ADR 0085). A Durable Object serializes collection,
 records interrupted attempts, and retains only a validated financial snapshot
 while its storage is incomplete. A later run (alarm or operations request)
@@ -207,8 +207,8 @@ confirms or changes something, any write by a script or an inner frame other
 than that search, and everything another tab would send. A `part: "step"` line
 says how each ended and names a refused route; the page of a history or a
 statement list that could not be read is described as well. A login page, an
-HTTP 401, 403 or 429 or a request for a code ends these steps. They stop 250 s
-after the run's start (the run may take 270 s; a page takes 10 to 20 s), and a
+HTTP 401, 403 or 429 or a request for a code ends these steps. They stop 215 s
+after the run's start (the run may take 230 s; a page takes 10 to 20 s), and a
 step that fails costs the run neither its balances nor another account's
 history.
 
