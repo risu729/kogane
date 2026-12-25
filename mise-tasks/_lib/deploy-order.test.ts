@@ -1,7 +1,7 @@
 // Acceptance G5-09 (CI never holds a Cloudflare token), G5-10 (no preview or
 // staging lane exists), G5-14 (consumers deploy before producers), G5-15 (a
 // directory move never becomes a resource rename) and G5-17 (CD never
-// synchronises a collector secret).
+// synchronises a collector secret, except the named non-login ones).
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import {
@@ -17,6 +17,8 @@ import {
   entryViolations,
   orderViolations,
   readDeployOrder,
+  RELEASE_SECRETS,
+  releaseSecretInput,
   workflowSteps,
 } from "./deploy-order.ts";
 import { REPO_ROOT, trackedFiles } from "./repo-root.ts";
@@ -641,12 +643,96 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
 
   test("a bank secret named in a workflow is refused", () => {
     const text = "jobs:\n  x:\n    env:\n      T: ${{ secrets.VPASS_PASSWORD }}\n";
-    expect(automationViolations([{ file: "x.yml", text }], ["VPASS_PASSWORD"])).toHaveLength(1);
+    expect(automationViolations([{ file: "x.yml", text }], ["VPASS_PASSWORD"])).toEqual([
+      "x.yml: reads secrets.VPASS_PASSWORD, which no Actions file may read",
+      "x.yml: names the collector secret VPASS_PASSWORD; CD never synchronises one",
+    ]);
   });
 
   test("the deploy Action's secret synchronisation is refused", () => {
     const text = "        with:\n          secrets-json: '{}'\n";
     expect(automationViolations([{ file: "x.yml", text }], [])).toHaveLength(1);
+  });
+
+  describe("the secrets a release sends", () => {
+    const step = (worker: string, input: string, deployed = worker) => {
+      const target = order.workers.find((candidate) => candidate.name === deployed)!;
+      return [
+        "      - name: Deploy",
+        `        id: cf-deploy-${worker}`,
+        "        uses: risu729/wrangler-deploy-action@v4.2.0",
+        "        with:",
+        "          mode: production",
+        `          working-directory: ${target.path}`,
+        `          worker: ${target.worker}`,
+        "          secrets-json: >-",
+        `            ${input}`,
+        "",
+      ].join("\n");
+    };
+    const check = (steps: string, file = ".github/workflows/_deploy-workers.yml") =>
+      automationViolations([{ file, text: `jobs:\n  release:\n    steps:\n${steps}` }], secrets);
+    const relay = releaseSecretInput(RELEASE_SECRETS["st-george-worker"]!);
+    const allowed = step("st-george-worker", relay);
+    // A login the resource ledger does not list, so only the `secrets` rule sees it.
+    const login = "${{ secrets.ST_GEORGE_CREDENTIAL_JSON }}";
+
+    test("each one is sent by its own Worker's cf step", () => {
+      const sent = workflowSteps(deployWorkflow)
+        .filter((entry) => /^[ \t]*secrets-json:/mu.test(entry.body))
+        .map((entry) => /^[ \t]*id: cf-deploy-(\S+)$/mu.exec(entry.body)?.[1]);
+      expect(sent).toEqual(Object.keys(RELEASE_SECRETS));
+    });
+
+    test("none is a login", () => {
+      expect(Object.values(RELEASE_SECRETS).map(({ name, source }) => [name, source])).toEqual([
+        ["RELAY_TOKEN", "GLOBALPASS_RELAY_TOKEN"],
+        ["RELAY_TOKEN", "SBI_SHINSEI_RELAY_TOKEN"],
+        ["RELAY_TOKEN", "ST_GEORGE_RELAY_TOKEN"],
+        ["VPOINT_EMAIL_FORWARD_TO", "VPOINT_EMAIL_FORWARD_TO"],
+      ]);
+    });
+
+    test("the exact input passes only in that Worker's step of the release workflow", () => {
+      expect(check(allowed)).toEqual([]);
+      expect(check(step("globalpass-worker", relay))).not.toEqual([]);
+      expect(check(step("vpass-json", relay))).not.toEqual([]);
+      expect(check(step("st-george-worker", relay, "sbi-shinsei-worker"))).not.toEqual([]);
+      expect(check(allowed, "x.yml")).not.toEqual([]);
+    });
+
+    test.each([
+      ["in place of the token", step("st-george-worker", login)],
+      ["as another input of the step", `${allowed}          x: ${login}\n`],
+      ["in the step's environment", `${allowed}        env:\n          secrets-json: ${login}\n`],
+      [
+        "in a following step without a name",
+        `${allowed}      - uses: risu729/wrangler-deploy-action@v4.2.0\n        with:\n          secrets-json: ${login}\n`,
+      ],
+      ["under a quoted key", `${allowed}      - with:\n          "secrets-json": ${login}\n`],
+      ["in another letter case", `${allowed}          Secrets-JSON: ${login.toLowerCase()}\n`],
+      [
+        "on a # line of a script",
+        `${allowed}      - run: |\n          # ${login}\n          true\n`,
+      ],
+      ["through an index", `${allowed}          x: \${{ secrets['ST_GEORGE_CREDENTIAL_JSON'] }}\n`],
+      ["with every other secret", `${allowed}          x: \${{ toJSON(secrets) }}\n`],
+    ])("a login %s is refused", (_, steps) => {
+      expect(check(steps)).not.toEqual([]);
+    });
+
+    test("a release secret read anywhere else is refused", () => {
+      const elsewhere = `${allowed}          x: \${{ secrets.ST_GEORGE_RELAY_TOKEN }}\n`;
+      expect(check(elsewhere)).toEqual([
+        ".github/workflows/_deploy-workers.yml: reads a release secret outside its Worker's secrets-json",
+      ]);
+    });
+
+    test("a literal value is refused", () => {
+      expect(
+        check(`${allowed}      - with:\n          "Secrets-Json": '{"A":"b"}'\n`),
+      ).toHaveLength(1);
+    });
   });
 });
 

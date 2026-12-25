@@ -77,10 +77,11 @@ issuer, before Recludat existed.
    contacted. A signature can only be asked for after the site has sent its
    challenge.
 
-5. Only a temporary failure to read a login is asked again, after 10, 30 and 60
-   seconds. A failed signature is not asked again. The run then ends as failed
-   with its own closed code, and that sign-in is not submitted. There is no
-   fallback to an old copy.
+5. Only a temporary failure to read a login is asked again, once and after 60
+   seconds. More attempts could pass Cloudflare's limit of 32 Worker invocations
+   for a request, because one read may use 13. A failed signature is not asked
+   again. The run then ends as failed with its own closed code, and that sign-in
+   is not submitted. There is no fallback to an old copy.
 
 6. A failed read never counts as a refused sign-in: it neither starts nor clears
    a pause or cooldown that protects an account.

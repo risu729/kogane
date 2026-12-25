@@ -191,8 +191,9 @@ relations, writer fencing and captured CORE references; the contract is in
    A rank never establishes that two scopes are the same measurement; it only
    decides which side of an unproven overlap stays adopted, and equal ranks
    leave both sides unresolved. A test refuses a policy id that the CORE
-   migrations do not seed and a collector source that ranks `unreviewed`.
-   MoneyForward's only balance parser, `moneyforward-detail-balances`
+   migrations do not seed and a collector source that ranks `unreviewed`, except
+   `card-use-notice`, which reports no holdings. MoneyForward's only balance
+   parser, `moneyforward-detail-balances`
    ([ADR 0103](adr/0103-moneyforward-detail-measures.md)), emits non-additive
    `moneyforward.reported-*` metrics that no direct source shares, so its
    candidates never compete with a direct source for one target and never join

@@ -873,8 +873,8 @@ mappings stay frozen. The document parser emits evidence-only claims and no
 financial rows, with migration 0101 per-file eligibility and no monetary
 snapshot selection. Debit files are kept unparsed with no dataset (ADR 0101's
 2026-12-10 amendment). Registered runs now have successful in-run card
-switches. Complete production archival remains unverified. The document
-catalogue stays partial.
+switches. The document catalogue entry is `collected`: the run of 2026-12-24
+kept every credit file the site offered.
 
 For `jpoint_history_unavailable` or `statement_export_unavailable`, inspect the
 [closed Worker diagnostics](sources/myjcb.md#history-and-credit-export-refusals-2026-12-21)
@@ -1267,6 +1267,25 @@ are now content-addressed runs that no prefix enumerates, so the collector no
 longer produces it. Cross-source reconciliation belongs to the Processor,
 which reads terminals (03 §4).
 
+### `card-use-notice` (`FumiCardUseNotice` of `services/processor`)
+
+One mail in which SMBC Card or JCB reports a card use, handed over by Fumi
+([ADR 0159](adr/0159-card-use-notice-mails.md)). It is stored when the sender
+and the subject are one of the two notices and Fumi authenticated the issuer's
+domain. The text is not read here.
+
+| Artifact key            | Role                | Bytes                                                         |
+| ----------------------- | ------------------- | ------------------------------------------------------------- |
+| `fumi-offer-input.json` | `collector_derived` | the exact offered input, source identity and manifest version |
+
+Terminal: `source: card-use-notice`, `producer: collector-card-use-notice`,
+`runId` Fumi's operation id, `attemptId: request-<request digest>`, run window
+Fumi's receipt time, one unit (the issuer, `vpass` or `myjcb`, of kind
+`message`) and one `reencoded` step with no input (ADR 0021), because Fumi keeps
+the original mail. There is no schedule: a run exists only when a mail arrives,
+so a day without one says nothing. The collection quality summary still counts
+the days since the last run and calls the source `stale` after three.
+
 ### `v-point-pay-email` (Fumi offer and Email route of `services/collector-vpoint`)
 
 A run has `normalized-event.json` and one source artifact, which depends on the
@@ -1548,15 +1567,18 @@ read, the old 90-day request remains partial evidence, with
 | ------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
 | `account-list.html`                                     | `sanitized_provider_capture`          | `account-list`                                                            |
 | `ordinary/<branch>-<account>/history/<from>-<to>.html`  | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:<from>:<to>`                            |
+| `ordinary/<branch>-<account>/history/<start>-<end>/<page>.html` | `sanitized_provider_capture` | `ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` |
 | `ordinary/<branch>-<account>/history/empty.html`        | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:empty`                                  |
 | `ordinary/<branch>-<account>/history/unparsed.html`     | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:unparsed`                               |
 | `ordinary/<branch>-<account>/statement/<from>-<to>.csv` | `provider_export` (`text/csv`)        | `ordinary:<branch>:<account>:statement-csv:<from>:<to>` (kind `document`) |
 | `ordinary/<branch>-<account>/statement/<from>-<to>.pdf` | `provider_export` (`application/pdf`) | `ordinary:<branch>:<account>:statement-pdf:<from>:<to>` (kind `document`) |
 
 One daily cron (`25 21 * * *` UTC, 06:25 JST) signs in once with the Worker
-secrets and reads the account list, then the first displayed history page of
-each ordinary JPY account, at most ten accounts, and after each parsed history
-page that page's statement CSV and PDF: a run holds up to 31 artifacts. The two
+secrets and reads the account list, then the history page of each ordinary JPY
+account, at most ten accounts, and after each parsed history page that page's
+statement CSV and PDF. A history that does not fit on one page is then read as
+shorter periods (`<start>` and `<end>` as `YYYYMMDD`, `<page>` as in the rows
+beside it), at most 40 such reads a run: a run holds up to 71 artifacts. The two
 files are the bank's bytes, unchanged and not parsed
 ([ADR 0136](adr/0136-mizuho-statement-files-as-originals.md)); `<from>` and
 `<to>` are the requested period as `YYYYMMDD`. A download that yields no file
@@ -1565,8 +1587,11 @@ result record's `statementIssueCodes`.
 The client verifies the bank query day's full current-and-two-prior- month
 period, both directions and an empty keyword; a narrower initial page is
 replaced by the observed period-selection read. Invalid or clipped echoed
-controls fail the account as `invalid-history-period`. Page traversal remains
-unobserved, so this does not assert complete all-page coverage. Accounts past
+controls fail the account as `invalid-history-period`. The shorter periods
+replace the first page only when their rows add up to its total; otherwise it
+stays `partial` with `history-pagination-unverified`
+([docs/sources/mizuho-bank.md](sources/mizuho-bank.md#a-shorter-period-is-answered-as-asked-2026-12-24)).
+Accounts past
 the limit, and accounts whose read failed, are units with no artifact,
 `coverageStatus: unknown` and the closed code that stopped them as
 `safeErrorCode` (`account-limit`, a client code such as `read-http-error`, or

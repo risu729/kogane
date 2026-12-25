@@ -101,8 +101,7 @@ Add the relevant [area labels](docs/ci-cd.md#issue-labels).
 - Container image checks need a Docker daemon
   ([ADR 0043](docs/adr/0043-cf-container-deployment.md)): the container
   collectors' `cf-build` tasks (which run `cf-container-release.mjs validate`)
-  and the Docker-building `dry-run` tasks, including
-  `//experiments/cloudflare-runtime-probe:dry-run`, so also `mise run dry-run`
+  and the Docker-building `dry-run` tasks, so also `mise run dry-run`
   and `hk check --all`. Without a daemon, list those as not run locally and rely
   on hosted CI on the PR's exact head.
 
@@ -131,7 +130,10 @@ again.
 
 Every merge to `main` releases every Worker the release ledger marks `deploy` to
 production through [deploy.yml](.github/workflows/deploy.yml)
-([CI/CD](docs/ci-cd.md#continuous-deployment)).
+([CI/CD](docs/ci-cd.md#continuous-deployment)). One release can carry several
+merges: a waiting release is cancelled when a newer one arrives, and the newer
+one releases both. Merge a change that needs an earlier one to be live first
+only after a release with the earlier change has succeeded.
 
 Agents act through the owner's GitHub account, which has admin rights and can
 bypass the ruleset. Never use that bypass. An agent's PR is one whose body

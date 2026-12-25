@@ -624,7 +624,8 @@ run mapped it as `unresolved` / `unrecognized-source-account` under the
 statement account's label `MyJCB請求口座`. The rule now accepts that exact
 shape (the connection segment is the parser's `[a-z0-9][a-z0-9-]{0,63}`) as a
 provider-local `reward-account` (`provider-connection-jpoint-total`, label
-`MyJCB J-POINT`): the displayed programme total of the connection's login, one
+`MyJCB J-POINT`, or `MyJCB J-POINT（京銀JCBデビット）` for the Kyoto debit
+card's connection): the displayed programme total of that connection, one
 holding in `points:j-point` ([rewards](rewards.md)). It is not a card and not
 the statement account, so it takes neither the root's role nor its label. Any
 other `j-point` shape stays unresolved. Reward units themselves have no

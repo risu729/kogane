@@ -37,6 +37,7 @@ import { ReportedStatePage } from "./pages/ReportedState.tsx";
 import { ReconstructedStatePage } from "./pages/ReconstructedState.tsx";
 import { ReportPage, ReportsPage } from "./pages/Reports.tsx";
 import { AssetValuePage } from "./pages/AssetValue.tsx";
+import { ProfitLossPage } from "./pages/ProfitLoss.tsx";
 
 // Every destination in one list. A `feature` entry is shown only while the
 // API advertises that capability; the others are always present.
@@ -49,6 +50,12 @@ const NAV: { to: string; label: string; icon: string; feature?: keyof ClientFeat
     to: "/asset-value",
     label: "資産評価額",
     icon: NAV_ICONS.assetValue,
+    feature: "reportedStateOnDate",
+  },
+  {
+    to: "/profit-loss",
+    label: "損益の推移",
+    icon: NAV_ICONS.profitLoss,
     feature: "reportedStateOnDate",
   },
   {
@@ -132,6 +139,8 @@ function View({ route }: { route: Route }): ReactNode {
       return <PositionsPage />;
     case "assetValue":
       return <AssetValuePage />;
+    case "profitLoss":
+      return <ProfitLossPage />;
     case "reportedState":
       return <ReportedStatePage />;
     case "reconstructedState":

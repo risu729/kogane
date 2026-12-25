@@ -121,6 +121,8 @@ each switch.
 - J-POINT stays `unsupported` on the four cards: the observed product check
   (`isObservedJPointProduct`) admits only the root's product. Whether the
   debit card that earns J-POINT shares the root's pool is unobserved.
+  (Observed 2026-12-25: it has its own account, which is now collected. See
+  [ADR 0107's amendment](0107-myjcb-point-history-and-document-boundary.md#amendment-2026-12-25-a-debit-card-with-its-own-j-point-account).)
 - Debit statement files (CSV and PDF) were downloaded in the observation; since
   [ADR 0101's 2026-12-10 amendment](0101-myjcb-debit-statements.md#amendment-2026-12-10-a-periods-original-files-are-kept-unparsed)
   they are kept unparsed on the card's connection unit, with no dataset.
