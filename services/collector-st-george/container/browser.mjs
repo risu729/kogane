@@ -17,10 +17,11 @@ const LOGIN_POST = ORIGIN + "/ibank/logonActionSimple.action";
 const PORTFOLIO = ORIGIN + "/ibank/viewAccountPortfolio.html";
 const MAX_ACCOUNTS = 20;
 const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
-const RUN_TIMEOUT_MS = 180_000;
+// Below the 300 s for which a rollout leaves the container alone.
+const RUN_TIMEOUT_MS = 270_000;
 // Further pages end this long after the run's start, well before its deadline,
 // so that looking at them can never cost the accounts already read.
-const FURTHER_PAGES_UNTIL_MS = 160_000;
+const FURTHER_PAGES_UNTIL_MS = 250_000;
 const PROXY_HOSTS = new Set([
   "ibanking.stgeorge.com.au",
   "www.stgeorge.com.au",

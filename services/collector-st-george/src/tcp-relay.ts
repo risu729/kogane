@@ -244,9 +244,10 @@ export function startTcpRelay(options: {
 
   // HTTPS is client-first. Avoid creating an upstream socket for speculative
   // browser connections that close without sending any TLS data.
+  // A connection may last as long as the container's run (container/browser.mjs).
   relayDeadline = setTimeout(
     () => observeFailure("relay-deadline", new Error("relay_limit")),
-    180_000,
+    270_000,
   );
   log("log", "awaiting-data", "started");
 
