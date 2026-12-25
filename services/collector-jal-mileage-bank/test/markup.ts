@@ -1,6 +1,7 @@
 import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
 
-/** The activity block: the form with the period and the table below it. */
+/** The activity block: the form with the period and the table below it. The form
+ * is sent a little late, so that a reader that doesn't wait gets the old table. */
 function activity(whole: boolean): string {
   const cells = (row: string[]) =>
     row.map(
@@ -8,7 +9,7 @@ function activity(whole: boolean): string {
     );
   return `<form name="CnfMlgActionForm_ja" method="post" action="/JmbWeb/JR/CnfMlg_ja.do">
       <input type="hidden" name="org.apache.struts.taglib.html.TOKEN" value="synthetic">
-      <select name="strAcuSrchTrm" onchange="submit()"><option value="">2095年12月01日　～　2096年03月01日</option>
+      <select name="strAcuSrchTrm" onchange="setTimeout(() => this.form.submit(), 300)"><option value="">2095年12月01日　～　2096年03月01日</option>
         <option value="20950901-20951130">2095年09月01日　～　2095年11月30日　を表示</option>
         <option value="20950301-20960301"${whole ? " selected" : ""}>まとめて表示</option></select>
       <input type="hidden" name="oneceFlg" value=""></form>

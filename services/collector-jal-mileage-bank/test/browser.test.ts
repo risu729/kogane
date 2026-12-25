@@ -25,7 +25,6 @@ interface Reply {
   html?: string;
   json?: unknown;
   status?: number;
-  delay?: number;
 }
 let posts: URLSearchParams[] = [];
 let closed = 0;
@@ -58,9 +57,8 @@ await mock.module("@cloudflare/puppeteer", () => ({
           const page = await context.newPage();
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
-          cdp.on("Fetch.requestPaused", async ({ requestId, request }) => {
+          cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
             const answer = reply(request.url, request.method, request.postData ?? "");
-            if (answer.delay) await Bun.sleep(answer.delay);
             const type = "json" in answer ? "application/json" : "text/html; charset=utf-8";
             const text =
               "json" in answer
@@ -171,8 +169,7 @@ const signedIn = async (pages: Record<string, Reply>) => {
 
 test("the whole period is one more form through the sign-in host", async () => {
   const session = await signedIn({
-    // The page that sent the form stays on screen until the answer comes.
-    [DETAIL]: { path: AUTHORIZE, delay: 1_000 },
+    [DETAIL]: { path: AUTHORIZE },
     [AUTHORIZE]: { path: WHOLE },
     [WHOLE]: { html: detailPage(jmbFixture(), true) },
   });
