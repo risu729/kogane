@@ -469,7 +469,7 @@ new source touches and the checks common to all of them.
 | 6–7: reconciliation and economic events | Candidate matching, decisions, event/leg/allocation/obligation/settlement contracts; own-transfer proposals ([ADR 0057](adr/0057-own-transfer-proposals.md)), and a rule that adopts the transfers between SBI Shinsei accounts whose rows name each other ([ADR 0154](adr/0154-own-transfer-auto-rule.md))                                                                                                                                                                                                      | More transaction families and continuous event production from adopted observations                                                                                                                                                                          |
 | 8: reported state snapshots             | Adopted balance measurements, overlap handling and READ snapshots; reported state on a date (positions, provider valuations, balances, card payables, and MyJCB's scheduled skip payments listed beside them, never added); reported holdings changes between two dates, served by a route, an agent read and a panel of the `/state` page ([ADR 0075](adr/0075-reported-holdings-change-between-dates.md))                                                                                                      | Adoption across sources on a date, dated identity, liabilities beyond provider statements                                                                                                                                                                    |
 | 9 + 13: prices and valuation            | Price contracts, pure valuation functions, fixed report artifacts with a list route and a read-only page ([ADR 0072](adr/0072-report-artifact-pages.md)); as-of price/FX selection under the owner's approved policies; the yen value of securities, deposits and BTC on a date                                                                                                                                                                                                                                                                              | Showing the asset value on a page and over MCP; debts; products without a reading                                                                                                                                                     |
-| 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership and offers of more programmes                                                                                                                                                             |
+| 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership                                                                                                                                                                                           |
 | 11: derived balances and positions      | Difference contracts and reconciliation readers; a pure fold from a start snapshot and adopted events, a commit-log knowledge selector, a query of up to 20 accounts at one cut, its route, agent tool, page ([ADR 0052](adr/0052-reconstructed-state-fold.md), [ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md), [ADR 0116](adr/0116-reconstructed-state-account-scope.md))                                                                                                                | Applying adopted events to a starting snapshot to reconstruct balances and quantities                                                                                                                                                                        |
 | 12 + 14: cost basis and P&L             | Input gates, some P&L decomposition functions, a pure lot/disposal-allocation engine over provisional inputs, and an adapter from selected revisions that answers unsupported until a securities writer exists ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md))                                                                                                                                                                                                                                     | A securities writer, transfers with carried cost, fee and FX evidence, persisted results, realized and unrealized P&L                                                                                                                                        |
 | 15: tax                                 | Refusal when required policy or inputs are missing                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Verified rules and tested outputs for a named jurisdiction, period and asset/account class                                                                                                                                                                   |
@@ -721,7 +721,7 @@ the unvalued portion and its reasons.
 
 Contract: [calculation policies and reports](calculation-and-reports.md).
 
-### Layer 10 — Usable reward forecasts and conversion simulation
+### Layer 10 — Usable reward expiry forecasts
 
 Run this alongside the main financial sequence. Collect regular, promotional,
 restricted-use and pending buckets, qualifying activity and membership state.
@@ -729,13 +729,12 @@ Version the applicable terms with evidence and effective dates. Keep
 provider-displayed expiry separate from calculated expiry, and preserve unknown
 activity classification or rules.
 
-Populate verified offers with ratio, minimum, increment, cap, membership
-conditions, application deadline, arrival delay and fees. Simulate routes that
-meet a requested use and deadline, respecting shared quotas and availability.
+Exchange offers are not part of this work: the owner decided on 2026-12-25 03:44
+UTC that an agent looks a rate up when one is needed
+([rewards](rewards.md#seeded-exchange-offers)).
 
 **Done when:** actual holdings show near-term expiry and unknown expiry
-separately, and eligible conversion candidates explain expected quantities,
-timing and conditions. Executing a real exchange is outside this milestone.
+separately, on the page and to an agent.
 
 Contract: [rewards](rewards.md).
 
@@ -778,7 +777,7 @@ Contracts: [calculation policies and reports](calculation-and-reports.md),
 
 Use the same application services and results for UI and AI/MCP. Match review
 comes with reconciliation; valuation explanation comes with valuation; expiry
-and offer comparison come with rewards. Do not build separate AI arithmetic.
+comes with rewards. Do not build separate AI arithmetic.
 AI mappings/classifications remain proposals with evidence and model/version
 information, and humans can correct them.
 
