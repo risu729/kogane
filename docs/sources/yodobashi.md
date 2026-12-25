@@ -156,7 +156,7 @@ provider had arrived three minutes later. Whether it took the sign-in is
 unknown. The likely cause is again that it holds back automated visits: only the
 name was changed, and `navigator.webdriver` still says that the browser is
 automated. Hiding more is not tried. The schedule stays disabled, no further
-sign-in is made, and the owner decides whether the source goes on hold.
+sign-in is made, and the owner put the source on hold at 14:29 UTC.
 
 ### Account inquiry projection
 

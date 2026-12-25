@@ -91,10 +91,10 @@ failure.
    that is deleted and created again has a new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `wester`. The first one, on 2026-12-25, was
-   [asked for a one-time password](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run),
-   after the password. Request one with the passkey. If it is asked for a code
-   as well, stop and keep the schedule disabled.
+   and request one `collect` for `wester`. The first one with the
+   passkey, on 2026-12-25,
+   [signed in without a code](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run).
+   If a run is asked for one, stop and keep the schedule disabled.
 3. Check registration, publication and the balance in READ, then enable the
    schedule. Report only counts, stages and closed codes.
 

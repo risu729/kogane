@@ -57,8 +57,8 @@ with it ended at a second check on
 
 The browser runs as Browser Run starts it. The login page sends its own
 description of the browser to the provider, including that it is automated, and
-the Worker changes none of it. Whether the provider lets such a browser sign in
-is unknown until the first production run.
+the Worker changes none of it. The provider lets such a browser sign in
+([first runs](../../docs/sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run)).
 
 The Processor owns the schedule. CORE 0170 seeds both jobs **disabled**. Manual
 requests use the same `ScheduledCollection` entrypoint, which takes the
@@ -112,11 +112,9 @@ displayed date, and the other programs both pages show.
    that is deleted and created again has a new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `recruit-point`, then one for `ponta`. The
-   first one, on 2026-12-25, was
-   [asked for a two-step code](../../docs/sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run),
-   which this collector does not answer. Request no other and keep both jobs
-   disabled until it does.
+   and request one `collect` for `recruit-point`, then one for `ponta`. If a run
+   is asked for a code, which this collector does not answer, request no other
+   and keep both jobs disabled.
 3. Check each run's registration, its published parser and its balances in
    READ. Report only counts, stages and closed codes. Then enable the job of
    each connection that passed.

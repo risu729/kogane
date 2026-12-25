@@ -28,12 +28,13 @@ coverage are separate claims. Historical acceptance records are linked from the
 
 - The [Recruit ID Worker](../services/collector-recruit/README.md) reads the
   Recruit and Ponta balance pages as two connections. It is part of the release,
-  with both schedules disabled. The first sign-in from Browser Run, on
+  and both run daily since 2026-12-25. The first sign-in from Browser Run, on
   2026-12-25 with the password, was
   [asked for a two-step code](sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run).
   The Worker now signs in with a passkey signature from
-  [Recludat](adr/0160-collector-logins-from-recludat.md), which is untried.
-  Production ingestion and READ are unverified.
+  [Recludat](adr/0160-collector-logins-from-recludat.md). A requested run of
+  each connection that day was asked for no code, and both balances were
+  registered and published.
   [Recruit](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
@@ -59,12 +60,13 @@ coverage are separate claims. Historical acceptance records are linked from the
   [The outstanding scope](https://github.com/risu729/kogane/issues/497) includes
   dated miles, which the page has not shown yet.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is
-  part of the release, with a disabled schedule until its first production
-  check. A synthetic run covers registration and publication of the balance. The
-  first sign-in from Browser Run, on 2026-12-25 with the password, was
+  part of the release and runs daily since 2026-12-25. A synthetic run covers
+  registration and publication of the balance. The first sign-in from Browser
+  Run, on 2026-12-25 with the password, was
   [asked for a one-time password](sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run).
   The Worker now signs in with a passkey signature from
-  [Recludat](adr/0160-collector-logins-from-recludat.md), which is untried.
+  [Recludat](adr/0160-collector-logins-from-recludat.md). A requested run that
+  day was asked for no code, and its balance was registered and published.
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes
   the 13 months of point history and a positive limited balance.
 - The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of
@@ -73,8 +75,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   production runs on 2026-12-25. The provider
   [did not answer Browser Run](sources/yodobashi.md#browser-run-visits-2026-12-25-utc)
   under its own name. With an ordinary Chrome name the form opened, but the one
-  sign-in that the owner allowed got no answer, and no further one is made.
-  Synthetic cases cover one dated point balance and its reward
+  sign-in that the owner allowed got no answer, and the owner put the collector
+  on hold that day. Synthetic cases cover one dated point balance and its reward
   holding. A fresh unattended sign-in, production ingestion and READ are
   unverified, and point history rows have
   [no reader](https://github.com/risu729/kogane/issues/508).
