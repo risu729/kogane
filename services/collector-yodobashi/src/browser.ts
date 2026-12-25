@@ -14,7 +14,8 @@ export const ACCOUNT = ORIGIN + "/yc/mypage/index.html";
 export const HISTORY = ORIGIN + "/yc/mypage/pointhistory/index.html";
 /** The only addresses whose responses are traced. */
 const TRACED: ReadonlySet<string> = new Set([LOGIN, LOGIN_POST, ACCOUNT, HISTORY]);
-const NAV = { waitUntil: "domcontentloaded" as const, timeout: 30_000 };
+const NAV = { waitUntil: "domcontentloaded" as const };
+const NAVIGATION_MS = 30_000;
 /** Typing one of these presses a key, and a line break can submit the form. */
 const CONTROL = /\p{Cc}/u;
 type Trace = ReturnType<typeof createTrace>;
@@ -71,28 +72,38 @@ async function settled<T>(page: Page, read: () => T, timeout: number): Promise<A
   }
 }
 
-async function submitLogin(
-  page: Page,
-  { memberId, password, beforeLogin }: Credentials,
-  repeated: Promise<never>,
-): Promise<void> {
+async function openLogin(page: Page): Promise<void> {
   // Asking for the account page first lets the provider return there itself.
   const opened = await page.goto(ACCOUNT, NAV);
   await assertAdmitted(page, opened);
   if (!opened?.ok() || page.url() !== LOGIN) throw new YodobashiFailure("login-form-unsupported");
-  const check = async (...expected: Parameters<typeof loginForm>) => {
-    if ((await page.evaluate(loginForm, ...expected)) !== "ready")
-      throw new YodobashiFailure("login-form-unsupported");
-  };
-  await check("", "", false);
+}
+
+async function checkForm(page: Page, ...expected: Parameters<typeof loginForm>): Promise<void> {
+  if ((await page.evaluate(loginForm, ...expected)) !== "ready")
+    throw new YodobashiFailure("login-form-unsupported");
+}
+
+async function fillLogin(
+  page: Page,
+  { memberId, password, beforeLogin }: Credentials,
+): Promise<void> {
+  await checkForm(page, "", "", false);
   await page.type("#memberId", memberId);
-  await check(memberId, "", false);
+  await checkForm(page, memberId, "", false);
   await page.type("#password", password);
-  await check(memberId, password, false);
+  await checkForm(page, memberId, password, false);
   await beforeLogin();
+}
+
+async function submitLogin(
+  page: Page,
+  { memberId, password }: Credentials,
+  repeated: Promise<never>,
+): Promise<void> {
   const [answered] = await Promise.all([
     Promise.race([page.waitForNavigation(NAV), repeated]),
-    check(memberId, password, true),
+    checkForm(page, memberId, password, true),
   ]);
   if ((await assertAdmitted(page, answered)) === "sign-in" || !answered?.ok())
     throw new YodobashiFailure("login-unconfirmed");
@@ -112,6 +123,7 @@ export async function openSession(
   credentials: Credentials,
   trace: Trace,
   settleMs = 3_000,
+  navigationMs = NAVIGATION_MS,
 ): Promise<MemberSession> {
   if ([credentials.memberId, credentials.password].some((value) => !value || CONTROL.test(value)))
     throw new YodobashiFailure("login-unsupported");
@@ -124,7 +136,7 @@ export async function openSession(
   try {
     const page = await step(trace, "member-tab", "browser-unavailable", () => browser.newPage());
     await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-    page.setDefaultTimeout(NAV.timeout);
+    page.setDefaultTimeout(navigationMs);
     let stopWaiting = () => {};
     let answered: Failure = "login-unconfirmed";
     const repeated = new Promise<never>((_resolve, reject) => {
@@ -150,6 +162,10 @@ export async function openSession(
     });
     return {
       async signIn() {
+        // Only the last of the three steps can submit anything, so its code
+        // alone means that the provider may have received the login.
+        await step(trace, "login-page", "login-not-sent", () => openLogin(page), page);
+        await step(trace, "login-form", "login-not-sent", () => fillLogin(page, credentials), page);
         await step(
           trace,
           "member-login",

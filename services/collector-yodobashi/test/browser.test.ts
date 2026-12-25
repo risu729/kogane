@@ -27,6 +27,8 @@ let signedIn = false;
 /** What the login POST answers, and whether it opens a member session. */
 let login: Answer & { accepted: boolean };
 let account: Answer;
+/** What the account page answers a visitor who is not signed in. */
+let visitor: Answer;
 let history: Answer;
 let form = FORM;
 let posts: { url: string; body: string }[] = [];
@@ -43,7 +45,7 @@ const run = browserRun((method, url, body) => {
     return login;
   }
   if (url === LOGIN) return { html: form };
-  if (url === ACCOUNT) return signedIn ? account : { redirect: LOGIN };
+  if (url === ACCOUNT) return signedIn ? account : visitor;
   if (url === HISTORY) return signedIn ? history : { redirect: LOGIN };
   return { html: "<p>synthetic page</p>" };
 });
@@ -53,13 +55,14 @@ beforeEach(() => {
   signedIn = false;
   login = { accepted: true, redirect: ACCOUNT };
   account = { html: accountPage() };
+  visitor = { redirect: LOGIN };
   history = { html: EMPTY_HISTORY };
   form = FORM;
   posts = [];
   lines.length = 0;
 });
 
-function open(credentials: Partial<Parameters<typeof openSession>[1]> = {}) {
+function open(credentials: Partial<Parameters<typeof openSession>[1]> = {}, navigationMs?: number) {
   const trace = createTrace("yodobashi", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
@@ -68,6 +71,7 @@ function open(credentials: Partial<Parameters<typeof openSession>[1]> = {}) {
     { ...MEMBER, beforeLogin: async () => {}, ...credentials },
     trace,
     1_000,
+    navigationMs,
   );
 }
 
@@ -198,13 +202,25 @@ test.each<[string, () => string, string]>([
   expect(posts).toEqual([]);
 });
 
+test("a provider that does not answer is told apart from an unconfirmed sign-in", async () => {
+  visitor = { silent: true };
+  let recorded = 0;
+  const session = await open({ beforeLogin: async () => void recorded++ }, 500);
+  expect(await code(session.signIn())).toBe("login-not-sent");
+  await session.close();
+  await run.closed();
+  expect([posts, recorded]).toEqual([[], 0]);
+  expect(lines.join("\n")).toContain("login-page");
+  expect(lines.join("\n")).not.toContain("member-login");
+});
+
 test("nothing is submitted once the run may no longer sign in", async () => {
   const session = await open({
     beforeLogin: async () => {
       throw new Error("synthetic lost lease");
     },
   });
-  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  expect(await code(session.signIn())).toBe("login-not-sent");
   await session.close();
   expect(posts).toEqual([]);
 });

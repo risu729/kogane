@@ -10,8 +10,7 @@
 export const RECLUDAT_LOGIN_AUDIENCE = "recludat-vault/kogane-login-v1";
 
 export interface RecludatLogin {
-  /** The value of the item's `kogane` field; null for an unmarked item. */
-  name: string | null;
+  /** Tells the accounts of one site apart. */
   username: string | null;
   password: string | null;
   /** The custom fields that the binding's `fields` property names. */
@@ -124,7 +123,6 @@ function readAnswer(answer: unknown): RecludatLogin[] {
     if (!record(fields) || Object.values(fields).some((value) => typeof value !== "string"))
       throw new LoginReadFailure("login-unsupported");
     return {
-      name: text(login.name),
       username: text(login.username),
       password: text(login.password),
       fields: fields as Record<string, string>,
@@ -132,7 +130,11 @@ function readAnswer(answer: unknown): RecludatLogin[] {
   });
 }
 
-/** Every login the binding's properties select, in the vault's order. */
+/**
+ * Every login of the sign-in page that is meant for this Worker, in the vault's
+ * order. One site can have several accounts, so a caller handles each of them
+ * or refuses more than one. It never takes the first silently.
+ */
 export async function readLogins(options: LoginReadOptions): Promise<RecludatLogin[]> {
   const { vault, identity, trace, signal } = options;
   const timeoutMs = options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
@@ -178,7 +180,11 @@ export async function readLogins(options: LoginReadOptions): Promise<RecludatLog
   }
 }
 
-/** The one login of a collector that signs in with a username and a password. */
+/**
+ * The login of a collector that signs in to one account with a username and a
+ * password. A second account ends the run before any sign-in, because choosing
+ * one would leave the other uncollected without a sign of it.
+ */
 export async function readPasswordLogin(
   options: LoginReadOptions,
 ): Promise<{ username: string; password: string }> {

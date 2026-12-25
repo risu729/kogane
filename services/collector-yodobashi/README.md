@@ -21,8 +21,8 @@ sent to the provider:
 
 | Code | Meaning |
 | --- | --- |
-| `login-none` | No active vault item matches the sign-in page |
-| `login-several` | More than one matches, and not exactly one is marked with the `kogane` field |
+| `login-none` | No active vault item matches the sign-in page, or none carries this Worker's ID in its `kogane` field |
+| `login-several` | More than one matches. This collector reads one account, and signing in to the first would leave another uncollected without a sign of it |
 | `login-missing` | The item has no username or no password |
 | `login-unsupported` | The vault can't evaluate the item, a value has a line break or another control character, or the answer has an unknown form |
 | `login-refused` | The vault does not accept this Worker or its binding |
@@ -49,6 +49,9 @@ later POST to that address before it leaves; the trace counts them as
 followed there once with the same form.
 It stops at a refused page (403 or 429), a CAPTCHA or code request, another form
 or an unconfirmed sign-in. It answers none of them and never retries.
+`login-not-sent` means that a step before the click failed, such as an account
+page that did not answer, so nothing was submitted. `login-unconfirmed` means
+that the provider may have received the login.
 
 The Processor owns the schedule. CORE 0172 seeds a **disabled** daily job at
 08:05 JST (`5 23 * * *` in UTC). Requests use the same `ScheduledCollection`
@@ -97,11 +100,12 @@ outcome of the balance.
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one collection. Whether a fresh browser can sign in unattended is
-   unverified until then. A `login-` code from the table above is about the
-   vault; the provider was not contacted. On `verification-required`,
-   `access-refused` or `login-unconfirmed`, read the `collector-trace` lines of
-   the run before any second attempt.
+   and request one collection. Two on 2026-12-25 read the login, but
+   [the provider did not answer the browser](../../docs/sources/yodobashi.md#browser-run-visits-2026-12-25-utc);
+   the owner decides whether there is a further one. A `login-` code from the
+   table above is about the vault; the provider was not contacted. On
+   `verification-required`, `access-refused` or `login-unconfirmed`, read the
+   `collector-trace` lines of the run before any second attempt.
 3. Check the published balance and its reward holding. Then enable the
    schedule. If
    the history asked for the password again, replace the check with the reason
