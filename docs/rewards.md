@@ -100,8 +100,8 @@ of falling into `needs-rule-verification`.
   there). Route search rejects an `unknown` validity or deadline as
   `needs_rule_verification` (see "Search eligibility at each hop"), which is why
   a standing offer stores `open-ended` and `null` instead of `unknown`.
-- No migration: both columns already hold JSON text, and nothing writes offer
-  rows today (§3).
+- No schema change: both columns already hold JSON text. The seeded offers use
+  them (§3).
 
 <a id="2-期限の状態"></a>
 
@@ -341,11 +341,69 @@ provider display is still returned as an observation. The day boundary is
 recorded and checked but not yet consumed: a computed deadline is a civil date,
 not an instant (a limit). Every seeded reference reads as before.
 
-No `conversion_offers` rows are seeded. The candidate named by the review (a JRE
-POINT-to-Suica top-up) has search-excerpt evidence only [W13], can only be
-stored as `needs-rule-verification`, and cannot be simulation input. ANA, JAL
-and `楽天` (Rakuten) mileage/point rules are likewise not created until
+### Seeded exchange offers
+
+CORE 0176 stores 12 offers whose rate, minimum, unit and arrival `docs/sources`
+quotes from the provider's own pages: ten from J-POINT
+([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two from V Point
+([V Point](sources/v-point.md#exchange-offers)). All are `verified` standing
+offers that start on the day the page was read. `version` is that day. When a
+page changes, add a version; never edit a row.
+
+- `processing_days` is the late end of the arrival the page states, without the
+  delays it only warns of. A monthly schedule counts from the day after its
+  earliest usual cutoff.
+- `eligible_bucket_kinds_json` is `regular`, and for J-POINT also
+  `time-limited`, the kind of its acquisition lots. No restricted bucket is
+  accepted.
+- `evidence_refs_json` names the `docs/sources` section, then the page itself.
+
+An offer without a quoted minimum and arrival is not stored: the columns have no
+"unknown", and a guessed minimum would be computed from. One unit is read from
+the form instead of a sentence: V Point to PayPay takes any number of points
+from 100, so its unit is 1. The candidate named by the review (a JRE
+POINT-to-Suica top-up) still has search-excerpt evidence only [W13]. Offers that
+start from ANA, JAL or `楽天` (Rakuten) points are likewise not created until
 `docs/sources` records a terms quotation [W09] [W10] [W11] [W12] [W14].
+
+### What each holding would become
+
+`/api/v2/rewards/holdings` and `kogane.rewards.read` (`collection: "holdings"`)
+answer `exchange` on every holding, and the rewards page shows it as a table.
+`packages/domain/src/reward-exchange.ts` applies each stored offer of the
+holding's programme to the current buckets of the same row, applied on today's
+Asia/Tokyo date. Their `observedAt` says how old the balance is.
+
+- `state` is `conditional` (a quantity is given), `not-possible` (the stored
+  terms refuse the quantity or the day) or `not-computed` (an input is missing,
+  so `use`, `receive` and `remainder` are `null`, never zero). There is no
+  "confirmed" state, because an application's own conditions are not observed.
+- One version of an offer answers. A changed page is a new version that starts
+  later, and the older row stays open-ended, so the latest start among the
+  versions in force replaces the others. Two with the same start are both
+  `not-computed`, with `offer_version_not_selected`. `/offers/simulate` still
+  asks the caller to name a version.
+- A holding with no readable bucket is `not-computed` (`holding_not_read`).
+  `no_eligible_bucket` is used only when the offer's own terms refuse every
+  bucket. A membership no provider claim establishes is `not-computed` too.
+- `conditions` are those: closed codes per eligibility policy, such as
+  `destination_member_number_required`. A policy without a list answers
+  `conditions_not_recorded`.
+- An `unclassified` bucket is counted as ordinary points, with
+  `bucket_kind_assumed_regular` and its reference in `assumedBucketRefs`, only
+  when the offer accepts no bucket of a confirmed kind. A programme can report a
+  total beside its parts, and counting both would count points twice.
+  `/offers/simulate` and `availableForOffer` still never count one.
+- `earliestDisplayedExpiry` is the earliest expiry displayed on a counted
+  bucket. `displayed_expiry_unknown` says that some counted bucket shows none.
+- `quota_use_unknown` says that the offer has a cap per period and Kogane does
+  not know how much of it is used.
+- Candidates are alternatives over one balance. They are not ranked, because
+  their units differ, and never added up. Two-step routes stay in the goal
+  search of `/offers/simulate`.
+- `exchange.reasonCode` is `no_stored_offer`, `offer_set_too_large` (nothing is
+  computed, as in §4), `offer_terms_unreadable` (an offer of this programme is
+  left out) or `null`.
 
 The V Point history parser also retains numeric `point_div` (earning, use,
 expiry, correction, cancellation, etc.) and `point_type` as
@@ -574,7 +632,7 @@ path is 400.
 
 | route                                 | Contents                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `GET /api/v2/rewards/holdings`        | Holdings per program: buckets, observed expiry, qualification measures, membership and exclusion reasons |
+| `GET /api/v2/rewards/holdings`        | Holdings per program: buckets, observed expiry, qualification measures, membership, exclusion reasons and `exchange` |
 | `GET /api/v2/rewards/expiry`          | Expiry judgment per rule: state, reason codes, both provider display and derivation                      |
 | `GET /api/v2/rewards/offers/simulate` | Pure query: a single simulation for a named offer, or depth-bounded route search for a goal              |
 
