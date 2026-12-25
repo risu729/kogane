@@ -485,6 +485,29 @@ a reason and goes on without it, and a refused answer's cookies are ignored so
 that it can't end the run's session. No parser reads it, so it has no Processor
 dataset. Before a link is deleted, check that its last run stored this file.
 
+## Which accounts stay linked (owner, 2026-12-24 and 2026-12-25)
+
+The free plan shows four accounts at a time, and the collector reads the
+transactions, balances and asset history of those only. MoneyForward's pages
+offer no way to swap them: they say that adding another account needs a premium
+plan or the deletion of a link, and that a deletion erases the account's stored
+transactions, balances and asset history and can't be undone (read 2026-12-25).
+The owner decided (2026-12-24 14:35 UTC, 2026-12-25 06:21 UTC):
+
+- An account Kogane collects directly is unlinked once the conditions below
+  hold. An account whose only source is MoneyForward stays linked.
+- A free slot goes first to an account that is already collected directly, to
+  compare the two before its link is deleted. An account without a direct
+  collector comes last, because it would hold the slot until its link is
+  deleted.
+- An agent may delete a link without asking the owner once both hold: the direct
+  collector has been checked to collect everything of the account, without gaps
+  and on a schedule that goes on; and the last run before the deletion is sealed
+  and holds the account's `asset-history` file. The owner is told afterwards. If
+  either is unclear, or MoneyForward holds something Kogane does not, ask first.
+  The owner gave this as an exception to the read-only rule for provider pages
+  in [AGENTS.md](../../AGENTS.md).
+
 ## A bank's new product is noticed by its kind (2026-12-24)
 
 A bank's table names each product's kind in `種類`. Kogane publishes only the
