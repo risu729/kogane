@@ -35,10 +35,16 @@ coverage are separate claims. Historical acceptance records are linked from the
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
 - The [EPOS Net Worker](../services/collector-epos/README.md) is part of the
-  release, with a disabled schedule and no secrets until its first production
-  check. Synthetic cases cover publication of three usage months, two payment
-  inquiries and separate point and prepaid balances. Production sign-in, access
-  from Browser Run, ingestion and READ are unverified.
+  release, with a disabled schedule. Two production collections on 2026-12-24
+  failed at the login, which EPOS did not answer from Browser Run; a static look
+  at the official Android app on 2026-12-25 found its login on the same
+  Akamai-protected host with an Akamai mobile bot sensor, so the app opens no
+  route around the block
+  ([route check](sources/epos.md#route-check-2026-12-24-utc-browser-run-login-gets-no-answer)).
+  EPOS is read through MoneyForward until a route that needs no bypass is found.
+  Synthetic cases cover publication of three usage months, two payment inquiries
+  and separate point and prepaid balances. Production ingestion and READ are
+  unverified.
   [The outstanding scope](https://github.com/risu729/kogane/issues/480)
   includes prepaid movements and older statements.
 - The
