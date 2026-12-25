@@ -162,12 +162,12 @@ coverage are separate claims. Historical acceptance records are linked from the
   request ended `failed` without `adopted` completing, so it never reached the
   stage; the read-only re-check is in
   [ops API](ops-api.md#checking-projected-in-production-read-only). Collectors
-  run their daily scope (PRESTIA also every statement PDF, GLOBAL PASS every
-  offered month), not a requested
-  window; READ projection of a run is derived from the READ pointer each time
-  the record is read, not stored; only SBI VC's keepalive is an unattended
-  session refresh. An accepted operation is still not an executed collection.
-  The schedules page's **収集を依頼** sends the same request after a
+  run their daily scope, some with the whole history
+  ([ADR 0158](adr/0158-recent-months-daily.md#what-a-requested-run-reads)), not
+  a requested window; READ projection of a run is derived from the READ pointer
+  each time the record is read, not stored; only SBI VC's keepalive is an
+  unattended session refresh. An accepted operation is still not an executed
+  collection. The schedules page's **収集を依頼** sends the same request after a
   confirmation, and only for the connections the lane would start; the others
   show why there is no button
   ([schedules](schedules.md#収集を依頼-collection-request)).

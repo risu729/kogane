@@ -69,6 +69,8 @@ async function run(
     captures?: SharedCapture[];
     cashflowsComplete?: boolean;
     now?: Date;
+    range?: "recent" | "all";
+    basisDates?: string[];
   } = {},
 ) {
   const zip = options.zip ?? (await pnlZip());
@@ -79,6 +81,7 @@ async function run(
     captures: options.captures ?? apiCaptures,
     cashflowsComplete: options.cashflowsComplete ?? true,
     now: options.now ?? new Date("2026-11-10T00:00:00Z"),
+    range: options.range ?? "all",
     onSession: async () => {},
     onArtifact: async (artifact) => {
       artifacts.push(artifact);
@@ -93,16 +96,16 @@ async function run(
       const current = request.data.fromBasisYmdDate === "20260101";
       const monthly = request.data.statementType === "MONTH";
       const annual = request.data.statementType === "YEAR";
-      const row = {
+      const row = (basisYmdDate: string) => ({
         statementType: annual ? "YEAR" : monthly ? "MONTH" : "TRADE_DATA",
         reportTitle: "Synthetic report",
-        basisYmdDate: "20260930",
+        basisYmdDate,
         ...(monthly ? { readStatus: "0", readStatusString: "未閲覧" } : {}),
-      };
+      });
       const list = annual
-        ? (options.annual ?? []).map((basisYmdDate) => ({ ...row, basisYmdDate }))
+        ? (options.annual ?? []).map(row)
         : current
-          ? [row]
+          ? (options.basisDates ?? ["20260930"]).map(row)
           : [];
       const body =
         request.event === "tradeReportList"
@@ -136,6 +139,39 @@ async function run(
 }
 
 describe("SBI VC observed document reads", () => {
+  test("a daily run downloads the last two months' documents and says nothing of older ones", async () => {
+    const basisDates = ["20260731", "20260831", "20260930"];
+    const downloaded = (output: Awaited<ReturnType<typeof run>>) =>
+      output.requests
+        .filter((request) => request.event !== "tradeReportList")
+        .map(({ event, data }) => `${event} ${data.basisYmDate ?? data.basisYear}`);
+    const now = new Date("2026-10-20T21:05:00Z");
+    // An annual report, one file a year, is downloaded whatever its date.
+    const recent = await run({ basisDates, now, range: "recent", annual: ["20251231"] });
+    expect(downloaded(recent)).toEqual([
+      "monthlyTradeReport 20260930",
+      "plCalcData 20260930",
+      "yearlyPlReport 2025",
+    ]);
+    const units = recent.units.map((unit) => unit.unitKey);
+    expect(units).toContain("monthly-report-20260930");
+    expect(units.filter((unit) => /-2026(?:07|08)\d\d$/u.test(unit))).toEqual([]);
+    // The indices still name every offered document of every year.
+    const all = await run({ basisDates, now, range: "all", annual: ["20251231"] });
+    const lists = (output: typeof all) =>
+      output.requests.filter((request) => request.event === "tradeReportList");
+    expect(lists(recent)).toEqual(lists(all));
+    expect(downloaded(all)).toHaveLength(7);
+
+    // In January the previous month is in the older year's list.
+    const january = await run({
+      basisDates: ["20261130", "20261231"],
+      now: new Date("2027-01-09T21:05:00Z"),
+      range: "recent",
+    });
+    expect(downloaded(january)).toEqual(["monthlyTradeReport 20261231", "plCalcData 20261231"]);
+  });
+
   test("walks all observed years and preserves the complete eight-digit download identity", async () => {
     const output = await run();
     expect(output.failures).toEqual([]);

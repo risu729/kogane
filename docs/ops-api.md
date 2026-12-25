@@ -530,10 +530,8 @@ nothing else. The collector checks it against the same table (another
 collector's connection, another source or an action the connection lacks is
 refused before anything runs) and then runs the connection's job as
 its alarm would, through `runScheduled` and the same execution lease. It
-collects the job's daily scope, for PRESTIA every statement PDF as well
-([ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement))
-and for GLOBAL PASS every offered month
-([ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)):
+collects the job's daily scope, and for some sources the whole history as well
+([ADR 0158](adr/0158-recent-months-daily.md#what-a-requested-run-reads)):
 **the requested window is stored and not applied**
 (`execution.scope: "collector_default"`).
 
