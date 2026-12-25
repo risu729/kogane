@@ -34,6 +34,11 @@ export interface HoldingGain extends HoldingAmounts {
   name: string | null;
   /** The account class as the list states it. */
   account: string | null;
+  /**
+   * The list, with its deposit type for a Japanese stock: two items of one
+   * stock and account class differ in it.
+   */
+  sourceAccount: string;
   quantity: string | null;
   /** The same in the currency the stock is quoted in; null for a Japanese stock. */
   own: (HoldingAmounts & { currency: string }) | null;
@@ -66,6 +71,7 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
       "code",
       "name",
       "account",
+      "sourceAccount",
       "quantity",
       ...AMOUNTS,
       "own",
@@ -82,6 +88,8 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
     (view === "latest" ? value["code"] !== "" : value["code"] === code) &&
     text(value["name"]) &&
     text(value["account"]) &&
+    typeof value["sourceAccount"] === "string" &&
+    value["sourceAccount"] !== "" &&
     amount(value["quantity"]) &&
     AMOUNTS.every((key) => amount(value[key])) &&
     (own === null ||

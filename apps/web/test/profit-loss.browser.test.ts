@@ -124,6 +124,7 @@ const holding = (
   code,
   name: `合成銘柄 ${code}`,
   account,
+  sourceAccount: `synthetic:${account}`,
   quantity: "100",
   unitCost: "1000",
   cost: gain === null ? null : "100000",
@@ -511,7 +512,7 @@ describe.if(runnable)("gains over time", () => {
     await page.getByText("売却の記録はありません。").waitFor();
     await page.getByText("配当の記録はありません。").waitFor();
     await page.getByText("BTC の残高の記録がまだありません。").waitFor();
-    await page.getByText("SBI証券の持ち株の記録がまだありません。").waitFor();
+    await page.getByText("SBI証券の持ち株の記録がまだそろっていません。").waitFor();
     await page.getByText("BTC の売買の記録はありません。").waitFor();
     expect(await page.getByRole("slider").count()).toBe(0);
     await page.close();

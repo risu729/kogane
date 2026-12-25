@@ -2,6 +2,7 @@
 // and gain, per capture (issue #557; docs/calculation-and-reports.md, "Gains
 // over time"). Read-only; amounts leave as the provider's exact text.
 import { unitParseable } from "./concepts";
+import { POSITION_VALUATION_LOCATOR } from "./sql";
 import type { PageSql } from "./scope";
 
 export const HOLDING_LISTS = {
@@ -22,9 +23,11 @@ export interface HoldingGainRow {
   day: string;
   captured_at: string;
   parser_name: string;
+  /** The list, and for a Japanese stock its deposit type. */
+  source_account: string;
   code: string;
   name: string | null;
-  account: string | null;
+  account: unknown;
   quantity: string;
   /** The currency the stock is quoted in; yen for a Japanese one. */
   currency: string | null;
@@ -34,8 +37,6 @@ export interface HoldingGainRow {
   own_unit_cost: string | null;
   own_value: string | null;
   own_gain: string | null;
-  /** 0 when a metric is there twice, so that no amount is sure to be this holding's. */
-  one_each: number;
 }
 
 const PARSERS = Object.values(HOLDING_LISTS)
@@ -43,7 +44,9 @@ const PARSERS = Object.values(HOLDING_LISTS)
   .join(",");
 /**
  * Every complete capture of either list, found by the publication index (one
- * read of each list's parses, not of every parse); the last one of a Tokyo day has `of_day` 1.
+ * read of each list's parses, not of every parse: about 26 rows a capture,
+ * 7,300 for the 279 captures of 2026-12-25, some 10,000 more a year for each
+ * daily run); the last one of a Tokyo day has `of_day` 1.
  */
 const CAPTURES = `captures AS MATERIALIZED (
  SELECT p.id AS parse_run_id,p.parser_name,fa.fetched_at,date(fa.fetched_at,'+9 hours') AS day,
@@ -64,7 +67,7 @@ SELECT parser_name,fetched_at AS captured_at FROM captures WHERE newest=1 ORDER 
 
 const metric = (names: readonly string[]) =>
   `max(CASE WHEN v.metric IN (${names.map((name) => `'${name}'`).join(",")}) THEN v.amount_text END)`;
-const DOMESTIC = `x.parser_name='${HOLDING_LISTS.domestic}'`;
+const DOMESTIC = `p.parser_name='${HOLDING_LISTS.domestic}'`;
 
 /**
  * The holdings of the newest captures (`code` null), or one stock's holding at
@@ -73,23 +76,22 @@ const DOMESTIC = `x.parser_name='${HOLDING_LISTS.domestic}'`;
 export function holdingGainsSql(code: string | null, offset: number): PageSql {
   return {
     sql: `WITH ${CAPTURES}
-SELECT b.id,x.day,x.fetched_at AS captured_at,x.parser_name,b.security_code AS code,b.security_name AS name,
- CASE WHEN ${DOMESTIC} THEN json_extract(b.extra_json,'$._kogane.accountType') ELSE json_extract(b.extra_json,'$.specificAccountCode') END AS account,
- b.quantity_text AS quantity,b.currency,
- CASE WHEN ${DOMESTIC} THEN ${metric(["acquisition_unit_price"])} ELSE json_extract(b.extra_json,'$.acquisitionPrice') END AS unit_cost,
+SELECT po.id,p.day,p.fetched_at AS captured_at,p.parser_name,po.source_account,po.security_code AS code,po.security_name AS name,
+ CASE WHEN ${DOMESTIC} THEN json_extract(po.extra_json,'$._kogane.accountType') ELSE json_extract(po.extra_json,'$.specificAccountCode') END AS account,
+ po.quantity_text AS quantity,po.currency,
+ CASE WHEN ${DOMESTIC} THEN ${metric(["acquisition_unit_price"])} ELSE json_extract(po.extra_json,'$.acquisitionPrice') END AS unit_cost,
  ${metric(["market_value", "evaluation_amount"])} AS value,
  ${metric(["profit_loss", "evaluation_profit_loss"])} AS gain,
- json_extract(b.extra_json,'$.frnAcquisitionPrice') AS own_unit_cost,
+ json_extract(po.extra_json,'$.frnAcquisitionPrice') AS own_unit_cost,
  ${metric(["frn_evaluation_amount"])} AS own_value,
- ${metric(["frn_evaluation_profit_loss"])} AS own_gain,
- count(v.id)=count(DISTINCT v.metric) AS one_each
-FROM captures x
-CROSS JOIN position_observations b ON b.parse_run_id=x.parse_run_id
-LEFT JOIN valuation_observations v ON v.parse_run_id=b.parse_run_id AND v.source_account=b.source_account AND v.subject=b.security_code
- AND (${DOMESTIC} OR v.raw_locator=b.raw_locator||'.evaluationProfitLoss')
-WHERE b.security_code<>'' AND CASE WHEN ?1 IS NULL THEN x.newest=1 ELSE x.of_day=1 AND b.security_code=?1 END
-GROUP BY b.id
-ORDER BY x.day DESC,x.parser_name,b.security_code,b.source_account,b.id
+ ${metric(["frn_evaluation_profit_loss"])} AS own_gain
+FROM captures p
+CROSS JOIN position_observations po ON po.parse_run_id=p.parse_run_id
+LEFT JOIN valuation_observations v ON v.parse_run_id=po.parse_run_id AND v.source_account=po.source_account AND v.subject=po.security_code
+ AND ${POSITION_VALUATION_LOCATOR}
+WHERE po.security_code<>'' AND CASE WHEN ?1 IS NULL THEN p.newest=1 ELSE p.of_day=1 AND po.security_code=?1 END
+GROUP BY po.id
+ORDER BY CASE WHEN ?1 IS NULL THEN '' ELSE p.day END DESC,p.parser_name,po.security_code,po.source_account,po.id
 LIMIT ${HOLDING_GAINS_PAGE + 1} OFFSET ?2`,
     args: [code, offset],
   };

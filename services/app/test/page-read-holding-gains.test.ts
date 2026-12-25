@@ -17,7 +17,9 @@ const page = pageReadHarness("holding-gains-read");
 
 interface Holding {
   code: string;
-  account: string;
+  account: string | number;
+  /** The deposit type of a Japanese stock, when two share an account class. */
+  deposit?: string;
   quantity: string;
   /** Yen, then dollars for a US stock. */
   unitCost: [string, string?];
@@ -39,7 +41,7 @@ const foreign = (code: string, account: string, value: string, own: string): Hol
   code,
   account,
   quantity: "3",
-  unitCost: ["15000", "100.10"],
+  unitCost: ["15,000", "100.10"],
   metrics: {
     evaluation_amount: value,
     evaluation_profit_loss: "-500",
@@ -75,8 +77,10 @@ async function capture(
   }
   const rows = holdings.flatMap((holding, index) => {
     const isForeign = list === "foreign";
-    const locator = isForeign ? `json:$.list[${index}]` : `mts:payload-byte=${index * 423}`;
-    const account = isForeign ? "sbi:foreign" : `sbi:${holding.account}`;
+    const locator = isForeign
+      ? `json:$.list[${index}]`
+      : `mts-shift-jis:payload-byte=${index * 423},width=423`;
+    const account = isForeign ? "sbi:foreign" : `sbi:${holding.deposit ?? holding.account}`;
     const extra = JSON.stringify(
       isForeign
         ? {
@@ -112,7 +116,9 @@ async function capture(
           amount,
           amount.split(".")[1]?.length ?? 0,
           metric.startsWith("frn_") ? "USD" : "JPY",
-          isForeign ? `${locator}.evaluationProfitLoss` : `${locator},field=${place}`,
+          isForeign
+            ? `${locator}.evaluationProfitLoss`
+            : `mts-shift-jis:payload-byte=${index * 423 + 91 + place},width=1`,
         ),
       ),
     ];
@@ -152,6 +158,10 @@ beforeAll(async () => {
   await capture("2026-10-01T00:00:00Z", "domestic", [
     domestic("9001", "growth-investment", "1105", "100"),
     domestic("9001", "specific", "905", "-100"),
+    // One account class under two deposit types, and a class that is no text.
+    { ...domestic("9100", "general", "1105", "100"), deposit: "type-1" },
+    { ...domestic("9100", "general", "1305", "300"), deposit: "type-2" },
+    { ...domestic("9101", "", "1105", "100"), account: 7, deposit: "type-3" },
   ]);
   // Two captures on one Tokyo day: the later one stands for it.
   await capture("2026-10-02T01:00:00Z", "domestic", [
@@ -207,6 +217,14 @@ describe(TOOL, () => {
     expect(walk.items).toHaveLength(123);
   });
 
+  it("lists the Japanese stocks before the US stocks, whichever was captured later", async () => {
+    const { items } = await body({ view: "latest", offset: 100 });
+    expect(items.map((item: any) => item.list)).toEqual([
+      ...Array(20).fill("domestic"),
+      ...Array(3).fill("foreign"),
+    ]);
+  });
+
   it("pairs each US holding with its own amounts, in yen and in dollars", async () => {
     const { items, captures } = await body({ view: "latest", offset: 100 });
     expect(captures).toEqual({
@@ -228,6 +246,19 @@ describe(TOOL, () => {
       },
       { code: "ZZZ", account: "NISA", value: "44600", own: { value: "311" } },
     ]);
+  });
+
+  it("tells two deposit types of one account class apart by sourceAccount", async () => {
+    const { items } = await body({ view: "history", code: "9100" });
+    expect(items.map((item: any) => [item.account, item.sourceAccount, item.gain])).toEqual([
+      ["general", "sbi:type-1", "100"],
+      ["general", "sbi:type-2", "300"],
+    ]);
+  });
+
+  it("answers an account class it cannot read as null", async () => {
+    const { items } = await body({ view: "history", code: "9101" });
+    expect(items).toMatchObject([{ account: null, sourceAccount: "sbi:type-3", gain: "100" }]);
   });
 
   it("lists one stock at the last capture of each day, an account at a time", async () => {

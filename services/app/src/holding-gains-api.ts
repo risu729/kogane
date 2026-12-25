@@ -61,6 +61,8 @@ const decimal = (value: string | null): ExactDecimal | null => {
   const read = value === null ? null : decimalFromString(value);
   return read?.ok ? read.value : null;
 };
+/** A price the list writes as text beside the amounts, grouped or not. */
+const price = (value: string | null): string | null => value?.replaceAll(",", "") ?? null;
 const text = (value: ExactDecimal | null): string | null =>
   value === null ? null : decimalToString(value);
 
@@ -80,9 +82,6 @@ function amounts(
 
 function item(row: HoldingGainRow): HoldingGain {
   const foreign = row.parser_name === HOLDING_LISTS.foreign;
-  // Two rows of one stock in one account: which amount is whose is not known.
-  const sure = row.one_each === 1;
-  const only = (value: string | null) => (sure ? value : null);
   return {
     date: row.day,
     capturedAt: row.captured_at,
@@ -90,14 +89,15 @@ function item(row: HoldingGainRow): HoldingGain {
     list: foreign ? "foreign" : "domestic",
     code: row.code,
     name: row.name || null,
-    account: row.account || null,
+    account: typeof row.account === "string" && row.account !== "" ? row.account : null,
+    sourceAccount: row.source_account,
     quantity: text(decimal(row.quantity)),
-    ...amounts(only(row.unit_cost), only(row.value), only(row.gain)),
+    ...amounts(price(row.unit_cost), row.value, row.gain),
     own:
-      foreign && row.currency !== null
+      foreign && /^[A-Z]{3}$/u.test(row.currency ?? "")
         ? {
-            currency: row.currency,
-            ...amounts(only(row.own_unit_cost), only(row.own_value), only(row.own_gain)),
+            currency: row.currency!,
+            ...amounts(price(row.own_unit_cost), row.own_value, row.own_gain),
           }
         : null,
   };

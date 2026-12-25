@@ -13,11 +13,11 @@ import { formatDecimalText } from "../money.ts";
 import { useHoldingHistory, useLatestHoldings, type LatestHoldings } from "../profit-loss-api.ts";
 import { Link } from "../router.tsx";
 import { tokyoTime } from "../tokyo-time.ts";
-import { EmptyState, Nullable, Panel, QueryBoundary } from "../ui.tsx";
+import { EmptyState, Notice, Nullable, Panel, QueryBoundary } from "../ui.tsx";
 
 /** A day without a capture leaves a gap. */
 const NEXT_DAY = 1;
-const keyOf = (item: HoldingGain) => `${item.list} ${item.code} ${item.account ?? ""}`;
+const keyOf = (item: HoldingGain) => `${item.sourceAccount} ${item.code} ${item.account ?? ""}`;
 const nameOf = (item: HoldingGain) => `${item.code} ${item.name ?? ""}`.trim();
 
 /** The yen amount, and below it the same in the stock's own currency. */
@@ -108,10 +108,15 @@ function History({ item }: { item: HoldingGain }): ReactNode {
         const points = days.flatMap((day): ChartPoint[] =>
           day.gain === null ? [] : [{ date: day.date, value: day.gain }],
         );
-        return points.length === 0 ? (
+        return days.length === 0 ? (
           <EmptyState>この銘柄の日ごとの記録はありません。</EmptyState>
         ) : (
           <>
+            {points.length === 0 ? (
+              <Notice tone="warn" role="note">
+                含み損益の記録がある日がないため、グラフは出しません。
+              </Notice>
+            ) : null}
             <LineChart
               label={label}
               unit="円"
@@ -131,13 +136,28 @@ function Holdings({ data }: { data: LatestHoldings }): ReactNode {
   const { captures } = data;
   const items = [...data.items].sort(byValue);
   const item = items.find((one) => keyOf(one) === chosen) ?? items[0];
+  const captured = (
+    <p className="footnote">
+      {[
+        captures.domestic === null
+          ? "国内株の記録はまだありません。"
+          : `国内株は ${tokyoTime(captures.domestic)} に取得した記録です。`,
+        captures.foreign === null
+          ? "米国株の記録はまだありません。"
+          : `米国株は ${tokyoTime(captures.foreign)} に取得した記録です。`,
+      ].join("")}
+    </p>
+  );
   if (item === undefined)
     return (
-      <EmptyState>
-        {captures.domestic === null && captures.foreign === null
-          ? "SBI証券の持ち株の記録がまだありません。持っていないという意味ではありません。"
-          : "SBI証券が示す持ち株はありません。"}
-      </EmptyState>
+      <div className="panel-body">
+        <EmptyState>
+          {captures.domestic === null || captures.foreign === null
+            ? "SBI証券の持ち株の記録がまだそろっていません。持っていないという意味ではありません。"
+            : "SBI証券が示す持ち株はありません。"}
+        </EmptyState>
+        {captured}
+      </div>
     );
   return (
     <>
@@ -146,7 +166,7 @@ function Holdings({ data }: { data: LatestHoldings }): ReactNode {
         <p className="footnote">
           口座区分 {item.account ?? "記録なし"}。下の表で銘柄を選ぶと、ここに推移が出ます。
         </p>
-        <History item={item} />
+        <History key={keyOf(item)} item={item} />
       </div>
       <div className="table-scroll" role="region" aria-label="銘柄ごとの一覧" tabIndex={0}>
         <table className="profit-loss-table">
@@ -204,18 +224,7 @@ function Holdings({ data }: { data: LatestHoldings }): ReactNode {
           </tbody>
         </table>
       </div>
-      <div className="panel-body">
-        <p className="footnote">
-          {[
-            captures.domestic === null
-              ? "国内株の記録はまだありません。"
-              : `国内株は ${tokyoTime(captures.domestic)} に取得した記録です。`,
-            captures.foreign === null
-              ? "米国株の記録はまだありません。"
-              : `米国株は ${tokyoTime(captures.foreign)} に取得した記録です。`,
-          ].join("")}
-        </p>
-      </div>
+      <div className="panel-body">{captured}</div>
     </>
   );
 }
