@@ -632,11 +632,15 @@ aggregator's underlying provider data is fresh or its full history is retained;
 one `terminal` report carries the outcome, and a successful run adds, per bank,
 the [usage check](#usage-checks-adr-0152) `bank-product`
 ([source notes](sources/moneyforward.md#a-banks-new-product-is-noticed-by-its-kind-2026-12-24));
-`requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
-aggregator currently shows) listing the accounts as `unitKeys`. Every account is
-asked for the same 12 JST calendar months, computed once from the run's
-`startedAt`
-([source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`requestedScope` lists the accounts as `unitKeys`, and its `scopeKind` is
+`full_snapshot` (the run asks for whatever the aggregator currently shows) or
+`unspecified` for a run that skipped older months. Every account is asked for
+the same JST calendar months, computed once from the run's `startedAt`: a
+scheduled run asks for the current month and the two before it, and on the 1st
+and the 15th in Tokyo, and when it is requested, for 12
+([ADR 0158](adr/0158-recent-months-daily.md),
+[source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`range` (`recent` or `all`) is in the `moneyforward-shared-collection` log line.
 
 The unit key is the account identity the parser requires,
 `moneyforward-account-v2-<64 hex>`
