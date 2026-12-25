@@ -873,8 +873,8 @@ mappings stay frozen. The document parser emits evidence-only claims and no
 financial rows, with migration 0101 per-file eligibility and no monetary
 snapshot selection. Debit files are kept unparsed with no dataset (ADR 0101's
 2026-12-10 amendment). Registered runs now have successful in-run card
-switches. Complete production archival remains unverified. The document
-catalogue stays partial.
+switches. The document catalogue entry is `collected`: the run of 2026-12-24
+kept every credit file the site offered.
 
 For `jpoint_history_unavailable` or `statement_export_unavailable`, inspect the
 [closed Worker diagnostics](sources/myjcb.md#history-and-credit-export-refusals-2026-12-21)

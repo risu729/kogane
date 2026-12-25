@@ -671,7 +671,9 @@ boundaries are recorded in `docs/sources/myjcb.md`.
 
 ## Acquisition-month point history and original credit documents
 
-Eligible J-POINT connections reuse the already collected total response, then
+JCB Card W and the Kyoto JCB debit card each have a J-POINT account; the site
+offers none for the other three cards, which are not asked. These connections
+reuse the already collected total response, then
 follow the observed point-inquiry/history GET routes. The collector validates
 all three raw server-rendered tables once, keeps sanitized HTML and normalized
 JSON, and seals a separate `<connection>:j-point-history` unit. Monthly
@@ -701,7 +703,7 @@ again. Malformed files leave the parent partial while valid statement pages,
 sibling files and later months survive. Session denial still stops further
 reads. Registration v12 and migration 0101 admit only these file datasets on
 their successful units. Debit files are kept unparsed on the connection unit
-instead (ADR 0101's 2026-12-10 amendment). Durable root-card switching, a
-complete fifteen-month production archive and live parser validation remain
-unproved. See [the source observation](../../docs/sources/myjcb.md) and
+instead (ADR 0101's 2026-12-10 amendment). The run of 2026-12-24 kept every
+credit file the site offered. See
+[the source observation](../../docs/sources/myjcb.md) and
 [ADR 0107](../../docs/adr/0107-myjcb-point-history-and-document-boundary.md).

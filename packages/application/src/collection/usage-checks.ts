@@ -98,8 +98,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   myjcb: {
     card_usage: "to_build",
     card_statement: "to_build",
-    document: "to_build",
-    reward_expiry: "to_build",
   },
   ponta: {
     reward_activity: "in_use",
