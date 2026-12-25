@@ -1,9 +1,18 @@
 // Public scheduling contract. No credentials, bank values or provider response text.
 import type { MaintenanceSurveyView } from "./maintenance-survey-model";
 import { pagedFields, type PagedFields } from "../../observation-shared/src/paging-contract";
+/** One wall time a daily job runs at, on the given weekdays (0 = Sunday). */
+export interface DailyRun {
+  time: string;
+  weekdays: number[];
+}
 export type SchedulePattern =
-  | { kind: "daily"; time: string; weekdays: number[] }
-  | { kind: "interval"; minutes: number };
+  /**
+   * `extraRuns` are further runs of the same job, each at its own time and
+   * weekdays; absent when the job has one time (ADR 0039, amendment
+   * of 2026-12-24).
+   */
+  ({ kind: "daily"; extraRuns?: DailyRun[] } & DailyRun) | { kind: "interval"; minutes: number };
 export type MaintenancePattern =
   | { kind: "weekly"; weekdays: number[]; start: string; end: string }
   | {
@@ -393,6 +402,8 @@ export function maintenanceReadSummary(read: MaintenanceRead, offset = 0): Maint
   };
 }
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/u;
+/** A daily job has its first time and at most this many `extraRuns`. */
+export const MAX_EXTRA_RUNS = 3;
 export const ZONES = ["Asia/Tokyo", "UTC", "Australia/Sydney"] as const;
 const DAY = 86_400_000;
 export function validPattern(value: unknown): value is SchedulePattern {
@@ -405,13 +416,31 @@ export function validPattern(value: unknown): value is SchedulePattern {
       Number(v.minutes) >= 5 &&
       Number(v.minutes) <= 1440
     );
+  if (v.kind !== "daily") return false;
+  const { kind: _kind, extraRuns, ...first } = v;
+  if (!Object.hasOwn(v, "extraRuns")) return validDailyRun(first);
   return (
-    v.kind === "daily" &&
-    Object.keys(v).length === 3 &&
+    validDailyRun(first) &&
+    Array.isArray(extraRuns) &&
+    extraRuns.length > 0 &&
+    extraRuns.length <= MAX_EXTRA_RUNS &&
+    extraRuns.every(validDailyRun) &&
+    distinctRunTimes([first, ...extraRuns])
+  );
+}
+function validDailyRun(value: unknown): value is DailyRun {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    Object.keys(v).length === 2 &&
     typeof v.time === "string" &&
     TIME.test(v.time) &&
     validWeekdays(v.weekdays)
   );
+}
+/** Whether no two runs of one job share a time; runs at one time are one run with more weekdays. */
+export function distinctRunTimes(runs: readonly DailyRun[]): boolean {
+  return new Set(runs.map((run) => run.time)).size === runs.length;
 }
 function validWeekdays(v: unknown): v is number[] {
   return (
@@ -582,14 +611,21 @@ export function nextNominal(pattern: SchedulePattern, timezone: string, after: n
     const step = pattern.minutes * 60_000;
     return (Math.floor(after / step) + 1) * step;
   }
+  const next = [pattern, ...(pattern.extraRuns ?? [])]
+    .map((run) => nextDailyRun(run, timezone, after))
+    .filter((t) => t !== null);
+  if (next.length === 0) throw new Error("schedule_unavailable");
+  return Math.min(...next);
+}
+function nextDailyRun(run: DailyRun, timezone: string, after: number): number | null {
   const date = localDate(after, timezone);
   for (let i = 0; i < 15; i++) {
     const day = date + i * DAY;
-    if (!pattern.weekdays.includes(new Date(day).getUTCDay())) continue;
-    const t = at(day, pattern.time, timezone);
+    if (!run.weekdays.includes(new Date(day).getUTCDay())) continue;
+    const t = at(day, run.time, timezone);
     if (t !== null && t > after) return t;
   }
-  throw new Error("schedule_unavailable");
+  return null;
 }
 /** Whether a recurring window starts on this local date (UTC midnight of it). */
 function startsOn(p: Exclude<MaintenancePattern, { kind: "once" }>, startDate: number): boolean {

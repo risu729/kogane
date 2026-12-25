@@ -102,7 +102,8 @@ for current behavior.
 - [ADR 0037: Admit reconciliation pages by evidence and reuse clean purchase retirement checks](0037-reconciliation-purchase-cost.md)
 - [ADR 0038: Isolate complete hosted verification while sharing preparation](0038-shared-verification-preparation.md)
 - [ADR 0039: Alarm scheduling and public maintenance rules](0039-alarm-schedule-management.md)
-  — accepted; amended by ADR 0063 and ADR 0085
+  — accepted; amended by ADR 0063 and ADR 0085; amendment 2026-12-24
+  (proposed): a daily job may have further runs
 - [ADR 0040: Deploy compatible Workers through prebuilt cf versions](0040-compatible-cf-version-deployment.md)
   — accepted; amendment 2026-11-13 (accepted, #1341): every non-Container cf
   Worker moves to `cf deploy` in three phases, with script-settings readback;
