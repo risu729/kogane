@@ -380,6 +380,7 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     "0131_moneyforward_detail_balances_policy_1_0_3.sql",
     "0165_myjcb_history_and_document_policies.sql",
     "0181_myjcb_jpoint_history_policy_1_0_3.sql",
+    "0183_st_george_balances_policy_1_1_0.sql",
   ])
     db.exec(
       readFileSync(

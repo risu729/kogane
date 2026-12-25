@@ -223,7 +223,7 @@ test("an account shown outside the cards is not taken for none", async () => {
     // An offer does not hide an account behind it.
     [
       "<p>Term deposits: earn more. Your term deposit</p><p>" +
-        "Synthetic ".repeat(15) +
+        "Synthetic ".repeat(18) +
         "$5,000.00</p>",
       "unreadable",
     ],

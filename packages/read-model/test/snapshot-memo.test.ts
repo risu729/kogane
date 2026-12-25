@@ -153,7 +153,7 @@ const CONTAINERS: readonly ContainerShape[] = [
     parser: "st-george-balances",
     dataset: "account-snapshot",
     units: [null],
-    version: "1.0.1",
+    version: "1.1.0",
     coverage: true,
   },
 ];

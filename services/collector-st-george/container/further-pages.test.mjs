@@ -396,6 +396,29 @@ test("rows that stood in the panel before the search are not its answer", async 
   assert.equal(histories[0].transactions.length, 3);
 });
 
+test("the page's own first view is waited for, not taken for the answer", async () => {
+  const firstView = `<script>fetch("/ibank/showTransactionHistory.action", { method: "POST" })
+    .then((answer) => answer.text())
+    .then((rows) => { document.querySelector("#txnHistoryTable tbody").innerHTML = rows; });</script>`;
+  const { histories } = await open(async (_method, url, body) => {
+    if (!url.pathname.endsWith("showTransactionHistory.action"))
+      return { body: details({ search: backgroundSearch, links: firstView }) };
+    // Slower than the time the rows of a search may take.
+    if (!body) await new Promise((resolve) => setTimeout(resolve, 5_000));
+    return { body: answered(body ? ROWS : ROWS.slice(0, 1)) };
+  });
+  assert.equal(histories[0].transactions.length, 3);
+});
+
+test("a search the bank answers with an error is no empty history", async () => {
+  const { steps } = await open((_method, url) =>
+    url.pathname.endsWith("showTransactionHistory.action")
+      ? { status: 500, body: NOTHING }
+      : { body: details({ search: backgroundSearch }) },
+  );
+  assert.deepEqual(steps[1], ["history", "unanswered"]);
+});
+
 test("a search refused or sent to the login in the background ends the look", async () => {
   const to = (location) => ({ status: 302, headers: { location } });
   for (const [answers, outcome] of [

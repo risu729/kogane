@@ -59,7 +59,7 @@ export const EXPLICIT_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["smart-ex-points-balance", "1.0.0"],
   ["wester-points-balance", "1.0.0"],
   ["yodobashi-balance", "1.0.0"],
-  ["st-george-balances", "1.0.1"],
+  ["st-george-balances", "1.1.0"],
   ["prestia-bank-balances", "1.0.1"],
   ["sbi-shinsei-exchange-rate", "1.0.3"],
   ["smbc-foreign-ordinary-balance", "0.2.0"],

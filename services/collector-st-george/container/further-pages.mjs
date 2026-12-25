@@ -292,8 +292,9 @@ async function readHistory(page, extract, at) {
   const to = bankDay(at);
   const from = new Date(to);
   from.setUTCFullYear(from.getUTCFullYear() - HISTORY_YEARS);
-  // The page asks for its first view by itself; its answer must not come later.
-  await page.waitForLoadState("networkidle", { timeout: ROWS_TIMEOUT_MS }).catch(() => {});
+  // The page asks for its first view by itself. Coming later than the search,
+  // that would look like its answer.
+  await named("page-busy", page.waitForLoadState("networkidle", { timeout: STEP_TIMEOUT_MS }));
   const parts = await searchRange(page, extract, from, to);
   const found = parts.filter(Boolean);
   if (found.length === 0) throw new StepEnd("history-empty");
@@ -439,7 +440,7 @@ async function press(page, button, failure) {
     .waitForRequest((request) => kindOf(request.url()) === "history", wait)
     .then((request) => request.response())
     .then(
-      (response) => (response ? "stayed" : loaded),
+      (response) => (response ? (response.ok() ? "stayed" : "unanswered") : loaded),
       () => loaded,
     );
   await named(failure, button.click({ timeout: 3_000, noWaitAfter: true }));
