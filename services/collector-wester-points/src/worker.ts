@@ -1,4 +1,9 @@
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
+import {
+  LoginReadFailure,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -7,12 +12,47 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
-import { collect, WesterFailure } from "./collection";
+import { collect, type Collection } from "./collection";
 import { persistWesterPointsRun } from "./storage";
 
 interface Dependencies {
   launch: typeof openSession;
   persist: typeof persistWesterPointsRun;
+}
+
+/** Reads the login before anything contacts the provider (ADR 0160). */
+async function signInAndCollect(
+  env: Env,
+  signal: AbortSignal,
+  trace: ReturnType<typeof createTrace>,
+  launch: typeof openSession,
+): Promise<Collection> {
+  let login: Awaited<ReturnType<typeof readPasswordLogin>>;
+  try {
+    login = await readPasswordLogin({
+      // The generated type knows the binding, not the other repository's entrypoint.
+      vault: env.LOGIN as unknown as RecludatVault,
+      identity: env.IDENTITY,
+      trace,
+      signal,
+    });
+  } catch (error) {
+    if (!(error instanceof LoginReadFailure)) throw error;
+    return { result: { error: error.code }, closeFailed: false };
+  }
+  const { username: westerId, password } = login;
+  const beforeLogin = async () => {
+    signal.throwIfAborted();
+    await recordProviderLogin(env.SCHEDULE_DB, "wester", "wester-web");
+    signal.throwIfAborted();
+  };
+  // The time limit of the collection starts here: waiting for the vault uses none of it.
+  return collect(
+    new Date().toISOString(),
+    () => launch(env.BROWSER, { westerId, password, beforeLogin }, trace),
+    Date.now,
+    signal,
+  );
 }
 
 async function execute(env: Env, overrides: Partial<Dependencies>): Promise<ScheduledResult> {
@@ -25,29 +65,7 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
     const runId = crypto.randomUUID();
     const trace = createTrace("wester-points", runId);
     const startedAt = new Date().toISOString();
-    const data = await collect(
-      startedAt,
-      () => {
-        // The Worker is deployed before the owner sets either secret.
-        const { WESTER_ID: westerId, WESTER_PASSWORD: password } = env;
-        if (!westerId || !password) throw new WesterFailure("not-configured");
-        return launch(
-          env.BROWSER,
-          {
-            westerId,
-            password,
-            beforeLogin: async () => {
-              signal.throwIfAborted();
-              await recordProviderLogin(env.SCHEDULE_DB, "wester", "wester-web");
-              signal.throwIfAborted();
-            },
-          },
-          trace,
-        );
-      },
-      Date.now,
-      signal,
-    );
+    const data = await signInAndCollect(env, signal, trace, launch);
     signal.throwIfAborted();
     const outcome = {
       runId,

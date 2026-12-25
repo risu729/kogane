@@ -941,8 +941,9 @@ one. See [ADR 0142](adr/0142-recruit-point-balances.md) and
 
 ### WESTER Points (`services/collector-wester-points`, `kogane-wester-collector`)
 
-The [Worker](../services/collector-wester-points/README.md) signs in once with a
-fresh Browser Run session and reads the
+The [Worker](../services/collector-wester-points/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
 CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
 the run.

@@ -56,8 +56,9 @@ coverage are separate claims. Historical acceptance records are linked from the
   [The outstanding scope](https://github.com/risu729/kogane/issues/497) includes
   dated miles.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is
-  part of the release, with a disabled schedule and no secrets until its first
-  production check. A synthetic run covers
+  part of the release, with a disabled schedule until its first production
+  check. It reads its login from
+  [Recludat](adr/0160-collector-logins-from-recludat.md). A synthetic run covers
   registration and publication of the balance. Whether a sign-in from Browser
   Run works without a verification step is unknown.
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes

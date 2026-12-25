@@ -1,10 +1,10 @@
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import { readWesterPointsBalance } from "../../../packages/domain/src/wester";
 
-/** The codes a run can fail with. `unknown-section` and `limited-points` say
+/** The codes a run can fail with, besides those of the login read. `unknown-section` and `limited-points` say
  * that the member page shows something this collector does not read yet, for
  * example a first campaign or top-up-only point (docs/sources/wester.md). */
 export const FAILURES = [
-  "not-configured",
   "browser-unavailable",
   "login-form-unsupported",
   "login-unconfirmed",
@@ -15,7 +15,7 @@ export const FAILURES = [
   "inquiry-unsupported",
   "run-deadline",
 ] as const;
-export type Failure = (typeof FAILURES)[number];
+export type Failure = LoginReadCode | (typeof FAILURES)[number];
 
 export type Result = { body: string } | { error: Failure };
 

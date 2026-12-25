@@ -209,7 +209,7 @@ describe("the sign-in is sent once, whatever the answer does", () => {
   });
 
   test("a secret with a line break starts no browser", async () => {
-    expect(await code(open(undefined, "synthetic\n"))).toBe("not-configured");
+    expect(await code(open(undefined, "synthetic\n"))).toBe("login-unsupported");
     expect(closed).toBe(0);
   });
 });
