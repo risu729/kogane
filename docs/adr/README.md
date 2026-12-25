@@ -703,3 +703,7 @@ for current behavior.
 - [ADR 0156 – Read the JMB mileage activity by month](0156-jmb-mileage-activity.md)
   — proposed until the PR merges. A month captured again replaces its rows,
   because JAL can revise a row, and the running balance shows a lost one.
+- [ADR 0158 – Collectors read their login from Recludat at sign-in](0158-collector-logins-from-recludat.md)
+  — proposed until the PR merges; the owner chose the connection form on
+  2026-12-25. A Worker binding carries the sign-in address; Kogane will keep no
+  password and no passkey key. Not built yet.
