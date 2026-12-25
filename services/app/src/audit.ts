@@ -331,6 +331,7 @@ function toolRows(operation: OperationName, body: unknown): { rows: number; trun
     operation === "reported-holdings-change.read" ||
     operation === "asset-value.read" ||
     operation === "portfolio-valuations.read" ||
+    operation === "bitcoin-gains.read" ||
     operation === "investment-income.read" ||
     operation === "events.read" ||
     operation === "collection-quality.read" ||

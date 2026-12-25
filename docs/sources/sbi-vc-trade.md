@@ -1968,3 +1968,28 @@ An empty leverage view alone does not prove that the gateway applied its filters
 an open position. A read that the gateway refuses stops the reads after it, so a
 refused report leaves the leverage and lending checks without an answer. The SBI
 Web3 wallet is a separate service and is not watched.
+
+## 2026-12-25: yen of a spot trade
+
+The stored spot executions were joined to the JPY cash flows of the same trades,
+by aggregate checks over the stored rows only
+([#557](https://github.com/risu729/kogane/issues/557)). All of them trade BTC
+against yen.
+
+- The yen of a sale is quantity × price cut to a whole yen.
+- The yen of a purchase is quantity × price raised to a whole yen.
+- A positive `commissionAmount` on a sale is **paid to** the customer: the
+  `COMMISSION` cash flow has the same amount with a plus sign, on every sale
+  seen. Purchases had a commission of zero.
+- A negative commission, and a commission on a purchase, were not seen.
+- The sum of the signed quantities up to each stored balance equalled that BTC
+  balance exactly. A coin with nothing held is listed as zero.
+- `fxAccountId` is one id, the same on the executions and on the balances.
+- `isCorrectedOrderExec` was false on every row; what a correction does is not
+  known.
+- The profit and loss fields of the executions were all zero, so the exchange
+  states no gain.
+
+`baseCurrencyAmount` beside the BTC balance is a whole number of yen as text.
+The gain over time is computed from these facts
+([ADR 0051, amendment of 2026-12-25](../adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade)).

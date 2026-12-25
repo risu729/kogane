@@ -394,8 +394,9 @@ Issues: [#556](https://github.com/risu729/kogane/issues/556),
 [#557](https://github.com/risu729/kogane/issues/557). The owner asked on
 2026-12-25 for gains as a graph over time rather than a table per year. The page
 損益の推移 draws what SBI Securities itself reports
-([gains over time](calculation-and-reports.md#gains-over-time)); BTC and the
-gain per holding follow, then lots.
+([gains over time](calculation-and-reports.md#gains-over-time)); for
+BTC at SBI VC Trade Kogane computes the cost and the gain. The gain per holding
+follows, then lots for securities.
 
 **Done when:** the layers 12 + 14 criteria hold.
 

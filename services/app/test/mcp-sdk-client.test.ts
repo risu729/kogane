@@ -160,6 +160,7 @@ describe("the official SDK client against /mcp", () => {
           "kogane.asset-value.read",
           "kogane.portfolio-valuations.read",
           "kogane.investment-income.read",
+          "kogane.bitcoin-gains.read",
           "kogane.events.read",
           "kogane.reports.read",
           "kogane.collection-quality.read",
