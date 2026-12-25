@@ -1,27 +1,20 @@
-import type { Page } from "@cloudflare/puppeteer";
+// Answers a page's passkey request with a signature made elsewhere (ADR 0160).
+// The browser never gets a private key.
 
-/** What the page asks its passkey for, and the origin that asked. */
-export interface PasskeyRequest {
-  origin: string;
-  request: {
-    challenge: string;
-    rpId?: string;
-    allowCredentials: { type: string; id: string }[];
-    userVerification?: string;
-  };
+import type { PasskeyRequest, SignPasskey } from "./passkey";
+
+/** The structural slice of Puppeteer this needs, whose event maps are generic. */
+interface CdpClient {
+  send(method: string, params?: object): Promise<any>;
+  on(event: string, listener: (event: any) => void): unknown;
 }
-
-/** A signature over that request. Every value but the type is base64url. */
-export interface Assertion {
-  credentialId: string;
-  clientDataJSON: string;
-  authenticatorData: string;
-  signature: string;
-  userHandle: string | null;
+interface BridgedPage {
+  createCDPSession(): Promise<unknown>;
+  evaluateOnNewDocument(
+    script: typeof passkeyBridge,
+    ...names: Parameters<typeof passkeyBridge>
+  ): Promise<unknown>;
 }
-
-/** Signs one request. The private key stays with whoever implements this. */
-export type SignPasskey = (input: PasskeyRequest) => Promise<Assertion>;
 
 const BINDING = "__koganePasskey";
 const ANSWER = "__koganePasskeyAnswer";
@@ -130,11 +123,11 @@ export function passkeyBridge(binding: string, answerName: string): void {
  * session can sign in once at most.
  */
 export async function installPasskeyBridge(
-  page: Page,
+  page: BridgedPage,
   allowedOrigin: string,
   sign: SignPasskey,
 ): Promise<void> {
-  const client = await page.createCDPSession();
+  const client = (await page.createCDPSession()) as CdpClient;
   const { frameTree } = await client.send("Page.getFrameTree");
   const mainFrame = frameTree.frame.id;
   const contexts = new Map<number, { origin: string; trusted: boolean }>();

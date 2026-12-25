@@ -11,7 +11,11 @@ import {
   SbiBankFailure,
   type MemberSession,
 } from "../src/collection";
-import type { Assertion, PasskeyRequest, SignPasskey } from "../src/passkey";
+import type {
+  Assertion,
+  PasskeyRequest,
+  SignPasskey,
+} from "../../../packages/collection/src/passkey";
 import {
   apiHost,
   balanceAnswer,

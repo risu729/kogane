@@ -52,10 +52,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   includes prepaid movements and older statements.
 - The
   [JAL Mileage Bank Worker](../services/collector-jal-mileage-bank/README.md) is
-  part of the release, with a disabled schedule and no secret until its first
-  production check. A synthetic run covers
-  registration and publication of the balance and the monthly mileage activity.
-  Whether JAL accepts the passkey from Browser Run is unknown.
+  part of the release, with a disabled schedule until its first production
+  check. [Recludat](adr/0160-collector-logins-from-recludat.md) signs its
+  passkey request. A synthetic run covers registration and publication of the
+  balance and the monthly mileage activity. Whether JAL accepts the passkey from
+  Browser Run is unknown.
   [The outstanding scope](https://github.com/risu729/kogane/issues/497) includes
   dated miles.
 - The [WESTER Points Worker](../services/collector-wester-points/README.md) is
