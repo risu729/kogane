@@ -16,6 +16,7 @@ import type {
   PasskeyRequest,
   SignPasskey,
 } from "../../../packages/collection/src/passkey";
+import { SIGNATURE } from "../src/reads";
 import {
   apiHost,
   balanceAnswer,
@@ -77,11 +78,11 @@ function site({ method, url: sent, postData }: Sent) {
   });
   if (method === "OPTIONS") return reply(204);
   if (address === MOVED) return reply(307, "", { location: MEMO });
-  if (!address.startsWith(apiHost)) {
+  if (!address.startsWith(apiHost) && address !== SIGNATURE) {
     const html = pages[address];
     return reply(html === undefined ? 404 : 200, "<!doctype html>" + (html ?? ""));
   }
-  const path = address.slice(apiHost.length);
+  const path = address === SIGNATURE ? "signature" : address.slice(apiHost.length);
   if (path === "login") submitted.push(JSON.parse(postData!));
   const json = api[path]?.(url);
   return reply(json === undefined ? 403 : 200, JSON.stringify(json ?? {}), {
@@ -427,12 +428,12 @@ for (const [form, body] of [
 ] as const) {
   test(`a page that sends the signature again as ${form} is stopped`, async () => {
     let sends = 0;
-    api["repeat"] = () => ++sends;
+    api["signature"] = () => ++sends;
     pages[LOGIN] = LOGIN_PAGE.replace(
       'const response = await fetch("',
       `const raw = credential.response.signature, value = credential.toJSON().response.signature;
       for (let i = 0; i < 5; i++)
-        await fetch("${apiHost}repeat", { method: "POST", body: ${body} }).catch(() => {});
+        await fetch("${SIGNATURE}", { method: "POST", body: ${body} }).catch(() => {});
       const response = await fetch("`,
     );
     // Its base64 has both characters that base64url writes in another way.
@@ -444,6 +445,35 @@ for (const [form, body] of [
     await session.close();
   }, 20_000);
 }
+
+test("the signature leaves only for the address that takes it", async () => {
+  let sends = 0;
+  api["elsewhere"] = () => ++sends;
+  pages[LOGIN] = LOGIN_PAGE.replace(
+    'const response = await fetch("',
+    `const body = credential.toJSON().response.signature;
+    await fetch("${apiHost}elsewhere", { method: "POST", body }).catch(() => {});
+    await fetch("${SIGNATURE}?" + body).catch(() => {});
+    const response = await fetch("`,
+  );
+  const session = await open();
+  await session.signIn();
+  expect(sends).toBe(0);
+  expect(arrived).not.toContain(`GET ${SIGNATURE}`);
+  expect(counted("signature-sent")).toEqual([]);
+  await session.close();
+}, 20_000);
+
+test("a further check that the bank asks for ends the sign-in", async () => {
+  pages[LOGIN] = LOGIN_PAGE.replace(
+    "location.href = (await response.json()).next;",
+    `document.body.insertAdjacentHTML("beforeend", '<div class="password-pane-class">確認</div>');`,
+  );
+  const session = await open();
+  expect(await code(session.signIn())).toBe("verification-required");
+  expect(submitted).toHaveLength(1);
+  await session.close();
+}, 20_000);
 
 test("a signature that comes after the end is not used or recorded", async () => {
   let recorded = 0;

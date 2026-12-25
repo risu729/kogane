@@ -9,6 +9,8 @@ export const STATEMENT = SITE + PAGES + "wpl020201/i020201CT/DI02020100";
 export const POINTS = SITE + PAGES + "wpl021103/i021103CT/DI02110300?CallerScreen=2";
 /** The host the pages load their data from. */
 export const API = "https://api.www.netbk.co.jp/web/";
+/** The one address that takes the passkey's signature. */
+export const SIGNATURE = "https://api.www.netbk.co.jp/wg/v1/auth/login/fido2/start";
 
 /** The three pages, the point page under both its addresses. */
 const DOCUMENTS = new Set([

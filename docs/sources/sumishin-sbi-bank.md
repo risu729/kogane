@@ -292,12 +292,12 @@ also calls `doAutoFilLogin` by itself when it opens, which suggests that a
 browser can offer the passkey without a press. The user name and password form
 was not used.
 
-From Cloudflare's Browser Rendering API, without signing in, the site's own
-page and script loaded. The API host answered the balance and statement
-addresses with the same JSON refusal (403, code `10002`) that a call without
-the page's own headers got in the signed-in Chrome, not with an Akamai block
-page. A cloud session got 403 for every file it tried. Whether the bank accepts
-the passkey from Browser Run is still unknown.
+From Cloudflare's Browser Rendering API, without signing in, the site's own page
+and script loaded. The API host answered the balance and statement addresses
+with the same JSON refusal (403, code `10002`) that a call without the page's
+own headers got in the signed-in Chrome, not with an Akamai block page. A cloud
+session got 403 for every file it tried. What happened with the passkey is
+[below](#further-check-after-the-passkey).
 
 ### Pages and their data
 
@@ -370,8 +370,8 @@ What else the pages do, seen on 2026-12-25 after a sign-in and in their scripts:
   is followed by the passkey request (`rpId` `netbk.co.jp`, an empty list of
   passkeys). Seen on 2026-12-25 from Browser Rendering without signing in. A
   press before the first call is lost, and the page reports an error to its
-  server; the first production run ended that way. Which address takes the
-  signature was not seen.
+  server; the first production run ended that way. The signature goes to
+  `POST https://api.www.netbk.co.jp/wg/v1/auth/login/fido2/start`.
 
 ### Proposed route
 
@@ -387,7 +387,35 @@ beyond reading was found later the same day; the owner then chose the passkey
 again, see below. The
 [Worker](../../services/collector-sumishin-sbi-bank/README.md) asks Recludat
 for the signature. Its first production run, on 2026-12-25 at 18:29 UTC, ended
-before that.
+before that, and the second one at 20:17 UTC ended at
+[a further check](#further-check-after-the-passkey).
+
+### Further check after the passkey
+
+On 2026-12-25 at 20:17 UTC the bank took the signature from Browser Run, asked
+for a further check and showed no home page. Nothing was read.
+
+- The trace: `fido2/start` answered 299, then an authorization round over
+  `authz.netbk.co.jp` and `authn.www.netbk.co.jp` ended at
+  `wg/v1/auth/login/authcode/callback` with 200. The page then called
+  `POST web/login/v1/doTelCertification`, which answered 299, and a second round
+  stopped after `auth/v2/notify/authenticationResult`.
+- The login page's script calls `doTelCertification` only when the answer to the
+  signature has `telAuthKbn` `1`. It has a dialog for a further check, and its
+  texts name `SMS認証` (a code by SMS) and `電話着信認証` (a phone call). The
+  run did not record which one was shown, because it keeps no page text.
+- The bank [says](https://www.netbk.co.jp/contents/security/measures/mail.html)
+  that it judges by cookies and IP address whether a sign-in comes from an
+  unusual environment. A browser without its earlier cookies counts as one, and
+  so does an IP address that changes. Every Browser Run session starts without
+  cookies. That this judgement causes the further check is likely and not
+  proven.
+- Whether the check comes again once a browser that passed it keeps its cookies
+  is not known.
+
+The check belongs to the owner. The Worker ends the run as
+`verification-required` and does not answer it. How to go on is the owner's
+decision and is open.
 
 ### What each sign-in may do
 

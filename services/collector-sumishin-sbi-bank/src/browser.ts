@@ -10,7 +10,7 @@ import { signatureFinder } from "../../../packages/collection/src/single-submit"
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { SbiBankFailure, type Answer, type Failure, type MemberSession } from "./collection";
 import { arrival, control } from "./page";
-import { afterSignIn, API, BALANCE, POINTS, STATEMENT } from "./reads";
+import { afterSignIn, API, BALANCE, POINTS, SIGNATURE, STATEMENT } from "./reads";
 
 const ORIGIN = "https://www.netbk.co.jp";
 const LOGIN = ORIGIN + "/contents/pages/wpl010101E/i010101CT/DI01010240";
@@ -37,10 +37,9 @@ function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<
  * not seen. The session is the browser's own: one of the tab does not see a
  * popup, a shared worker or a frame that runs in a process of its own.
  *
- * `onSignature`: one request with the signature may leave. A page that loads
- * itself again makes Chromium repeat a form POST, and a script can loop. The
- * address the bank takes the signature at is not recorded, so
- * `guardSingleSubmit`, which needs it, does not fit here.
+ * `onSignature`: one request with the signature may leave, to the address the
+ * bank takes it at. A page that loads itself again makes Chromium repeat a form
+ * POST, and a script can loop.
  *
  * `onlyReads`: from then on `afterSignIn` decides about each request.
  */
@@ -53,13 +52,13 @@ async function limitRequests(browser: Browser, page: Page, trace: Trace) {
     const { method, url } = request;
     const carries = holds(url) || holds(request.postData ?? "");
     const next =
-      carries && sent
+      carries && (sent || method !== "POST" || url.split(/[?#]/u)[0] !== SIGNATURE)
         ? "stop"
         : reading
           ? afterSignIn(method, url, resourceType === "Document")
           : "send";
     if (carries && next === "send") trace.count("signature-sent", 1);
-    sent ||= carries;
+    sent ||= carries && next === "send";
     if (next !== "send") trace.response({ url: url.split(/[?#]/u)[0], method, status: 0 });
     const done =
       next === "send"
