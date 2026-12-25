@@ -1260,5 +1260,6 @@ text.
 
 An offer that is not a valid `fumi-offer-v1` request throws.
 
-Fumi does not adopt this manifest yet, so nothing arrives and no page shows the
-rows.
+Nothing arrives until Fumi adopts this manifest. The purchases page shows the
+Vpass rows
+([uses only a mail reports](economic-events.md#uses-only-a-mail-reports)).

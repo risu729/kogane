@@ -711,5 +711,5 @@ for current behavior.
   — proposed until the PR merges. Scheduled runs read recent months, and
   everything on the 1st, the 15th and on request.
 - [ADR 0159 – Show a card use from the issuer's mail before the statement lists it](0159-card-use-notice-mails.md)
-  — proposed until the PR merges. A notice is stored apart from transactions, so
+  — accepted. A notice is stored apart from transactions, so
   the statement row stays the only one that counts.

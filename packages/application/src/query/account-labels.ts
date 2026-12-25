@@ -183,7 +183,28 @@ async function labelsOf(
     (reference) => reference.source === "vpass" && !connectionLabels.has(reference.targetId),
   );
   if (!vpass.length) return result;
-  const targetOf = new Map(vpass.map((reference) => [reference.referenceId, reference.targetId]));
+  const cardLabels = new Map<string, Set<string>>();
+  for (const { accountId, name, card } of await vpassCardNames(
+    sql,
+    new Map(vpass.map((reference) => [reference.referenceId, reference.targetId])),
+  )) {
+    const labels = cardLabels.get(accountId) ?? new Set<string>();
+    labels.add(`${name}（${card}）`);
+    cardLabels.set(accountId, labels);
+  }
+  for (const [account, labels] of cardLabels) {
+    const label = single(labels);
+    if (label !== null) result.set(account, { label, origin: "card-name" });
+  }
+  return result;
+}
+
+/** The card name of each Vpass reference that has one, with the account it resolves to. */
+async function vpassCardNames(
+  sql: SqlExecutor,
+  targetOf: ReadonlyMap<string, string>,
+): Promise<{ accountId: string; name: string; card: string }[]> {
+  if (!targetOf.size) return [];
   const names = await sql.all<{
     referenceId: string;
     sourceAccount: string | null;
@@ -191,28 +212,40 @@ async function labelsOf(
     cardName: unknown;
     otherName: unknown;
   }>(CARD_NAMES_SQL, [JSON.stringify([...targetOf.keys()])]);
-  const cardLabels = new Map<string, Set<string>>();
-  for (const row of names) {
-    const target = targetOf.get(row.referenceId);
+  return names.flatMap((row) => {
+    const accountId = targetOf.get(row.referenceId);
     const name = plainCardName(row.cardName);
     const card = /^vpass:(card-\d{3})$/u.exec(row.sourceAccount ?? "")?.[1];
     // One capture names one card; two names or two cards in it are not a name.
-    if (
-      target === undefined ||
+    return accountId === undefined ||
       name === null ||
       card === undefined ||
       row.otherName !== name ||
       row.otherAccount !== row.sourceAccount
-    )
-      continue;
-    const labels = cardLabels.get(target) ?? new Set<string>();
-    labels.add(`${name}（${card}）`);
-    cardLabels.set(target, labels);
-  }
-  for (const [account, labels] of cardLabels) {
-    const label = single(labels);
-    if (label !== null) result.set(account, { label, origin: "card-name" });
-  }
+      ? []
+      : [{ accountId, name, card }];
+  });
+}
+
+/** Every current reference of the Vpass cards, with the account it resolves to. */
+export const VPASS_REFERENCES_SQL = `SELECT s.id referenceId,m.account_id targetId
+ FROM current_account_mappings m JOIN source_accounts s ON s.id=m.source_account_id
+ WHERE s.source_id='vpass' AND m.status<>'unresolved'
+ ORDER BY s.id LIMIT ${REFERENCE_LIMIT + 1}`;
+
+/** The names the provider gives each collected Vpass card, by account (ADR 0159). */
+export async function readVpassCardNames(sql: SqlExecutor): Promise<Map<string, string[]>> {
+  const references = await sql.all<{ referenceId: string; targetId: string }>(
+    VPASS_REFERENCES_SQL,
+    [],
+  );
+  if (references.length > REFERENCE_LIMIT) throw new Error("account_label_reference_limit");
+  const result = new Map<string, string[]>();
+  for (const { accountId, name } of await vpassCardNames(
+    sql,
+    new Map(references.map((reference) => [reference.referenceId, reference.targetId])),
+  ))
+    result.set(accountId, [...new Set([...(result.get(accountId) ?? []), name])]);
   return result;
 }
 

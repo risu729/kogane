@@ -32,6 +32,7 @@ import {
   DisplayedAmount,
   EXCLUSION_LABELS,
   KIND_LABELS,
+  NoticeOnlyUses,
   PurchaseAmount,
   PurchaseChain,
   PurchaseFigures,
@@ -389,6 +390,7 @@ export function PurchasesPage(): ReactNode {
                       <StatementTotals totals={data.summary.statementTotals} />
                     </details>
                   </Panel>
+                  {data.notices === null ? null : <NoticeOnlyUses notices={data.notices} />}
                   <Notice tone="warn" role="note">
                     <p>
                       <strong>一覧に含まれない利用があります。</strong>

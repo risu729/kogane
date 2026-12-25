@@ -1724,13 +1724,15 @@ plan check). The candidates add two queries: one pass over the stage-B
 `pending_to_posted` proposals, re-deriving each target's recognition key by
 primary-key lookups
 (`packages/application/src/query/card-purchase-candidates.ts`), and one lookup
-of the page's relation triples.
+of the page's relation triples. The first page of the whole list also reads the
+[notices](#uses-only-a-mail-reports) of 90 days and, when there is one, the
+names of the Vpass cards.
 
 The route needs a human principal with `interpretation.accept` (the card
-settlement review's guard), is GET-only, and answers 404 unless the 0047
-table and views exist (`present === 3`). `/api/meta` advertises the same fact
-as `cardPurchaseRecognition`, which both stored capability constants default
-to `false`. It writes nothing.
+settlement review's guard), is GET-only, and answers 404 unless the 0047 table
+and views and the 0182 table exist (`present === 4`). `/api/meta` advertises the
+same fact as `cardPurchaseRecognition`, which both stored capability constants
+default to `false`. It writes nothing.
 
 An agent reads the same page through the agent API instead:
 `POST /api/agent/v1/purchases.explain`, or the MCP tool
@@ -1747,6 +1749,30 @@ inside a narrower scope, so a narrower grant would be refused), the
 10,000-event bound is `413 budget_exceeded` there, and it writes nothing
 either.
 
+#### Uses only a mail reports
+
+`notices` holds the uses that SMBC Card mailed and no statement row shows yet
+([ADR 0159](adr/0159-card-use-notice-mails.md)). Only the first page of the
+whole list has it; with a `period`, an `eventId` or an `offset` it is `null`. It
+is never part of `summary`, `coverage` or an event.
+
+- `items`: at most 50, newest first. Each has the stored mail (`artifactId`),
+  the card's account or `null`, the card name and shop as printed, the day and
+  minute, the authorized amount, and `outsideSubtotal`: `null`, `card_unknown`,
+  `other_currency` or `not_listed_in_14_days`.
+- `count` and `subtotal`: every such use of the last 90 days (`since`), and the
+  yen amount of those with `outsideSubtotal: null`.
+- `hidden`: how many notices of those days are not listed because the statement
+  shows the use (`onStatement`), a cancellation removed it (`cancelled`), or it
+  is in another currency and 14 days have passed (`otherCurrency`); and the
+  cancellations and returns that removed nothing (`unpairedReversals`).
+
+`cardUseNoticeList` (`packages/domain/src/card-use-notice-view.ts`) decides all
+of it when the page is read, from the published notices
+(`CARD_USE_NOTICES_SQL`), the cards' names (`readVpassCardNames`) and the
+current Vpass rows, which the usage pass above returns as well when there is a
+notice. More than 1,000 notices in the window are refused like too many events.
+
 ## Flags
 
 | Flag                     | Where                     | Default | Effect when on                                                                                                                                       |
@@ -1755,13 +1781,13 @@ either.
 
 With `RECONCILIATION_ENABLED` off, `reconciliation_sweep`,
 `card_debit_account_sweep`, `card_settlement_sweep`, `card_settlement_auto` and
-`own_transfer_auto` are not run. Each records
-a `skipped-by-flag` tick (`processor_lane_ticks`, one day kept;
+`own_transfer_auto` are not run. Each records a `skipped-by-flag` tick
+(`processor_lane_ticks`, one day kept;
 [processor.md §6.1](processor.md#61-tick-records)). The browser still serves the
 event routes when `economic_event_revisions` is present (`present === 1`), the
-card-purchase route when the CORE 0047 table and views are present
-(`present === 3`), and the card-settlement routes when the two settlement views
-are present (`present === 2`). `EVENTS_V2_ENABLED` is not read.
+card-purchase route when the CORE 0047 table and views and the CORE 0182 table
+are present (`present === 4`), and the card-settlement routes when the two
+settlement views are present (`present === 2`). `EVENTS_V2_ENABLED` is not read.
 
 ## Deploy order and rollback
 

@@ -461,7 +461,9 @@ minutes of a card use ([ADR 0159](adr/0159-card-use-notice-mails.md)) into
 
 A missing, repeated or differently formed line, another kind, or a mail whose
 domain is not authenticated fails the parse with a `card_use_notice_*` code. The
-rows are not transactions, and nothing reads them yet. A published notice counts
+rows are not transactions. Only the list of uses that no statement row shows yet
+reads them ([economic events](economic-events.md#uses-only-a-mail-reports)). A
+published notice counts
 no economic row, so its cell carries `published_without_observations`. Like
 `aggregator_link_status`, the kind is declared outside `types.ts`.
 

@@ -111,7 +111,7 @@ async function cardsView(env: Env, params: URLSearchParams): Promise<Response> {
 }
 
 /**
- * Served only where CORE 0047 is applied, so a build deployed ahead of the
+ * Served only where CORE 0047 and 0182 are applied, so a build deployed ahead of the
  * migration neither advertises nor serves it.
  */
 export async function cardPurchasesAvailable(env: Env): Promise<boolean> {
