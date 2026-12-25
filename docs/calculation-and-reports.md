@@ -64,19 +64,20 @@ one number:
   ([ADR 0098](adr/0098-sbi-weekly-asset-history.md),
   `GET /api/v2/portfolio-valuations`). A week without a record breaks the line;
 - **the gain of each sale**, before tax, as a running total by contract date;
-- **the dividends received**, after tax, as a running total by payment date, one
-  for each currency.
+- **the dividends received**, after tax, as a running total by the provider's
+  `dispositionDate`, one for each currency.
 
 The last two come from SBI Securities' own history
 ([ADR 0106, amendment of 2026-12-25](adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-25-an-http-route-and-an-mcp-read)),
 `GET /api/v2/investment-income` and `kogane.investment-income.read`. A running
 total is not drawn when one of its rows does not state the amount. Every amount
 drawn is also in a table on the page, the running totals too. The page names the
-capture the record was read from; a US stock sale or a fund or bond payment is
-refused by the parser (ADR 0106) and stops newer rows from appearing.
+capture the record was read from; any sale other than of Japanese stock, any
+payment other than a stock dividend and an unknown account code are refused by
+the parser (ADR 0106) and stop newer rows of that list from appearing.
 
 In the stored weeks (checked on 2026-12-25) the stated gain of US stock always
-equals value minus cost; for Japanese stock it differs by less than 100 yen in
+equals value minus cost; for Japanese stock it differs by a small amount in
 some weeks. The page shows the three stated amounts and derives none. BTC,
 funds, foreign currency and sales of US stock are not included yet.
 

@@ -90,6 +90,13 @@
   fill: var(--chart-cost);
 }
 
+/* Seven columns: on a phone the table scrolls sideways, and a name stays readable. */
+.profit-loss-table {
+  min-width: 56rem;
+}
+.profit-loss-table tbody th {
+  white-space: nowrap;
+}
 .profit-loss-currency + .profit-loss-currency {
   margin-top: var(--space-5);
 }

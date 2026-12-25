@@ -48,9 +48,17 @@ const CATEGORIES = Object.keys(STOCKS) as StockCategory[];
 /** The record is weekly: two points further apart have a week between them that is not known. */
 const WEEK_DAYS = 7;
 
-function Money({ value, unit }: { value: string | null; unit: string }): ReactNode {
+function Money({
+  value,
+  unit,
+  missing = "記録なし",
+}: {
+  value: string | null;
+  unit: string;
+  missing?: string;
+}): ReactNode {
   return value === null ? (
-    <Nullable value={null} placeholder="記録なし" />
+    <Nullable value={null} placeholder={missing} />
   ) : (
     <span>
       {formatDecimalText(value)} {unit}
@@ -281,7 +289,7 @@ function Income<T extends IncomeItem>({
         </p>
       </div>
       <div className="table-scroll" role="region" aria-label={`${what}の一覧`} tabIndex={0}>
-        <table>
+        <table className="profit-loss-table">
           <caption>新しい日付が上です。</caption>
           <thead>
             <tr>
@@ -308,7 +316,11 @@ function Income<T extends IncomeItem>({
                   </td>
                 ))}
                 <td className="num">
-                  <Money value={totalBehind(item)} unit={UNITS[item.currency]} />
+                  <Money
+                    value={totalBehind(item)}
+                    unit={UNITS[item.currency]}
+                    missing="計算できません"
+                  />
                 </td>
               </tr>
             ))}
@@ -376,7 +388,7 @@ export function ProfitLossPage(): ReactNode {
           <Panel
             id="profit-loss-sales"
             title="売って確定した損益"
-            note="国内株の売却を約定日ごとに積み上げた、税引前の金額です。米国株の売却はまだ読み取れません。1件でもあると、国内株の新しい売却もここに増えなくなります。"
+            note="国内株の売却を約定日ごとに積み上げた、税引前の金額です。米国株、投資信託、債券の売却はまだ読み取れません。1件でもあると、国内株の新しい売却もここに増えなくなります。"
           >
             <QueryBoundary query={sales} label="売って確定した損益">
               {(data) => (
