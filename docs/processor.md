@@ -731,7 +731,7 @@ accounts whose rows name each other, reading only what changed since its cursor
 `securities-trade-auto-v1` keeps one `trade` event per execution SBI Securities
 lists and withdraws the event of a row another one replaced. It reads the
 listings only when one is new, or an account, instrument or identity epoch was
-added (`securities_trade_cursor`, migration 0184;
+added (`securities_trade_cursor`, migration 0185;
 [economic events](economic-events.md#automatic-securities-trades),
 [ADR 0157](adr/0157-trade-events.md#the-writer)).
 

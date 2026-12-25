@@ -301,7 +301,7 @@ recording the alias class on every new settlement accept.
   _Pointer (2026-12-24): the kind for trades is migration 0180
   ([ADR 0157](0157-trade-events.md)). It rebuilds the table under its own name,
   so nothing is renamed, no other 0070 object is dropped and no child table is
-  carried. Migration 0184 admits the securities writer, rule
+  carried. Migration 0185 admits the securities writer, rule
   `securities-trade-auto-v1`, for the kind `trade` only. A kind for FX is still
   open._
 

@@ -706,7 +706,7 @@ for current behavior.
   because JAL can revise a row, and the running balance shows a lost one.
 - [ADR 0157 – A securities trade is an event of its own kind, `trade`](0157-trade-events.md)
   — accepted. Migration 0180 adds the kind by rebuilding the event table under
-  its own name; 0184 admits its writer, rule `securities-trade-auto-v1`.
+  its own name; 0185 admits its writer, rule `securities-trade-auto-v1`.
 - [ADR 0158 – Read recent months daily and everything twice a month](0158-recent-months-daily.md)
   — proposed until the PR merges. Scheduled runs read recent months, and
   everything on the 1st, the 15th and on request.
