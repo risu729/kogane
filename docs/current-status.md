@@ -76,8 +76,9 @@ coverage are separate claims. Historical acceptance records are linked from the
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point
   balance, its through-days and the monthly point history. It is part of the
-  release, with a disabled schedule and no secrets until its first production
-  check, and a sign-in from Browser Run is unproven. Receipts are not collected
+  release, with a disabled schedule until its first production check. It reads
+  its login from [Recludat](adr/0160-collector-logins-from-recludat.md), and a
+  sign-in from Browser Run is unproven. Receipts are not collected
   ([issue 460](https://github.com/risu729/kogane/issues/460)).
 - The [My Digital Connect Worker](../services/collector-mufg-card/README.md) is
   part of the release, with a disabled schedule and no secret until its first

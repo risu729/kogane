@@ -44,6 +44,7 @@ for (const worker of workers) {
 /** The collectors that read their login from Recludat instead of a Worker secret. */
 const READ_FROM_RECLUDAT = new Set([
   "kogane-recruit-collector",
+  "kogane-smart-ex-collector",
   "kogane-wester-collector",
   "kogane-yodobashi-collector",
 ]);
