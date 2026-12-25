@@ -175,7 +175,9 @@ never sees it and nothing expires it (本人操作待ち).
   contract).
 - The collector runs its connection's daily scope (since 2026-12-24 PRESTIA also
   reads every statement PDF,
-  [ADR 0042](0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement)).
+  [ADR 0042](0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement),
+  and GLOBAL PASS every offered month,
+  [ADR 0026](0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)).
   A requested window is stored with the request and is **not** applied
   (`scope: "collector_default"`).
 

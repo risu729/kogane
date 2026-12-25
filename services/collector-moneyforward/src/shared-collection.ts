@@ -41,6 +41,7 @@ const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u;
 /** `account-NN-month-YYYY-MM.html`, the collector's own filename grammar. */
 const MONTHLY_FRAGMENT = /^account-(\d{2})-month-(\d{4}-\d{2})\.html$/u;
 const ACCOUNT_DETAIL = /^account-detail-(\d{2})\.html$/u;
+const ASSET_HISTORY = /^account-(\d{2})-asset-history\.js$/u;
 
 export interface SharedRunInput {
   readonly schemaVersion: string;
@@ -94,7 +95,7 @@ export function sharedBucket(binding: R2Bucket): R2BucketLike {
 export function artifactUnitKey(filename: string): string | null {
   const monthly = MONTHLY_FRAGMENT.exec(filename);
   if (monthly) return `account-${monthly[1]!}`;
-  const detail = ACCOUNT_DETAIL.exec(filename);
+  const detail = ACCOUNT_DETAIL.exec(filename) ?? ASSET_HISTORY.exec(filename);
   return detail ? `account-${detail[1]!}` : null;
 }
 

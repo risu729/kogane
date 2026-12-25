@@ -106,6 +106,27 @@ reads timed out before the form structure could be verified. Keep the
 Worker unregistered until an initial sign-in and return to the member
 page are independently verified.
 
+### Sign-in form, 2026-12-24 UTC
+
+At 14:16 UTC an agent opened public pages through Cloudflare's Browser Rendering
+API without signing in or submitting anything. Both the account page and the
+history page redirected to `/yc/login/index.html`.
+
+- One `form#js_i_form` posts to `/yc/login/action.html`. It holds a one-time
+  `postToken` and other hidden values that differ per page.
+- `#memberId` (text, `メールアドレス`) and `#password` were visible.
+- The radio `loginType` selects an existing member (`002`, preselected) or
+  `新規会員登録` (`003`), which has its own `#mailAddress` input.
+- The button is the link `#js_i_login0`, labelled `ログイン`. The site's script
+  adds a hidden `login` value and submits the form.
+- A second script path uses `#js_i_login2` and the value `loginLv2`. It was not
+  on this page. It may be the password re-entry seen on 2026-12-21, which is
+  unconfirmed.
+
+No CAPTCHA was visible before a submit. The page loads a script whose path
+(`/akam/`) belongs to Akamai, so a refusal after a submit is possible. The page
+after a fresh sign-in, a rejected sign-in and any challenge remain unobserved.
+
 ### Account inquiry projection
 
 [ADR 0144](../adr/0144-yodobashi-gold-point.md) defines a single
@@ -127,5 +148,6 @@ The reader accepts only a positive ungrouped integer and a valid
 Japanese calendar date with one or two digits for month and day.
 Retain the original text and its civil date without a time of day.
 Refuse an unrecognized layout, extra fields, a missing date and a partial
-or failed run. No history ingestion, claim promotion or collector
-registration is included.
+or failed run. No history row is ingested. The
+[collector](../../services/collector-yodobashi/README.md) writes this
+projection.

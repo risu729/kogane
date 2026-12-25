@@ -182,8 +182,8 @@ sign in from Cloudflare.
 
 | Source | Result in the owner's Chrome | Next step |
 | --- | --- | --- |
-| Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Signed in with ID and password, no code ([record](sources/smart-ex.md#member-check-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
-| JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | Signed in with a passkey, no code ([record](sources/jal.md#mileage-detail-page-2026-12-24-utc)) | Collector, after a sign-in test from Cloudflare |
+| Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Signed in with ID and password, no code ([record](sources/smart-ex.md#member-check-2026-12-24-utc)) | The [collector](../services/collector-smart-ex/README.md) for EX points is written. The sign-in from Cloudflare is untested |
+| JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | Signed in with a passkey, no code ([record](sources/jal.md#mileage-detail-page-2026-12-24-utc)) | Its [Worker](../services/collector-jal-mileage-bank/README.md) is written; the sign-in test from Cloudflare is its first run |
 | JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | In one check, Cloudflare's Browser Rendering API got 403 from the one member call tried, before any login ([route check](sources/jp-bank-card.md#route-check-2026-12-24-utc)). Waits for the owner's choice between mail notices and leaving it uncollected |
 | ANA Mileage Club [#495](https://github.com/risu729/kogane/issues/495) | A session was already open ([record](sources/ana.md#mileage-statement-page-2026-12-24-utc)) | Check a fresh sign-in; the statement page asks for the login again from another browser |
 | JRE POINT [#493](https://github.com/risu729/kogane/issues/493) | Signed in through JRE ID. My Page shows the total, limited-time points and the nearest expiry. The history asks for a second password. | Blocked: the site refused both cloud networks |

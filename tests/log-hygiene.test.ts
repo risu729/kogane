@@ -219,6 +219,11 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     count: 1,
     reason: "compared with the lease refusal code only; the message is never logged or returned",
   },
+  "services/processor/src/own-transfer-auto.ts": {
+    count: 1,
+    reason:
+      "tested against the consumption guard's fixed codes (CORE 0070); only `refused` is kept, the message is never retained or logged",
+  },
   "services/processor/src/snapshot-memo-step.ts": {
     count: 1,
     reason:

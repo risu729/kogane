@@ -124,11 +124,20 @@ a pull request does not run only the tests its diff affects.
 `bun test --parallel` runs the test files of one suite in one worker process per
 CPU, each with its workspace's preload. A hosted processor shard runs two
 workers instead: each also drives a workerd process, and with four one
-case took 4.9 s of its default 5 s deadline. It implies `--isolate`: every file
-gets a fresh global and module registry, so a file cannot depend on another file
-having run before it, and a value memoized in a module is computed again by each
-file. The cases of one file still run one after another. Bun collects one
-coverage report over all workers.
+case took 4.9 s of its default 5 s deadline. The cases of one file still run one
+after another. Bun collects one coverage report over all workers.
+
+`--parallel` implies `--isolate`: every file gets a fresh global and module
+registry, so a file cannot depend on another file having run before it, and a
+value memoized in a module is computed again by each file. The suites whose
+files share a workerd or a Chromium across cases (the processor, `apps/web` and
+`experiments/observation-pipeline-local`) pass `--no-isolate`: the files one
+worker runs share its global, as all files did when one process ran the suite.
+With `--isolate`, Bun 1.4.4 also kills at a timeout the processes a file started
+while it loaded, so one slow case failed every later case of its file (below).
+The cost of the shared global: when a case times out before it restores a fake
+clock or a spy, later files of that worker can still see it. A green run is
+not affected.
 
 `ci:remainder:workspaces` lists the workspaces of the `Repository` job, and the
 Docker dry-run bodies wait for them. A new workspace or executable CI leaf must
@@ -192,8 +201,11 @@ test deadlines are unchanged.
 
 When a case times out, Bun's test runner sends SIGTERM to every child process a
 hook or a case of the file spawned (it prints `killed 1 dangling process`) and
-leaves the ones spawned while the module loaded;
-`services/processor/test/bun-timeout-kill.test.ts` pins both on a fixture. A
+leaves the ones spawned while the module loaded, unless the run isolates its
+files (`--isolate`, or `--parallel` without `--no-isolate`): then it kills those
+too. `services/processor/test/bun-timeout-kill.test.ts` pins all of this on a
+fixture, and `mise-tasks/_lib/ci-partitions.test.ts` requires `--no-isolate` of
+every parallel suite that uses a `settledTest()`. A
 Miniflare started in `beforeAll` is such a process, so one timeout kills its
 workerd: the timed-out case's request fails with `ECONNRESET` and every later
 case of the file with `ECONNREFUSED`. The timed-out case's body also keeps
@@ -359,7 +371,7 @@ Vitest suites live in directories no list names (`worker-test/`, and
 - ShellCheck and shfmt check and format the shell scripts: `*.sh` files and
   extensionless bash scripts such as `mise-tasks/automation/*`. Hadolint checks
   the Dockerfiles.
-- Ruff checks Python without executing probes; hk-config's whole
+- Ruff checks Python without executing probes; the whole repo-checks
   `hygiene` group covers whitespace, line endings, byte-order marks,
   smart quotes, merge markers, case conflicts, symlinks, submodules and
   shebangs matching executable bits in both directions. One synthetic bank

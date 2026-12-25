@@ -2111,19 +2111,20 @@ approval, receipt or decision itself.
 An MCP client plans, approves and commits as itself (`mcp-client:<sub>`,
 [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)): the same
 principal must approve and commit, and the receipt names it. Approve and commit
-decide only the `identity`, `relation`, `card-settlement` and
-`card-debit-account` kinds; any other kind is refused `operation_not_delegable`,
+decide only the `identity`, `relation`, `card-settlement`, `card-debit-account`
+and `economic-event` kinds; any other kind is refused `operation_not_delegable`,
 and the Processor refuses to plan it for an MCP client with
 `unsupported_semantics`. Those are the kinds whose planners exist: the card
-purchase review and economic-event kinds are refused `unsupported_semantics` for
-every caller. The `card-debit-account` kinds record, end and withdraw the
-owner's per-card debit account settings
-([ADR 0139](adr/0139-card-debit-account-settings.md)); an MCP client's approval
-of one counts like the operator's (an agent on merit, under the owner's
-2026-11-07 rule that an MCP client acts as itself,
-[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). The four
-families are
-one list, `DECISION_FAMILIES` in
+purchase review kinds and the economic-event kinds other than
+`economic-event.withdraw` are refused `unsupported_semantics` for every caller.
+`economic-event.withdraw` takes back an own transfer the rule adopted
+([ADR 0154](adr/0154-own-transfer-auto-rule.md#taking-one-back)). The
+`card-debit-account` kinds record, end and withdraw the owner's per-card debit
+account settings ([ADR 0139](adr/0139-card-debit-account-settings.md)); an MCP
+client's approval of one counts like the operator's (an agent on merit, under
+the owner's 2026-11-07 rule that an MCP client acts as itself,
+[ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). The five
+families are one list, `DECISION_FAMILIES` in
 `packages/application/src/delegation/contract.ts`: the App's capability check
 (`decisionCapabilityFor`), the delegated envelope's `commandFamilies`, the
 Processor route's plan and decision checks (`delegatedPlanAllowed`,
@@ -3317,16 +3318,16 @@ is a regression of ADR 0081 that needs the owner's agreement.
 3. **Change kinds.** Guard 1 sees the change lifecycle as five `command.*`
    operations, whatever kind a page plans. So the test also takes every
    `CHANGE_KINDS` value whose planner exists (all but the card purchase review
-   and economic-event kinds today). It fails when the published
-   `kogane.command.plan` schema does not accept one of them, or when
-   `kogane.command.approve` and `kogane.command.commit` do not decide its
-   family ([change lifecycle decisions](#change-lifecycle-decisions)). It
-   calls the gates a decision passes rather than reading a list beside them:
-   the App's `decisionCapabilityFor` against the MCP client's resolved
-   authority, the Processor route's `delegatedPlanAllowed` and
-   `delegatedDecisionAllowed` on the envelope `executionFor` builds, and the
-   writer's `delegatedCommandFamilyAllowed` on a confirmed approve and commit
-   call.
+   kinds and the economic-event kinds other than `economic-event.withdraw`
+   today). It fails when the published `kogane.command.plan` schema does not
+   accept one of them, or when `kogane.command.approve` and
+   `kogane.command.commit` do not decide its family
+   ([change lifecycle decisions](#change-lifecycle-decisions)). It calls the
+   gates a decision passes rather than reading a list beside them: the App's
+   `decisionCapabilityFor` against the MCP client's resolved authority, the
+   Processor route's `delegatedPlanAllowed` and `delegatedDecisionAllowed` on
+   the envelope `executionFor` builds, and the writer's
+   `delegatedCommandFamilyAllowed` on a confirmed approve and commit call.
    Registering a card purchase review planner without an MCP decision path
    therefore fails here.
 

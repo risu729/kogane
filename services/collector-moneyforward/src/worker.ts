@@ -4,7 +4,7 @@ import {
   scheduledResult,
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
-import { logEvent, logFailure, logStage, type Stage } from "./diagnostics";
+import { logEvent, logFailure, logStage, safeFailure, type Stage } from "./diagnostics";
 import { collectMoneyForward, type MoneyForwardCollection } from "./moneyforward";
 import { persistSharedRun, sharedBucket, sharedRunDiagnostic } from "./shared-collection";
 import type { CollectionFailure, CollectionManifest, RawArtifact } from "./types";
@@ -99,10 +99,33 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
           credential,
           fetcher: trace.fetch((input, init) => fetch(input, init)),
           beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "moneyforward-me", "passkey"),
+          ...(env.LINK_REFRESH_ENABLED === "1"
+            ? {
+                linkRefresh: {
+                  beforePress: (institution: string) => recordLinkRefresh(env, institution),
+                  secret: (id: string) => trace.secret(id),
+                  onResult: (result) =>
+                    logEvent({
+                      event: "moneyforward-link-refresh",
+                      runId,
+                      status: "completed",
+                      ...result,
+                    }),
+                  onFailure: (error) =>
+                    logEvent({
+                      event: "moneyforward-link-refresh",
+                      runId,
+                      status: "failed",
+                      ...safeFailure(error),
+                    }),
+                },
+              }
+            : {}),
         }),
       );
       trace.count("account-details", collection.accountDetailCount);
       trace.count("monthly-fragments", collection.monthlyFragmentCount);
+      trace.count("asset-histories", collection.assetHistoryCount);
       counts = {
         accountDetailCount: collection.accountDetailCount,
         monthlyFragmentCount: collection.monthlyFragmentCount,
@@ -136,6 +159,16 @@ export async function runSharedCollection(env: Env): Promise<SharedResult> {
       terminalKey: outcome.result.terminalKey,
     };
   });
+}
+/**
+ * The institutions whose login notice names no service, by how MoneyForward
+ * names their links (ADR 0140, amendment 2026-12-24). SBI Securities names
+ * MoneyForward in its notice, and no other pressed link sent one.
+ */
+const NOTICE_SOURCES: readonly [prefix: string, source: string][] = [["エポス", "epos"]];
+async function recordLinkRefresh(env: Env, institution: string): Promise<void> {
+  const source = NOTICE_SOURCES.find(([prefix]) => institution.startsWith(prefix))?.[1];
+  if (source) await recordProviderLogin(env.SCHEDULE_DB, source, "moneyforward-refresh");
 }
 type CollectionCounts = Pick<MoneyForwardCollection, "accountDetailCount" | "monthlyFragmentCount">;
 function requiredSecret(value: string | undefined, name: string): string {
