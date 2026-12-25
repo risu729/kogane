@@ -119,7 +119,7 @@ test("an attempt without an answer ends at its time limit", async () => {
 });
 
 test("the wait is longer than the 45 seconds for which a crashed read blocks the vault", () => {
-  expect(RETRY_DELAY_MS).toBe(60_000);
+  expect(RETRY_DELAY_MS).toBeGreaterThan(45_000);
 });
 
 test("a token that comes after its attempt or the lease has ended is not used", async () => {
@@ -134,12 +134,19 @@ test("a token that comes after its attempt or the lease has ended is not used", 
   expect(await code(readLogins(timedOut.options))).toBe("login-unavailable");
   const aborted = setup([ok(LOGIN)], { identity, signal: lease.signal });
   const read = readLogins(aborted.options);
+  const together = setup([ok(LOGIN)], { identity, signal: lease.signal });
+  const readTogether = readLogins(together.options);
+  // The last token arrives in the same instant as the end of the lease.
   lease.abort(reason);
-  await expect(read).rejects.toBe(reason);
-  expect(given).toHaveLength(3);
+  given.at(-1)!();
+  expect(await Promise.allSettled([read, readTogether])).toEqual([
+    { status: "rejected", reason },
+    { status: "rejected", reason },
+  ]);
+  expect(given).toHaveLength(4);
   for (const give of given) give();
   await Bun.sleep(5);
-  expect([timedOut.tokens, aborted.tokens]).toEqual([[], []]);
+  expect([timedOut.tokens, aborted.tokens, together.tokens]).toEqual([[], [], []]);
 });
 
 test.each<[string, unknown]>([

@@ -71,6 +71,27 @@ test("signs in with the login that the vault gives for the sign-in page", async 
   ]);
 });
 
+test("the time spent on reading the login is not taken from the collection", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const slow: OidcTokenBinding = {
+      getToken: async () => {
+        vi.setSystemTime(Date.now() + 170_000);
+        return "synthetic-token";
+      },
+    };
+    const signIn = vi.fn(async () => {});
+    const result = await createHandler({ launch: async () => member({ signIn }) }).alarmCollection({
+      ...env,
+      IDENTITY: slow,
+    });
+    expect(result.status).toBe("completed");
+    expect(signIn).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a login that is not given starts no browser and leaves a failed run", async () => {
   const launch = vi.fn(async () => member());
   const result = await createHandler({ launch }).alarmCollection({

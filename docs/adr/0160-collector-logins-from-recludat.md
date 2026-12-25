@@ -23,7 +23,8 @@ login yet, so their first production run is still to come.
 [Recludat](https://github.com/risu729/recludat) keeps the owner's Bitwarden
 vault readable for its own Workers without storing the master password there.
 Its shared package has the rules that match a login to a page's address, as a
-browser extension does. The vault Worker does not use them yet.
+browser extension does. The vault Worker did not use them when this was
+decided.
 [Credential delivery](../credentials.md) rejected any vault that Cloudflare can
 reach and selected items by a fixed ID. It was written for one Vpass browser
 issuer, before Recludat existed.

@@ -145,7 +145,7 @@ export async function readLogins(options: LoginReadOptions): Promise<RecludatLog
         trace.secret(token);
         // Each read downloads the whole vault, so a token that comes after the
         // attempt has ended is not used.
-        if (ended) return undefined;
+        if (ended || signal.aborted) return undefined;
         return vault.login(token);
       };
       answer = await within(ask(), timeoutMs, signal);
