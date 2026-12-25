@@ -49,7 +49,7 @@ For the rebuild:
    its yen amount is known.
 2. **Migration 0180** adds the kind and the state, and nothing else. It writes
    no event and keeps every row, rowid, index, trigger, view and foreign key.
-   The book `security-quantity` stays refused until the writer lands (0181).
+   The book `security-quantity` stays refused until the writer lands (0183).
 3. **[The writer](#the-writer)** is a rule over SBI Securities' domestic
    cash buys and sells and foreign buys. It writes the quantity, the trade date
    and the settlement date. It writes no cost basis: whether the settlement
@@ -82,7 +82,7 @@ For the rebuild:
 ## The writer
 
 Rule `securities-trade-auto-v1` (Processor lane `securities_trade_auto`, actor
-`rule:securities-trade-auto-v1`), migration 0181. What a row says and which run
+`rule:securities-trade-auto-v1`), migration 0183. What a row says and which run
 decides is `packages/domain/src/securities-trade.ts`, the lane
 `services/processor/src/securities-trade-auto.ts`, one revision's batch
 `packages/storage-d1/src/atomic/securities-trade.ts`.
@@ -145,7 +145,7 @@ nothing, and the next run reads again. A new publication of a listing is
 noticed as well as a new identity, so activating or rolling back a parser
 release is read at once.
 
-**Migration 0181** lets the book `security-quantity` hold a claim of a `trade`
+**Migration 0183** lets the book `security-quantity` hold a claim of a `trade`
 event and of no other kind, and adds the lane's one-row cursor.
 
 **Readers.** `knowledge-selector-v2` reads the book,

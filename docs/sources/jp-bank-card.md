@@ -599,8 +599,15 @@ Both kinds come from `statement-y2@pc1.jp-bank-card.jp`.
 
 ### Route
 
-No collector is built on the member site for now. The owner was asked on
-2026-12-24 whether to collect this card from its mail notices or to leave it
-uncollected; the answer is recorded here when it is given. The manual CSV
-recommended above is not offered: the owner put sources that need a file
-downloaded by hand on hold (2026-12-24 14:47 UTC).
+On hold (owner, 2026-12-25 03:26 UTC). Asked whether to collect this card from
+its mail notices or to leave it uncollected for now, the owner chose to leave
+it. Kogane has no statement or point data for this card, which does not mean
+zero. No Worker is needed.
+
+The manual CSV recommended above is on hold too, with every source that needs a
+file downloaded by hand (owner, 2026-12-24 14:47 UTC).
+
+[#481](https://github.com/risu729/kogane/issues/481) stays open. Work resumes
+when the owner asks for it. The mail notices are the route checked so far; the
+member site would first need a route that Cloudflare can use without hiding the
+automation.

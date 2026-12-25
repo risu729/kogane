@@ -50,10 +50,11 @@ export function syntheticJPointHistoryHtml(data = syntheticJPointHistory()): str
   const date = (row: JPointHistory["rows"][number]) =>
     `<td class="sp-fnt10px">${row.acquiredOn.replaceAll("-", "/")}<br class="sp-block"> <span>${row.paymentText}</span> </td>`;
   const numeric = (value: string) => `<td class="num sp-fnt10px">${value}</td>`;
+  const month = data.paymentTextBasis === "granted" ? "獲得月（付与月）" : "獲得月（支払月）";
   const heads = [
-    ["獲得月（支払月）", "獲得ポイント", "使用済ポイント", "失効ポイント", "ポイント残高"],
-    ["獲得月（支払月）", "当月獲得ポイント合計", "詳細"],
-    ["獲得月（支払月）", "失効予定ポイント", "失効予定月", "ステータス"],
+    [month, "獲得ポイント", "使用済ポイント", "失効ポイント", "ポイント残高"],
+    [month, "当月獲得ポイント合計", "詳細"],
+    [month, "失効予定ポイント", "失効予定月", "ステータス"],
   ];
   const bodies = [
     data.rows.map(

@@ -38,7 +38,7 @@ What exists today, read from the code:
   "Later" items. _Pointer (2026-12-24): the kind `trade` with the states
   `executed` and `unknown` exists since migration 0180
   ([ADR 0157](0157-trade-events.md)), so the selector reads it, and rule
-  `securities-trade-auto-v1` writes it since migration 0181. `lot-adapter-c-v2`
+  `securities-trade-auto-v1` writes it since migration 0183. `lot-adapter-c-v2`
   still holds every real trade: no instrument class is recorded.
   `corporate_action` and `settled` are still reserved names. This also applies
   to the "Kinds" and "Limits" sections below._

@@ -127,7 +127,7 @@ export const REVISION_EXCLUDED_TABLES = [
   // 0168); its decisions move the revision through their own rows.
   "own_transfer_auto_cursor",
   // Where the trade rule securities-trade-auto-v1 has read up to (migration
-  // 0181); its decisions move the revision through their own rows.
+  // 0183); its decisions move the revision through their own rows.
   "securities_trade_cursor",
   // Card purchase recognition scan progress (migration 0047); the recognitions
   // themselves move the revision through their decision_revisions rows.

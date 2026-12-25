@@ -2122,7 +2122,13 @@
       "sha256": "f00c4b7f2c8dc7b4b4b105b6f74e59e5fc34cae0bc194f095ca37853ba8e7b51"
     },
     {
-      "file": "0181_securities_trades.sql",
+      "file": "0181_myjcb_jpoint_history_policy_1_0_3.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "09986cf378fe31593bda60e6bd9a1bbff4d13b61fc24dbcd9e8e2dff76a67f2b"
+    },
+    {
+      "file": "0183_securities_trades.sql",
       "statementCount": 4,
       "insertStatements": [
         {
@@ -26184,7 +26190,7 @@
       "0178_mufg_card_schedule.sql",
       "0179_jmb_miles_activity.sql",
       "0180_trade_event_kind.sql",
-      "0181_securities_trades.sql"
+      "0183_securities_trades.sql"
     ],
     "schemaSha256": "6803f4b6bd4fc3c1cfbcce3a45ffaca18c0b5d16632f38800f81663d8881f448"
   }
