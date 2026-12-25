@@ -933,10 +933,11 @@ says that no mile expires, the balance is still stored and the run logs
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
 `point.recruit.co.jp` with a fresh Browser Run session each
-([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170 seeds two
-disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
-signs in once with a passkey signature from Recludat and stops on any other
-page.
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)). Two daily jobs run,
+`recruit-point` at 07:50 and `ponta` at 08:05 JST. CORE 0170 seeded them
+disabled, and they were enabled on 2026-12-25 UTC after a requested run of each.
+Each run signs in once with a passkey signature from Recludat and stops on any
+other page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |
