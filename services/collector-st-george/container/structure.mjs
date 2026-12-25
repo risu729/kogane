@@ -368,6 +368,104 @@ export const stepLine = (run, { outcome, routes = [], ...where }) =>
       }),
     },
   );
+/** What a value looks like; never the value. */
+function valueKind(value) {
+  if (value === null) return "null";
+  if (typeof value === "number") return Number.isInteger(value) ? "integer" : "decimal";
+  if (typeof value !== "string") return typeof value;
+  const text = value.trim();
+  if (text === "") return "empty";
+  if (/^(?:\d{1,2}[/ -](?:\d{1,2}|[a-z]{3,9})[/ -]\d{2,4}|\d{4}-\d\d-\d\d.*)$/iu.test(text))
+    return "date";
+  if (/^[-+]?\$?[\d,]*\.\d\d(?: ?(?:cr|dr))?$/iu.test(text)) return "money";
+  if (/^\d+$/u.test(text)) return "digits";
+  if (/^(?:true|false)$/iu.test(text)) return "boolean";
+  return text.startsWith("<") ? "html" : "text";
+}
+// Names an answer's keys use besides WORDS.
+const KEY_WORDS = new Set([
+  ...WORDS,
+  ...(
+    "acct accounts amt attributes bal code content count currency data dates desc detail details " +
+    "error errors header html id index item items key label limit list message messages method name " +
+    "narrative number offset payload record records ref reference response result results row rows " +
+    "sign size status success text time title token total totals tran trans transactions txn txns value"
+  ).split(" "),
+]);
+/**
+ * A key as its developer wrote it, else `other`. An object may be keyed by data
+ * (a payee, a category), so one word must be a known one; a name of several
+ * parts (`tranDate`, `tran_date`) is kept as it is.
+ */
+function keyOf(key) {
+  if (key.length > 80) return "other";
+  const known =
+    KEY_WORDS.has(key) ||
+    /^[a-z]+\d*(?:(?:[A-Z][a-z]*|_[a-z]+)\d*)+$/u.test(key) ||
+    /^[a-z]*(?:account|amount|balance|date|description|transaction)[a-z]*$/u.test(key);
+  return (known && nameOf(key)) || "other";
+}
+/** `rows[].amount: money 12, empty 3`: the keys of a value, with the kinds under each. */
+function keysOf(value) {
+  const found = new Map();
+  const visit = (item, path, depth) => {
+    if (found.size > 200 || depth > 8) return;
+    let kind = valueKind(item);
+    if (Array.isArray(item)) {
+      kind = "row";
+      path += "[]";
+    }
+    if (kind !== "object") {
+      const kinds = found.get(path) ?? new Map();
+      kinds.set(kind, (kinds.get(kind) ?? 0) + (kind === "row" ? item.length : 1));
+      found.set(path, kinds);
+    }
+    if (kind === "row") for (const entry of item) visit(entry, path, depth + 1);
+    else if (kind === "object")
+      for (const [key, entry] of Object.entries(item))
+        visit(entry, `${path}${path && "."}${keyOf(key)}`, depth + 1);
+  };
+  visit(value, "", 0);
+  return [...found].map(
+    ([path, kinds]) =>
+      `${path || "value"}: ${[...kinds].map(([kind, count]) => `${kind} ${count}`).join(", ")}`,
+  );
+}
+function parsed(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+/**
+ * How the bank answered one request: the names the request sent, and the keys
+ * of a JSON answer, each with the kinds of its values.
+ */
+export function answerLines(run, { path, status, type, sent, body, ...where }) {
+  const fields = parsed(sent) ?? Object.fromEntries(new URLSearchParams(sent ?? ""));
+  const answer = parsed(body);
+  const base = {
+    part: "answer",
+    path: nameOf(path) ?? "other",
+    status: Number.isInteger(status) ? status : 0,
+    type: /(?:json|html|pdf|xml|csv|plain|octet-stream)\b/u.exec(String(type))?.[0] ?? "other",
+  };
+  const packed = (part, items) => {
+    const chunks = [];
+    for (const item of items.map((value) => value.slice(0, 400))) {
+      const last = chunks.at(-1);
+      if (last && JSON.stringify([...last, item]).length <= MAX_LINE_LENGTH) last.push(item);
+      else chunks.push([item]);
+    }
+    return chunks.map((items) => lineOf({ ...run, ...where }, { ...base, of: part, items }));
+  };
+  const lines = [
+    ...packed("request", keysOf(fields)),
+    ...packed("answer", answer === undefined ? [] : keysOf(answer)),
+  ];
+  return (lines.length > 0 ? lines : [lineOf({ ...run, ...where }, base)]).slice(0, 12);
+}
 /**
  * `collector-trace` lines (ADR 0135): one part of the page each, split by size.
  * `total` counts what was read from the page and `unique` what is left without repeats;
