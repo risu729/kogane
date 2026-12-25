@@ -162,7 +162,7 @@ export function decimalFromString(text: string): DecimalResult {
   };
 }
 
-/** For constants and for text a validator already accepted: throws on invalid text instead of returning a result. */
+/** For constants in tests and fixtures only: throws on invalid text instead of returning a result. */
 export function decimalLiteral(text: string): ExactDecimal {
   const parsed = decimalFromString(text);
   if (!parsed.ok) throw new RangeError(`invalid decimal literal: ${parsed.error.code}`);
