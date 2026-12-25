@@ -643,7 +643,10 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
 
   test("a bank secret named in a workflow is refused", () => {
     const text = "jobs:\n  x:\n    env:\n      T: ${{ secrets.VPASS_PASSWORD }}\n";
-    expect(automationViolations([{ file: "x.yml", text }], ["VPASS_PASSWORD"])).toHaveLength(1);
+    expect(automationViolations([{ file: "x.yml", text }], ["VPASS_PASSWORD"])).toEqual([
+      "x.yml: reads secrets.VPASS_PASSWORD, which no Actions file may read",
+      "x.yml: names the collector secret VPASS_PASSWORD; CD never synchronises one",
+    ]);
   });
 
   test("the deploy Action's secret synchronisation is refused", () => {
@@ -654,18 +657,21 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
   describe("the secrets a release sends", () => {
     const step = (worker: string, input: string) =>
       [
-        `      - name: Deploy`,
+        "      - name: Deploy",
         `        id: cf-deploy-${worker}`,
-        `        uses: risu729/wrangler-deploy-action@v4.2.0`,
-        `        with:`,
-        `          mode: production`,
-        `          secrets-json: >-`,
+        "        uses: risu729/wrangler-deploy-action@v4.2.0",
+        "        with:",
+        "          mode: production",
+        "          secrets-json: >-",
         `            ${input}`,
         "",
       ].join("\n");
-    const check = (text: string, file = ".github/workflows/_deploy-workers.yml") =>
-      automationViolations([{ file, text }], secrets);
+    const check = (steps: string, file = ".github/workflows/_deploy-workers.yml") =>
+      automationViolations([{ file, text: `jobs:\n  release:\n    steps:\n${steps}` }], secrets);
     const relay = releaseSecretInput(RELEASE_SECRETS["st-george-worker"]!);
+    const allowed = step("st-george-worker", relay);
+    // A login the resource ledger does not list, so only the `secrets` rule sees it.
+    const login = "${{ secrets.ST_GEORGE_CREDENTIAL_JSON }}";
 
     test("each one is sent by its own Worker's cf step", () => {
       const sent = workflowSteps(deployWorkflow)
@@ -675,24 +681,41 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
     });
 
     test("none is a login", () => {
-      expect([...new Set(Object.values(RELEASE_SECRETS).map((secret) => secret.name))]).toEqual([
-        "RELAY_TOKEN",
-        "VPOINT_EMAIL_FORWARD_TO",
+      expect(Object.values(RELEASE_SECRETS).map(({ name, source }) => [name, source])).toEqual([
+        ["RELAY_TOKEN", "GLOBALPASS_RELAY_TOKEN"],
+        ["RELAY_TOKEN", "SBI_SHINSEI_RELAY_TOKEN"],
+        ["RELAY_TOKEN", "ST_GEORGE_RELAY_TOKEN"],
+        ["VPOINT_EMAIL_FORWARD_TO", "VPOINT_EMAIL_FORWARD_TO"],
       ]);
     });
 
     test("the exact input passes only in that Worker's step of the release workflow", () => {
-      expect(check(step("st-george-worker", relay))).toEqual([]);
+      expect(check(allowed)).toEqual([]);
       expect(check(step("globalpass-worker", relay))).toHaveLength(1);
       expect(check(step("vpass-json", relay))).toHaveLength(1);
-      expect(check(step("st-george-worker", relay), "x.yml")).toHaveLength(1);
+      expect(check(allowed, "x.yml")).not.toEqual([]);
     });
 
-    test("a login beside or instead of it is refused", () => {
-      const login = relay.replaceAll("ST_GEORGE_RELAY_TOKEN", "VPASS_PASSWORD");
-      expect(check(step("st-george-worker", login))).toHaveLength(2);
-      const both = `${step("st-george-worker", relay)}          x: \${{ secrets.VPASS_PASSWORD }}\n`;
-      expect(check(both)).toHaveLength(1);
+    test.each([
+      ["in place of the token", step("st-george-worker", login)],
+      ["as another input of the step", `${allowed}          x: ${login}\n`],
+      ["in the step's environment", `${allowed}        env:\n          secrets-json: ${login}\n`],
+      [
+        "in a following step without a name",
+        `${allowed}      - uses: risu729/wrangler-deploy-action@v4.2.0\n        with:\n          secrets-json: ${login}\n`,
+      ],
+      ["under a quoted key", `${allowed}      - with:\n          "secrets-json": ${login}\n`],
+      ["in another letter case", `${allowed}          Secrets-JSON: ${login.toLowerCase()}\n`],
+      ["through an index", `${allowed}          x: \${{ secrets['ST_GEORGE_CREDENTIAL_JSON'] }}\n`],
+      ["with every other secret", `${allowed}          x: \${{ toJSON(secrets) }}\n`],
+    ])("a login %s is refused", (_, steps) => {
+      expect(check(steps)).not.toEqual([]);
+    });
+
+    test("a literal value is refused", () => {
+      expect(
+        check(`${allowed}      - with:\n          "Secrets-Json": '{"A":"b"}'\n`),
+      ).toHaveLength(1);
     });
   });
 });

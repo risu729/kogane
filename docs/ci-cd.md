@@ -296,9 +296,15 @@ overwrites the Worker's value with the one set there.
   was copied when this started (owner, 2026-12-25 05:25 UTC).
 - **Change:** `gh secret set <name> --repo risu729/kogane --env production`. The
   next merge sends it. Running `Deploy` again for a commit that is already
-  recorded deploys nothing, so it sends nothing either.
-- **Remove:** delete it in GitHub, then on the Worker with the Cloudflare API.
-  Leaving it out of a release never deletes it.
+  recorded deploys nothing, so it sends nothing either. A relay token needs at
+  least 32 characters, and the forwarding address must be a verified Email
+  Routing destination.
+- **Remove:** delete it in GitHub, then on the Worker with
+  `wrangler secret delete NAME --name WORKER`. Leaving it out of a release never
+  deletes it.
+- **Other ways to set one,** such as `wrangler secret put`, last only until the
+  next release while GitHub has the value. A rollback sends the current value
+  too, except through the retained Wrangler steps.
 
 Everything else stays out of GitHub: the logins of banks, cards and other
 providers, including passkeys, saved sessions, member numbers and the address
@@ -331,7 +337,8 @@ does not name. The build leaves a cf build beside every Worker, and Wrangler
 ([run 51620227703](https://github.com/risu729/kogane/actions/runs/51620227703)
 failed on it). A later PR puts both fields back.
 
-Until the Action can pass `--force`, set a secret with
+Until the Action can pass `--force`, set a secret that is not one of the four
+[Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
 `wrangler`, not `dash` (read from the versions API on 2026-12-24), and
 `cf deploy` checks only a Worker marked `dash` or `api`.

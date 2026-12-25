@@ -343,29 +343,60 @@ export function releaseSecretInput({ name, source }: { name: string; source: str
   return `\${{ secrets.${source} && format('{{"${name}":{0}}}', toJSON(secrets.${source})) }}`;
 }
 
-/** A folded `secrets-json` input with its continuation lines. */
-const SECRETS_JSON = /^([ \t]*)secrets-json[ \t]*:[^\n]*(?:\n\1[ \t]+[^\n]*)*/gmu;
+/** The other secrets an Actions file may read; none belongs to a collector. */
+const WORKFLOW_SECRETS = new Set([
+  "CLOUDFLARE_API_TOKEN",
+  "CF_ACCESS_CLIENT_ID",
+  "CF_ACCESS_CLIENT_SECRET",
+]);
 
-/** Whether a step's `secrets-json` is exactly the one its Worker may send. */
-function sendsReleaseSecret(body: string): boolean {
-  const worker = /^cf-deploy-(.+)$/u.exec(field(body, "id"))?.[1] ?? "";
-  const secret = Object.hasOwn(RELEASE_SECRETS, worker) ? RELEASE_SECRETS[worker] : undefined;
-  if (!secret) return false;
-  const [step] = Bun.YAML.parse(body) as { with?: Record<string, unknown> }[];
-  return step?.with?.["secrets-json"] === releaseSecretInput(secret);
+/** Deploy steps whose `secrets-json` is exactly the one their Worker may send. */
+function releaseSecretSteps(text: string): number {
+  const workflow = Bun.YAML.parse(text) as {
+    jobs?: Record<string, { steps?: { id?: string; with?: Record<string, unknown> }[] }>;
+  } | null;
+  return Object.values(workflow?.jobs ?? {})
+    .flatMap((job) => job.steps ?? [])
+    .filter((step) => {
+      const worker = /^cf-deploy-(.+)$/u.exec(step.id ?? "")?.[1] ?? "";
+      const secret = Object.hasOwn(RELEASE_SECRETS, worker) ? RELEASE_SECRETS[worker] : undefined;
+      return secret !== undefined && step.with?.["secrets-json"] === releaseSecretInput(secret);
+    }).length;
+}
+
+/**
+ * Violations in how a workflow uses the `secrets` context. It works on the
+ * text, so that a key in another place, quoting or letter case (Actions ignores
+ * the case of input and secret names) cannot hide one.
+ */
+function secretUseViolations(file: string, text: string): string[] {
+  const errors: string[] = [];
+  const release = file === DEPLOY_WORKFLOW;
+  const code = text.replaceAll(/^[ \t]*#.*$/gmu, "");
+  const inputs = [...code.matchAll(/secrets-json/giu)].length;
+  if (inputs > 0 && inputs !== (release ? releaseSecretSteps(text) : 0))
+    errors.push(`${file}: a secrets-json input sends something RELEASE_SECRETS does not name`);
+  const allowed = new Set(WORKFLOW_SECRETS);
+  if (release) for (const { source } of Object.values(RELEASE_SECRETS)) allowed.add(source);
+  // `secrets:` is the key that hands them to a called workflow.
+  for (const [, use = ""] of code.matchAll(/(?<![\w-])secrets(?![\w:-])(\.\w+)?/giu))
+    if (!allowed.has(use.slice(1)))
+      errors.push(`${file}: reads secrets${use}, which no Actions file may read`);
+  return errors;
 }
 
 /**
  * No workflow may build a preview deployment or name an environment other than
  * `production` (unified plan 11 §1, acceptance G5-10), and no workflow or
- * automation script may name a collector secret (plan 12 §5, G5-17) outside the
- * exact inputs of `RELEASE_SECRETS`.
+ * automation script may name a collector secret (plan 12 §5, G5-17). The only
+ * exception is `RELEASE_SECRETS`, each in the exact input of its own Worker.
  */
 export function automationViolations(
   files: readonly { file: string; text: string }[],
   secretNames: readonly string[],
 ): string[] {
   const errors: string[] = [];
+  const released = new Set(Object.values(RELEASE_SECRETS).map((secret) => secret.name));
   for (const { file, text } of files) {
     // The YAML shape rules apply to workflows; the secret rule applies to every
     // file an Actions run executes, scripts included.
@@ -384,15 +415,10 @@ export function automationViolations(
           errors.push(`${file}: environment ${String(match[1])} is not part of this repository`);
       }
     }
-    let rest = text;
-    if (file === DEPLOY_WORKFLOW)
-      for (const { body } of workflowSteps(text))
-        if (sendsReleaseSecret(body))
-          rest = rest.replace(body, () => body.replace(SECRETS_JSON, ""));
-    if (workflow && /^[ \t]*secrets-json[ \t]*:/mu.test(rest))
-      errors.push(`${file}: a secrets-json input sends something RELEASE_SECRETS does not name`);
+    if (workflow) errors.push(...secretUseViolations(file, text));
     for (const name of secretNames) {
-      if (new RegExp(`\\b${name}\\b`, "u").test(rest))
+      if (file === DEPLOY_WORKFLOW && released.has(name)) continue;
+      if (new RegExp(`\\b${name}\\b`, "u").test(text))
         errors.push(`${file}: names the collector secret ${name}; CD never synchronises one`);
     }
   }
