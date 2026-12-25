@@ -265,6 +265,17 @@ repeated or contradicted markers leave the pending state unknown. This
 check is independent of the transaction history and never converts a
 pending item into a posted row.
 
+The terminal also answers the `term-deposit`
+[usage check](../../docs/adr/0152-usage-checks.md): does the owner hold an
+account of a kind the collector does not read
+([#1244](https://github.com/risu729/kogane/issues/1244))? A portfolio card
+without all four known labels (BSB, account number, account and available
+balance) is left out of the snapshot, the other accounts are collected as
+before, and the answer is `in_use`. It is `in_use` too, with the card collected
+as before, when a card has a further label or "term deposit" in its name, or
+when an account's page has no history tabs. A portfolio with only such cards, or
+a hidden card, still fails the run. A failed run answers nothing.
+
 If the snapshot contract rejects a history date, amount or other field,
 the Worker refuses the whole snapshot with `invalid-snapshot`. The failed
 terminal retains that reason without publishing any account rows.

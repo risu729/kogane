@@ -280,11 +280,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // St.George: account balances and the first page of each account's history;
   // dated history, term deposits, eStatements and other account kinds are not
-  // collected (docs/sources/st-george.md, #450).
+  // collected (docs/sources/st-george.md, #450). The portfolio of 2026-12-25
+  // held no term deposit (#1244). This catalogue describes offered types, not
+  // live holdings, so term_deposit stays not_collected; a usage check watches
+  // for the first account of another kind (usage-checks.ts).
   "st-george": [
     collected("balance", ["st-george-balances"]),
     partial("cash_movement", ["st-george-transactions"], 450),
-    missing("term_deposit", 450),
+    missing("term_deposit", 1244),
     missing("document", 450),
   ],
   // V Point: balances by kind with expiry, and history pages

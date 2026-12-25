@@ -532,9 +532,11 @@ export async function collectFromPage(
     // Before the extraction: a card it refuses is the one worth describing.
     await onStructure(page, { page: "portfolio" });
     stage("portfolio-extract");
-    const portfolio = await wait("portfolio-extract", () =>
+    const { accounts: portfolio, otherKind } = await wait("portfolio-extract", () =>
       page.evaluate(extractors.extractPortfolio),
     );
+    // The term deposit usage check (ADR 0152): any account of another kind.
+    let termDeposit = otherKind === false ? "unused" : "in_use";
     stage("portfolio-result-state");
     const portfolioState = await check();
     if (portfolioState.route !== "portfolio" || !portfolioState.portfolio) fail("unexpected-route");
@@ -573,6 +575,7 @@ export async function collectFromPage(
       if (projectedState.login) fail("session-expired");
       if (projectedState.route !== "transactions") fail("unexpected-route");
       if (!projected || projected.accountKey !== account.accountKey) fail("snapshot-shape");
+      if (projected.historyTabs !== true) termDeposit = "in_use";
       opened.push(details.href);
       accounts.push({
         accountKey: account.accountKey,
@@ -597,7 +600,7 @@ export async function collectFromPage(
     if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) fail("snapshot-limit");
     // Whatever happens on a further page, the accounts above are the result.
     await onCollected(page, opened).catch(() => {});
-    return { status: "success", snapshot };
+    return { status: "success", snapshot, termDeposit };
   } catch (error) {
     await keepNotices(page, onNotices, loginSubmitted);
     throw error;

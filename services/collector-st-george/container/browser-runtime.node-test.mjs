@@ -35,19 +35,23 @@ const login = `<form id="logonAction" method="POST" action="/ibank/logonActionSi
 const portfolio = "<ul id=acctSummaryList><li>synthetic account</li></ul>";
 const extractors = {
   extractPortfolio() {
-    return [
-      {
-        accountKey: "a".repeat(64),
-        label: "Synthetic account",
-        currentBalanceText: "$1.00",
-        availableBalanceText: "$1.00",
-        detailsUrl: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
-      },
-    ];
+    return {
+      accounts: [
+        {
+          accountKey: "a".repeat(64),
+          label: "Synthetic account",
+          currentBalanceText: "$1.00",
+          availableBalanceText: "$1.00",
+          detailsUrl: "https://ibanking.stgeorge.com.au/ibank/accountDetails.action?index=0",
+        },
+      ],
+      otherKind: false,
+    };
   },
   extractAccountDetails() {
     return {
       accountKey: "a".repeat(64),
+      historyTabs: true,
       transactions: [],
       historyState: "unknown",
       pendingState: "unknown",
@@ -250,6 +254,7 @@ test("normal form handlers run once and only schema projection leaves the browse
     ]);
     assert.equal(detailsGets, 1);
     assert.equal(result.snapshot.accounts[0].historyState, "unknown");
+    assert.equal(result.termDeposit, "unused");
     assert.equal("detailsUrl" in result.snapshot.accounts[0], false);
     assert.equal(JSON.stringify(result).includes(secret), false);
     assert.equal(JSON.stringify(result).includes("devicePrint"), false);

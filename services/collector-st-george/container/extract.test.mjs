@@ -46,14 +46,18 @@ async function withPage(path, html, action) {
 }
 
 test("hashes provider account identity consistently and parses only the canonical history table", async () => {
-  const accounts = await withPage(
+  const { accounts, otherKind } = await withPage(
     "/ibank/viewAccountPortfolio.html",
     '<ul id="acctSummaryList">' + card + "</ul>",
     (page) => page.evaluate(extractPortfolio),
   );
-  const detail = await withPage("/ibank/accountDetails.action?index=2", details, (page) =>
-    page.evaluate(extractAccountDetails),
+  const { historyTabs, ...detail } = await withPage(
+    "/ibank/accountDetails.action?index=2",
+    details,
+    (page) => page.evaluate(extractAccountDetails),
   );
+  assert.equal(otherKind, false);
+  assert.equal(historyTabs, false);
   const expectedKey = createHash("sha256")
     .update(["st-george", "123456", "12345678"].join("\0"))
     .digest("hex");
@@ -95,11 +99,12 @@ test("summary rows never expand the limit of 500 transactions or discard valid b
   ]) {
     const rows = before + transaction.repeat(count) + after;
     const table = history.replace(/<tbody>.*<\/tbody>/, "<tbody>" + rows + "</tbody>");
-    const detail = await withPage(
+    const { historyTabs, ...detail } = await withPage(
       "/ibank/accountDetails.action?index=2",
-      details.replace(history, table),
+      details.replace(history, table) + '<ul id="transhisttabs"></ul>',
       (page) => page.evaluate(extractAccountDetails),
     );
+    assert.equal(historyTabs, true);
     const accepted = count === 500;
     assert.equal(detail.historyState, accepted ? "observed" : "unknown");
     assert.equal(detail.transactions.length, accepted ? count : 0);
@@ -138,6 +143,35 @@ test("masked account identity and arbitrary scripted anchor are refused", async 
       },
     );
   }
+});
+
+test("an account of another kind is reported and costs the others nothing", async () => {
+  const read = (cards) =>
+    withPage(
+      "/ibank/viewAccountPortfolio.html",
+      '<ul id="acctSummaryList">' + cards + "</ul>",
+      (page) => page.evaluate(extractPortfolio),
+    );
+  const term =
+    '<li><h2><a href="term.action?index=3">Synthetic deposit</a></h2><dl><dt class="maturity-date">Matures</dt><dd>01/02/2030</dd></dl></li>';
+  for (const cards of [card + term, term + card, card + "<li>Something new</li>"]) {
+    const { accounts, otherKind } = await read(cards);
+    assert.equal(otherKind, true);
+    assert.deepEqual(
+      accounts.map(({ label }) => label),
+      ["Synthetic account"],
+    );
+  }
+  // One that has every known label is read as before, and still reported.
+  for (const odd of [
+    card.replace("</dl></li>", '<dt class="maturity-date">Matures</dt><dd>x</dd></dl></li>'),
+    card.replace("Synthetic account", "Term Deposit"),
+  ]) {
+    const { accounts, otherKind } = await read(odd);
+    assert.equal(otherKind, true);
+    assert.equal(accounts.length, 1);
+  }
+  await assert.rejects(read(term), /st-george-portfolio-unrecognized/);
 });
 
 test("a hidden account card cannot turn a partial portfolio into complete membership", async () => {

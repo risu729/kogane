@@ -22,8 +22,22 @@ export async function extractPortfolio() {
   // snapshot. Require the whole source list to be present and inspectable.
   if (cards.some((card) => !visible(card))) fail();
   if (cards.length < 1 || cards.length > 20) fail();
+  // The labels of a transaction or savings account's card. A card without all of
+  // them is an account of another kind, such as a term deposit: it is left out
+  // of the balances and reported, so that it costs the others nothing (#1244).
+  const labels = ["bsb-number", "account-number", "account-balance", "available-balance"];
+  let otherKind = false;
   const accounts = [];
   for (const card of cards) {
+    const terms = Array.from(card.querySelectorAll("dt"));
+    const known = labels.every((label) => terms.some((term) => term.classList.contains(label)));
+    if (
+      !known ||
+      terms.length !== labels.length ||
+      /term deposit/i.test(clean(card.querySelector("h2")))
+    )
+      otherKind = true;
+    if (!known) continue;
     const bsbText = clean(card.querySelector("dt.bsb-number + dd"));
     const numberText = clean(card.querySelector("dt.account-number + dd"));
     if (!/^[\d\s-]+$/.test(bsbText) || !/^[\d\s-]+$/.test(numberText)) fail();
@@ -66,8 +80,9 @@ export async function extractPortfolio() {
       detailsUrl: url.href,
     });
   }
+  if (accounts.length < 1) fail();
   if (new Set(accounts.map((account) => account.accountKey)).size !== accounts.length) fail();
-  return accounts;
+  return { accounts, otherKind };
 }
 
 export async function extractAccountDetails() {
@@ -185,6 +200,8 @@ export async function extractAccountDetails() {
   }
   return {
     accountKey,
+    // Both observed accounts had the history tabs; a term deposit need not.
+    historyTabs: document.querySelector("#transhisttabs") !== null,
     historyState,
     pendingState,
     openingBalanceText,
