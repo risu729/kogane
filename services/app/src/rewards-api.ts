@@ -33,12 +33,9 @@ import { d1Executor } from "../../../packages/read-model/src/d1";
 import {
   createRewardReader,
   OFFER_TERMS_UNREADABLE,
-  type OfferPage,
   type Page,
   type RewardHoldingView,
 } from "../../../packages/read-model/src/index";
-import { exchangeCandidates } from "../../../packages/domain/src/reward-exchange";
-import type { RewardExchange } from "../../../packages/observation-shared/src/reward-contract";
 import { pagedFields } from "../../../packages/observation-shared/src/paging-contract";
 import { assertMethod, HttpError, json, READ_METHODS } from "./http";
 import { rewardExpiryFromRead, rewardReadContext, rewardSimulationsFromRead } from "./rewards-read";
@@ -88,42 +85,7 @@ function bucketDto(bucket: RewardBucket): BucketDto {
   };
 }
 
-/**
- * What the holding would become under each stored offer that starts from its
- * programme, applied today. Nothing is computed from a set of offers that was
- * not read whole, as in `/offers/simulate`.
- */
-function exchangeDto(
-  view: RewardHoldingView,
-  membership: readonly MembershipState[],
-  offers: OfferPage,
-  now: number,
-): RewardExchange {
-  const { value: appliedOn, zone } = searchClock(now);
-  if (offers.coverage.truncated)
-    return { appliedOn, zone, candidates: [], reasonCode: "offer_set_too_large" };
-  const candidates = exchangeCandidates(view.holding, offers.rows, membership, appliedOn, zone);
-  const withheld = offers.withheld.some(
-    (offer) => offer.sourceProgramRef === view.holding.programId,
-  );
-  return {
-    appliedOn,
-    zone,
-    candidates,
-    reasonCode: withheld
-      ? OFFER_TERMS_UNREADABLE
-      : candidates.length === 0
-        ? "no_stored_offer"
-        : null,
-  };
-}
-
-function holdingDto(
-  view: RewardHoldingView,
-  membership: readonly MembershipState[],
-  offers: OfferPage,
-  now: number,
-) {
+function holdingDto(view: RewardHoldingView, membership: readonly MembershipState[]) {
   // A page lists whole holdings (ADR 0128, amendment of 2026-11-22), so the
   // totals are over every current bucket of the holding.
   const summary = summarizeHolding(view.holding, view.qualification);
@@ -172,7 +134,6 @@ function holdingDto(
       cashLikeRedemptionEstimate: null,
       reasonCode: "no_offer_named",
     },
-    exchange: exchangeDto(view, membership, offers, now),
     release: REWARD_POLICY_RELEASE,
   };
 }
@@ -258,10 +219,8 @@ export async function readRewardRoute(
     // page's bucket bound is refused, not cut.
     if ("refused" in holdings) throw new HttpError(413, "result_limit_exceeded");
     const { nextOffset } = holdings.coverage;
-    const offers = await reader.offers({ offset: 0 });
-    const now = Date.now();
     return {
-      ...pageEnvelope(holdings, (view) => holdingDto(view, membership, offers, now)),
+      ...pageEnvelope(holdings, (view) => holdingDto(view, membership)),
       // ADR 0128: the page counts holdings; `coverage.nextOffset` is the same
       // position, deprecated.
       ...pagedFields({
