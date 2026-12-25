@@ -1,10 +1,11 @@
 # ADR 0160 – Collectors read their login from Recludat at sign-in
 
-- Status: proposed until the PR merges. The owner chose decision 1 on
-  2026-12-25: at 03:38 UTC a Worker binding with the address in Kogane's
-  configuration and no list of sites in Recludat, and at 05:17 UTC the check of
-  the calling Worker. The entrypoint's name, its other properties, decisions 2
-  to 8 and the order are an agent's design. Nothing is built yet.
+- Status: proposed until the PR merges. The owner chose the main points of
+  decision 1 on 2026-12-25: at 03:38 UTC a Worker binding with the address in
+  Kogane's configuration and no list of sites in Recludat, and at 05:17 UTC a
+  check of the calling Worker. How the caller is checked (Cloudflare's identity
+  token), the entrypoint's name, its other properties, decisions 2 to 8 and the
+  order are an agent's design. Nothing is built yet.
 - Date: 2026-12-25 UTC
 - Scope: how a collector gets a provider's username, password or passkey
   signature. Session keys, relay tokens and device identifiers stay Worker
@@ -36,8 +37,8 @@ issuer, before Recludat existed.
   kept in two places.
 - Read at sign-in through a Worker binding, with the address in Kogane's
   configuration. Chosen by the owner.
-- As the check of the caller, the binding alone, or also Cloudflare's identity
-  token of the calling Worker. The owner chose both.
+- With or without a check in Recludat of which Worker calls. The owner chose the
+  check, with no stored key and with each new collector registered in Recludat.
 
 ## Decision
 
@@ -89,9 +90,9 @@ issuer, before Recludat existed.
    signature is in hand and before it is submitted. Some write it before the
    site's challenge today.
 
-8. A returned value or token stays in memory. It is registered with the trace as
-   a secret and never stored or logged, and neither is the body of the sign-in
-   request.
+8. A returned value stays in memory, and the identity token is sent only to
+   Recludat. Both are registered with the trace as secrets and never stored or
+   logged, and neither is the body of the sign-in request.
 
 Collectors move one at a time, each in its own PR, Yodobashi first. A collector
 that has not moved keeps its Worker secrets. The code never reads both. An old
