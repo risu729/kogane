@@ -49,7 +49,9 @@ such an inquiry is refused and the last accepted snapshot stays current with its
 older capture time. No expiry calculation, reward promotion, history, collector
 or scheduled account access follows from this registration. The
 [amendment of 2026-12-24](#amendment-2026-12-24-utc--collection) adds the
-collector.
+collector, and the
+[amendment of 2026-12-25](#amendment-2026-12-25-utc--through-days-in-the-expiry-list)
+the reward promotion.
 
 ## Verification
 
@@ -113,8 +115,10 @@ The history is in use already, and issue 498 is the work.
 the reader learns that layout; the last accepted balance stays, with its older
 capture time. The same holds, under `inquiry-unsupported`, for the consequences
 listed above, such as a different number of dated basic rows after 31 March. No
-reward claim is promoted, so the through-days stay on the basic observation. The
-sign-in from a new browser remains unproven until the first production run.
+reward claim is promoted, so the through-days stay on the basic observation; the
+[amendment of 2026-12-25](#amendment-2026-12-25-utc--through-days-in-the-expiry-list)
+changes that. The sign-in from a new browser remains unproven until the first
+production run.
 
 **Verification.** Offline Chromium tests drive the real browser module through
 the three hosts, the form guards, a rejected sign-in, a verification request and

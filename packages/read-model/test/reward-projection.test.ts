@@ -239,10 +239,10 @@ describe("the stored buckets against the seeded rules", () => {
     ]);
   });
 
-  test("WESTER lists each dated part of the basic points under its own day", () => {
+  test("WESTER lists each dated part of the basic points under its own day, or as unknown", () => {
     const dated = [
       ["row-1", "480", "2096-03-31"],
-      ["row-2", "720", "2097-03-31"],
+      ["row-2", "720", null],
     ] as const;
     const rows = projection(
       rules,
@@ -254,7 +254,9 @@ describe("the stored buckets against the seeded rules", () => {
           `wester:member:points:basic:${row}`,
           "regular",
           { coefficient, scale: 0 },
-          { kind: "local-date", value, zone: "Asia/Tokyo", basis: "provider" },
+          value === null
+            ? { kind: "unknown", reasonCode: "provider_expiry_unparsed" }
+            : { kind: "local-date", value, zone: "Asia/Tokyo", basis: "provider" },
         ),
       ),
     ).filter((entry) => entry.programId === "program:wester");
