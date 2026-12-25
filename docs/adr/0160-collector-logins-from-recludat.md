@@ -63,18 +63,13 @@ issuer, before Recludat existed.
    ```
 
 2. The code can't name another site: no call takes an address, an item ID or a
-   search text. Recludat returns the items that fit the address and that are
-   meant for the calling Worker: a text field named `kogane` on the item holds
-   that Worker's ID. Several accounts of one site carry the same ID and are all
-   returned, told apart by their username. A collector signs in to each of them,
-   or ends before any sign-in if it is written for one account. It never takes
-   the first silently. The binding may also name extra fields to return, such as
-   a branch number.
+   search text. Recludat picks the item by the address. If several fit, a text
+   field named `kogane` on the item marks the one to use. Otherwise Recludat
+   returns a closed status and never guesses.
 
-   The first release of the entrypoint uses the field only to choose between
-   several fitting items. The shared reader works with both forms, and no
-   binding of Kogane sends the properties `many` and `name`, which only the
-   first form knows.
+   The binding may also name extra fields to return, such as a branch number, or
+   ask for every marked item where one provider has several logins. The mark's
+   value then names the connection.
 
 3. A passkey is used by asking Recludat for a signature. The private key never
    reaches Kogane.
@@ -110,19 +105,18 @@ owner's approval for that deletion.
 
 ## Consequences
 
-- Whoever can deploy Kogane can read every login that carries the ID of one of
-  its Workers. With the first form of the entrypoint, that is any login in the
-  vault, by changing the address in the configuration; the owner accepted that
-  with decision 1. Both include every agent that merges here, because a merge
-  deploys.
+- Whoever can deploy Kogane can read any login in the vault by changing the
+  address in the configuration, not only the logins Kogane uses. This includes
+  every agent that merges here, because a merge deploys. The owner accepted the
+  first sentence with decision 1.
 - A changed password is used at the next sign-in without any step in Kogane.
 - A new collector, or one whose Worker is created again, has to be listed in
-  Recludat, and its new ID written into its vault items, before it can sign in.
+  Recludat before it can sign in.
 - When Recludat or Bitwarden is down, every collector that has to sign in fails
   that run. A lost connection to Bitwarden needs the owner to connect it again.
-- The `kogane` field and the addresses of an item can be edited in the vault,
-  also by an AI client that the owner lets use Recludat. A collector that can
-  see which account it reached compares it with the expected one.
+- The mark and the addresses of an item can be edited in the vault, also by an
+  AI client that the owner lets use Recludat. A collector that can see which
+  account it reached compares it with the expected one.
 - JAL Mileage Bank, Mobile Suica and MyJCB's passkey connections load the
   private key into the browser today. They need a way to answer the page with
   Recludat's signature, which is untried.
@@ -130,23 +124,48 @@ owner's approval for that deletion.
   compares a digest of its login before it takes the lease. The PRs that move
   them say how they meet decisions 4 and 8.
 
-## First production runs
+## Open until the first production run
 
 - [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
   is live since 2026-12-25 08:32 UTC and lists the IDs of the Yodobashi, WESTER,
-  Recruit and Smart EX Workers.
-- Kogane's release deployed the binding on 2026-12-25 at 09:23 UTC. Its deploy
-  token has no rights on the vault Worker and needed none.
-- The Yodobashi Worker read its login at 09:29 and 09:38 UTC, each time at the
-  first attempt and within four seconds. Both runs then ended before a sign-in
-  for a reason of
-  [the provider's](../sources/yodobashi.md#browser-run-visits-2026-12-25-utc).
+  Recruit and Smart EX Workers. No Worker of Kogane has called it yet.
+- Kogane's release has not been tried with this binding. Its deploy token gets
+  no rights on the vault Worker. If the binding can't be deployed that way, or
+  needs more than decision 1 says, the owner decides again.
 - Identity tokens are in beta. If the check of the calling Worker fails in use,
   the owner decides on another way, and no shared key is added before that.
 
 ## Verification
 
-The shared reader and Yodobashi's collector are tested with a synthetic vault;
-the runs above are the only ones against the real one. The claims about the
-other collectors were checked against the code. Each collector's PR records its
-first run through Recludat.
+The shared reader and Yodobashi's collector are tested with a synthetic vault
+only. The claims about the other collectors were checked against the code. Each
+collector's PR records its first run through Recludat.
+
+## Amendment 2026-12-25 UTC — the `kogane` field names the collector
+
+Recludat's project is changing the entrypoint, and this record follows it. The
+owner's two choices in decision 1 stay as they are. The rest is an agent's
+design, like decision 2.
+
+- **Selection.** Decision 2 used the `kogane` field only to choose between
+  several fitting items. In the coming form it holds a Worker ID, and Recludat
+  returns only the fitting items that carry the ID of the calling Worker. The
+  properties `many` and `name` go away. No binding of Kogane sends either.
+- **Several accounts.** Accounts of one site carry the same ID and are all
+  returned, told apart by their username. A collector signs in to each of them,
+  or ends before any sign-in if it is written for one account. It never takes
+  the first silently.
+- **Consequences.** A new collector, or one whose Worker is created again, also
+  needs its ID written into its vault items. Whoever can deploy Kogane can then
+  read the logins that carry the ID of one of its Workers, instead of any login.
+- **Transition.** The shared reader works with both forms, so neither project
+  has to release first.
+
+First production runs, 2026-12-25:
+
+- Kogane's release deployed the binding at 09:23 UTC. Its deploy token has no
+  rights on the vault Worker and needed none.
+- The Yodobashi Worker read its login at 09:29 and 09:38 UTC, each time at the
+  first attempt and within four seconds. The check of the calling Worker
+  accepted it. Both runs then ended before a sign-in for a reason of
+  [the provider's](../sources/yodobashi.md#browser-run-visits-2026-12-25-utc).

@@ -84,23 +84,35 @@ async function checkForm(page: Page, ...expected: Parameters<typeof loginForm>):
     throw new YodobashiFailure("login-form-unsupported");
 }
 
+/** What the guard let through or stopped. */
+interface LoginGuard {
+  /** Set just before the click. The page may not submit its form by itself. */
+  armed: boolean;
+  stopped: number;
+}
+
 async function fillLogin(
   page: Page,
   { memberId, password, beforeLogin }: Credentials,
+  guard: LoginGuard,
 ): Promise<void> {
   await checkForm(page, "", "", false);
   await page.type("#memberId", memberId);
   await checkForm(page, memberId, "", false);
   await page.type("#password", password);
   await checkForm(page, memberId, password, false);
+  // A page that tried to submit by itself is not the checked form.
+  if (guard.stopped) throw new YodobashiFailure("login-form-unsupported");
   await beforeLogin();
 }
 
 async function submitLogin(
   page: Page,
   { memberId, password }: Credentials,
+  guard: LoginGuard,
   repeated: Promise<never>,
 ): Promise<void> {
+  guard.armed = true;
   const [answered] = await Promise.all([
     Promise.race([page.waitForNavigation(NAV), repeated]),
     checkForm(page, memberId, password, true),
@@ -143,10 +155,12 @@ export async function openSession(
       stopWaiting = () => reject(new YodobashiFailure(answered));
     });
     repeated.catch(() => {});
+    const guard: LoginGuard = { armed: false, stopped: 0 };
     await guardSingleSubmit(page, LOGIN_POST, {
+      allowed: () => guard.armed,
       onSubmit: (sent) => trace.count("login-posts", sent),
       onRepeat: (blocked) => {
-        trace.count("login-repeats-blocked", blocked);
+        trace.count("login-repeats-blocked", (guard.stopped = blocked));
         // A stopped repeat leaves the navigation open until its time limit.
         stopWaiting();
       },
@@ -162,15 +176,21 @@ export async function openSession(
     });
     return {
       async signIn() {
-        // Only the last of the three steps can submit anything, so its code
-        // alone means that the provider may have received the login.
+        // The guard lets a login leave in the last of the three steps only, so
+        // a failure of the first two has used no sign-in.
         await step(trace, "login-page", "login-not-sent", () => openLogin(page), page);
-        await step(trace, "login-form", "login-not-sent", () => fillLogin(page, credentials), page);
+        await step(
+          trace,
+          "login-form",
+          "login-not-sent",
+          () => fillLogin(page, credentials, guard),
+          page,
+        );
         await step(
           trace,
           "member-login",
           "login-unconfirmed",
-          () => submitLogin(page, credentials, repeated),
+          () => submitLogin(page, credentials, guard, repeated),
           page,
         );
         await step(trace, "account-page", "navigation-failed", () => openAccount(page), page);

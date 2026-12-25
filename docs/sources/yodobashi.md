@@ -98,26 +98,6 @@ ordinary inquiry link before [collector registration](../new-collectors.md).
 Stop at an unexpected challenge, account choice or write requirement.
 A working desktop visit gives no evidence of a deployed collection.
 
-### Browser Run visits, 2026-12-25 UTC
-
-Two requested collections, at 09:29 and 09:38 UTC, opened the account page and
-got no response within 30 seconds, not even the redirect to the sign-in page. No
-login was submitted, and no value was typed.
-
-The likely cause is the browser's user agent. These visits to public pages
-through Cloudflare's Browser Rendering API used no login:
-
-| User agent | Account page |
-| --- | --- |
-| `HeadlessChrome`, which the `BROWSER` binding sends | No response within 12 seconds, two of two visits (one on the sign-in page) |
-| Ordinary Chrome on Windows or Linux | Sign-in form within two seconds, every visit |
-
-The provider therefore seems to hold back a browser that says it is automated.
-Naming another browser would hide that, which
-[the collector guide](../new-collectors.md#1-order-of-work) leaves to the owner.
-Until the owner decides, no further collection is requested and the schedule
-stays disabled.
-
 A 16:31 UTC follow-up checked the scope of the assisted visit. Only a
 password re-entry in an established profile was confirmed. The public
 [sign-in page](https://order.yodobashi.com/yc/login/index.html) also has
@@ -146,6 +126,26 @@ history page redirected to `/yc/login/index.html`.
 No CAPTCHA was visible before a submit. The page loads a script whose path
 (`/akam/`) belongs to Akamai, so a refusal after a submit is possible. The page
 after a fresh sign-in, a rejected sign-in and any challenge remain unobserved.
+
+### Browser Run visits, 2026-12-25 UTC
+
+Two requested collections, at 09:29 and 09:38 UTC, opened the account page and
+got no response within 30 seconds, not even the redirect to the sign-in page. No
+login was submitted, and no value was typed.
+
+The likely cause is the browser's user agent. These visits to public pages
+through Cloudflare's Browser Rendering API used no login:
+
+| User agent | Account page |
+| --- | --- |
+| `HeadlessChrome`, which the `BROWSER` binding sends | No response within 12 seconds, two of two visits (one on the sign-in page) |
+| Ordinary Chrome on Windows or Linux | Sign-in form within two seconds, every visit |
+
+The provider therefore seems to hold back a browser that says it is automated.
+Naming another browser would hide that, which
+[the collector guide](../new-collectors.md#1-order-of-work) leaves to the owner.
+Until the owner decides, no further collection is requested and the schedule
+stays disabled.
 
 ### Account inquiry projection
 

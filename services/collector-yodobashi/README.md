@@ -21,8 +21,8 @@ sent to the provider:
 
 | Code | Meaning |
 | --- | --- |
-| `login-none` | No active vault item matches the sign-in page, or none carries this Worker's ID in its `kogane` field |
-| `login-several` | More than one matches. This collector reads one account, and signing in to the first would leave another uncollected without a sign of it |
+| `login-none` | No active vault item matches the sign-in page |
+| `login-several` | More than one matches, and not exactly one is marked with the `kogane` field. This collector is written for one account, so it does not take the first of several |
 | `login-missing` | The item has no username or no password |
 | `login-unsupported` | The vault can't evaluate the item, a value has a line break or another control character, or the answer has an unknown form |
 | `login-refused` | The vault does not accept this Worker or its binding |

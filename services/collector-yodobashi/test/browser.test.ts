@@ -214,6 +214,27 @@ test("a provider that does not answer is told apart from an unconfirmed sign-in"
   expect(lines.join("\n")).not.toContain("member-login");
 });
 
+test("a page that submits its form by itself sends nothing", async () => {
+  const early = `document.querySelector("#password").addEventListener("input", (event) =>
+    event.target.form.submit(), { once: true })`;
+  form = `${FORM}<script>${early}</script>`;
+  let recorded = 0;
+  const session = await open({ beforeLogin: async () => void recorded++ });
+  expect(await code(session.signIn())).toBe("login-form-unsupported");
+  await session.close();
+  await run.closed();
+  expect([posts, recorded]).toEqual([[], 0]);
+});
+
+test("a submitted login without an answer is unconfirmed and not sent again", async () => {
+  login = { accepted: false, silent: true };
+  const session = await open({}, 2_000);
+  expect(await code(session.signIn())).toBe("login-unconfirmed");
+  await session.close();
+  await run.closed();
+  expect(posts).toHaveLength(1);
+});
+
 test("nothing is submitted once the run may no longer sign in", async () => {
   const session = await open({
     beforeLogin: async () => {
