@@ -8,7 +8,7 @@ import { parseJsonc } from "./jsonc";
 describe("alarm activation configuration", () => {
   test("all 14 prior jobs are preserved, manual/email sources stay disabled", () => {
     expect(jobs.filter((j) => j.enabled)).toHaveLength(14);
-    expect(new Set(jobs.map((j) => j.id)).size).toBe(24);
+    expect(new Set(jobs.map((j) => j.id)).size).toBe(25);
     for (const job of jobs) {
       expect(validPattern(job.pattern)).toBe(true);
       if (!job.supported) expect(job.enabled).toBe(false);
@@ -60,6 +60,11 @@ describe("alarm activation configuration", () => {
       supported: true,
       pattern: { time: "08:00" },
     });
+    expect(jobs.find((j) => j.id === "mufg-card")).toMatchObject({
+      enabled: false,
+      supported: true,
+      pattern: { time: "08:15" },
+    });
     expect(jobs.find((j) => j.id === "st-george")?.pattern).toMatchObject({ time: "06:35" });
   });
   test("migration seeds exactly the reviewed jobs and provenance without arming", () => {
@@ -86,6 +91,9 @@ describe("alarm activation configuration", () => {
       readFileSync("packages/storage-d1/migrations/core/0172_yodobashi_schedule.sql", "utf8"),
     );
     db.exec(readFileSync("packages/storage-d1/migrations/core/0174_smart_ex_schedule.sql", "utf8"));
+    db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0178_mufg_card_schedule.sql", "utf8"),
+    );
     const seeded = db
       .query(
         "SELECT id,pattern_json,enabled,next_nominal_at,next_run_at FROM collection_schedules ORDER BY id",

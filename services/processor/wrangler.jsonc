@@ -186,6 +186,11 @@
       "service": "kogane-smart-ex-collector",
       "entrypoint": "ScheduledCollection",
     },
+    {
+      "binding": "SCHEDULE_MUFG_CARD",
+      "service": "kogane-mufg-card-collector",
+      "entrypoint": "ScheduledCollection",
+    },
   ],
   "durable_objects": { "bindings": [{ "name": "SCHEDULE_ALARMS", "class_name": "ScheduleAlarm" }] },
   "migrations": [{ "tag": "alarm-v1", "new_sqlite_classes": ["ScheduleAlarm"] }],

@@ -60,7 +60,8 @@ Option 3.
     A check that stopped running, broke or was misnamed ends here.
 - `in_use` and `overdue` make an enabled job `degraded`, below `failing` and
   `needs-owner`. The daily review reads this view, so a new holding is seen the
-  next morning. A disabled or manual job lists its checks and stays `disabled`.
+  next morning. A disabled or manual job lists its checks and stays `disabled`
+  ([amended](#amendment-2026-12-24-utc--a-disabled-job-leaves-out-checks-that-never-ran)).
 - A scope that stops answering while others go on is `overdue`, or still
   `in_use`, until it is 70 days behind the check's newest answer. By then it is
   a closed card or connection and is left out.
@@ -87,3 +88,12 @@ artifacts for each answer, leaving the run, its units and its reports as without
 the check; an undeclared source; two scopes; runs registered out of order and
 twice; a failed run without artifacts; the states, their ageing and their effect
 on the job; a disabled job; and the two tables' agreement with the catalogue.
+
+## Amendment 2026-12-24 UTC — a disabled job leaves out checks that never ran
+
+New collectors start with a disabled schedule, so each of their checks read
+`overdue` in the status view before a first run could answer it. Nothing runs a
+disabled job on a schedule, so it is not late, and with 25 jobs those entries
+took the view past the 8 KB an MCP client shows. A disabled job now leaves out a
+check that no run ever answered. Once a requested run answers, also when it
+could not tell, the check is listed as before. The state of a job is unchanged.

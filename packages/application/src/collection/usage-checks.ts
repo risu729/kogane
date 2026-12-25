@@ -35,6 +35,11 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   // The reader takes only a zero here, so a first point also fails the run.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
   yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
+  "mufg-card": [
+    { check: "other-payment-method", type: "card_statement", issue: 458 },
+    { check: "revolving-plan", type: "card_statement", issue: 458 },
+    { check: "unconfirmed-usage", type: "card_usage", issue: 458 },
+  ],
 };
 
 /**
@@ -71,6 +76,13 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     cash_movement: "to_build",
     position: "to_build",
     reward_balance: "to_build",
+  },
+  // Files exist for every bill, and the owner holds points.
+  "mufg-card": {
+    document: "in_use",
+    reward_balance: "in_use",
+    reward_activity: "in_use",
+    reward_expiry: "in_use",
   },
   myjcb: {
     card_usage: "to_build",

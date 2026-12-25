@@ -5,6 +5,7 @@
 - Date: 2026-12-21 UTC
 - Amended: 2026-12-24 UTC,
   [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines)
+  and [collection](#amendment-2026-12-24-collection)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -111,3 +112,60 @@ overseas cells must still be blank.
 
 CORE 0177 moves the snapshot policy to 1.0.1. No capture was stored under
 1.0.0, so nothing is parsed again.
+
+## Amendment 2026-12-24: collection
+
+- Status: proposed
+- Scope: [My Digital Connect](https://github.com/risu729/kogane/issues/458),
+  after the owner asked at about 14:00 UTC to move the open issues forward.
+
+**Context.** The reader has no collector. The owner has three login IDs, each
+with one card. The
+[sign-in and the month pages](../sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months)
+were observed on 2026-12-24 for one of them. The owner also asked at 14:02 UTC
+that a scheduled run notices when something left out comes into use
+([ADR 0152](0152-usage-checks.md)).
+
+**Options considered.**
+
+- Post the sign-in and the month forms over plain HTTP. A month request with a
+  hidden value of our own was refused, and the sign-in page carries a script
+  that looks like bot detection. Imitating it is ruled out.
+- Answer the dialog with the birth month. The issuer changes that fact in spring
+  2027; the phone digits stay.
+- One Worker or one job per login. The logins share the pages, the parsers and
+  the release, and separate runs would sign in at the same time.
+- One Browser Run Worker that takes the logins in turn.
+
+**Decision.** The last option, in `kogane-mufg-card-collector`. One secret lists
+the logins with the operator's alias for each card. Every login gets a browser
+of its own, so no session carries over. Each signs in once. The page itself
+sends the password twice for that, in a background check and in the form post; a
+guard on its requests refuses any further one, and holds the form post back
+unless the page's checks were answered without an error. A refusal the page
+states concerns that login only, unless it speaks of a code or an identity
+check. A challenge on any page, an unfamiliar form or
+an outcome the page does not state stops the run before the next login.
+
+A scheduled run reads the overview and the two newest confirmed months, because
+a confirmed bill does not change; a requested run reads every month offered. A
+month is stored only when its lines add up to the billed total. CORE 0178 seeds
+the daily job disabled.
+
+What is left out is watched per card by three usage checks: payment methods
+other than `通常払い`, the registered revolving plan, and the unconfirmed month.
+Points have no check: the owner already holds some, so
+[the issue](https://github.com/risu729/kogane/issues/458) tracks their expiry
+and history.
+
+**Consequences.** The unconfirmed month is reported as in use from the first
+purchase until its bill is confirmed, which is when its lines are stored. A
+foreign purchase, an instalment, a refund or a second cardholder refuses that
+month and the run says so. The other two cards may show a layout that was never
+seen. The sign-in from Browser Run remains unproven until the first production
+run.
+
+**Verification.** Offline Chromium tests drive the real browser module through
+the sign-in, its refusals, a page that repeats its post, both hosts and the
+month pages. Worker tests check the terminal, its codes, the secret's shape and
+the log. A Processor test registers and publishes a run of this collector.

@@ -51,6 +51,7 @@ and buckets are in [`../infra/resources.md`](../infra/resources.md).
 | [WESTER Points](../services/collector-wester-points/README.md) | `kogane-wester-collector` | **Entire collection** | **Browser Run** via the `BROWSER` binding | One normal form login across three hosts whose pages redirect by script, and one read-only DOM inquiry | Worker lease, validation, trace and R2 |
 | [Yodobashi Gold Point](../services/collector-yodobashi/README.md) | `kogane-yodobashi-collector` | **Entire collection** | **Browser Run** via the `BROWSER` binding | One normal form login, the dated account total and the empty-history check | Worker lease, validation, trace and R2 |
 | [Smart EX](../services/collector-smart-ex/README.md) | `kogane-smart-ex-collector` | **Entire collection** | **Browser Run** via the `BROWSER` binding | One normal form login, one search of the usage history, the menu link that signs in to the travel site in a new tab, and read-only DOM inquiries | Worker lease, validation, trace and R2 |
+| [My Digital Connect](../services/collector-mufg-card/README.md) | `kogane-mufg-card-collector` | **Entire collection** | **Browser Run** via the `BROWSER` binding | The login form with its second dialog, script-driven moves between two hosts, and month pages that open only through the page's own form | Worker lease, validation, trace and R2 |
 
 Each row summarizes the `Runtime profile` section of that collector's README.
 For the nine collectors from Mizuho Bank down, that section also records the
