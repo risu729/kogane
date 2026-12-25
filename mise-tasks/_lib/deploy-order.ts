@@ -363,9 +363,12 @@ export function automationViolations(
   return errors;
 }
 
-/** Every distinct secret name the resource ledger records for any Worker. */
+/** Secrets the Vpass collector reads (`services/collector-vpass/src/worker.ts`) without declaring them. */
+const UNDECLARED_COLLECTOR_SECRETS = ["VPASS_ID", "VPASS_PASSWORD"];
+
+/** Every distinct secret name the resource ledger records for any Worker, and the ones above. */
 export function collectorSecretNames(resources: unknown): string[] {
-  const names = new Set<string>();
+  const names = new Set<string>(UNDECLARED_COLLECTOR_SECRETS);
   const directories = (
     resources as { directories?: { workers?: { requiredSecretNames?: string[] }[] }[] }
   ).directories;

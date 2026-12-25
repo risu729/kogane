@@ -195,11 +195,10 @@ describe("import boundaries", () => {
   });
 
   test("an open experiment is on the PoC side of the boundary", () => {
-    // U04 isolated the runtime probes under experiments/; EXPERIMENT.md
-    // promises that no service or package imports them, and the guard is
-    // what keeps the promise.
+    // No service or package may import an experiment, and the guard is what
+    // keeps it that way.
     const forbidden =
-      'import { RuntimeProbeContainer } from "../../../experiments/cloudflare-runtime-probe/src/index.ts";';
+      'import { runConformance } from "../../../experiments/d1-conformance/src/runner.ts";';
     expect(
       boundaryViolations("services/collector-globalpass/src/worker.ts", forbidden).map(
         (violation) => violation.rule,
@@ -214,7 +213,7 @@ describe("import boundaries", () => {
     // allowed way.
     const allowed =
       'import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";';
-    expect(boundaryViolations("experiments/tamia-tcp-bridge/src/index.ts", allowed)).toEqual([]);
+    expect(boundaryViolations("experiments/d1-conformance/src/worker.ts", allowed)).toEqual([]);
   });
 
   test("every rule is exercised by the repository-wide checks above", () => {
