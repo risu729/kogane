@@ -1757,24 +1757,31 @@ of ADR 0088, which the collection quality page asks for; `offset` with it is
 `400 invalid_request`. The account view carries each account's stored label,
 under `data` like every page read, and its audit record counts the cells it
 read, never an account (a summary page is truncated while more lines follow).
-`view: "status"` takes no `source`, no `offset` and no `detail`, being compact
-already (any of them is `400 invalid_request`) and answers
-`GET /api/collection-quality?view=status`: whether anything is stuck, in about 5
-KB, one line per configured job with `enabled`, `lastRun` (`at`, `status`,
-`failureCode`, and `recovered` when a successful fetch run of the job's source
-completed after the failed receipt and before the next one, whether or not its
-parses have published yet), `lastSuccessAt`, `failuresSinceSuccess` (from the
-newest 100 receipts, else `"100+"`), `failureCode`, a closed `state` (`ok`,
-`degraded`, `failing`, `needs-owner`, `disabled`) and `notPublishing` (each
-dataset whose newest capture has no published parse, with its units, newest
-parsed capture, age and the cells' reasons). A job whose source has
+`view: "status"` takes no `source` (`400 invalid_request`) and answers
+`GET /api/collection-quality?view=status`: whether anything is stuck, one line
+per configured job. Its summary counts every job in `states`, lists the jobs
+that need somebody first (`needs-owner`, `failing`, `degraded`, `ok`,
+`disabled`), leaves out a key with nothing to report, and is paged by `offset`
+like the other summaries: up to 50 lines and 8,192 bytes, `coverage.nextOffset`
+for the next page. `detail: "full"` is every line whole, unpaged (`offset` with
+it is `400 invalid_request`), which the collection quality page asks for. A line
+has `lastRun` (`at`, `status`, `failureCode`, and `recovered` when a successful
+fetch run of the job's source completed after the failed receipt and before the
+next one, whether or not its parses have published yet), `lastSuccessAt`,
+`failuresSinceSuccess` (from the newest 100 receipts, else `"100+"`),
+`failureCode`, a closed `state` (`ok`, `degraded`, `failing`, `needs-owner`,
+`disabled`) and `notPublishing` (each dataset whose newest capture has no
+published parse, with its units, newest parsed capture, age and the cells'
+reasons). A job whose source has
 [usage checks](collection.md#usage-checks-adr-0152) also carries
 `uncollectedUse`: the data Kogane does not collect that is `in_use`, or whose
-check is `unreadable` or `overdue`, with the issue to take up. A disabled job
-leaves out a check that no run ever answered. Its audit record
-counts the job lines. The rules are
+check is `unreadable` or `overdue`, with the issue to take up. The summary names
+the checks no run ever answered in `neverAnswered` instead, and a disabled job
+leaves them out. Its audit record counts the page's job lines. The rules are
 [ADR 0045's amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job),
-accepted in [#1451](https://github.com/risu729/kogane/pull/1451). Prefer it to
+accepted in [#1451](https://github.com/risu729/kogane/pull/1451), and the
+[amendment of 2026-12-25](adr/0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default).
+Prefer it to
 combining `kogane.schedules.read`'s receipts by hand.
 Each source of the summary and each cell of `view: "cells"` carries its
 freshness under `collection-freshness-v1`, counted to the answer's

@@ -823,3 +823,91 @@ usage checks of its sources that do not read unused, on disabled jobs too,
 [except those no run ever answered](0152-usage-checks.md#amendment-2026-12-24-utc--a-disabled-job-leaves-out-checks-that-never-ran).
 A check that reads `in_use` or `overdue` also makes an enabled job `degraded`,
 at the same place in the order: below `failing`, above `ok`.
+
+## Amendment 2026-12-25: the status view answers a paged summary by default
+
+Status: proposed
+
+### Context
+
+The status view had one detail, its whole answer, because it was "one short
+line per job" of about 4.6 KB. With 24 configured jobs, the MoneyForward link
+lines and the usage checks of ADR 0152 it answers about 8,050 bytes in
+production, and an MCP client shows 8,192 ([ADR
+0123](0123-summary-detail-for-large-reads.md)). The next collector's ten usage
+checks alone add about 1 KB while no run has answered them, and more
+collectors get checks. Past the limit the client cuts the answer, and the jobs
+at its end are lost without a word.
+
+### Options considered
+
+1. **Shorten the lines only.** It fits today and fails again with the next
+   collectors: nothing holds the size.
+2. **Page the present lines.** Two calls for what one call told, and most of
+   the bytes repeat that nothing is wrong.
+3. **The pair every other collection quality read has: a paged summary by
+   default, today's answer as `full` (chosen).** The lines leave out what is at
+   its default, so one page still holds every job, and paging keeps the limit
+   whatever is added.
+
+### Decision
+
+1. **`detail`.** `summary` (the default) or `full`, on
+   `GET /api/collection-quality?view=status` and on
+   `kogane.collection-quality.read` with `{ view: "status" }`. `full` is the
+   answer of the 2026-11-19 amendment, unchanged and unpaged; the collection
+   quality page asks for it. `offset` is the summary's only: with `full` it is
+   `400 invalid_request` on the tool and `400 invalid_query` on the route, as on
+   the other unpaged full answers. A `source` stays refused.
+2. **Summary** (`collectionStatusSummary`, wire check
+   `validCollectionStatusSummary`):
+   `{ apiVersion, view, detail, asOf, states, sources, coverage }`, derived from
+   the full answer alone.
+   - `states` counts every configured job by state, on every page, so the first
+     page answers whether anything is stuck.
+   - `sources` holds one line per job in the order `needs-owner`, `failing`,
+     `degraded`, `ok`, `disabled`, and by id within a state.
+   - A line always has `job`, `state`, `lastRun` and `lastSuccessAt`. The other
+     keys of the full line are there only when they say something: `source` when
+     it is not the job's id (null for the Processor tick),
+     `failuresSinceSuccess` and `failureCode` when a failure is counted, and
+     `notPublishing`, `uncollectedUse`, `providerLinkErrors` and
+     `providerLinkUpdates` when not empty. `enabled` is left out: it is every
+     state but `disabled`.
+   - A usage check no run ever answered (`overdue` with no `checkedAt`) says
+     nothing but its name, so the line names those together in `neverAnswered`;
+     `full` has each one's data type and issue. The job is `degraded` as before.
+   - `coverage` is `{ lines, limit, offset, truncated, nextOffset }`.
+3. **Pages.** Up to 50 lines (`COLLECTION_STATUS_LINE_PAGE`), fewer when the
+   next would carry the tool's answer past 8,192 bytes
+   (`COLLECTION_QUALITY_SUMMARY_BYTES`), by the same function as the other
+   summaries. A line no page can hold is `413 result_limit_exceeded`, never cut;
+   `full` serves it.
+4. **Audit.** The record counts the page's job lines and is truncated while more
+   follow.
+
+### Consequences
+
+- A caller that read every job from one answer must follow
+  `coverage.nextOffset`, or ask for `full`. The jobs that need somebody are on
+  the first page.
+- Each page reads the whole view again, at its own instant. A job that changes
+  state between two pages can move across them; `states` and `asOf` of the
+  pages then differ.
+- A client that read `enabled`, a zero `failuresSinceSuccess` or an empty list
+  from the default answer finds no key.
+
+### Verification
+
+- `packages/application/test/collection-quality-status.test.ts`: every page is
+  valid and within the bytes; the pages together say everything `full` says,
+  with failures, unpublished datasets and links in error; every usage check of
+  the repository unanswered at once stays on one page, under three quarters of
+  the limit; a longer answer continues on the next page, urgent jobs first; a
+  line too long for a page is refused; the wire check refuses a page that
+  contradicts itself.
+- `services/app/test/collection-quality-api.test.ts`,
+  `page-read-reports.test.ts` and `mcp-answer-size.test.ts`: both details on the
+  route, the agent route and `/mcp`, their refusals, the audit record and the
+  size.
+- `apps/web/test/collection-quality.browser.test.ts`: the page asks for `full`.

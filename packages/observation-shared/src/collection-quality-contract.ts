@@ -414,7 +414,11 @@ const summary = z
 
 // ── status view (ADR 0045, amendment 2026-11-19) ─────────────────────────
 
-/** `GET /api/collection-quality?view=status`: one line per configured job. */
+/**
+ * `GET /api/collection-quality?view=status&detail=full`: one line per
+ * configured job, unpaged. The default answer is its paged summary
+ * (`CollectionStatusSummary`, amendment 2026-12-25).
+ */
 export const COLLECTION_STATUS_VIEW = "status";
 export const COLLECTION_STATUS_API_VERSION = 1;
 /** A `failuresSinceSuccess` past the receipts the view reads per job. */
@@ -555,6 +559,21 @@ const uncollectedUse = z
   })
   .check(z.refine((value) => value.state === "overdue" || value.checkedAt !== null));
 
+/** Whether what a line says besides its failures allows its `state` (the rule of COLLECTION_STATUS_STATES). */
+function stateHolds(value: {
+  state: CollectionStatusState;
+  failing: boolean;
+  notPublishing: readonly { ageDays: number; reasons: readonly CellReason[] }[];
+  uses: boolean;
+}): boolean {
+  if (value.state === "failing" && !value.failing) return false;
+  if ((value.state === "ok" || value.state === "degraded") && value.failing) return false;
+  const stale = value.notPublishing.some((entry) => entry.ageDays > STATUS_DEGRADED_AFTER_DAYS);
+  const owner = value.notPublishing.some((entry) => entry.reasons.includes("user_action_required"));
+  if (value.state === "degraded" && !stale && !value.uses) return false;
+  return value.state !== "ok" || !(stale || owner || value.uses);
+}
+
 /** Whether a listed check makes an enabled job `degraded`. */
 export function usageCheckDegrades(entry: { state: string }): boolean {
   return entry.state === "in_use" || entry.state === "overdue";
@@ -629,16 +648,12 @@ const statusRow = z
         return false;
       if (value.providerLinkErrors !== undefined && value.state === "disabled") return false;
       if ((value.state === "disabled") === value.enabled) return false;
-      if (value.state === "failing" && !failing) return false;
-      if ((value.state === "ok" || value.state === "degraded") && failing) return false;
-      const stale = value.notPublishing.some((entry) => entry.ageDays > STATUS_DEGRADED_AFTER_DAYS);
-      const owner = value.notPublishing.some((entry) =>
-        entry.reasons.includes("user_action_required"),
-      );
-      const uses = value.uncollectedUse?.some(usageCheckDegrades) ?? false;
-      if (value.state === "degraded" && !stale && !uses) return false;
-      if (value.state === "ok" && (stale || owner || uses)) return false;
-      return true;
+      return stateHolds({
+        state: value.state,
+        failing,
+        notPublishing: value.notPublishing,
+        uses: value.uncollectedUse?.some(usageCheckDegrades) ?? false,
+      });
     }),
   );
 
@@ -1066,8 +1081,8 @@ export function validAccountCoverage(value: unknown): value is AccountCoverage {
  * (ADR 0123 and its amendment of 2026-11-20): `detail`, when the caller names
  * the one it asked for, accepts that shape only, so a page that asked for
  * `full` never takes a summary for it. The status view (`?view=status`,
- * ADR 0045 amendment 2026-11-19) shares the summary's path and takes no
- * `detail`, so only a request naming none may receive it.
+ * ADR 0045 amendment 2026-11-19) shares the summary's path and takes the same
+ * two details (amendment 2026-12-25).
  */
 export function validCollectionQualityResponse(
   path: string,
@@ -1078,9 +1093,8 @@ export function validCollectionQualityResponse(
   const summary = detail !== "full";
   if (path === COLLECTION_QUALITY_PATH)
     return (
-      (full && validCollectionQualitySummary(value)) ||
-      (summary && summaryLines.safeParse(value).success) ||
-      (detail === undefined && validCollectionStatus(value))
+      (full && (validCollectionQualitySummary(value) || validCollectionStatus(value))) ||
+      (summary && (summaryLines.safeParse(value).success || validCollectionStatusSummary(value)))
     );
   const accounts = /^\/api\/collection-quality\/([^/]+)\/accounts$/u.exec(path);
   if (accounts !== null) {
@@ -1102,7 +1116,7 @@ export function validCollectionQualityResponse(
  * derived from the full answer alone: it adds no state, keeps every closed
  * code and count it collapses, and says how much it collapsed. The account
  * view (ADR 0088) takes the same two details (ADR 0123, amendment
- * 2026-11-20); the status view has one, its own answer.
+ * 2026-11-20), and so does the status view (ADR 0045, amendment 2026-12-25).
  */
 export const COLLECTION_QUALITY_DETAILS = READ_DETAILS;
 export type CollectionQualityDetail = (typeof COLLECTION_QUALITY_DETAILS)[number];
@@ -1360,6 +1374,169 @@ export const ACCOUNT_SUMMARY_BYTES = COLLECTION_QUALITY_SUMMARY_BYTES;
 export function pageReadAnswerBytes(data: unknown): number {
   return new TextEncoder().encode(JSON.stringify({ schemaVersion: PAGE_READ_SCHEMA_VERSION, data }))
     .length;
+}
+
+/** Job lines per page of the status view's summary; its bytes usually end a page first. */
+export const COLLECTION_STATUS_LINE_PAGE = 50;
+/** The order of the summary's lines: what needs somebody first. */
+export const COLLECTION_STATUS_URGENCY: readonly CollectionStatusState[] = [
+  "needs-owner",
+  "failing",
+  "degraded",
+  "ok",
+  "disabled",
+];
+
+/**
+ * One job of the status view's summary (ADR 0045, amendment 2026-12-25): the
+ * full line without what it leaves at its default. An absent key says so:
+ * `source` is the job's own id, no failure is counted, every dataset
+ * publishes, no usage check has anything to report, no link is listed. The
+ * full line's `enabled` is `state` other than `disabled`.
+ */
+const statusLine = z
+  .strictObject({
+    job: sourceId,
+    source: z.optional(z.nullable(sourceId)),
+    state: z.enum(COLLECTION_STATUS_STATES),
+    lastRun: z.nullable(jobRun),
+    lastSuccessAt: z.nullable(instant),
+    failuresSinceSuccess: z.optional(z.union([id, z.literal(FAILURES_BEYOND_WINDOW)])),
+    failureCode: z.optional(code),
+    notPublishing: z.optional(
+      z.array(notPublishing).check(z.minLength(1), z.maxLength(COLLECTION_QUALITY_BOUND)),
+    ),
+    /** The checks some run has answered; those none ever did are only named, in `neverAnswered`. */
+    uncollectedUse: z.optional(
+      z.array(uncollectedUse).check(
+        z.minLength(1),
+        z.maxLength(COLLECTION_QUALITY_BOUND),
+        z.refine((values) => values.every((value) => value.checkedAt !== null)),
+      ),
+    ),
+    /** The `check` names of the full line's `overdue` checks with no `checkedAt`. */
+    neverAnswered: z.optional(
+      z
+        .array(uncollectedUse.shape.check)
+        .check(z.minLength(1), z.maxLength(COLLECTION_QUALITY_BOUND)),
+    ),
+    providerLinksCapturedAt: z.optional(z.nullable(instant)),
+    providerLinkErrors: z.optional(
+      z.array(providerLinkError).check(z.minLength(1), z.maxLength(PROVIDER_LINK_BOUND)),
+    ),
+    providerLinkUpdates: z.optional(
+      z.array(providerLinkUpdate).check(z.minLength(1), z.maxLength(PROVIDER_LINK_BOUND)),
+    ),
+  })
+  .check(
+    z.refine((value) => value.source !== value.job),
+    z.refine(
+      (value) => (value.failuresSinceSuccess === undefined) === (value.failureCode === undefined),
+    ),
+    z.refine((value) => value.neverAnswered === undefined || value.state !== "disabled"),
+    z.refine(
+      (value) =>
+        (value.providerLinkErrors === undefined && value.providerLinkUpdates === undefined) ||
+        typeof value.providerLinksCapturedAt === "string",
+    ),
+    z.refine((value) =>
+      stateHolds({
+        state: value.state,
+        failing: value.failuresSinceSuccess !== undefined,
+        notPublishing: value.notPublishing ?? [],
+        uses:
+          value.neverAnswered !== undefined ||
+          (value.uncollectedUse?.some(usageCheckDegrades) ?? false),
+      }),
+    ),
+  );
+
+const collectionStatusSummary = z
+  .strictObject({
+    apiVersion: z.literal(COLLECTION_STATUS_API_VERSION),
+    view: z.literal(COLLECTION_STATUS_VIEW),
+    detail: z.literal("summary"),
+    asOf: instant,
+    /** Every configured job counted by its state, on every page. */
+    states: z.strictObject({
+      "needs-owner": count,
+      failing: count,
+      degraded: count,
+      ok: count,
+      disabled: count,
+    }),
+    /** This page's jobs, by COLLECTION_STATUS_URGENCY, then by id. */
+    sources: z.array(statusLine).check(z.maxLength(COLLECTION_STATUS_LINE_PAGE)),
+    coverage: z.strictObject({
+      /** Jobs in the whole answer, each on one line. */
+      lines: count,
+      limit: z.literal(COLLECTION_STATUS_LINE_PAGE),
+      offset: count,
+      truncated: z.boolean(),
+      nextOffset: z.nullable(count),
+    }),
+  })
+  .check(
+    z.refine((value) => {
+      const { coverage, sources, states } = value;
+      const listed = sources.length;
+      const end = coverage.offset + listed;
+      return (
+        coverage.lines === Object.values(states).reduce((sum, jobs) => sum + jobs, 0) &&
+        // A page ends where the next one starts, or at the last line; an
+        // empty page lies past the last line.
+        (listed === 0
+          ? !coverage.truncated && coverage.nextOffset === null && coverage.offset >= coverage.lines
+          : coverage.truncated
+            ? coverage.nextOffset === end && end < coverage.lines
+            : coverage.nextOffset === null && end === coverage.lines)
+      );
+    }),
+    // The line at each place of the whole order has the state the counts put there.
+    z.refine((value) => {
+      const order = COLLECTION_STATUS_URGENCY.flatMap((state) =>
+        Array.from(
+          { length: Math.min(value.states[state], COLLECTION_QUALITY_BOUND) },
+          () => state,
+        ),
+      );
+      return value.sources.every((line, index) => {
+        const before = value.sources[index - 1];
+        return (
+          line.state === order[value.coverage.offset + index] &&
+          (before === undefined || before.state !== line.state || before.job < line.job)
+        );
+      });
+    }),
+    z.refine((value) => {
+      const date = tokyoDate(value.asOf);
+      return (
+        date !== null &&
+        value.sources.every(
+          (line) =>
+            (line.notPublishing ?? []).every(
+              (entry) =>
+                entry.newestParsedCapture === null ||
+                ageOf(entry.newestParsedCapture, date, entry.ageDays),
+            ) &&
+            // `directJob` names a job of the whole answer, on this page or another.
+            [...(line.providerLinkErrors ?? []), ...(line.providerLinkUpdates ?? [])].every(
+              (entry) =>
+                ageOf(entry.lastFetchedAt, date, entry.lastFetchedAgeDays) &&
+                entry.directJob !== line.job,
+            ),
+        )
+      );
+    }),
+    // What a client shows: the page fits it by construction.
+    z.refine((value) => pageReadAnswerBytes(value) <= COLLECTION_QUALITY_SUMMARY_BYTES),
+  );
+export type CollectionStatusLine = z.output<typeof statusLine>;
+export type CollectionStatusSummary = z.output<typeof collectionStatusSummary>;
+
+/** `GET /api/collection-quality?view=status`. */
+export function validCollectionStatusSummary(value: unknown): value is CollectionStatusSummary {
+  return collectionStatusSummary.safeParse(value).success;
 }
 
 /**

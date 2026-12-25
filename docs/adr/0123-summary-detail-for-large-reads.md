@@ -284,6 +284,9 @@ offered page size; what remains is that the refusal says nothing.
   `view: status` is `400 invalid_request` on the tool, and
   `?view=status&detail=...` is `400 invalid_query` on the route; the tool's
   description stays under the 2,048 characters a client accepts.
+  Changed on 2026-12-25: with more jobs and the usage checks the view reached
+  8 KB, so it takes the pair and pages its summary
+  ([ADR 0045](0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)).
 
 ## Verification
 

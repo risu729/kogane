@@ -894,8 +894,7 @@ source) is `413 result_limit_exceeded`, never cut
   `lease_held`, `dataset_withheld`, ...). Jobs whose source registers under no
   CORE source (the Processor tick) are listed apart. More than 200 jobs or
   sources is `413 result_limit_exceeded`, never cut.
-- **Status** (`/api/collection-quality?view=status`, that query exactly, no
-  `detail`;
+- **Status** (`/api/collection-quality?view=status&detail=full`;
   [ADR 0045, amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job)):
   one line per configured job saying whether it is stuck: `lastRun` (with
   `recovered` when a successful fetch run of its source followed a failed
@@ -905,9 +904,10 @@ source) is `413 result_limit_exceeded`, never cut
   (datasets whose newest capture has no published parse, with the cells'
   reasons), and `uncollectedUse` where the source has
   [usage checks](collection.md#usage-checks-adr-0152). The page shows it as a
-  table at its top. It is compact already, so
-  it has no summary detail
-  ([ADR 0123](adr/0123-summary-detail-for-large-reads.md)).
+  table at its top. Without `detail=full` the
+  route answers the summary: the same jobs without empty fields, the urgent ones
+  first, in pages of at most 8 KB by `offset`
+  ([amendment of 2026-12-25](adr/0045-collection-quality-read.md#amendment-2026-12-25-the-status-view-answers-a-paged-summary-by-default)).
 - **Cells** (`/api/collection-quality/<sourceId>?offset=N&detail=full`): per
   dataset, parser, fetch unit and period, the newest capture (run success, unit
   outcome, artifacts, raw objects stored, parse states, failure codes,
