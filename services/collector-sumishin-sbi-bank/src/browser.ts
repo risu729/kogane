@@ -170,6 +170,10 @@ export async function openSession(
   refused.catch(() => {});
   // A signature that comes after the sign-in was given up is not used.
   let waiting = true;
+  // None is asked for before the link was pressed, also when the page asks on
+  // opening. So a login page that fails has used no signature.
+  let onPressed = () => {};
+  const pressed = new Promise<void>((resolve) => (onPressed = resolve));
   try {
     const { page, onlyReads } = await step(trace, "member-tab", "browser-unavailable", async () => {
       const tab = await browser.newPage();
@@ -177,6 +181,8 @@ export async function openSession(
       const { onSignature, onlyReads } = await limitRequests(browser, tab, trace);
       await installPasskeyBridge(tab, ORIGIN, async (request) => {
         try {
+          await pressed;
+          if (!waiting) throw new SbiBankFailure("login-unconfirmed");
           const assertion = await sign(request);
           if (!waiting) throw new SbiBankFailure("login-unconfirmed");
           for (const value of Object.values(assertion)) if (value) trace.secret(value);
@@ -217,6 +223,7 @@ export async function openSession(
             await press(page, "パスキーでログイン");
           });
           await step(trace, "member-login", "login-unconfirmed", async () => {
+            onPressed();
             // The signature, which can take a minute, is made within this time too.
             const settled = page.waitForFunction(arrival, { timeout: 90_000, polling: 250 });
             settled.catch(() => {});
@@ -226,6 +233,7 @@ export async function openSession(
           });
         } finally {
           waiting = false;
+          onPressed();
           onlyReads();
         }
       },

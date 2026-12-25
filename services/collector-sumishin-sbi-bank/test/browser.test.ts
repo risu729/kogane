@@ -376,6 +376,22 @@ test("a page that asks again gets no second signature", async () => {
   await session.close();
 }, 20_000);
 
+test("no signature is asked for before the link was pressed or after the end", async () => {
+  const ask = `navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32) } }).catch(() => {})`;
+  pages[LOGIN] = `<script>${ask}</script>`;
+  const closedPage = await open();
+  setTimeout(() => void closedPage.close(), 1000);
+  expect(await code(closedPage.signIn())).toBe("login-form-unsupported");
+  pages[LOGIN] =
+    `<a href="#">パスキーでログイン</a><input autocomplete="one-time-code">` +
+    `<script>setTimeout(() => ${ask}, 800)</script>`;
+  const session = await open();
+  expect(await code(session.signIn())).toBe("verification-required");
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  expect(asked).toEqual([]);
+  await session.close();
+}, 20_000);
+
 test("a page that asks on opening keeps the signature made for that request", async () => {
   pages[LOGIN] = LOGIN_PAGE.replace(
     "</script>",

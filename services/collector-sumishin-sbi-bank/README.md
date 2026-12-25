@@ -121,8 +121,8 @@ first of them. A run is `partial` when only some units failed:
 
 ## First production check
 
-1. The saved login must release its passkey, and nothing else, to this Worker:
-   `<Worker ID>+passkey` in the item's `kogane` field.
+1. Recludat must list this Worker's ID, and the saved login must release its
+   passkey to it: `<Worker ID>+passkey` in the item's `kogane` field.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `sumishin-sbi-bank`. Whether the bank accepts

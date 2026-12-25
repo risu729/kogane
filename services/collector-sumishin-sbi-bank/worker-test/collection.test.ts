@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { SbiBankFailure, type MemberSession } from "../src/collection";
+import * as providerLogin from "../../../packages/collection/src/provider-login";
 import * as lease from "../../../packages/collection/src/schedule-lease";
 import type { openSession } from "../src/browser";
 import worker, { alarmCollection } from "../src/worker";
@@ -75,26 +76,63 @@ test("stores a verifiable run of the months asked for, and logs no value", () =>
 
 test("the vault signs what the page asks, and its refusal is the run's reason", () =>
   quietly(async (logged) => {
-    const launch = (...[browser, sign]: Parameters<typeof openSession>) => {
+    const record = vi.spyOn(providerLogin, "recordProviderLogin");
+    const launch = (...[browser, sign, beforeLogin]: Parameters<typeof openSession>) => {
       expect(browser).toBe(env.BROWSER);
       return launched().then((session) => ({
         ...session,
-        signIn: async () =>
+        signIn: async () => {
           expect(await sign(asked)).toEqual({
             credentialId: "aWQ",
             clientDataJSON: "c3ludGhldGlj",
             authenticatorData: "ZGF0YQ",
             signature: "c2ln",
             userHandle: "dXNlcg",
-          }),
+          });
+          expect(record).not.toHaveBeenCalled();
+          await beforeLogin();
+          expect(record).toHaveBeenCalledWith(env.SCHEDULE_DB, "sumishin-sbi-bank", "netbk-web");
+        },
       }));
     };
-    expect((await alarmCollection(env, false, { launch })).status).toBe("completed");
+    // Each call to the vault takes a token, so one token is one call.
+    const getToken = vi.fn(async () => "synthetic-token");
+    const counted = { ...env, IDENTITY: { getToken } };
+    expect((await alarmCollection(counted, false, { launch })).status).toBe("completed");
+    expect(getToken).toHaveBeenCalledOnce();
+    record.mockClear();
     const refused = { ...env, IDENTITY: identity("another-token") };
     const result = await alarmCollection(refused, false, { launch });
     expect(result.status).toBe("failed");
     expect((await terminalOf(result)).safeErrorCode).toBe("login-refused");
+    expect(record).not.toHaveBeenCalled();
+    record.mockRestore();
     expect(logged()).not.toMatch(/another-token|synthetic-token|c2ln/u);
+  }));
+
+test("nothing is signed or submitted once the time is up", () =>
+  quietly(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const record = vi.spyOn(providerLogin, "recordProviderLogin");
+    const getToken = vi.fn(async () => "synthetic-token");
+    try {
+      const launch = async (...[, sign, beforeLogin]: Parameters<typeof openSession>) => ({
+        ...(await launched()),
+        signIn: async () => {
+          vi.setSystemTime(Date.now() + 240_000);
+          await expect(beforeLogin()).rejects.toEqual(new SbiBankFailure("run-deadline"));
+          await sign(asked);
+        },
+      });
+      const late = { ...env, IDENTITY: { getToken } };
+      const result = await alarmCollection(late, false, { launch });
+      expect((await terminalOf(result)).safeErrorCode).toBe("run-deadline");
+      expect(getToken).not.toHaveBeenCalled();
+      expect(record).not.toHaveBeenCalled();
+    } finally {
+      record.mockRestore();
+      vi.useRealTimers();
+    }
   }));
 
 test("nothing is signed once the lease is lost", () =>
