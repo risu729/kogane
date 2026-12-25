@@ -42,7 +42,7 @@ for (const worker of workers) {
 }
 
 /** The collectors that read their login from Recludat instead of a Worker secret. */
-const READ_FROM_RECLUDAT = new Set(["kogane-yodobashi-collector"]);
+const READ_FROM_RECLUDAT = new Set(["kogane-wester-collector", "kogane-yodobashi-collector"]);
 
 /** The most Worker invocations a request entering at `name` can chain. */
 function longestChain(name: string, seen: readonly string[] = []): number {
