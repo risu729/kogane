@@ -385,6 +385,13 @@ export const OPERATION_CATALOGUE = {
     capability: "records.read",
     paths: AGENT,
   },
+  "holding-gains.read": {
+    risk: ["R0"],
+    effect: null,
+    quiet: "read",
+    capability: "records.read",
+    paths: AGENT,
+  },
   "bitcoin-gains.read": {
     risk: ["R0"],
     effect: null,

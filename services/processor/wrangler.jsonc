@@ -181,6 +181,11 @@
       "entrypoint": "ScheduledCollection",
     },
     {
+      "binding": "SCHEDULE_SUMISHIN_SBI_BANK",
+      "service": "kogane-sumishin-sbi-bank-collector",
+      "entrypoint": "ScheduledCollection",
+    },
+    {
       "binding": "SCHEDULE_SMART_EX",
       "service": "kogane-smart-ex-collector",
       "entrypoint": "ScheduledCollection",

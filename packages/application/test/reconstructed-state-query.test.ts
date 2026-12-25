@@ -10,6 +10,8 @@ import { describe, expect, test } from "bun:test";
 import { CARD_PURCHASE_WRITER_RELEASE } from "../../domain/src/card-purchase.ts";
 import { canonicalDigest } from "../../domain/src/context.ts";
 import { KNOWN_WRITER_RELEASES } from "../../domain/src/reconstruction-adapter.ts";
+import { SECURITIES_TRADE_WRITER_RELEASE } from "../../domain/src/securities-trade.ts";
+import { validReconstructedState } from "../../observation-shared/src/reconstructed-state-contract.ts";
 import { DatedStore } from "../../read-model/test/dated-state-fixture.ts";
 import {
   EconomicHistory,
@@ -30,6 +32,7 @@ import {
   DATED_STATEMENTS_BEFORE_WINDOW_SQL,
   DATED_STATEMENTS_SQL,
 } from "../../read-model/src/dated-state.ts";
+import { FOREIGN_POSITION_SNAPSHOT_VERSION } from "../../parsers/src/snapshot-query.ts";
 import { ACCOUNTS_SOURCES_SQL } from "../../read-model/src/economic-selector.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 
@@ -428,8 +431,9 @@ describe("refusals", () => {
     }
     return "answered";
   };
-  test("only the cash basis, a bounded past range and a past cut are answered", async () => {
-    expect(await refused({ basis: "trade-date" })).toBe("basis_unsupported");
+  test("only two bases, a bounded past range and a past cut are answered", async () => {
+    expect(await refused({ basis: "trade-date" })).toBe("answered");
+    expect(await refused({ basis: "settlement-date" })).toBe("basis_unsupported");
     expect(await refused({ from: "2025-01-01" })).toBe("range_too_long");
     expect(await refused({ to: "2026-05-01" })).toBe("range_in_future");
     expect(await refused({ from: "2026-03-31", to: "2026-03-01" })).toBe("invalid_query");
@@ -813,4 +817,176 @@ describe("a scope of several accounts (ADR 0116)", () => {
     expect(checkedCells).toBeGreaterThan(40);
     expect(lateOnlyCells).toBeGreaterThan(0);
   }, 120_000);
+});
+
+describe("holdings on the trade-date basis", () => {
+  const BROKER = "acct-broker";
+  const DOMESTIC = {
+    source: "sbi-securities",
+    dataset: "domestic-cash-positions",
+    parser: "sbi-domestic-cash-positions",
+  };
+  const FOREIGN = {
+    source: "sbi-securities",
+    dataset: "foreign-cash-positions",
+    parser: "sbi-foreign-cash-positions",
+    version: FOREIGN_POSITION_SNAPSHOT_VERSION,
+  };
+
+  /** One account with one holding at both ends of March, beside its yen balance. */
+  function broker(
+    end: string,
+    container: typeof DOMESTIC & { version?: string } = DOMESTIC,
+    instruments: readonly (string | undefined)[] = ["inst-alpha"],
+  ): EconomicHistory {
+    const store = new DatedStore();
+    for (const [fetchedAt, quantity] of [
+      ["2026-02-28T21:00:00Z", "100"],
+      ["2026-03-30T21:00:00Z", end],
+    ] as const) {
+      const capture = store.capture({
+        ...container,
+        fetchedAt,
+        positions: instruments.map((_, index) => ({
+          account: "custody-a",
+          code: String(9001 + index),
+          quantity,
+        })),
+      });
+      store.identify(capture, container.source, BROKER, "identified", instruments);
+    }
+    const h = new EconomicHistory(store);
+    // The trade list's own identifier of the same instrument.
+    h.db.run(
+      "INSERT INTO instrument_identifiers VALUES('ii-trade-alpha','synthetic','t','a','{}')",
+    );
+    if (instruments.includes("inst-alpha"))
+      h.db.run(
+        "INSERT INTO instrument_mappings VALUES('im-trade-alpha','ii-trade-alpha',1,'inst-alpha','rule','synthetic',1,'2098-01-01','Synthetic','identified')",
+      );
+    return h;
+  }
+  const trade = (h: EconomicHistory, eventId: string, date: string, amount: string) =>
+    h.adopt({
+      eventId,
+      revision: 1,
+      kind: "trade",
+      state: "executed",
+      legs: [
+        {
+          subject: `account:${BROKER}`,
+          unit: "ii-trade-alpha",
+          amount,
+          role: "increase",
+          basis: "trade-date",
+        },
+      ],
+      times: [
+        ["trade", day(date)],
+        ["settlement", day(date)],
+      ],
+      knownAt: "2026-04-01T00:00:00.000Z",
+      writerRelease: SECURITIES_TRADE_WRITER_RELEASE,
+    });
+  const ask = (h: EconomicHistory, fields: Partial<ReconstructedStateInput> = {}) =>
+    queryReconstructedState(
+      storeExecutor(h.db),
+      input({ accounts: [BROKER], basis: "trade-date", ...fields }),
+    );
+  const only = (result: Awaited<ReturnType<typeof ask>>): ReconstructedCell => {
+    expect(result.reconstruction!.cells).toHaveLength(1);
+    return result.reconstruction!.cells[0]!;
+  };
+  const exact = (value: string) => ({ value: { status: "exact", value: { coefficient: value } } });
+
+  test("a trade moves the holding of its instrument, whichever identifier it was stored under", async () => {
+    const h = broker("150");
+    trade(h, "ev-buy", "2026-03-10", "50");
+    const result = await ask(h);
+    expect(only(result)).toMatchObject({
+      accountId: BROKER,
+      measure: "position",
+      unitRef: "inst-alpha",
+      applied: { count: 1 },
+      reconstructed: exact("150"),
+      explanation: { remainder: exact("0"), reasonCode: "reconstruction_incomplete" },
+    });
+    expect(result.basis).toBe("trade-date");
+    expect(result.reported!.positionsNotFolded).toBe(0);
+    expect(result.reasons).toEqual(["family_not_evented", "history_coverage_unknown"]);
+    expect(result.manifest).toMatchObject({
+      basis: "trade-date",
+      instrumentUnits: [["ii-trade-alpha", "inst-alpha"]],
+      tradeDateLeads: [
+        ["sbi-domestic-cash-positions", 0],
+        ["sbi-foreign-cash-positions", 7],
+      ],
+    });
+    expect(validReconstructedState({ apiVersion: 2, ...result })).toBe(true);
+  });
+
+  test("the cash answer leaves the holding out and says so; the two answers have two context ids", async () => {
+    const h = broker("150");
+    trade(h, "ev-buy", "2026-03-10", "50");
+    const cash = await ask(h, { basis: "cash" });
+    expect(cash.reconstruction!.cells).toEqual([]);
+    expect(cash.reasons).toContain("positions_not_folded");
+    expect(cash.reported!.positionsNotFolded).toBe(2);
+    expect(cash.manifest).toMatchObject({ instrumentUnits: [], tradeDateLeads: [] });
+    expect(cash.contextId).not.toBe((await ask(h)).contextId);
+  });
+
+  test("a quantity reported as a balance is left out of the holdings and counted", async () => {
+    const store = new DatedStore();
+    for (const fetchedAt of ["2026-02-28T21:00:00Z", "2026-03-30T21:00:00Z"]) {
+      const capture = store.capture({
+        source: "sbi-vc-trade",
+        dataset: "cash-balances",
+        parser: "sbi-vc-cash-balances",
+        fetchedAt,
+        balances: [{ account: "vc-a", metric: "cash_balance", instrument: "BTC", minor: 100 }],
+      });
+      store.identify(capture, "sbi-vc-trade", BROKER, "identified");
+    }
+    const h = new EconomicHistory(store);
+    trade(h, "ev-elsewhere", "2026-03-10", "50");
+    const result = await ask(h);
+    expect(result.reported).toMatchObject({ positionsNotFolded: 0, balancesNotFolded: 2 });
+    expect(result.reasons).toContain("balances_not_folded");
+    expect(result.reconstruction!.cells.map((cell) => cell.measure)).toEqual(["flow-only"]);
+    expect(validReconstructedState({ apiVersion: 2, ...result })).toBe(true);
+  });
+
+  test("a holding that changed without a trade keeps its difference", async () => {
+    const h = broker("500");
+    trade(h, "ev-buy", "2026-03-10", "50");
+    expect(only(await ask(h)).explanation.remainder).toMatchObject(exact("350"));
+  });
+
+  test("the foreign holdings show a trade before its stated date: those days are not placed", async () => {
+    const foreign = broker("150", FOREIGN);
+    trade(foreign, "ev-ahead", "2026-04-02", "50");
+    const result = await ask(foreign);
+    expect(only(result)).toMatchObject({ boundary: { count: 1, atEnd: 1 }, applied: { count: 0 } });
+    expect(result.status).toBe("indeterminate");
+    expect(result.reasons).toContain("snapshot_boundary_unknown");
+    // The domestic holdings move on the trade date, so the same trade is outside.
+    const domestic = broker("150");
+    trade(domestic, "ev-ahead", "2026-04-02", "50");
+    expect(only(await ask(domestic))).toMatchObject({ boundary: { count: 0 } });
+  });
+
+  test("an unidentified holding is listed without a figure, and takes no trade", async () => {
+    const h = broker("150", DOMESTIC, [undefined]);
+    trade(h, "ev-buy", "2026-03-10", "50");
+    const result = await ask(h);
+    const held = result.reconstruction!.cells.filter((cell) => cell.measure === "position");
+    expect(held.map((cell) => [cell.unitRef, cell.reconstructed.value.status])).toEqual([
+      [null, "missing"],
+      [null, "missing"],
+    ]);
+    expect(result.reasons).toContain("instrument_not_identified");
+    // The trade's own identifier maps to nothing here, so it stays a movement of its own.
+    expect(result.manifest!.instrumentUnits).toEqual([]);
+  });
 });

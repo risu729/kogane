@@ -178,7 +178,7 @@ heartbeat continues until its work really ends, so a lease is not freed under a
 live execution that can still write it. A collector whose browser runs in a
 container ends that container with the run. What a crash leaves behind is ended
 by the next run before it starts its own container (GLOBAL PASS, SBI Shinsei) or
-by the container's own limit of 180 seconds (St George).
+by the container's own limit of 230 seconds (St George).
 
 A run that stopped itself is recorded `uncertain`
 (`collection_deadline_exceeded` or `collection_lease_lost`), since the provider

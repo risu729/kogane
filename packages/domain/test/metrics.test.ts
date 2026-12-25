@@ -135,7 +135,7 @@ describe("metric registry seeded from the current PoC rules", () => {
       expect(definition.aggregationRule).toBe("non-additive");
       expect(definition.netAssetEligible).toBe(false);
       expect(definition.sourceAuthority).toBe("provider-reported");
-      expect(definition.definitionRelease).toBe("metric-registry-v2");
+      expect(definition.definitionRelease).toBe("metric-registry-v3");
       expect(additivityVerdict(definition, definition).additive).toBe(false);
     }
     expect(

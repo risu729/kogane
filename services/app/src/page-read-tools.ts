@@ -45,6 +45,10 @@ import {
 } from "./portfolio-valuations-api";
 import { BITCOIN_GAINS_VIEWS } from "../../../packages/observation-shared/src/bitcoin-gains-contract.ts";
 import {
+  HOLDING_CODE,
+  HOLDING_GAINS_VIEWS,
+} from "../../../packages/observation-shared/src/holding-gains-contract.ts";
+import {
   INVESTMENT_INCOME_DETAILS,
   INVESTMENT_INCOME_VIEWS,
 } from "../../../packages/observation-shared/src/investment-income-contract.ts";
@@ -53,6 +57,11 @@ import {
   BITCOIN_GAINS_PATH,
   readBitcoinGains,
 } from "./bitcoin-gains-api";
+import {
+  HOLDING_GAINS_MAX_OFFSET,
+  HOLDING_GAINS_PATH,
+  readHoldingGains,
+} from "./holding-gains-api";
 import {
   INVESTMENT_INCOME_MAX_OFFSET,
   INVESTMENT_INCOME_PATH,
@@ -322,6 +331,19 @@ const TOOLS = {
     capability: "records.read",
     routes: [BITCOIN_GAINS_PATH],
     read: (env, params) => readBitcoinGains(env, query(params)),
+  }),
+  "kogane.holding-gains.read": tool({
+    title: "Cost and gain of each stock at SBI証券",
+    description:
+      "What SBI証券 itself states for each stock it holds: `quantity`, `unitCost` (its acquisition price for one share), `value` and `gain` not yet taken; `cost` is `value` minus `gain`. `view: latest` lists every holding of the newest complete capture of each list (`captures.domestic`, `captures.foreign`): Japanese stocks, then US stocks. `view: history` needs `code` (a code or ticker of `latest`, or of a stock held before) and lists that stock at the last complete capture of each Tokyo day, newest first; a day without a capture, or on which it was not held, is not listed. One item per stock, `account` class, `sourceAccount` and `market`, so add up the items of one code before comparing. The amounts are in yen; a US stock has the same in dollars in `own`, and its gain in yen includes the change of the exchange rate. An amount the provider does not state is null, never zero. Sales, dividends and funds are not in it: `kogane.investment-income.read` has sales and dividends, `kogane.portfolio-valuations.read` the weekly total since before daily captures began. Not a tax result. 100 a page. The same answer as GET /api/v2/holding-gains, under records.read and a whole-store read grant. 400 invalid_query or invalid_offset. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(HOLDING_GAINS_VIEWS),
+      code: z.string().regex(HOLDING_CODE).optional(),
+      offset: offsetUpTo(HOLDING_GAINS_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [HOLDING_GAINS_PATH],
+    read: (env, params) => readHoldingGains(env, query(params)),
   }),
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",

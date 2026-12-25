@@ -1,7 +1,7 @@
 // 残高の再構成: for one account, or a scope of up to 20 (ADR 0116), and a
-// range, the balance each provider reported at the start, the balance
-// reconstructed by applying the adopted events to it, and the balance
-// reported at the end, side by side with their difference and the fold's own
+// range, the balance (or, by trade date, the quantity of each holding) each
+// provider reported at the start, the figure reconstructed by applying the
+// adopted events to it, and the figure reported at the end, side by side with their difference and the fold's own
 // explanation, per account and unit (docs/reconstructed-state.md). Nothing is
 // added across accounts.
 // The page computes nothing: every figure, status and reason is the server's
@@ -14,6 +14,8 @@ import { ApiError, useFeatures } from "../api.ts";
 import { validLocalDateText } from "../../../../packages/domain/src/time.ts";
 import { displayLabel, ownEntry } from "../labels.ts";
 import { accountsOf, formProblem } from "../reconstruction-form.ts";
+import type { Quantity } from "../../../../packages/domain/src/values.ts";
+import { formatDecimal } from "../money.ts";
 import { SettlementQuantity } from "../reconciliation-display.tsx";
 import {
   useReconstructedState,
@@ -39,6 +41,10 @@ import {
 } from "../ui.tsx";
 import { useViewState } from "../view-state.tsx";
 
+const BASES: Record<ReconstructedStateResult["basis"], string> = {
+  cash: "残高（入出金の計上日）",
+  "trade-date": "保有数量（約定日）",
+};
 const STATUS: Record<ReconstructedStateResult["status"], { label: string; tone: Tone }> = {
   complete: { label: "完全", tone: "ok" },
   incomplete: { label: "一部のみ", tone: "warn" },
@@ -54,14 +60,14 @@ export const RECONSTRUCTION_REASON_LABELS: Record<string, string> = {
   log_empty: "採用のコミット記録がまだありません",
   cut_before_log_start: "指定した時点はコミット記録の開始より前です",
   knowledge_unlogged: "コミット記録に載っていない採用があります（記録開始前の採用など）",
-  snapshot_boundary_unknown: "取得日当日の動きが、取得の前か後か分かりません",
+  snapshot_boundary_unknown: "報告値にもう入っているか分からない動きがあります",
   identity_changed: "採用の後で口座・銘柄の対応が変わりました",
   claim_conflict: "同じ取引を複数のイベントが参照しています",
   alias_conflict: "同じ取引の別の表現を複数のイベントが参照しています",
   revision_chain_inconsistent: "改訂の連なりとコミット記録が一致しません",
   writer_unsupported: "再構成が対応していない形の採用があります",
   revision_left_out: "再構成に渡せない改訂を除外しました",
-  no_start_snapshot: "開始日の報告残高がありません",
+  no_start_snapshot: "開始日の報告値がありません",
   start_metric_not_stock: "開始日の値が時点の残高ではありません",
   start_sign_unknown: "開始日の値の符号の意味が分かりません",
   start_ambiguous_metrics: "開始日の残高が複数あり、1つに決められません",
@@ -77,13 +83,22 @@ export const RECONSTRUCTION_REASON_LABELS: Record<string, string> = {
   family_not_evented: "この口座の取引のすべての種類がイベントになってはいません",
   history_coverage_unknown: "この期間の取引履歴がすべて取得されたか分かりません",
   history_gap: "取引履歴に欠けている期間があります",
-  nothing_to_reconstruct: "再構成できる残高がない口座があります",
-  positions_not_folded: "保有数量は再構成していません（取得元の表示文字列しかないため）",
+  nothing_to_reconstruct: "再構成できる値がない口座があります",
+  positions_not_folded:
+    "保有数量は残高の再構成に含めていません（対象で「保有数量」を選ぶと再構成します）",
+  balances_not_folded:
+    "残高は保有数量の再構成に含めていません（対象で「残高」を選ぶと再構成します）",
 };
 const EXPLANATION: Record<string, { label: string; tone: Tone }> = {
   reconciled: { label: "一致", tone: "ok" },
-  consistent_with_boundary_exclusion: { label: "取得日当日の動きを除けば一致", tone: "ok" },
-  consistent_with_boundary_inclusion: { label: "取得日当日の動きを含めれば一致", tone: "ok" },
+  consistent_with_boundary_exclusion: {
+    label: "報告値に入っているか不明な動きを除けば一致",
+    tone: "ok",
+  },
+  consistent_with_boundary_inclusion: {
+    label: "報告値に入っているか不明な動きを含めれば一致",
+    tone: "ok",
+  },
   difference_unexplained: { label: "説明できない差", tone: "bad" },
   not_comparable: { label: "比較できない", tone: "warn" },
   unavailable: { label: "比較の対象外", tone: "warn" },
@@ -92,7 +107,7 @@ const EXPLANATION_REASONS: Record<string, string> = {
   reported_end_missing: "終了日の報告値がありません",
   reported_end_not_exact: "終了日の報告値が正確な数値ではありません",
   reconstruction_incomplete: "再構成が完全ではありません",
-  snapshot_basis_unknown: "報告値がどの基準の残高か分かりません",
+  snapshot_basis_unknown: "報告値がどの基準の値か分かりません",
   same_capture_as_start: "終了日の報告値は開始日と同じ取得です",
   no_reported_container: "この口座の残高を報告する取得元がありません",
 };
@@ -103,9 +118,9 @@ const DISPOSITIONS: Record<string, string> = {
   superseded_at_knowledge_time: "その時点で改訂済み",
   recorded_after_knowledge_time: "その時点より後に記録",
   state_no_effect: "残高に影響しない状態",
-  other_basis: "現金以外の基準",
+  other_basis: "別の基準",
   other_account: "別の口座",
-  boundary_same_day: "取得日当日（前後不明）",
+  boundary_same_day: "報告値に入っているか不明",
   breakdown_attribution: "内訳",
   correspondence_link: "対応する動き",
   unknown_effect: "効果が分からない",
@@ -117,7 +132,8 @@ const DISPOSITIONS: Record<string, string> = {
 };
 const LATE_UNAVAILABLE: Record<string, string> = {
   no_end_capture: "終了日の取得がないため、遅れて記録された分を分けられません",
-  end_captures_differ: "終了日の残高が別々の取得に由来するため、遅れて記録された分を分けられません",
+  end_captures_differ:
+    "終了日の報告値が別々の取得に由来するため、遅れて記録された分を分けられません",
   baseline_after_cut: "終了日の取得が指定した時点より後のため、遅れて記録された分を分けられません",
 };
 const COVERAGE: Record<string, string> = {
@@ -135,7 +151,7 @@ export const RECONSTRUCTION_REFUSAL_MESSAGES: Record<string, string> = {
   invalid_range: "開始日は終了日より前にしてください。",
   range_too_long: "期間は366日以内にしてください。",
   range_in_future: "終了日は今日（日本時間）以前にしてください。",
-  basis_unsupported: "現金の基準だけに対応しています。",
+  basis_unsupported: "この基準には対応していません。",
   invalid_cut: "知識の時点（コミット番号または時刻）の形式が正しくありません。",
   cut_in_future: "知識の時点は現在より前にしてください。",
   cut_after_log_end: "指定したコミット番号はまだ記録されていません。",
@@ -163,16 +179,31 @@ function ReasonList({ codes, label }: { codes: readonly string[]; label: string 
   );
 }
 
+/** A figure of a cell. A holding's unit is its instrument's id, which the row already names. */
+function CellQuantity({ held, value }: { held: boolean; value: Quantity }): ReactNode {
+  return held && value.value.status === "exact" ? (
+    <span>{formatDecimal(value.value.value)}</span>
+  ) : (
+    <SettlementQuantity value={value} />
+  );
+}
+
 /**
  * A reported figure as the fold compares it: oriented asset-positive. A
  * liability-positive figure was negated for that, so the provider's own
  * figure is shown beside it with the note that its sign was inverted.
  */
-function Reported({ value }: { value: ReconstructionStart | null }): ReactNode {
+function Reported({
+  held,
+  value,
+}: {
+  held: boolean;
+  value: ReconstructionStart | null;
+}): ReactNode {
   if (value === null) return <Nullable value={null} placeholder="報告値なし" />;
   return (
     <>
-      <SettlementQuantity value={value.oriented} />
+      <CellQuantity held={held} value={value.oriented} />
       {value.signMeaning === "liability-positive" ? (
         <span className="dim reconstructed-captured">
           取得元の表示 <SettlementQuantity value={value.reported} />
@@ -186,7 +217,7 @@ function Reported({ value }: { value: ReconstructionStart | null }): ReactNode {
   );
 }
 
-function Difference({ cell }: { cell: ReconstructedCell }): ReactNode {
+function Difference({ cell, held }: { cell: ReconstructedCell; held: boolean }): ReactNode {
   const { explanation } = cell;
   const status = ownEntry(EXPLANATION, explanation.status) ?? {
     label: explanation.status,
@@ -195,7 +226,7 @@ function Difference({ cell }: { cell: ReconstructedCell }): ReactNode {
   return (
     <>
       {explanation.remainder.value.status === "exact" ? (
-        <SettlementQuantity value={explanation.remainder} />
+        <CellQuantity held={held} value={explanation.remainder} />
       ) : (
         <Nullable
           value={null}
@@ -216,7 +247,7 @@ function Difference({ cell }: { cell: ReconstructedCell }): ReactNode {
   );
 }
 
-function Components({ cell }: { cell: ReconstructedCell }): ReactNode {
+function Components({ cell, held }: { cell: ReconstructedCell; held: boolean }): ReactNode {
   const { explanation } = cell;
   return (
     <ul className="plain-list">
@@ -225,26 +256,26 @@ function Components({ cell }: { cell: ReconstructedCell }): ReactNode {
         {cell.applied.count === 0 ? null : (
           <>
             {" "}
-            <SettlementQuantity value={cell.applied.total} />
+            <CellQuantity held={held} value={cell.applied.total} />
           </>
         )}
       </li>
       {cell.pending.count === 0 ? null : (
         <li>
           未確定（別に表示） {cell.pending.count} 件{" "}
-          <SettlementQuantity value={explanation.pendingShownApart.total} />
+          <CellQuantity held={held} value={explanation.pendingShownApart.total} />
         </li>
       )}
       {cell.boundary.count === 0 ? null : (
         <li>
-          取得日当日（前後不明） {cell.boundary.count} 件{" "}
-          <SettlementQuantity value={explanation.sameDayBoundary.total} />
+          報告値に入っているか不明 {cell.boundary.count} 件{" "}
+          <CellQuantity held={held} value={explanation.sameDayBoundary.total} />
         </li>
       )}
       {explanation.lateRecorded === null || explanation.lateRecorded.refs.length === 0 ? null : (
         <li>
           終了日の取得より後に記録 {explanation.lateRecorded.refs.length} 件{" "}
-          <SettlementQuantity value={explanation.lateRecorded.total} />
+          <CellQuantity held={held} value={explanation.lateRecorded.total} />
         </li>
       )}
       {cell.unknown.count === 0 ? null : <li>扱いの決まらない動き {cell.unknown.count} 件</li>}
@@ -254,9 +285,15 @@ function Components({ cell }: { cell: ReconstructedCell }): ReactNode {
 
 function CellTable({
   cells,
+  held,
   several,
+  names,
 }: {
   cells: ReconstructedCell[];
+  /** A trade-date answer: every row is a holding, one no date reports included. */
+  held: boolean;
+  /** A holding's instrument id to the name its provider printed. */
+  names: ReadonlyMap<string, string>;
   /** The scope names several accounts: each row says whose it is. */
   several: boolean;
 }): ReactNode {
@@ -298,15 +335,26 @@ function CellTable({
                 </td>
               ) : null}
               <th scope="row">
-                {cell.unitRef ?? <Nullable value={null} placeholder="銘柄未特定" />}
-                <div className="dim">{cell.measure === "position" ? "数量" : "残高"}</div>
+                {cell.unitRef === null ? (
+                  <Nullable value={null} placeholder="銘柄未特定" />
+                ) : names.has(cell.unitRef) ? (
+                  <>
+                    {names.get(cell.unitRef)}
+                    <div>
+                      <code className="dim">{cell.unitRef}</code>
+                    </div>
+                  </>
+                ) : (
+                  cell.unitRef
+                )}
+                <div className="dim">{held ? "数量" : "残高"}</div>
               </th>
               <td className="num">
-                <Reported value={cell.start} />
+                <Reported held={held} value={cell.start} />
               </td>
               <td className="num">
                 {cell.reconstructed.value.status === "exact" ? (
-                  <SettlementQuantity value={cell.reconstructed} />
+                  <CellQuantity held={held} value={cell.reconstructed} />
                 ) : (
                   <Nullable
                     value={null}
@@ -315,15 +363,15 @@ function CellTable({
                 )}
               </td>
               <td className="num">
-                <Reported value={cell.explanation.reported} />
+                <Reported held={held} value={cell.explanation.reported} />
               </td>
               <td className="num">
-                <Difference cell={cell} />
+                <Difference cell={cell} held={held} />
               </td>
               <td>
-                <Components cell={cell} />
+                <Components cell={cell} held={held} />
                 {cell.gaps.length === 0 ? null : (
-                  <ReasonList codes={cell.gaps} label="この残高の不足" />
+                  <ReasonList codes={cell.gaps} label="この行の不足" />
                 )}
               </td>
             </tr>
@@ -418,7 +466,7 @@ function AccountTable({
               <th scope="col">開始日の取得元</th>
               <th scope="col">終了日の取得元</th>
               <th scope="col" className="num">
-                残高の数
+                行数
               </th>
               <th scope="col">取引の種類</th>
             </tr>
@@ -588,9 +636,11 @@ function Diagnostics({ answer }: { answer: ReconstructedStateResult }): ReactNod
 
 function Answer({
   answer,
+  names,
   onPin,
 }: {
   answer: ReconstructedStateResult;
+  names: ReadonlyMap<string, string>;
   onPin: (coreEpoch: string, commitSeq: number) => void;
 }): ReactNode {
   const status = STATUS[answer.status];
@@ -613,7 +663,7 @@ function Answer({
                 </span>
               ))}
             </KvRow>
-            <KvRow label="基準">現金（入出金の計上日）</KvRow>
+            <KvRow label="対象">{BASES[answer.basis]}</KvRow>
             <KvRow label="判定">
               {status.label} <code className="dim">{answer.status}</code>
             </KvRow>
@@ -623,7 +673,7 @@ function Answer({
           )}
           {several ? (
             <p className="footnote">
-              判定と理由は指定した口座全体のものです。どの口座の理由かは、下の口座ごとの状況と各残高の不足で確認できます。
+              判定と理由は指定した口座全体のものです。どの口座の理由かは、下の口座ごとの状況と各行の不足で確認できます。
             </p>
           ) : null}
         </div>
@@ -652,7 +702,12 @@ function Answer({
                 </p>
               </div>
             ) : (
-              <CellTable cells={cells} several={several} />
+              <CellTable
+                cells={cells}
+                held={answer.basis === "trade-date"}
+                several={several}
+                names={names}
+              />
             )}
           </Panel>
           {several ? <AccountTable accounts={answer.reconstruction.accounts} /> : null}
@@ -660,6 +715,12 @@ function Answer({
             <Notice tone="warn" role="note">
               報告された保有銘柄 {answer.reported.positionsNotFolded} 件は、
               {reason("positions_not_folded")}。
+            </Notice>
+          ) : null}
+          {answer.reported !== null && answer.reported.balancesNotFolded > 0 ? (
+            <Notice tone="warn" role="note">
+              報告された残高 {answer.reported.balancesNotFolded} 件は、
+              {reason("balances_not_folded")}。
             </Notice>
           ) : null}
           <Panel id="reconstructed-late" title="遅れて記録された採用">
@@ -705,7 +766,14 @@ export function ReconstructedStatePage(): ReactNode {
   const today = tokyoToday();
   const [chosen, setChosen] = useViewState("reconstructedState.query");
   const [draft, setDraft] = useState<ReconstructedStateQuery>(
-    () => chosen ?? { accounts: [], from: monthBefore(today), to: today, cut: { kind: "latest" } },
+    () =>
+      chosen ?? {
+        accounts: [],
+        from: monthBefore(today),
+        to: today,
+        basis: "cash",
+        cut: { kind: "latest" },
+      },
   );
   // The field's text as typed: one id, or several separated by spaces or commas.
   const [accountText, setAccountText] = useState(() => draft.accounts.join(" "));
@@ -723,6 +791,25 @@ export function ReconstructedStatePage(): ReactNode {
   // The accounts the provider reported on the end date, to choose from; the
   // field also takes any account id.
   const reported = useReportedState(validLocalDateText(draft.to) ? draft.to : today);
+  // The names of the holdings shown, from what was reported on the dates of
+  // the answer, not of the form: one held on neither shows its id alone.
+  const held = chosen?.basis === "trade-date" ? chosen : null;
+  const heldFrom = useReportedState(held?.from ?? null);
+  const heldTo = useReportedState(held?.to ?? null);
+  const names = new Map(
+    [...(heldFrom.data?.accounts ?? []), ...(heldTo.data?.accounts ?? [])].flatMap((account) =>
+      account.positions.flatMap((position): [string, string][] =>
+        position.instrument.instrumentId === null
+          ? []
+          : [
+              [
+                position.instrument.instrumentId,
+                `${position.securityName ?? ""} ${position.securityCode}`.trim(),
+              ],
+            ],
+      ),
+    ),
+  );
   const accounts = [
     ...new Set(
       (reported.data?.accounts ?? []).flatMap((account) =>
@@ -764,7 +851,7 @@ export function ReconstructedStatePage(): ReactNode {
       <div className="page-head">
         <h1>残高の再構成</h1>
         <p className="lede">
-          開始日に取得元が報告した残高へ、採用済みのイベントを適用して終了日の残高を再構成し、終了日に報告された残高と並べます。
+          開始日に取得元が報告した残高または保有数量へ、採用済みのイベントを適用して終了日の値を再構成し、終了日に報告された値と並べます。
         </p>
         <p className="footnote">
           表示するだけの画面です。差を調整として記録したり、採用の状態を変えたりはしません。値のないものは
@@ -802,6 +889,25 @@ export function ReconstructedStatePage(): ReactNode {
                     <option key={account} value={account} />
                   ))}
                 </datalist>
+              </label>
+              <label className="filter-field">
+                対象
+                <select
+                  name="reconstructed-basis"
+                  value={draft.basis}
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      basis: event.target.value as ReconstructedStateQuery["basis"],
+                    })
+                  }
+                >
+                  {Object.entries(BASES).map(([basis, label]) => (
+                    <option key={basis} value={basis}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className="filter-field">
                 開始日
@@ -897,7 +1003,7 @@ export function ReconstructedStatePage(): ReactNode {
             </Notice>
           ) : (
             <QueryBoundary query={query} label="残高の再構成">
-              {(answer) => <Answer answer={answer} onPin={pin} />}
+              {(answer) => <Answer answer={answer} names={names} onPin={pin} />}
             </QueryBoundary>
           )}
         </>

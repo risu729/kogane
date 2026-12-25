@@ -66,6 +66,7 @@ import {
   validAssetValueSummary,
 } from "./asset-value-contract.ts";
 import { BITCOIN_GAINS_PATH, validBitcoinGainsAnswer } from "./bitcoin-gains-contract.ts";
+import { HOLDING_GAINS_PATH, validHoldingGainsPage } from "./holding-gains-contract.ts";
 import {
   INVESTMENT_INCOME_PATH,
   validInvestmentIncomeAnswer,
@@ -1815,6 +1816,7 @@ export function validApiResponse(path: string, value: unknown, detail?: ReadDeta
   if (path === "/api/v2/reported-state") return validReportedState(value);
   if (path === "/api/v2/reported-holdings-change") return validReportedHoldingsChangeAnswer(value);
   if (path === ASSET_VALUE_PATH) return validAssetValueAnswer(value);
+  if (path === HOLDING_GAINS_PATH) return validHoldingGainsPage(value);
   if (path === BITCOIN_GAINS_PATH) return validBitcoinGainsAnswer(value);
   if (path === INVESTMENT_INCOME_PATH) return validInvestmentIncomeAnswer(value);
   // Only `full` is read by a page; the summary is for an agent.

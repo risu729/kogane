@@ -106,6 +106,7 @@ every run, as the owner's password manager does, so that a run never makes the
 owner's own copy look like a clone.
 
 **Verification.** Offline Chromium tests drive the real browser module through
-the two hosts, a real WebAuthn exchange, a rejected sign-in, a one-time password
-request and changed forms. Worker tests check the terminal, its codes and the
-log. A Processor test registers and publishes a run of this collector.
+the two hosts, a passkey request with a synthetic answer, a rejected sign-in, a
+one-time password request and changed forms. Worker tests check the terminal,
+its codes and the log. A Processor test registers and publishes a run of this
+collector.

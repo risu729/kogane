@@ -29,7 +29,7 @@ const camel = (value: unknown): any =>
       : value;
 
 test("every cf-deployed Worker turns Workers Issues on in both configurations", async () => {
-  expect(allTargets).toHaveLength(23);
+  expect(allTargets).toHaveLength(24);
   for (const target of allTargets) {
     const canonical = parseJsonc(
       readFileSync(`${REPO_ROOT}/${target.path}/${target.config}`, "utf8"),
@@ -71,6 +71,7 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
       "recruit-worker",
       "wester-points-worker",
       "yodobashi-worker",
+      "sumishin-sbi-bank-worker",
       "smart-ex-worker",
       "mufg-card-worker",
       "vpass-json",

@@ -118,3 +118,26 @@ between, and the session lifetime. The
 submit per run and stops on everything else. It reads the balance page only.
 Usage history asked for another identity check on 2026-12-21, so it stays
 uncollected with the scheduled additions.
+
+## 2026-12-25 UTC — first sign-in from Browser Run
+
+One requested collection of `recruit-point` at 12:06 UTC read its login and
+submitted the form once. `/member/OIDCLogin/doAuth` answered a redirect to
+`/member/twoFactorAuth/`, a page that asks for a two-step code. The run ended as
+`verification-required` and answered nothing. `ponta` signs in
+with the same login, so it was not requested.
+
+Which kind of code the page wants was not recorded. The sign-in page asks for
+passkey options (`/member/passkey/assertion/options`) by itself when it loads.
+Whether a passkey sign-in skips the code is unknown: the official pages describe
+[two-step authentication](https://recruit-help.jp/rid/s/article/000012467) as an
+addition to ID and password, and
+[passkeys](https://point.recruit.co.jp/recruitid/doc/announcement/passkey.html)
+without naming the code.
+
+The Worker therefore signs in with the passkey since then
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets)).
+It answers the request that the page makes by itself, so it presses nothing.
+What the page sends with the signature, and to which address, is not known,
+because `robots.txt` keeps automated readers off the sign-in pages. The
+schedules stay disabled until one run has shown the member page.

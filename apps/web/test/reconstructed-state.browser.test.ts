@@ -15,6 +15,7 @@ import {
   reconstructedStateOutcome,
   reconstructedStateWorlds,
   WORLD_BANK,
+  WORLD_BROKER,
   WORLD_CARD,
   WORLD_EMPTY_LOG,
   WORLD_FROM,
@@ -49,11 +50,14 @@ describe.if(runnable)("reconstructed state", () => {
   let origin: string;
   let advertised = true;
   let tooMany = false;
+  /** Whether the reported state is the broker's. */
+  let holdings = false;
   const requests: URL[] = [];
   const worlds = reconstructedStateWorlds();
   beforeEach(() => {
     advertised = true;
     tooMany = false;
+    holdings = false;
     requests.length = 0;
   });
   beforeAll(async () => {
@@ -74,7 +78,10 @@ describe.if(runnable)("reconstructed state", () => {
           });
         if (url.pathname === "/api/v2/reported-state")
           return Response.json(
-            await reportedStateBody(worlds.get(WORLD_BANK)!.store, url.searchParams.get("date")!),
+            await reportedStateBody(
+              worlds.get(holdings ? WORLD_BROKER : WORLD_BANK)!.store,
+              url.searchParams.get("date")!,
+            ),
           );
         if (url.pathname === "/api/v2/reconstructed-state") {
           requests.push(url);
@@ -343,6 +350,54 @@ describe.if(runnable)("reconstructed state", () => {
       true,
     );
     expect(requests).toHaveLength(sent);
+    await page.close();
+  }, 60_000);
+
+  test("the holdings by trade date are named and counted in units, not in an instrument id", async () => {
+    holdings = true;
+    const page = await open();
+    await page.locator('select[name="reconstructed-basis"]').selectOption("trade-date");
+    await ask(page, WORLD_BROKER);
+    await answered(page);
+    expect(requests.at(-1)!.searchParams.get("basis")).toBe("trade-date");
+    const rows = page.getByRole("region", { name: "残高ごとの比較" }).locator("tbody tr");
+    const row = rows.filter({ hasText: "inst-alpha" });
+    await row.getByText("Synthetic 9001 9001").waitFor();
+    const text = await row.innerText();
+    expect(text).toContain("inst-alpha");
+    expect(text).toContain("適用 1 件 50");
+    expect(text).not.toContain("50 inst-alpha");
+    expect(await row.locator("td.num").allInnerTexts()).toEqual([
+      expect.stringMatching(/^100\b/u),
+      "150",
+      expect.stringMatching(/^150\b/u),
+      expect.stringMatching(/^0\b/u),
+    ]);
+    // A security reported on neither date is a holding too, never a balance.
+    const passing = await rows.filter({ hasText: "inst-passing" }).innerText();
+    expect(passing).toContain("数量");
+    expect(passing).not.toContain("残高");
+    expect(passing).toContain("適用 1 件 5");
+    expect(passing).not.toContain("5 inst-passing");
+    // An edited but unsent end date does not change what the answer shows.
+    const shown = await page.locator('input[name="reconstructed-to"]').inputValue();
+    await page.locator('input[name="reconstructed-to"]').fill("2026-01-15");
+    await page.waitForLoadState("networkidle");
+    expect(await row.innerText()).toBe(text);
+    await page.locator('input[name="reconstructed-to"]').fill(shown);
+    const main = await page.locator("main").innerText();
+    expect(main).toContain("保有数量（約定日）");
+    expect(main).not.toContain("positions_not_folded");
+    expect(await auditView(page)).toEqual([]);
+    const prefix = process.env["RECONSTRUCTED_STATE_SCREENSHOT_PREFIX"];
+    if (prefix) await page.screenshot({ path: `${prefix}-holdings.png`, fullPage: true });
+    // The balances leave the holdings out, and say where they are.
+    await page.locator('select[name="reconstructed-basis"]').selectOption("cash");
+    await page.getByRole("button", { name: "表示する", exact: true }).click();
+    await page
+      .getByText("対象で「保有数量」を選ぶと再構成します", { exact: false })
+      .first()
+      .waitFor();
     await page.close();
   }, 60_000);
 

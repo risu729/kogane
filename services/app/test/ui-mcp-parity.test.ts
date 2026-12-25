@@ -143,6 +143,7 @@ const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   // The 損益の推移 page: the weekly points, and the dividends and sales.
   "/api/v2/portfolio-valuations": ["kogane.portfolio-valuations.read"],
   "/api/v2/bitcoin-gains": ["kogane.bitcoin-gains.read"],
+  "/api/v2/holding-gains": ["kogane.holding-gains.read"],
   "/api/v2/investment-income": ["kogane.investment-income.read"],
   "/api/v2/reports": ["kogane.reports.read"],
   "/api/v2/reports/:id": ["kogane.reports.read"],

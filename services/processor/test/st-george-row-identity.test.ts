@@ -52,6 +52,7 @@ test("a row whose description differs by a space only is listed once", async () 
   await seed(3, capture(["Purchase 01 Synthetic shop", "Purchase 01 Synthetic shop"]));
   expect(listed()).toHaveLength(2);
   for (const [index, changed] of [
+    { description: "Purchase 02 Synthetic shop" },
     { category: "Food" },
     { balanceText: "$121.00" },
     { dateText: "11/09/2026" },
@@ -61,6 +62,6 @@ test("a row whose description differs by a space only is listed once", async () 
     await seed(4 + index, capture(["Purchase 01 Synthetic shop"], changed));
     expect(listed()).toHaveLength(3 + index);
   }
-  await seed(9, capture(["Purchase 01 Synthetic shop"], {}, "b".repeat(64)));
-  expect(listed()).toHaveLength(8);
+  await seed(10, capture(["Purchase 01 Synthetic shop"], {}, "b".repeat(64)));
+  expect(listed()).toHaveLength(9);
 });
