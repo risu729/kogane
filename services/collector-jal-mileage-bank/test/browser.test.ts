@@ -4,6 +4,7 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { chromium } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { jmbActivityTable, jmbFixture } from "../../../packages/parsers/test/jmb-fixture";
 import { capture, type JmbFailure } from "../src/collection";
 import { readPasskey } from "../src/passkey";
@@ -153,7 +154,7 @@ test("one passkey sign-in reads the balance and the activity and nothing beside 
   // The page leaves as soon as it has the last answer, often before the body is read.
   expect(answered[0]).toBe("CO-SC0002");
   expect(closed).toBe(1);
-  const log = lines.join("\n");
+  const log = traceText(lines);
   expect(log).toContain("CnfMlg_ja.do");
   expect(log).not.toMatch(/900000001|one-time-value|架空|1,?200|AA0001/u);
 });
@@ -179,7 +180,7 @@ test("the whole period is one more form through the sign-in host", async () => {
   expect([relayed, posts.length]).toEqual([1, 2]);
   expect(answered).not.toContain("repeat-stopped");
   await session.close();
-  expect(lines.join("\n")).not.toMatch(/another-value|架空|AA0001|2095/u);
+  expect(traceText(lines)).not.toMatch(/another-value|架空|AA0001|2095/u);
 });
 
 test("a period that sends its form again is stopped", async () => {

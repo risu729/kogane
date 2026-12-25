@@ -46,7 +46,8 @@ test("stores one balance and logs the history state without any value", async ()
     expect(manifest).toMatchObject({ providerOutcome: "success", source: "yodobashi" });
     expect(manifest.artifacts).toHaveLength(1);
     await verifyReferencedObjects(env.DATA, manifest);
-    const printed = JSON.stringify(logs.mock.calls);
+    // The run id is random hexadecimal, so it can hold any short amount by chance.
+    const printed = JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
     expect(printed).toContain('\\"history\\":\\"activity\\"');
     expect(printed).not.toMatch(/1200|2096年|synthetic@|syntheticpassword/u);
   } finally {

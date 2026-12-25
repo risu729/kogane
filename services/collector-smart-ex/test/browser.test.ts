@@ -5,6 +5,7 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { chromium, type Page } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import {
   smartExBalance,
   smartExBalanceWithoutLimited,
@@ -204,7 +205,7 @@ test("the usage history is searched once over all it offers, then the points fol
   expect(await code(session.read({ dataset: "usage-history" }))).toBe("session-ended");
   expect(sent()).toHaveLength(5);
   await session.close();
-  expect(lines.join("\n")).not.toMatch(/架空|0001|12,340|7,890/u);
+  expect(traceText(lines)).not.toMatch(/架空|0001|12,340|7,890/u);
 });
 
 test("a range without a purchase is read as displayed", async () => {
