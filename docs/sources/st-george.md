@@ -110,7 +110,10 @@ counts only.
 `#acctSummaryList`, with the same class and the same four labels (`bsb-number`,
 `account-number`, `account-balance`, `available-balance`), each linking to
 `accountDetails.action?index`. No card is a term deposit; the only term deposit
-links on the pages open a new one.
+links on the pages open a new one. How the bank shows a held one is therefore
+unobserved. Every run now says when a card of another kind appears
+([usage check](../../services/collector-st-george/README.md#evidence-and-coverage),
+[#1244](https://github.com/risu729/kogane/issues/1244)).
 
 **Account page** (`GET /ibank/accountDetails.action?index`), the same for both
 accounts:
