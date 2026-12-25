@@ -2057,7 +2057,7 @@
       "sha256": "959fd75642b5d03037c74540aeab1cc35cd782fca66e46e02f1c952a0a8de693"
     },
     {
-      "file": "0175_mufg_card_policy_1_0_1.sql",
+      "file": "0176_mufg_card_policy_1_0_1.sql",
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "8bc3e6234f4e76f1c2441f90135892fe742412378dd639b976e213d0aa3de119"
