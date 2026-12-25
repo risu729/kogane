@@ -114,7 +114,7 @@ export async function openSession(
   settleMs = 3_000,
 ): Promise<MemberSession> {
   if ([credentials.memberId, credentials.password].some((value) => !value || CONTROL.test(value)))
-    throw new YodobashiFailure("not-configured");
+    throw new YodobashiFailure("login-unsupported");
   trace.secret(credentials.memberId);
   trace.secret(credentials.password);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>

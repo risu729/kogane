@@ -21,7 +21,16 @@ export default defineConfig({
       RELEASE_SHA: bindings.text(legacyConfig.vars.RELEASE_SHA),
       COLLECTOR_SCHEMA_VERSION: bindings.text("yodobashi-collector-v1"),
       BROWSER: bindings.browser({}),
-      // Add both secret bindings after the owner provisions the disabled Worker.
+      // The vault finds the member login by the sign-in page's address (ADR 0160).
+      LOGIN: bindings.worker({
+        worker: "recludat-vault",
+        exportName: "KoganeLogin",
+        props: {
+          consumer: "kogane",
+          url: "https://order.yodobashi.com/yc/login/index.html",
+        },
+      }),
+      IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
       DATA: bindings.r2({ name: "kogane-raw-evidence" }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",

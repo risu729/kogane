@@ -314,10 +314,9 @@ catalogued every page group and five artifacts through Service Binding calls
 in one invocation, against Cloudflare's limit of 32 Worker invocations per
 request. That importer, its signed continuations and its queue are gone
 (§8, [legacy-retirement.md](legacy-retirement.md)). Registration now runs in
-process here, and the Processor declares no Service Binding, so it makes no
-such call at all; `scripts/service-binding-chain.test.ts` fails if a
-collector or the Processor ever gains one, and pins the longest chain in the
-account at two Workers (App → Processor).
+process here and makes no such call at all. The Processor's bindings only start
+collectors. `scripts/service-binding-chain.test.ts` checks both and
+[counts the longest chain](operations.md#11-invocation-budget-probe-issue-87).
 
 The question the issue asked still applied to the successor: registration was
 bounded by artifact count (500 per call) and nothing else. Every call added

@@ -714,7 +714,6 @@ for current behavior.
   — accepted. A notice is stored apart from transactions, so
   the statement row stays the only one that counts.
 - [ADR 0160 – Collectors read their login from Recludat at sign-in](0160-collector-logins-from-recludat.md)
-  — proposed until the PR merges; the owner chose the connection form on
-  2026-12-25. A Worker binding carries the sign-in address, and Recludat checks
-  which Worker calls; Kogane will keep no password and no passkey key. Not built
-  yet.
+  — accepted; the owner chose the connection form on 2026-12-25. A Worker
+  binding carries the sign-in address, and Recludat checks which Worker calls;
+  Kogane will keep no password and no passkey key. Yodobashi moves first.

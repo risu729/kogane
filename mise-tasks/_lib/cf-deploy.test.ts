@@ -150,6 +150,7 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
               "migrations",
               "vpc_networks",
               "limits",
+              "oidc_tokens",
               "queues",
               "routes",
             ].includes(key),
@@ -205,7 +206,10 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
           type: "worker",
           worker: binding.service,
           ...(binding.entrypoint ? { exportName: binding.entrypoint } : {}),
+          ...(binding.props ? { props: binding.props } : {}),
         });
+      for (const { binding, ...token } of old.oidc_tokens ?? [])
+        expect(worker.env[binding]).toEqual({ type: "oidc-token", ...token });
       for (const binding of old.durable_objects?.bindings ?? [])
         expect(worker.env[binding.name]).toEqual({
           type: "durable-object",
@@ -249,6 +253,7 @@ describe("cf migration preserves the canonical Wrangler deployment contract", ()
           ...(old.r2_buckets ?? []).map((binding: any) => binding.binding),
           ...(old.d1_databases ?? []).map((binding: any) => binding.binding),
           ...(old.services ?? []).map((binding: any) => binding.binding),
+          ...(old.oidc_tokens ?? []).map((binding: any) => binding.binding),
           ...(old.vpc_networks ?? []).map((binding: any) => binding.binding),
           ...(old.durable_objects?.bindings ?? []).map((binding: any) => binding.name),
           ...(old.browser ? [old.browser.binding] : []),
