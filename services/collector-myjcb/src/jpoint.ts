@@ -39,7 +39,11 @@ export function isObservedJPointProduct(html: string): boolean {
   if (products.length !== 1) return false;
   const product = products[0]!;
   if (cardKeyForLabel(product) === "kyoto-jcb-debit")
-    return product.split(CARD_HINTS["kyoto-jcb-debit"]).length === 2;
+    // Another tier of the card was never observed, so it is not admitted.
+    return (
+      !/ゴールド|プラチナ|GOLD|PLATINUM/iu.test(product) &&
+      product.split(CARD_HINTS["kyoto-jcb-debit"]).length === 2
+    );
   if (
     /(?:リクルートカード|JCB(?:カード|\s*CARD)?\s*(?:ゴールド|プラチナ|デビット|GOLD|PLATINUM|DEBIT))/iu.test(
       product,

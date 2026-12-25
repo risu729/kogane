@@ -2124,18 +2124,20 @@ displays the subset separately under ADR 0068. No remainder, history, lot
 identity, calendar expiry rule, or policy-calculated deadline is inferred.
 
 This is a supported response contract for one confirmed current connection, not
-proof that all MyJCB cards share the programme. Root-card switching, unsupported
-card programmes and J-POINT activity/history remain outside the contract. Public
+proof that all MyJCB cards share the programme. Unsupported card programmes
+remain outside the contract; the history has its own contract (ADR 0107). Public
 programme terms are not a calculation rule for an unobserved holding.
 Missing/unreadable values remain typed missing/unknown. The synthetic point
 fixtures mirror the observed structure with unrelated values.
 
-Acquisition is limited to the active card whose public `JCBカードW` (JCB Card W)
-token appears in one `SPAN.txt` immediately under `P.user-stage`. Private label
-adornments are excluded from the gate. Browser inspection verified the token/tag
-structure and adornment lengths; a separate boundary-category inspection timed
-out. Changed or unsupported boundaries therefore fail closed and can remain
-unsupported. No card switch is attempted.
+Acquisition is limited to the cards with an account of their own: JCB Card W,
+and since 2026-12-25 the Kyoto JCB debit card, read after the card switch of ADR
+0137 (["Which cards have J-POINT"](#which-cards-have-j-point-2026-12-25)). For
+the root card, the public `JCBカードW` (JCB Card W) token must appear in one
+`SPAN.txt` immediately under `P.user-stage`. Private label adornments are
+excluded from the gate. Browser inspection verified the token/tag structure and
+adornment lengths; a separate boundary-category inspection timed out. Changed or
+unsupported boundaries therefore fail closed and can remain unsupported.
 
 The collector reads points only after statement-history collection finishes
 without a stop outcome. It makes one fixed POST to the observed pointJson route,

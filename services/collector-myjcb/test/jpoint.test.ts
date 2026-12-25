@@ -38,6 +38,8 @@ describe("observed JPOINT acquisition", () => {
     [page.replace("JCBカードW", "【架空】京銀ＪＣＢデビット（仮）"), true],
     [page.replace("JCBカードW", "京銀JCBデビット / JCBカードW"), false],
     [page.replace("JCBカードW", "京銀JCBデビット / 京銀JCBデビット"), false],
+    [page.replace("JCBカードW", "京銀JCBデビットゴールド"), false],
+    [page.replace("JCBカードW", "京銀JCBデビット プラチナ"), false],
     [page.replace("JCBカードW", "三菱-JCBデビット"), false],
     [page.replace("JCBカードW", "みずほJCBデビット"), false],
     ["<div>JCBカードW</div>", false],

@@ -137,10 +137,10 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // MyJCB: credit statements and their ledger, J-POINT balance with its
   // nearest expiry, and observed debit ordinary/difference statements; the
-  // bonus-payment schedule (stored, not parsed), unsupported debit routes and
-  // statuses and actual PDF/CSV/OFX bytes remain unsupported; observed
-  // acquisition-month activity and expiry buckets are collected with the
-  // remaining status gaps recorded below (docs/sources/myjcb.md, #444).
+  // bonus-payment schedule (stored, not parsed) and unsupported debit routes
+  // and statuses remain unsupported. The PDF, CSV and OFX files are kept as
+  // evidence; acquisition-month activity and expiry buckets are collected
+  // (docs/sources/myjcb.md, #444).
   myjcb: [
     partial("card_usage", ["myjcb-credit-ledger", "myjcb-debit-ledger"], 444),
     partial(
