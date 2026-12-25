@@ -489,11 +489,14 @@ carried over unchanged, so no capture is parsed twice.
 | `delivered-document-NNNN.pdf` (documents run)                                             | `provider_export`            |
 | `manifest.json`                                                                           | `collector_manifest`         |
 
-Every run requests two ranges per currency: the month window `defaultWindow`
-names (stored under the `monthly-` keys) and all retained history through the
-same end date, with no start date (stored under the unprefixed keys, which are
-the ones registration maps;
-[ADR 0099](adr/0099-sony-retained-history.md)). Both must pass the checks below.
+A daily run requests one range per currency, from the first day of the previous
+JST month through yesterday, stored under the unprefixed keys, which are the
+ones registration maps. A run on the 1st or the 15th in Tokyo, or a requested
+one, requests two ([ADR 0158](adr/0158-recent-months-daily.md)): the month
+window `defaultWindow` names (stored under the `monthly-` keys) and all retained
+history through the same end date, with no start date (stored under the
+unprefixed keys; [ADR 0099](adr/0099-sony-retained-history.md)). Every range
+must pass the checks below.
 
 For each currency/window, the first JSON history page's `countCnt` is the
 expected total, already checked against every walked JSON page. A zero total
@@ -513,15 +516,17 @@ The core steps run in order: `login`, `gross-balance`, `monthly-history`,
 `retained-history`, `wallet` (`CORE_STEPS`, `src/sony-bank.ts`). Each step is
 all-or-nothing across the eleven currencies. When one throws, the run keeps the
 artifacts of the steps that finished, under the names a complete run gives them
-(the month window stays `monthly-*`; a canonical history name appears only once
-the retained step finished), and keeps nothing of the step that threw. It is
-then `partial` (`failed` with no artifact when nothing finished that stores one,
-which is a stop at `login` or `gross-balance`). A stopped run writes no
-`collection-summary.json` and, WALLET being last, no WALLET page or
-`wallet-months` range. Its `manifest.json` adds `coreSteps` (`completed`,
-`failed`, `notAttempted`), names the stopped step as the failure's `operation`,
-and has a null `transactionCount` unless the retained step finished. The
-terminal's code is the allowlisted history reason above when there is one, else
+(beside a full history the month window stays `monthly-*`, and a canonical
+history name appears only once the retained step finished; a daily run has no
+retained step and its one window has the canonical names), and keeps nothing of
+the step that threw. It is then `partial` (`failed` with no artifact when
+nothing finished that stores one, which is a stop at `login` or
+`gross-balance`). A stopped run writes no `collection-summary.json` and, WALLET
+being last, no WALLET page or `wallet-months` range. Its `manifest.json` adds
+`coreSteps` (`completed`, `failed`, `notAttempted`), names the stopped step as
+the failure's `operation`, and has a null `transactionCount` unless the step
+that writes the canonical history finished. The terminal's code is the
+allowlisted history reason above when there is one, else
 `core_monthly_history_failed`, `core_retained_history_failed` or
 `core_wallet_failed`; the account unit's `coverageStatus` is `partial` and it
 carries that code (so its registered unit report is `failed`). `sonyBankRunPlan`
@@ -549,23 +554,21 @@ writes no terminal instead of publishing the value (G3-08).
 Terminal fields of the core run: `producer: collector-sony-bank`; one unit
 `account` (`unitKind: account`) whose `artifactCount` counts every artifact but
 `manifest.json`, which belongs to the run and names no unit (ADR 0021; until
-then the manifest named the unit and was counted in it); ranges
-`request-window` and, when wallet statements were collected, `wallet-months`;
-one `terminal` report carrying the outcome. Every core run, from the alarm or
-from an operations-API `collect`, neither of which carries a window, requests
-the month window from the first of yesterday's JST month through yesterday
-(`defaultWindow`) and also the provider's whole retained history through
-yesterday, whose files are the parser input (`runSharedCollection`,
-`src/worker.ts`). The terminal states the retained request: `request-window`
-has a null start and yesterday as its end, and `requestedScope.scopeKind` is
-`full_snapshot` over the same bounds, so a later successful run recovers a day
-an earlier missed run did not read, as long as the provider still retains it
-and each currency's retained history fits the 1,000-page walk (beyond it the
-retained step stops the core run, `partial`, with
+then the manifest named the unit and was counted in it); ranges `request-window`
+and, when wallet statements were collected, `wallet-months`; one `terminal`
+report carrying the outcome. The terminal states the range of the files that are
+the parser input (`readWindow`, `src/worker.ts`). For a daily run that is a
+closed window: `request-window` and `requestedScope` (`date_range`) start on the
+first of the previous JST month and end yesterday. For a run that reads
+everything, `request-window` has a null start and yesterday as its end, and
+`requestedScope.scopeKind` is `full_snapshot` over the same bounds, so it
+recovers a day an earlier missed run did not read, as long as the provider still
+retains it and each currency's retained history fits the 1,000-page walk (beyond
+it the retained step stops the core run, `partial`, with
 `history_page_limit_exceeded`). `coverageStatus` is `complete` for a successful
-run, `partial` for a core run that stopped after a step that stores an
-artifact, and `unknown` for a failure. The null start names the
-provider's retention, not proved account-opening coverage.
+run, `partial` for a core run that stopped after a step that stores an artifact,
+and `unknown` for a failure. The null start names the provider's retention, not
+proved account-opening coverage.
 
 The realised-gains and documents runs, read only after the core steps succeed,
 share the core run's ID as `acquisitionSessionRef` and as `attemptId`, since
@@ -629,11 +632,15 @@ aggregator's underlying provider data is fresh or its full history is retained;
 one `terminal` report carries the outcome, and a successful run adds, per bank,
 the [usage check](#usage-checks-adr-0152) `bank-product`
 ([source notes](sources/moneyforward.md#a-banks-new-product-is-noticed-by-its-kind-2026-12-24));
-`requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
-aggregator currently shows) listing the accounts as `unitKeys`. Every account is
-asked for the same 12 JST calendar months, computed once from the run's
-`startedAt`
-([source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`requestedScope` lists the accounts as `unitKeys`, and its `scopeKind` is
+`full_snapshot` (the run asks for whatever the aggregator currently shows) or
+`unspecified` for a run that skipped older months. Every account is asked for
+the same JST calendar months, computed once from the run's `startedAt`: a
+scheduled run asks for the current month and the two before it, and on the 1st
+and the 15th in Tokyo, and when it is requested, for 12
+([ADR 0158](adr/0158-recent-months-daily.md),
+[source notes](sources/moneyforward.md#collection-surfaces-and-run-boundaries)).
+`range` (`recent` or `all`) is in the `moneyforward-shared-collection` log line.
 
 The unit key is the account identity the parser requires,
 `moneyforward-account-v2-<64 hex>`

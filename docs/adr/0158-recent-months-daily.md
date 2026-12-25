@@ -1,12 +1,10 @@
 # ADR 0158 – Read recent months daily and everything twice a month
 
-- Status: proposed until the PR merges. The owner approved the proposal on
-  2026-12-24 14:45 UTC.
+- Status: accepted (owner, 2026-12-24 14:45 UTC)
 - Date: 2026-12-24 UTC
-- Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade
-  and SBI Securities; Money Forward and Sony Bank follow with their own
-  amendments here. GLOBAL PASS already does the same by its own rule
-  (`collectionModeFor`).
+- Scope: [#1978](https://github.com/risu729/kogane/issues/1978). SBI VC Trade,
+  SBI Securities, Sony Bank and Money Forward. GLOBAL PASS already does the
+  same by its own rule (`collectionModeFor`).
 
 ## Context
 
@@ -36,11 +34,15 @@ changed in 35 of 436, the previous in 22 of 452, the one before in 1 of 452.
   seen to change: SBI VC Trade documents 2. Its annual reports, one file a
   year, are downloaded by every run. SBI Securities documents 2: none of the 81
   stored from 12-02 to 12-24 changed, and the 6 new ones came at most 6 days
-  after their base date.
+  after their base date. Sony Bank's ledger 2: no stored row changed or went
+  missing from 09-03 to 12-08
+  ([ADR 0099](0099-sony-retained-history.md#amendment-2026-12-24-all-retained-history-twice-a-month-and-on-request)).
+  Money Forward's months 3, by the comparison above.
 - Balances, holdings, sign-in checks and the lists that name what the provider
   offers are read whole every day.
-- A run records only what it read. It has no unit for a document or month it
-  skipped, and its terminal does not ask for a `full_snapshot`.
+- A run records only what it read. It has no unit for a document, and no range
+  for a month, that it skipped, and its terminal does not ask for a
+  `full_snapshot`.
 
 ### What a requested run reads
 
@@ -53,6 +55,8 @@ Japanese (`READ_WHOLE_ON_REQUEST`, `apps/web/src/pages/Schedules.tsx`).
 | GLOBAL PASS        | every offered month ([ADR 0026](0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)) |
 | SBI VC Trade       | every offered report document                                                                                                              |
 | SBI Securities     | every delivered document                                                                                                                   |
+| Sony Bank          | the whole ledger                                                                                                                           |
+| Money Forward      | twelve months                                                                                                                              |
 | Smart EX           | every offered month of the points ([ADR 0153](0153-smart-ex-points.md#collection))                                                         |
 | JAL Mileage Bank   | every offered month of the activity ([ADR 0156](0156-jmb-mileage-activity.md))                                                             |
 | My Digital Connect | every offered confirmed month ([ADR 0148](0148-mufg-card.md))                                                                              |
@@ -61,12 +65,17 @@ Japanese (`READ_WHOLE_ON_REQUEST`, `apps/web/src/pages/Schedules.tsx`).
 
 - A later correction of an old month is noticed about half a month late, or a
   month if that day's full read fails.
-- Between two full reads the collection-quality page shows the cells of old
-  documents as `stale`. They stay published.
+- Between two full reads the collection-quality page shows what the daily runs
+  do not hold as `stale`: old documents, for Sony Bank the later history pages
+  and the CSV of a currency with no row in the window, and for Money Forward
+  months 4 to 12. They stay published, and balances and job status do not
+  change.
 - What a run reads follows from its date alone. The one exception is SBI
   Securities' cursor (ADR 0108): a walk that stopped at its bound is finished by
   the next run. If that cursor is lost, or a single old document fails, the rest
   waits for the next full read.
+- A well-formed but wrong page of an old month, such as an empty one, replaces
+  the good one until the next full read instead of until the next day.
 - After a change of what is linked or configured, request a run.
 
 ## Verification

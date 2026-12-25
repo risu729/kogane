@@ -8,6 +8,12 @@ import {
   type BitcoinTrade,
 } from "../../../packages/observation-shared/src/bitcoin-gains-contract.ts";
 import {
+  HOLDING_GAINS_PATH,
+  validHoldingGainsPage,
+  type HoldingGain,
+  type HoldingGainsPage,
+} from "../../../packages/observation-shared/src/holding-gains-contract.ts";
+import {
   INVESTMENT_INCOME_PATH,
   validInvestmentIncomePage,
   type DividendPayment,
@@ -169,6 +175,44 @@ export function useBitcoinGains() {
         capturedAt,
       };
     },
+    retry: false,
+  });
+}
+/** Every page of one view of the holdings, all of the same captures. */
+async function holdings(
+  parameters: Record<string, string>,
+  signal: AbortSignal,
+): Promise<LatestHoldings> {
+  const pages = await wholeList(HOLDING_GAINS_PATH, parameters, validHoldingGainsPage, signal);
+  const { captures } = pages[0]!;
+  if (
+    pages.some(
+      (page) =>
+        page.captures.domestic !== captures.domestic || page.captures.foreign !== captures.foreign,
+    )
+  )
+    throw new ApiError(409, CHANGED);
+  return { captures, items: pages.flatMap((page) => page.items) };
+}
+export type LatestHoldings = Pick<HoldingGainsPage, "captures" | "items">;
+
+/** What SBI証券 states for each stock it holds now. */
+export function useLatestHoldings() {
+  const features = useFeatures();
+  return useQuery({
+    queryKey: ["profit-loss", "holdings"],
+    enabled: features.known && features.reportedStateOnDate,
+    queryFn: ({ signal }) => holdings({ view: "latest" }, signal),
+    retry: false,
+  });
+}
+
+/** One stock on every captured day, oldest first, in every account that held it. */
+export function useHoldingHistory(code: string) {
+  return useQuery({
+    queryKey: ["profit-loss", "holding", code],
+    queryFn: async ({ signal }): Promise<HoldingGain[]> =>
+      (await holdings({ view: "history", code }, signal)).items.reverse(),
     retry: false,
   });
 }

@@ -29,12 +29,14 @@ import {
 } from "./reported-holdings-change-api";
 import { portfolioValuationsApi } from "./portfolio-valuations-api";
 import { bitcoinGainsApi } from "./bitcoin-gains-api";
+import { holdingGainsApi } from "./holding-gains-api";
 import { investmentIncomeApi } from "./investment-income-api";
 import { ASSET_VALUE_PATH, assetValueApi } from "./asset-value-api";
 import { reconstructedStateApi, RECONSTRUCTED_STATE_PATH } from "./reconstructed-state-api";
 import { economicReadinessApi, ECONOMIC_READINESS_PATH } from "./economic-readiness-api";
 import { collectionQualityApi } from "./collection-quality-api";
 import { identityApi } from "./identity-api";
+import { mcpLogFields } from "./mcp";
 import { accountCandidatesApi } from "./account-candidates-api";
 import {
   CARD_STATEMENTS_UNMATCHED_PATH,
@@ -179,6 +181,9 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   // The same authority: the cost and gain of the BTC at SBI VC Trade (ADR 0051).
   const bitcoinResponse = await catalogue(() => bitcoinGainsApi(request, env, url, subject));
   if (bitcoinResponse) return bitcoinResponse;
+  // The same authority: SBI証券's own cost and gain of each stock it holds.
+  const holdingResponse = await catalogue(() => holdingGainsApi(request, env, url, subject));
+  if (holdingResponse) return holdingResponse;
   const reconstructedResponse = await catalogue(() =>
     reconstructedStateApi(request, env, url, subject),
   );
@@ -259,6 +264,8 @@ export default {
           requestId,
           durationMs: Date.now() - started,
           errorCode,
+          // Which MCP revision a client still needs (#2142).
+          ...mcpLogFields(request),
           // A record of this request could not be written; the answer stands.
           ...(auditLogCode(request) ? { auditError: auditLogCode(request) } : {}),
         }),

@@ -595,7 +595,7 @@ describe("G1-15 shared mode writes once", () => {
             },
           },
         } as unknown as Env,
-        { from: "2099-01-01", to: "2099-01-02" },
+        { range: "all", from: "2099-01-01", to: "2099-01-02" },
       );
       const body = response as { status: string; persistence: string };
       expect(response.status).not.toBe("success");

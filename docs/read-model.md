@@ -845,8 +845,9 @@ cell's own rule names the same capture, with two exceptions. A
 `d-point-history`, `jal-mileage-bank-miles-activity` or
 `smart-ex-points-history` cell whose newest capture is empty names that capture
 (`published_without_observations`), while Transactions still lists the older
-rows. A parser with a container policy is pinned to a version there, so a newer
-version is current in its cell only after the policy names it. CTEs and
+rows. A parser whose container policy names a version (foreign positions only,
+[why](parser-coverage.md#when-a-release-pins-its-parser-version)) is current in
+its cell only at that version. CTEs and
 partition expressions are shared unchanged with Transactions and Balances.
 Request keys and connection prefixes are opaque stored identifiers, not new
 date/account inference; the existing authenticated reader boundary is unchanged.
