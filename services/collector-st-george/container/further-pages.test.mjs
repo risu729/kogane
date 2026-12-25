@@ -35,7 +35,7 @@ const LINKS = `<a id="acctDetEStatement" href="/ibank/viewStmt_processSelectedAc
   <a href="/ibank/transactionHistory.action?transHist=true">History</a>`;
 
 /** Opens the further pages of a synthetic bank whose pages `answer` writes. */
-async function open(answer, { accounts = 1, until = 30_000 } = {}) {
+async function open(answer, { accounts = 1, until = 30_000, onRead } = {}) {
   const context = await browser.newContext();
   try {
     const requests = [];
@@ -60,8 +60,10 @@ async function open(answer, { accounts = 1, until = 30_000 } = {}) {
       ),
       {
         inspect: (current) => current.evaluate(readState),
-        read: (current, where) =>
-          createStructureReader(run, (line) => lines.push(line))(current, where),
+        read: async (current, where) => {
+          await createStructureReader(run, (line) => lines.push(line))(current, where);
+          await onRead?.(current, where);
+        },
         report: (step) => lines.push(stepLine(run, step)),
         deadlineAt: at + until,
         now: () => at,
@@ -121,7 +123,7 @@ test("each view page is opened once and a date range is searched as a person wou
   assert.ok(found.items[0].yearsBack >= 1);
   assert.deepEqual(
     parsed.find(({ page, part }) => page === "date-range-1y" && part === "limits").items,
-    ["500 transaction", "7 year", "1 to 25 of 60"],
+    ["500 transaction", "7 year", "paged"],
   );
   for (const value of ["Shop", "Food", "4.00", "06/2024", "2024", "Bonus"])
     assert.ok(!text.includes(value), value);
@@ -137,6 +139,9 @@ test("an order, another site and an unknown address are never loaded", () => {
     ["GET", "/ibank/viewStmt_confirm.action", false],
     ["GET", "/ibank/viewStmt_cancelEStatement.action", false],
     ["GET", "/ibank/viewStmt_list.action?action=acceptTerms", false],
+    ["GET", "/ibank/viewStmt_list.action?action=%61cceptTerms", false],
+    ["GET", "/ibank/viewStmt_optIn.action", false],
+    ["GET", "/ibank/viewStmt_switchToPaperless.action", false],
     ["GET", "/ibank/accountDetails.action;x/closeAccount.action?index=0", false],
     ["GET", "/ibank/viewStmt_%63onfirm.action", false],
     ["GET", "/ibank/accountDetails.action?index=1&action=close", false],
@@ -222,6 +227,37 @@ test("a sign-out redirect and a refused page end the look before another request
     assert.deepEqual(steps, [["account-details-again", outcome]]);
     assert.equal(requests.length, 1);
   }
+});
+
+test("a page that goes to the login while it is read ends the look", async () => {
+  const { requests, steps } = await open(() => ({ body: details({ links: LINKS }) }), {
+    accounts: 3,
+    onRead: async (page, where) => {
+      if (where.page !== "statements") return;
+      const refused = page.waitForEvent("requestfailed");
+      await page.evaluate(() => void (location.href = "/ibank/loginPage.action"));
+      await refused;
+    },
+  });
+  assert.deepEqual(steps.slice(-2), [
+    ["statements", "opened"],
+    ["statements", "session-expired"],
+  ]);
+  assert.match(requests.at(-1), /viewStmt/u);
+});
+
+test("another tab sends nothing", async () => {
+  const { requests, parsed } = await open(() => ({
+    body: `${details()}<form id="q" method="post" target="_blank" action="/ibank/order.action"></form>
+      <script>document.getElementById("acctDetDateTo").onblur = () =>
+        document.getElementById("q").submit()</script>`,
+  }));
+  assert.ok(
+    requests.every((request) => !request.includes("order")),
+    requests.join(),
+  );
+  const named = parsed.filter(({ part }) => part === "step").flatMap(({ refused }) => refused);
+  assert.ok(named.some(({ path }) => path === "/ibank/order.action"));
 });
 
 test("a search waits for the new page, not for a changed fragment", async () => {

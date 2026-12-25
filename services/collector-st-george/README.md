@@ -199,12 +199,13 @@ per account the date-range search of the last year and of the last seven years
 and the list of its eStatements, then interest by financial year and the
 transaction-history page. It follows the bank's own view links and presses its
 history search; the browser refuses any other main-page address, any whose name
-says it requests, confirms or changes something, and any write by a script or an
-inner frame other than that search. A `part: "step"` line says how each ended
-and names a refused route. A login page, an HTTP 401, 403 or 429 or a request
-for a code ends the look. It stops 140 s after the run's start (the run
-may take 180 s) and cannot change the result: nothing it sees is stored. It goes
-away with the pull requests that collect these pages.
+says it requests, confirms or changes something, any write by a script or an
+inner frame other than that search, and everything another tab would send. A
+`part: "step"` line says how each ended and names a refused route. A login page,
+an HTTP 401, 403 or 429 or a request for a code ends the look. It stops 140 s
+after the run's start (the run may take 180 s) and cannot change the result:
+nothing it sees is stored. It goes away with the pull requests that collect
+these pages.
 
 Describing a page makes no request. A line holds the ids, names, classes,
 handler names and routes the page's markup gives, with digits written as `#`; a
@@ -215,10 +216,10 @@ they contain, a page size, or the pattern of a value made of digits and
 separators (`#/#/#`). Other control values are not read. A row shape names the
 kind of each cell (`date text text money empty money: 12`), `yearsBack` is the
 age of the oldest row in whole years, and a limit is a number with its unit as
-the page states it (`500 transaction`, `7 year`, `1 to 25 of 60`). A line
-stays under 4,096 characters, where Workers Logs would cut it. The first read
-that fails or takes over a second ends these lines for the portfolio and the
-account pages, and the collection goes on.
+the page states it (`500 transaction`, `7 year`); `paged` says it counts a list
+as `x to y of z`. A line stays under 4,096 characters, where Workers Logs would
+cut it. The first read that fails or takes over a second ends these lines for
+the portfolio and the account pages, and the collection goes on.
 
 The `st-george` job is seeded enabled in `config/alarm-jobs.json`.
 

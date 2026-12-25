@@ -100,7 +100,7 @@ export function describePage() {
     });
     return times.length ? Math.floor((Date.now() - Math.min(...times)) / 31_557_600_000) : -1;
   };
-  // `last 7 years`, `up to 500 transactions`, `1 to 25 of 60`: the limits a page
+  // `last 7 years`, `up to 500 transactions`: the limits a page
   // states about itself, not a number a customer or a payment brought there.
   const limits = () => {
     const found = [];
@@ -109,7 +109,7 @@ export function describePage() {
       const parent = node.parentElement;
       if (
         !parent ||
-        parent.closest("table,script,style,option,a,h1,h2,h3,dl,#acctSummaryList") ||
+        parent.closest("table,script,style,option,textarea,a,h1,h2,h3,dl,#acctSummaryList") ||
         !visible(parent)
       )
         continue;
@@ -118,10 +118,8 @@ export function describePage() {
         /\b(?:last|past|previous|up to|within|most recent|first|maximum(?: of)?|more than) (\d{1,3}) (day|month|year|transaction|statement|result)s?\b/giu,
       ))
         found.push(count + " " + unit);
-      for (const [, from, to, total] of value.matchAll(
-        /(?<![\d$.,/-] ?)\b(\d{1,3}) to (\d{1,3}) of (\d{1,3})\b(?![,./-]?\d)/giu,
-      ))
-        found.push(from + " to " + to + " of " + total);
+      // That a list is cut into pages, without its numbers.
+      if (/\d to \d+ of \d/iu.test(value)) found.push("paged");
     }
     return found;
   };
@@ -290,9 +288,7 @@ function limitOf(value) {
   const stated = String(value ?? "").toLowerCase();
   const [, count] =
     /^(\d{1,3}) (?:day|month|year|transaction|statement|result)$/u.exec(stated) ?? [];
-  if (count) return LIMIT_COUNTS.has(count) ? stated : "other";
-  const [, from, to, total] = /^(\d{1,3}) to (\d{1,3}) of (\d{1,3})$/u.exec(stated) ?? [];
-  return from && Number(from) <= Number(to) && Number(to) <= Number(total) ? stated : "other";
+  return stated === "paged" || LIMIT_COUNTS.has(count) ? stated : "other";
 }
 
 const PARTS = {

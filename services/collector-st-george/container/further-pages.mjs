@@ -10,9 +10,11 @@ const VIEW_PAGE =
   /^\/ibank\/(?:viewStmt|transactionHistory|financialYearInterest)\w*\.(?:action|html)$/u;
 // A statement request is an order to the bank, not a page to look at.
 const ORDER =
-  /request|confirm|submit|order|accept|agree|update|save|register|change|cancel|delete|remove|optout|send|apply|close/iu;
+  /request|confirm|submit|order|accept|agree|update|save|register|change|cancel|delete|remove|opt(?:in|out)|enrol|activate|subscribe|switch|pay|send|apply|close/iu;
 const SIGNED_OUT = /\/(?:loginPage|logon\w*|processLogoff)\./iu;
 const STEP_TIMEOUT_MS = 15_000;
+// A search that has asked for no new page by then answers inside this one.
+const IN_PAGE_MS = 5_000;
 const YEARS_BACK = [1, 7];
 const ENDING = new Set(["authentication-challenge", "http-denied", "session-expired"]);
 
@@ -29,7 +31,8 @@ function kindOf(raw) {
   const [, path] = /^([^;]*)(?:;[^/]*)?$/u.exec(url.pathname) ?? [];
   if (path === DETAILS)
     return [...url.searchParams.keys()].join() === "index" ? "details" : undefined;
-  return VIEW_PAGE.test(path) && !ORDER.test(path + url.search) ? "view" : undefined;
+  const query = [...url.searchParams].flat().join();
+  return VIEW_PAGE.test(path) && !ORDER.test(path) && !ORDER.test(query) ? "view" : undefined;
 }
 /** Whether the main frame may load this: a view page, or the history search. */
 export function mayLoad(method, raw) {
@@ -75,6 +78,7 @@ export async function openFurtherPages(
   let timer;
   let session;
   let denied = false;
+  let signedOut = false;
   // Pages refused to the main frame, and requests refused to anything else.
   const refused = [];
   const held = [];
@@ -86,21 +90,39 @@ export async function openFurtherPages(
     )
       denied = true;
   };
-  // Nothing here opens a tab; one that opens anyway is closed.
-  const onPopup = (popup) => void popup.close().catch(() => {});
+  // The session below sees this tab only: another tab sends nothing at all, and
+  // a frame with a process of its own is held to the same rule.
+  const others = async (route) => {
+    const request = route.request();
+    let ours = false;
+    try {
+      ours = request.frame().page() === page;
+    } catch {
+      // A new tab's first request, or a worker's, has no frame.
+    }
+    const allowed =
+      ours &&
+      !stopped &&
+      (request.frame() === page.mainFrame() || maySend(request.method(), request.url()));
+    if (!allowed) held.push(request.url());
+    await (allowed ? route.fallback() : route.abort("blockedbyclient")).catch(() => {});
+  };
+  const ended = () => (denied ? "http-denied" : "session-expired");
   const steps = async () => {
     session = await page.context().newCDPSession(page);
     const { frameTree } = await session.send("Page.getFrameTree");
     page.on("response", onResponse);
-    page.on("popup", onPopup);
+    await page.context().route("**/*", others);
     session.on("Fetch.requestPaused", ({ requestId, frameId, resourceType, request }) => {
       const main = resourceType === "Document" && frameId === frameTree.frame.id;
       const allowed = (main ? mayLoad : maySend)(request.method, request.url);
       if (!allowed) (main ? refused : held).push(request.url);
+      if (main && SIGNED_OUT.test(request.url)) signedOut = true;
+      const goesOn = allowed && !stopped && !denied && !signedOut;
       void session
         .send(
-          allowed && !stopped ? "Fetch.continueRequest" : "Fetch.failRequest",
-          allowed && !stopped ? { requestId } : { requestId, errorReason: "BlockedByClient" },
+          goesOn ? "Fetch.continueRequest" : "Fetch.failRequest",
+          goesOn ? { requestId } : { requestId, errorReason: "BlockedByClient" },
         )
         .catch(() => {});
     });
@@ -116,8 +138,8 @@ export async function openFurtherPages(
         outcome = error instanceof StepEnd ? error.outcome : "failed";
       }
       if (stopped) return false;
-      if (denied || refused.some((raw) => SIGNED_OUT.test(raw))) {
-        outcome = denied ? "http-denied" : "session-expired";
+      if (denied || signedOut) {
+        outcome = ended();
         stopped = true;
       } else if (refused.length > 0) {
         outcome = "route-refused";
@@ -134,7 +156,11 @@ export async function openFurtherPages(
       if (stopped || refused.length > 0) return false;
       // Also after a search that could not be made: the page says why.
       await read(page, where);
-      return outcome === "opened" || outcome === "stayed";
+      if (!stopped && (denied || signedOut)) {
+        report({ ...where, outcome: ended(), routes: [...refused, ...held] });
+        stopped = true;
+      }
+      return !stopped && (outcome === "opened" || outcome === "stayed");
     };
     const open = async (href, kind = "view") => {
       if (!href) throw new StepEnd("link-missing");
@@ -174,7 +200,6 @@ export async function openFurtherPages(
     stopped = true;
     clearTimeout(timer);
     page.off?.("response", onResponse);
-    page.off?.("popup", onPopup);
   }
 }
 
@@ -228,7 +253,16 @@ async function search(page, years, at) {
     () => true,
     () => false,
   );
+  const asked = page
+    .waitForRequest(
+      (request) => request.isNavigationRequest() && request.frame() === page.mainFrame(),
+      { timeout: IN_PAGE_MS },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
   await named("search-failed", searches[0].click({ ...options, noWaitAfter: true }));
   // A search that answers inside the page leaves its rows there to be read.
-  return (await answered) ? "opened" : "stayed";
+  return (await asked) && (await answered) ? "opened" : "stayed";
 }

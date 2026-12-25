@@ -45,7 +45,8 @@ table the lines then say, per row shape, the kind of each cell (`date`, `text`,
 `interest`, `money`, `empty`) with a count, and the age of the oldest row in
 whole years; for the page, the limits it states (`7 year`), which are read only
 after words such as "last" or "up to", outside tables, links, headings and the
-account cards, and only as one of a fixed list of round numbers. No date, amount
+account cards, and only as one of a fixed list of round numbers. A list counted
+as `1 to 25 of 60` is written as `paged`, without its numbers. No date, amount
 or description is written.
 
 ## Context

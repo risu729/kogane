@@ -239,18 +239,32 @@ test("a limit is the bank's own sentence, never a piece of another number", asyn
     <p>Savings 112 879 123 456 789 statements</p><p>Card 4321-8765-1234-5678 of 2025</p>
     <p>Spent $1,234 transactions</p><p>$12.50 month</p><p>Paid $1,250.75 year</p>
     <p>Rent 01-12 of 2024</p><p>01/12/24 statement</p><p>Jan 31 statement</p><p>within 47 days</p>
-    <p>$1,250 to 300 of 400</p><p>9 to 3 of 5</p><h2>last 30 year loan</h2><a>last 90 days</a>
+    <p>Payment 1 to 5 of 112 879 123 456</p><p>1 to 25 of 112<b>879456</b></p>
+    <p>4321–001 to 005 of 678</p><textarea>last 90 days</textarea><h2>last 30 year loan</h2><a>last 90 days</a>
     <dl><dd>last 60 days</dd></dl>
     <table><tr><td>last 12 months</td></tr></table>`);
-  assert.deepEqual(parts.limits, ["7 year", "500 transaction", "26 to 50 of 60", "other"]);
-  for (const value of ["789", "5678", "1234", "234 ", "75 year", "2024", "24 s", "31", "47", "30"])
+  assert.deepEqual(parts.limits, ["7 year", "500 transaction", "paged", "other"]);
+  for (const value of [
+    "112",
+    "26",
+    "789",
+    "5678",
+    "1234",
+    "234 ",
+    "75 year",
+    "2024",
+    "24 s",
+    "31",
+    "47",
+    "30",
+  ])
     assert.ok(!text.replace(run.runId, "").includes(value), value);
 });
 
 test("what the page answers is filtered again outside it", () => {
   const lines = structureLines(
     {
-      limits: ["1234-5678 of 2025", "31 statement", "last 7 years", "7 year"],
+      limits: ["1234-5678 of 2025", "1 to 5 of 112", "31 statement", "last 7 years", "7 year"],
       tables: [
         {
           rows: 2,
