@@ -3,6 +3,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { chromium } from "playwright";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { collect, type MufgCardFailure } from "../src/collection";
 import {
   connection,
@@ -226,7 +227,7 @@ test("one sign-in with the phone digits reads the overview, the bills and the op
   });
   const [first] = run.cards[0]!.months;
   expect(JSON.parse((first!.result as { body: string }).body)).toEqual({ card, ...monthView() });
-  const log = lines.join("\n");
+  const log = traceText(lines);
   expect(log).toContain("detail.html");
   expect(log).not.toMatch(/syntheticuser|syntheticpass|7391|架空|2,400|9999|2096/u);
 });

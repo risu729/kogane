@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createDiagnostics } from "../src/index";
 import { MAX_TEXT_LENGTH, redactText, redactUrl } from "../src/redact";
 import { createTrace, readPageContext, type TraceSink } from "../src/trace";
+import { traceText } from "./trace-text";
 
 const runId = "00000000-0000-4000-8000-000000000001";
 
@@ -385,7 +386,7 @@ describe("collector trace", () => {
         },
       }),
     ]);
-    const all = JSON.stringify(lines);
+    const all = traceText([JSON.stringify(lines)]);
     for (const secret of ["0427", "482913", "taro-login-id", "山田"]) {
       expect(all).not.toContain(secret);
     }
