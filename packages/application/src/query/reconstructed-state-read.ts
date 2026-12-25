@@ -9,8 +9,8 @@
 //
 // - The request. An untrusted body is validated into the query's input:
 //   one `account` or an `accounts` list of one to 20 distinct ids (ADR 0116),
-//   a `from`/`to` range of at most 366 days not after today in Tokyo, the
-//   cash basis, an optional cut (`{coreEpoch, commitSeq}` or
+//   a `from`/`to` range of at most 366 days not after today in Tokyo, the cash or
+//   the trade-date basis, an optional cut (`{coreEpoch, commitSeq}` or
 //   `{coreEpoch, instant}`) and an optional `setVersion` the answer must
 //   still have. A scope the query cannot answer (an instrument) is refused by
 //   name, never narrowed; a list past its bound is refused, never cut.
@@ -36,6 +36,8 @@ import { type AgentCapability, type Grant, grantAllows, narrowedScopeRefs } from
 import { DatedStateLimitError } from "./dated-state.ts";
 import {
   queryReconstructedState,
+  RECONSTRUCTED_STATE_BASES,
+  type ReconstructedStateBasis,
   RECONSTRUCTION_RANGE_MAX_DAYS,
   RECONSTRUCTION_ACCOUNTS_MAX,
   ReconstructedStateInputError,
@@ -104,7 +106,7 @@ export interface ReconstructedStateRequest {
   accountKey: "account" | "accounts";
   from: string;
   to: string;
-  basis: "cash";
+  basis: ReconstructedStateBasis;
   cut: KnowledgeCut | null;
   /** The set version the answer must still have, or null. */
   setVersion: string | null;
@@ -219,7 +221,8 @@ export function parseReconstructedStateRequest(value: unknown, now: string): Par
     return refuse("range_too_long", [`maxDays:${String(RECONSTRUCTION_RANGE_MAX_DAYS)}`]);
   if (!validInstantText(now)) return refuse("invalid_query", ["now"]);
   if ((to as string) > tokyoDate(now)) return refuse("range_in_future", ["to"]);
-  if (basis !== undefined && basis !== "cash") return refuse("basis_unsupported", ["basis"]);
+  if (basis !== undefined && !(RECONSTRUCTED_STATE_BASES as readonly unknown[]).includes(basis))
+    return refuse("basis_unsupported", ["basis"]);
   const parsedCut = parseCut(cut);
   if (parsedCut === "invalid") return refuse("invalid_cut", ["cut"]);
   if (
@@ -240,7 +243,7 @@ export function parseReconstructedStateRequest(value: unknown, now: string): Par
       accountKey: accounts === undefined ? "account" : "accounts",
       from: from as string,
       to: to as string,
-      basis: "cash",
+      basis: (basis as ReconstructedStateBasis | undefined) ?? "cash",
       cut: parsedCut,
       setVersion: (setVersion as string | undefined) ?? null,
     },

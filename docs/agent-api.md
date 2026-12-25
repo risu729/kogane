@@ -1951,14 +1951,14 @@ field (`validReconstructedState` in
 
 Input, a closed object:
 
-| Key          | Shape                                                  | Means                                                                                                        |
-| ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `account`    | a resolved account id                                  | One account; exactly one of `account` and `accounts` (an array here or `instrument` is refused)              |
-| `accounts`   | 1 to 20 distinct resolved account ids                  | A scope read as one: one cut, the scope's status and reasons, cells per account, nothing totalled (ADR 0116) |
-| `from`, `to` | `YYYY-MM-DD`                                           | Required; `from` before `to`, at most 366 days, `to` not after today                                         |
-| `basis`      | `"cash"`                                               | Optional; the only basis answered                                                                            |
-| `cut`        | `{coreEpoch, commitSeq ≥ 1}` or `{coreEpoch, instant}` | Optional; the latest commit of the current epoch when absent                                                 |
-| `setVersion` | 64 hex                                                 | Optional; refused with `set_version_changed` if the answer's differs                                         |
+| Key          | Shape                                                  | Means                                                                                                                 |
+| ------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `account`    | a resolved account id                                  | One account; exactly one of `account` and `accounts` (an array here or `instrument` is refused)                       |
+| `accounts`   | 1 to 20 distinct resolved account ids                  | A scope read as one: one cut, the scope's status and reasons, cells per account, nothing totalled (ADR 0116)          |
+| `from`, `to` | `YYYY-MM-DD`                                           | Required; `from` before `to`, at most 366 days, `to` not after today                                                  |
+| `basis`      | `"cash"` or `"trade-date"`                             | Optional; `cash` (the default) answers balances by posting date, `trade-date` the quantity of each holding (ADR 0157) |
+| `cut`        | `{coreEpoch, commitSeq ≥ 1}` or `{coreEpoch, instant}` | Optional; the latest commit of the current epoch when absent                                                          |
+| `setVersion` | 64 hex                                                 | Optional; refused with `set_version_changed` if the answer's differs                                                  |
 
 Authorization, before the request is read: `records.read`, else
 `403 unauthorized` with refs `refusal:capability_missing`,

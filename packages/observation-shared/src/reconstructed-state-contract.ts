@@ -36,9 +36,11 @@ import {
 import { validInstantText, validLocalDateText } from "../../domain/src/time.ts";
 import { isZeroDecimal, type Quantity, validQuantity } from "../../domain/src/values.ts";
 
-export const RECONSTRUCTED_STATE_QUERY_SCHEMA = "reconstructed-state-query-v3";
+export const RECONSTRUCTED_STATE_QUERY_SCHEMA = "reconstructed-state-query-v4";
 /** `RECONSTRUCTION_ACCOUNTS_MAX` of the query: the most accounts one scope names (ADR 0116). */
 export const RECONSTRUCTED_STATE_WIRE_ACCOUNTS_MAX = 20;
+/** `RECONSTRUCTED_STATE_BASES` of the query. */
+export const RECONSTRUCTED_STATE_WIRE_BASES = ["cash", "trade-date"] as const;
 /** `RECONSTRUCTED_STATE_STATUSES` of the query, in precedence order. */
 export const RECONSTRUCTED_STATE_WIRE_STATUSES = [
   "unavailable",
@@ -79,6 +81,7 @@ export const RECONSTRUCTED_STATE_WIRE_REASONS = [
   "history_gap",
   "nothing_to_reconstruct",
   "positions_not_folded",
+  "balances_not_folded",
 ] as const;
 /** The reasons that decide each status, by precedence (the query's own groups). */
 export const RECONSTRUCTED_STATE_STATUS_GROUPS = {
@@ -460,6 +463,16 @@ function accountSources(value: unknown): value is [string, string][] {
   );
 }
 
+/** `[key, value]` pairs with each key once, in ascending order. */
+function keyedPairs(value: unknown, each: (entry: unknown) => boolean): boolean {
+  return (
+    list<[string, unknown]>(
+      value,
+      (pair) => Array.isArray(pair) && pair.length === 2 && text(pair[0]) && each(pair[1]),
+    ) && value.every((pair, index) => index === 0 || value[index - 1]![0] < pair[0])
+  );
+}
+
 /** Two scopes name the same accounts in the same order. */
 function sameScope(left: readonly unknown[], right: readonly unknown[]): boolean {
   return left.length === right.length && left.every((entry, index) => entry === right[index]);
@@ -480,7 +493,7 @@ function validReconstruction(value: unknown): boolean {
       "manifest",
     ]) &&
     value.schemaVersion === RECONSTRUCTED_STATE_SCHEMA &&
-    value.basis === "cash" &&
+    member(RECONSTRUCTED_STATE_WIRE_BASES)(value.basis) &&
     resolvedCut(value.knowledgeCut) &&
     value.zone === RECONSTRUCTION_ZONE &&
     list(
@@ -540,6 +553,8 @@ function validManifest(value: unknown): boolean {
       "coverageProducer",
       "snapshots",
       "accountSources",
+      "instrumentUnits",
+      "tradeDateLeads",
       "innerManifestDigest",
     ]) &&
     value.schemaVersion === RECONSTRUCTED_STATE_QUERY_SCHEMA &&
@@ -550,7 +565,7 @@ function validManifest(value: unknown): boolean {
     scope(value.accounts) &&
     record(value.range) &&
     exactKeys(value.range, ["from", "to"]) &&
-    value.basis === "cash" &&
+    member(RECONSTRUCTED_STATE_WIRE_BASES)(value.basis) &&
     validCut(value.cut) &&
     digest(value.setVersion) &&
     (value.baseline === null ||
@@ -573,6 +588,11 @@ function validManifest(value: unknown): boolean {
     digest(value.snapshots.startContextId) &&
     digest(value.snapshots.endContextId) &&
     accountSources(value.accountSources) &&
+    keyedPairs(value.instrumentUnits, text) &&
+    keyedPairs(value.tradeDateLeads, count) &&
+    (value.basis !== "cash" ||
+      ((value.instrumentUnits as unknown[]).length === 0 &&
+        (value.tradeDateLeads as unknown[]).length === 0)) &&
     digest(value.innerManifestDigest)
   );
 }
@@ -608,7 +628,7 @@ export function validReconstructedState(value: unknown): boolean {
     exactKeys(value.range, ["from", "to"]) &&
     date(value.range.from) &&
     date(value.range.to) &&
-    value.basis === "cash"
+    member(RECONSTRUCTED_STATE_WIRE_BASES)(value.basis)
   ))
     return false;
   // Without CORE 0070 nothing is computed, and the answer says exactly that.
@@ -638,10 +658,11 @@ export function validReconstructedState(value: unknown): boolean {
     member(CUT_STANDINGS)(value.cutStanding) &&
     validKnowledge(value.knowledge) &&
     record(value.reported) &&
-    exactKeys(value.reported, ["start", "end", "positionsNotFolded"]) &&
+    exactKeys(value.reported, ["start", "end", "positionsNotFolded", "balancesNotFolded"]) &&
     side(value.reported.start) &&
     side(value.reported.end) &&
     count(value.reported.positionsNotFolded) &&
+    count(value.reported.balancesNotFolded) &&
     validReconstruction(value.reconstruction) &&
     (value.late === null || validLate(value.late)) &&
     (value.lateUnavailable === null ||
@@ -657,6 +678,20 @@ export function validReconstructedState(value: unknown): boolean {
       value.accounts,
     ) &&
     sameScope((value.manifest as { accounts: string[] }).accounts, value.accounts) &&
+    // One answer has one basis: it folds the rows of that basis alone, and
+    // says so exactly when it left rows of the other out.
+    (value.reconstruction as { basis: string }).basis === value.basis &&
+    (value.manifest as { basis: string }).basis === value.basis &&
+    (value.reconstruction as { cells: { measure: string }[] }).cells.every(
+      (cell) => cell.measure !== (value.basis === "cash" ? "position" : "balance"),
+    ) &&
+    (value.basis === "cash"
+      ? value.reported.balancesNotFolded
+      : value.reported.positionsNotFolded) === 0 &&
+    (value.reported.positionsNotFolded as number) > 0 ===
+      (value.reasons as string[]).includes("positions_not_folded") &&
+    (value.reported.balancesNotFolded as number) > 0 ===
+      (value.reasons as string[]).includes("balances_not_folded") &&
     // Every mapped source is a scope account's, and an account mapped to no
     // source is listed by no reported container.
     mappedWithinScope(

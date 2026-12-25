@@ -1,6 +1,6 @@
 // `GET /api/v2/reconstructed-state?account=…[&account=…]&from=YYYY-MM-DD&to=YYYY-MM-DD`
-// `[&basis=cash][&coreEpoch=…&commitSeq=N | &coreEpoch=…&instant=…][&setVersion=…]`:
-// the balances of one account, or of a scope of up to 20 (`account`
+// `[&basis=cash|trade-date][&coreEpoch=…&commitSeq=N | &coreEpoch=…&instant=…][&setVersion=…]`:
+// the balances or the holdings of one account, or of a scope of up to 20 (`account`
 // repeated), reconstructed from adopted events over a range, beside what
 // their providers reported at both ends, at one cut of the economic commit
 // log (docs/reconstructed-state.md, ADR 0058 and its 2026-10-09 amendment,
