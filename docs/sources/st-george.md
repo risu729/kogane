@@ -37,9 +37,9 @@ raw HTML. Alternate date-tab tables are not combined.
 
 A successful bounded acquisition is distinct from complete history coverage.
 The balance parser can establish complete extraction of the captured balances;
-transaction history remains partial, with unverified pagination, populated
-pending rows, custom date ranges and unattended cloud authentication. AUD is an
-explicit source configuration, not an observed DOM currency label.
+the transaction history was the account page's first view until 2026-12-25, and
+has been the date-range search since ([below](#page-structure-2026-12-25)). AUD
+is an explicit source configuration, not an observed DOM currency label.
 
 The Durable Object serializes attempts and records uncertainty before bank I/O.
 Only a refused, challenged or unrecognised login (`login-rejected`,
@@ -142,9 +142,7 @@ accounts:
 `runId` `52b8f8d3-b7f4-4bd4-b69f-5419660e5433`):
 
 - Search on the date-range tab does not post its form. The page sends its own
-  POST to `/ibank/showTransactionHistory.action`, which that run refused, so its
-  answer is unobserved. Once it is asked, the tab's table has the columns date,
-  description, debit and credit.
+  POST to `/ibank/showTransactionHistory.action`, which that run refused.
 - The eStatement page has the form `#viewStmt_processSelectedAcct` with
   `acctIndex` (select `#stmtAcct`), the radio `stmtType` (two choices, the
   second a date range), `dateFrom` (`#stmtFromDate`) and `dateTo`
@@ -156,8 +154,25 @@ accounts:
 - `transactionHistory.action?transHist` is the same search as the account page,
   with an account select (`#otherAccount`), and a category page.
 
-The daily run now sends that search and "View eStatement" and logs the keys of
-the answers.
+**History search**, from a third requested run (07:41 UTC, `runId`
+`f7eeb4c8-78de-4990-bf3e-ef7431cb056e`):
+
+- The search posts `newPage`, `transactionHistoryPage`, `index`,
+  `selectedOption`, `dateFrom`, `dateTo`, `selectedDrCrOption`,
+  `selectedAmountFrom`, `selectedAmountTo` and `page`. The account page sends
+  the same request, without dates, when it opens. The answer is not JSON,
+  although its content type says so.
+- After it, `#transaction-date-range` holds the whole result in one
+  `table#txnHistoryTable` with the six columns above, without paging. The first
+  row is the closing balance of the range and the last the opening balance.
+- Seven years gave more rows than one year for both accounts, and fewer than the
+  bank's limit of 500. The savings account's interest rows are among them. A
+  search took about four seconds.
+- "View eStatement" was not reached: the collector's search for the button
+  waited for links of the date picker that had already gone.
+
+The daily run collects this history
+([collector README](../../services/collector-st-george/README.md#evidence-and-coverage)).
 
 ## Automation PoC (2026-09-13)
 

@@ -92,7 +92,7 @@ export async function extractPortfolio() {
       (item) => visible(item) && !cards.some((card) => card.contains(item)),
     );
   const prose = () => {
-    let text = "";
+    const texts = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement;
@@ -102,23 +102,31 @@ export async function extractPortfolio() {
         !parent.closest("a,button,nav,script,style,option") &&
         !cards.some((card) => card.contains(parent))
       )
-        text += node.data;
+        texts.push(node.data);
     }
-    return text;
+    return texts.join(" ").replace(/\s+/g, " ");
   };
-  if (outside(labels.map((label) => "dt." + label).join()).length > 0) termDeposit = "in_use";
-  else if (
-    termDeposit === "unused" &&
-    (outside("table,dt").length > 0 ||
-      outside("h1,h2,h3,h4,h5,h6").some((item) => /term deposit/i.test(clean(item))) ||
-      /term[\s-]+deposit/i.test(prose()))
-  )
+  // Of an account the page would give an amount or a day; an offer names a rate.
+  const mention = /term[\s-]*deposit.{0,200}/gi;
+  const amount = /\d\.\d{2}(?!\d|\s*%)|\d{2}\/\d{2}\/\d{4}/;
+  const mentions = prose().match(mention) ?? [];
+  // What the check saw, in this file's own words, for the run's log.
+  const seen = Object.entries({
+    card: termDeposit === "in_use",
+    label: outside(labels.map((label) => "dt." + label).join()).length > 0,
+    table: outside("table,dt").length > 0,
+    amount: mentions.some((text) => amount.test(text)),
+    mention: mentions.length > 0,
+  }).flatMap(([name, found]) => (found ? [name] : []));
+  if (seen.includes("label")) termDeposit = "in_use";
+  else if (termDeposit === "unused" && (seen.includes("table") || seen.includes("amount")))
     termDeposit = "unreadable";
   if (new Set(accounts.map((account) => account.accountKey)).size !== accounts.length) fail();
-  return { accounts, termDeposit };
+  return { accounts, termDeposit, seen };
 }
 
-export async function extractAccountDetails() {
+// `panel` names the history tab to read: the default one, or a search's answer.
+export async function extractAccountDetails(panel = "transaction-all") {
   const fail = () => {
     throw new Error("st-george-details-unrecognized");
   };
@@ -161,7 +169,7 @@ export async function extractAccountDetails() {
     clean(pendingCell) === "No Pending transactions found"
       ? "empty"
       : "unknown";
-  const tables = root.querySelectorAll("#transaction-all table[id='txnHistoryTable']");
+  const tables = root.querySelectorAll(`#${panel} table[id='txnHistoryTable']`);
   let historyState = "unknown";
   let openingBalanceText = null;
   let closingBalanceText = null;

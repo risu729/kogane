@@ -292,17 +292,17 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     missing("term_deposit", 1243),
     partial("document", ["sony-bank-document-metadata"], 1250),
   ],
-  // St.George: account balances and the first page of each account's history;
-  // dated history, term deposits, eStatements and other account kinds are not
+  // St.George: account balances and the seven years of posted history the bank
+  // keeps; pending rows, term deposits, eStatements and other account kinds are not
   // collected (docs/sources/st-george.md, #450). The portfolio of 2026-12-25
   // held no term deposit (#1244). This catalogue describes offered types, not
   // live holdings, so term_deposit stays not_collected; a usage check watches
   // for the first account of another kind (usage-checks.ts).
   "st-george": [
     collected("balance", ["st-george-balances"]),
-    partial("cash_movement", ["st-george-transactions"], 450),
+    collected("cash_movement", ["st-george-transactions"]),
     missing("term_deposit", 1244),
-    missing("document", 450),
+    missing("document", 1254),
   ],
   // V Point: balances by kind with expiry, and history pages
   // (docs/sources/v-point.md §4).

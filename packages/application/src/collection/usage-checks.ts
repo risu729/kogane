@@ -143,7 +143,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     document: "to_build",
   },
   "st-george": {
-    cash_movement: "to_build",
     document: "to_build",
   },
   "v-point-pay": {
