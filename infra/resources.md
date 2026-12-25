@@ -447,7 +447,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA

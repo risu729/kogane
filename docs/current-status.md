@@ -28,9 +28,10 @@ coverage are separate claims. Historical acceptance records are linked from the
 
 - The [Recruit ID Worker](../services/collector-recruit/README.md) reads the
   Recruit and Ponta balance pages as two connections. It is part of the release,
-  with both schedules disabled and no secrets until the first production check.
-  Whether a fresh Browser Run session can sign in without a check is unverified,
-  and so are ingestion and READ.
+  with both schedules disabled until the first production check, and reads its
+  login from [Recludat](adr/0160-collector-logins-from-recludat.md). Whether a
+  fresh Browser Run session can sign in without a check is unverified, and so
+  are ingestion and READ.
   [Recruit](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501) history, scheduled
   additions and the quantity behind each expiry stay uncollected.
