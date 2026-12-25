@@ -119,6 +119,7 @@ describe("the approved policies", () => {
       "smbc-bank account_balance deposit stated-balance *",
       "sony-bank available_after_transaction deposit stated-balance *",
       "st-george account_balance deposit stated-balance *",
+      "sumishin-sbi-bank account_balance deposit stated-balance *",
     ]);
     // The registry names each parser's metric, so a renamed one fails here. It
     // has no entry for St.George's or for a valuation subject.

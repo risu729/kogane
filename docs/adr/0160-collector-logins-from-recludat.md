@@ -140,3 +140,33 @@ owner's approval for that deletion.
 The shared reader and Yodobashi's collector are tested with a synthetic vault
 only. The claims about the other collectors were checked against the code. Each
 collector's PR records its first run through Recludat.
+
+## Amendment 2026-12-25 UTC — the `kogane` field names the collector
+
+Recludat's project changed
+[the entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+on 2026-12-25 at 10:06 UTC, and this record follows it. That each item says
+which Worker may read it is the owner's decision of that day, recorded there.
+The rest is an agent's design, and the owner's two choices in decision 1 stay.
+
+- **Selection.** Decision 2 used the `kogane` field only to choose between
+  several fitting items. It now holds the ID of the collector's Worker, or
+  several IDs separated by commas, and Recludat returns only the fitting items
+  that carry the ID of the calling Worker. A binding sends `consumer`, `url` and
+  optionally `fields`, and nothing else.
+- **Several accounts.** Accounts of one site carry the same ID and are all
+  returned, told apart by their username. A collector signs in to each of them,
+  or ends before any sign-in if it is written for one account. It never takes
+  the first silently.
+- **Consequences.** A new collector, or one whose Worker is created again, also
+  needs its ID written into its vault items. Whoever can deploy Kogane can read
+  the logins that carry the ID of one of its Workers, instead of any login.
+
+First production runs, 2026-12-25, before that change:
+
+- Kogane's release deployed the binding at 09:23 UTC. Its deploy token has no
+  rights on the vault Worker and needed none.
+- The Yodobashi Worker read its login at 09:29 and 09:38 UTC, each time at the
+  first attempt and within four seconds. The check of the calling Worker
+  accepted it. Both runs then ended before a sign-in for a reason of
+  [the provider's](../sources/yodobashi.md#browser-run-visits-2026-12-25-utc).

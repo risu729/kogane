@@ -281,18 +281,19 @@ adapter this ADR left to a later change: `adaptSelectionToLots` and
 selector's selected revisions to `provisional-lot-input-v0` inputs, run this
 engine under the caller's policy and pin the outer manifest, and
 `queryLotsOnSelection` (`packages/application/src/query/lots-on-selection.ts`)
-answers one holder at one cut without a route. The engine is unchanged. What
-the adapter refuses: every selection without a `security-quantity` claim
-(`security_quantity_writer_missing`, today's answer, since CORE 0070 refuses
-the book and no writer exists), a transfer (`transfer_contract_pending`), a
-corporate action (`corporate_action_unsupported`), a shape it cannot place
+answers one holder at one cut without a route. The engine is unchanged. What the
+adapter refuses: every selection without a `security-quantity` claim
+(`security_quantity_writer_missing`, the answer until the writer of
+[ADR 0157](0157-trade-events.md#the-writer) replaced that reason), a transfer
+(`transfer_contract_pending`), a corporate action
+(`corporate_action_unsupported`), a shape it cannot place
 (`writer_unsupported`), an unresolved, aggregate, unpinned or classless
 instrument (`instrument_unresolved`), a holder without a wrapper key
 (`holder_unresolved`), and every book a selector disposition touches
 (`knowledge_unlogged`, `identity_changed`, `claim_conflict`, `alias_conflict`,
 `revision_chain_inconsistent`); a missing time role, consideration, fee or FX
-rate stays unknown. It produces no snapshot, split or transfer input and no
-FX rate. The open items above (transfers, fee and FX evidence, the book key's
+rate stays unknown. It produces no snapshot, split or transfer input and no FX
+rate. The open items above (transfers, fee and FX evidence, the book key's
 wrapper, opening costs, corporate actions, date-only ordering) stay open.
 
 ## Amendment (2026-12-25): the first caller, the BTC at SBI VC Trade

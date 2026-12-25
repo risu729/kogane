@@ -24,14 +24,15 @@ supply missing acquisition costs. A separate pure lot engine,
 `computeLots()` in [`lots.ts`](../packages/domain/src/lots.ts), allocates
 disposals to lots for investment analysis over a provisional input contract
 ([lots](#lots-over-a-provisional-input-contract),
-[ADR 0051](adr/0051-provisional-lot-engine.md)). An adapter from the
-knowledge selector's adopted revisions exists
-([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md)), but no writer
-adopts a security-quantity movement, so it answers `unsupported`. The BTC
-at SBI VC Trade is the one real input the engine gets, from a caller of its own
-([gains over time](#gains-over-time)). There is no transfer handling, no
-persistence, and no realized or unrealized P&L of securities calculated by
-Kogane.
+[ADR 0051](adr/0051-provisional-lot-engine.md)). An adapter from the knowledge
+selector's adopted revisions exists
+([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md)), but it holds the
+recorded securities trades ([ADR 0157](adr/0157-trade-events.md)), whose
+instrument class and amount are not recorded, so none of them reaches the
+engine. The BTC at SBI VC Trade is the one real input the engine gets, from a
+caller of its own ([gains over time](#gains-over-time)). There is no transfer
+handling, no persistence, and no realized or unrealized P&L of securities
+calculated by Kogane.
 
 The [roadmap](roadmap.md) separates the remaining work: price/FX acquisition and
 as-of valuation can start from reported holdings; lots and disposal allocation
@@ -550,12 +551,11 @@ identity pins, alias rules, coverage producer, policy, FX policy, engine
 manifest digest); a provisional cut is never `complete`.
 `queryLotsOnSelection` answers one holder at one cut without a route, over
 every identifier currently mapped to the asked instruments, so a book is its
-instrument's whole history. Since
-CORE 0070 refuses the `security-quantity` book and no securities writer
-exists, every real answer is `unsupported`
-(`security_quantity_writer_missing`), with the manifest produced.
+instrument's whole history. A recorded trade is held (`instrument_unresolved`,
+since no instrument class is recorded) and the answer is `needs_review`; without
+one it is `limited` (`no_trade_recorded`). The manifest is produced in both.
 
-Limits: no writer produces security-quantity movements, so the engine computes
+Limits: the recorded trades state no amount and no class, so the engine computes
 real lots nowhere; no FX rate, corporate-action or transfer evidence reaches it;
 the wrapper key's source is not decided; a security instrument's class is not
 recorded; the input contract is provisional; own-account transfers, other

@@ -33,7 +33,7 @@ const clone = (entry: TransactionFamilyEntry) =>
 
 describe("closed codes", () => {
   test("the lists are exactly the reviewed codes", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY_VERSION).toBe("transaction-family-registry-v9");
+    expect(TRANSACTION_FAMILY_REGISTRY_VERSION).toBe("transaction-family-registry-v10");
     expect(TRANSACTION_FAMILIES).toEqual([
       "bank-movement",
       "stored-value-movement",
@@ -115,7 +115,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(36);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(37);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -139,10 +139,10 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(53);
+    expect(memberships).toBe(54);
   });
 
-  test("only Vpass/MyJCB card purchases and SMBC and SBI Shinsei card settlement debits have writers", () => {
+  test("only Vpass/MyJCB card purchases, SMBC and SBI Shinsei card settlement debits and SBI Securities executions have writers", () => {
     const supported = TRANSACTION_FAMILY_REGISTRY.flatMap((entry) =>
       entry.families
         .filter((membership) => membership.writer === "supported")
@@ -153,6 +153,8 @@ describe("registry entries", () => {
       // SBI Shinsei debits: the writer admits a row only when the row records
       // the id's origin, which the parser does from 0.1.3 (ADR 0054 rule 2,
       // ADR 0018); a row a 0.1.2 run stored is refused per row.
+      "sbi-securities/sbi-domestic-trade-records:securities-execution",
+      "sbi-securities/sbi-foreign-trade-records:securities-execution",
       "sbi-shinsei-bank/sbi-shinsei-savings-activity:card-settlement",
       "sbi-shinsei-bank/sbi-shinsei-top-balances-and-activity:card-settlement",
       "smbc-bank/smbc-direct-transactions:card-settlement",
@@ -161,7 +163,7 @@ describe("registry entries", () => {
     const supportedFamilies = TRANSACTION_FAMILIES.filter(
       (family) => FAMILY_SUPPORT[family].writer === "supported",
     );
-    expect(supportedFamilies).toEqual(["card-purchase", "card-settlement"]);
+    expect(supportedFamilies).toEqual(["securities-execution", "card-purchase", "card-settlement"]);
     for (const family of TRANSACTION_FAMILIES) {
       const support = FAMILY_SUPPORT[family];
       if (support.writer === "supported") expect(support.reasons).toEqual([]);
@@ -194,6 +196,7 @@ describe("registry entries", () => {
       "sbi-shinsei-bank/sbi-shinsei-savings-activity",
       "sbi-shinsei-bank/sbi-shinsei-top-balances-and-activity",
       "smbc-bank/smbc-direct-transactions",
+      "sumishin-sbi-bank/sumishin-sbi-bank-activity",
       "v-point-pay/v-point-pay-notification-event",
     ]);
     expect(by((entry) => entry.identity.externalId === "none")).toEqual([

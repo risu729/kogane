@@ -29,9 +29,9 @@ and `schedules.read`, with `"*"` for `sources`, `accounts` and
 per read, including cursor offset and pagination lookahead)
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). Each client
 applies the operations of ADR 0063 as itself. The MCP audience is separate from
-the browser audience. The dedicated `kogane-mcp.takuk.me` hostname must be
-attached to the App Worker independently, because the current version deployment
-does not synchronize App triggers. Configuration and deployment are not evidence
+the browser audience. The dedicated `kogane-mcp.takuk.me` hostname is managed
+by infra; no configuration here declares it
+([ci-cd](ci-cd.md#app-hostname)). Configuration and deployment are not evidence
 that a client connected; the ordered live checks in
 [Connecting an MCP client](#connecting-an-mcp-client) still apply. Maintenance
 windows are read under `schedules.read`; revising one, like a job setting, is an
@@ -2771,16 +2771,15 @@ values. These steps do not assert that production or any client has passed.
    Access token 5 minutes; grant session 730 hours on both applications
    since 2026-11-08 14:11 UTC (24 hours before; see
    [Portal grant lifetime](mcp-recovery.md#portal-grant-lifetime-and-re-authentication-2026-11-08)).
-4. _Normal deployment and domain attachment_ — deploy the reviewed commit
+4. _Normal deployment and hostname_ — deploy the reviewed commit
    through the ordinary pipeline and verify the live App bindings agree
    with both production configs: the dedicated `ACCESS_MCP_AUDIENCE` is
    distinct from `ACCESS_AUDIENCE`. No table grants the MCP client any
    more (ADR 0084): every `mcp-client:<sub>` the MCP application admits holds
    the whole-store grant ([Grants](#grants)), so there is no grant binding to
-   verify. The App's version
-   publication does not synchronize triggers: attach the approved custom
-   domain once through the Cloudflare API and verify its destination is
-   `kogane-evidence-browser`. A domain declaration is not that attachment.
+   verify. infra manages the
+   hostname ([ci-cd](ci-cd.md#app-hostname)): a release does not attach it, so
+   verify that it reaches `kogane-evidence-browser`.
 5. _Unauthenticated discovery_ — a POST to
    `https://kogane-mcp.takuk.me/mcp` without credentials must answer `401`
    with `WWW-Authenticate`. Fetch the metadata it names and record whether

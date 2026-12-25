@@ -237,3 +237,11 @@ leaves the activity kind unknown.
 merchant's own site lists. The card that paid lists the same money, and
 `card-purchase` keeps the only writer. The `smart-ex-usage-history` parser
 records a fingerprint with an occurrence number and no link to a card.
+
+## 2026-12-24 amendment for securities executions
+
+[ADR 0157](0157-trade-events.md#the-writer) gives `securities-execution` a
+writer: `transaction-family-registry-v10` states it `supported` for
+`sbi-domestic-trade-records` and `sbi-foreign-trade-records`. Their ids stay
+fingerprints; the writer relies on which listing is the newest, not on the id
+being the provider's. The holdings rows of the family stay `snapshot_only`.

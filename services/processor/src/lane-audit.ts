@@ -27,6 +27,7 @@ import { CARD_PURCHASE_ACTOR } from "../../../packages/domain/src/card-purchase.
 import { CARD_SETTLEMENT_AUTO_ACTOR } from "../../../packages/domain/src/card-setting-automation.ts";
 import { INSTRUMENT_AUTO_ADOPTION_ACTOR } from "../../../packages/domain/src/instrument-auto-adoption.ts";
 import { OWN_TRANSFER_AUTO_ACTOR } from "../../../packages/domain/src/own-transfer-proposals.ts";
+import { SECURITIES_TRADE_ACTOR } from "../../../packages/domain/src/securities-trade.ts";
 import {
   auditInsertWrite,
   auditInstant,
@@ -129,6 +130,13 @@ export const LANE_AUDIT: Readonly<Record<string, LaneAuditSpec>> = {
   own_transfer_auto: {
     decisionActor: OWN_TRANSFER_AUTO_ACTOR,
     commitPrincipal: OWN_TRANSFER_AUTO_ACTOR,
+    proposals: [],
+  },
+  // Rule `securities-trade-auto-v1`'s trades recorded, written again and
+  // withdrawn, each a rule decision with its commit row (ADR 0157); no proposals.
+  securities_trade_auto: {
+    decisionActor: SECURITIES_TRADE_ACTOR,
+    commitPrincipal: SECURITIES_TRADE_ACTOR,
     proposals: [],
   },
   // Rule decisions, each with its commit row (ADR 0054), and the

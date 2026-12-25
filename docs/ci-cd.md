@@ -213,8 +213,8 @@ closed `cf_do_…` code, and an unexpected error prints `cf_do_internal_error`.
 Pending DO lifecycle work requires a separate Wrangler rollout. Every
 full-deploy step explicitly consents to trigger synchronization, which
 `cf deploy` performs itself: Processor keeps its Queue consumer settings and its
-declared workersDev:false, the App its declared workersDev:true and Custom
-Domain under the Action's domain guard, and the collectors workers.dev (on by
+declared workersDev:false, the App its declared workersDev:true (it declares no
+[hostname](#app-hostname)), and the collectors workers.dev (on by
 default without routes or domains) with their checked-in previewUrls:false. All
 23 deployed Workers keep ADR 0039's order and the authenticated App/Processor
 release and schema postcheck.
@@ -369,7 +369,8 @@ Until the Action can pass `--force`, set a secret that is not one of the four
    later step reads. A run with nothing left to do stops here, successfully,
    having changed nothing; a run that finds the ledger cannot account for some
    Workers deploys exactly those.
-5. **Installs the rest of the toolchain**, then `mise run install`, stamps the
+5. **Installs the rest of the toolchain**, then `mise run install`, drops
+   the [App hostname](#app-hostname) an older commit declares, stamps the
    release sha into the App and Processor configurations, and runs
    `mise run bundle` and `mise run dry-run`. Everything is built and validated
    before any credential exists in the job (G5-09). `mise run dry-run` covers
@@ -1072,12 +1073,22 @@ The trusted workflow refuses pre-alarm release/rollback targets before checkout
 and before any production mutation. Removing the ScheduleAlarm class requires a
 separate retirement migration; it is not an ordinary old-commit rollback.
 
-## App hostname reconciliation
+## App hostname
 
-The owner selected routine App trigger synchronization on 2026-11-11 13:40 UTC.
-The cf App deployment now reconciles its existing Custom Domain and declared URL
-settings after version readback. The shared action rejects known domain
-conflicts before publication and verifies the resulting attachment. Other
-Workers retain their existing trigger settings. See the
-[ADR amendment](adr/0047-mcp-client-connection.md#amendment-reconcile-the-app-domain-in-normal-delivery)
-for the permission and non-atomic concurrency boundaries.
+infra manages `kogane-mcp.takuk.me`: its DNS and how it reaches the App. No
+configuration here declares it
+([ADR 0047 amendment](adr/0047-mcp-client-connection.md#amendment-infra-manages-the-app-hostname-2026-12-25)).
+A release neither attaches nor detaches it: `cf deploy` leaves domains and
+routes alone when none are declared.
+
+- `workersDev: true` stays explicit in both App configurations. cf turns
+  workers.dev on for a Worker that declares no hostname, route or setting, so
+  the default would be the same today, but the web pages, the release postcheck
+  and the schedule alarm bootstrap depend on that address.
+- **Older commits.** Commits before 2026-12-25 declare the hostname. A run that
+  deploys one, a rollback or not, first deletes that line from both App
+  configurations of its checkout, so the App can still go back to them. A
+  declaration in another form is refused before any production write.
+- The postcheck uses the workers.dev address, so it does not show whether
+  `/mcp` answers on its hostname. After a change to the hostname, make the
+  [unauthenticated discovery](agent-api.md#connecting-an-mcp-client) request.

@@ -32,9 +32,11 @@
 // (no corporate-action kind exists) and no transfer (its contract is
 // pending), computes no gain and concludes nothing about tax.
 //
-// Today no writer admits the `security-quantity` book (CORE 0070 refuses it,
-// `economic_claim_book_unsupported`), so every real selection answers
-// `unsupported` (`security_quantity_writer_missing`). The mapped path runs on
+// The one writer of the `security-quantity` book, rule
+// `securities-trade-auto-v1` (ADR 0157), states a trade's quantity and days and
+// no consideration, and nothing records an instrument's class yet. So a real
+// trade is held (`instrument_unresolved`), and once a class is recorded its lot
+// would have an unknown cost (`consideration_missing`). The mapped path runs on
 // hand-built selections in its tests.
 //
 // Pure apart from hashing; no I/O, no clock.
@@ -85,15 +87,18 @@ import {
   type QuantityResult,
 } from "./values.ts";
 
-/** The release of this module's mapping rules; pinned in every manifest. */
-export const LOT_ADAPTER_RELEASE = "lot-adapter-c-v1";
+/**
+ * The release of this module's mapping rules; pinned in every manifest. v2
+ * reads a `security-quantity` claim as any other (ADR 0157).
+ */
+export const LOT_ADAPTER_RELEASE = "lot-adapter-c-v2";
 /** The shape of the outer manifest. */
 const LOTS_ON_SELECTION_MANIFEST_SCHEMA = "lots-on-selection-manifest-v1";
 
 /**
  * The event kinds this adapter reads (a closed list). `trade` is an event kind
- * since migration 0180 (ADR 0157), but no writer adopts one yet.
- * `corporate_action` is a reserved name: the kind CHECK does not admit it, so
+ * since migration 0180 and written by rule `securities-trade-auto-v1` (ADR
+ * 0157). `corporate_action` is a reserved name: the kind CHECK does not admit it, so
  * only a hand-built selection carries it. `transfer` is the 0032 kind; a
  * transfer that moves a security quantity is held
  * (`transfer_contract_pending`). An FX conversion moves no security quantity
@@ -125,8 +130,7 @@ const INSTRUMENT_MAPPING_PREFIX = "instrument_mapping:";
  * Closed; each code belongs to one group below.
  */
 export const LOT_ADAPTER_CODES = [
-  // No writer or contract exists for what the revision is.
-  "security_quantity_writer_missing",
+  // No contract exists for what the revision is.
   "transfer_contract_pending",
   "corporate_action_unsupported",
   // The log does not place the revision.
@@ -147,7 +151,6 @@ export const LOT_ADAPTER_CODES = [
 ] as const;
 export type LotAdapterCode = (typeof LOT_ADAPTER_CODES)[number];
 const UNSUPPORTED_CODES: readonly LotAdapterCode[] = [
-  "security_quantity_writer_missing",
   "transfer_contract_pending",
   "corporate_action_unsupported",
 ];
@@ -249,7 +252,7 @@ interface LotAdapterBook extends LotBookKey {
 export interface LotAdaptation {
   adapterRelease: typeof LOT_ADAPTER_RELEASE;
   contract: typeof LOT_INPUT_CONTRACT;
-  /** `security-quantity` claims of the selected revisions. Zero means `security_quantity_writer_missing`. */
+  /** `security-quantity` claims of the selected revisions. Zero means `no_trade_recorded`. */
   securityClaims: number;
   /** Selected revisions the adapter does not read (no security claim, no instrument leg, another kind). */
   otherRevisions: number;
@@ -364,7 +367,7 @@ interface Context {
   holders: Map<string, LotAdapterHolder>;
   choices: Map<string, LotSelectionChoice>;
   costUnitRef: string | null;
-  selectorUnsupported: Map<string, Set<string>>;
+  selectorUnsupported: ReadonlySet<string>;
   keyConflicts: Set<string>;
   aliasConflicts: Set<string>;
 }
@@ -520,16 +523,11 @@ function mapRevision(revision: SelectedAdoptedRevision, context: Context): Mappe
     if (claim.aliasClass !== null && context.aliasConflicts.has(claim.aliasClass))
       codes.add("alias_conflict");
   }
-  const selectorReasons = context.selectorUnsupported.get(
-    `${revision.eventId}@${revision.revision}`,
-  );
-  if (selectorReasons !== undefined) {
-    // Today the selector reports every security-quantity claim as a book no
-    // writer is admitted for; anything else is a shape it could not read.
-    if (selectorReasons.has("book_unsupported")) codes.add("security_quantity_writer_missing");
-    if ([...selectorReasons].some((reason) => reason !== "book_unsupported"))
-      codes.add("writer_unsupported");
-  } else if (revision.flags.includes("unsupported")) codes.add("writer_unsupported");
+  if (
+    revision.flags.includes("unsupported") ||
+    context.selectorUnsupported.has(`${revision.eventId}@${revision.revision}`)
+  )
+    codes.add("writer_unsupported");
 
   if (kind === "transfer") {
     codes.add("transfer_contract_pending");
@@ -649,11 +647,9 @@ export function adaptSelectionToLots(
   if (!validLotAdapterRequest(request))
     return { ok: false, error: { code: "invalid_request", refs: ["request"] } };
   const policy = request.policy;
-  const selectorUnsupported = new Map<string, Set<string>>();
-  for (const row of selection.unsupported) {
-    const key = `${row.eventId}@${row.revision}`;
-    selectorUnsupported.set(key, (selectorUnsupported.get(key) ?? new Set()).add(row.reasonCode));
-  }
+  const selectorUnsupported = new Set(
+    selection.unsupported.map((row) => `${row.eventId}@${row.revision}`),
+  );
   // Holders of each security key and alias class among the selected revisions:
   // one row claimed by two events never yields two inputs (B3), whether or not
   // the selector flagged it.
@@ -786,12 +782,11 @@ const LOTS_ON_SELECTION_STATUSES = [
 export type LotsOnSelectionStatus = (typeof LOTS_ON_SELECTION_STATUSES)[number];
 
 /**
- * Every reason a run can carry, in order of the status it decides: no writer
- * or contract; the engine's whole-run refusals; what the log or the time does
+ * Every reason a run can carry, in order of the status it decides: no
+ * contract; the engine's whole-run refusals; what the log or the time does
  * not place; what needs review; what is not stated or not known.
  */
 export const LOTS_ON_SELECTION_REASONS = [
-  "security_quantity_writer_missing",
   "transfer_contract_pending",
   "corporate_action_unsupported",
   "unsupported_instrument",
@@ -835,10 +830,10 @@ export const LOTS_ON_SELECTION_REASONS = [
   "unknown_proceeds",
   "unknown_disposal_fee",
   "unit_mismatch",
+  "no_trade_recorded",
 ] as const;
 export type LotsOnSelectionReason = (typeof LOTS_ON_SELECTION_REASONS)[number];
 const UNSUPPORTED_REASONS: readonly LotsOnSelectionReason[] = [
-  "security_quantity_writer_missing",
   "transfer_contract_pending",
   "corporate_action_unsupported",
   "unsupported_instrument",
@@ -918,10 +913,11 @@ const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
  * Adapt, run `computeLots` under the request's policy (with whatever inputs
  * the fed books hold, none included) and pin everything in the outer
  * manifest. The status says what the answer is before what it computed:
- * `unsupported` (no security claim, a transfer, a corporate action, an
+ * `unsupported` (a transfer, a corporate action, an
  * unsupported class), `refused` (the engine refused the run), `indeterminate`
  * (the log or the time does not place something), `needs_review`, `limited`
- * (something not stated or not known, or a provisional cut: `cut_provisional`),
+ * (something not stated or not known, no trade recorded in the scope, or a
+ * provisional cut: `cut_provisional`),
  * else `complete`. Every applicable
  * reason is listed. No gain, no tax.
  */
@@ -937,7 +933,7 @@ export async function lotsOnSelection(
   const reasons = new Set<LotsOnSelectionReason>();
   let indeterminate = false;
   let limited = false;
-  if (adaptation.securityClaims === 0) reasons.add("security_quantity_writer_missing");
+  if (adaptation.securityClaims === 0) reasons.add("no_trade_recorded");
   // A provisional cut may still gain a commit at its instant: never complete.
   if (selection.cutStanding === "provisional") reasons.add("cut_provisional");
   for (const reason of selection.coverage.reasons) reasons.add(reason);

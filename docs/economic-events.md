@@ -48,21 +48,22 @@ produce the complete economic event or its balance effect.
 
 ## What is automatic and what is proposal-only
 
-| Step                                                             | Who does it                                                                                                                     |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Producing stage A candidates from published observations         | The rule job, whenever `RECONCILIATION_ENABLED` is on                                                                           |
-| Accepting a candidate                                            | A decision in the decision log, through a guarded command                                                                       |
-| Accepting a candidate the provider itself linked                 | The rule, **still** as a recorded `accept` decision                                                                             |
-| Recognising an adopted card usage row as a purchase              | The rule job, **still** as a recorded `rule` decision                                                                           |
-| Pairing a recognised pending event with posted events            | The purchase lane's candidate pass: proposals only                                                                              |
-| Merging a pending and a posted event into one purchase           | A reviewed `relation.accept` (change lifecycle)                                                                                 |
-| Merging a pair the provider itself linked                        | The purchase lane, **still** as recorded `rule` decisions                                                                       |
-| Merging a retired pending event into its one posted twin         | The purchase lane's rule `card-purchase-pending-link-v1`, as recorded `rule` decisions                                          |
-| Anything from amount + date closeness, a heuristic, or AI        | Proposal only. Never accepted without a decision (INV07)                                                                        |
-| Pairing two bank rows that name each other (own transfer)        | The rule `own-transfer-auto-v1`, as recorded `rule` decisions ([below](#automatic-own-transfers))                               |
-| Any other own transfer                                           | Not proposed or adopted today ([below](#own-transfer-proposals-migration-0072))                                                 |
-| Allocating several bank debits to one card statement             | A pure planner ([ADR 0074](adr/0074-card-statement-allocation-planner.md)); one review reads it                                 |
-| Accepting a card statement settlement an owner setting covers    | The rule `card-settlement-auto-v1`, as recorded `rule` decisions ([card settlements](card-settlements.md#automatic-acceptance)) |
+| Step                                                          | Who does it                                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Producing stage A candidates from published observations      | The rule job, whenever `RECONCILIATION_ENABLED` is on                                                                           |
+| Accepting a candidate                                         | A decision in the decision log, through a guarded command                                                                       |
+| Accepting a candidate the provider itself linked              | The rule, **still** as a recorded `accept` decision                                                                             |
+| Recognising an adopted card usage row as a purchase           | The rule job, **still** as a recorded `rule` decision                                                                           |
+| Pairing a recognised pending event with posted events         | The purchase lane's candidate pass: proposals only                                                                              |
+| Merging a pending and a posted event into one purchase        | A reviewed `relation.accept` (change lifecycle)                                                                                 |
+| Merging a pair the provider itself linked                     | The purchase lane, **still** as recorded `rule` decisions                                                                       |
+| Merging a retired pending event into its one posted twin      | The purchase lane's rule `card-purchase-pending-link-v1`, as recorded `rule` decisions                                          |
+| Anything from amount + date closeness, a heuristic, or AI     | Proposal only. Never accepted without a decision (INV07)                                                                        |
+| Pairing two bank rows that name each other (own transfer)     | The rule `own-transfer-auto-v1`, as recorded `rule` decisions ([below](#automatic-own-transfers))                               |
+| Recording a listed SBI Securities execution as a trade        | The rule `securities-trade-auto-v1`, as recorded `rule` decisions ([below](#automatic-securities-trades))                       |
+| Any other own transfer                                        | Not proposed or adopted today ([below](#own-transfer-proposals-migration-0072))                                                 |
+| Allocating several bank debits to one card statement          | A pure planner ([ADR 0074](adr/0074-card-statement-allocation-planner.md)); one review reads it                                 |
+| Accepting a card statement settlement an owner setting covers | The rule `card-settlement-auto-v1`, as recorded `rule` decisions ([card settlements](card-settlements.md#automatic-acceptance)) |
 
 [Card purchase recognition](#card-purchase-recognition) runs only while
 `PURCHASE_RECOGNITION_ENABLED` is on, and only for single-payment rows with an
@@ -140,12 +141,12 @@ Shinsei's writer admits a row only when that row records its origin (parser
 
 | Family                       | Writer      | Parsers whose rows belong to it                                                                                                                                                                                                                  | Why no event is written (`familyUnsupportedReasons`)                                                                                                                               |
 | ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bank-movement`              | unsupported | `mizuho-ordinary-history`, `moneyforward-monthly-transactions`, `prestia-bank-activity`, `prestia-bank-statement`, `sbi-shinsei-savings-activity`, `sbi-shinsei-top-balances-and-activity`, `smbc-direct-transactions`, `sony-bank-history-csv`, `sony-bank-history-json`, `st-george-transactions` | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending`                                                           |
+| `bank-movement`              | unsupported | `mizuho-ordinary-history`, `moneyforward-monthly-transactions`, `prestia-bank-activity`, `prestia-bank-statement`, `sbi-shinsei-savings-activity`, `sbi-shinsei-top-balances-and-activity`, `smbc-direct-transactions`, `sony-bank-history-csv`, `sony-bank-history-json`, `st-george-transactions`, `sumishin-sbi-bank-activity` | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending`                                                           |
 | `stored-value-movement`      | unsupported | `mobile-suica-sf-history`, `paypay-csv`, `v-point-pay-notification-event`                                                                                                                                                                        | `no_event_writer`, `identity_fingerprint_only`, `identity_evidence_digest`, `identity_origin_unrecorded`, `semantics_unobserved`, `writer_guard_pending`                           |
 | `fx-exchange`                | unsupported | `global-pass-activity`, `paypay-csv`, `prestia-bank-activity`, `prestia-bank-statement`, `sbi-shinsei-savings-activity`, `sbi-shinsei-top-balances-and-activity`, `sony-bank-history-csv`, `sony-bank-history-json`, `sony-bank-wallet-history`, `vpass-statement-page`                             | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `counterpart_not_stated`, `semantics_unobserved`, `writer_guard_pending`                             |
 | `overseas-remittance`        | unsupported | none                                                                                                                                                                                                                                             | `no_event_writer`, `semantics_unobserved`, `writer_guard_pending`                                                                                                                  |
 | `securities-order`           | unsupported | none                                                                                                                                                                                                                                             | `no_event_writer`, `not_collected`                                                                                                                                                 |
-| `securities-execution`       | unsupported | `sbi-domestic-cash-positions`, `sbi-domestic-trade-records`, `sbi-foreign-cash-positions`, `sbi-foreign-trade-records`                                                                                                                           | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `direction_code_unmapped`, `snapshot_only`, `writer_guard_pending`                                   |
+| `securities-execution`       | supported   | `sbi-domestic-cash-positions`, `sbi-domestic-trade-records` (writer), `sbi-foreign-cash-positions`, `sbi-foreign-trade-records` (writer)                                                                                                                                                            | `no_event_writer`, `snapshot_only`                                                                                                                                                 |
 | `securities-settlement-cash` | unsupported | `sbi-foreign-cash-history`, `sbi-yen-detail-history`                                                                                                                                                                                             | `no_event_writer`, `identity_fingerprint_only`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                     |
 | `crypto-execution`           | unsupported | `sbi-vc-executions`, `sbi-vc-position-summary`                                                                                                                                                                                                   | `no_event_writer`, `identity_origin_unrecorded`, `cash_amount_not_stated`, `snapshot_only`, `writer_guard_pending`                                                                 |
 | `crypto-fiat-remittance`     | unsupported | `sbi-vc-cashflows`                                                                                                                                                                                                                               | `no_event_writer`, `identity_origin_unrecorded`, `counterpart_not_stated`, `writer_guard_pending`                                                                                  |
@@ -226,7 +227,7 @@ Limits, as the code stands:
 - The 0032 schema can already hold transfers (`transfer` with states requested →
   credited/returned), fees, settlement-date and trade-date legs, missing or
   unresolved legs with reasons, and fill/transfer allocations, but the
-  event-kind list has `trade` (migration 0180, no writer yet,
+  event-kind list has `trade` (migration 0180,
   [ADR 0157](adr/0157-trade-events.md)) but no exchange, income or redemption
   kind, the
   one-live-holder sidecar of 0047 is card-only, and the `allocations` live
@@ -375,19 +376,19 @@ a row a 0.1.2 run stored records none and is refused
 (`identity_origin_unrecorded`), and stays refused; once the repair lane has
 re-parsed a capture under 0.1.3, its 0.1.3 rows are admissible instead.
 
-| Object                          | Role                                                                                                                                                                                                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `economic_claims`               | One (book, key) a revision consumes: `book` (`card-usage`, `cash-movement`, `security-quantity`, the last refused until its writer exists), the 5-tuple `consumption_key` re-derived from the pinned `observation_id`/`parse_run_id`, the nullable `alias_class`, `identity_epoch`. |
-| `economic_revision_seals`       | A revision's children are complete: leg, claim, time and effect counts (checked against the stored rows), writer release, content digest, identity pins, identity epoch, and the `(core_epoch, commit_seq)` that finalizes it.                                                      |
-| `economic_commit_log`           | The finalization row, last in an economic batch: dense `commit_seq` per `core_epoch`, `known_at` never decreasing, the decision, operation, principal, payload digest, kind, `members_json`, `claims_json`, `released_json`.                                                        |
-| `economic_event_times`          | Role-typed times of a revision (`trade`, `settlement`, `posting`, `usage`, `value`); no fallback between roles.                                                                                                                                                                     |
-| `economic_leg_effects`          | Whether a leg is a `movement`, a `breakdown` of another leg (same unit) or a `correspondence`. A leg without a row keeps the legacy reading.                                                                                                                                        |
-| `economic_identity_epochs`      | Append-only declared identity epochs, seeded with `identity-epoch-1`; a declared identity rewrite appends the next.                                                                                                                                                                 |
-| `economic_revision_claims`      | View: every claim of every revision, from `economic_claims`, the card purchase keys (as `card-usage`) and accepted settlements' `bank_key` (as `cash-movement`). Legacy holders have no alias class.                                                                                |
-| `live_consumption_claims`       | View: those whose revision is live (`superseded_by IS NULL`).                                                                                                                                                                                                                       |
-| `consumption_claim_conflicts`   | View: a (book, key) or (book, alias class) with more than one live holder.                                                                                                                                                                                                          |
-| `economic_event_live_conflicts` | View: an event with more than one live revision.                                                                                                                                                                                                                                    |
-| `unlogged_economic_revisions`   | View: revisions no commit row finalizes (everything before the log started); `after_log_start` compares writer clocks and is diagnostic only.                                                                                                                                       |
+| Object                          | Role                                                                                                                                                                                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `economic_claims`               | One (book, key) a revision consumes: `book` (`card-usage`, `cash-movement`, `security-quantity`, the last only on a `trade`, CORE 0185), the 5-tuple `consumption_key` re-derived from the pinned `observation_id`/`parse_run_id`, the nullable `alias_class`, `identity_epoch`. |
+| `economic_revision_seals`       | A revision's children are complete: leg, claim, time and effect counts (checked against the stored rows), writer release, content digest, identity pins, identity epoch, and the `(core_epoch, commit_seq)` that finalizes it.                                                   |
+| `economic_commit_log`           | The finalization row, last in an economic batch: dense `commit_seq` per `core_epoch`, `known_at` never decreasing, the decision, operation, principal, payload digest, kind, `members_json`, `claims_json`, `released_json`.                                                     |
+| `economic_event_times`          | Role-typed times of a revision (`trade`, `settlement`, `posting`, `usage`, `value`); no fallback between roles.                                                                                                                                                                  |
+| `economic_leg_effects`          | Whether a leg is a `movement`, a `breakdown` of another leg (same unit) or a `correspondence`. A leg without a row keeps the legacy reading.                                                                                                                                     |
+| `economic_identity_epochs`      | Append-only declared identity epochs, seeded with `identity-epoch-1`; a declared identity rewrite appends the next.                                                                                                                                                              |
+| `economic_revision_claims`      | View: every claim of every revision, from `economic_claims`, the card purchase keys (as `card-usage`) and accepted settlements' `bank_key` (as `cash-movement`). Legacy holders have no alias class.                                                                             |
+| `live_consumption_claims`       | View: those whose revision is live (`superseded_by IS NULL`).                                                                                                                                                                                                                    |
+| `consumption_claim_conflicts`   | View: a (book, key) or (book, alias class) with more than one live holder.                                                                                                                                                                                                       |
+| `economic_event_live_conflicts` | View: an event with more than one live revision.                                                                                                                                                                                                                                 |
+| `unlogged_economic_revisions`   | View: revisions no commit row finalizes (everything before the log started); `after_log_start` compares writer clocks and is diagnostic only.                                                                                                                                    |
 
 What the triggers enforce, once a writer uses them: one live holder per
 (book, key) across `economic_claims`, the card purchase keys and accepted
@@ -549,6 +550,42 @@ no collector reads a transfer's destination account for now. The bank rows
 already name the counterpart's account holder, which a person or an MCP client
 can weigh when deciding a proposal; a rule needs the account itself, which only
 SBI Shinsei's own-account transfer rows state.
+
+### Automatic securities trades
+
+Rule `securities-trade-auto-v1`
+([ADR 0157](adr/0157-trade-events.md#the-writer),
+`services/processor/src/securities-trade-auto.ts`) keeps one `trade` event per
+execution SBI Securities lists, in the `securities_trade_auto` lane right after
+`own_transfer_auto` under `RECONCILIATION_ENABLED`.
+
+- **What it writes**: one leg, the quantity on the account the holdings of that
+  custody are listed under, on the trade date, with the trade and settlement
+  dates, as a `rule` decision with no operation. It writes no amount.
+- **Which listing decides**: for each trade date, the newest run whose requested
+  period covers that date, the day before and the day after. An execution of
+  today is therefore recorded once a run covers tomorrow. A date no run covers,
+  or whose newest listing cannot be read yet, keeps its events and gets none.
+- **Withdrawing**: SBI gives an execution no number, and a changed row has
+  another id. An event whose row is gone becomes a new revision in state
+  `unknown` that holds no claim, before the new row is recorded, but only when
+  its date lists at least as many new rows as it misses. Otherwise it stays, is
+  counted as `unlisted`, and the date takes no new event. If the row comes back,
+  the same event goes on.
+- **Written again** when the account or the security it is recorded under gets a
+  new mapping revision, or an identity epoch begins, while a deciding run lists
+  the row.
+- **What it leaves alone**, counted in the lane's tick by reason:
+  `trade_type_unmapped` (it reads 株式現物買, 株式現物売 and the foreign
+  `TRADE_BUY`), `custody_unmapped`, `quantity_unreadable`,
+  `settlement_date_unreadable`, `instrument_unresolved`, `account_unresolved`.
+- **What a run reads**: `securities_trade_cursor` (one row) holds what the last
+  run judged by. With no new listing, publication, mapping or identity epoch it
+  reads only the marks; otherwise the newest 300 listings per market, the rows
+  of the ones that decide a date, and its own events. At most ten revisions a
+  run.
+- **Taking one back by hand** has no command: the listing decides, as for card
+  purchases.
 
 ### Where the decisions live
 
@@ -1775,14 +1812,14 @@ notice. More than 1,000 notices in the window are refused like too many events.
 
 ## Flags
 
-| Flag                     | Where                     | Default | Effect when on                                                                                                                                       |
-| ------------------------ | ------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RECONCILIATION_ENABLED` | `services/processor` vars | `"0"`   | The scheduled reconciliation, card-debit-account and card-settlement lanes run (the settlement acceptance rule included), and the own-transfer rule. |
+| Flag                     | Where                     | Default | Effect when on                                                                                                                                                             |
+| ------------------------ | ------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RECONCILIATION_ENABLED` | `services/processor` vars | `"0"`   | The scheduled reconciliation, card-debit-account and card-settlement lanes run (the settlement acceptance rule included), and the own-transfer and securities trade rules. |
 
 With `RECONCILIATION_ENABLED` off, `reconciliation_sweep`,
-`card_debit_account_sweep`, `card_settlement_sweep`, `card_settlement_auto` and
-`own_transfer_auto` are not run. Each records a `skipped-by-flag` tick
-(`processor_lane_ticks`, one day kept;
+`card_debit_account_sweep`, `card_settlement_sweep`, `card_settlement_auto`,
+`own_transfer_auto` and `securities_trade_auto` are not run. Each records
+a `skipped-by-flag` tick (`processor_lane_ticks`, one day kept;
 [processor.md §6.1](processor.md#61-tick-records)). The browser still serves the
 event routes when `economic_event_revisions` is present (`present === 1`), the
 card-purchase route when the CORE 0047 table and views and the CORE 0182 table
@@ -1808,7 +1845,8 @@ production Worker rollback.
 
 Current rollback: set Processor `RECONCILIATION_ENABLED` to `"0"`. The
 `reconciliation_sweep`, `card_debit_account_sweep`, `card_settlement_sweep`,
-`card_settlement_auto` and `own_transfer_auto` lanes stop. The read routes stay
+`card_settlement_auto`, `own_transfer_auto` and `securities_trade_auto` lanes
+stop. The read routes stay
 while the tables exist. The tables stay. A build that predates this change never
 reads or writes the new tables, so it rolls back cleanly with the schema in
 place. Rows are never deleted to undo a decision — a new revision is appended
