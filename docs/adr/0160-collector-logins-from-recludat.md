@@ -158,8 +158,8 @@ design, like decision 2.
 - **Consequences.** A new collector, or one whose Worker is created again, also
   needs its ID written into its vault items. Whoever can deploy Kogane can then
   read the logins that carry the ID of one of its Workers, instead of any login.
-- **Transition.** The shared reader works with both forms, so neither project
-  has to release first.
+- **Transition.** The shared reader works with both forms from the release of
+  this amendment on, so Recludat can change at any time after it.
 
 First production runs, 2026-12-25:
 
