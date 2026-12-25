@@ -73,10 +73,7 @@ The owner runs it. Do not set the secret in the dashboard.
 
 ## First production check
 
-1. The Worker enters the release only after it exists and the deploy token has
-   Editor on it
-   ([required settings](../../docs/ci-cd.md#required-github-and-cloudflare-settings)).
-   Check that the operator applied the
+1. Check that the operator applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
    owner set the secret. The first deployment declares no required secret,
    because the pinned CLI refuses a new Worker whose required secrets were never

@@ -89,12 +89,6 @@ displayed date, and the other programs both pages show.
 
 ## First production check
 
-0. Add the Worker to the release. An infra PR creates `kogane-recruit-collector`
-   and another gives the deploy token Editor on it
-   ([required settings](../../docs/ci-cd.md#required-github-and-cloudflare-settings)).
-   A PR here then sets `deploy: true` with the bundle fields in
-   `infra/deploy-order.json`, adds the deploy steps and the Processor's `after`
-   entry, and binds `SCHEDULE_RECRUIT` in the Processor.
 1. Check that the operator applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql) and that the
    owner set both secrets with `wrangler secret put NAME --name
