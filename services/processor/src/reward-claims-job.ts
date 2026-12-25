@@ -489,8 +489,9 @@ interface ClaimPart {
  * whatever day it shows. The reader accepts exactly two dated rows, so no place
  * is left behind with an old amount.
  *
- * `null` when the split is not one the parser writes: it writes both rows or
- * refuses the capture, and half a split must not be published.
+ * A day this job cannot read is kept as `unknown`, like any other displayed
+ * expiry. `null` when the two rows or a quantity are missing: the parser writes
+ * both or refuses the capture, and half a split must not be published.
  */
 function claimParts(rule: PromotionRule, row: CandidateRow): ClaimPart[] | null {
   if (rule.sourceId === "wester") {
@@ -499,15 +500,16 @@ function claimParts(rule: PromotionRule, row: CandidateRow): ClaimPart[] | null 
     const parts: ClaimPart[] = [];
     for (const entry of dated as ({ quantity?: unknown; validThrough?: unknown } | null)[]) {
       const quantity = entry?.quantity;
-      const expiry = observedExpiry(entry?.validThrough, "Asia/Tokyo");
       if (typeof quantity !== "string" || !/^[1-9]\d*$/u.test(quantity)) return null;
-      if (expiry?.kind !== "local-date") return null;
       parts.push({
         suffix: `:row-${parts.length + 1}`,
         status: "exact",
         coefficient: quantity,
         scale: 0,
-        expiry,
+        expiry: observedExpiry(entry?.validThrough, "Asia/Tokyo") ?? {
+          kind: "unknown",
+          reasonCode: "provider_expiry_unparsed",
+        },
       });
     }
     return parts;
@@ -555,7 +557,8 @@ export interface RewardPromotionResult {
   skipped: number;
   /**
    * Candidates whose decimal row says `exact` without a coefficient and scale,
-   * which the claim table's quantity CHECK refuses. Nothing is written for
+   * which the claim table's quantity CHECK refuses, and WESTER subtotals
+   * without two dated rows that have a quantity. Nothing is written for
    * them, so they stay candidates and are counted again on every sweep.
    */
   quantity_incomplete: number;

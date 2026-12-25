@@ -80,14 +80,13 @@ test("a WESTER subtotal is claimed row by row, or not at all", async () => {
   });
   expect(await promoteRewardClaims(db)).toMatchObject({ promoted: 51, quantity_incomplete: 0 });
   expect(batches).toEqual([49, 2]);
-  // Half a split, a zero, a grouped amount and an unreadable day promote nothing.
+  // Half a split, a zero and a grouped amount promote nothing.
   await wester(992, [first]);
   await wester(993, [first, { quantity: "0", validThrough: "2097-03-31" }]);
   await wester(994, [first, { quantity: "1,200", validThrough: "2097-03-31" }]);
-  await wester(995, [first, { quantity: "720", validThrough: "2097-02-30" }]);
-  await wester(996, [first, null]);
-  await wester(997, undefined);
-  expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0, quantity_incomplete: 6 });
+  await wester(995, [first, null]);
+  await wester(996, undefined);
+  expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0, quantity_incomplete: 5 });
   expect(
     core
       .query("SELECT count(*) AS n FROM reward_bucket_claims_v2 WHERE program_id='program:wester'")

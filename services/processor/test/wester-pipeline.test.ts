@@ -15,6 +15,7 @@ import {
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
 import { identitySweep } from "../src/identity-store.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
+import { captureRewardInput } from "../src/reward-read-projection.ts";
 import { sweep } from "../src/worker.ts";
 import { capture } from "../../collector-wester-points/src/collection.ts";
 import { westerPointsRunPlan } from "../../collector-wester-points/src/storage.ts";
@@ -119,16 +120,25 @@ test("WESTER publishes one member snapshot with exact dated parts and rejects a 
   expect(await latest()).toEqual(first);
   expect(await reader.listTransactions({ source, offset: 0 })).toHaveLength(0);
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 0, promoted: 0 });
-  // The next good capture replaces each row's bucket, also when its day moved.
+  // The next good capture replaces each row's bucket, also when its day moved
+  // or is one the job cannot read. The list of every programme goes on.
   const next = westerFixture();
   next.sections[1]!.rows[1] = ["2097/03/31 までの有効ポイント", "720ポイント"];
-  next.sections[1]!.rows[2] = ["2098/03/31 までの有効ポイント", "480ポイント"];
+  next.sections[1]!.rows[2] = ["9999/12/31 までの有効ポイント", "480ポイント"];
   await seed(822, next);
   expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 1, promoted: 2 });
-  expect(claims().slice(2)).toMatchObject([
-    { bucket_ref: buckets[0]!.bucket_ref, quantity_coefficient: "720" },
-    { bucket_ref: buckets[1]!.bucket_ref, quantity_coefficient: "480" },
+  const input = await captureRewardInput(env.DB);
+  if (!input.ok) throw new Error(input.code);
+  expect(
+    input.captured.input.content.buckets.map((row) => [
+      row.bucket_ref,
+      row.quantity_coefficient,
+      JSON.parse(row.observed_expiry_json!),
+    ]),
+  ).toEqual([
+    [buckets[0]!.bucket_ref, "720", expect.objectContaining({ value: "2097-03-31" })],
+    [buckets[1]!.bucket_ref, "480", { kind: "unknown", reasonCode: "provider_expiry_unparsed" }],
   ]);
 });
 

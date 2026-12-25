@@ -521,7 +521,8 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
   it remains `{"kind":"unknown","reasonCode":"provider_expiry_unparsed"}`. No
   prediction is written.
 - Idempotency uses UNIQUE
-  `claim_digest = sha256(source fact reference + promotion release)` with
+  `claim_digest = sha256(source fact reference + promotion release)`, with the
+  dated row's place added for a WESTER subtotal, and
   `INSERT … ON CONFLICT(claim_digest) DO NOTHING`. Running a sweep twice adds
   nothing. Bumping the release promotes every row again under the new mapping.
   Only a `claim_digest` conflict is skipped: the table has no other unique key
@@ -533,7 +534,8 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
   claims another sweep wrote between this sweep's read and its write, `skipped`
   the rows no rule maps or whose instrument disagrees with the rule's unit, and
   `quantity_incomplete` the rows whose decimal row says `exact` without a
-  coefficient and scale.
+  coefficient and scale, or a WESTER subtotal without its two dated rows.
+  `promoted` and `known` count claims, so a WESTER subtotal adds two.
 - The candidate read applies each rule's own source, parser, measure, account
   and unit filters before its `LIMIT`, because a row it selects that no rule
   maps is never claimed and would head every later page and hold READ capture at
@@ -553,8 +555,9 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
   same candidate would head every later page. Limit: nothing durable records the
   refusal, so the candidate stays one (the anti-join re-reads it), it is counted
   on every sweep, and READ capture stays at `reward_promotion_incomplete` until
-  it is claimed. CORE's decimal CHECK forbids such a decimal row, so a migrated
-  store does not produce one.
+  it is claimed. CORE's decimal CHECK forbids such a decimal row, and the WESTER
+  parser refuses an inquiry without both dated rows, so a migrated store does
+  not produce one.
 - Any other refusal at the write (a published parse run unpublished between the
   read and the write, a missing programme) rolls back its batch of up to 50
   claims and fails the tick with the closed code `RewardClaimWriteRefused`; the
