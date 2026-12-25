@@ -63,6 +63,12 @@ const MAX_STATEMENT_BYTES = 2 * 1024 * 1024;
  * costs statement files, never a later account's balance or history.
  */
 const STATEMENT_LIMITS = { timeoutMs: 15_000, reserveMs: 20_000 };
+/**
+ * The most shorter-period reads one run makes for histories that do not fit on
+ * one page, over all accounts. A bound on this client, not a provider limit.
+ */
+const MAX_PERIOD_READS = 40;
+const DAY_MS = 86_400_000;
 /** Transport failures after which no later download in the run is tried. */
 const STATEMENT_STOP_CODES = new Set<string>([
   "statement-timeout",
@@ -592,6 +598,42 @@ function retainedHistoryFields(form: MizuhoFormState): Record<string, string> {
     lstDateToDay: String(day),
   };
 }
+/** The selected period as whole UTC days, the unit a period is split in. */
+interface DayRange {
+  readonly from: number;
+  readonly to: number;
+}
+function dayRange(fields: Record<string, string>): DayRange {
+  const day = (edge: "From" | "To") =>
+    Date.UTC(
+      Number(fields[`lstDate${edge}Year`]),
+      Number(fields[`lstDate${edge}Month`]) - 1,
+      Number(fields[`lstDate${edge}Day`]),
+    ) / DAY_MS;
+  return { from: day("From"), to: day("To") };
+}
+function dayParts(day: number): [year: string, month: string, day: string] {
+  const date = new Date(day * DAY_MS);
+  return [String(date.getUTCFullYear()), String(date.getUTCMonth() + 1), String(date.getUTCDate())];
+}
+/** The retained period's own controls with only its two dates replaced. */
+function periodFieldsFor(
+  retained: Record<string, string>,
+  range: DayRange,
+): Record<string, string> {
+  const [fromYear, fromMonth, fromDay] = dayParts(range.from);
+  const [toYear, toMonth, toDay] = dayParts(range.to);
+  return {
+    ...retained,
+    lstDateFromYear: fromYear,
+    lstDateFromMonth: fromMonth,
+    lstDateFromDay: fromDay,
+    lstDateToYear: toYear,
+    lstDateToMonth: toMonth,
+    lstDateToDay: toDay,
+  };
+}
+const compactDay = (day: number): string => yyyymmdd(...dayParts(day));
 function matchesHistoryPeriod(form: MizuhoFormState, fields: Record<string, string>): boolean {
   return Object.entries(fields).every(([key, value]) => form.fields[key] === value);
 }
@@ -607,8 +649,10 @@ function yyyymmdd(year: string, month: string, day: string): string {
 }
 
 /**
- * No login, retries, guessed pagination, or bank-write endpoints. The only
- * downloads are the history page's observed statement CSV and PDF.
+ * No login, retries, guessed pagination, or bank-write endpoints. A history
+ * longer than one page is read as shorter periods, never through a next-page
+ * control. The only downloads are the history page's observed statement CSV
+ * and PDF.
  */
 export async function collectMizuho(options: {
   session: MizuhoSession;
@@ -776,9 +820,9 @@ export async function collectMizuho(options: {
   const limits = options.statementLimits ?? STATEMENT_LIMITS;
   async function downloadStatement(
     kind: keyof typeof STATEMENT_ROUTES,
-    laterAccounts: number,
+    laterReads: number,
   ): Promise<Uint8Array> {
-    const kept = limits.reserveMs * laterAccounts;
+    const kept = limits.reserveMs * laterReads;
     const remaining = deadlineAt - Date.now();
     if (controller.signal.aborted || remaining < kept + limits.reserveMs)
       throw new StatementError("statement-skipped-budget");
@@ -894,6 +938,9 @@ export async function collectMizuho(options: {
   const accounts: Account[] = [];
   const histories: History[] = [];
   const issues: string[] = [];
+  /** Units whose page showed more rows than it listed and no shorter reads completed. */
+  const unverifiedPages = new Set<string>();
+  let periodReads = 0;
   const statementIssues: string[] = [];
   let statementsStopped = false;
   const failedUnits: string[] = [];
@@ -910,12 +957,83 @@ export async function collectMizuho(options: {
     histories,
     artifacts,
     statementIssues: [...statementIssues],
-    partial: issues.length > 0,
-    issues: [...new Set(issues)],
+    partial: issues.length > 0 || unverifiedPages.size > 0,
+    issues: [
+      ...new Set([
+        ...issues,
+        ...(unverifiedPages.size > 0 ? ["history-pagination-unverified"] : []),
+      ]),
+    ],
     failedUnits: [...new Set(failedUnits)],
     failedUnitCodes: { ...failedUnitCodes },
     session: snapshot(),
   });
+  /** Does the page list only part of the rows it counts? */
+  const showsPartOfHistory = (history: History) =>
+    history.state === "listed" && (history.hasMore || history.displayedRange.from !== 1);
+  /** The parsed page's key: its displayed range, or the observed empty state. */
+  const pageKey = (history: History) =>
+    history.state === "empty"
+      ? { key: "empty", unit: "empty" }
+      : {
+          key: `${history.displayedRange.from}-${history.displayedRange.to}`,
+          unit: `${history.displayedRange.from}:${history.displayedRange.to}`,
+        };
+  /**
+   * Read a history that does not fit on one page as shorter periods, with the
+   * page's own period selection (observed: a shorter period is answered with
+   * its dates echoed). A period whose page still shows more rows is halved, so
+   * a day is never cut and every row keeps its identity. A single day that does
+   * not fit is kept as the partial page it is. Returns whether the periods
+   * together hold exactly `total` rows.
+   */
+  async function readByPeriod(
+    account: Account,
+    retained: Record<string, string>,
+    total: number,
+  ): Promise<boolean> {
+    const halves = ({ from, to }: DayRange): DayRange[] => {
+      const middle = Math.floor((from + to) / 2);
+      return [
+        { from: middle + 1, to },
+        { from, to: middle },
+      ];
+    };
+    const pending = halves(dayRange(retained));
+    let rows = 0;
+    for (let range = pending.pop(); range !== undefined; range = pending.pop()) {
+      if (periodReads >= MAX_PERIOD_READS) return false;
+      periodReads += 1;
+      const fields = periodFieldsFor(retained, range);
+      const raw = await request(HISTORY_PERIOD_ROUTE, "", fields);
+      if (!matchesHistoryPeriod(state, fields)) fail("invalid-history-period");
+      const html = sanitizeMizuhoPage(raw);
+      const history = parseHistoryPage(html, account);
+      const from = compactDay(range.from);
+      const to = compactDay(range.to);
+      const outside = history.transactions.some((row) => {
+        const day = row.date.replaceAll("-", "");
+        return day < from || day > to;
+      });
+      if (outside) fail("invalid-history-period");
+      const cut = showsPartOfHistory(history);
+      if (cut && range.from < range.to) {
+        pending.push(...halves(range));
+        continue;
+      }
+      if (!cut) rows += history.transactions.length;
+      const page = pageKey(history);
+      artifacts.push({
+        artifactKey: `ordinary/${account.branchCode}-${account.accountNumber}/history/${from}-${to}/${page.key}.html`,
+        unitKey: `${unit(account)}:period:${from}:${to}:page:${page.unit}`,
+        dataset: "mizuho-ordinary-history-html",
+        body: html,
+        mediaType: "text/html",
+        partial: cut,
+      });
+    }
+    return rows === total;
+  }
   async function run(): Promise<MizuhoCollection> {
     options.onPhase?.("account-list");
     const accountRawHtml = await request(ACCOUNT_ROUTE);
@@ -930,27 +1048,38 @@ export async function collectMizuho(options: {
       partial: false,
     });
     let readIndexes = accountReadIndexes(accountRawHtml);
+    /** Return to the account list and find the account again, by number, for its next read. */
+    const reopenAccountList = async (account: Account): Promise<void> => {
+      options.onPhase?.("account-list");
+      const currentHtml = await request(ACCOUNT_ROUTE);
+      const current = parseAccountPage(currentHtml).accounts;
+      readIndexes = accountReadIndexes(currentHtml);
+      const rediscovered = current.find(
+        (a) => a.branchCode === account.branchCode && a.accountNumber === account.accountNumber,
+      );
+      if (!rediscovered || rediscovered.branchName !== account.branchName)
+        fail("account-list-changed");
+      account.sourceIndex = rediscovered.sourceIndex;
+    };
+    const openHistory = async (account: Account): Promise<string> => {
+      const readIndex = readIndexes.get(account.sourceIndex);
+      if (readIndex === undefined) fail("invalid-account-read-event");
+      options.onPhase?.("history");
+      return await request(HISTORY_ROUTE, readIndex);
+    };
+    const cutHistories: {
+      account: Account;
+      page: MizuhoArtifact;
+      total: number;
+      retained: Record<string, string>;
+    }[] = [];
     if (accounts.length > maxAccounts) {
       issues.push("account-limit");
       failUnits(accounts.slice(maxAccounts).map(unit), "account-limit");
     }
     for (const account of accounts.slice(0, maxAccounts)) {
-      if (histories.length) {
-        options.onPhase?.("account-list");
-        const currentHtml = await request(ACCOUNT_ROUTE);
-        const current = parseAccountPage(currentHtml).accounts;
-        readIndexes = accountReadIndexes(currentHtml);
-        const rediscovered = current.find(
-          (a) => a.branchCode === account.branchCode && a.accountNumber === account.accountNumber,
-        );
-        if (!rediscovered || rediscovered.branchName !== account.branchName)
-          fail("account-list-changed");
-        account.sourceIndex = rediscovered.sourceIndex;
-      }
-      const readIndex = readIndexes.get(account.sourceIndex);
-      if (readIndex === undefined) fail("invalid-account-read-event");
-      options.onPhase?.("history");
-      let rawHistory = await request(HISTORY_ROUTE, readIndex);
+      if (histories.length) await reopenAccountList(account);
+      let rawHistory = await openHistory(account);
       const periodFields = retainedHistoryFields(state);
       // Reuse a page only when its echoed controls already cover the entire observed window.
       if (!matchesHistoryPeriod(state, periodFields))
@@ -989,24 +1118,26 @@ export async function collectMizuho(options: {
       // The observed empty page (no transaction block) is one complete page
       // with no rows; it is stored under `page:empty`, which only the empty
       // state parses from, never under an invented range.
-      const partialPage =
-        history.state === "listed" && (history.hasMore || history.displayedRange.from !== 1);
-      if (partialPage) issues.push("history-pagination-unverified");
-      const page =
-        history.state === "empty"
-          ? { key: "empty", unit: "empty" }
-          : {
-              key: `${history.displayedRange.from}-${history.displayedRange.to}`,
-              unit: `${history.displayedRange.from}:${history.displayedRange.to}`,
-            };
-      artifacts.push({
+      const partialPage = showsPartOfHistory(history);
+      const page = pageKey(history);
+      const pageArtifact: MizuhoArtifact = {
         artifactKey: `${prefix}/history/${page.key}.html`,
         unitKey: `${unit(account)}:page:${page.unit}`,
         dataset: "mizuho-ordinary-history-html",
         body: html,
         mediaType: "text/html",
         partial: partialPage,
-      });
+      };
+      artifacts.push(pageArtifact);
+      if (history.state === "listed" && partialPage) {
+        unverifiedPages.add(pageArtifact.unitKey);
+        cutHistories.push({
+          account,
+          page: pageArtifact,
+          total: history.displayedRange.total,
+          retained: periodFields,
+        });
+      }
       if (options.statements ?? true) {
         options.onPhase?.("statement");
         const from = yyyymmdd(
@@ -1019,14 +1150,16 @@ export async function collectMizuho(options: {
           periodFields.lstDateToMonth!,
           periodFields.lstDateToDay!,
         );
-        const laterAccounts = Math.min(accounts.length, maxAccounts) - histories.length;
+        // A history still to be read by period keeps its time like an account.
+        const laterReads =
+          Math.min(accounts.length, maxAccounts) - histories.length + cutHistories.length;
         for (const kind of ["csv", "pdf"] as const) {
           if (statementsStopped) {
             statementIssues.push("statement-skipped-budget");
             continue;
           }
           try {
-            const bytes = await downloadStatement(kind, laterAccounts);
+            const bytes = await downloadStatement(kind, laterReads);
             artifacts.push({
               artifactKey: `${prefix}/statement/${from}-${to}.${kind}`,
               unitKey: `${unit(account)}:statement-${kind}:${from}:${to}`,
@@ -1044,6 +1177,29 @@ export async function collectMizuho(options: {
           }
         }
       }
+    }
+    // Only now: a failed account keeps the whole run from publishing, so these
+    // extra reads must never cost an account its first page, by time or by a
+    // session the bank ends.
+    try {
+      for (const { account, page, total, retained } of cutHistories) {
+        // The last account's history page may still be the open one.
+        if (histories.length > 1) {
+          await reopenAccountList(account);
+          await openHistory(account);
+        }
+        options.onPhase?.("history");
+        if (await readByPeriod(account, retained, total)) {
+          // The periods hold every row this page counted, so the cut page
+          // would only state part of the same rows again.
+          artifacts.splice(artifacts.indexOf(page), 1);
+          unverifiedPages.delete(page.unitKey);
+        }
+      }
+    } catch (error) {
+      // The cut pages and the periods already read stay; the run is partial.
+      if (controller.signal.aborted) throw error;
+      issues.push(safeMizuhoErrorCode(error));
     }
     return result();
   }

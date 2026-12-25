@@ -150,6 +150,9 @@ export const OVERVIEW_SOURCES_SQL = `SELECT s.id, s.provider, s.ingestion,
   GROUP BY s.id, s.provider, s.ingestion
   ORDER BY s.id`;
 
+/** The ids of `OVERVIEW_SOURCES_SQL` in its order, without reading an artifact. */
+export const SOURCE_IDS_SQL = `SELECT s.id FROM ${visibleEvidence.sources} s ORDER BY s.id`;
+
 export const OVERVIEW_FETCH_RUNS_SQL = `SELECT id, source_id, tool, external_run_id, status, started_at, completed_at
   FROM ${visibleEvidence.fetchRuns} ORDER BY id DESC LIMIT ${PAGE_LIMIT}`;
 
@@ -697,6 +700,7 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                            'sbi-shinsei-top-balances-and-activity',
                            'sbi-shinsei-savings-activity',
                            'epos-payment-history',
+                           'mizuho-ordinary-history',
                            'v-point-pay-notification-event',
                            'mercari-sales-history',
                            'prestia-bank-statement',

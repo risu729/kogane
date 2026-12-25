@@ -1,3 +1,4 @@
+import { oldestRecentMonth, type ReadRange } from "../../../packages/collection/src/read-range";
 import { readGateway, type Fetcher } from "./collector";
 import { cashflowCheckKey, inspectPnlZip, type PnlCsvCounts } from "./pnl-zip";
 import type { SharedCapture } from "./shared-collection";
@@ -17,6 +18,8 @@ interface ReportRow {
 const FIRST_OBSERVED_YEAR = 2018;
 const PAGE_SIZE = 30;
 const MAX_PAGES = 100;
+/** Documents of this many months are downloaded every day; older ones only by a full read. */
+const RECENT_MONTHS = 2;
 
 export async function collectSbiVcDocuments(options: {
   session: SessionMaterial;
@@ -29,6 +32,8 @@ export async function collectSbiVcDocuments(options: {
   >;
   fetcher?: Fetcher;
   now?: Date;
+  /** Which monthly documents to download. Indices and annual reports are always read whole. */
+  range: ReadRange;
 }): Promise<{ units: CollectionUnit[]; failures: CollectionFailure[] }> {
   let session = options.session;
   const units: CollectionUnit[] = [];
@@ -88,10 +93,11 @@ export async function collectSbiVcDocuments(options: {
     unit.errorCode = safeError(error);
     failures.push({ operation: "reports", errorCode: unit.errorCode });
   };
+  const now = options.now ?? new Date();
+  const oldest =
+    options.range === "all" ? "" : oldestRecentMonth(now, RECENT_MONTHS).replace("-", "");
   const year = Number(
-    new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Asia/Tokyo" }).format(
-      options.now ?? new Date(),
-    ),
+    new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Asia/Tokyo" }).format(now),
   );
   if (
     !Number.isSafeInteger(year) ||
@@ -205,6 +211,8 @@ export async function collectSbiVcDocuments(options: {
       ["pnl-data", pnl],
     ] as const) {
       for (const row of rows) {
+        // No unit: the run says nothing about a document it did not read.
+        if (row.basisYmdDate.slice(0, 6) < oldest) continue;
         const unit: CollectionUnit = { unitKey: `${kind}-${row.basisYmdDate}`, status: "success" };
         let csv: PnlCsvCounts | undefined;
         try {

@@ -95,7 +95,7 @@ describe("alarm activation configuration", () => {
       readFileSync("packages/storage-d1/migrations/core/0178_mufg_card_schedule.sql", "utf8"),
     );
     db.exec(
-      readFileSync("packages/storage-d1/migrations/core/0180_maintenance_references.sql", "utf8"),
+      readFileSync("packages/storage-d1/migrations/core/0184_maintenance_references.sql", "utf8"),
     );
     const seeded = db
       .query(

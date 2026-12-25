@@ -184,12 +184,12 @@ sign in from Cloudflare.
 | --- | --- | --- |
 | Smart EX [#460](https://github.com/risu729/kogane/issues/460) | Signed in with ID and password, no code ([record](sources/smart-ex.md#member-check-2026-12-24-utc)) | The [collector](../services/collector-smart-ex/README.md) for the usage history and EX points is written. The sign-in from Cloudflare is untested |
 | JAL Mileage Bank [#497](https://github.com/risu729/kogane/issues/497) | Signed in with a passkey, no code ([record](sources/jal.md#mileage-detail-page-2026-12-24-utc)) | Its [Worker](../services/collector-jal-mileage-bank/README.md) is written; the sign-in test from Cloudflare is its first run |
-| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | In one check, Cloudflare's Browser Rendering API got 403 from the one member call tried, before any login ([route check](sources/jp-bank-card.md#route-check-2026-12-24-utc)). Waits for the owner's choice between mail notices and leaving it uncollected |
+| JP BANK Card [#481](https://github.com/risu729/kogane/issues/481) | Signed in, no challenge seen ([record](sources/jp-bank-card.md#member-check-2026-12-24-utc)) | In one check, Cloudflare's Browser Rendering API got 403 from the one member call tried, before any login ([route check](sources/jp-bank-card.md#route-check-2026-12-24-utc)). On hold (owner, 2026-12-25 03:26 UTC) |
 | ANA Mileage Club [#495](https://github.com/risu729/kogane/issues/495) | A session was already open ([record](sources/ana.md#mileage-statement-page-2026-12-24-utc)) | Check a fresh sign-in; the statement page asks for the login again from another browser |
 | JRE POINT [#493](https://github.com/risu729/kogane/issues/493) | Signed in through JRE ID. My Page shows the total, limited-time points and the nearest expiry. The history asks for a second password. | Blocked: the site refused both cloud networks |
 | Moppy [#506](https://github.com/risu729/kogane/issues/506) | A session was already open and the page has the shape the reader accepts | A fresh sign-in, which may meet reCAPTCHA or face verification |
 | Point Income [#507](https://github.com/risu729/kogane/issues/507) | Signed in. The home page shows held points, points to be awarded and points awaiting approval, and links to a point passbook. | Blocked: Cloudflare gets the Japan-only notice |
-| SBI Sumishin [#456](https://github.com/risu729/kogane/issues/456) | Signed in, then a notice asks for a tick before the next page. It was left alone. | The owner's decision on the notice |
+| SBI Sumishin [#456](https://github.com/risu729/kogane/issues/456) | Signed in with a passkey, no code. The notice that stopped the check on 2026-12-24 is gone since the owner ticked it ([record](sources/sumishin-sbi-bank.md#route-check-2026-12-25-utc)) | The parsers and the collector; the sign-in from Cloudflare is untested |
 | Japan Post Bank [#475](https://github.com/risu729/kogane/issues/475) | Risk check: choose the registered address, then type an emailed code | A route that reads the code, as for V Point |
 | MUFG Bank [#457](https://github.com/risu729/kogane/issues/457) | After ID and password, a QR code has to be approved in the bank's app | Blocked: needs the owner's phone at the sign-in |
 | Q-move [#466](https://github.com/risu729/kogane/issues/466) | A reCAPTCHA checkbox at the login | Blocked by the CAPTCHA |
@@ -220,7 +220,12 @@ On 2026-12-24 the owner also decided:
 - 14:47 UTC: whatever needs a file downloaded by hand is on hold for now
   ([routes](new-collectors.md#2-routes)).
 
-The hold covers the CSV export of PayPay
+On 2026-12-25 at 03:26 UTC the owner put JP BANK Card
+[#481](https://github.com/risu729/kogane/issues/481) on hold instead of
+collecting it from mail notices ([route](sources/jp-bank-card.md#route)), so its
+empty Worker in the list above is not needed.
+
+The hold on files downloaded by hand covers the CSV export of PayPay
 [#455](https://github.com/risu729/kogane/issues/455). An agent also read its
 [terms](https://about.paypay.ne.jp/terms/consumer/rule/guideline/general-rules/)
 on 2026-12-24: part 1, chapter 1, article 6 (1) (サ) forbids using the service

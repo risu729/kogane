@@ -1825,6 +1825,28 @@ filters as above; counts, order and equalities only, no values copied) found:
 The collector reads the next pages by this offset
 ([ADR 0106](../adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-24-a-history-over-30-rows-is-read-page-by-page)).
 
+## 2026-12-24: the hybrid deposit line is the SBI Shinsei Hyper deposit
+
+The `SBI_HYBRID_DEPOSIT` category of the current account assets kept its name
+from the deposit at Sumishin SBI Net Bank. An aggregate over the stored parses
+(counts of equalities, no values) compared it with SBI Shinsei Bank's own
+balance of product 603 (SBIハイパー預金) in the nearest capture within 6 hours:
+
+- both stated a balance in 42 pairs and were equal in all 42;
+- in the other 5 pairs the line was absent and the bank's balance was zero.
+
+The bank describes the deposit as one whose balance is reflected in SBI
+Securities' buying power and moves to SBI Securities on the settlement date
+([transfer flow](https://www.sbishinseibank.co.jp/retail/yen/sbihyper/transfer_flow/)).
+So the line restates a balance another source states directly, and the asset
+value of a date does not read it
+([ADR 0056](../adr/0056-as-of-price-fx-selection.md#amendment-2026-12-24-asset-value-on-a-date)).
+
+`DOMESTIC_DEPOSIT`, the broker's own yen cash, is a separate line: it was
+present beside the hybrid line in 29 captures and absent in 104, and in every
+capture the `summaryDetails` lines stated added up to `summary`. An absent line
+is therefore one the provider does not count, but it is not recorded as zero.
+
 ## 2026-12-24: where a new product would show
 
 Read-only looks in the owner's signed-in browser, for the usage checks of

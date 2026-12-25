@@ -10,16 +10,10 @@ import {
 } from "./instrument-coverage-contract.ts";
 import { validRewardObservedLot } from "../../domain/src/reward-observed-lot.ts";
 import { validRewardProviderExpirySection } from "../../domain/src/reward-expiry-observations.ts";
-import {
-  EXCHANGE_CANDIDATE_STATES,
-  EXCHANGE_CONDITIONS,
-  type ExchangeCandidate,
-} from "../../domain/src/reward-exchange.ts";
 import { validQuantity } from "../../domain/src/values.ts";
 import { validTemporalValue, validInstantText, validLocalDateText } from "../../domain/src/time.ts";
 import type {
   RewardBucketRow,
-  RewardExchange,
   RewardHoldingRow,
   RewardExpiryRow,
   RewardReadExpiryRow,
@@ -65,6 +59,22 @@ import {
 } from "./economic-readiness-contract.ts";
 import { validReportedHoldingsChangeAnswer } from "./reported-holdings-change-contract.ts";
 import { validReportedState } from "./reported-state-contract.ts";
+import {
+  ASSET_VALUE_PATH,
+  validAssetValue,
+  validAssetValueAnswer,
+  validAssetValueSummary,
+} from "./asset-value-contract.ts";
+import {
+  INVESTMENT_INCOME_PATH,
+  validInvestmentIncomeAnswer,
+  validInvestmentIncomePage,
+  validInvestmentIncomeSummary,
+} from "./investment-income-contract.ts";
+import {
+  PORTFOLIO_VALUATIONS_PATH,
+  validPortfolioValuationsPage,
+} from "./portfolio-valuations-contract.ts";
 import { validReportResponse } from "./report-artifact-contract.ts";
 import { validCollectionQualityResponse } from "./collection-quality-contract.ts";
 import {
@@ -1390,42 +1400,6 @@ const pointHistoryCoverage: Check<PointHistoryCoverage> = (value): value is Poin
     observedAt: nullable(text),
     sourceFactRefs: array(text),
   })(value) && (value.state === "current") === (value.reasonCode === null);
-const exchangeCandidateShape = object<ExchangeCandidate>({
-  offerId: text,
-  version: text,
-  destinationProgramRef: text,
-  fromUnitRef: text,
-  toUnitRef: text,
-  ratio: object<ExchangeCandidate["ratio"]>({ from: text, to: text }),
-  minimum: text,
-  increment: text,
-  maximumPerRequest: nullableText,
-  state: literal(...EXCHANGE_CANDIDATE_STATES),
-  use: nullableText,
-  receive: nullableText,
-  remainder: nullableText,
-  assumedBucketRefs: array(text),
-  excluded: array(
-    object<ExchangeCandidate["excluded"][number]>({ bucketRef: text, reasonCode: text }),
-  ),
-  earliestDisplayedExpiry: nullable(validTemporalValue),
-  creditExpectedBy: nullable(validLocalDateText),
-  reasonCodes: array(text),
-  conditions: array(literal(...EXCHANGE_CONDITIONS)),
-  evidenceRefs: array(text),
-});
-/** A quantity is given exactly when the candidate was computed (INV05). */
-const exchangeCandidate: Check<ExchangeCandidate> = (value): value is ExchangeCandidate =>
-  exchangeCandidateShape(value) &&
-  [value.use, value.receive, value.remainder, value.creditExpectedBy].every(
-    (part) => (part !== null) === (value.state === "conditional"),
-  );
-const rewardExchange = object<RewardExchange>({
-  appliedOn: validLocalDateText,
-  zone: text,
-  candidates: array(exchangeCandidate),
-  reasonCode: nullable(literal("no_stored_offer", "offer_set_too_large", "offer_terms_unreadable")),
-});
 const rewardHolding = object<RewardHoldingRow>({
   pointHistoryCoverage: optional(pointHistoryCoverage),
   programId: text,
@@ -1474,7 +1448,6 @@ const rewardHolding = object<RewardHoldingRow>({
     cashLikeRedemptionEstimate: (v): v is null => v === null,
     reasonCode: text,
   }),
-  exchange: optional(rewardExchange),
 });
 const rewardState = literal("computed", "partial", "conflict", "needs-rule-verification");
 const rewardBasis = literal("provider-observed", "policy-estimated", "unknown");
@@ -1729,6 +1702,11 @@ const pagesByDetail: Record<string, Record<ReadDetail, Check<unknown>>> = {
   },
   "/api/overview": { full: fullPage(overview), summary: overviewSummary },
   "/api/balances": { full: balanceList, summary: balanceListSummary },
+  [ASSET_VALUE_PATH]: { full: validAssetValue, summary: validAssetValueSummary },
+  [INVESTMENT_INCOME_PATH]: {
+    full: validInvestmentIncomePage,
+    summary: validInvestmentIncomeSummary,
+  },
 };
 
 /**
@@ -1835,6 +1813,10 @@ export function validApiResponse(path: string, value: unknown, detail?: ReadDeta
   if (path === "/api/v2/card-purchases") return validCardPurchasePage(value);
   if (path === "/api/v2/reported-state") return validReportedState(value);
   if (path === "/api/v2/reported-holdings-change") return validReportedHoldingsChangeAnswer(value);
+  if (path === ASSET_VALUE_PATH) return validAssetValueAnswer(value);
+  if (path === INVESTMENT_INCOME_PATH) return validInvestmentIncomeAnswer(value);
+  // Only `full` is read by a page; the summary is for an agent.
+  if (path === PORTFOLIO_VALUATIONS_PATH) return validPortfolioValuationsPage(value);
   if (path === "/api/v2/reconstructed-state") return validReconstructedState(value);
   if (path === ECONOMIC_READINESS_PATH) return validEconomicReadinessResult(value);
   if (path === "/api/v2/reports" || path.startsWith("/api/v2/reports/"))

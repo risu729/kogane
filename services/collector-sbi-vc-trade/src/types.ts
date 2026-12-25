@@ -1,3 +1,4 @@
+import type { ReadRange } from "../../../packages/collection/src/read-range";
 export interface SessionMaterial {
   cookies: {
     vctBffSid: string;
@@ -63,6 +64,7 @@ export type ReadEvent =
   | "positionSummaryList"
   | "executionList"
   | "getCashflowList"
+  | "lendingStatusList"
   | "tradeReportList"
   | "monthlyTradeReport"
   | "yearlyPlReport"
@@ -128,6 +130,8 @@ export interface CollectionManifest {
   failures: CollectionFailure[];
   /** Absent on legacy manifests, whose whole run was one account unit. */
   units?: CollectionUnit[];
+  /** Which documents the run read (ADR 0158); absent on older manifests. */
+  range?: ReadRange;
 }
 
 export interface CollectionSummary {

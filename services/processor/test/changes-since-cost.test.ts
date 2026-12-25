@@ -177,7 +177,7 @@ test("each query reads the same rows over a history three times larger, and answ
     ["wise", [0, 0, 0, 0, 0, 0, 1], [1, 0, 0, 1, 0], [3, 1, 0, 0]],
   ]);
   expect(answer.sources.every((line) => line.cut.length === 0)).toBe(true);
-  expect(answer.events).toMatchObject({ complete: true, new: [1, 0, 0, 0, 0, 0, 0, 0] });
+  expect(answer.events).toMatchObject({ complete: true, new: [1, 0, 0, 0, 0, 0, 0, 0, 0] });
 }, 300_000);
 
 test("D1 plans every query by key or one index range, with no table statistics", async () => {

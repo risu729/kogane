@@ -15,6 +15,11 @@ import type {
   CardPurchaseStatementReason,
   CardPurchaseView,
 } from "../../../packages/domain/src/card-purchase-view.ts";
+import type {
+  CardUseNoticeList,
+  NoticeOutsideSubtotalReason,
+  ShownNoticeIssuer,
+} from "../../../packages/domain/src/card-use-notice-view.ts";
 import type { EventState, SourceFactRef } from "../../../packages/domain/src/events.ts";
 import type {
   PendingPostedAction,
@@ -32,7 +37,18 @@ import {
   SettlementQuantity,
 } from "./reconciliation-display.tsx";
 import { Link } from "./router.tsx";
-import { Badge, ChainStep, Kv, KvRow, Notice, Nullable, ObservationLink } from "./ui.tsx";
+import { tokyoTime } from "./tokyo-time.ts";
+import {
+  ArtifactLink,
+  Badge,
+  ChainStep,
+  Kv,
+  KvRow,
+  Notice,
+  Nullable,
+  ObservationLink,
+  Panel,
+} from "./ui.tsx";
 
 const SOURCE_LABELS: Record<CardPurchaseSourceId, string> = {
   vpass: "Vpass",
@@ -239,6 +255,104 @@ export function StatementTotals({
         </KvRow>
       ))}
     </Kv>
+  );
+}
+
+const NOTICE_SOURCE_LABELS: Record<ShownNoticeIssuer, string> = { vpass: "三井住友カード" };
+const OUTSIDE_SUBTOTAL_LABELS: Record<NoticeOutsideSubtotalReason, string> = {
+  card_unknown: "カード不明",
+  other_currency: "外貨のため明細と照合できません",
+  not_listed_in_14_days: "14日以内に明細を確認できず",
+};
+
+/**
+ * Uses the issuer has mailed and no statement row shows yet (ADR 0159). The
+ * subtotal is the server's and stays apart from the purchase figures.
+ */
+export function NoticeOnlyUses({ notices }: { notices: CardUseNoticeList }): ReactNode {
+  const outside = notices.count - notices.subtotal.count;
+  return (
+    <Panel
+      id="purchase-notices"
+      title="通知のみの利用"
+      count={`${notices.count}件`}
+      note={
+        <>
+          {notices.issuers.map((issuer) => NOTICE_SOURCE_LABELS[issuer]).join("・")}
+          の利用通知メールが届き、明細にはまだ表示されていない利用です。上の利用額には含めていません。明細に表示されると、ここから消えます。
+        </>
+      }
+    >
+      {notices.count === 0 ? (
+        <div className="panel-body">
+          <p>
+            明細を待っている通知はありません。通知がなくても、カードの利用がなかったことにはなりません。
+          </p>
+        </div>
+      ) : (
+        <div className="tiles purchase-figures" role="list" aria-label="通知のみの利用額">
+          <FigureTile label={`通知のみ（${notices.subtotal.count}件）`}>
+            <SettlementQuantity value={notices.subtotal.amount} />
+          </FigureTile>
+        </div>
+      )}
+      {notices.items.length === 0 ? null : (
+        <div className="table-scroll" role="region" aria-label="通知のみの利用の一覧" tabIndex={0}>
+          <table className="purchase-table">
+            <caption>
+              新しい利用から順に表示します。金額はカード会社が承認した額で、明細の金額と異なることがあります。
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">利用日時</th>
+                <th scope="col">利用先</th>
+                <th scope="col">カード</th>
+                <th scope="col" className="num">
+                  金額
+                </th>
+                <th scope="col">通知</th>
+              </tr>
+            </thead>
+            <tbody>
+              {notices.items.map((item) => (
+                <tr key={item.noticeId}>
+                  <td className="cell-time">{tokyoTime(item.usedAt)}</td>
+                  <td>
+                    <Nullable value={item.counterparty} placeholder="利用先未記録" />
+                  </td>
+                  <td>{item.cardName}</td>
+                  <td className="num">
+                    <SettlementQuantity value={item.amount} />
+                  </td>
+                  <td>
+                    {item.outsideSubtotal === null ? null : (
+                      <>
+                        <Badge tone="warn">
+                          {displayLabel(OUTSIDE_SUBTOTAL_LABELS, item.outsideSubtotal)}
+                        </Badge>{" "}
+                      </>
+                    )}
+                    <ArtifactLink id={item.artifactId} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="panel-body">
+        <p className="footnote">
+          {outside === 0
+            ? null
+            : `「カード不明」「外貨」「14日以内に明細を確認できず」の${outside}件は、この小計に含めていません。`}
+          {notices.items.length < notices.count
+            ? `一覧は新しい${notices.items.length}件です。小計は${notices.subtotal.count}件すべての合計です。`
+            : null}
+          {notices.since}
+          以降の通知が対象です。継続払いなど、通知メールが届かない利用は表示されません。
+        </p>
+      </div>
+    </Panel>
   );
 }
 

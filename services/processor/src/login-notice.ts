@@ -7,6 +7,17 @@
 // only: what it stores and logs is the provider, closed codes, digests and
 // instants.
 
+import {
+  parseFumiOffer,
+  parseReceiptRequest,
+  receiptOf,
+  sha256Hex,
+  type FumiOffer,
+  type OwnerReceipt,
+  type OwnerResult,
+  type ReceiptRequest,
+} from "./fumi-offer";
+
 export const LOGIN_NOTICE_PLUGIN_ID = "kogane-login-notice";
 export const LOGIN_NOTICE_MANIFEST_VERSION = "1.2.0";
 
@@ -211,163 +222,6 @@ export const LOGIN_NOTICE_MANIFEST_JSON = JSON.stringify({
   ).join(" || "),
 });
 
-export type OwnerResult =
-  | "handled"
-  | "not_applicable"
-  | "retryable_error"
-  | "rejected"
-  | "uncertain"
-  | "not_found";
-export interface OwnerReceipt {
-  schemaVersion: 1;
-  operationId: string;
-  requestSha256: string;
-  result: OwnerResult;
-}
-interface ReceiptRequest {
-  schemaVersion: 1;
-  operationId: string;
-  requestSha256: string;
-}
-export interface LoginNoticeOffer extends ReceiptRequest {
-  kind: "owner";
-  attempt: { generation: number; expiresAt: number };
-  source: { eventId: string; rawSha256: string; receivedAt: string };
-  pluginId: string;
-  manifestVersion: string;
-  manifestSha256: string;
-  input: {
-    from?: string;
-    subject?: string;
-    text?: string;
-    authenticatedDomain?: string | null;
-    [key: string]: unknown;
-  };
-}
-
-const encoder = new TextEncoder();
-const DIGEST = /^[a-f0-9]{64}$/u;
-const VERSION = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/u;
-const PLUGIN = /^[a-z][a-z0-9-]{0,63}$/u;
-
-function invalid(): Error {
-  return new Error("invalid_fumi_owner_request");
-}
-function object(value: unknown, keys?: readonly string[]): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
-  if (keys && Object.keys(value).some((key) => !keys.includes(key))) throw invalid();
-  return value as Record<string, unknown>;
-}
-function bounded(value: unknown, maximum: number): value is string {
-  return typeof value === "string" && encoder.encode(value).byteLength <= maximum;
-}
-function isoTime(value: unknown): value is string {
-  if (typeof value !== "string" || value.length !== 24) return false;
-  const time = Date.parse(value);
-  return Number.isFinite(time) && new Date(time).toISOString() === value;
-}
-export function canonicalJson(value: unknown): string {
-  const canonical = (item: unknown): unknown => {
-    if (Array.isArray(item)) return item.map(canonical);
-    if (item && typeof item === "object")
-      return Object.fromEntries(
-        Object.keys(item)
-          .sort()
-          .map((key) => [key, canonical((item as Record<string, unknown>)[key])]),
-      );
-    return item;
-  };
-  return JSON.stringify(canonical(value));
-}
-export async function sha256Hex(value: string): Promise<string> {
-  return Array.from(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))),
-    (byte) => byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
-/** Fumi's request digest: the canonical request without `attempt` and the digest itself. */
-export async function ownerRequestSha256(request: Record<string, unknown>): Promise<string> {
-  const body = Object.fromEntries(
-    Object.entries(request).filter(([key]) => key !== "attempt" && key !== "requestSha256"),
-  );
-  return sha256Hex(canonicalJson(body));
-}
-
-export function parseReceiptRequest(value: unknown): ReceiptRequest {
-  const item = object(value, ["schemaVersion", "operationId", "requestSha256"]);
-  if (
-    item["schemaVersion"] !== 1 ||
-    typeof item["operationId"] !== "string" ||
-    !DIGEST.test(item["operationId"]) ||
-    typeof item["requestSha256"] !== "string" ||
-    !DIGEST.test(item["requestSha256"])
-  )
-    throw invalid();
-  return item as unknown as ReceiptRequest;
-}
-
-/**
- * The envelope is strict; `input` keeps keys it does not know (ADR 0140
- * decision 3), so a field Fumi adds cannot turn every notice into an owner
- * failure. The digest covers whatever was sent.
- */
-export async function parseLoginNoticeOffer(value: unknown): Promise<LoginNoticeOffer> {
-  const item = object(value, [
-    "schemaVersion",
-    "kind",
-    "operationId",
-    "requestSha256",
-    "attempt",
-    "source",
-    "pluginId",
-    "manifestVersion",
-    "manifestSha256",
-    "input",
-  ]);
-  parseReceiptRequest({
-    schemaVersion: item["schemaVersion"],
-    operationId: item["operationId"],
-    requestSha256: item["requestSha256"],
-  });
-  const source = object(item["source"], ["eventId", "rawSha256", "receivedAt"]);
-  const attempt = object(item["attempt"], ["generation", "expiresAt"]);
-  const input = object(item["input"]);
-  if (
-    item["kind"] !== "owner" ||
-    typeof item["pluginId"] !== "string" ||
-    !PLUGIN.test(item["pluginId"]) ||
-    typeof item["manifestVersion"] !== "string" ||
-    !VERSION.test(item["manifestVersion"]) ||
-    typeof item["manifestSha256"] !== "string" ||
-    !DIGEST.test(item["manifestSha256"]) ||
-    typeof source["eventId"] !== "string" ||
-    !DIGEST.test(source["eventId"]) ||
-    typeof source["rawSha256"] !== "string" ||
-    !DIGEST.test(source["rawSha256"]) ||
-    !isoTime(source["receivedAt"]) ||
-    !Number.isSafeInteger(attempt["generation"]) ||
-    (attempt["generation"] as number) < 0 ||
-    !Number.isSafeInteger(attempt["expiresAt"])
-  )
-    throw invalid();
-  for (const field of ["from", "subject"] as const)
-    if (input[field] !== undefined && !bounded(input[field], 4096)) throw invalid();
-  if (input["text"] !== undefined && !bounded(input["text"], 16 * 1024)) throw invalid();
-  const domain = input["authenticatedDomain"];
-  if (domain !== undefined && domain !== null && !bounded(domain, 255)) throw invalid();
-  if ((await ownerRequestSha256(item)) !== item["requestSha256"]) throw invalid();
-  return item as unknown as LoginNoticeOffer;
-}
-
-export function receiptOf(request: ReceiptRequest, result: OwnerResult): OwnerReceipt {
-  return {
-    schemaVersion: 1,
-    operationId: request.operationId,
-    requestSha256: request.requestSha256,
-    result,
-  };
-}
-
 /** What the notice asks of the login records, or why it asks nothing. */
 export type NoticeVerdict =
   | { kind: "decline"; source: string | null; reason: string }
@@ -394,7 +248,7 @@ const MINUTE = 60 * SECOND;
 /** How long before the stated minute the press that caused the login may be recorded. */
 const REFRESH_LEAD = 4 * MINUTE;
 
-export function judgeNotice(offer: LoginNoticeOffer): NoticeVerdict {
+export function judgeNotice(offer: FumiOffer): NoticeVerdict {
   const from = offer.input.from?.trim().toLowerCase();
   const subject = offer.input.subject;
   const provider = LOGIN_NOTICE_PROVIDERS.find(
@@ -476,7 +330,7 @@ interface StoredOffer {
 }
 
 /** Fresh: Fumi's attempt is still open and no further than its own deadline ahead. */
-function fresh(offer: LoginNoticeOffer, now: number): boolean {
+function fresh(offer: FumiOffer, now: number): boolean {
   return offer.attempt.expiresAt > now && offer.attempt.expiresAt <= now + 10 * SECOND;
 }
 
@@ -605,7 +459,7 @@ export async function loginNoticeOffer(
   value: unknown,
   now: () => number = Date.now,
 ): Promise<OwnerReceipt> {
-  const offer = await parseLoginNoticeOffer(value);
+  const offer = await parseFumiOffer(value);
   const manifestSha256 = await sha256Hex(LOGIN_NOTICE_MANIFEST_JSON);
   let stored: StoredOffer | null;
   try {

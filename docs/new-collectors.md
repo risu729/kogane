@@ -50,10 +50,13 @@ repository and the issue alone.
    [infra's procedure](ci-cd.md#required-github-and-cloudflare-settings) has
    created the Worker and given the deploy token Editor on it; a second PR,
    the _release PR_, then adds those three.
-5. **Production check.** The owner sets the Worker's secrets after the first
-   deploy (the pinned CLI refuses a new Worker whose required secrets were never
-   set, so that deploy declares none and the Worker reports a missing secret
-   itself; a later PR declares them; a secret saved in the dashboard
+5. **Production check.** A username and password come from Recludat, not from a
+   Worker secret ([ADR 0160](adr/0160-collector-logins-from-recludat.md); copy
+   [Yodobashi](../services/collector-yodobashi/README.md#runtime-profile)), once
+   Recludat lists the new Worker's ID. The owner sets any other secret after the
+   first deploy (the pinned CLI refuses a new Worker whose required secrets were
+   never set, so that deploy declares none and the Worker reports a missing
+   secret itself; a later PR declares them; a secret saved in the dashboard
    [stops the next release](ci-cd.md#a-worker-last-edited-in-the-dashboard)),
    one collection is requested (every connection dispatches,
    [section 3.3](#33-collection-schedule-and-dispatch)), and the result is read

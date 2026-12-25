@@ -27,6 +27,7 @@ import {
   CARD_PURCHASE_PAGE_SIZE,
   type CardPurchaseLinesQuery,
   CURRENT_SQL,
+  CURRENT_WITH_NOTICE_ROWS_SQL,
   queryCardPurchaseCards,
   queryCardPurchaseLines,
   queryCardPurchases,
@@ -139,6 +140,33 @@ describe("card purchases on a scaled store without statistics", () => {
     // ranked unrecognised rows, each read once.
     const steps = explain(db, usage[0]!, [0, -1, "[]", 1000]);
     expect(unboundedScans(steps, ["usage", "u", "json_each", "ranked"])).toEqual([]);
+    expect(currentRowsDriver(steps)).toMatch(/^SCAN candidate\b/u);
+  });
+
+  test("the pass with the notices' rows returns the same keys, reasons and total, and starts there too", () => {
+    const keys = JSON.stringify(
+      db
+        .query("SELECT DISTINCT recognition_key AS k FROM current_card_purchase_keys LIMIT 50")
+        .all()
+        .map((row) => (row as { k: string }).k),
+    );
+    type Row = { notice_row?: number; on_page: number; position: number; unrecognized: number };
+    const plain = db.query(CURRENT_SQL).all(0, -1, keys, 3) as Row[];
+    const noticed = db
+      .query(CURRENT_WITH_NOTICE_ROWS_SQL)
+      .all(0, -1, keys, 3, "2026-01-01") as Row[];
+    // A recognised row's position is not read; every other column is the same.
+    const existing = (rows: Row[]) =>
+      rows
+        .filter((row) => row.on_page === 1 || (row.unrecognized === 1 && row.position <= 3))
+        .map(({ notice_row: _notice, position, ...row }) => ({
+          ...row,
+          position: row.unrecognized === 1 ? position : null,
+        }));
+    expect(existing(noticed)).toEqual(existing(plain));
+    expect(noticed.some((row) => row.notice_row === 1)).toBe(true);
+    const steps = explain(db, CURRENT_WITH_NOTICE_ROWS_SQL, [0, -1, "[]", 1000, "2026-01-01"]);
+    expect(unboundedScans(steps, ["usage", "u", "json_each", "ranked", "marked"])).toEqual([]);
     expect(currentRowsDriver(steps)).toMatch(/^SCAN candidate\b/u);
   });
 

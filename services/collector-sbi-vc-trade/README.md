@@ -132,6 +132,10 @@ cron shape:
   unit `annual-report-YYYYMMDD`; the request comes from the provider's public
   bundle, and no file has been offered yet. It runs after the other files. A
   refused answer stops the leverage reads, like any refused document.
+- A scheduled run downloads the monthly and P&L documents of the current and
+  the previous basis month, and every listed annual report. The 1st and 15th in
+  Tokyo and every requested run download all of them
+  ([ADR 0158](../../docs/adr/0158-recent-months-daily.md)).
 - PDF/ZIP replies use JSON Buffer envelopes despite their MIME headers. Decode
   and validate native bytes before private content-addressed storage; keys carry
   the complete eight-digit report identity and SHA-256. Monthly PDF retrieval
@@ -155,6 +159,11 @@ cron shape:
   [balance-history boundary](../../docs/sources/sbi-vc-trade.md#21-trader-balance-history-quantities-2026-11-11)
   and
   [daily-report observation](../../docs/sources/sbi-vc-trade.md#22-trader-daily-report-list-and-browser-pdf-navigation-2026-11-11).
+- Every run answers whether the owner started to use coin lending, wrap,
+  staking, leverage or any new type of cash flow (`src/usage-checks.ts`). The
+  lending and wrap pages are read last; what they answer changes nothing else
+  about the run
+  ([what each check reads](../../docs/sources/sbi-vc-trade.md#2026-12-24-reports-lending-and-wrap-in-the-simple-mode)).
 - After each response, the rotated session is encrypted and saved immediately.
   Artifacts with `meta.secureKey` removed remain in memory until the terminal is
   written; no staging R2 objects are written.

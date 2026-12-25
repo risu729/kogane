@@ -901,7 +901,7 @@ Mobile and the app stop. The bank says that other maintenance can happen too.
 
 The dates are not one weekday of the month, so each is a dated window, not a
 monthly rule. The 06:30 JST collection falls inside each of them on the Monday.
-The page is the source's registered maintenance reference (migration `0180`);
+The page is the source's registered maintenance reference (migration `0184`);
 the windows themselves become rules only through a maintenance edit
 ([schedules](../schedules.md#agent-maintenance-tools)). It answered HTTP 403 to
 a plain client from a cloud host.

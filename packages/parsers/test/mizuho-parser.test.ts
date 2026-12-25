@@ -342,6 +342,63 @@ describe("Mizuho registered observation parsers", () => {
       "unsuccessful-fetch-unit",
     );
   });
+  test("reads a page of a shorter period only under its own unit, key and days", () => {
+    const period = (start: string, end: string, page = "1-1", unit = "1:1"): ArtifactMeta => ({
+      ...meta(true),
+      artifactKey: `ordinary/001-1234567/history/${start}-${end}/${page}.html`,
+      fetchUnitKey: `ordinary:001:1234567:period:${start}:${end}:page:${unit}`,
+    });
+    const september = period("20260901", "20260915");
+    expect(PARSERS.filter((p) => p.accepts(september)).map((p) => p.name)).toEqual([
+      "mizuho-ordinary-history",
+    ]);
+    const shorter = run(mizuhoOrdinaryHistory, mizuhoHistoryHtml(), september);
+    const whole = run(mizuhoOrdinaryHistory, mizuhoHistoryHtml(), meta(true));
+    const id = (result: typeof whole) => {
+      const row = result.observations[0]!;
+      return row.kind === "transaction" ? row.externalId : "";
+    };
+    expect(id(shorter)).toBe(id(whole));
+    expect(shorter.observations[0]?.extra).toMatchObject({
+      _kogane: { crossPageDuplicateIdentity: "whole-days", hasMore: false },
+    });
+    // A page cut at a row does not prove that it holds every row of its last day.
+    const cut = run(
+      mizuhoOrdinaryHistory,
+      mizuhoHistoryHtml(mizuhoHistoryRow(), "1 - 1 件", "2"),
+      september,
+    );
+    expect(cut.observations[0]?.extra).toMatchObject({
+      _kogane: { crossPageDuplicateIdentity: "unproven", hasMore: true },
+    });
+    expect(
+      run(
+        mizuhoOrdinaryHistory,
+        mizuhoEmptyHistoryHtml(),
+        period("20260901", "20260915", "empty", "empty"),
+      ),
+    ).toMatchObject({ observations: [], coverage: [{ completeness: "complete" }] });
+    // The row's day lies outside the period its unit names, on either side.
+    for (const [start, end] of [
+      ["20260902", "20260915"],
+      ["20260801", "20260831"],
+    ] as const)
+      rejects(
+        () => run(mizuhoOrdinaryHistory, mizuhoHistoryHtml(), period(start, end)),
+        "artifact-page-period-mismatch",
+      );
+    // The key and the unit name the same period, and both name it or neither does.
+    const mismatched: ArtifactMeta[] = [
+      {
+        ...september,
+        artifactKey: "ordinary/001-1234567/history/20260901-20260916/1-1.html",
+      },
+      { ...september, artifactKey: "ordinary/001-1234567/history/1-1.html" },
+      { ...september, fetchUnitKey: "ordinary:001:1234567:page:1:1" },
+      period("2026901", "20260915"),
+    ];
+    for (const artifact of mismatched) expect(mizuhoOrdinaryHistory.accepts(artifact)).toBe(false);
+  });
   test("identity survives row index, page-range and collection timestamp changes", () => {
     const first = run(mizuhoOrdinaryHistory, mizuhoHistoryHtml(), meta(true));
     const second = run(

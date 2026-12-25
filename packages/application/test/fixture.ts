@@ -144,6 +144,8 @@ export function reader(
     balances?: BalanceRow[];
     /** Whole-history run totals per source; `FETCH_RUN_TOTALS` when absent. */
     runTotals?: Readonly<Record<string, number>>;
+    /** The store's sources; the fixture overview's when absent. */
+    sources?: Overview["sources"];
   } = {},
 ): QueryReader & { calls: string[] } {
   const transactions = rows.transactions ?? TRANSACTIONS;
@@ -152,9 +154,9 @@ export function reader(
   const calls: string[] = [];
   return {
     calls,
-    overview: async () => {
-      calls.push("overview");
-      return OVERVIEW;
+    countedSources: async () => {
+      calls.push("countedSources");
+      return rows.sources ?? OVERVIEW.sources;
     },
     // Like the SQL reader: only listed sources are read, and one with no run has no row.
     fetchRunCounts: async (sources) => {

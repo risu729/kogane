@@ -49,6 +49,9 @@ account cards, and only as one of a fixed list of round numbers. A list counted
 as `1 to 25 of 60` is written as `paged`, without its numbers. No date, amount
 or description is written.
 
+From 2026-12-25 a run also collects the history search it described before, and
+no longer names the keys of its answer.
+
 ## Context
 
 A failed collector run says which coarse stage failed and little else. A

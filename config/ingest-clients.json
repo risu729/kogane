@@ -7,6 +7,11 @@
       "displayName": "Processor shared-R2 registration (in-process, U08)",
       "active": true,
       "routes": [
+        {
+          "source": "card-use-notice",
+          "producer": "collector-card-use-notice",
+          "active": true
+        },
         { "source": "epos", "producer": "collector-epos", "active": true },
         { "source": "jal", "producer": "collector-jal-mileage-bank", "active": true },
         { "source": "ponta", "producer": "collector-ponta", "active": true },

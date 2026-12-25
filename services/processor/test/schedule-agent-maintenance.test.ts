@@ -775,7 +775,7 @@ test("the budget count reads the rewritten partial index, without table statisti
 });
 
 test("a source without a registered maintenance reference takes no delegated rule", async () => {
-  // Every scheduled source has a row since CORE 0180; the setup took this one away.
+  // Every scheduled source has a row since CORE 0184; the setup took this one away.
   expect(await write(rule("prestia-bank"))).toEqual({
     status: 400,
     body: { error: "invalid_reference" },

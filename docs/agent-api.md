@@ -29,9 +29,9 @@ and `schedules.read`, with `"*"` for `sources`, `accounts` and
 per read, including cursor offset and pagination lookahead)
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). Each client
 applies the operations of ADR 0063 as itself. The MCP audience is separate from
-the browser audience. The dedicated `kogane-mcp.takuk.me` hostname must be
-attached to the App Worker independently, because the current version deployment
-does not synchronize App triggers. Configuration and deployment are not evidence
+the browser audience. The dedicated `kogane-mcp.takuk.me` hostname is managed
+by infra; no configuration here declares it
+([ci-cd](ci-cd.md#app-hostname)). Configuration and deployment are not evidence
 that a client connected; the ordered live checks in
 [Connecting an MCP client](#connecting-an-mcp-client) still apply. Maintenance
 windows are read under `schedules.read`; revising one, like a job setting, is an
@@ -212,7 +212,9 @@ the other delegated MCP tools are described there too.
 | `kogane.balances.read`                   | `POST /api/agent/v1/balances.read`                   | `kogane.balances.read`                   | `records.read` on `"*"` sources and accounts; listed only to such a grant ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                    |
 | `kogane.rewards.read`                    | `POST /api/agent/v1/rewards.read`                    | `kogane.rewards.read`                    | `records.read` on `"*"` sources and accounts; listed only to such a grant ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                    |
 | `kogane.reported-holdings-change.read`   | `POST /api/agent/v1/reported-holdings-change.read`   | `kogane.reported-holdings-change.read`   | `records.read` on `"*"` sources and accounts, while `reportedStateOnDate` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                          |
+| `kogane.asset-value.read` | `POST /api/agent/v1/asset-value.read` | `kogane.asset-value.read` | `records.read` on `"*"` sources and accounts, while `reportedStateOnDate` is served ([below](#ui-read-pages)) |
 | `kogane.portfolio-valuations.read`       | `POST /api/agent/v1/portfolio-valuations.read`       | `kogane.portfolio-valuations.read`       | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                                                 |
+| `kogane.investment-income.read` | `POST /api/agent/v1/investment-income.read` | `kogane.investment-income.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
 | `kogane.events.read`                     | `POST /api/agent/v1/events.read`                     | `kogane.events.read`                     | `records.read` on `"*"` sources and accounts, while `eventsV2` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                     |
 | `kogane.reports.read`                    | `POST /api/agent/v1/reports.read`                    | `kogane.reports.read`                    | `records.read` on `"*"` sources and accounts, while `reportArtifacts` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                              |
 | `kogane.collection-quality.read`         | `POST /api/agent/v1/collection-quality.read`         | `kogane.collection-quality.read`         | `evidence.read` on `"*"` sources and accounts, while its tables exist ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                        |
@@ -248,15 +250,15 @@ that is off is not listed; most are not callable either, but the delegated
 command, decision and schedule-job tools answer a refusal
 ([contract](#contract-for-tools-on-mcp)). `kogane.purchases.explain` follows the
 operator route it shares a query with: while `/api/meta` reports
-`cardPurchaseRecognition: true` (CORE 0047 applied) it is appended to the six
-above, and otherwise its name is `unknown_tool` and its HTTP path answers
-`404 not_found`, after the Access and grant checks every agent path makes.
-`kogane.reconstructed-state.read` follows `GET /api/v2/reconstructed-state` the
-same way: listed after them while `/api/meta` reports
-`reconstructedStateOnDate: true` (the store has the reported state's views),
-otherwise `unknown_tool` and `404 not_found`. `kogane.reported-state.read`
-follows `GET /api/v2/reported-state` on the same condition
-(`reportedStateOnDate`, the same views); it is listed after
+`cardPurchaseRecognition: true` (CORE 0047 and 0182 applied) it is appended to
+the six above, and otherwise its name is `unknown_tool` and its HTTP path
+answers `404 not_found`, after the Access and grant checks every agent path
+makes. `kogane.reconstructed-state.read` follows
+`GET /api/v2/reconstructed-state` the same way: listed after them while
+`/api/meta` reports `reconstructedStateOnDate: true` (the store has the reported
+state's views), otherwise `unknown_tool` and `404 not_found`.
+`kogane.reported-state.read` follows `GET /api/v2/reported-state` on the same
+condition (`reportedStateOnDate`, the same views); it is listed after
 `kogane.instruments.history`, and only to a grant that holds `records.read` over
 every source and account. The seven `kogane.ops.*` tools of
 [ops-api.md](ops-api.md) are published on `/mcp`, whose callers are all
@@ -487,7 +489,11 @@ refund); and per event its state and amount (or last known amount), its provider
 rows and whether the provider still shows them, the statement it was posted to
 or the reason there is none, the settlement review of that statement with the
 bank debit an accepted one cites, its newest revisions, its candidates and its
-`explanationRefs`. `validAgentCardPurchasePage`
+`explanationRefs`. The first page of the whole list also has `notices`, the uses
+that SMBC Card mailed and no statement row shows yet, with a subtotal that no
+other figure or view includes
+([economic events](economic-events.md#uses-only-a-mail-reports)).
+`validAgentCardPurchasePage`
 (`packages/observation-shared/src/card-purchase-contract.ts`) is its contract.
 
 **Proposals are shown, decisions stay with the operator.** Each candidate
@@ -1301,7 +1307,9 @@ function, so they cannot disagree on a row, a page bound or a refusal code.
 | `kogane.balances.read`                 | `GET /api/v2/balances/latest`, `/api/v2/balances/history`; `/api/v2/balances/cash` (no screen reads it)                                                                          | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.rewards.read`                  | `GET /api/v2/rewards/holdings`, `/api/v2/rewards/expiry`                                                                                                                         | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.reported-holdings-change.read` | `GET /api/v2/reported-holdings-change`, while `reportedStateOnDate` is served                                                                                                    | `records.read` on `"*"` sources and accounts                                                    |
-| `kogane.portfolio-valuations.read`     | `GET /api/v2/portfolio-valuations` (no screen reads it)                                                                                                                          | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.asset-value.read` | `GET /api/v2/asset-value`, while `reportedStateOnDate` is served | `records.read` on `"*"` sources and accounts |
+| `kogane.portfolio-valuations.read`     | `GET /api/v2/portfolio-valuations`                                                                                                                          | `records.read` on `"*"` sources and accounts                                                    |
+| `kogane.investment-income.read` | `GET /api/v2/investment-income` | `records.read` on `"*"` sources and accounts |
 | `kogane.reports.read`                  | `GET /api/v2/reports`, `/api/v2/reports/{id}`, `/api/v2/reports/{id}/explanation`, while `reportArtifacts` is served; never `/export`                                            | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.collection-quality.read`       | `GET /api/collection-quality` (and `?view=status`), `/api/collection-quality/{source}`, `/api/collection-quality/{source}/accounts`, while the scheduling and run tables exist   | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (no screen reads them)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
@@ -1583,20 +1591,21 @@ as before. The grant's `budget.maxRows` does not bound these reads: each answers
 the route's own page with the route's own page bound. `kogane.observations.get`
 and `kogane.evidence.read` return an artifact's detail, never its bytes; the
 bytes are `kogane.evidence.raw.read`'s. `kogane.reported-holdings-change.read`,
-`kogane.reports.read` and `kogane.collection-quality.read` exist where their
-routes do: while the store lacks the reported state's views, `report_artifacts`,
-or the five scheduling and run tables, the tool is neither listed nor callable
-(`unknown_tool` on `/mcp`, `404 not_found` on its HTTP path), like
-`kogane.reported-state.read`; so is `kogane.events.read` without
-`economic_event_revisions`. When the store fails while one of these checks runs,
-the answer is `503 catalogue_read_failed`, as on the route: on the HTTP path
-that response, and on `/mcp` the Worker's response to the whole `tools/call` or
-`tools/list` request, with no exception text in the answer, the log or the audit
-record. The same holds for the other tools that exist only with some tables or
-views: `kogane.reported-state.read` and `kogane.reconstructed-state.read` (the
-reported state's views), `kogane.purchases.explain` (card purchase recognition),
-and `kogane.card-settlements.read` and `kogane.card-settlements.ownership` (the
-card settlement schema). The page reads' checks run through `catalogue` in
+`kogane.asset-value.read`, `kogane.reports.read` and
+`kogane.collection-quality.read` exist where their routes do: while the store
+lacks the reported state's views, `report_artifacts`, or the five scheduling and
+run tables, the tool is neither listed nor callable (`unknown_tool` on `/mcp`,
+`404 not_found` on its HTTP path), like `kogane.reported-state.read`; so is
+`kogane.events.read` without `economic_event_revisions`. When the store fails
+while one of these checks runs, the answer is `503 catalogue_read_failed`, as on
+the route: on the HTTP path that response, and on `/mcp` the Worker's response
+to the whole `tools/call` or `tools/list` request, with no exception text in the
+answer, the log or the audit record. The same holds for the other tools that
+exist only with some tables or views: `kogane.reported-state.read` and
+`kogane.reconstructed-state.read` (the reported state's views),
+`kogane.purchases.explain` (card purchase recognition), and
+`kogane.card-settlements.read` and `kogane.card-settlements.ownership` (the card
+settlement schema). The page reads' checks run through `catalogue` in
 `pageReadStore`, the others' in `agent-api.ts` (`test/page-read-probe.test.ts`,
 `test/agent-probe.test.ts`). Every store read `tools/list` makes is one of these
 checks, so a store failure there is always `503`. Once a tool's check has
@@ -1643,6 +1652,19 @@ the answer is the page as before: unlike the reads of
 `full`. A summary of the synthetic store in `test/reward-expiry-window.test.ts`
 is under 2 KB, against about 71 KB for the default 50-row page.
 
+`kogane.asset-value.read` takes `{ date, detail? }`, the route's parameters
+([asset value on a date](calculation-and-reports.md#asset-value-on-a-date);
+ADR 0056, amendment of 2026-12-24): what the assets the direct sources listed on
+the date are worth in yen. `detail` is `summary` (the default,
+`asset-value-summary-v1`), held to 8 KB: the partial total, the value per
+source, each currency's rate once in `rates`, the items without a value first
+and then from the largest value, `itemsOmitted` for those that did not fit, and
+the coverage as short names. `full` (`portfolio-value-v1`) lists every item with
+each price and rate and its account and capture refs. The total is never whole,
+and an item without a value has a `reason` and never a zero.
+`kogane.portfolio-valuations.read` below is another thing: SBI証券's own weekly
+totals, as it stated them.
+
 `kogane.portfolio-valuations.read` takes `{ profile?, category?, metric?,
 from?, to?, detail?, offset? }`, the parameters of
 `GET /api/v2/portfolio-valuations` (ADR 0098, amendment of 2026-12-09). It
@@ -1659,7 +1681,20 @@ earliest 20 listed in `missing`), so whether the history is whole is one call.
 `fetchedAt` and parser, continued by `next.arguments` (ADR 0128). Nothing is
 added, converted or valued. `offset` with `summary` is `400 invalid_query`; a
 summary past 10,000 rows is `413 result_limit_exceeded` with
-`retryWith: {detail: "full"}`. No screen reads the route yet.
+`retryWith: {detail: "full"}`. The page 損益の推移 reads `full`.
+
+`kogane.investment-income.read` takes `{ view, from?, to?, detail?, offset? }`,
+the parameters of `GET /api/v2/investment-income` (ADR 0106, amendment of
+2026-12-25): the dividends (`view: dividends`) or the sales (`view: sales`)
+SBI証券 itself reports, from its latest complete history. `summary` (the
+default) gives `count`, `first`, `last` and the exact sums per calendar year and
+currency in `byYear`; `full` lists one item per payment or sale, newest first,
+100 a page, continued by `next.arguments`. An amount the provider does not state
+is null, and so is the year's sum it belongs to. A payment here is also a cash
+movement and a sale also a trade, so they are never added together.
+`capturedAt: null` means that no row was found, not that there was no dividend
+or sale. The gain is before tax; Kogane does not calculate tax
+([decision](calculation-and-reports.md#no-tax-calculation)).
 
 `kogane.reported-holdings-change.read` takes `{ from, to, source?, account?,
 detail?, limit?, cursor? }`, the route's parameters
@@ -2715,16 +2750,15 @@ values. These steps do not assert that production or any client has passed.
    Access token 5 minutes; grant session 730 hours on both applications
    since 2026-11-08 14:11 UTC (24 hours before; see
    [Portal grant lifetime](mcp-recovery.md#portal-grant-lifetime-and-re-authentication-2026-11-08)).
-4. _Normal deployment and domain attachment_ — deploy the reviewed commit
+4. _Normal deployment and hostname_ — deploy the reviewed commit
    through the ordinary pipeline and verify the live App bindings agree
    with both production configs: the dedicated `ACCESS_MCP_AUDIENCE` is
    distinct from `ACCESS_AUDIENCE`. No table grants the MCP client any
    more (ADR 0084): every `mcp-client:<sub>` the MCP application admits holds
    the whole-store grant ([Grants](#grants)), so there is no grant binding to
-   verify. The App's version
-   publication does not synchronize triggers: attach the approved custom
-   domain once through the Cloudflare API and verify its destination is
-   `kogane-evidence-browser`. A domain declaration is not that attachment.
+   verify. infra manages the
+   hostname ([ci-cd](ci-cd.md#app-hostname)): a release does not attach it, so
+   verify that it reaches `kogane-evidence-browser`.
 5. _Unauthenticated discovery_ — a POST to
    `https://kogane-mcp.takuk.me/mcp` without credentials must answer `401`
    with `WWW-Authenticate`. Fetch the metadata it names and record whether
@@ -2837,7 +2871,7 @@ What another tool set (maintenance, #560; operation tracking, #544) relies on:
 
   | Tool set                                                                                                                                                                                                                                                                                                            | Off when                                         | `tools/call` answers               |
   | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- |
-  | the reads that exist only with some tables or views: `kogane.purchases.explain`, `kogane.reconstructed-state.read`, `kogane.reported-state.read`, the five `kogane.card-settlements.*` reads, `kogane.reported-holdings-change.read`, `kogane.reports.read`, `kogane.collection-quality.read`, `kogane.events.read` | the store lacks them                             | `unknown_tool`                     |
+  | the reads that exist only with some tables or views: `kogane.purchases.explain`, `kogane.reconstructed-state.read`, `kogane.reported-state.read`, the five `kogane.card-settlements.*` reads, `kogane.reported-holdings-change.read`, `kogane.asset-value.read`, `kogane.reports.read`, `kogane.collection-quality.read`, `kogane.events.read` | the store lacks them                             | `unknown_tool`                     |
   | `kogane.ops.*`                                                                                                                                                                                                                                                                                                      | `OPS_API_ENABLED` off                            | `unknown_tool`                     |
   | `kogane.schedules.read`, `kogane.schedules.maintenance.read`, `kogane.schedules.lease.release`, `kogane.schedules.maintenance.update`                                                                                                                                               | `SCHEDULES_ENABLED` off                          | `unknown_tool`                     |
   | `kogane.schedules.maintenance.update`                                                                                                                                                                                                                                                                               | `SCHEDULES_ENABLED` on, no Processor binding     | `403 schedules_disabled`           |
@@ -3257,6 +3291,9 @@ is a regression of ADR 0081 that needs the owner's agreement.
    | `/api/v2/balances/latest`, `/api/v2/balances/history`                                                                                      | `kogane.balances.read` ([UI read pages](#ui-read-pages))                                                                                                       |
    | `/api/v2/rewards/holdings`, `/api/v2/rewards/expiry`                                                                                       | `kogane.rewards.read` ([UI read pages](#ui-read-pages))                                                                                                        |
    | `/api/v2/reported-holdings-change`                                                                                                         | `kogane.reported-holdings-change.read` ([UI read pages](#ui-read-pages))                                                                                       |
+   | `/api/v2/asset-value` | `kogane.asset-value.read` ([UI read pages](#ui-read-pages)) |
+   | `/api/v2/portfolio-valuations` | `kogane.portfolio-valuations.read` ([UI read pages](#ui-read-pages)) |
+   | `/api/v2/investment-income` | `kogane.investment-income.read` ([UI read pages](#ui-read-pages)) |
    | `/api/v2/reports`, `/api/v2/reports/:id`, `/api/v2/reports/:id/explanation`                                                                | `kogane.reports.read` ([UI read pages](#ui-read-pages))                                                                                                        |
    | `/api/collection-quality`, `/api/collection-quality/:source`, `/api/collection-quality/:source/accounts`                                   | `kogane.collection-quality.read` ([UI read pages](#ui-read-pages))                                                                                             |
    | `/api/evidence/v1/meta`, `…/sources/:source/runs`, `…/runs/:run/artifacts`, `…/runs/:run/artifacts/:artifact`                              | `kogane.evidence.read` ([UI read pages](#ui-read-pages))                                                                                                       |

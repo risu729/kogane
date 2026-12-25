@@ -143,15 +143,15 @@ below is read by a migration.
 | `REWARD_READ_PROJECTION_ENABLED`     | processor | `"false"`               | The `reward_read_projection` lane builds the second-stage READ projection over a fixed evaluation time, and the reward routes answer from it. A stored simulation that carries only a digest reads `not_reproducible`; CORE claims, rules and offers are never moved (04 §2)                                                 | CORE `0041`, READ `0002`; `REWARD_CLAIMS_ENABLED` on, or there is nothing to project                                                                                | Set `"false"` on Processor to pause new reward snapshots; App continues to require READ                                                                          |
 
 `EVENTS_V2_ENABLED` and `REWARDS_V2_ENABLED` are not read, so they are not
-suspension controls. Event routes are served when `economic_event_revisions`
-is present (`present === 1`); otherwise they 404 and `/api/meta` reports
-`eventsV2: false`. Card-purchase routes are served when the CORE 0047 table
-and two views are present (`present === 3`). Card-settlement routes are served
-when `card_settlement_reviews` and `card_settlement_readiness` are both present
-(`present === 2`). Reward routes are served and
-`/api/meta` reports `rewardsV2: true`; expiry and simulations stay `503` when
-no reward snapshot can be served. `balancesV2` is advertised only when a
-sealed snapshot can be served.
+suspension controls. Event routes are served when `economic_event_revisions` is
+present (`present === 1`); otherwise they 404 and `/api/meta` reports
+`eventsV2: false`. Card-purchase routes are served when the CORE 0047 table and
+two views and the CORE 0182 table are present (`present === 4`). Card-settlement
+routes are served when `card_settlement_reviews` and `card_settlement_readiness`
+are both present (`present === 2`). Reward routes are served and `/api/meta`
+reports `rewardsV2: true`; expiry and simulations stay `503` when no reward
+snapshot can be served. `balancesV2` is advertised only when a sealed snapshot
+can be served.
 
 Two variables in `services/app/wrangler.jsonc` look like flags and are not:
 `EVIDENCE_SOURCE_ID`, `ACCESS_ISSUER` and `ACCESS_AUDIENCE` are deployment
@@ -296,10 +296,11 @@ rename, because that would make the move unreviewable.
       account id already recorded in `infra/resources.json`.
 
 Bank credentials stay per source and are never placed in GitHub. The deploy
-Action's `secrets-json` input is unused and a test fails if it appears (G5-17).
-What this does **not** remove: whoever can deploy a collector can deploy code
-that reads that collector's secrets at runtime (plan 12 §5). CI and the existing
-branch rules also apply to these changes.
+Action's `secrets-json` input sends only the four values in
+[Worker secrets](ci-cd.md#worker-secrets), and a test fails on any other
+(G5-17). What this does **not** remove: whoever can deploy a collector can
+deploy code that reads that collector's secrets at runtime (plan 12 §5). CI and
+the existing branch rules also apply to these changes.
 
 _Not configured:_ merging keeps working and only the deployment fails, at its
 credential preflight — after the build, before the deployment record, the

@@ -34,6 +34,7 @@ import type {
   SharedRunSummary,
   ProviderDocument,
 } from "./types";
+import { sbiVcUsageChecks, type LendingUse } from "./usage-checks";
 
 export type { SharedRunSummary };
 
@@ -86,6 +87,8 @@ export interface SharedRunInput {
   readonly manifestJson: string;
   readonly captures: readonly SharedCapture[];
   readonly identity: SharedRunIdentity;
+  /** What the lending and wrap pages answered (usage-checks.ts). */
+  readonly lendingUse?: LendingUse;
 }
 
 /**
@@ -145,7 +148,8 @@ export function sharedOutcome(manifest: CollectionManifest): {
 } {
   if (manifest.status === "success") {
     // The collector walks every historical page to exhaustion and verifies the
-    // provider's own pagination totals, so the requested snapshot is complete.
+    // provider's own pagination totals, so everything this run set out to read
+    // is complete. A document outside its `range` has no unit (ADR 0158).
     return { providerOutcome: "success", coverageStatus: "complete" };
   }
   return {
@@ -235,7 +239,8 @@ function runFields(input: SharedRunInput, transformations: TerminalTransformatio
       ? {}
       : { acquisitionSessionRef: input.identity.acquisitionSessionRef }),
     requestedScope: {
-      scopeKind: "full_snapshot",
+      // A run that skipped older documents did not ask for a whole snapshot.
+      scopeKind: input.manifest.range === "recent" ? "unspecified" : "full_snapshot",
       startValue: null,
       endValue: null,
       unitKeys: units.map((unit) => unit.unitKey),
@@ -257,7 +262,13 @@ function runFields(input: SharedRunInput, transformations: TerminalTransformatio
       ...(unit.errorCode === undefined ? {} : { safeErrorCode: unit.errorCode }),
     })),
     ranges: [],
-    reports: [],
+    reports: sbiVcUsageChecks({
+      captures: input.captures,
+      cashFlowsComplete: units.some(
+        (unit) => unit.unitKey === FULL_CASHFLOW_UNIT_KEY && unit.status === "success",
+      ),
+      ...(input.lendingUse === undefined ? {} : { lendingUse: input.lendingUse }),
+    }),
     transformations,
   };
   return fields;

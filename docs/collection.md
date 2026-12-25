@@ -252,10 +252,8 @@ Rules that hold for every collector below:
   [ops-api.md](ops-api.md#collector-execution-adr-0048)); no collector writes
   `operationId` into the terminal on that path. Acceptance is not execution: a
   request is started by the Processor's dispatch lane, and it collects the job's
-  daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
-  for GLOBAL PASS every offered month,
-  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)),
+  daily scope, and for some sources the whole history as well
+  ([ADR 0158](adr/0158-recent-months-daily.md#what-a-requested-run-reads)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
 
@@ -629,7 +627,9 @@ account. One contiguous interval retains `months-<unit>`; gaps split it into
 `months-<unit>-<start-month>` intervals. A missing month inside the outer bounds
 is not declared captured. These manifest-based ranges do not prove the
 aggregator's underlying provider data is fresh or its full history is retained;
-one `terminal` report carries the outcome;
+one `terminal` report carries the outcome, and a successful run adds, per bank,
+the [usage check](#usage-checks-adr-0152) `bank-product`
+([source notes](sources/moneyforward.md#a-banks-new-product-is-noticed-by-its-kind-2026-12-24));
 `requestedScope.scopeKind = full_snapshot` (the run asks for whatever the
 aggregator currently shows) listing the accounts as `unitKeys`. Every account is
 asked for the same 12 JST calendar months, computed once from the run's
@@ -875,8 +875,8 @@ mappings stay frozen. The document parser emits evidence-only claims and no
 financial rows, with migration 0101 per-file eligibility and no monetary
 snapshot selection. Debit files are kept unparsed with no dataset (ADR 0101's
 2026-12-10 amendment). Registered runs now have successful in-run card
-switches. Complete production archival remains unverified. The document
-catalogue stays partial.
+switches. The document catalogue entry is `collected`: the run of 2026-12-24
+kept every credit file the site offered.
 
 For `jpoint_history_unavailable` or `statement_export_unavailable`, inspect the
 [closed Worker diagnostics](sources/myjcb.md#history-and-credit-export-refusals-2026-12-21)
@@ -957,8 +957,9 @@ something the collector does not know, the run fails with `limited-points` or
 
 ### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
 
-The [Worker](../services/collector-yodobashi/README.md) signs in once with a
-fresh Browser Run session and reads the
+The [Worker](../services/collector-yodobashi/README.md) reads its login from
+Recludat ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), signs in once
+with a fresh Browser Run session and reads the
 [account page](sources/yodobashi.md#one-online-balance). CORE 0172 seeds a
 disabled daily job at 08:05 JST. A challenge, a refused page or an unconfirmed
 sign-in stops the run, and the form is never submitted a second time.
@@ -1269,6 +1270,25 @@ are now content-addressed runs that no prefix enumerates, so the collector no
 longer produces it. Cross-source reconciliation belongs to the Processor,
 which reads terminals (03 §4).
 
+### `card-use-notice` (`FumiCardUseNotice` of `services/processor`)
+
+One mail in which SMBC Card or JCB reports a card use, handed over by Fumi
+([ADR 0159](adr/0159-card-use-notice-mails.md)). It is stored when the sender
+and the subject are one of the two notices and Fumi authenticated the issuer's
+domain. The text is not read here.
+
+| Artifact key            | Role                | Bytes                                                         |
+| ----------------------- | ------------------- | ------------------------------------------------------------- |
+| `fumi-offer-input.json` | `collector_derived` | the exact offered input, source identity and manifest version |
+
+Terminal: `source: card-use-notice`, `producer: collector-card-use-notice`,
+`runId` Fumi's operation id, `attemptId: request-<request digest>`, run window
+Fumi's receipt time, one unit (the issuer, `vpass` or `myjcb`, of kind
+`message`) and one `reencoded` step with no input (ADR 0021), because Fumi keeps
+the original mail. There is no schedule: a run exists only when a mail arrives,
+so a day without one says nothing. The collection quality summary still counts
+the days since the last run and calls the source `stale` after three.
+
 ### `v-point-pay-email` (Fumi offer and Email route of `services/collector-vpoint`)
 
 A run has `normalized-event.json` and one source artifact, which depends on the
@@ -1550,15 +1570,18 @@ read, the old 90-day request remains partial evidence, with
 | ------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
 | `account-list.html`                                     | `sanitized_provider_capture`          | `account-list`                                                            |
 | `ordinary/<branch>-<account>/history/<from>-<to>.html`  | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:<from>:<to>`                            |
+| `ordinary/<branch>-<account>/history/<start>-<end>/<page>.html` | `sanitized_provider_capture` | `ordinary:<branch>:<account>:period:<start>:<end>:page:<page>` |
 | `ordinary/<branch>-<account>/history/empty.html`        | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:empty`                                  |
 | `ordinary/<branch>-<account>/history/unparsed.html`     | `sanitized_provider_capture`          | `ordinary:<branch>:<account>:page:unparsed`                               |
 | `ordinary/<branch>-<account>/statement/<from>-<to>.csv` | `provider_export` (`text/csv`)        | `ordinary:<branch>:<account>:statement-csv:<from>:<to>` (kind `document`) |
 | `ordinary/<branch>-<account>/statement/<from>-<to>.pdf` | `provider_export` (`application/pdf`) | `ordinary:<branch>:<account>:statement-pdf:<from>:<to>` (kind `document`) |
 
 One daily cron (`25 21 * * *` UTC, 06:25 JST) signs in once with the Worker
-secrets and reads the account list, then the first displayed history page of
-each ordinary JPY account, at most ten accounts, and after each parsed history
-page that page's statement CSV and PDF: a run holds up to 31 artifacts. The two
+secrets and reads the account list, then the history page of each ordinary JPY
+account, at most ten accounts, and after each parsed history page that page's
+statement CSV and PDF. A history that does not fit on one page is then read as
+shorter periods (`<start>` and `<end>` as `YYYYMMDD`, `<page>` as in the rows
+beside it), at most 40 such reads a run: a run holds up to 71 artifacts. The two
 files are the bank's bytes, unchanged and not parsed
 ([ADR 0136](adr/0136-mizuho-statement-files-as-originals.md)); `<from>` and
 `<to>` are the requested period as `YYYYMMDD`. A download that yields no file
@@ -1567,8 +1590,11 @@ result record's `statementIssueCodes`.
 The client verifies the bank query day's full current-and-two-prior- month
 period, both directions and an empty keyword; a narrower initial page is
 replaced by the observed period-selection read. Invalid or clipped echoed
-controls fail the account as `invalid-history-period`. Page traversal remains
-unobserved, so this does not assert complete all-page coverage. Accounts past
+controls fail the account as `invalid-history-period`. The shorter periods
+replace the first page only when their rows add up to its total; otherwise it
+stays `partial` with `history-pagination-unverified`
+([docs/sources/mizuho-bank.md](sources/mizuho-bank.md#a-shorter-period-is-answered-as-asked-2026-12-24)).
+Accounts past
 the limit, and accounts whose read failed, are units with no artifact,
 `coverageStatus: unknown` and the closed code that stopped them as
 `safeErrorCode` (`account-limit`, a client code such as `read-http-error`, or
@@ -1916,16 +1942,19 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 | `manifest.json`                    | `collector_manifest` | the collector manifest; each entry names a stored object                     |
 | `<kind>-<basis8>-<sha256>.pdf/zip` | `provider_document`  | validated native PDF / P&L ZIP bytes extracted from the JSON Buffer response |
 
-- `requestedScope`: `full_snapshot`; `account` holds the classic datasets,
+- `requestedScope`: `full_snapshot`, or `unspecified` for a run that skipped
+  older documents. `account` holds the classic datasets,
   and `full-cashflows` holds the additional all-type lists after the classic
   reads finish. Both are kind `collection`; each counts only its own datasets.
   `manifest.json` names no unit (ADR 0021 — it named the unit
   without being counted, so every run failed its seal with
   `run_inventory_incomplete` and was retried each tick until the ADR 0024
   amendment of 2026-09-26 made that refusal a block). No ranges.
-- A successful run declares `coverageStatus: complete`: the collector walks
-  every historical execution and cash-flow page to exhaustion and verifies the
-  provider's own pagination totals before finishing.
+- A successful run declares `coverageStatus: complete`, meaning everything it
+  set out to read: the collector walks every historical execution and cash-flow
+  page to exhaustion and verifies the provider's own pagination totals before
+  finishing. It says nothing about a document the run skipped, which has no
+  unit.
 - The classic execution filter covers retail and exchange spot trades.
   [Executions 0.3.0](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
   checks the spot flags and publishes the venue and stated commission
@@ -1971,6 +2000,13 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 - `transformations`: one `redacted` step per JSON dataset
   (`sbi-vc-trade-worker`); the unredacted envelope carried the session key and
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
+- **Which documents a run downloads**
+  ([ADR 0158](adr/0158-recent-months-daily.md)): a scheduled run takes the
+  report PDFs and P&L ZIPs of the current and the previous basis month. On the
+  1st and the 15th in Tokyo, and when it is requested, it takes every offered
+  one. The indices are read whole and every listed annual report is downloaded
+  each time. A skipped document has no unit. `range` (`recent` or `all`) is in
+  the manifest and the `sbi_vc_collection` log line.
 - Report evidence adds independent year-index, annual-index, per-document and
   CSV-check units. Monthly and P&L indices cover 2018 through the capture's
   Tokyo year; annual zero is explicit complete-empty index evidence. Each listed

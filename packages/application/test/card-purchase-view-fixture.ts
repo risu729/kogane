@@ -6,6 +6,10 @@ import type {
   CardPurchasePage,
   CardPurchaseView,
 } from "../../domain/src/card-purchase-view.ts";
+import type {
+  CardUseNoticeList,
+  CardUseNoticeView,
+} from "../../domain/src/card-use-notice-view.ts";
 import type { TemporalValue } from "../../domain/src/time.ts";
 import { exactQuantity, integerDecimal, type Quantity } from "../../domain/src/values.ts";
 
@@ -295,6 +299,7 @@ export function purchasePage(
       ],
       settlementAddsPurchaseExpense: false,
     },
+    notices: null,
     coverage: {
       scope: "card-purchase-recognition",
       completeTransactionHistory: false,
@@ -310,5 +315,48 @@ export function purchasePage(
       refundsAllocated: false,
       limit: 50,
     },
+  };
+}
+
+/** Uses only the issuer's mail reports: one of each kind the page names. */
+export function noticeList(): CardUseNoticeList {
+  const notice = (
+    id: number,
+    day: string,
+    rest: Partial<CardUseNoticeView> = {},
+  ): CardUseNoticeView => ({
+    noticeId: `card_use_notice:${String(id)}`,
+    artifactId: 60 + id,
+    sourceId: "vpass",
+    accountId: "acct-card",
+    cardName: "架空カード",
+    usageDate: day,
+    usedAt: `${day}T03:04:00.000Z`,
+    counterparty: "架空の書店",
+    amount: jpy(1500),
+    receivedAt: `${day}T03:05:00.000Z`,
+    outsideSubtotal: null,
+    ...rest,
+  });
+  return {
+    issuers: ["vpass"],
+    since: "2026-06-26",
+    items: [
+      notice(4, "2026-09-23"),
+      notice(3, "2026-09-22", {
+        amount: exactQuantity("USD", { coefficient: "1234", scale: 2 }, "decimal-v1"),
+        counterparty: null,
+        outsideSubtotal: "other_currency",
+      }),
+      notice(2, "2026-09-21", {
+        accountId: null,
+        cardName: "架空の別カード",
+        outsideSubtotal: "card_unknown",
+      }),
+      notice(1, "2026-09-01", { outsideSubtotal: "not_listed_in_14_days" }),
+    ],
+    count: 4,
+    subtotal: { count: 1, amount: jpy(1500) },
+    hidden: { onStatement: 2, cancelled: 1, otherCurrency: 0, unpairedReversals: 0 },
   };
 }

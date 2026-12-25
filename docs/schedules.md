@@ -123,7 +123,7 @@ notices. SBI Shinsei's transfer/ATM-only notices do not block balance/history
 reads. Money Forward ME is not assigned Money Forward Cloud's maintenance hours.
 SBI VC's trading-system window conservatively defers session maintenance and
 collection. SMBC Direct and VPoint Pay remain unsupported for automatic login.
-Migration `0180` registered the pages of the sources scheduled after that
+Migration `0184` registered the pages of the sources scheduled after that
 snapshot. All were read on 2026-12-24 or 2026-12-25 (UTC); times are JST. The
 pages of PRESTIA and Smart EX list regular windows (`confirmed`); for the others
 none that stops the collection is known (`not-found`):
@@ -497,10 +497,8 @@ page and one from an MCP client are the same kind of stored operation.
 - **Confirmation.** **収集を依頼** opens a confirmation, not a request. It shows
   the job's last run, whether an execution holds the source's lease (the request
   then waits), the next scheduled run and the maintenance status, and says that
-  the collector runs its daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
-  for GLOBAL PASS every offered month,
-  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month))
+  the collector runs its daily scope, and what it reads beyond that
+  ([ADR 0158](adr/0158-recent-months-daily.md#what-a-requested-run-reads)),
   and that a started collection cannot be taken back. **依頼を送信** sends the
   request; **やめる** sends nothing. After a send whose answer did not say
   whether the request was stored, **やめる** keeps that key and window: the

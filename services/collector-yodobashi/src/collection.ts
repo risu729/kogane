@@ -1,7 +1,8 @@
 import { readYodobashiBalance } from "../../../packages/domain/src/yodobashi";
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 
 export type Failure =
-  | "not-configured"
+  | LoginReadCode
   | "browser-unavailable"
   | "access-refused"
   | "login-form-unsupported"

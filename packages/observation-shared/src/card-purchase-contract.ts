@@ -16,6 +16,11 @@ import {
   type CardPurchasePage,
 } from "../../domain/src/card-purchase-view.ts";
 import {
+  CARD_USE_NOTICE_LIST_MAX,
+  NOTICE_OUTSIDE_SUBTOTAL_REASONS,
+  SHOWN_NOTICE_ISSUERS,
+} from "../../domain/src/card-use-notice-view.ts";
+import {
   EVENT_STATES,
   UNKNOWN_STATE_REASONS,
   validSourceFactRef,
@@ -31,7 +36,7 @@ import {
   RATIONALE_CODES,
   REJECTION_CONDITION_CODES,
 } from "../../domain/src/reconcile.ts";
-import { validLocalDateText, validTemporalValue } from "../../domain/src/time.ts";
+import { validInstantText, validLocalDateText, validTemporalValue } from "../../domain/src/time.ts";
 import { validQuantity } from "../../domain/src/values.ts";
 
 const CARD_PURCHASE_PAGE_LIMIT = 50;
@@ -64,6 +69,22 @@ const COVERAGE_KEYS = [
   "refundsAllocated",
   "limit",
 ];
+const NOTICES_KEYS = ["issuers", "since", "items", "count", "subtotal", "hidden"];
+const NOTICES_HIDDEN_KEYS = ["onStatement", "cancelled", "otherCurrency", "unpairedReversals"];
+const NOTICE_KEYS = [
+  "noticeId",
+  "artifactId",
+  "sourceId",
+  "accountId",
+  "cardName",
+  "usageDate",
+  "usedAt",
+  "counterparty",
+  "amount",
+  "receivedAt",
+  "outsideSubtotal",
+];
+const NOTICE_ID = /^card_use_notice:[1-9][0-9]*$/u;
 const UNRECOGNIZED_REASONS_KEYS = ["complete", "counts"];
 const UNRECOGNIZED_COUNT_KEYS = ["sourceId", "reasonCode", "rows"];
 const ITEM_KEYS = [
@@ -369,6 +390,55 @@ export function validAgentCardPurchasePage(value: unknown): value is AgentCardPu
   return validPage(value, validAgentCandidate);
 }
 
+/**
+ * The uses only a mail reports (ADR 0159): a yen subtotal of their own, and a
+ * closed reason on each one that is not in it.
+ */
+function validNotices(value: unknown): boolean {
+  if (value === null) return true;
+  if (
+    !record(value) ||
+    !exactKeys(value, NOTICES_KEYS) ||
+    !list(value.items, CARD_USE_NOTICE_LIST_MAX) ||
+    !count(value.count) ||
+    !record(value.subtotal) ||
+    !exactKeys(value.subtotal, ["count", "amount"]) ||
+    !record(value.hidden) ||
+    !exactKeys(value.hidden, NOTICES_HIDDEN_KEYS)
+  )
+    return false;
+  const { items, subtotal, hidden } = value;
+  return (
+    items.length === Math.min(value.count, CARD_USE_NOTICE_LIST_MAX) &&
+    list(value.issuers, SHOWN_NOTICE_ISSUERS.length) &&
+    value.issuers.every(member(SHOWN_NOTICE_ISSUERS)) &&
+    validLocalDateText(value.since) &&
+    count(subtotal.count) &&
+    subtotal.count <= value.count &&
+    validQuantity(subtotal.amount) &&
+    subtotal.amount.unitRef === "JPY" &&
+    NOTICES_HIDDEN_KEYS.every((key) => count(hidden[key])) &&
+    items.every(
+      (item) =>
+        record(item) &&
+        exactKeys(item, NOTICE_KEYS) &&
+        text(item.noticeId) &&
+        NOTICE_ID.test(item.noticeId) &&
+        count(item.artifactId) &&
+        member(SHOWN_NOTICE_ISSUERS)(item.sourceId) &&
+        nullableText(item.accountId) &&
+        text(item.cardName) &&
+        validLocalDateText(item.usageDate) &&
+        validInstantText(item.usedAt) &&
+        nullableText(item.counterparty) &&
+        validQuantity(item.amount) &&
+        validInstantText(item.receivedAt) &&
+        (item.outsideSubtotal === null ||
+          member(NOTICE_OUTSIDE_SUBTOTAL_REASONS)(item.outsideSubtotal)),
+    )
+  );
+}
+
 function validPage(value: unknown, candidate: (value: unknown) => boolean): boolean {
   if (
     !record(value) ||
@@ -408,6 +478,7 @@ function validPage(value: unknown, candidate: (value: unknown) => boolean): bool
         validQuantity(entry.total),
     ) &&
     summary.settlementAddsPurchaseExpense === false &&
+    validNotices(value.notices) &&
     coverage.scope === "card-purchase-recognition" &&
     coverage.completeTransactionHistory === false &&
     list(coverage.unsupportedShapes, CARD_USAGE_EXCLUSIONS.length) &&

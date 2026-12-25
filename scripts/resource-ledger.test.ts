@@ -96,7 +96,8 @@ const COLLECTOR_IDENTITIES_BEFORE_THE_PROMOTIONS = [
  * directory follows the UI to `apps/web`. `kogane-read-migrations` is listed
  * because U11 added it on main while this move was in review; it is a config
  * this item neither moves nor touches. `kogane-vpoint-pay-collector-poc` left
- * on 2026-12-23, when the Worker was retired.
+ * on 2026-12-23, when the Worker was retired, and the three
+ * `kogane-*-20260825` probes on 2026-12-24, when their experiments were.
  */
 const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-evidence-browser wrangler.jsonc",
@@ -114,12 +115,7 @@ const WORKER_CONFIGS_BEFORE_THE_PROMOTIONS = [
   "kogane-sbi-vc-session-poc wrangler.jsonc",
   "kogane-smbc-direct-backfill-poc wrangler.jsonc",
   "kogane-sony-bank-collector-poc wrangler.jsonc",
-  "kogane-tamia-tcp-bridge-20260825 wrangler.bootstrap.jsonc",
-  "kogane-tamia-tcp-bridge-20260825 wrangler.jsonc",
-  "kogane-vpass-browser-run-20260825 wrangler.bootstrap.jsonc",
-  "kogane-vpass-browser-run-20260825 wrangler.jsonc",
   "kogane-vpass-collector-poc wrangler.jsonc",
-  "kogane-vpass-runtime-probe-20260825 wrangler.jsonc",
   "kogane-vpoint-collector-poc wrangler.jsonc",
 ];
 
@@ -165,11 +161,10 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
     const app = ledger.directories
       .find((entry) => entry.directory === "services/app")!
       .workers.find((worker) => worker.name === "kogane-evidence-browser")!;
-    expect(app.customDomains).toEqual(["kogane-mcp.takuk.me"]);
+    // infra manages the App's hostname, so the configuration declares none.
+    expect(app.customDomains).toBeUndefined();
     expect(app.unextractedKeys).toEqual([]);
-    expect(renderResourceMarkdown(ledger)).toContain(
-      "Declared custom domains (attachment not verified): kogane-mcp.takuk.me",
-    );
+    expect(renderResourceMarkdown(ledger)).not.toContain("Declared custom domains");
   });
   test("infra/resources.json is the current generator output", () => {
     expect(readFileSync(join(REPO_ROOT, LEDGER_JSON_PATH), "utf8")).toBe(
@@ -378,8 +373,9 @@ describe("G0-06/G0-07/G0-12 resource ledger", () => {
 // 2026-11-17: Processor digest refreshed for dropping `enable_ctx_exports`, on by date.
 // 2026-11-29: App digest refreshed for OPERATOR_SUBJECTS naming the operator's current Access user.
 // 2026-12-11: Processor drops OPS_COLLECTOR_DISPATCH_CONNECTIONS (every connection dispatches); vars and digest moved.
+// 2026-12-25: App drops its custom domain, which infra manages (ADR 0047); digest moved.
 const FROZEN_MOVED_IDENTITIES = [
-  "kogane-evidence-browser config=wrangler.jsonc live=true role=deployed email=false crons=- d1=DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60,READ>kogane-read#320ebe31-a031-48a1-985f-0e6fabbd517a r2=EVIDENCE>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=PIPELINE>kogane-observation-pipeline assets=../../apps/web/dist-production>ASSETS custom-domains=kogane-mcp.takuk.me vars=ACCESS_AUDIENCE,ACCESS_ISSUER,ACCESS_MCP_AUDIENCE,AGENT_GRANTS,COMMANDS_ENABLED,DEPLOYMENT_SCHEDULE_TOKENS,EVIDENCE_SOURCE_ID,HEALTH_PROBE_TOKENS,OPERATOR_SUBJECTS,OPS_API_ENABLED,RELEASE_SHA,SCHEDULES_ENABLED,SESSION_REFRESH_POLICY secrets=- sha256=df5fe94b7f6f03e4235d14d9337ce082abee4f8bbca0d76540c6679c30f0df94",
+  "kogane-evidence-browser config=wrangler.jsonc live=true role=deployed email=false crons=- d1=DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60,READ>kogane-read#320ebe31-a031-48a1-985f-0e6fabbd517a r2=EVIDENCE>kogane-raw-evidence kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=PIPELINE>kogane-observation-pipeline assets=../../apps/web/dist-production>ASSETS vars=ACCESS_AUDIENCE,ACCESS_ISSUER,ACCESS_MCP_AUDIENCE,AGENT_GRANTS,COMMANDS_ENABLED,DEPLOYMENT_SCHEDULE_TOKENS,EVIDENCE_SOURCE_ID,HEALTH_PROBE_TOKENS,OPERATOR_SUBJECTS,OPS_API_ENABLED,RELEASE_SHA,SCHEDULES_ENABLED,SESSION_REFRESH_POLICY secrets=- sha256=f9a8e616b99c2bbcb2f213240b65903799f97f850fd7b3343058abece3a7f53e",
   "kogane-evidence-browser-test config=wrangler.test.jsonc live=false role=test-only email=false crons=- d1=DB>test#00000000-0000-0000-0000-000000000001,READ>test-read#00000000-0000-0000-0000-000000000002 r2=EVIDENCE>test kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=- assets=test/assets>ASSETS vars=ACCESS_AUDIENCE,ACCESS_ISSUER,AGENT_GRANTS,COMMANDS_ENABLED,EVIDENCE_SOURCE_ID,HEALTH_PROBE_TOKENS,OPERATOR_SUBJECTS,OPS_API_ENABLED,RELEASE_SHA,SESSION_REFRESH_POLICY secrets=- sha256=d9c04b81a5232b2c80eb8815c8b684c35783f870ed964395d36c5d09b282936a",
   "kogane-observation-ops-local config=wrangler.ops.jsonc live=false role=binding-only email=false crons=- d1=- r2=- kv=- queue-producers=- queue-consumers=- do=- do-migrations=- do-exports=- containers=- browser=- vpc=- services=OBSERVATIONS>kogane-observation-pipeline assets=- vars=- secrets=- sha256=11d76c572c2a1b73c0533dbd52360ec78b93065808e6c6584c01571c21046b99",
   "kogane-observation-pipeline config=wrangler.jsonc live=true role=deployed email=false crons=- d1=DB>kogane-raw-evidence#b335a887-250d-45c9-bd72-af83f35fdc60@../../packages/storage-d1/migrations/core,READ>kogane-read#320ebe31-a031-48a1-985f-0e6fabbd517a r2=EVIDENCE>kogane-raw-evidence,DATA>kogane-raw-evidence kv=- queue-producers=- queue-consumers=kogane-collection-terminals[dlq:kogane-collection-terminals-dlq,batch:10,retries:5,concurrency:2] do=SCHEDULE_ALARMS>ScheduleAlarm do-migrations=alarm-v1[sqlite:ScheduleAlarm] do-exports=- containers=- browser=- vpc=- services=SCHEDULE_GLOBALPASS>kogane-globalpass-collector-poc,SCHEDULE_VPASS>kogane-vpass-collector-poc,SCHEDULE_MYJCB>kogane-myjcb-collector-poc,SCHEDULE_SBI_SECURITIES>kogane-sbi-collector-poc,SCHEDULE_SBI_SHINSEI>kogane-sbi-shinsei-collector-poc,SCHEDULE_SONY_BANK>kogane-sony-bank-collector-poc,SCHEDULE_SBI_VC_TRADE>kogane-sbi-vc-session-poc,SCHEDULE_MOBILE_SUICA>kogane-mobile-suica-collector-poc,SCHEDULE_MONEYFORWARD>kogane-moneyforward-collector-poc,SCHEDULE_VPOINT>kogane-vpoint-collector-poc,SCHEDULE_MIZUHO>kogane-mizuho-collector,SCHEDULE_ST_GEORGE>kogane-st-george-collector,SCHEDULE_PRESTIA_BANK>kogane-prestia-bank-collector,SCHEDULE_EPOS>kogane-epos-collector,SCHEDULE_JAL_MILEAGE_BANK>kogane-jal-mileage-bank-collector,SCHEDULE_RECRUIT>kogane-recruit-collector,SCHEDULE_WESTER_POINTS>kogane-wester-collector,SCHEDULE_YODOBASHI>kogane-yodobashi-collector,SCHEDULE_SMART_EX>kogane-smart-ex-collector,SCHEDULE_MUFG_CARD>kogane-mufg-card-collector assets=- vars=BALANCE_PROJECTION_ENABLED,COLLECTION_ACCOUNT_ID,COLLECTION_DATA_BUCKET,COLLECTION_INGEST_CLIENT,OPS_DISPATCH_ENABLED,PURCHASE_RECOGNITION_ENABLED,RECONCILIATION_ENABLED,RELEASE_CANDIDATES_ENABLED,RELEASE_SHA,REPORTS_ENABLED,REWARD_CLAIMS_ENABLED,REWARD_READ_PROJECTION_ENABLED,SCHEDULES_ENABLED,SHARED_R2_INGEST_ENABLED secrets=- sha256=581f3e7a115d1f7e7071b75bdfa0efe798ed88e081f42a1edded122eb782f892",

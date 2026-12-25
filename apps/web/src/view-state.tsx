@@ -41,6 +41,7 @@ interface ViewState {
   "purchases.period": string;
   "purchases.draft": string;
   "purchases.offset": number;
+  "assetValue.date": string;
   "reportedState.date": string;
   "reportedState.changeFrom": string;
   "reconstructedState.query": ReconstructedStateQuery | null;
@@ -72,6 +73,7 @@ export function ViewStateProvider({ children }: { children: ReactNode }): ReactN
     "purchases.period": "",
     "purchases.draft": "",
     "purchases.offset": 0,
+    "assetValue.date": "",
     "reportedState.date": "",
     "reportedState.changeFrom": "",
     "reconstructedState.query": null,
