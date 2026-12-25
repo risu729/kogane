@@ -57,6 +57,10 @@ import { matchRoute } from "../src/router.tsx";
 const PATH = "/api/v2/reconstructed-state";
 const NOW = "2026-04-30T00:00:00.000Z";
 
+// Every answer only reads its world. Building the worlds takes most of a test's
+// time, so they are built once and not for each answer.
+const worlds = reconstructedStateWorlds();
+
 async function answer(...accounts: string[]) {
   return answerOn("cash", ...accounts);
 }
@@ -65,7 +69,7 @@ async function answerOn(basis: string, ...accounts: string[]) {
   for (const account of accounts) search.append("account", account);
   search.set("from", WORLD_FROM);
   search.set("to", WORLD_TO);
-  const outcome = await reconstructedStateOutcome(reconstructedStateWorlds(), search, NOW);
+  const outcome = await reconstructedStateOutcome(worlds, search, NOW);
   if (!outcome.ok) throw new Error(outcome.refusal);
   return outcome.body;
 }
