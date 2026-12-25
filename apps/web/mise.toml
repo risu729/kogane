@@ -41,10 +41,11 @@ fonts="${HOME}/.local/share/fonts"
 mkdir -p "${fonts}"
 font=Sans/SubsetOTF/JP/NotoSansJP-Regular.otf
 download() {
-  curl --fail --silent --show-error --location --retry 4 --max-time 60 \
+  curl --fail --silent --show-error --location \
+    --retry 3 --retry-max-time 60 --max-time 60 \
     --output "${fonts}/NotoSansJP-Regular.otf" "$1"
 }
-# GitHub's raw host sometimes answers 503 for longer than the retries last.
+# GitHub's raw host has answered 503 for longer than the retries last.
 download "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/${font}" ||
   download "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@Sans2.004/${font}"
 echo "dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073  ${fonts}/NotoSansJP-Regular.otf" |
