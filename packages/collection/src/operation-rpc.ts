@@ -165,6 +165,22 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     cron: "45 22 * * *",
   },
   {
+    connectionId: "jal-mileage-bank",
+    workspace: "collector-jal-mileage-bank",
+    source: "jal-mileage-bank",
+    terminalSource: "jal-mileage-bank",
+    action: "collect",
+    cron: "10 23 * * *",
+  },
+  {
+    connectionId: "yodobashi",
+    workspace: "collector-yodobashi",
+    source: "yodobashi",
+    terminalSource: "yodobashi",
+    action: "collect",
+    cron: "5 23 * * *",
+  },
+  {
     connectionId: "recruit-point",
     workspace: "collector-recruit",
     source: "recruit-point",
@@ -187,6 +203,22 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     terminalSource: "wester-points",
     action: "collect",
     cron: "50 22 * * *",
+  },
+  {
+    connectionId: "smart-ex",
+    workspace: "collector-smart-ex",
+    source: "smart-ex",
+    terminalSource: "smart-ex",
+    action: "collect",
+    cron: "0 23 * * *",
+  },
+  {
+    connectionId: "mufg-card",
+    workspace: "collector-mufg-card",
+    source: "mufg-card",
+    terminalSource: "mufg-card",
+    action: "collect",
+    cron: "15 23 * * *",
   },
   {
     connectionId: "st-george",
@@ -291,7 +323,7 @@ export async function runCollectorOperation(
      * The accepted request itself. A collector may treat it as the operator's
      * explicit decision where its alarm would wait for one (St George's
      * login block, SBI VC's login cooldown), or read more than the
-     * alarm's run does (ADR 0155); the alarm never passes it.
+     * alarm's run does (ADR 0158); the alarm never passes it.
      */
     request: CollectorOperationRequest,
   ) => Promise<ScheduledResult>,

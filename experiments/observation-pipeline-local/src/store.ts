@@ -412,6 +412,38 @@ export function openStore(stateDir?: string, options: OpenStoreOptions = {}): St
     if (policy === undefined) throw new Error(migration + " names no snapshot policy rows");
     db.exec(policy);
   }
+  // 0173 also seeds a schedule. Its first statement advances the JMB reader.
+  db.exec(
+    readFileSync(
+      join(
+        EXPERIMENT_ROOT,
+        "../../packages/storage-d1/migrations/core/0173_jmb_mileage_detail.sql",
+      ),
+      "utf8",
+    )
+      .replace(/^\s*--.*$/gm, "")
+      .split(";")[0]!,
+  );
+  // Advances the MUFG policies inserted just above (ADR 0148 amendment).
+  db.exec(
+    readFileSync(
+      join(
+        EXPERIMENT_ROOT,
+        "../../packages/storage-d1/migrations/core/0177_mufg_card_policy_1_0_1.sql",
+      ),
+      "utf8",
+    ),
+  );
+  // Adds the JMB activity and advances the balance reader again (ADR 0156).
+  db.exec(
+    readFileSync(
+      join(
+        EXPERIMENT_ROOT,
+        "../../packages/storage-d1/migrations/core/0179_jmb_miles_activity.sql",
+      ),
+      "utf8",
+    ),
+  );
   if (found === 0) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return { db, blobDir };
 }

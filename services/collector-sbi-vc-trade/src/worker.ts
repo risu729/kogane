@@ -12,7 +12,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { objectKey } from "../../../packages/collection/src/index";
-import { readRange } from "../../../packages/collection/src/read-range";
+import { readRange, type ReadRange } from "../../../packages/collection/src/read-range";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { collectSbiVcTrade, isLocalSbiVcCashflowFailure } from "./collector";
 import { collectSbiVcDocuments, isLocalSbiVcReportFailure } from "./documents";
@@ -81,7 +81,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
   /** Classify local persistence errors before the RPC boundary loses their identity. */
   async runScheduledCollection(
     cron: string,
-    options: { forceReauth?: boolean; requested?: boolean } = {},
+    options: CollectionOptions = {},
   ): Promise<ScheduledResult> {
     try {
       const health = await ensureHealthySession(this, options.forceReauth === true);
@@ -93,7 +93,11 @@ export class SbiVcSessionState extends DurableObject<Env> {
         };
       if (health.lastErrorCode !== null)
         return blockedScheduleResult(health, await this.recordBlockedCollection());
-      return scheduledResult(await this.runCollection(options.requested === true));
+      return scheduledResult(
+        await this.runCollection(
+          readRange(new Date(options.scheduledTime ?? Date.now()), options.requested === true),
+        ),
+      );
     } catch (error) {
       if (error instanceof TerminalPersistenceError)
         return { status: "failed", runIds: [], failureCode: "terminal_persistence_failed" };
@@ -154,14 +158,14 @@ export class SbiVcSessionState extends DurableObject<Env> {
       this.#leaseOptions(),
     );
   }
-  /** `requested`: an operations-API request, which reads every document again. */
-  async runCollection(requested = false): Promise<CollectionSummary> {
+  /** `range`: which report documents to download (ADR 0158). */
+  async runCollection(range: ReadRange = readRange(new Date(), false)): Promise<CollectionSummary> {
     return withCollectionLease(
       this.env,
       "sbi-vc-trade",
       async () => {
         if (this.#collectionRunning) return this.#collectionRunning;
-        this.#collectionRunning = this.#exclusive(() => this.#performCollection(requested));
+        this.#collectionRunning = this.#exclusive(() => this.#performCollection(range));
         try {
           return await this.#collectionRunning;
         } finally {
@@ -230,9 +234,8 @@ export class SbiVcSessionState extends DurableObject<Env> {
     const stored = await this.ctx.storage.get<string>("sessionRef");
     return stored === undefined ? {} : { acquisitionSessionRef: stored };
   }
-  async #performCollection(requested: boolean): Promise<CollectionSummary> {
+  async #performCollection(range: ReadRange): Promise<CollectionSummary> {
     const startedAt = new Date().toISOString();
-    const range = readRange(new Date(startedAt), requested);
     const runId = crypto.randomUUID();
     const attemptId = `attempt-${crypto.randomUUID()}`;
     // Every gateway request writes a `collector-trace` line under the
@@ -681,7 +684,7 @@ export default {
         await stub.recordBlockedCollection();
         throw new Error("scheduled_collection_session_failed");
       }
-      const result = await stub.runCollection();
+      const result = await stub.runCollection(readRange(new Date(controller.scheduledTime), false));
       if (result.status !== "success") throw new Error("scheduled_collection_failed");
       return;
     }
@@ -737,16 +740,24 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
   return new TextDecoder().decode(body);
 }
 
+interface CollectionOptions {
+  forceReauth?: boolean;
+  /** An operations-API request, which reads every document again. */
+  requested?: boolean;
+  /** When the run was due: a run that starts late keeps its range (ADR 0158). */
+  scheduledTime?: number;
+}
+
 /** Private service-binding collection: the alarm, and the operations API's requests. */
 export async function alarmCollection(
   env: Env,
   cron: string,
-  _scheduledTime: number,
-  options: { forceReauth?: boolean; requested?: boolean } = {},
+  scheduledTime: number,
+  options: Omit<CollectionOptions, "scheduledTime"> = {},
 ): Promise<ScheduledResult> {
   try {
     const stub = env.SESSION_STATE.getByName("singleton");
-    return await stub.runScheduledCollection(cron, options);
+    return await stub.runScheduledCollection(cron, { ...options, scheduledTime });
   } catch (error) {
     return scheduledFailure(error);
   }

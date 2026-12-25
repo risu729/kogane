@@ -7,6 +7,7 @@ import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { objectKey, readTerminal } from "../../../packages/collection/src/index";
 import { encryptSession } from "../src/crypto";
 import type { SessionMaterial } from "../src/types";
+import type { ReadRange } from "../../../packages/collection/src/read-range";
 
 mock.module("cloudflare:workers", () => ({
   DurableObject: class {
@@ -77,7 +78,7 @@ afterEach(() => {
   for (const restore of restores.splice(0)) restore();
 });
 
-async function collect(response: typeof gateway = gateway, requested = false) {
+async function collect(response: typeof gateway = gateway, range?: ReadRange) {
   const values = new Map<string, unknown>([["session", await encryptSession(SEED, KEY)]]);
   const state = {
     storage: {
@@ -103,7 +104,7 @@ async function collect(response: typeof gateway = gateway, requested = false) {
     COLLECTOR_SCHEMA_VERSION: "sbi-vc-trade-worker-poc-v1",
     DATA: data,
   } as unknown as Env);
-  const summary = await session.runCollection(requested);
+  const summary = await session.runCollection(range);
   return { summary, data };
 }
 
@@ -269,16 +270,15 @@ test("a known local cashflow refusal still permits the four independent leverage
 });
 
 test.each([
-  ["a scheduled run on an ordinary day", "2026-10-20T21:05:00Z", false, "unspecified", "recent"],
-  ["a scheduled run on the 15th in Tokyo", "2026-10-14T21:05:00Z", false, "full_snapshot", "all"],
-  ["a requested run on an ordinary day", "2026-10-20T21:05:00Z", true, "full_snapshot", "all"],
-])("%s states what it asked for", async (_name, now, requested, scopeKind, range) => {
-  setSystemTime(new Date(now));
+  ["recent", "unspecified"],
+  ["all", "full_snapshot"],
+] as const)("a run of range %s states what it asked for", async (range, scopeKind) => {
+  setSystemTime(new Date("2026-10-20T21:05:00Z"));
   try {
-    const { summary, data } = await collect(gateway, requested);
+    const { summary, data } = await collect(gateway, range);
     const read = await readTerminal(data, "sbi-vc-trade", summary.runId);
     if (read.outcome !== "found") throw new Error("terminal missing");
-    expect(read.manifest.requestedScope.scopeKind).toBe(scopeKind as never);
+    expect(read.manifest.requestedScope.scopeKind).toBe(scopeKind);
     const manifest = await data.get(summary.manifestKey);
     expect(JSON.parse(new TextDecoder().decode(await manifest!.arrayBuffer()))).toMatchObject({
       range,

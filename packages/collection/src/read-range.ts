@@ -1,4 +1,4 @@
-// How far back one collection reads (ADR 0155): the recent months every day,
+// How far back one collection reads (ADR 0158): the recent months every day,
 // everything on two days a month and on request.
 
 export type ReadRange = "recent" | "all";
@@ -6,8 +6,9 @@ export type ReadRange = "recent" | "all";
 /** The days of a Tokyo month on which a scheduled run reads everything. */
 const FULL_DAYS = [1, 15];
 
-export function readRange(now: Date, requested: boolean): ReadRange {
-  return requested || FULL_DAYS.includes(tokyoDate(now).day) ? "all" : "recent";
+/** `due` is when the run was scheduled, so a run that starts late keeps its range. */
+export function readRange(due: Date, requested: boolean): ReadRange {
+  return requested || FULL_DAYS.includes(tokyoDate(due).day) ? "all" : "recent";
 }
 
 /** The oldest month, `YYYY-MM`, that `months` months reach back to, this one included. */

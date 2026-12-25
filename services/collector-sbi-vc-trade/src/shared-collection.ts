@@ -146,7 +146,7 @@ export function sharedOutcome(manifest: CollectionManifest): {
   if (manifest.status === "success") {
     // The collector walks every historical page to exhaustion and verifies the
     // provider's own pagination totals, so everything this run set out to read
-    // is complete. A document outside its `range` has no unit (ADR 0155).
+    // is complete. A document outside its `range` has no unit (ADR 0158).
     return { providerOutcome: "success", coverageStatus: "complete" };
   }
   return {

@@ -55,12 +55,68 @@ const html = "text/html";
 /** Artifacts as the collectors write them. */
 const SAMPLES: readonly Sample[] = [
   {
+    source: "smart-ex",
+    artifactKey: "points-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-balance",
+    unitKey: "points-balance",
+  },
+  {
+    source: "smart-ex",
+    artifactKey: "points-history/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-history",
+    unitKey: "points-history:2099-01",
+  },
+  {
+    source: "smart-ex",
+    artifactKey: "usage-history.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "usage-history",
+    unitKey: "usage-history",
+  },
+  {
+    source: "jal-mileage-bank",
+    artifactKey: "miles-balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "miles-balance",
+    unitKey: "miles-balance",
+  },
+  {
+    source: "jal-mileage-bank",
+    artifactKey: "miles-activity/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "miles-activity",
+    unitKey: "miles-activity:2099-01",
+  },
+  {
     source: "wester-points",
     artifactKey: "points-balance.json",
     role: "sanitized_provider_capture",
     mediaType: json,
     dataset: "points-balance",
     unitKey: "points-balance",
+  },
+  {
+    source: "mufg-card",
+    artifactKey: "overview/card-syntheticfixture.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "billing-overview",
+    unitKey: "overview:card-syntheticfixture",
+  },
+  {
+    source: "mufg-card",
+    artifactKey: "confirmed/card-syntheticfixture/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "confirmed-usage",
+    unitKey: "confirmed:card-syntheticfixture:2099-01",
   },
   {
     source: "epos",
@@ -88,6 +144,14 @@ const SAMPLES: readonly Sample[] = [
       unitKey: dataset,
     }),
   ),
+  {
+    source: "yodobashi",
+    artifactKey: "balance.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "balance",
+    unitKey: "balance",
+  },
   {
     source: "myjcb",
     artifactKey: "conn-a/jpoint-history.json",
@@ -212,6 +276,20 @@ const SAMPLES: readonly Sample[] = [
     mediaType: "text/javascript",
     dataset: null,
     unitKey: "account-01",
+  },
+  {
+    source: "moneyforward-me",
+    artifactKey: "link-list-before.json",
+    role: "provider_response",
+    mediaType: "application/json",
+    dataset: null,
+  },
+  {
+    source: "moneyforward-me",
+    artifactKey: "link-list-after.json",
+    role: "provider_response",
+    mediaType: "application/json",
+    dataset: null,
   },
   {
     source: "moneyforward-me",
@@ -839,11 +917,14 @@ const UNREACHABLE: Readonly<Record<string, string>> = {
  * packages/parsers/src/parsers/*.ts). Mizuho requires none.
  */
 const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
+  jal: ["miles-activity", "miles-balance"],
+  yodobashi: ["balance"],
   epos: ["monthly-usage", "payments", "payment-history", "points", "prepaid-balance"],
   "recruit-point": ["balances"],
   ponta: ["balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
+  "mufg-card": ["billing-overview", "confirmed-usage"],
   "moneyforward-me": ["accounts-index", "account-detail", "monthly-transactions"],
   myjcb: [
     "jpoint-history",
@@ -900,6 +981,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
     "foreign-history-usd-csv",
     "wallet-history-202601",
   ],
+  "smart-ex": ["points-balance", "points-history", "usage-history"],
   "st-george": ["account-snapshot"],
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
@@ -915,14 +997,8 @@ const NOT_SHARED_R2 = new Map<string, string | readonly [source: string, dataset
   ["d-point-history", "d-point"],
   ["mercari-sales-history", ["mercari-family", "sales-history"]],
   ["paypay-csv", "paypay"],
-  ["mufg-card-billing-overview", "mufg-card"],
-  ["mufg-card-confirmed-usage", "mufg-card"],
-  ["jal-mileage-bank-miles-balance", ["jal", "miles-balance"]],
   ["merpay-points-balance", ["mercari-family", "points-balance"]],
   ["moppy-balance", "moppy"],
-  ["smart-ex-points-balance", "smart-ex"],
-  ["smart-ex-points-history", "smart-ex"],
-  ["yodobashi-balance", "yodobashi"],
 ]);
 
 function meta(sample: Sample, dataset: string | null, mime = sample.mediaType): ArtifactMeta {

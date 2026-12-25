@@ -68,12 +68,13 @@ the user's WARP settings are not reconfigured.
 
 The container is destroyed in a `finally` block, at once when the run loses its
 lease, and has a 30-second idle sleep fallback (on `SIGTERM` the server answers
-the request under way and exits). If the object driving it stops, the container
-ends the browser at its own limit of 180 seconds, before anyone may free the
-lease (ADR 0085). A Durable Object serializes collection, records interrupted
-attempts, and retains only a validated financial snapshot while its storage is
-incomplete. A later run (alarm or operations request) retries storing that same
-snapshot rather than logging in again.
+the request under way and exits). An image rollout ends the browser too, so it
+leaves a container alone for its first 300 seconds. If the object driving it
+stops, the container ends the browser at its own limit of 180 seconds, before
+anyone may free the lease (ADR 0085). A Durable Object serializes collection,
+records interrupted attempts, and retains only a validated financial snapshot
+while its storage is incomplete. A later run (alarm or operations request)
+retries storing that same snapshot rather than logging in again.
 
 A failed run keeps what the browser saw in its R2 manifest
 (`failures[0].diagnostic`, 2026-11-08 UTC), because Worker logs last only 7
@@ -178,6 +179,47 @@ document, XHR and fetch responses and failures on the relayed hosts, main-frame
 navigations and each wait, under the run id the Worker sends in the request
 body. The login ID, security number, password and relay token are registered
 before the first line.
+
+A run also writes `collector-trace` lines with `kind: "structure"`
+(`container/structure.mjs`, 2026-12-24) for the portfolio and each account page,
+as soon as the page is open and before it is extracted: the forms with their
+method, route and controls, the controls outside a form, the links, buttons and
+elements with a click handler with their route, handler name and account card,
+the tables with their row count and row shapes, each account card with its field
+labels, the account page's field labels and the limits the page states. They
+exist to find how to read what is not collected yet
+([#1246](https://github.com/risu729/kogane/issues/1246),
+[#1254](https://github.com/risu729/kogane/issues/1254),
+[#1244](https://github.com/risu729/kogane/issues/1244)); what they showed is in
+the [source notes](../../docs/sources/st-george.md#page-structure-2026-12-25).
+
+Once every account is read, the run opens the pages those issues need
+(`container/further-pages.mjs`, 2026-12-25) and writes the same lines for them:
+per account the date-range search of the last year and of the last seven years
+and the list of its eStatements, then interest by financial year and the
+transaction-history page. It follows the bank's own view links and presses its
+history search; the browser refuses any other main-page address, any whose name
+says it requests, confirms or changes something, any write by a script or an
+inner frame other than that search, and everything another tab would send. A
+`part: "step"` line says how each ended and names a refused route. A login page,
+an HTTP 401, 403 or 429 or a request for a code ends the look. It stops 140 s
+after the run's start (the run may take 180 s) and cannot change the result:
+nothing it sees is stored. It goes away with the pull requests that collect
+these pages.
+
+Describing a page makes no request. A line holds the ids, names, classes,
+handler names and routes the page's markup gives, with digits written as `#`; a
+name that has over three digits, or is 11 characters or more and looks like a
+token, is `other`, and so is another company's address. Visible text and option
+or radio values are not written: a line says only which words of a fixed list
+they contain, a page size, or the pattern of a value made of digits and
+separators (`#/#/#`). Other control values are not read. A row shape names the
+kind of each cell (`date text text money empty money: 12`), `yearsBack` is the
+age of the oldest row in whole years, and a limit is a number with its unit as
+the page states it (`500 transaction`, `7 year`); `paged` says it counts a list
+as `x to y of z`. A line stays under 4,096 characters, where Workers Logs would
+cut it. The first read that fails or takes over a second ends these lines for
+the portfolio and the account pages, and the collection goes on.
 
 The `st-george` job is seeded enabled in `config/alarm-jobs.json`.
 

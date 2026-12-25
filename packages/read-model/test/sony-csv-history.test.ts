@@ -368,7 +368,7 @@ test("retained CSV publication recovers month-end and deduplicates legacy monthl
         .map((row) => row.external_id)
         .sort(),
     ).toEqual(rows.map((row) => row.external_id).sort());
-    // A later daily run holds one closed window (ADR 0155): the older row stays
+    // A later daily run holds one closed window (ADR 0158): the older row stays
     // current and the window's rows keep their identities.
     publish("yen-history.csv", recent + recent, "2099-04-05T00:00:00Z", "2099-04-01");
     expect(

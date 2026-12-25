@@ -69,9 +69,12 @@ describe("defaultWindow", () => {
 });
 
 describe("readWindow", () => {
+  const window = (now: string, requested: boolean, due = now) =>
+    readWindow(new Date(now), new Date(due), requested);
+
   test("a daily run reads from the first day of the previous month", () => {
     // 2027-01-05T06:00+09:00.
-    expect(readWindow(new Date("2027-01-04T21:00:00Z"), false)).toEqual({
+    expect(window("2027-01-04T21:00:00Z", false)).toEqual({
       range: "recent",
       from: "2026-12-01",
       to: "2027-01-04",
@@ -79,16 +82,24 @@ describe("readWindow", () => {
   });
 
   test("the 1st, the 15th and a requested run read everything beside the month window", () => {
-    expect(readWindow(new Date("2026-12-31T21:00:00Z"), false)).toEqual({
+    expect(window("2026-12-31T21:00:00Z", false)).toEqual({
       range: "all",
       from: "2026-12-01",
       to: "2026-12-31",
     });
-    expect(readWindow(new Date("2027-01-14T21:00:00Z"), false).range).toBe("all");
-    expect(readWindow(new Date("2027-01-04T21:00:00Z"), true)).toEqual({
+    expect(window("2027-01-14T21:00:00Z", false).range).toBe("all");
+    expect(window("2027-01-04T21:00:00Z", true)).toEqual({
       range: "all",
       from: "2027-01-01",
       to: "2027-01-04",
+    });
+  });
+
+  test("a run that starts a day late keeps the range of the day it was due", () => {
+    expect(window("2027-01-15T21:00:00Z", false, "2027-01-14T21:00:00Z")).toEqual({
+      range: "all",
+      from: "2027-01-01",
+      to: "2027-01-15",
     });
   });
 });

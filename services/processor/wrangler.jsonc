@@ -161,6 +161,36 @@
       "service": "kogane-epos-collector",
       "entrypoint": "ScheduledCollection",
     },
+    {
+      "binding": "SCHEDULE_JAL_MILEAGE_BANK",
+      "service": "kogane-jal-mileage-bank-collector",
+      "entrypoint": "ScheduledCollection",
+    },
+    {
+      "binding": "SCHEDULE_RECRUIT",
+      "service": "kogane-recruit-collector",
+      "entrypoint": "ScheduledCollection",
+    },
+    {
+      "binding": "SCHEDULE_WESTER_POINTS",
+      "service": "kogane-wester-collector",
+      "entrypoint": "ScheduledCollection",
+    },
+    {
+      "binding": "SCHEDULE_YODOBASHI",
+      "service": "kogane-yodobashi-collector",
+      "entrypoint": "ScheduledCollection",
+    },
+    {
+      "binding": "SCHEDULE_SMART_EX",
+      "service": "kogane-smart-ex-collector",
+      "entrypoint": "ScheduledCollection",
+    },
+    {
+      "binding": "SCHEDULE_MUFG_CARD",
+      "service": "kogane-mufg-card-collector",
+      "entrypoint": "ScheduledCollection",
+    },
   ],
   "durable_objects": { "bindings": [{ "name": "SCHEDULE_ALARMS", "class_name": "ScheduleAlarm" }] },
   "migrations": [{ "tag": "alarm-v1", "new_sqlite_classes": ["ScheduleAlarm"] }],

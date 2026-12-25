@@ -77,7 +77,7 @@ async function seedRewards() {
         quantity_coefficient,quantity_scale,quantity_status,observed_expiry_json,observed_at,
         promotion_release,recorded_at)
        VALUES(?1,?2,'balance',?3,'program:v-point','program:v-point:member',?4,?5,'[]',
-         'points:v-point',?6,0,'exact',?7,'2026-09-08T00:00:00.000Z','reward-promotion-v2',
+         'points:v-point',?6,0,'exact',?7,'2026-09-08T00:00:00.000Z','reward-promotion-v3',
          '2026-09-09T00:00:00.000Z')`,
     ).bind(digest, parse!.id, fact, bucket, kind, amount, expiry);
   };
@@ -167,14 +167,14 @@ describe("reward and holdings-change page reads", () => {
   it("answer each route exactly as the route does, and write nothing", async () => {
     const before = await tableCounts();
     for (const [query, tool, args] of [
-      ["/api/v2/rewards/holdings", REWARDS, { collection: "holdings" }],
+      ["/api/v2/rewards/holdings", REWARDS, { view: "holdings" }],
       [
         "/api/v2/rewards/holdings?program=program:v-point&offset=0",
         REWARDS,
-        { collection: "holdings", program: "program:v-point", offset: 0 },
+        { view: "holdings", program: "program:v-point", offset: 0 },
       ],
-      ["/api/v2/rewards/expiry", REWARDS, { collection: "expiry" }],
-      ["/api/v2/rewards/expiry?limit=50", REWARDS, { collection: "expiry", limit: 50 }],
+      ["/api/v2/rewards/expiry", REWARDS, { view: "expiry" }],
+      ["/api/v2/rewards/expiry?limit=50", REWARDS, { view: "expiry", limit: 50 }],
       [
         "/api/v2/reported-holdings-change?from=2026-09-03&to=2026-09-09",
         CHANGE,
@@ -191,9 +191,9 @@ describe("reward and holdings-change page reads", () => {
       expect(validApiResponse(query.split("?")[0]!, served.body), query).toBe(true);
     }
     // The comparisons are not of empty pages.
-    const holdings = await page.mcp(REWARDS, { collection: "holdings" });
+    const holdings = await page.mcp(REWARDS, { view: "holdings" });
     expect(holdings.body.data.rows.length).toBeGreaterThan(0);
-    const expiry = await page.mcp(REWARDS, { collection: "expiry" });
+    const expiry = await page.mcp(REWARDS, { view: "expiry" });
     expect(expiry.body.data.rows.length).toBeGreaterThan(0);
     const change = await page.mcp(CHANGE, { from: "2026-09-03", to: "2026-09-09" });
     expect(JSON.stringify(change.body.data)).toContain("1003");
@@ -202,12 +202,12 @@ describe("reward and holdings-change page reads", () => {
 
   it("refuse what the routes refuse, with the routes' codes", async () => {
     for (const [query, tool, args, status] of [
-      ["/api/v2/rewards/holdings?limit=50", REWARDS, { collection: "holdings", limit: 50 }, 400],
-      ["/api/v2/rewards/expiry?limit=7", REWARDS, { collection: "expiry", limit: 7 }, 400],
+      ["/api/v2/rewards/holdings?limit=50", REWARDS, { view: "holdings", limit: 50 }, 400],
+      ["/api/v2/rewards/expiry?limit=7", REWARDS, { view: "expiry", limit: 7 }, 400],
       [
         "/api/v2/rewards/holdings?program=bad%20ref",
         REWARDS,
-        { collection: "holdings", program: "bad ref" },
+        { view: "holdings", program: "bad ref" },
         400,
       ],
       // An offset above the route's cap is the schema's refusal, not the route's:
@@ -215,7 +215,7 @@ describe("reward and holdings-change page reads", () => {
       [
         "/api/v2/rewards/expiry?cursor=not-a-cursor",
         REWARDS,
-        { collection: "expiry", cursor: "not-a-cursor" },
+        { view: "expiry", cursor: "not-a-cursor" },
         400,
       ],
       [
@@ -250,9 +250,9 @@ describe("reward and holdings-change page reads", () => {
 
   it("refuse an argument outside the closed schema", async () => {
     for (const [tool, args] of [
-      [REWARDS, { collection: "simulations" }],
-      [REWARDS, { collection: "holdings", program: "" }],
-      [REWARDS, { collection: "holdings", unit: "JPY" }],
+      [REWARDS, { view: "simulations" }],
+      [REWARDS, { view: "holdings", program: "" }],
+      [REWARDS, { view: "holdings", unit: "JPY" }],
       [CHANGE, { from: "2026-09-03" }],
       [CHANGE, { from: "2026-09-03", to: "2026-09-09", q: "x" }],
     ] as const) {
@@ -286,7 +286,7 @@ describe("reward and holdings-change page reads", () => {
     const last = (await env.DB.prepare(
       "SELECT coalesce(max(rowid),0) AS n FROM audit_records",
     ).first<number>("n"))!;
-    const served = await page.http(REWARDS, { collection: "expiry" });
+    const served = await page.http(REWARDS, { view: "expiry" });
     expect(served.status).toBe(200);
     const count = served.body.data.rows.length;
     expect(count).toBeGreaterThan(0);
@@ -355,7 +355,7 @@ describe("where the store lacks the reported state's views", () => {
     expect(overHttp.status).toBe(404);
     expect(overHttp.body).toMatchObject({ error: "not_found" });
     // The reward pages do not depend on those views.
-    expect((await bare.http(REWARDS, { collection: "holdings" })).status).toBe(200);
+    expect((await bare.http(REWARDS, { view: "holdings" })).status).toBe(200);
     expect(await audited()).toBe(before);
   });
 });
@@ -393,11 +393,11 @@ describe("where a READ expiry row pairs its amount as the schema never stores", 
 
   it("the route, the agent route and MCP fail the read alike, never serving the row", async () => {
     const failed = await broken.expectSameAnswer("/api/v2/rewards/expiry", REWARDS, {
-      collection: "expiry",
+      view: "expiry",
     });
     expect(failed.status).toBe(503);
     expect(failed.body).toMatchObject({ error: "catalogue_read_failed" });
     // The other page does not read the estimates.
-    expect((await broken.http(REWARDS, { collection: "holdings" })).status).toBe(200);
+    expect((await broken.http(REWARDS, { view: "holdings" })).status).toBe(200);
   });
 });

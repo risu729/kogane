@@ -33,7 +33,7 @@ export default {
   },
   async scheduled(_controller, env): Promise<void> {
     {
-      const shared = await runSharedCollection(env, readWindow(new Date(), false));
+      const shared = await runSharedCollection(env, readWindow(new Date(), new Date(), false));
       // A run whose terminal was not written is not a finished run (G1-01).
       if (sharedRunFailed(shared)) {
         throw new Error(`Sony Bank shared collection did not complete; run=${shared.runId}`);
@@ -247,7 +247,7 @@ export function defaultWindow(now: Date): {
   const to = new Date(now.getTime() + (9 - 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
   return { from: `${to.slice(0, 8)}01`, to };
 }
-/** How many months of the ledger a daily run reads; no older row has changed (ADR 0155). */
+/** How many months of the ledger a daily run reads; no older row has changed (ADR 0158). */
 const RECENT_MONTHS = 2;
 
 export interface ReadWindow {
@@ -259,10 +259,11 @@ export interface ReadWindow {
 /**
  * The dates one run requests: the recent months on most days, and everything,
  * with the month window beside it (ADR 0099), on the 1st and the 15th in Tokyo
- * and when `requested`.
+ * and when `requested`. The range follows the day the run was `due`, the dates
+ * the day it started.
  */
-export function readWindow(now: Date, requested: boolean): ReadWindow {
-  const range = readRange(now, requested);
+export function readWindow(now: Date, due: Date, requested: boolean): ReadWindow {
+  const range = readRange(due, requested);
   const month = defaultWindow(now);
   return range === "all"
     ? { range, ...month }
@@ -277,11 +278,14 @@ function requiredSecret(value: string | undefined, name: string): string {
 export async function alarmCollection(
   env: Env,
   _cron: string,
-  _scheduledTime: number,
+  scheduledTime: number,
   requested = false,
 ): Promise<ScheduledResult> {
   try {
-    const result = await runSharedCollection(env, readWindow(new Date(), requested));
+    const result = await runSharedCollection(
+      env,
+      readWindow(new Date(), new Date(scheduledTime), requested),
+    );
     return result.persistence === "incomplete"
       ? scheduledFailure(new Error("collection_failed"), result.runIds)
       : scheduledResult(result);

@@ -725,7 +725,7 @@ describe("scheduled retained history", () => {
   });
 });
 
-describe("how far back a run reads (ADR 0155)", () => {
+describe("how far back a run reads (ADR 0158)", () => {
   async function run(at: string, requested: boolean) {
     const mock = provider(4);
     const data = new FakeR2Bucket();
@@ -745,7 +745,7 @@ describe("how far back a run reads (ADR 0155)", () => {
             DATA: data,
           } as unknown as Env,
           "0 21 * * *",
-          0,
+          Date.parse(at),
           requested,
         ),
       );

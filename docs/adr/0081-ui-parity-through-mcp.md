@@ -191,7 +191,9 @@ What the code does today (main `02a915a`):
   with the operator), and the page's re-survey section is read by
   `kogane.schedules.survey.read`
   ([ADR 0050 amendment](0050-maintenance-survey-proposals.md#amendment-delegated-decisions-over-mcp-2026-11-07);
-  `services/app/test/delegated-survey.test.ts`).
+  `services/app/test/delegated-survey.test.ts`). Both tools, the section and
+  its route were removed on 2026-12-24
+  ([ADR 0050, 2026-12-24 amendment](0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24)).
 
 ## Amendment 2026-11-07: raw evidence bytes over MCP
 

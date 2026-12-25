@@ -47,7 +47,8 @@ test("stores one verifiable balance and logs no value", async () => {
       { check: "limited-points", scope: "", result: "unused" },
     ]);
     await verifyReferencedObjects(env.DATA, manifest);
-    expect(JSON.stringify(logs.mock.calls)).not.toMatch(
+    // The run id is random hexadecimal, so it can hold any short amount by chance.
+    expect(JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "")).not.toMatch(
       /900000000001|syntheticpassword|1200|480|2096/u,
     );
   } finally {

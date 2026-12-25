@@ -3,17 +3,23 @@
 // end of the date, beside the card statements due around it. Pure: the date
 // arithmetic, the freshness policy and the payable status live here so the
 // query, the API and the page cannot disagree about them. Nothing here adds
-// two amounts: a reported state is a list of provider figures, never a total.
+// two amounts: a reported state is a list of provider figures. The one figure it
+// carries, the known net, is computed from them in ./known-net.ts.
 import type { CardSettlementStatus } from "./card-settlement.ts";
 import type { AggregationRule, MeasurementKind, SignMeaning, SubjectKind } from "./metrics.ts";
+import type { KnownNet } from "./known-net.ts";
 import { addDays, daysBetween, formatLocalDate, parseLocalDate, type CivilDate } from "./time.ts";
 import type { Quantity } from "./values.ts";
 
 /**
+ * v5: the answer carries the known net (`knownNet`; ADR 0019's known-net
+ * amendment of 2026-12-24) and each payable its mapping status
+ * (`identityStatus`); the manifest names the policy and pins the status.
  * v4: the answer lists the provider's scheduled card payments as of the
  * cutoff (`scheduledPayments`; ADR 0019's scheduled-payments amendment of
  * 2026-11-21), and the manifest pins each listed capture's parse and each
- * listed row. v3: the coverage and the manifest count the statements the payable window
+ * listed row.
+ * v3: the coverage and the manifest count the statements the payable window
  * leaves out (`statementsBeforeWindow`; ADR 0019's statements-before-window
  * amendment of 2026-11-18, released after v2 and so a version of its own).
  * v2: the manifest pins every input the answer reads (INV09; ADR 0019's
@@ -24,7 +30,7 @@ import type { Quantity } from "./values.ts";
  * ids, so a mapping correction, a review decision, a parse activated over the
  * same artifact or another account filter kept the context id.
  */
-export const REPORTED_STATE_SCHEMA = "reported-state-v4";
+export const REPORTED_STATE_SCHEMA = "reported-state-v5";
 /** `same-day` / `recent` (captured at most `RECENT_DAYS` before the date) / `stale`; `collection-freshness-v1` uses the same thresholds. */
 export const DATED_STATE_FRESHNESS_POLICY = "dated-state-freshness-v1";
 /** Which containers and rows a reported state lists (ADR 0019, decision 2). */
@@ -211,6 +217,8 @@ export interface ReportedPayable {
   sourceId: string;
   sourceAccount: string;
   accountId: string | null;
+  /** The status of the mapping that names `accountId`; `unresolved` without one. */
+  identityStatus: IdentityStatus;
   period: string | null;
   capturedAt: string;
   paymentDate: string | null;
@@ -280,7 +288,7 @@ interface ReportedStateCoverage {
   statementsBeforeWindow: StatementsBeforeWindow[];
   /** Whether `scheduledPayments` lists the scheduled payments (ADR 0019, amendment of 2026-11-21). */
   scheduledPayments: ScheduledPaymentsListing;
-  /** Nothing is totalled: a reported state is never a net-asset figure. */
+  /** The known net leaves most assets and debts out: a reported state has no net-asset figure. */
   netAssets: "not-computed";
 }
 /**
@@ -310,8 +318,8 @@ interface ReportedStateManifest {
   /** Every listed or counted position and balance, sorted by ref. */
   rows: ReportedStateManifestRow[];
   statementRefs: string[];
-  /** `[statementRef, accountId]` of each payable, sorted by ref. */
-  statementAccounts: [ref: string, accountId: string | null][];
+  /** `[statementRef, accountId, accountIdentity]` of each payable, sorted by ref. */
+  statementAccounts: [ref: string, accountId: string | null, accountIdentity: IdentityStatus][];
   /** `card-settlement:<id>@decision:<decision revision id>`, or `@proposed` before any decision. */
   settlementRefs: string[];
   /**
@@ -341,6 +349,8 @@ export interface ReportedState {
   payables: ReportedPayable[];
   /** The provider's scheduled card payments as of the cutoff, per capture; never added. */
   scheduledPayments: ReportedScheduledPaymentCapture[];
+  /** The yen deposits that can be added, minus the bills still to be debited; not a net worth. */
+  knownNet: KnownNet;
   coverage: ReportedStateCoverage;
   manifest: ReportedStateManifest;
   /** `canonicalDigest(manifest)`: the same inputs give the same id. */
@@ -358,7 +368,7 @@ export interface ReportedState {
  */
 export type UncountedReportedState = Omit<
   ReportedState,
-  "coverage" | "manifest" | "scheduledPayments"
+  "coverage" | "manifest" | "scheduledPayments" | "knownNet"
 > & {
   coverage: Omit<ReportedStateCoverage, "statementsBeforeWindow" | "scheduledPayments">;
   manifest: Omit<

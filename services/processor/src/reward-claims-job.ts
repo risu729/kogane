@@ -28,7 +28,7 @@ import { validTemporalValue, type TemporalValue } from "../../../packages/domain
 import { finishSweepPass, ONE_PAGE_CURSOR_SQL, openSweepTick, shortDigest } from "./sweep-pass.ts";
 
 /** Bump to re-promote every published row under new mapping rules. */
-export const REWARD_PROMOTION_RELEASE = "reward-promotion-v2";
+export const REWARD_PROMOTION_RELEASE = "reward-promotion-v3";
 /** Eligible, unpromoted rows examined per sweep. */
 export const REWARD_PROMOTION_BATCH = 500;
 
@@ -54,6 +54,8 @@ interface PromotionRule {
   holdingRef: string | ((sourceAccount: string) => string);
   unitRef: string;
   bucketKind: BucketKind;
+  /** The `_kogane.pointType` this rule reads; a row with another number is another rule's. */
+  pointType?: number;
   restrictionRefs: string[];
 }
 
@@ -83,6 +85,18 @@ export const PROMOTION_RULES: readonly PromotionRule[] = [
     holdingRef: "program:epos-prepaid:member",
     unitRef: "JPY",
     bucketKind: "regular",
+    restrictionRefs: [],
+  },
+  {
+    sourceId: "yodobashi",
+    parserName: "yodobashi-balance",
+    metric: "displayed_yodobashi_gold_points",
+    sourceAccountEquals: "yodobashi:member:points",
+    programId: "program:yodobashi",
+    holdingRef: "program:yodobashi:member",
+    unitRef: "points:yodobashi",
+    // The page shows one total without a split into regular and limited points.
+    bucketKind: "unclassified",
     restrictionRefs: [],
   },
   {
@@ -123,9 +137,21 @@ export const PROMOTION_RULES: readonly PromotionRule[] = [
     sourceId: "v-point",
     parserName: "v-point-balance-info",
     metric: "available_point_bucket",
-    // Expiry dates do not establish bucket semantics. The provider enum stays
-    // unmapped; classification evidence remains in the original balance row
-    // referenced by source_fact_id (including its raw locator and extra_json).
+    // The displayed expiry of a `point_type` 0 bucket moves with activity,
+    // which a fixed expiry never does (docs/sources/v-point.md, 2026-12-24).
+    pointType: 0,
+    programId: "program:v-point",
+    holdingRef: "program:v-point:member",
+    unitRef: "points:v-point",
+    bucketKind: "regular",
+    restrictionRefs: [],
+  },
+  {
+    sourceId: "v-point",
+    parserName: "v-point-balance-info",
+    metric: "available_point_bucket",
+    // Any other number has not been observed, so its kind is not named. The
+    // number stays in the balance row that source_fact_id refers to.
     programId: "program:v-point",
     holdingRef: "program:v-point:member",
     unitRef: "points:v-point",
@@ -235,6 +261,8 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   if (rule.sourceAccountEquals)
     clauses.push(`b.source_account=${parameter(rule.sourceAccountEquals)}`);
   if (rule.sourceId === "recruit-point") clauses.push(`b.instrument=${parameter("RECRUIT_POINT")}`);
+  if (rule.sourceId === "yodobashi")
+    clauses.push(`b.instrument=${parameter("YODOBASHI_GOLD_POINT")}`);
   if (rule.unitRef === "JPY") clauses.push(`b.instrument=${parameter("JPY")}`);
   if (rule.programId === "program:epos") clauses.push(`b.instrument=${parameter("EPOS_POINT")}`);
   if (rule.programId === "program:j-point") {
@@ -276,6 +304,11 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
 // predicate is always true and matches the partial index of migration 0108,
 // which keeps that index out of the plans of other statements. The read still
 // grows with the rule parsers' own history (ADR 0129, amendment 2026-12-24).
+//
+// The newest capture comes first. While a new release re-promotes the whole
+// store over many ticks, a slot is then either not claimed yet or shows its
+// newest amount, not an older one as current. Rows of one capture stay in id
+// order, because the reader breaks their tie by the later claim.
 const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
  SELECT b.id,b.parse_run_id,a.source_id,p.parser_name,b.source_account,b.metric,
  b.instrument,b.observed_at,b.as_of,b.extra_json,
@@ -298,7 +331,7 @@ const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
    WHERE claimed.source_fact_kind='balance' AND claimed.source_fact_id=b.id
      AND claimed.promotion_release=?1
  )
- ORDER BY b.id LIMIT ?2`;
+ ORDER BY coalesce(b.observed_at,b.as_of) DESC,b.id LIMIT ?2`;
 
 /** The exact bounded candidate read shared by promotion and pending-input checks. */
 export function rewardCandidateQuery(
@@ -338,11 +371,14 @@ const CONSTRAINT_FAILURE = /constraint failed|SQLITE_CONSTRAINT/u;
 function matches(rule: PromotionRule, row: CandidateRow): boolean {
   if (rule.sourceId !== row.source_id || rule.metric !== row.metric) return false;
   if (rule.sourceId === "recruit-point" && row.instrument !== "RECRUIT_POINT") return false;
+  if (rule.sourceId === "yodobashi" && row.instrument !== "YODOBASHI_GOLD_POINT") return false;
   if (rule.parserName !== row.parser_name) return false;
   if (rule.programId === "program:epos" && row.instrument !== "EPOS_POINT") return false;
   if (rule.sourceAccountPrefix && !row.source_account.startsWith(rule.sourceAccountPrefix))
     return false;
   if (rule.sourceAccountEquals && row.source_account !== rule.sourceAccountEquals) return false;
+  if (rule.pointType !== undefined && koganeField(row.extra_json, "pointType") !== rule.pointType)
+    return false;
   if (
     rule.programId === "program:j-point" &&
     (!(
@@ -409,6 +445,9 @@ function bucketExpiry(rule: PromotionRule, row: CandidateRow): TemporalValue | n
   }
   if (rule.sourceId === "v-point")
     return observedExpiry(koganeField(row.extra_json, "expiration"), "Asia/Tokyo");
+  // The through-day is shown for the whole total, not for one lot of it.
+  if (rule.sourceId === "yodobashi")
+    return observedExpiry(koganeField(row.extra_json, "displayedExpiry"), "Asia/Tokyo");
   // A restricted site's earliest expiry cannot date its entire quantity.
   if (
     rule.sourceId === "recruit-point" &&

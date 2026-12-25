@@ -172,6 +172,13 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
         account("reward-account", "provider-member-ex-point");
         plan.account.key = ["smart-ex:member:points"];
         plan.account.label = "EXポイント";
+      } else if (
+        a === "smart-ex:member:usage" &&
+        input.kind === "transaction" &&
+        input.currency === "JPY"
+      ) {
+        account("merchant-purchases", "provider-member-purchases-without-card-link");
+        plan.account.label = "スマートEX 利用履歴";
       }
       break;
     case "mufg-card":
@@ -328,8 +335,8 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
     case "jal":
       if (
         a === "jal-mileage-bank:member:miles" &&
-        input.kind === "balance" &&
-        input.instrument === "JMB_MILE"
+        ((input.kind === "balance" && input.instrument === "JMB_MILE") ||
+          (input.kind === "transaction" && input.currency === "JMB_MILE"))
       ) {
         account("reward-account", "provider-member-jmb");
         plan.account.label = "JALマイレージバンク";

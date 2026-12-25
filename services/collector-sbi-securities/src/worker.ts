@@ -11,7 +11,11 @@ import {
 } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
-import { oldestRecentMonth, readRange } from "../../../packages/collection/src/read-range";
+import {
+  oldestRecentMonth,
+  readRange,
+  type ReadRange,
+} from "../../../packages/collection/src/read-range";
 import { parseCredential } from "./auth";
 import type { Transport } from "./transport";
 import { parseHandshakeKey } from "./crypto";
@@ -78,7 +82,7 @@ export default {
 /**
  * How many months of delivered documents a daily run downloads. A document
  * appeared at most 6 days after its base date, and none of 81 changed in 22
- * days (ADR 0155).
+ * days (ADR 0158).
  */
 const RECENT_DOCUMENT_MONTHS = 2;
 
@@ -90,13 +94,13 @@ async function runCollection(
     to: string;
   },
   onRunPersisted?: (runId: string) => void,
-  /** An operator asked for this run, so it reads every document (ADR 0155). */
-  requested = false,
+  /** Which delivered documents to download (ADR 0158). */
+  range: ReadRange = readRange(new Date(), false),
 ): Promise<CollectionOutcome> {
   return withCollectionLease(env, "sbi-securities", async (leaseSignal) => {
     const started = new Date();
     const startedAt = started.toISOString();
-    let mailboxRange = readRange(started, requested);
+    let mailboxRange = range;
     const runId = crypto.randomUUID();
     // Every provider request writes a `collector-trace` line (ADR 0135).
     // A normal run writes about 400 lines, two more per mailbox document, so
@@ -137,6 +141,7 @@ async function runCollection(
         nextIdentity: null as string | null,
         persistedRunId: null as string | null,
       };
+      let everyForeignCurrency: unknown;
       let pendingMailbox: (() => Promise<void>) | undefined;
       let mailboxNextIdentity: string | null | undefined;
       const historyFailure = (scope: "domestic" | "foreign", error: SbiHistoryError) => {
@@ -214,6 +219,9 @@ async function runCollection(
                       unitKey: `cash-history-${kind}`,
                       code: safeFailureCode(error),
                     });
+                  },
+                  onEveryForeignCurrency: (firstPage) => {
+                    everyForeignCurrency = firstPage;
                   },
                   onIncomeHistoryError: (error, kind) => {
                     failures.push(failure("domestic", "income-history", error));
@@ -298,6 +306,7 @@ async function runCollection(
               ...(window === undefined ? {} : { window }),
               artifacts,
               failures: safeFailures,
+              everyForeignCurrency,
             },
             ...(pendingMailbox === undefined
               ? {}
@@ -449,13 +458,20 @@ function failure(
 export async function alarmCollection(
   env: Env,
   _cron: string,
-  _scheduledTime: number,
+  scheduledTime: number,
+  /** An operator asked for this run, so it reads every document (ADR 0158). */
   requested = false,
 ): Promise<ScheduledResult> {
   const durableRunIds: string[] = [];
   try {
     return scheduledResult(
-      await runCollection(env, "all", undefined, (runId) => durableRunIds.push(runId), requested),
+      await runCollection(
+        env,
+        "all",
+        undefined,
+        (runId) => durableRunIds.push(runId),
+        readRange(new Date(scheduledTime), requested),
+      ),
     );
   } catch (error) {
     return scheduledFailure(error, durableRunIds);
