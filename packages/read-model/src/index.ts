@@ -275,6 +275,7 @@ export {
 } from "./card-purchase-keys";
 export {
   ACTIVITY_BASES,
+  isActivityKind,
   ACTIVITY_FILTER_WALK,
   type ActivityBasis,
   activityEventsSql,

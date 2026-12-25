@@ -426,7 +426,9 @@ writer slot that would write (the processor's `economicEventMutation`
 returns null). The
 reserved `economic-event.resolve-identity` is not a kind here: CORE 0070
 refuses it outright, and whether it joins the vocabulary is an open owner
-question in the ADR. No screen offers the four kinds yet. The three planners
+question in the ADR. The page 振替・売買の記録 (`/activity`) offers
+`economic-event.withdraw` for a transfer, and the confirmation shows the
+transfer it takes back; no screen offers the other three. Their planners
 exist (`own-transfer-plan.ts`,
 [ADR 0057](adr/0057-own-transfer-proposals.md)) but are not registered: the rule
 `own-transfer-auto-v1` adopts what can be adopted today.

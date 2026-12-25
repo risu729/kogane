@@ -52,6 +52,8 @@ export interface ClientFeatures {
   readonly reportedStateOnDate: boolean;
   /** One account's balances reconstructed from adopted events beside the reported ones. */
   readonly reconstructedStateOnDate: boolean;
+  /** The recorded economic events (transfers, trades) are listed. */
+  readonly economicEvents: boolean;
   /** The stored fixed report artifacts are listed and re-displayed. */
   readonly reportArtifacts: boolean;
   /** What waits for the owner's decision is served (the ホーム page's 判断待ち). */
@@ -75,6 +77,7 @@ export const NO_FEATURES: ClientFeatures = {
   cardPurchaseRecognition: false,
   reportedStateOnDate: false,
   reconstructedStateOnDate: false,
+  economicEvents: false,
   reportArtifacts: false,
   pendingDecisions: false,
   changesSince: false,
@@ -100,6 +103,7 @@ export function clientFeatures(capabilities: ApiCapabilities): ClientFeatures {
     cardPurchaseRecognition: capabilities.cardPurchaseRecognition === true,
     reportedStateOnDate: capabilities.reportedStateOnDate === true,
     reconstructedStateOnDate: capabilities.reconstructedStateOnDate === true,
+    economicEvents: capabilities.eventsV2,
     reportArtifacts: capabilities.reportArtifacts === true,
     pendingDecisions: capabilities.pendingDecisions === true,
     changesSince: capabilities.changesSince === true,

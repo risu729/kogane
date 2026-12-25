@@ -23,18 +23,27 @@ import {
 import { settledTest } from "./support/settle.ts";
 import { coreScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 
-const NONE: ActivityFilters = { since: null, before: null, account: null, source: null };
+const NONE: ActivityFilters = {
+  since: null,
+  before: null,
+  account: null,
+  source: null,
+  kind: null,
+};
 const SINCE = "2099-03-01T00:00:00.000Z";
 const FILTERS: Record<string, ActivityFilters> = {
   since: { ...NONE, since: SINCE },
   window: { ...NONE, since: SINCE, before: "2099-03-02T00:00:00.000Z" },
   account: { ...NONE, account: "account_recent" },
   source: { ...NONE, source: "sony-bank" },
+  // The history is purchases: a rare kind walks past it, as the page does.
+  kind: { ...NONE, kind: "transfer" },
   all: {
     since: SINCE,
     before: "2099-04-01T00:00:00.000Z",
     account: "account_recent",
     source: "sony-bank",
+    kind: "purchase",
   },
 };
 
@@ -203,6 +212,7 @@ test("a first filtered page reads the same rows over a history three times large
     "ev-recent-3",
     "ev-recent-5",
   ]);
+  expect(answers["kind"]![0]!.items).toEqual([]);
   expect(answers["all"]![0]!.items.map((item) => item.eventId)).toEqual(
     answers["source"]![0]!.items.map((item) => item.eventId),
   );
@@ -228,6 +238,7 @@ test("D1 plans the walk as one index range and every filter by key, with no tabl
         null,
         "account_recent",
         "sony-bank",
+        "purchase",
       )
       .all<{ detail: string }>()
   ).results.map((row) => row.detail);

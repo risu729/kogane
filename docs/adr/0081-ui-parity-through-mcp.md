@@ -1090,6 +1090,60 @@ raised refusal is answered at once without a log line.
 messages to their classes. `services/app/test/agent-read-store-failure.test.ts`
 still finds no failure text in any answer, log line or record.
 
+## Amendment: one event kind, the trade-date basis, and a page (2026-12-24)
+
+- Status: accepted (decided by an agent on merit, within the design of
+  [ADR 0154](0154-own-transfer-auto-rule.md) and
+  [ADR 0157](0157-trade-events.md) the owner approved on 2026-12-24)
+- Date: 2026-12-24
+- Tracking: [issue 549](https://github.com/risu729/kogane/issues/549)
+
+### Context
+
+Two rules now record events nobody confirmed one by one: transfers between the
+owner's accounts and securities trades. The owner has to be able to see them
+and take a wrong transfer back. `GET /api/v2/activity` and
+`kogane.events.read` already answer recorded events with their legs, evidence
+and decision, but a list of the transfers also held every card settlement, and
+a trade was not listed at all: its leg is on the basis `trade-date`.
+
+### Options considered
+
+1. **A new route and tool for own transfers.** A second answer for rows the
+   activity list already holds, and a third one for trades.
+2. **The page reads the whole activity list and hides the other kinds.** Its
+   pages would hold a varying number of transfers, and its counts would be
+   wrong.
+3. **One more filter and one more basis on the existing list (chosen).**
+
+### Decision
+
+1. `basis` also takes `trade-date`. The bases are still never mixed.
+2. `kind` narrows the filtered list to one event kind (`ECONOMIC_EVENT_KINDS`).
+   It is tested first, on the row the walk already holds, so a revision of
+   another kind reads no leg. A kind that does not exist is
+   `400 invalid_query` with `kind:format`; the tool's schema refuses it before.
+   Cursors are bound to it. A filtered cursor issued before this change is
+   refused with `cursor_mismatch`; it only has to be read from the start.
+3. The page 振替・売買の記録 (`/activity`, `apps/web/src/pages/Activity.tsx`)
+   lists one kind at a time: transfers with their two accounts and the amount,
+   trades with the quantity bought or sold, each with links to the provider's
+   own rows. It sorts within one page, says so when there are several, and adds
+   nothing up. A transfer has a form that plans `economic-event.withdraw`; the
+   confirmation page approves and commits it. A trade has none, because its rule
+   follows the provider's list (ADR 0157).
+4. Names of accounts and securities come from the first page of the identity
+   lists. A row without a name there shows its id.
+
+### Verification
+
+`packages/read-model/test/events-filters.test.ts` (the filter against the
+shipped list narrowed in memory),
+`services/processor/test/events-filters-cost.test.ts` (the plan and the rows
+read), `services/app/test/page-read-events-filters.test.ts` (route and tool
+alike, the page's own check of the answer) and
+`apps/web/test/activity.browser.test.ts`.
+
 ## Amendment: an overloaded read is repeated once (2026-12-25)
 
 - Status: accepted (owner, 2026-12-25 12:05 UTC)

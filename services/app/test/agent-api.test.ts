@@ -757,7 +757,17 @@ describe("untrusted provider content (AT71)", () => {
         name: "kogane.events.read",
         required: ["view"],
         closed: false,
-        properties: ["account", "basis", "before", "cursor", "offset", "since", "source", "view"],
+        properties: [
+          "account",
+          "basis",
+          "before",
+          "cursor",
+          "kind",
+          "offset",
+          "since",
+          "source",
+          "view",
+        ],
         annotations: readOnly,
       },
       {
