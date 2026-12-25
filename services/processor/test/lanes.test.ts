@@ -46,10 +46,10 @@ const job = (id: number) =>
     .bind(id)
     .first<{ lane: string; status: string; replay_plan_id: number | null }>();
 
-test("harness applies every Layer B migration in order through 0186", () => {
+test("harness applies every Layer B migration in order through 0187", () => {
   const names = layerBMigrations();
   expect(names[0]).toBe("0017_observation_pipeline.sql");
-  expect(names.at(-1)).toBe("0186_sumishin_sbi_bank_schedule.sql");
+  expect(names.at(-1)).toBe("0187_unpin_snapshot_policies.sql");
   expect(names).toEqual([
     "0017_observation_pipeline.sql",
     "0018_identity.sql",
@@ -201,6 +201,7 @@ test("harness applies every Layer B migration in order through 0186", () => {
     "0184_sumishin_sbi_bank.sql",
     "0185_securities_trades.sql",
     "0186_sumishin_sbi_bank_schedule.sql",
+    "0187_unpin_snapshot_policies.sql",
   ]);
   expect([...names].sort()).toEqual(names);
 });
@@ -386,8 +387,8 @@ test("a stored board a retired version rejected gets a 1.0.3 job from the repair
   expect(
     await env.DB.prepare(
       "SELECT policy_id,required_parser_version FROM dataset_snapshot_policies WHERE parser_name='sbi-shinsei-exchange-rate' AND dataset='exchange-rate'",
-    ).first<{ policy_id: string; required_parser_version: string }>(),
-  ).toEqual({ policy_id: "coverage-v1", required_parser_version: "1.0.3" });
+    ).first<{ policy_id: string; required_parser_version: string | null }>(),
+  ).toEqual({ policy_id: "coverage-v1", required_parser_version: null });
 }, 30000);
 
 test("pause/resume is idempotent, leases are fenced, and nothing publishes twice", async () => {

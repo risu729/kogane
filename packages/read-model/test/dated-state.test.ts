@@ -132,6 +132,56 @@ describe("the snapshot a cutoff chooses", () => {
     expect(balances(store, "2026-09-10").map((row) => row.amount_text)).toEqual(["1.00"]);
   });
 
+  test("a capture still read by an older parser version counts until it is read again", () => {
+    const store = new DatedStore();
+    const capture = (fetchedAt: string, version: string, minor: number) =>
+      store.capture({
+        ...ST_GEORGE,
+        fetchedAt,
+        version,
+        balances: [{ account: "sg-a", metric: "account_balance", instrument: "AUD", minor }],
+        claim: "complete",
+      });
+    const older = capture("2026-09-08T01:00:00Z", "1.0.1", 100);
+    capture("2026-09-10T01:00:00Z", ST_GEORGE.version, 300);
+    const read = (date: string) => balances(store, date).map((row) => [row.id, row.amount_text]);
+    expect(read("2026-09-09")).toEqual([[older.balances[0]!, "1.00"]]);
+    expect(balances(store, "2026-09-10").map((row) => row.amount_text)).toEqual(["3.00"]);
+    // Read again: the same capture's newer result replaces the older one.
+    const again = older.parse + 1_000;
+    store.db.run(
+      "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,?,'2026-09-11','ok','[]')",
+      [again, older.artifact, ST_GEORGE.parser, ST_GEORGE.version],
+    );
+    const reread = Number(
+      store.db.run(
+        "INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,raw_locator,extra_json) SELECT ?,source_account,metric,amount_minor,amount_text,amount_scale,instrument,raw_locator,extra_json FROM balance_observations WHERE parse_run_id=?",
+        [again, older.parse],
+      ).lastInsertRowid,
+    );
+    store.db.run(
+      `INSERT INTO parse_coverage_claims(parse_run_id,claim_id,scope_key,mode,completeness,membership_complete,observed_count,expected_count,evidence_refs_json,policy_version,failure_cause,absence_meaning,parent_run_status,parent_run_failure_count)
+       SELECT ?,claim_id,scope_key,mode,completeness,membership_complete,observed_count,expected_count,evidence_refs_json,policy_version,failure_cause,absence_meaning,parent_run_status,parent_run_failure_count FROM parse_coverage_claims WHERE parse_run_id=?`,
+      [again, older.parse],
+    );
+    store.db.run(
+      "UPDATE published_parse_runs SET parse_run_id=?,parser_version=? WHERE fetch_artifact_id=?",
+      [again, ST_GEORGE.version, older.artifact],
+    );
+    expect(read("2026-09-09")).toEqual([[reread, "1.00"]]);
+    // The control: the one policy that names a version admits no other.
+    const foreign = {
+      source: "sbi-securities",
+      dataset: "foreign-cash-positions",
+      parser: "sbi-foreign-cash-positions",
+      positions: [{ account: "sbi-f", code: "US1", quantity: "1", currency: "USD" }],
+    } as const;
+    store.capture({ ...foreign, version: "0.2.0", fetchedAt: "2026-09-08T01:00:00Z" });
+    expect(codes(positions(store, "2026-09-10"))).toEqual([]);
+    store.capture({ ...foreign, version: "0.3.1", fetchedAt: "2026-09-09T01:00:00Z" });
+    expect(codes(positions(store, "2026-09-10"))).toEqual(["US1"]);
+  });
+
   test("a complete-empty snapshot removes positions and is still a snapshot", () => {
     const store = new DatedStore();
     store.capture({
