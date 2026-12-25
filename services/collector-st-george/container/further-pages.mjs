@@ -440,7 +440,8 @@ async function press(page, button, failure) {
     .waitForRequest((request) => kindOf(request.url()) === "history", wait)
     .then((request) => request.response())
     .then(
-      (response) => (response ? (response.ok() ? "stayed" : "unanswered") : loaded),
+      // A redirect goes on to the answer, or to the login.
+      (response) => (response ? (response.status() < 400 ? "stayed" : "unanswered") : loaded),
       () => loaded,
     );
   await named(failure, button.click({ timeout: 3_000, noWaitAfter: true }));
