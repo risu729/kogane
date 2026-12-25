@@ -35,7 +35,7 @@ function errorNames(text: string): string[] {
     .replaceAll("+", " ")
     .replace(/%([\da-f]{2})/giu, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
   const classes = (plain.match(/\w+/gu) ?? []).filter((word) => ERRORS.has(word));
-  const names = plain.match(/(?<=reading ')[^']+(?=')|\w+(?= is not a function)/gu) ?? [];
+  const names = plain.match(/(?<=reading ')[^']+(?=')|\b\w+(?= is not a function)/gu) ?? [];
   return [...classes, ...names.map((name) => (FIELDS.has(name) ? name : "other"))];
 }
 /** How many different names one sign-in reports. */
