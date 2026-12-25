@@ -160,7 +160,9 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-jal-mileage-bank": "this.#run(cron, time, true)",
   // Not a login decision either: a requested run reads every confirmed month.
   "collector-mufg-card": "this.#run(cron, time, true)",
-  "collector-sbi-vc-trade": 'this.#run(cron, time, accepted.action === "refresh-session")',
+  // Every report document (ADR 0158).
+  "collector-sbi-vc-trade":
+    'requested: true,\n        forceReauth: accepted.action === "refresh-session",',
 };
 
 describe("collector entrypoints", () => {
@@ -199,8 +201,8 @@ describe("collector entrypoints", () => {
         `return runCollectorOperation(request, "${workspace}", (cron, time`,
       );
       // Two collectors treat an accepted request as the operator's decision
-      // (ADR 0069, 2026-11-08 amendment), PRESTIA reads every statement
-      // and GLOBAL PASS, Smart EX and JAL every month; the rest run exactly as the alarm.
+      // (ADR 0069, 2026-11-08 amendment), and some read more on one (ADR 0158).
+      // The rest run exactly as the alarm.
       expect(entrypoint).toContain(REQUESTED_RUN[workspace] ?? "this.runScheduled(cron, time)");
       const worker = readFileSync(join(REPO_ROOT, "services", workspace, "src/worker.ts"), "utf8");
       // V Point shares its collection runtime between scheduled RPC and durable owner jobs.

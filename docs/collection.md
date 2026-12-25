@@ -252,10 +252,8 @@ Rules that hold for every collector below:
   [ops-api.md](ops-api.md#collector-execution-adr-0048)); no collector writes
   `operationId` into the terminal on that path. Acceptance is not execution: a
   request is started by the Processor's dispatch lane, and it collects the job's
-  daily scope (for PRESTIA also every statement PDF,
-  [ADR 0042](adr/0042-prestia-bank-worker.md#amendment-2026-12-24-a-requested-run-reads-every-statement);
-  for GLOBAL PASS every offered month,
-  [ADR 0026](adr/0026-collector-unit-coverage.md#amendment-2026-12-24-global-pass-reads-every-offered-month-twice-a-month)),
+  daily scope, and for some sources the whole history as well
+  ([ADR 0158](adr/0158-recent-months-daily.md#what-a-requested-run-reads)),
   not the requested window. See [current status](current-status.md) and
   [schedules](schedules.md).
 
@@ -1922,16 +1920,19 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 | `manifest.json`                    | `collector_manifest` | the collector manifest; each entry names a stored object                     |
 | `<kind>-<basis8>-<sha256>.pdf/zip` | `provider_document`  | validated native PDF / P&L ZIP bytes extracted from the JSON Buffer response |
 
-- `requestedScope`: `full_snapshot`; `account` holds the classic datasets,
+- `requestedScope`: `full_snapshot`, or `unspecified` for a run that skipped
+  older documents. `account` holds the classic datasets,
   and `full-cashflows` holds the additional all-type lists after the classic
   reads finish. Both are kind `collection`; each counts only its own datasets.
   `manifest.json` names no unit (ADR 0021 — it named the unit
   without being counted, so every run failed its seal with
   `run_inventory_incomplete` and was retried each tick until the ADR 0024
   amendment of 2026-09-26 made that refusal a block). No ranges.
-- A successful run declares `coverageStatus: complete`: the collector walks
-  every historical execution and cash-flow page to exhaustion and verifies the
-  provider's own pagination totals before finishing.
+- A successful run declares `coverageStatus: complete`, meaning everything it
+  set out to read: the collector walks every historical execution and cash-flow
+  page to exhaustion and verifies the provider's own pagination totals before
+  finishing. It says nothing about a document the run skipped, which has no
+  unit.
 - The classic execution filter covers retail and exchange spot trades.
   [Executions 0.3.0](observations.md#sbi-vc-trade-spot-venue-and-commission-executions-030)
   checks the spot flags and publishes the venue and stated commission
@@ -1977,6 +1978,13 @@ keep-alive and the daily collection — both unchanged. Terminal source id
 - `transformations`: one `redacted` step per JSON dataset
   (`sbi-vc-trade-worker`); the unredacted envelope carried the session key and
   is not retained. Each PDF/ZIP document states an `extracted` step instead.
+- **Which documents a run downloads**
+  ([ADR 0158](adr/0158-recent-months-daily.md)): a scheduled run takes the
+  report PDFs and P&L ZIPs of the current and the previous basis month. On the
+  1st and the 15th in Tokyo, and when it is requested, it takes every offered
+  one. The indices are read whole and every listed annual report is downloaded
+  each time. A skipped document has no unit. `range` (`recent` or `all`) is in
+  the manifest and the `sbi_vc_collection` log line.
 - Report evidence adds independent year-index, annual-index, per-document and
   CSV-check units. Monthly and P&L indices cover 2018 through the capture's
   Tokyo year; annual zero is explicit complete-empty index evidence. Each listed
