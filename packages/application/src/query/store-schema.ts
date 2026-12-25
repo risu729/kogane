@@ -7,9 +7,9 @@ import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 
 /** Each read, with every table and view it joins that an older store lacks. */
 export const STORE_FEATURES = {
-  /** `/api/v2/card-purchases` (CORE 0047). */
+  /** `/api/v2/card-purchases` (CORE 0047), with the notice mails beside it (CORE 0182). */
   cardPurchases: {
-    tables: ["card_purchase_recognitions"],
+    tables: ["card_purchase_recognitions", "card_use_notice_observations"],
     views: ["current_card_purchase_recognitions", "current_card_purchase_keys"],
   },
   /** Card settlement reconciliation and the ownership review. */
