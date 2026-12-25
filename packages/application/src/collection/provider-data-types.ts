@@ -91,14 +91,14 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     collected("reward_activity", ["jal-mileage-bank-miles-activity"]),
     missing("reward_expiry", 497),
   ],
-  // みずほダイレクト: accounts and balances; ordinary-account history beyond the
-  // first page, term/foreign/global-account contracts and みずほポイント are
-  // not collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
+  // みずほダイレクト: accounts, balances and the ordinary-account history the bank
+  // offers; term/foreign/global-account contracts and みずほポイント are not
+  // collected (docs/sources/mizuho-bank.md, #441). The recent-statement CSV
   // and PDF are kept unchanged as evidence but, by the owner's decision, not
   // parsed, so `document` names no parser (ADR 0136).
   "mizuho-bank": [
     collected("balance", ["mizuho-account-list"]),
-    partial("cash_movement", ["mizuho-ordinary-history"], 1229),
+    collected("cash_movement", ["mizuho-ordinary-history"]),
     // 2026-11-09: registered account lists show no held deposit products; see source notes.
     missing("term_deposit", 1241),
     missing("document", 441),

@@ -43,6 +43,15 @@ import {
   PORTFOLIO_VALUATIONS_PATH,
   readPortfolioValuations,
 } from "./portfolio-valuations-api";
+import {
+  INVESTMENT_INCOME_DETAILS,
+  INVESTMENT_INCOME_VIEWS,
+} from "../../../packages/observation-shared/src/investment-income-contract.ts";
+import {
+  INVESTMENT_INCOME_MAX_OFFSET,
+  INVESTMENT_INCOME_PATH,
+  readInvestmentIncome,
+} from "./investment-income-api";
 import { ASSET_VALUE_DETAILS } from "../../../packages/observation-shared/src/asset-value-contract.ts";
 import { ASSET_VALUE_PATH, readAssetValue } from "./asset-value-api";
 import { HOLDINGS_CHANGE_DETAILS } from "../../../packages/domain/src/holdings-change-summary.ts";
@@ -280,6 +289,21 @@ const TOOLS = {
     capability: "records.read",
     routes: [PORTFOLIO_VALUATIONS_PATH],
     read: (env, params) => readPortfolioValuations(env, query(params)),
+  }),
+  "kogane.investment-income.read": tool({
+    title: "Dividends and sales reported by SBI Securities",
+    description:
+      "SBI証券's own record of `view: dividends` (one item per payment: `date` (the provider's `dispositionDate`), `gross`, `tax` in all, its `incomeTax` and `residentTax`, `net`) or `view: sales` (one item per sale: contract `date`, `settledOn`, `proceeds`, `gainBeforeTax`, `unitPrice`, `averageAcquisitionUnitCost`), from the latest complete history captured at `capturedAt`. Use it for a gain, dividend or tax question instead of adding up trades or cash movements: the same payment is also a cash movement, so never add the two. Each item has `code`, `name`, `accountType` (the provider's code, `NISA_GROWTH` or `SPECIFIC_NORMAL`; whether the latter also covers the general account is not known, so ask before a tax use), `quantity` and `currency`; amounts are the provider's exact text in that currency (US dividends in USD, never converted). An amount it does not state is null, never zero. `from` and `to` (YYYY-MM-DD, inclusive) bound `date`; nothing before `since` is recorded. `detail: summary` (default, unpaged) answers `count`, `first`, `last` and `byYear`: the exact sums per calendar year and currency, null when a row lacks the amount. `detail: full` lists the items newest first, 100 a page. Covers Japanese and US stock dividends and Japanese stock sales, up to `capturedAt` only. Any other sale, any other payment or an account code other than these two is not read and stops its view from updating: compare `capturedAt` with today. `count: 0` with `capturedAt: null` does not say there was none. A gain is before tax and is not a tax result. The same answer as GET /api/v2/investment-income, under records.read and a whole-store read grant. 400 invalid_date, invalid_date_range, invalid_offset or invalid_query. Read-only. Paging (ADR 0128): merge `next.arguments` into the same call until `next` is null; `paging` says how the page ended.",
+    schema: z.strictObject({
+      view: z.enum(INVESTMENT_INCOME_VIEWS),
+      from: ROUTE_TEXT.optional(),
+      to: ROUTE_TEXT.optional(),
+      detail: z.enum(INVESTMENT_INCOME_DETAILS).optional(),
+      offset: offsetUpTo(INVESTMENT_INCOME_MAX_OFFSET).optional(),
+    }),
+    capability: "records.read",
+    routes: [INVESTMENT_INCOME_PATH],
+    read: (env, params) => readInvestmentIncome(env, query(params)),
   }),
   "kogane.events.read": tool({
     title: "Economic activity by basis, and obligations",

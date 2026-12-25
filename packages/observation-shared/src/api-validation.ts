@@ -65,6 +65,16 @@ import {
   validAssetValueAnswer,
   validAssetValueSummary,
 } from "./asset-value-contract.ts";
+import {
+  INVESTMENT_INCOME_PATH,
+  validInvestmentIncomeAnswer,
+  validInvestmentIncomePage,
+  validInvestmentIncomeSummary,
+} from "./investment-income-contract.ts";
+import {
+  PORTFOLIO_VALUATIONS_PATH,
+  validPortfolioValuationsPage,
+} from "./portfolio-valuations-contract.ts";
 import { validReportResponse } from "./report-artifact-contract.ts";
 import { validCollectionQualityResponse } from "./collection-quality-contract.ts";
 import {
@@ -1693,6 +1703,10 @@ const pagesByDetail: Record<string, Record<ReadDetail, Check<unknown>>> = {
   "/api/overview": { full: fullPage(overview), summary: overviewSummary },
   "/api/balances": { full: balanceList, summary: balanceListSummary },
   [ASSET_VALUE_PATH]: { full: validAssetValue, summary: validAssetValueSummary },
+  [INVESTMENT_INCOME_PATH]: {
+    full: validInvestmentIncomePage,
+    summary: validInvestmentIncomeSummary,
+  },
 };
 
 /**
@@ -1800,6 +1814,9 @@ export function validApiResponse(path: string, value: unknown, detail?: ReadDeta
   if (path === "/api/v2/reported-state") return validReportedState(value);
   if (path === "/api/v2/reported-holdings-change") return validReportedHoldingsChangeAnswer(value);
   if (path === ASSET_VALUE_PATH) return validAssetValueAnswer(value);
+  if (path === INVESTMENT_INCOME_PATH) return validInvestmentIncomeAnswer(value);
+  // Only `full` is read by a page; the summary is for an agent.
+  if (path === PORTFOLIO_VALUATIONS_PATH) return validPortfolioValuationsPage(value);
   if (path === "/api/v2/reconstructed-state") return validReconstructedState(value);
   if (path === ECONOMIC_READINESS_PATH) return validEconomicReadinessResult(value);
   if (path === "/api/v2/reports" || path.startsWith("/api/v2/reports/"))

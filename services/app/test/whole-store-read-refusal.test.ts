@@ -34,6 +34,7 @@ const PAGE_READS: Record<PageReadToolName, [AgentCapability[], boolean]> = {
   "kogane.reported-holdings-change.read": [["records.read"], false],
   "kogane.asset-value.read": [["records.read"], false],
   "kogane.portfolio-valuations.read": [["records.read"], false],
+  "kogane.investment-income.read": [["records.read"], false],
   "kogane.events.read": [["records.read"], false],
   "kogane.reports.read": [["records.read"], false],
   "kogane.collection-quality.read": [["evidence.read"], false],
