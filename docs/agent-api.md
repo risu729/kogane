@@ -216,6 +216,7 @@ the other delegated MCP tools are described there too.
 | `kogane.portfolio-valuations.read`       | `POST /api/agent/v1/portfolio-valuations.read`       | `kogane.portfolio-valuations.read`       | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                                                 |
 | `kogane.investment-income.read` | `POST /api/agent/v1/investment-income.read` | `kogane.investment-income.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
 | `kogane.bitcoin-gains.read` | `POST /api/agent/v1/bitcoin-gains.read` | `kogane.bitcoin-gains.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
+| `kogane.holding-gains.read` | `POST /api/agent/v1/holding-gains.read` | `kogane.holding-gains.read` | `records.read` on `"*"` sources and accounts ([below](#ui-read-pages)) |
 | `kogane.events.read`                     | `POST /api/agent/v1/events.read`                     | `kogane.events.read`                     | `records.read` on `"*"` sources and accounts, while `eventsV2` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                     |
 | `kogane.reports.read`                    | `POST /api/agent/v1/reports.read`                    | `kogane.reports.read`                    | `records.read` on `"*"` sources and accounts, while `reportArtifacts` is served ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                              |
 | `kogane.collection-quality.read`         | `POST /api/agent/v1/collection-quality.read`         | `kogane.collection-quality.read`         | `evidence.read` on `"*"` sources and accounts, while its tables exist ([below](#ui-read-pages))                                                                                                                                                                                                                                                                                                                        |
@@ -1312,6 +1313,7 @@ function, so they cannot disagree on a row, a page bound or a refusal code.
 | `kogane.portfolio-valuations.read`     | `GET /api/v2/portfolio-valuations`                                                                                                                          | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.investment-income.read` | `GET /api/v2/investment-income` | `records.read` on `"*"` sources and accounts |
 | `kogane.bitcoin-gains.read` | `GET /api/v2/bitcoin-gains` | `records.read` on `"*"` sources and accounts |
+| `kogane.holding-gains.read` | `GET /api/v2/holding-gains` | `records.read` on `"*"` sources and accounts |
 | `kogane.reports.read`                  | `GET /api/v2/reports`, `/api/v2/reports/{id}`, `/api/v2/reports/{id}/explanation`, while `reportArtifacts` is served; never `/export`                                            | `records.read` on `"*"` sources and accounts                                                    |
 | `kogane.collection-quality.read`       | `GET /api/collection-quality` (and `?view=status`), `/api/collection-quality/{source}`, `/api/collection-quality/{source}/accounts`, while the scheduling and run tables exist   | `evidence.read` on `"*"` sources and accounts                                                   |
 | `kogane.events.read`                   | `GET /api/v2/activity`, `/api/v2/obligations`, while `eventsV2` is served (no screen reads them)                                                                                 | `records.read` on `"*"` sources and accounts                                                    |
@@ -1716,6 +1718,17 @@ with different ones are of different states. More than one account is
 `409 several_accounts`, an unreadable stored row
 `409 bitcoin_record_unreadable`. It is not a tax result: another cost method
 gives other gains.
+
+`kogane.holding-gains.read` takes `{ view, code?, offset? }`, the parameters of
+`GET /api/v2/holding-gains`: what SBI証券 states for each stock it holds
+([gains over time](calculation-and-reports.md#gains-over-time)). `view: latest`
+lists every holding of the newest complete capture of each list, whose times are
+in `captures`; `view: history` needs `code` and lists that stock at the last
+capture of each Tokyo day. An item has `quantity`, `unitCost`, `cost`, `value`
+and `gain` in yen, and in `own` the same in dollars for a US stock. An amount
+the provider does not state is null. Newest first, 100 a page, continued by
+`next.arguments`. `code` with `latest`, or none with `history`, is
+`400 invalid_query`.
 
 `kogane.reported-holdings-change.read` takes `{ from, to, source?, account?,
 detail?, limit?, cursor? }`, the route's parameters
@@ -3316,6 +3329,7 @@ is a regression of ADR 0081 that needs the owner's agreement.
    | `/api/v2/portfolio-valuations` | `kogane.portfolio-valuations.read` ([UI read pages](#ui-read-pages)) |
    | `/api/v2/investment-income` | `kogane.investment-income.read` ([UI read pages](#ui-read-pages)) |
    | `/api/v2/bitcoin-gains` | `kogane.bitcoin-gains.read` ([UI read pages](#ui-read-pages)) |
+   | `/api/v2/holding-gains` | `kogane.holding-gains.read` ([UI read pages](#ui-read-pages)) |
    | `/api/v2/reports`, `/api/v2/reports/:id`, `/api/v2/reports/:id/explanation`                                                                | `kogane.reports.read` ([UI read pages](#ui-read-pages))                                                                                                        |
    | `/api/collection-quality`, `/api/collection-quality/:source`, `/api/collection-quality/:source/accounts`                                   | `kogane.collection-quality.read` ([UI read pages](#ui-read-pages))                                                                                             |
    | `/api/evidence/v1/meta`, `…/sources/:source/runs`, `…/runs/:run/artifacts`, `…/runs/:run/artifacts/:artifact`                              | `kogane.evidence.read` ([UI read pages](#ui-read-pages))                                                                                                       |

@@ -109,6 +109,49 @@ const COIN_DAYS = [
   coinDay(2, "2099-12-26", "0.5", ["480000", "500000", "-20000"]),
   coinDay(1, "2099-12-25", "0.5", ["510000", "500000", "10000"]),
 ];
+const holding = (
+  id: number,
+  date: string,
+  code: string,
+  account: string,
+  [value, gain]: [string, string | null],
+  own: object | null = null,
+) => ({
+  date,
+  capturedAt: `${date}T12:00:00Z`,
+  ref: `position:${id}`,
+  list: own === null ? "domestic" : "foreign",
+  code,
+  name: `合成銘柄 ${code}`,
+  account,
+  quantity: "100",
+  unitCost: "1000",
+  cost: gain === null ? null : "100000",
+  value,
+  gain,
+  own,
+});
+const HOLDINGS = [
+  holding(31, "2099-12-30", "9001", "growth-investment", ["120000", "20000"]),
+  holding(32, "2099-12-30", "9001", "specific", ["90000", "-10000"]),
+  holding(33, "2099-12-30", "ZZZ", "NORMAL", ["150000", "50000"], {
+    currency: "USD",
+    unitCost: "10",
+    cost: "1000",
+    value: "1020.5",
+    gain: "20.5",
+  }),
+];
+const HOLDING_DAYS: Record<string, unknown[]> = {
+  "9001": [
+    holding(31, "2099-12-30", "9001", "growth-investment", ["120000", "20000"]),
+    holding(32, "2099-12-30", "9001", "specific", ["90000", "-10000"]),
+    holding(29, "2099-12-29", "9001", "specific", ["95000", "-5000"]),
+    // A day whose gain is not stated is no point.
+    holding(28, "2099-12-28", "9001", "specific", ["95000", null]),
+  ],
+  ZZZ: [HOLDINGS[2]!],
+};
 const fill = (id: number, quantity: string, commission = "0") => ({
   ref: `transaction:${id}`,
   quantity,
@@ -220,6 +263,21 @@ describe.if(runnable)("gains over time", () => {
             ...paged(items, url, size),
           };
           expect(validApiResponse(url.pathname, answer, "full")).toBe(true);
+          return Response.json(answer);
+        }
+        if (url.pathname === "/api/v2/holding-gains") {
+          const code = url.searchParams.get("code");
+          const answer = {
+            apiVersion: 2,
+            source: "sbi-securities",
+            view: url.searchParams.get("view"),
+            code,
+            captures: empty
+              ? { domestic: null, foreign: null }
+              : { domestic: CAPTURED, foreign: CAPTURED },
+            ...paged(empty ? [] : code === null ? HOLDINGS : HOLDING_DAYS[code]!, url, 100),
+          };
+          expect(validApiResponse(url.pathname, answer)).toBe(true);
           return Response.json(answer);
         }
         if (url.pathname === "/api/v2/bitcoin-gains") {
@@ -343,7 +401,9 @@ describe.if(runnable)("gains over time", () => {
     // The table holds the running total behind each row, and the page names the capture.
     expect(await sales.getByRole("row").nth(1).innerText()).toContain("12,000 円");
     expect(await sales.getByRole("row").nth(2).innerText()).toContain("20,000 円");
-    expect(await page.getByText("2099/12/31 6:00 に取得した記録です。").count()).toBe(2);
+    expect(await page.getByText("SBI証券から 2099/12/31 6:00 に取得した記録です。").count()).toBe(
+      2,
+    );
     await page.close();
   });
 
@@ -354,6 +414,28 @@ describe.if(runnable)("gains over time", () => {
       page.getByRole("slider", { name }).getAttribute("aria-valuetext");
     expect(await value(/^売って確定した損益の積み上げ（円/u)).toContain(" 12,000 円");
     expect(await value(/^売って確定した損益の積み上げ（ドル/u)).toContain(" 3.5 USD");
+    await page.close();
+  });
+
+  test("lists each stock, the largest first, and draws the chosen one", async () => {
+    const page = await open();
+    const list = page.getByRole("region", { name: "銘柄ごとの一覧" });
+    const first = await list.getByRole("row").nth(1).innerText();
+    expect(first).toContain("ZZZ 合成銘柄 ZZZ");
+    expect(first).toContain("50,000 円");
+    expect(first).toContain("20.5 USD");
+    // The largest is drawn until another is chosen.
+    await page.getByRole("slider", { name: /^ZZZ 合成銘柄 ZZZ の含み損益/u }).waitFor();
+    await list.getByRole("button", { name: "9001 合成銘柄 9001（specific）の推移を見る" }).click();
+    const chart = page.getByRole("slider", { name: /^9001 合成銘柄 9001 の含み損益/u });
+    // Only the days of the chosen account.
+    expect(await chart.getAttribute("aria-valuemax")).toBe("2");
+    expect(await chart.getAttribute("aria-valuetext")).toBe("2099-12-30: 含み損益 -10,000 円");
+    expect(await list.locator('button[aria-pressed="true"]').count()).toBe(1);
+    // The table under the chart has the day whose gain is not stated too.
+    await page.getByText("この銘柄の日ごとの数字 3 日分").click();
+    const days = page.getByRole("region", { name: "銘柄の日ごとの数字" });
+    expect(await days.getByRole("row").nth(3).innerText()).toContain("記録なし");
     await page.close();
   });
 
@@ -429,6 +511,7 @@ describe.if(runnable)("gains over time", () => {
     await page.getByText("売却の記録はありません。").waitFor();
     await page.getByText("配当の記録はありません。").waitFor();
     await page.getByText("BTC の残高の記録がまだありません。").waitFor();
+    await page.getByText("SBI証券の持ち株の記録がまだありません。").waitFor();
     await page.getByText("BTC の売買の記録はありません。").waitFor();
     expect(await page.getByRole("slider").count()).toBe(0);
     await page.close();
