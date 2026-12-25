@@ -41,6 +41,7 @@ import {
   valuationRow,
 } from "./mappers";
 import {
+  type ContextRecords,
   type ObservationReader,
   type ParsingHealth,
   type PublicationMarks,
@@ -132,7 +133,19 @@ export function createObservationReader(
     return (await list<UnitUpdateSqlRow>(UNIT_UPDATES_SQL)).map(unitUpdateSummary);
   }
 
+  async function readSources(): Promise<Overview["sources"]> {
+    return (await list<OverviewSourceSqlRow>(OVERVIEW_SOURCES_SQL)).map(overviewSource);
+  }
+
+  async function readParseRuns(): Promise<Overview["parseRuns"]> {
+    return (await list<OverviewParseRunSqlRow>(OVERVIEW_PARSE_RUNS_SQL)).map(overviewParseRun);
+  }
+
   return {
+    async contextRecords(): Promise<ContextRecords> {
+      return { sources: await readSources(), parseRuns: await readParseRuns() };
+    },
+
     async overview(): Promise<Overview> {
       const counts = await Promise.all(
         COUNTED_RELATIONS.map(async ([table, relation]) => ({
@@ -140,13 +153,11 @@ export function createObservationReader(
           rows: (await one<{ n: number }>(countSql(relation)))!.n,
         })),
       );
-      const sources = (await list<OverviewSourceSqlRow>(OVERVIEW_SOURCES_SQL)).map(overviewSource);
+      const sources = await readSources();
       const fetchRuns = (await list<OverviewFetchRunSqlRow>(OVERVIEW_FETCH_RUNS_SQL)).map(
         overviewFetchRun,
       );
-      const parseRuns = (await list<OverviewParseRunSqlRow>(OVERVIEW_PARSE_RUNS_SQL)).map(
-        overviewParseRun,
-      );
+      const parseRuns = await readParseRuns();
       // Absent, not empty, while every dataset is on the run scope: the
       // response shape of today's datasets is unchanged (D13/PR-14).
       const unitUpdates = await readUnitUpdates();

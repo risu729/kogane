@@ -140,8 +140,16 @@ export interface SourceFetchRunCount {
   run_count: number;
 }
 
+/** The parts of the overview a query context is opened from. */
+export type ContextRecords = Pick<Overview, "sources" | "parseRuns">;
+
 export interface ObservationReader {
   overview(): Promise<Overview>;
+  /**
+   * `overview()` without its whole-store row counts, runs and unit updates: an
+   * agent opens a context on every call, and no context reads those.
+   */
+  contextRecords(): Promise<ContextRecords>;
   /**
    * The exact number of visible fetch runs of each listed source, over each
    * source's whole history: no window, and no run of an unlisted source is

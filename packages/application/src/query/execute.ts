@@ -136,8 +136,8 @@ export interface QueryExecution {
    * observation rows behind it or rows that no longer describe the context.
    */
   projection?: HoldingsProjection | undefined;
-  /** The overview the context was opened from; reused so a query reads it once. */
-  overview: Overview;
+  /** The sources the context was opened from; reused so a query reads them once. */
+  overview: Pick<Overview, "sources">;
 }
 
 /**
