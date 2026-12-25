@@ -1,6 +1,6 @@
 # Credential Delivery
 
-[ADR 0158](adr/0158-collector-logins-from-recludat.md) replaces this page's
+[ADR 0160](adr/0160-collector-logins-from-recludat.md) replaces this page's
 decision for collector logins: a collector will read its login from Recludat
 when it signs in. Nothing is built yet, and collectors that already run keep
 their logins in Worker secrets. The rest of this page is the earlier Vpass

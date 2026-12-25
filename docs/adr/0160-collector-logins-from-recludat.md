@@ -1,4 +1,4 @@
-# ADR 0158 – Collectors read their login from Recludat at sign-in
+# ADR 0160 – Collectors read their login from Recludat at sign-in
 
 - Status: proposed until the PR merges. The owner chose the connection form
   (decision 1: a Worker binding only, the address in Kogane's configuration, no
