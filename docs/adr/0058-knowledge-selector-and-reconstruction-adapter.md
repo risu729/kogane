@@ -714,3 +714,13 @@ query", the request rule of the 2026-10-09 amendment ("several, `accounts` …
 are `scope_unsupported`") and the one-account scope in both Limits sections.
 Everything else here, the selection, the B adapter, the bounds and the cut
 rules, is unchanged.
+
+## Amendment 2026-12-24: holdings by trade date
+
+- Status: accepted
+- Decided in: [ADR 0157](0157-trade-events.md#holdings-by-trade-date)
+
+The query answers `basis=trade-date` as well as `cash`, with schema
+`reconstructed-state-query-v4`. This replaces "cash basis only" and "balances
+only" in "The query" and in both Limits sections. `positions_not_folded` is now
+a reason of cash answers only and points to the other basis.

@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 import {
   LATE_UNAVAILABLE_REASONS,
   RECONSTRUCTION_ACCOUNTS_MAX,
+  RECONSTRUCTED_STATE_BASES,
   RECONSTRUCTED_STATE_QUERY_SCHEMA,
   RECONSTRUCTED_STATE_REASONS,
   RECONSTRUCTED_STATE_STATUS_REASONS,
@@ -18,6 +19,7 @@ import {
   reconstructedStateOutcome,
   reconstructedStateWorlds,
   WORLD_BANK,
+  WORLD_BROKER,
   WORLD_CARD,
   WORLD_EMPTY_LOG,
   WORLD_FROM,
@@ -36,6 +38,7 @@ import {
   RECONSTRUCTED_STATE_LATE_UNAVAILABLE,
   RECONSTRUCTED_STATE_STATUS_GROUPS,
   RECONSTRUCTED_STATE_WIRE_ACCOUNTS_MAX,
+  RECONSTRUCTED_STATE_WIRE_BASES,
   RECONSTRUCTED_STATE_QUERY_SCHEMA as WIRE_SCHEMA,
   RECONSTRUCTED_STATE_WIRE_REASONS,
   RECONSTRUCTED_STATE_WIRE_STATUSES,
@@ -55,7 +58,10 @@ const PATH = "/api/v2/reconstructed-state";
 const NOW = "2026-04-30T00:00:00.000Z";
 
 async function answer(...accounts: string[]) {
-  const search = new URLSearchParams();
+  return answerOn("cash", ...accounts);
+}
+async function answerOn(basis: string, ...accounts: string[]) {
+  const search = new URLSearchParams({ basis });
   for (const account of accounts) search.append("account", account);
   search.set("from", WORLD_FROM);
   search.set("to", WORLD_TO);
@@ -73,6 +79,41 @@ describe("reconstructed state HTTP contract", () => {
       [WORLD_BANK, WORLD_CARD],
     ])
       expect([scope, validApiResponse(PATH, await answer(...scope))]).toEqual([scope, true]);
+  });
+
+  test("an answer has one basis throughout, and a holdings answer leaves none out", async () => {
+    expect([...RECONSTRUCTED_STATE_WIRE_BASES]).toEqual([...RECONSTRUCTED_STATE_BASES]);
+    const holdings = await answerOn("trade-date", WORLD_BROKER);
+    const cash = await answer(WORLD_BROKER);
+    expect(validApiResponse(PATH, holdings)).toBe(true);
+    expect(validApiResponse(PATH, cash)).toBe(true);
+    expect(cash.reported!.positionsNotFolded).toBeGreaterThan(0);
+    const mutate = (body: object, change: (copy: Record<string, any>) => void): boolean => {
+      const copy = structuredClone(body) as Record<string, any>;
+      change(copy);
+      return validReconstructedState(copy);
+    };
+    for (const change of [
+      (copy: Record<string, any>) => (copy["basis"] = "cash"),
+      (copy: Record<string, any>) => (copy["basis"] = "settlement-date"),
+      (copy: Record<string, any>) => (copy["reconstruction"]["basis"] = "cash"),
+      (copy: Record<string, any>) => (copy["manifest"]["basis"] = "cash"),
+      (copy: Record<string, any>) => (copy["reported"]["positionsNotFolded"] = 1),
+      (copy: Record<string, any>) => delete copy["manifest"]["instrumentUnits"],
+      (copy: Record<string, any>) => delete copy["manifest"]["tradeDateLeads"],
+      // One identifier is one instrument, and a holding is not a balance.
+      (copy: Record<string, any>) =>
+        copy["manifest"]["instrumentUnits"].push(copy["manifest"]["instrumentUnits"][0]),
+      (copy: Record<string, any>) => (copy["reconstruction"]["cells"][0]["measure"] = "balance"),
+      // What was left out is counted exactly when it is named.
+      (copy: Record<string, any>) => (copy["reported"]["balancesNotFolded"] = 1),
+      (copy: Record<string, any>) => copy["reasons"].push("positions_not_folded"),
+    ])
+      expect(mutate(holdings, change)).toBe(false);
+    // A cash answer restates no trade.
+    expect(mutate(cash, (copy) => copy["manifest"]["instrumentUnits"].push(["a", "b"]))).toBe(
+      false,
+    );
   });
 
   test("a scope is named once, sorted, the same in the answer, the fold and the manifest", async () => {
@@ -294,17 +335,20 @@ describe("reconstructed state HTTP contract", () => {
       name: "notFound",
       path: "/reconstruction/acct",
     });
-    const base = { accounts: [WORLD_BANK], from: WORLD_FROM, to: WORLD_TO };
+    const base = { accounts: [WORLD_BANK], from: WORLD_FROM, to: WORLD_TO, basis: "cash" as const };
     expect(reconstructedStateSearch({ ...base, cut: { kind: "latest" } }).toString()).toBe(
-      `account=${WORLD_BANK}&from=${WORLD_FROM}&to=${WORLD_TO}`,
+      `account=${WORLD_BANK}&from=${WORLD_FROM}&to=${WORLD_TO}&basis=cash`,
     );
     expect(
       reconstructedStateSearch({
         ...base,
         accounts: [WORLD_CARD, WORLD_BANK],
+        basis: "trade-date",
         cut: { kind: "latest" },
       }).toString(),
-    ).toBe(`account=${WORLD_CARD}&account=${WORLD_BANK}&from=${WORLD_FROM}&to=${WORLD_TO}`);
+    ).toBe(
+      `account=${WORLD_CARD}&account=${WORLD_BANK}&from=${WORLD_FROM}&to=${WORLD_TO}&basis=trade-date`,
+    );
     expect(
       reconstructedStateSearch({
         ...base,
@@ -321,13 +365,11 @@ describe("reconstructed state HTTP contract", () => {
 
   test("the form refuses a date that is not a calendar day, as the route does", () => {
     const today = "2026-04-30";
-    const latest = { kind: "latest" } as const;
-    expect(
-      formProblem({ accounts: ["acct"], from: "2026-03-01", to: "2026-03-31", cut: latest }, today),
-    ).toBeNull();
-    expect(
-      formProblem({ accounts: ["acct"], from: "2024-02-29", to: "2024-03-01", cut: latest }, today),
-    ).toBeNull();
+    const draft = { accounts: ["acct"], basis: "cash", cut: { kind: "latest" } } as const;
+    const problem = (from: string, to: string) =>
+      formProblem({ ...draft, accounts: [...draft.accounts], from, to }, today);
+    expect(problem("2026-03-01", "2026-03-31")).toBeNull();
+    expect(problem("2024-02-29", "2024-03-01")).toBeNull();
     const impossible: [string, string][] = [
       ["2026-02-30", "2026-03-10"],
       ["2026-02-01", "2026-02-29"],
@@ -337,8 +379,6 @@ describe("reconstructed state HTTP contract", () => {
       ["2026-03-01", "2026-13-01"],
     ];
     for (const [from, to] of impossible)
-      expect(formProblem({ accounts: ["acct"], from, to, cut: latest }, today)).toBe(
-        "日付を 2026-03-31 のように指定してください。",
-      );
+      expect(problem(from, to)).toBe("日付を 2026-03-31 のように指定してください。");
   });
 });

@@ -3,7 +3,12 @@ import { accountsOf, formProblem } from "../src/reconstruction-form.ts";
 import type { ReconstructedStateQuery } from "../src/reconstructed-state-api.ts";
 
 const TODAY = "2400-01-01";
-const BASE = { accounts: ["synthetic-account"], from: "2026-03-01", to: "2026-03-31" };
+const BASE = {
+  accounts: ["synthetic-account"],
+  from: "2026-03-01",
+  to: "2026-03-31",
+  basis: "cash",
+} satisfies Partial<ReconstructedStateQuery>;
 const INSTANT_PROBLEM = "時刻を 2026-04-01T00:00:00Z のように UTC で入力してください。";
 const SEQUENCE_PROBLEM = "コミット番号は1以上の整数で入力してください。";
 const pad = (value: number) => String(value).padStart(2, "0");
