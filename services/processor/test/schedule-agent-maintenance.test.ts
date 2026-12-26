@@ -126,6 +126,7 @@ beforeAll(async () => {
     .prepare("UPDATE provider_maintenance_references SET reference_url=?,status='not-found'")
     .bind(REFERENCE)
     .run();
+  await db.prepare("DELETE FROM provider_maintenance_references WHERE source='prestia-bank'").run();
 }, 30000);
 afterAll(async () => {
   await mf?.dispose();
@@ -774,7 +775,7 @@ test("the budget count reads the rewritten partial index, without table statisti
 });
 
 test("a source without a registered maintenance reference takes no delegated rule", async () => {
-  // No reference was ever registered for this source (CORE 0066 invents none).
+  // Every scheduled source has a row since CORE 0189; the setup took this one away.
   expect(await write(rule("prestia-bank"))).toEqual({
     status: 400,
     body: { error: "invalid_reference" },
@@ -1304,6 +1305,7 @@ describe("prepare and write share one validation (the contract plan slice S3 bui
       )
       .run(REFERENCE);
     sqlite.query("UPDATE provider_maintenance_references SET reference_url=?").run(REFERENCE);
+    sqlite.query("DELETE FROM provider_maintenance_references WHERE source='prestia-bank'").run();
     const env = {
       DB: sqliteD1(sqlite),
       SCHEDULE_ALARMS: { getByName: () => ({ reconcile: async () => null }) },

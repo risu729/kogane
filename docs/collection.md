@@ -485,7 +485,7 @@ carried over unchanged, so no capture is parsed twice.
 | `collection-summary.json`                                                                 | `collector_summary`          |
 | `realised-gains-response.json`, `realised-gains-YYYY.json` (realised-gains run)           | `provider_response`          |
 | `realised-gains.csv` (realised-gains run)                                                 | `provider_export`            |
-| `delivered-documents.json` (documents run)                                                | `provider_response`          |
+| `delivered-documents.json`, `delivered-documents-NNNN.json` (documents run)               | `provider_response`          |
 | `delivered-document-NNNN.pdf` (documents run)                                             | `provider_export`            |
 | `manifest.json`                                                                           | `collector_manifest`         |
 
@@ -577,11 +577,10 @@ was fixed name their own run ID as `attemptId`, an attempt no other run
 carries, and stay as stored. The realised-gains run has no `request-window`
 (`full_snapshot` with null bounds); its units are
 `realised-evidence` and `realised-year-YYYY` for what it stored. The documents
-run requests the five-year `date_range` ending yesterday, and each stored PDF
+run requests the `date_range` from 2001-12-24 to yesterday, and each stored PDF
 has its own complete `document` unit (`delivered-document-NNNN`) with a unit
-`terminal` report. A complete read is a `success` run with `partial` run
-coverage and complete units, because retention beyond the five years is
-unproved; a stopped read is `partial` (`failed` when it stored nothing)
+`terminal` report. A complete read is a `success` run with `complete` coverage;
+a stopped read is `partial` (`failed` when it stored nothing)
 (`sonyBankRunPlan`, `src/shared-collection.ts`).
 
 In every run with an artifact, `manifest.json` is the collector manifest with
@@ -914,9 +913,9 @@ independent unit policy and the limits on accounting use.
 The [Worker](../services/collector-jal-mileage-bank/README.md) signs in once
 in a fresh Browser Run session, where Recludat signs the page's passkey request
 ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), and reads the
-[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). CORE
-0173 seeds a disabled daily job at 08:10 JST. A one-time password request stops
-the run.
+[mileage detail page](sources/jal.md#mileage-detail-page-2026-12-24-utc). The
+daily job runs at 08:10 JST, enabled on 2026-12-25 UTC after two requested runs;
+CORE 0173 seeded it disabled. A one-time password request stops the run.
 
 Terminal source `jal-mileage-bank` registers under CORE source `jal`. Producer
 `collector-jal-mileage-bank` publishes `miles-balance` (`miles-balance.json`)
@@ -933,10 +932,11 @@ says that no mile expires, the balance is still stored and the run logs
 
 The [Worker](../services/collector-recruit/README.md) reads two balance pages of
 `point.recruit.co.jp` with a fresh Browser Run session each
-([ADR 0160](adr/0160-collector-logins-from-recludat.md)). CORE 0170 seeds two
-disabled daily jobs, `recruit-point` at 07:50 and `ponta` at 08:05 JST. Each run
-signs in once with a passkey signature from Recludat and stops on any other
-page.
+([ADR 0160](adr/0160-collector-logins-from-recludat.md)). Two daily jobs run,
+`recruit-point` at 07:50 and `ponta` at 08:05 JST. CORE 0170 seeded them
+disabled, and they were enabled on 2026-12-25 UTC after a requested run of each.
+Each run signs in once with a passkey signature from Recludat and stops on any
+other page.
 
 | Source and connection | Producer                  | Unit       | Artifact        |
 | --------------------- | ------------------------- | ---------- | --------------- |
@@ -1052,7 +1052,7 @@ was fixed name `<session>-credit` there, a session no other run of the
 collection carries, and stay as stored. The new credit sanitizer explicitly
 keeps observed Authori financial keys while removing authentication/card
 references; statement sanitizer v1 output remains unchanged. Registration v8
-maps only these two new JSON keys to `credit-snapshot`; versions v1-v7 keep
+maps these two JSON keys to `credit-snapshot`; versions v1-v7 keep
 their old meaning.
 
 The `vpass-credit-snapshot` 1.0.2 reader accepts only the observed normal
@@ -1074,6 +1074,13 @@ not discard a successful card snapshot. Exact installment precision remains
 unobserved, so the existing `balance` catalogue entry stays partial under
 [#1256](https://github.com/risu729/kogane/issues/1256).
 See the [dated source observation](sources/vpass.md).
+
+The credit run also stores `credit/benefit.json`, the card settings answer
+reduced to its yearly benefit meter, as dataset `benefit-progress`.
+`vpass-benefit-progress` publishes the spending counted so far as a period
+total, never a balance
+([ADR 0105 amendment](adr/0105-vpass-reported-credit-snapshots.md#amendment-2026-12-24-yearly-benefit-progress-in-the-credit-run)).
+
 The table below describes statement runs.
 
 | Artifact key                             | Role                         | Unit                  |
@@ -1319,7 +1326,7 @@ the original mail. There is no schedule: a run exists only when a mail arrives,
 so a day without one says nothing. The collection quality summary still counts
 the days since the last run and calls the source `stale` after three.
 
-### `v-point-pay-email` (Fumi offer and Email route of `services/collector-vpoint`)
+### `v-point-pay-email` (Fumi offer to `services/collector-vpoint`)
 
 A run has `normalized-event.json` and one source artifact, which depends on the
 path the notice took.
@@ -1327,7 +1334,7 @@ path the notice took.
 | Artifact key            | Role                | Bytes                                                                     |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `fumi-offer-input.json` | `collector_derived` | Fumi offer: the exact offered input, source identity and manifest version |
-| `notification.eml`      | `user_capture`      | Email route: the notification message exactly as it arrived               |
+| `notification.eml`      | `user_capture`      | Email route, until 2026-12-24: the notification message as it arrived     |
 | `normalized-event.json` | `collector_derived` | the parsed event with its source provenance                               |
 
 **Fumi offer**
@@ -1342,8 +1349,11 @@ is a `reencoded` step with no input (ADR 0021), and `normalized-event.json` is
 extracted from it. Each offer logs `vpoint-pay-notice-offer` with the answer, a
 closed reason and the terminal key.
 
-**Email route.** The rest of this section describes mail that the
-`kogane-vpoint-pay` rule delivers to the Worker's `email()` handler.
+**Email route, until 2026-12-24.** The rest of this section describes the runs
+stored while the `kogane-vpoint-pay` rule delivered mail to the Worker's
+`email()` handler. The rule and the handler are gone
+([ADR 0115](adr/0115-v-point-pay-email-sender-and-recipient-checks.md),
+amendment 2026-12-25); the runs stay and are read as before.
 
 Sanitizer: the envelope recipient must match `VPOINT_PAY_EMAIL_RECIPIENT` (this
 is the only recipient check; the parser records the recipient but does not
@@ -1385,9 +1395,8 @@ the `vpoint-pay-email-persisted` log line records `terminalOutcome: conflict`
 and the existing `terminalKey`, and the failed delivery needs no repair.
 
 `acquisitionSessionRef` is `email-<sha256 of the message as it arrived>` on the
-notification run, and the same value on the V Point run that the same delivered
-mail triggers through the email-code path. One session, two sources, two runs,
-neither merged into the other (G1-16, 03 §3).
+notification run. A V Point run that an authentication mail started carries the
+same form of that mail (G1-16, 03 §3).
 
 ### `mobile-suica` (`services/collector-mobile-suica`)
 
@@ -2046,7 +2055,8 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   Tokyo year; annual zero is explicit complete-empty index evidence. Each listed
   annual report is stored in its own unit under the key
   `annual-report-YYYYMMDD-<sha256>.pdf`, registered without a dataset or parser.
-  Daily reports and valuation history remain uncollected.
+  Daily reports remain uncollected. The month-end values in the monthly PDFs are
+  the only valuation history read; the P&L CSV's prices are not.
   `report-month-list-YYYY-page-NNNN`, `report-pnl-list-YYYY`,
   `report-annual-list-page-0001` and the P&L comparison JSON stay raw evidence.
   The document datasets are `monthly-report-pdf` and `pnl-data-zip`, with
@@ -2294,12 +2304,12 @@ preserve older collected years and replace repeated annual revisions. Core
 history, realised evidence and foreign-document evidence have separate terminal
 runs with one acquisition-session reference; every persisted run ID is returned.
 
-The observed five-year foreign-document query archives its offered PDFs by
-content hash in private DATA. Full retention and pagination beyond ten documents
-remain unconfirmed, and fund document access is unavailable for the observed
-account. A complete document read is a `success` run with `partial` coverage; no
-unsupported list is treated as empty. See
-[Sony source evidence](sources/sony-bank.md) and
+The foreign-deposit document query asks from 2001-12-24, before the account's
+first foreign-deposit entry, reads all pages of ten and archives the offered
+PDFs by content hash in private DATA. A list whose pages do not add up to the
+stated total, or one of more than 100 documents, stops before the first PDF.
+Fund document access is unavailable for the observed account, and that is not
+treated as an empty list. See [Sony source evidence](sources/sony-bank.md) and
 [ADR 0100](adr/0100-sony-realised-gains-documents.md).
 
 ### SBI supplementary publication boundaries

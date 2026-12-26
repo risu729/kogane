@@ -109,7 +109,7 @@ const LAST_LEGACY_MIGRATION = 26;
  * unpublished, as the publish batch would have (ADR 0162). */
 const LATER_WRITER_MIGRATIONS = [
   "0188_publish_candidate_parses.sql",
-  "0189_drop_release_candidates.sql",
+  "0191_drop_release_candidates.sql",
 ];
 
 const PREDICATE = /superseded_by_parse_run_id\s+IS\s+NULL/giu;

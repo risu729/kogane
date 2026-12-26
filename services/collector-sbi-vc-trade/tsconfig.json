@@ -4,6 +4,8 @@
     "module": "ESNext",
     "lib": ["ES2022", "WebWorker"],
     "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,

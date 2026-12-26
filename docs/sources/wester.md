@@ -479,7 +479,9 @@ was used.
   ([ADR 0140](../adr/0140-login-notice-correlation.md)) is not built.
 
 Unverified: a sign-in from Browser Run, a verification step for a new browser,
-the session's lifetime, and the provider's maintenance windows.
+and the session's lifetime. The provider's
+[maintenance page](https://www.jr-odekake.net/mainte.html) lists dated nights
+([schedules](../schedules.md)).
 
 The [collector](../../services/collector-wester-points/README.md) uses this
 route
@@ -511,11 +513,17 @@ user verification and without a list of credentials. The answer goes to
 [a replacement for typing the password](https://support-faq.westjr.co.jp/westjr/faq/show/2560?site_domain=default)
 and asks for a one-time password
 [each time its passkey page is opened](https://support-faq.westjr.co.jp/westjr/faq/show/2567?site_domain=default).
-Whether a passkey sign-in skips the code is not stated.
+Whether a passkey sign-in skips the code is not stated; the run below shows that
+it does.
 
 The owner chose the passkey that day. The
 [collector](../../services/collector-wester-points/README.md) answers the
 page's own request with a signature from Recludat
 ([ADR 0160](../adr/0160-collector-logins-from-recludat.md#amendment-2026-12-25-utc--the-field-also-says-what-a-worker-gets))
-and presses nothing. The schedule stays disabled until one run has shown the
-points page.
+and presses nothing.
+
+The first run with the passkey, at 20:27 UTC the same day, signed in and was
+asked for no code. The page posted the signature once to
+`/web/v1/login/do_login_passkey`, which redirected through
+`/oauth2/v1/frontservce/callback` to `clubj.jr-odekake.net` and on to the points
+page within four seconds.

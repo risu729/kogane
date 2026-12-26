@@ -45,7 +45,7 @@ transaction; but a reader can no longer confuse them.
 `publication_events` — append-only: `fetch_artifact_id`, `parser_name`,
 `previous_parse_run_id` (NULL for a first publication), `new_parse_run_id`,
 `kind` (`normal` | `activation` | `rollback` | `backfill` | `repair`), `actor`
-(`pipeline`, `migration:0026`, `migration:0188`, `migration:0189`, or an
+(`pipeline`, `migration:0026`, `migration:0188`, `migration:0191`, or an
 operator id), `reason`, `occurred_at`. A trigger requires the new run to be
 `ok`.
 
@@ -190,7 +190,7 @@ the replay-plan estimate and `/status` freshness kept reading
   review;
 - `packages/storage-d1/migrations/core/*.sql` may state it only up to 0026, the
   migration that introduced the projection and backfilled it from that rule, and
-  in 0188 and 0189, which published the remaining unpublished results;
+  in 0188 and 0191, which published the remaining unpublished results;
 - `status = 'ok'` outside tests appears only in the reviewed writers and the
   named concept, again with exact counts: it is the execution-attempt fact,
   never the publication fact.
@@ -208,7 +208,7 @@ leave it out, and that `publication_gate_mismatches` lists it. Adopting it
 through the same pointer move the writer performs flips exactly those paths.
 
 `/publication/consistency` and `/publication/repair` read
-`publication_gate_gaps`, which since migration 0189 is every row of
+`publication_gate_gaps`, which since migration 0191 is every row of
 `publication_gate_mismatches`. No writer stores such a run on purpose, so the
 repair publishes it.
 
@@ -247,7 +247,7 @@ production Worker rollback.
 
 - Worker rollback targets must be at or above the [rollback floor](ci-cd.md).
   A build with the removed candidate code is below it: it reads tables that
-  migration 0189 dropped.
+  migration 0191 dropped.
 - Rolling back migrations 0026 and 0036 is neither needed nor supported: they
   only add, and nothing depends on their absence.
 

@@ -436,11 +436,9 @@ Read from the public script of the sign-in page, not observed in a run:
   `ワンタイムパスワード入力`. The other headings that the collector takes for a
   verification request, such as `本人確認`, are guesses.
 
-Still open until the first runs: whether the passkey works from Cloudflare with
-a signature made outside the browser, which then reports no platform
-authenticator of its own,
-whether its counter of 0 is accepted repeatedly, and whether the way back to the
-detail page posts more than once to one address.
+The passkey works from Cloudflare with a signature made outside the browser, and
+its counter of 0 is accepted repeatedly
+([first sign-ins](#first-sign-ins-from-browser-run-2026-12-25-utc)).
 
 No regular maintenance window was found. JAL's
 [maintenance page](https://www.jal.co.jp/ch/ja/system-maintenance/index.html)
@@ -459,7 +457,7 @@ page for Japan refused the request and was not read.
 [JMB's terms](https://www.jal.co.jp/jalmile/kiyaku/kiyaku_content.html) require
 the member to keep the password from others. The collector uses no password.
 
-### First sign-in from Browser Run, 2026-12-25 UTC
+### First sign-ins from Browser Run, 2026-12-25 UTC
 
 One requested collection ran at 16:31 UTC. The passkey form opened, the number
 was sent once, JAL asked for the passkey and Recludat signed the request. The
@@ -469,8 +467,11 @@ two requests then stopped the third. The run ended as `login-unconfirmed`. JAL
 answered `CO-SC0001` both times, refused nothing and asked for no code. What the
 page's own request holds was not recorded.
 
-The limit now counts the request with the signature apart from the others.
-Whether JAL accepts the signature is still open.
+The limit now counts the request with the signature apart from the others. With
+it, the runs at 18:05 and 18:22 UTC signed in, were asked for no code and stored
+the balance and 13 months each. The page made its three requests to the login
+API, and the detail page followed the signature within three seconds. At 18:31
+UTC the same passkey still signed in from the owner's own browser.
 
 ## Mileage activity, 2026-12-25 UTC
 

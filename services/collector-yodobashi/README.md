@@ -104,6 +104,10 @@ outcome of the balance.
 
 ## First production check
 
+The collector is on hold since 2026-12-25
+([ADR 0144](../../docs/adr/0144-yodobashi-gold-point.md#amendment-2026-12-25-utc--the-browsers-name)).
+Request nothing before the owner reopens it.
+
 1. [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
    has to list the ID of this Worker, and the vault item has to release the
    login to it: `<Worker ID>+username+password` in the field `kogane`. A Worker

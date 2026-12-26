@@ -1,5 +1,6 @@
 import { sonyBankDocumentMetadata } from "./sony-document-metadata.ts";
 import { sonyBankRealisedGains } from "./sony-realised-gains.ts";
+import { vpassBenefitProgress } from "./vpass-benefit.ts";
 import { vpassCreditSnapshot } from "./vpass-credit.ts";
 import { sbiIncomePayments, sbiRealisedGains } from "./sbi-income-history.ts";
 import type { Parser } from "../types.ts";
@@ -72,6 +73,7 @@ import { sbiVcCashflows } from "./sbi-vc-cashflows.ts";
 import { sbiVcDocuments } from "./sbi-vc-documents.ts";
 import { sbiDocuments } from "./sbi-documents.ts";
 import { sbiVcExecutions } from "./sbi-vc-executions.ts";
+import { sbiVcMonthEndValuations } from "./sbi-vc-month-end-valuations.ts";
 import { sbiVcPositionSummary } from "./sbi-vc-position-summary.ts";
 import { smbcDirectBalance, smbcDirectTransactions } from "./smbc-direct.ts";
 import { smbcForeignOrdinaryBalance, smbcForeignOrdinaryHistory } from "./smbc-foreign-ordinary.ts";
@@ -143,6 +145,7 @@ export const PARSERS: readonly Parser[] = [
   sbiVcExecutions,
   sbiVcCashflows,
   sbiVcDocuments,
+  sbiVcMonthEndValuations,
   smbcDirectBalance,
   smbcDirectTransactions,
   smbcForeignOrdinaryBalance,
@@ -163,6 +166,7 @@ export const PARSERS: readonly Parser[] = [
   vPointPayNotificationEvent,
   vpassStatementPage,
   vpassCreditSnapshot,
+  vpassBenefitProgress,
   recruitPointBalances,
   jmbMileageBalance,
   jmbMileageActivity,

@@ -57,17 +57,18 @@ with it ended at a second check on
 
 The browser runs as Browser Run starts it. The login page sends its own
 description of the browser to the provider, including that it is automated, and
-the Worker changes none of it. Whether the provider lets such a browser sign in
-is unknown until the first production run.
+the Worker changes none of it. The provider lets such a browser sign in
+([first runs](../../docs/sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run)).
 
-The Processor owns the schedule. CORE 0170 seeds both jobs **disabled**. Manual
-requests use the same `ScheduledCollection` entrypoint, which takes the
-connection from the job's trigger, and a lease per connection. Only
-`GET /health` is public. Each navigation has a 20-second timeout, and the run
-stops waiting 240 seconds after it began. The leases do not exclude each other:
-an operator's request can sign in for one connection while the other runs. If
-the provider then ends one session, that run fails and the next one starts
-afresh.
+The Processor owns the schedule: one daily job per connection, which CORE 0170
+seeded disabled and which were enabled after the
+[production checks](#production-checks). Manual requests use the same
+`ScheduledCollection` entrypoint, which takes the connection from the job's
+trigger, and a lease per connection. Only `GET /health` is public. Each
+navigation has a 20-second timeout, and the run stops waiting 240 seconds after
+it began. The leases do not exclude each other: an operator's request can sign
+in for one connection while the other runs. If the provider then ends one
+session, that run fails and the next one starts afresh.
 
 ## What gets stored
 
@@ -102,24 +103,21 @@ failing:
 Not collected: history, scheduled additions, how many points expire on a
 displayed date, and the other programs both pages show.
 
-## First production check
+## Production checks
 
-1. Check that the release applied the
-   [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
-   [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
-   has to list the ID of this Worker, and the vault item has to release the
-   login to it: `<Worker ID>+passkey` in the field `kogane`. A Worker
-   that is deleted and created again has a new ID and needs both again.
-2. Follow the
-   [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `recruit-point`, then one for `ponta`. The
-   first one, on 2026-12-25, was
-   [asked for a two-step code](../../docs/sources/recruit-point.md#2026-12-25-utc--first-sign-in-from-browser-run),
-   which this collector does not answer. Request no other and keep both jobs
-   disabled until it does.
-3. Check each run's registration, its published parser and its balances in
-   READ. Report only counts, stages and closed codes. Then enable the job of
-   each connection that passed.
+A requested run of `recruit-point` at 20:10 UTC and one of `ponta` at 20:37 UTC
+on 2026-12-25 signed in with the passkey and were asked for no code. Each stored
+its one artifact, which was registered, parsed and published. READ then had the
+six Recruit balances and the Ponta balance, all exact and current. Both daily
+jobs were enabled through `kogane.schedules.job.update` the same day.
+
+A Worker that is deleted and created again has a new ID.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+then has to list that ID, and the vault item has to release the login to it:
+`<Worker ID>+passkey` in the field `kogane`.
+
+If the provider asks for a code, which this collector does not answer, disable
+both jobs. Report only counts, stages and closed codes.
 
 ## Local verification
 

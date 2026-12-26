@@ -185,7 +185,7 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   metadata_projection_inputs: { classification: "core-keep", planRow: "metadata projections" },
   metadata_projections: { classification: "core-keep", planRow: "metadata projections" },
   parse_input_references: { classification: "core-keep", planRow: "metadata projections" },
-  // parser_releases → CORE (candidates, comparisons and activations: dropped by 0189)
+  // parser_releases → CORE (candidates, comparisons and activations: dropped by 0191)
   parser_releases: { classification: "core-keep", planRow: "parser releases and activations" },
   // published_parse_runs, publication_events → CORE
   publication_events: { classification: "core-keep", planRow: "publication pointer and history" },

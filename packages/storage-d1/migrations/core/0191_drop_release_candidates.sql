@@ -31,7 +31,7 @@ WHERE id IN (
 INSERT INTO publication_events(fetch_artifact_id,parser_name,previous_parse_run_id,new_parse_run_id,kind,actor,reason,occurred_at)
 SELECT m.fetch_artifact_id,m.parser_name,
  (SELECT x.parse_run_id FROM published_parse_runs x WHERE x.fetch_artifact_id=m.fetch_artifact_id AND x.parser_name=m.parser_name),
- m.parse_run_id,'repair','migration:0189','release_candidates_removed',strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ m.parse_run_id,'repair','migration:0191','release_candidates_removed',strftime('%Y-%m-%dT%H:%M:%fZ','now')
 FROM publication_gate_mismatches m WHERE m.mismatch='legacy_only';
 
 INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind)

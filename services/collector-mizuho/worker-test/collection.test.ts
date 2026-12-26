@@ -58,6 +58,7 @@ function collection(partial = false): MizuhoCollection {
   return {
     session,
     accounts,
+    otherAccountCount: 0,
     histories: [parseHistoryPage(historyHtml, accounts[0]!)],
     partial,
     issues: partial ? ["history-pagination-unverified"] : [],

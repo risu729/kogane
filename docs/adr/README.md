@@ -448,7 +448,10 @@ for current behavior.
 - [ADR 0115: V Point Pay notification provenance: the parser checks the sender, the collector checks the recipient](0115-v-point-pay-email-sender-and-recipient-checks.md)
   — accepted; recipient compared only by the collector at receipt, recorded as a
   mailbox by the parser; provenance v2 records the stored message's From so the
-  parser checks the sender in both delivery forms
+  parser checks the sender in both delivery forms; amendment 2026-12-23
+  (accepted, #2143): the notices come from Fumi's owner offer; amendment
+  2026-12-25 (accepted): the `email()` handler and its Gmail forwarding are
+  removed without waiting for the first offered notice
 - [ADR 0116: Reconstruct a scope of up to 20 accounts in one answer, at one cut, never totalled](0116-reconstructed-state-account-scope.md)
   — accepted (#1392); `account` or `accounts` on the route, tool and page, one
   cut, one selector load, one dated read per date and one fold, the status and
@@ -659,9 +662,9 @@ for current behavior.
   reported payments, points and prepaid balances distinct. A proposed amendment
   adds bounded EPOS Net collection and independent reward holdings.
 - [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
-  — proposed until the PR merges. Require both displayed totals to
-  reconcile and keep the five sites' earliest expiries separate from lots. A
-  proposed amendment collects this page and Ponta's with one Worker.
+  — accepted. Require both displayed totals to reconcile and keep the five
+  sites' earliest expiries separate from lots. Amendment 2026-12-24 (accepted):
+  one Worker collects this page and Ponta's.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
   and upcoming loss dates without automatic reward claims.
@@ -673,7 +676,7 @@ for current behavior.
   — proposed until the PR merges. Reconcile the two through-day rows
   with the basic subtotal and both subtotals with the member total.
 - [ADR 0146 – Reconcile the two PontaWeb displays as one balance](0146-ponta-balance.md)
-  — proposed until the PR merges. Require both Ponta blocks to agree
+  — accepted. Require both Ponta blocks to agree
   and exclude the other programs shown on the same host.
 - [ADR 0147 – Keep pending Moppy points outside member assets](0147-moppy-balance.md)
   — proposed until the PR merges. Record held points and the pending

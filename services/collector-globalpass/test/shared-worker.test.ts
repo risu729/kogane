@@ -15,9 +15,11 @@ let container: {
   fetch(request: Request): Promise<Response>;
   endRun(): Promise<{ destroyed: boolean }>;
 };
+/** The container that collected before. It only stands aside. */
+const previous = { standAside: async (): Promise<void> => undefined };
 mock.module("@cloudflare/containers", () => ({
   Container: FakeContainer,
-  getContainer: () => container,
+  getContainer: () => previous,
 }));
 const { runCollection } = await import("../src/worker");
 
@@ -75,6 +77,7 @@ async function trigger(target: string | undefined) {
       COLLECTOR_SCHEMA_VERSION: GLOBALPASS_SCHEMA_VERSION,
       ...(target === undefined ? {} : { COLLECTION_TARGET: target }),
       COLLECTOR_CONTAINER: {},
+      COLLECTOR: { getByName: () => container },
       DATA: data,
       SNAPSHOTS: {
         async put(key: string) {

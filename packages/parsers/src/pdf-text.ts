@@ -3,13 +3,19 @@ import { inflateSync } from "node:zlib";
 /**
  * The text a born-digital PDF draws, as positioned runs, one list per page.
  *
- * This is not a general PDF reader. It reads the subset the PRESTIA statements
- * use (docs/sources/prestia.md "Statement PDF contents"): a classic
- * cross-reference table, streams that are plain or Flate-compressed, and
- * composite `Identity-H` fonts with a `ToUnicode` map. Everything else — an
- * encrypted file, a cross-reference stream, another filter or font encoding, a
- * glyph without a Unicode value — is refused with a closed code, because a
- * skipped object could be a skipped transaction.
+ * This is not a general PDF reader. It reads the subset two providers use: the
+ * PRESTIA statements (docs/sources/prestia.md "Statement PDF contents") and the
+ * SBI VC monthly reports (docs/sources/sbi-vc-trade.md "month-end values in the monthly report"). That
+ * is a classic cross-reference table, streams that are plain or
+ * Flate-compressed, and three kinds of font:
+ *
+ * - composite `Identity-H` with a `ToUnicode` map;
+ * - composite `UniJIS-UCS2-H`, whose codes are UTF-16 units themselves;
+ * - simple `WinAnsiEncoding` without a `ToUnicode` map, for printable ASCII only.
+ *
+ * Everything else — an encrypted file, a cross-reference stream, another filter
+ * or font encoding, a glyph without a Unicode value — is refused with a closed
+ * code, because a skipped object could be a skipped transaction.
  */
 export class PdfTextError extends Error {
   constructor(readonly code: PdfTextErrorCode) {
@@ -34,8 +40,11 @@ export interface PdfTextRun {
   x: number;
   /** Baseline. */
   y: number;
-  /** Right edge of the last glyph, leading and trailing spaces included. */
-  right: number;
+  /**
+   * Right edge of the last glyph, leading and trailing spaces included; null in
+   * a font whose glyph widths the file does not state by character code.
+   */
+  right: number | null;
   /** Font size as drawn, in page units. */
   size: number;
   text: string;
@@ -237,8 +246,9 @@ class Document {
   private readonly objects = new Map<number, Value | Stream>();
   private readonly loading = new Set<number>();
   private inflated = 0;
-  /** Form drawings so far, over every page. */
+  /** Form drawings and text runs so far, over every page. */
   forms = 0;
+  runs = 0;
   readonly trailer: Dict;
 
   constructor(private readonly bytes: Uint8Array) {
@@ -402,9 +412,29 @@ function pagesOf(doc: Document): { page: Dict; resources: Dict }[] {
 }
 
 interface Font {
-  /** Two-byte code → its text and its advance in thousandths of the font size. */
-  glyph(code: number): { text: string; width: number };
+  codeBytes: 1 | 2;
+  /** The code's text and its advance in thousandths of the font size, null when unknown. */
+  glyph(code: number): { text: string; width: number | null };
 }
+
+/** `UniJIS-UCS2-H`: the file states widths by glyph id, and not which id a code has. */
+const UCS2_FONT: Font = {
+  codeBytes: 2,
+  glyph(code) {
+    if (code < 0x20 || (code >= 0xd800 && code <= 0xf8ff) || code >= 0xfff0)
+      return fail("pdf-glyph-unmapped");
+    return { text: String.fromCharCode(code), width: null };
+  },
+};
+
+/** A standard font: the file names it and states no widths. */
+const ASCII_FONT: Font = {
+  codeBytes: 1,
+  glyph(code) {
+    if (code < 0x20 || code > 0x7e) return fail("pdf-glyph-unmapped");
+    return { text: String.fromCharCode(code), width: null };
+  },
+};
 
 const utf16 = (bytes: string): string => {
   if (!bytes.length || bytes.length % 2) return fail("pdf-font-unsupported");
@@ -466,8 +496,14 @@ function unicodeMap(source: Uint8Array): Map<number, string> {
 
 function fontOf(doc: Document, value: Value | undefined): Font {
   const font = doc.dict(value);
-  if (doc.name(font.get("Subtype")) !== "Type0" || doc.name(font.get("Encoding")) !== "Identity-H")
-    fail("pdf-font-unsupported");
+  const encoding = doc.name(font.get("Encoding"));
+  if (doc.name(font.get("Subtype")) === "Type1") {
+    if (encoding !== "WinAnsiEncoding" || font.has("ToUnicode")) fail("pdf-font-unsupported");
+    return ASCII_FONT;
+  }
+  if (doc.name(font.get("Subtype")) !== "Type0") fail("pdf-font-unsupported");
+  if (encoding === "UniJIS-UCS2-H" && !font.has("ToUnicode")) return UCS2_FONT;
+  if (encoding !== "Identity-H") fail("pdf-font-unsupported");
   const descendants = doc.array(font.get("DescendantFonts"));
   if (descendants.length !== 1) fail("pdf-font-unsupported");
   const descendant = doc.dict(descendants[0]);
@@ -489,6 +525,7 @@ function fontOf(doc: Document, value: Value | undefined): Font {
   }
   const unicode = unicodeMap(doc.content(doc.stream(font.get("ToUnicode"))));
   return {
+    codeBytes: 2,
     glyph(code) {
       const text = unicode.get(code);
       if (text === undefined || text === "\ufffd") return fail("pdf-glyph-unmapped");
@@ -533,7 +570,8 @@ function drawnRuns(
   const saved: TextState[] = [];
   let state: TextState = { matrix: base, font: null, size: 0, leading: 0, spacing: 0 };
   let line: Matrix = IDENTITY;
-  let cursor: Matrix = IDENTITY;
+  /** Null after a run of unknown width, until the next operator that sets a position. */
+  let cursor: Matrix | null = IDENTITY;
   let operands: Value[] = [];
   const numbers = (count: number): number[] => {
     if (operands.length !== count || operands.some((o) => typeof o !== "number"))
@@ -550,30 +588,40 @@ function drawnRuns(
     cursor = line;
   };
   const show = (parts: Value[]): void => {
-    if (!state.font) return fail("pdf-structure-invalid");
+    const { font } = state;
+    if (!font) return fail("pdf-structure-invalid");
     let text = "";
-    let advance = 0;
+    let advance: number | null = 0;
     for (const part of parts) {
       if (typeof part === "number") {
-        advance -= (part / 1000) * state.size;
+        if (advance !== null) advance -= (part / 1000) * state.size;
         continue;
       }
-      if (typeof part !== "string" || part.length % 2) return fail("pdf-font-unsupported");
-      for (let i = 0; i < part.length; i += 2) {
-        const glyph = state.font.glyph(part.charCodeAt(i) * 256 + part.charCodeAt(i + 1));
+      if (typeof part !== "string" || part.length % font.codeBytes)
+        return fail("pdf-font-unsupported");
+      for (let i = 0; i < part.length; i += font.codeBytes) {
+        const code =
+          font.codeBytes === 1
+            ? part.charCodeAt(i)
+            : part.charCodeAt(i) * 256 + part.charCodeAt(i + 1);
+        const glyph = font.glyph(code);
         text += glyph.text;
-        advance += (glyph.width / 1000) * state.size + state.spacing;
+        advance =
+          advance === null || glyph.width === null
+            ? null
+            : advance + (glyph.width / 1000) * state.size + state.spacing;
       }
     }
+    // Its place would depend on the unknown width of the run before it.
+    if (cursor === null) return fail("pdf-font-unsupported");
     const start = multiply(cursor, state.matrix);
-    cursor = multiply([1, 0, 0, 1, advance, 0], cursor);
-    const end = multiply(cursor, state.matrix);
+    cursor = advance === null ? null : multiply([1, 0, 0, 1, advance, 0], cursor);
+    const right = cursor === null ? null : multiply(cursor, state.matrix)[4];
     const size = state.size * Math.hypot(start[2], start[3]);
-    if (
-      text !== "" &&
-      runs.push({ x: start[4], y: start[5], right: end[4], size, text }) > MAX_RUNS
-    )
-      fail("pdf-limit-exceeded");
+    if (text === "") return;
+    doc.runs += 1;
+    if (doc.runs > MAX_RUNS) fail("pdf-limit-exceeded");
+    runs.push({ x: start[4], y: start[5], right, size, text });
   };
   for (let token = lexer.next(); token !== undefined; token = lexer.next()) {
     if (!(token instanceof Operator)) {
@@ -631,7 +679,7 @@ function drawnRuns(
       case "Tc":
         state = { ...state, spacing: numbers(1)[0]! };
         break;
-      // `Tw` applies to one-byte codes only, so it moves nothing here.
+      // `Tw` moves one-byte codes only, whose widths are unknown here anyway.
       // Scaling, rise and the two combined show operators move glyphs in ways
       // not followed; an inline image has its own syntax.
       case "Ts":

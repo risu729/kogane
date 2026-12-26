@@ -56,7 +56,8 @@ last complete inquiry following an inconsistent detail block.
 
 ## Amendment 2026-12-24 UTC — collection
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2210](https://github.com/risu729/kogane/pull/2210))
 
 The passbook is collected as the connection `ponta` of the Recruit ID Worker
 ([ADR 0142, amendment 2026-12-24](0142-recruit-point-balances.md#amendment-2026-12-24-utc--one-worker-for-both-recruit-id-pages)).

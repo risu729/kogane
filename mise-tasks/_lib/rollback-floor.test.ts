@@ -17,7 +17,7 @@ const command = (gate?.body.split("        run: |-\n")[1] ?? "")
   .map((line) => line.slice(10))
   .join("\n");
 
-// #2335 is the first commit whose code does not use the tables CORE 0189 drops; it
+// #2335 is the first commit whose code does not use the tables CORE 0191 drops; it
 // includes the #206 and #207 retirements.
 const retirement = "eeef1c87ead2ca9f1de8df261353d34427c49a84";
 

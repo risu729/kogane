@@ -21,6 +21,7 @@
 // resolving it through `explanationRefs` (addendum 07 section 7).
 import type { AllocationRole } from "../../domain/src/decisions.ts";
 import {
+  ECONOMIC_EVENT_KINDS,
   legTotal,
   type EconomicEventKind,
   type EventState,
@@ -42,10 +43,13 @@ import {
 import type { SqlExecutor } from "./reader";
 
 /** Which reading of an activity list the caller asked for. */
-export const ACTIVITY_BASES = ["cash-movement", "purchase-recognition"] as const;
+export const ACTIVITY_BASES = ["cash-movement", "purchase-recognition", "trade-date"] as const;
 export type ActivityBasis = (typeof ACTIVITY_BASES)[number];
 export function isActivityBasis(value: string): value is ActivityBasis {
   return (ACTIVITY_BASES as readonly string[]).includes(value);
+}
+export function isActivityKind(value: string): value is EconomicEventKind {
+  return (ECONOMIC_EVENT_KINDS as readonly string[]).includes(value);
 }
 
 export const EVENTS_POLICY_RELEASE = "economic-events-v1";
@@ -180,10 +184,11 @@ const ISO_TIME = `'%Y-%m-%dT%H:%M:%fZ'`;
  * - `?9`: an evidence reference of the revision was read in a parse run
  *   (`parse_run:<id>`) of a capture of source `?9`, by key: each reference,
  *   then its parse run, then its capture. A reference that is not an object
- *   with that revision text names no source.
+ *   with that revision text names no source;
+ * - `?10`: the revision is of the event kind `?10`.
  *
- * The recording window is tested first, on the row the walk already holds,
- * so a revision outside it reads no leg.
+ * The kind and the recording window are tested first, on the row the walk
+ * already holds, so a revision outside them reads no leg.
  *
  * Rows: the listed revisions with the shipped columns and `walked` NULL, in
  * key order, then one row (none when nothing was walked) with the last key
@@ -191,7 +196,8 @@ const ISO_TIME = `'%Y-%m-%dT%H:%M:%fZ'`;
  */
 export const filteredActivityEventsSql = `WITH walked AS MATERIALIZED (
  SELECT e.event_id,e.revision,
-  ((?6 IS NULL OR strftime(${ISO_TIME},e.created_at)>=?6)
+  ((?10 IS NULL OR e.kind=?10)
+   AND (?6 IS NULL OR strftime(${ISO_TIME},e.created_at)>=?6)
    AND (?7 IS NULL OR strftime(${ISO_TIME},e.created_at)<?7)
    AND EXISTS(SELECT 1 FROM economic_legs l
     WHERE l.event_id=e.event_id AND l.revision=e.revision AND l.basis=?1)
@@ -491,13 +497,14 @@ export interface EventsReaderOptions {
  * The filters of a filtered activity read, each already checked and in its
  * compared form; null passes every revision. `since` and `before` are ISO
  * instants (`toISOString`), `account` an account id without its `account:`
- * prefix, `source` a source id.
+ * prefix, `source` a source id, `kind` an event kind.
  */
 export interface ActivityFilters {
   since: string | null;
   before: string | null;
   account: string | null;
   source: string | null;
+  kind: EconomicEventKind | null;
 }
 
 /** A live revision's place in the activity order. */
@@ -676,6 +683,7 @@ export function createEventsReader(
         filters.before,
         filters.account,
         filters.source,
+        filters.kind,
       ]);
       const listed = rows.filter((row) => row.walked === null);
       const tail = rows.find((row) => row.walked !== null);

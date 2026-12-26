@@ -29,3 +29,4 @@ export class ScheduledCollection extends WorkerEntrypoint<Env> {
 }
 export default worker;
 export { GlobalPassCollectorContainer } from "./worker";
+export { GlobalPassCollector, GlobalPassRelay } from "./managed";

@@ -698,7 +698,7 @@ collector now writes each run once, into the shared `DATA` bucket
 ([U09 below](#addendum-switch-to-shared-data-r2-u09)).
 
 The V Point Web collector now collects on a schedule through browserless Workers
-fetch and Email Worker reauthentication, using private R2 as an immutable
+fetch and reauthentication by emailed code, using private R2 as an immutable
 outbox. Central ingestion is separated through a `collector-r2-v-point`
 credential and Service Binding independent of the collector. It validates all
 manifest v1/v2, prefix inventories, metadata, checksums, JSON schemas,
@@ -766,19 +766,18 @@ performs no R2 writes/deletes or Worker deployments.
 destination is binding `DATA` (`kogane-raw-evidence`). Switching/importer
 retired on 2026-09-13 (`docs/collection.md`). The same sanitized bytes are
 content-addressed in `objects/<2hex>/<sha256>`;
-`runs/v-point/<runId>/terminal.json` is written last. Worker name, Email route,
-`VPointSession` Durable Object, and secrets are unchanged. The only R2 binding
-is `DATA`. Since [#430](https://github.com/risu729/kogane/pull/430) (2026-10-05)
-the Worker has no Cron trigger: the Processor's alarm job `vpoint` (06:15 JST,
-`15 21 * * *` in `config/alarm-jobs.json`) calls its private
-`ScheduledCollection` entrypoint.
+`runs/v-point/<runId>/terminal.json` is written last. The switch changed neither
+the Worker name, the Email route of that time, the `VPointSession` Durable
+Object nor the secrets. The only R2 binding is `DATA`. Since
+[#430](https://github.com/risu729/kogane/pull/430) (2026-10-05) the Worker has
+no Cron trigger: the Processor's alarm job `vpoint` (06:15 JST, `15 21 * * *` in
+`config/alarm-jobs.json`) calls its private `ScheduledCollection` entrypoint.
 
-V Point Pay notifications received by Email routes save `notification.eml` (role
-`user_capture`) and `normalized-event.json` (role `collector_derived`) as
-independent `v-point-pay-email` runs. Run identity is the message SHA-256, so
-redelivery resends the same digest. When the same email triggers V Point
-post-auth collection, both runs share `acquisitionSessionRef`
-(`email-<message sha256>`) without mixing sources.
+V Point Pay notifications received by an Email route until 2026-12-24 saved
+`notification.eml` (role `user_capture`) and `normalized-event.json` (role
+`collector_derived`) as independent `v-point-pay-email` runs. Since then they
+come from Fumi's owner offer with `fumi-offer-input.json` instead of the
+message. Run identity is the message SHA-256 in both forms.
 
 No V Point Pay email reconciliation report is created: its old-bucket-prefix
 aggregation omits notifications. Cross-source reconciliation belongs to the

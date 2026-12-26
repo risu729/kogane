@@ -488,21 +488,50 @@ test("the eStatements of the last two years are asked for with the form's own bu
 });
 
 test("a date picker that comes and goes does not hold up the button", async () => {
-  // Leaving a date field shows a picker full of links for a short while.
-  const picker = `<div id="picker" hidden>${"<a href='#'>1</a>".repeat(40)}</div><script>
-    document.getElementById("stmtToDate").onblur = () => {
-      const picker = document.getElementById("picker");
-      picker.hidden = false;
-      setTimeout(() => picker.remove(), 60);
+  // Leaving a date field shows a picker full of links, which goes away by itself
+  // or just before or during the click: that moves the button from the mouse.
+  for (const goes of [
+    "setTimeout(() => picker.remove(), 60)",
+    'addEventListener("mousemove", () => picker.remove(), true)',
+    'addEventListener("pointerdown", () => picker.remove(), true)',
+  ]) {
+    const picker = `<div id="picker" hidden>${"<a href='#'>1</a>".repeat(40)}</div>
+      ${statementForm()}<script>
+      document.getElementById("stmtToDate").onblur = () => {
+        const picker = document.getElementById("picker");
+        if (!picker) return;
+        picker.hidden = false;
+        ${goes};
+      };</script>`;
+    const { requests, steps } = await open((method, url) => ({
+      body: url.pathname.endsWith("accountDetails.action")
+        ? details({ links: LINKS })
+        : method === "POST"
+          ? statementForm()
+          : picker,
+    }));
+    assert.deepEqual(steps.at(-1), ["statement-list", "list-empty"]);
+    assert.equal(
+      requests.filter((request) => request.includes("viewStmt_processSubmit")).length,
+      1,
+    );
+  }
+});
+
+test("a button that another took the place of is not pressed", async () => {
+  const swapped = `<script>
+    const listen = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (type, ...rest) {
+      listen.call(this, type, ...rest);
+      if (type === "click" && this.tagName === "A") this.replaceWith(this.cloneNode(true));
     };</script>`;
-  const { steps } = await open((method, url) => ({
+  const { requests, steps } = await open((method, url) => ({
     body: url.pathname.endsWith("accountDetails.action")
       ? details({ links: LINKS })
-      : method === "POST"
-        ? statementForm()
-        : picker.replace("<script>", statementForm() + "<script>"),
+      : statementForm() + swapped,
   }));
-  assert.deepEqual(steps.at(-1), ["statement-list", "list-empty"]);
+  assert.deepEqual(steps.at(-1), ["statement-list", "view-failed"]);
+  assert.equal(requests.filter((request) => request.includes("viewStmt_processSubmit")).length, 0);
 });
 
 const PDF = "%PDF-1.4 Shop A";

@@ -30,7 +30,7 @@ export const PAGING_WALKED = {
   "kogane.financial.query": "paging-conformance-query.test.ts",
   // Slice S1b: holdings counted in whole holdings (ADR 0128, amendment of 2026-11-22) and expiry.
   "kogane.rewards.read": "paging-conformance-rewards.test.ts",
-  // ADR 0098, amendment of 2026-12-09: the weekly points' `full` pages.
+  // ADR 0098, amendment of 2026-12-09: the `full` pages.
   "kogane.portfolio-valuations.read": "page-read-portfolio-valuations.test.ts",
   // ADR 0051, amendment of 2026-12-25: the days and the trades, 100 a page.
   "kogane.bitcoin-gains.read": "page-read-bitcoin-gains.test.ts",

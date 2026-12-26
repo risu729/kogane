@@ -1,4 +1,5 @@
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { mysetAnswer } from "../../../packages/parsers/test/fixtures/vpass-credit";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { alarmCollection } from "../src/worker";
 import * as mobileAuth from "../src/mobile-auth";
@@ -54,6 +55,8 @@ test.each(["vpass-shared-collection", "vpass-daily-collection-complete", "all"])
       member({}),
       member({}),
       member({}),
+      member({}),
+      member(mysetAnswer(null).body.content),
       member({
         WebMeisaiTopDisplayServiceBean: {
           meisaiList: [],
@@ -87,7 +90,7 @@ test.each(["vpass-shared-collection", "vpass-daily-collection-complete", "all"])
       runIds: ["2026-09-05T00-00-00-000Z-credit-card-001", "2026-09-05T00-00-00-000Z-card-001"],
       failureCode: null,
     });
-    expect(fetcher).toHaveBeenCalledTimes(10);
+    expect(fetcher).toHaveBeenCalledTimes(12);
     expect(thrownLogs).toBeGreaterThan(0);
     expect(responses).toHaveLength(0);
     expect(data.putKeys).toHaveLength(data.entries.size);

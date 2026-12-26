@@ -9,6 +9,7 @@
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CHANGES_SINCE_HANDLERS } from "../../../packages/domain/src/changes-since";
+import { validFilteredActivity } from "../../../packages/observation-shared/src/activity-contract.ts";
 import { filteredPaging } from "../src/events-api";
 import { pageReadMcpTools, pageReadStore } from "../src/page-read-tools";
 import { seedRegistry, seedRun } from "./fixtures";
@@ -35,10 +36,16 @@ async function parseRun(artifact: number): Promise<number> {
 function event(
   id: string,
   createdAt: string,
-  legs: { subject: string; basis: string }[],
+  legs: { subject: string; basis: string; role?: "increase"; unit?: string }[],
   parse: number,
   revision = 1,
+  kind: "purchase" | "transfer" | "trade" = "purchase",
 ) {
+  const { state, basis } = {
+    purchase: { state: "captured", basis: "purchase-recognition" },
+    transfer: { state: "credited", basis: "cash-movement" },
+    trade: { state: "executed", basis: "trade-date" },
+  }[kind];
   const decision = `dr_${id}_${revision}`;
   return [
     env.DB.prepare(
@@ -47,11 +54,14 @@ function event(
     ).bind(decision, `event:${id}`),
     env.DB.prepare(
       `INSERT INTO economic_event_revisions(event_id,revision,kind,state,unknown_reason,effective_time_json,basis,evidence_support_json,decision_revision_id,superseded_by,created_at)
-       VALUES(?,?,'purchase','captured',NULL,?,'purchase-recognition',?,?,NULL,?)`,
+       VALUES(?,?,?,?,NULL,?,?,?,?,NULL,?)`,
     ).bind(
       id,
       revision,
+      kind,
+      state,
       DATE,
+      basis,
       JSON.stringify([
         { kind: "transaction", id: "transaction:1", revision: `parse_run:${parse}` },
       ]),
@@ -59,9 +69,15 @@ function event(
       createdAt,
     ),
     ...legs.map((leg, index) =>
-      env.DB.prepare(
-        `INSERT INTO economic_legs VALUES(?,?,?,?,'JPY','exact','1000',0,NULL,'decrease',?)`,
-      ).bind(id, revision, index, leg.subject, leg.basis),
+      env.DB.prepare(`INSERT INTO economic_legs VALUES(?,?,?,?,?,'exact','1000',0,NULL,?,?)`).bind(
+        id,
+        revision,
+        index,
+        leg.subject,
+        leg.unit ?? "JPY",
+        leg.role ?? "decrease",
+        leg.basis,
+      ),
     ),
   ];
 }
@@ -82,6 +98,26 @@ async function seed() {
         { subject: "claim:cost", basis: "purchase-recognition" },
       ],
       otherParse,
+    ),
+    // One transfer and one trade, recorded before every window below.
+    ...event(
+      "ev-transfer",
+      "2099-01-10T00:00:00.000Z",
+      [
+        { subject: "account:account_p", basis: "cash-movement" },
+        { subject: "account:account_q", basis: "cash-movement", role: "increase" },
+      ],
+      sonyParse,
+      1,
+      "transfer",
+    ),
+    ...event(
+      "ev-trade",
+      "2099-01-10T00:00:00.000Z",
+      [{ subject: "account:account_p", basis: "trade-date", role: "increase", unit: "ii-alpha" }],
+      otherParse,
+      1,
+      "trade",
     ),
   ]);
   for (let start = 0; start < BULK; start += 25)
@@ -136,6 +172,15 @@ describe("the filtered activity list", () => {
         ["ev-c"],
       ],
       ["source=wise", { source: "wise" }, []],
+      [
+        "kind=purchase&account=account_x",
+        { kind: "purchase", account: "account_x" },
+        ["ev-a", "ev-c"],
+      ],
+      ["kind=transfer", { kind: "transfer" }, ["ev-transfer"]],
+      ["basis=trade-date&kind=trade", { basis: "trade-date", kind: "trade" }, ["ev-trade"]],
+      // A trade moves no cash: the default basis lists none.
+      ["kind=trade", { kind: "trade" }, []],
     ] as [string, Record<string, unknown>, string[]][]) {
       const served = await page.expectSameAnswer(`/api/v2/activity?${query}`, EVENTS, {
         view: "activity",
@@ -143,6 +188,7 @@ describe("the filtered activity list", () => {
       });
       expect(served.status, query).toBe(200);
       expect(ids(served.body as never), query).toEqual(expected);
+      expect(validFilteredActivity(served.body), query).toBe(true);
     }
     expect(await tableCounts()).toEqual(before);
   });
@@ -171,9 +217,10 @@ describe("the filtered activity list", () => {
         before: null,
         account: "account_x",
         source: null,
+        kind: null,
       },
-      // Every live revision is walked: the three named ones and the bulk.
-      walk: { bound: 5000, walked: BULK + 3 },
+      // Every live revision is walked: the five named ones and the bulk.
+      walk: { bound: 5000, walked: BULK + 5 },
       nextCursor: null,
       // ADR 0128's paging surface: nothing follows.
       next: null,
@@ -181,6 +228,18 @@ describe("the filtered activity list", () => {
       dataCoverage: { truncated: false },
     });
     expect(ids(answer.body as never)).toEqual(["ev-c"]);
+    // What the page's own check accepts: a page narrowed to one kind lists that kind.
+    expect(validFilteredActivity(answer.body)).toBe(true);
+    const purchases = (await page.route("/api/v2/activity?kind=purchase&account=account_x")) as {
+      body: { filters: unknown };
+    };
+    expect(validFilteredActivity(purchases.body)).toBe(true);
+    expect(
+      validFilteredActivity({
+        ...purchases.body,
+        filters: { ...(purchases.body.filters as object), kind: "transfer" },
+      }),
+    ).toBe(false);
   });
 
   it("pages by a cursor bound to its filters, and joins its pages with nothing repeated or skipped", async () => {
@@ -245,7 +304,7 @@ describe("the filtered activity list", () => {
       expect(refused.status, query).toBe(400);
       expect(refused.body, query).toMatchObject({
         error: "cursor_mismatch",
-        mustMatch: ["view", "basis", "since", "before", "account", "source"],
+        mustMatch: ["view", "basis", "since", "before", "account", "source", "kind"],
       });
     }
     // The same filters spelled another way are the same filters.
@@ -399,6 +458,15 @@ describe("the filtered activity list", () => {
     expect(obligations.body).toMatchObject({ error: "invalid_query" });
   });
 
+  it("refuses a kind no event has: the route by name, the tool by its schema", async () => {
+    expect(await page.route("/api/v2/activity?kind=sale")).toMatchObject({
+      status: 400,
+      body: { error: "invalid_query", refs: ["kind:format"] },
+    });
+    const answer = await page.direct(EVENTS, { view: "activity", kind: "sale" }, RECORDS_GRANT);
+    expect(answer.status).toBe(400);
+  });
+
   it("grades the grant before it reads a filter", async () => {
     for (const [grant, code] of [
       [{ ...RECORDS_GRANT, capabilities: ["summary.read"] }, "unauthorized"],
@@ -443,7 +511,7 @@ describe("the unfiltered activity list", () => {
       EVENTS,
       { view: "activity", offset: 200 },
     );
-    expect((next.body as { items: unknown[] }).items).toHaveLength(BULK + 3 - 200);
+    expect((next.body as { items: unknown[] }).items).toHaveLength(BULK + 4 - 200);
   });
 });
 

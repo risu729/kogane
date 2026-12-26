@@ -16,6 +16,43 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## SBI VC Trade: month-end values from the monthly reports (month-end valuations 1.0.0)
+
+2026-12-24
+([what the report holds](sources/sbi-vc-trade.md#2026-12-24-month-end-values-in-the-monthly-report)).
+`sbi-vc-month-end-valuations@1.0.0` reads the table `口座残高（現物）` of each
+stored monthly report PDF. It publishes one `valuation` per currency with a
+balance, subject `portfolio:month-end:<currency>`, and one for the report's
+total, subject `portfolio:month-end:ALL`. All are yen, `asOf` the last day of
+the month. The balance and the rate stay in `extra`: they are not published as
+balances, because an old month must not compete with the daily balance, and
+their digits are kept as printed, not checked against the yen value.
+
+Every run downloads every report again, so each month's values are stored once
+per run and all stay eligible. A reader must take a month from its latest
+report with a published parse only, as `portfolioMonthEndHistorySql` in
+`packages/read-model/src/portfolio-valuation-history.ts` does for
+`GET /api/v2/portfolio-valuations?source=sbi-vc-trade` and
+`kogane.portfolio-valuations.read`.
+
+The parser refuses the whole report when a heading or a cell is outside its
+column, when the rows do not add up to the table's own total, when the headline
+total is below it, or when the dates are not the ones of the report's key. A
+headline above the table is published with the issue
+`sbi_vc_month_end_total_beyond_spot`. It reads the same files as
+`sbi-vc-document-metadata`, which still publishes when this parser refuses. The
+dataset's existing unit policy (CORE 0097) admits both, so no migration is
+needed, and the repair lane reads the reports already stored.
+
+The shared PDF reader (`packages/parsers/src/pdf-text.ts`) now also reads two
+kinds of font that have no `ToUnicode` map. This changes the digest of the
+PRESTIA statement parser, not what it reads.
+
+| Parser                      | Previous | Release |
+| --------------------------- | -------- | ------- |
+| sbi-vc-month-end-valuations |          | 1.0.0   |
+| prestia-bank-statement      | 1.0.0    | 1.0.1   |
+
 ## SBI Securities: dividends and realised gains over 30 rows (0.1.4)
 
 2026-12-24
@@ -736,9 +773,9 @@ gives it a 1.1.0 job like every other stored artifact and it is read then,
 with no operator step. Tests:
 `packages/parsers/test/v-point-pay-refusals.test.ts`,
 `packages/parsers/test/parser-digests.test.ts`,
-`experiments/observation-pipeline-local/test/v-point-pay-parser.test.ts`,
-`services/collector-vpoint/test/vpoint-pay-email.test.ts` and
-`services/collector-vpoint/worker-test/vpoint-pay-recipient.test.ts`.
+`experiments/observation-pipeline-local/test/v-point-pay-parser.test.ts`. The
+collector's side of the check is in
+`services/collector-vpoint/worker-test/vpoint-pay-offer.test.ts`.
 
 ## Sony Bank: only CSV history transactions are current
 

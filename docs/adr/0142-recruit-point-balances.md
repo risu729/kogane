@@ -65,7 +65,8 @@ open on [issue 461](https://github.com/risu729/kogane/issues/461).
 
 ## Amendment 2026-12-24 UTC — one Worker for both Recruit ID pages
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2210](https://github.com/risu729/kogane/pull/2210))
 - Scope: [Recruit Point](https://github.com/risu729/kogane/issues/461) and
   [Ponta](https://github.com/risu729/kogane/issues/501). The owner asked on
   2026-12-24 to move the open issues forward. The design below is an agent's.

@@ -1103,22 +1103,16 @@ collected older years after rollover. Raw detail CSV stays private evidence and
 has no movement parser. Its length cannot enlarge annual parser output (at most
 26 observations per year).
 
-The foreign-deposit document read uses the observed five-year query and
-downloads the single observed page only when its stated total equals its unique
-list rows and is at most ten. Larger totals are partial with
-`document_list_incomplete`; the next-page request has not been observed. PDF
+The foreign-deposit document read asks for the whole list, page by page
+([below](#document-pages-and-query-range-2026-12-24)), and downloads the PDFs
+only when the pages add up to the stated total and every entry is valid. PDF
 bytes must start `%PDF-` and fit the one-MiB bound. The shared DATA writer
 stores content-addressed objects once; an identical PDF offered in another run
 references the same bytes, and a changed PDF creates a new hash revision. The
 private provider list preserves document identities/dates and maps list order to
 generated ordinal PDF artifact names. No provider filenames or financial fields
-enter operational metadata. Full foreign-document retention remains unconfirmed,
-so a complete read of the observed query is a `success` run whose coverage is
-`partial` and whose manifest names
-`coverageLimit: document_retention_unconfirmed`
-([ADR 0100, amendment 2026-12-18](../adr/0100-sony-realised-gains-documents.md#amendment-2026-12-18-unproved-retention-lowers-coverage-not-the-outcome)).
-Fund report schemas remain unsupported after the observed account-unavailable
-response; no empty fund report list is inferred.
+enter operational metadata. Fund report schemas remain unsupported after the
+observed account-unavailable response; no empty fund report list is inferred.
 
 Core deposits/WALLET, realised evidence and documents persist as three terminal
 runs sharing an acquisition-session reference. Every persisted run ID is
@@ -1351,15 +1345,75 @@ No provider was contacted for this change.
 ## 2026-12-01: gross asset rows with acquisition flag "0"
 
 Each `gross-balance/acq` asset row carries `assetAcqRsltFlg` (`"0"` or `"1"`)
-beside `assetBalance` and `assetItmDispFlg`. In the shape the synthetic fixture
-mirrors, the nine rows with flag `"0"` (account types 003 to 011) have balance
-`"0"` and display flag `"0"`. What flag `"0"` means, an account type not held or
-a balance whose acquisition failed, has not been observed, so
-`sony-bank-gross-balance` 1.1.0 publishes such a row with no amount and the
-closed reason `sony_gross_asset_acquisition_flag_unconfirmed` (owner decision
-2026-11-22, [issue 1601](https://github.com/risu729/kogane/issues/1601)).
-Revisit when a stored artifact shows the meaning, for example a flag-`"0"` row
-with a non-zero balance or a flag change on an account type the owner holds. The
-totals `assetTtl` and `loanTtl` are published as before. See
+beside `assetBalance` and `assetItmDispFlg`
+([read from the page's script since](#which-products-the-overall-balance-shows-2026-12-24)).
+In the shape the synthetic fixture mirrors, the nine rows with flag `"0"`
+(account types 003 to 011) have balance `"0"` and display flag `"0"`. What flag
+`"0"` means, an account type not held or a balance whose acquisition failed, has
+not been observed, so `sony-bank-gross-balance` 1.1.0 publishes such a row with
+no amount and the closed reason `sony_gross_asset_acquisition_flag_unconfirmed`
+(owner decision 2026-11-22,
+[issue 1601](https://github.com/risu729/kogane/issues/1601)). Revisit when a
+stored artifact shows the meaning, for example a flag-`"0"` row with a non-zero
+balance or a flag change on an account type the owner holds. The totals
+`assetTtl` and `loanTtl` are published as before. See
 [observations](../observations.md#unobserved-provider-shapes-no-longer-publish-as-facts-sony-gross-balance-110-sbi-vc-position-summary-030-cashflows-023-executions-023).
 No provider was contacted and production was not read for this change.
+
+## Document pages and query range (2026-12-24)
+
+Read in the owner's signed-in Chrome, read routes only, for
+[issue 1250](https://github.com/risu729/kogane/issues/1250).
+
+- **Query range.** `電子交付書面閲覧` was asked with the start dates 2021-12-24
+  and 2001-12-24 and the same end date. Both answered HTTP 200 without an error
+  and with the same `extractionAgrCnt`, `returnCnt` and `deliveryDocInfo`
+  length. The bank accepts the earlier date; that alone would not show a silent
+  cut-off on its side. The gains detail below does: these documents belong to
+  foreign-deposit contracts, and no foreign-deposit entry is older than the
+  five-year query, so there is no older document to miss. Documents already
+  stored are kept if the bank drops them later.
+- **Next page.** The list still fits one page, so the button was not pressed.
+  The page's own public script
+  (`/pages/aa/_next/static/chunks/49536-5c8a66533e35cc32.js`) shows the request:
+  the same POST `/custom-web00/dbba/delive-doc/inquiry/cust` with the same
+  search fields, `maxCnt` 10 and `startCnt` = (page - 1) x 10 + 1, under
+  `eventId` `DBBA1800S1fE13` (`E14` for the previous page, `E11` for the first
+  search). It shows an error above 999 results; the collector stops at 100,
+  because it holds the PDFs in memory until they are stored.
+- **Gains detail.** The `集計明細` search of `/pages/ea/eada110a/` was asked for
+  2001 through 2026 (`totalDtlStartYr`, `totalDtlEndYr`) and stated the same
+  `totalDtlGrsCnt` as the default two years. No earlier year has a row, so the
+  current-year and previous-year summaries cover every year there is, and the
+  years already stored are kept after rollover.
+- **Other document tabs.** `投資信託` still answers `EIA20107` (no fund
+  account).
+
+`優遇プログラム Club S` is a service rank, not money, and is not collected.
+
+## Which products the overall balance shows (2026-12-24)
+
+Read from the public script of the signed-in top page (`/pages/da/daya010a/`),
+which draws the `gross-balance/acq` answer. No sign-in was needed.
+
+- A row whose display flag (`assetItmDispFlg`, `loanItmDispFlg`) is `"0"` is
+  not drawn at all.
+- A drawn row whose acquisition flag is `"0"` shows the message that the
+  balance could not be obtained (`EDA30164`) in place of an amount. The flag is
+  about reading the balance, not about holding the product.
+- The row's detail link gives its family: 001 and 002 yen deposits, 003 and 004
+  foreign deposits, 005 to 007 the time-deposit area, 008 funds, 009 and 010
+  other investments, 011 no link, 012 to 015 loans.
+
+In the stored answer of 2026-12-23 only 001 and 003 are drawn, which are the
+yen and foreign ordinary deposits the page listed on 2026-12-09. Every other row
+is hidden with balance zero, 008 and 010 with acquisition flag `"0"`.
+
+The scheduled run therefore answers the usage check `other-products`
+([ADR 0152](../adr/0152-usage-checks.md)) from this answer, with no further
+request: `in_use` when any other row is drawn, `unused` when all are hidden with
+balance zero, otherwise `unreadable`. A hidden row whose balance was not
+obtained is `unreadable` too, except 008 and 010, which always read so while no
+such account is open. This says that the bank shows no other product; it is not
+the contract list that collecting one would need. `sony-bank-gross-balance`
+still publishes an unacquired row without an amount.

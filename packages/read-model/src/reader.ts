@@ -19,6 +19,7 @@ import type {
 import type { MeasureView, PageLimit } from "./scope";
 import type { SbiIncomeHistoryQuery, SbiIncomeHistoryRow } from "./sbi-income-history";
 import type {
+  PortfolioMonthEndHistoryQuery,
   PortfolioValuationHistoryQuery,
   PortfolioValuationHistoryRow,
 } from "./portfolio-valuation-history";
@@ -203,6 +204,9 @@ export interface ObservationReader {
   listSbiIncomeHistory(query: SbiIncomeHistoryQuery): Promise<SbiIncomeHistoryRow[]>;
   listPortfolioValuationHistory(
     query: PortfolioValuationHistoryQuery,
+  ): Promise<PortfolioValuationHistoryRow[]>;
+  listPortfolioMonthEndHistory(
+    query: PortfolioMonthEndHistoryQuery,
   ): Promise<PortfolioValuationHistoryRow[]>;
   listPositions(query: PositionQuery): Promise<PositionWithValuations[]>;
   listArtifacts(query: ArtifactQuery): Promise<ArtifactRow[]>;

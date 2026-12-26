@@ -1,6 +1,6 @@
 import type { ArtifactMeta, Parser, TransactionObservation } from "../types.ts";
 import { inspectSavingsPeriod, validateSavingsScope } from "../sbi-shinsei-period-contract.ts";
-import { containerClaim } from "./coverage.ts";
+import { containerClaim, ParseDiagnostics } from "./coverage.ts";
 import {
   acceptsSbiShinseiDataset,
   assertSuccessfulRun,
@@ -13,7 +13,7 @@ import { decimalToMinorUnits, decodeUtf8, minorUnitExponent } from "./util.ts";
 
 export const sbiShinseiSavingsActivity: Parser = {
   name: "sbi-shinsei-savings-activity",
-  version: "0.1.0",
+  version: "0.1.1",
   accepts: (artifact: ArtifactMeta) => acceptsSbiShinseiDataset(artifact, "savings-activity"),
   parse(bytes, artifact) {
     assertSuccessfulRun(artifact);
@@ -27,7 +27,22 @@ export const sbiShinseiSavingsActivity: Parser = {
       throw new Error("history_schema_invalid");
     const scope = validateSavingsScope(root.scope);
     const result = inspectSavingsPeriod(root.response, scope);
-    const observations: TransactionObservation[] = result.rows.map((row, index) => {
+    const observations: TransactionObservation[] = [];
+    const diagnostics = new ParseDiagnostics();
+    for (const [index, row] of result.rows.entries()) {
+      const rawLocator = `json:$.response.responseParam.activity.responseParam.activityDetails[${index}]`;
+      // Not a movement of this period. An answer whose period reaches the date
+      // lists it again, and it is read then.
+      if (result.notYetPosted.has(row.txnReferenceNo)) {
+        diagnostics.report({
+          code: "row_unreadable",
+          locator: rawLocator,
+          severity: "info",
+          impact: "none",
+          message: "savings-activity: a row dated after the period's end is not posted yet",
+        });
+        continue;
+      }
       const field = row.debit === "" ? "credit" : "debit";
       const unsigned = decimal(row[field], "history");
       const amountText =
@@ -37,7 +52,7 @@ export const sbiShinseiSavingsActivity: Parser = {
       const amountMinor = decimalToMinorUnits(amountText, scope.currency);
       if (minorUnitExponent(scope.currency) !== undefined && amountMinor === undefined)
         throw new Error("history_amount_invalid");
-      return {
+      observations.push({
         kind: "transaction",
         sourceAccount: `sbi-shinsei:${scope.accountNo}`,
         externalId: row.txnReferenceNo,
@@ -47,7 +62,7 @@ export const sbiShinseiSavingsActivity: Parser = {
         currency: scope.currency,
         description: row.description,
         asOf: compactDate(row.postingDate, "history"),
-        rawLocator: `json:$.response.responseParam.activity.responseParam.activityDetails[${index}]`,
+        rawLocator,
         extra: providerExtra(
           row as unknown as Record<string, unknown>,
           scope as unknown as Record<string, unknown>,
@@ -59,16 +74,16 @@ export const sbiShinseiSavingsActivity: Parser = {
             productCode: scope.productCode,
           },
         ),
-      };
-    });
+      });
+    }
     return {
       observations,
-      warnings: [],
-      issues: [],
+      warnings: diagnostics.warnings,
+      issues: diagnostics.issues,
       coverage: [
         containerClaim({
           artifact,
-          issues: [],
+          issues: diagnostics.issues,
           observedCount: observations.length,
           evidenceRefs: [
             "json:$.scope",

@@ -275,6 +275,7 @@ export {
 } from "./card-purchase-keys";
 export {
   ACTIVITY_BASES,
+  isActivityKind,
   ACTIVITY_FILTER_WALK,
   type ActivityBasis,
   activityEventsSql,
@@ -306,6 +307,8 @@ export {
 } from "./events";
 
 export {
+  type PortfolioMonthEndHistoryQuery,
+  portfolioMonthEndHistorySql,
   type PortfolioValuationHistoryQuery,
   type PortfolioValuationHistoryRow,
   portfolioValuationHistorySql,

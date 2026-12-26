@@ -747,6 +747,29 @@ async function press(page, button, failure, timeout = STEP_TIMEOUT_MS) {
       (response) => (response ? (response.status() < 400 ? "stayed" : "unanswered") : loaded),
       () => loaded,
     );
-  await named(failure, button.click({ timeout: 3_000, noWaitAfter: true }));
+  await named(failure, click(button));
   return Promise.race([loaded, replied]);
+}
+
+/**
+ * Clicks until the button itself gets the click. When the page moves at that
+ * moment, as when its date picker goes away, the click lands beside it, and
+ * with `noWaitAfter`, which a slow answer needs, Playwright does not say so.
+ * It holds on to the one element: another that took its place is not clicked.
+ */
+async function click(button) {
+  const options = { timeout: 3_000 };
+  const node = await button.elementHandle(options);
+  const seen = await node.evaluateHandle((element) => {
+    const clicks = [];
+    element.addEventListener("click", () => clicks.push(true), { capture: true, once: true });
+    return clicks;
+  });
+  const isSeen = () => seen.evaluate(({ length }) => length > 0);
+  for (let tries = 0; tries < 3; tries += 1) {
+    await node.click({ ...options, noWaitAfter: true });
+    // Once the click loads a new document, the old one no longer answers.
+    if (await within(isSeen(), INSPECT_TIMEOUT_MS, true)) return;
+  }
+  throw new Error("The button did not get the click.");
 }

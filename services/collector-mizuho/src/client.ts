@@ -91,6 +91,8 @@ export interface MizuhoSession {
 }
 export interface MizuhoCollection {
   accounts: Account[];
+  /** Cards on the first account list that state a kind Kogane does not collect. */
+  otherAccountCount: number;
   /**
    * The closed code of each statement download that did not yield a file. They never
    * make the run partial: the files are evidence only, and the next run's
@@ -429,7 +431,7 @@ export function encodeForm(fields: Record<string, string>): string {
     .map(([key, value]) => `${encode(key)}=${encode(value)}`)
     .join("&");
 }
-function accountReadIndexes(html: string): Map<string, string> {
+function accountReadIndexes(html: string, accounts: readonly Account[]): Map<string, string> {
   const result = new Map<string, string>();
   for (const card of descendants(parse(html)).filter((node) =>
     (attr(node, "class") ?? "").split(/\s+/u).includes("btn-account"),
@@ -441,6 +443,8 @@ function accountReadIndexes(html: string): Map<string, string> {
       attr(card, "onclick") ?? "",
     );
     const index = identifiers[0]?.slice("txtAccType_".length);
+    // A card of another kind opens a page nothing here reads.
+    if (index && !accounts.some((account) => account.sourceIndex === index)) continue;
     if (
       identifiers.length !== 1 ||
       !index ||
@@ -936,6 +940,7 @@ export async function collectMizuho(options: {
   });
   const artifacts: MizuhoArtifact[] = [];
   const accounts: Account[] = [];
+  let otherAccountCount = 0;
   const histories: History[] = [];
   const issues: string[] = [];
   /** Units whose page showed more rows than it listed and no shorter reads completed. */
@@ -956,6 +961,7 @@ export async function collectMizuho(options: {
     accounts,
     histories,
     artifacts,
+    otherAccountCount,
     statementIssues: [...statementIssues],
     partial: issues.length > 0 || unverifiedPages.size > 0,
     issues: [
@@ -1038,7 +1044,9 @@ export async function collectMizuho(options: {
     options.onPhase?.("account-list");
     const accountRawHtml = await request(ACCOUNT_ROUTE);
     const accountHtml = sanitizeMizuhoPage(accountRawHtml);
-    accounts.push(...parseAccountPage(accountHtml).accounts);
+    const list = parseAccountPage(accountHtml);
+    accounts.push(...list.accounts);
+    otherAccountCount = list.otherAccountCount;
     artifacts.push({
       artifactKey: "account-list.html",
       unitKey: "account-list",
@@ -1047,13 +1055,13 @@ export async function collectMizuho(options: {
       mediaType: "text/html",
       partial: false,
     });
-    let readIndexes = accountReadIndexes(accountRawHtml);
+    let readIndexes = accountReadIndexes(accountRawHtml, accounts);
     /** Return to the account list and find the account again, by number, for its next read. */
     const reopenAccountList = async (account: Account): Promise<void> => {
       options.onPhase?.("account-list");
       const currentHtml = await request(ACCOUNT_ROUTE);
       const current = parseAccountPage(currentHtml).accounts;
-      readIndexes = accountReadIndexes(currentHtml);
+      readIndexes = accountReadIndexes(currentHtml, current);
       const rediscovered = current.find(
         (a) => a.branchCode === account.branchCode && a.accountNumber === account.accountNumber,
       );

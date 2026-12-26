@@ -273,15 +273,13 @@ describe.if(runnable)("collection quality browser", () => {
         })
         .waitFor();
       expect(await page.getByText("synthetic-card", { exact: false }).count()).toBe(0);
-      // provider-data-types-v1: Sony Bank's full retained history is collected;
-      // gains and documents remain partial, and term deposits remain uncollected.
+      // provider-data-types-v1: Sony Bank's full retained history, gains and
+      // documents are collected, and term deposits remain uncollected.
       // the source list counts the types not wholly collected.
       for (const type of ["valuation_history", "document"]) {
-        const partialType = page.locator('li[data-status="partial"]', { hasText: type });
-        expect(await partialType.count()).toBe(1);
-        expect(
-          await partialType.getByRole("link", { name: "残りの対応 #1250" }).getAttribute("href"),
-        ).toBe("https://github.com/risu729/kogane/issues/1250");
+        expect(await page.locator('li[data-status="collected"]', { hasText: type }).count()).toBe(
+          1,
+        );
       }
       expect(
         await page.locator('li[data-status="collected"]', { hasText: "cash_movement" }).count(),
@@ -555,7 +553,7 @@ describe.if(runnable)("collection quality browser", () => {
       expect(await catalogue.getByText("入出金明細", { exact: false }).count()).toBe(1);
       for (const type of ["valuation_history", "document"]) {
         expect(
-          await catalogue.locator('li[data-status="partial"]', { hasText: type }).count(),
+          await catalogue.locator('li[data-status="collected"]', { hasText: type }).count(),
         ).toBe(1);
       }
       expect(await catalogue.getByText("未収集", { exact: false }).count()).toBeGreaterThan(0);

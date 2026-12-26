@@ -4,12 +4,12 @@ import { readFileSync } from "node:fs";
 import { coreDatabase } from "./sqlite.ts";
 
 const sql = readFileSync(
-  new URL("../migrations/core/0189_drop_release_candidates.sql", import.meta.url),
+  new URL("../migrations/core/0191_drop_release_candidates.sql", import.meta.url),
   "utf8",
 );
 let image: Uint8Array;
 beforeAll(() => {
-  const db = coreDatabase("0017", "0189");
+  const db = coreDatabase("0017", "0191");
   image = db.serialize();
   db.close();
 }, 60_000);
@@ -81,8 +81,8 @@ test("what an older Worker left unpublished is settled, then the tables go", () 
       [4, 6, "1.0.0"],
     ],
     events: [
-      [1, 2, "repair", "migration:0189"],
-      [null, 5, "repair", "migration:0189"],
+      [1, 2, "repair", "migration:0191"],
+      [null, 5, "repair", "migration:0191"],
     ],
   });
   expect(all(db, "SELECT * FROM publication_gate_gaps")).toEqual([]);
@@ -129,7 +129,7 @@ test("another parser, a failed run and an old release name do not mislead it", (
     ["synthetic", 2, "normal", null],
   ]);
   expect(state(db).superseded).toEqual([[1, 2]]);
-  expect(state(db).events).toEqual([[1, 2, "repair", "migration:0189"]]);
+  expect(state(db).events).toEqual([[1, 2, "repair", "migration:0191"]]);
   db.close();
 });
 

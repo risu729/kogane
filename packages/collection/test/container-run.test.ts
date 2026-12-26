@@ -150,6 +150,36 @@ describe("a collector container belongs to one run", () => {
     expect(events).toEqual(["start", "destroy", "start"]);
   });
 
+  test("standing aside stops a run, and refuses its late start and its requests", async () => {
+    const { owner, events, state } = container();
+    expect(await owner.standAside({ runId: "x", startedAt: at(1) })).toEqual({ replaced: false });
+    expect(await owner.owns("x")).toBe(false);
+    await owner.begin({ runId: "a", startedAt: at(2) });
+    expect(await owner.standAside({ runId: "b", startedAt: at(3) })).toEqual({ replaced: true });
+    expect(await owner.owns("a")).toBe(false);
+    expect(events).toEqual(["start", "destroy"]);
+    await expect(owner.begin({ runId: "a", startedAt: at(2) })).rejects.toThrow("superseded");
+    // A run that was itself overtaken stops nothing.
+    await owner.begin({ runId: "c", startedAt: at(4) });
+    await expect(owner.standAside({ runId: "b", startedAt: at(3) })).rejects.toThrow("superseded");
+    expect(await owner.owns("c")).toBe(true);
+    state.destroyFails = true;
+    await expect(owner.standAside({ runId: "d", startedAt: at(5) })).rejects.toThrow(
+      "synthetic destroy failure",
+    );
+  });
+
+  test("standing aside does not wait for a container that is still starting", async () => {
+    const { owner, events, state } = container();
+    state.startHangs = true;
+    const starting = owner.begin({ runId: "a", startedAt: at(1) });
+    starting.catch(() => undefined);
+    while (!events.includes("start")) await Promise.resolve();
+    await owner.standAside({ runId: "b", startedAt: at(2) });
+    await expect(starting).rejects.toThrow();
+    expect(await owner.owns("a")).toBe(false);
+  });
+
   test("a failed destroy keeps the owner, so the run's cleanup can repeat it", async () => {
     const { owner, state } = container();
     await owner.begin({ runId: "a", startedAt: at(1) });

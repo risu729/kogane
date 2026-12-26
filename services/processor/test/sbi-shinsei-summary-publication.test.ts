@@ -163,7 +163,7 @@ test("a complete history unit publishes from shared DATA when another savings ac
     ).results,
   ).toEqual([
     {
-      parser_version: "0.1.0",
+      parser_version: "0.1.1",
       status: "ok",
       run_status: "partial",
       money_rows: 31,

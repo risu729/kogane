@@ -147,3 +147,32 @@ production shape (list and PDF, `coverageLimit`) and reads the fetch run as
 `success` with no failure, and a stopped read as `partial`. The first production
 check is the next 21:00 UTC run: the document run's fetch run is `succeeded` and
 collection quality drops `latest_run_not_successful` for `sony-bank`.
+
+## Amendment 2026-12-24: the whole document list, page by page
+
+- Status: accepted
+- Date: 2026-12-24
+- Carried by: `deliveredDocuments` in
+  `services/collector-sony-bank/src/sony-bank.ts`,
+  [Sony source evidence](../sources/sony-bank.md#document-pages-and-query-range-2026-12-24),
+  [collection](../collection.md#sony-realised-results-and-delivered-documents)
+
+The Decision refused a list longer than one page, because the next-page request
+was unobserved, and the 2026-12-18 amendment kept the run's coverage `partial`,
+because retention beyond five years was unproved. The page's own script shows
+the next-page request. The bank accepts a query from 2001 and answers with the
+same total as the five-year one, and the account has no foreign-deposit entry
+older than that window, so no older contract document exists to be missing.
+
+The collector now asks from 2001-12-24 and reads every page of ten. It stops at
+more than 100 documents, because it holds the PDFs in memory until they are
+stored. Every page must state the same total and
+hold exactly the rows it should; anything else is `document_list_incomplete`,
+and a repeated or unsupported entry is `document_list_invalid`. Both stop before
+the first PDF. A complete read is a `success` run with `complete` coverage.
+`coverageLimit` and `document_retention_unconfirmed` are removed. Manifests
+stored before this amendment keep them; nothing reads the field.
+
+The next-page request comes from the script, not from a pressed button. If the
+bank answers it differently, the checks above end the run `partial` and keep the
+page as evidence.
