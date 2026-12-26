@@ -67,7 +67,7 @@ export function refusedParts(view: Record<string, unknown>): Record<string, numb
       continue;
     }
     for (const [index, column] of COLUMNS.entries()) {
-      const line = LINE.with(index, row[index] as string);
+      const line = LINE.map((cell, at): unknown => (at === index ? row[at] : cell));
       if (!accepts(readMufgCardDetail, { ...MONTH, rows: [line] }))
         refused[column] = (refused[column] ?? 0) + 1;
       else if (
