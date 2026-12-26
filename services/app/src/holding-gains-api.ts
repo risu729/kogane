@@ -5,11 +5,15 @@
 // GET routes; `kogane.holding-gains.read` answers the same reader (ADR 0081).
 //
 // Nothing is estimated: the cost is the stated value minus the stated gain, and
-// a holding that does not state one of them has no cost.
+// a holding that does not state one of them has no cost. The gain of a US stock
+// is split at the rate its own two values imply, never at another source's.
 import { isOneOf } from "../../../packages/domain/src/guards.ts";
 import {
   decimalFromString,
   decimalToString,
+  divideDecimals,
+  isZeroDecimal,
+  multiplyDecimals,
   subtractDecimals,
   type ExactDecimal,
 } from "../../../packages/domain/src/values.ts";
@@ -78,8 +82,39 @@ function amounts(
   };
 }
 
+/**
+ * How much of the yen gain is the stock's price and how much the exchange rate:
+ * the gain in the stock's own currency at the rate of the capture (`value` over
+ * `own.value`), to the yen, and the rest.
+ */
+function gainParts(yen: HoldingAmounts, own: HoldingAmounts | null): HoldingGain["gainParts"] {
+  const [gain, value] = [decimal(yen.gain), decimal(yen.value)];
+  const [ownGain, ownValue] = [decimal(own?.gain ?? null), decimal(own?.value ?? null)];
+  if (gain === null || value === null || ownGain === null || ownValue === null) return null;
+  // A stock worth nothing implies no rate.
+  if (isZeroDecimal(value)) return null;
+  const price = divideDecimals(multiplyDecimals(ownGain, value), ownValue, {
+    scale: 0,
+    mode: "half-up",
+  });
+  return price.ok
+    ? {
+        price: decimalToString(price.value),
+        exchange: decimalToString(subtractDecimals(gain, price.value)),
+      }
+    : null;
+}
+
 function item(row: HoldingGainRow): HoldingGain {
   const foreign = row.parser_name === HOLDING_LISTS.foreign;
+  const yen = amounts(price(row.unit_cost), row.value, row.gain);
+  const own =
+    foreign && /^[A-Z]{3}$/u.test(row.currency ?? "")
+      ? {
+          currency: row.currency!,
+          ...amounts(price(row.own_unit_cost), row.own_value, row.own_gain),
+        }
+      : null;
   return {
     date: row.day,
     capturedAt: row.captured_at,
@@ -91,14 +126,9 @@ function item(row: HoldingGainRow): HoldingGain {
     sourceAccount: row.source_account,
     market: row.market || null,
     quantity: text(decimal(row.quantity)),
-    ...amounts(price(row.unit_cost), row.value, row.gain),
-    own:
-      foreign && /^[A-Z]{3}$/u.test(row.currency ?? "")
-        ? {
-            currency: row.currency!,
-            ...amounts(price(row.own_unit_cost), row.own_value, row.own_gain),
-          }
-        : null,
+    ...yen,
+    own,
+    gainParts: gainParts(yen, own),
   };
 }
 

@@ -34,7 +34,10 @@ function accountOf(item: HoldingGain, all: readonly HoldingGain[]): string {
   ].join("、");
 }
 
-/** The yen amount, and below it the same in the stock's own currency. */
+/**
+ * The yen amount, below it the same in the stock's own currency, and for the
+ * gain what of it is the price and what the exchange rate.
+ */
 function Amounts({ item, field }: { item: HoldingGain; field: keyof HoldingAmounts }): ReactNode {
   const one = (value: string | null, unit: string) =>
     value === null ? (
@@ -49,6 +52,16 @@ function Amounts({ item, field }: { item: HoldingGain; field: keyof HoldingAmoun
         <span className="holdings-change-capture dim">
           {one(item.own[field], item.own.currency)}
         </span>
+      )}
+      {field !== "gain" || item.gainParts === null ? null : (
+        <>
+          <span className="holdings-change-capture dim">
+            うち株価 {one(item.gainParts.price, "円")}
+          </span>
+          <span className="holdings-change-capture dim">
+            うち為替 {one(item.gainParts.exchange, "円")}
+          </span>
+        </>
       )}
     </td>
   );
@@ -249,7 +262,7 @@ export function HoldingGainsPanel(): ReactNode {
     <Panel
       id="profit-loss-holdings"
       title="銘柄ごとの買った値段と含み損益"
-      note="SBI証券が示す金額です。買った値段は、評価額から含み損益を引いた金額です。米国株の円の含み損益には、為替の動きも入っています。投資信託は含みません。"
+      note="SBI証券が示す金額です。買った値段は、評価額から含み損益を引いた金額です。米国株の円の含み損益は、Kogane が株価の分と為替の分に分けています。株価の分は、ドルの含み損益を、その記録の為替（円の評価額÷ドルの評価額）で円にした金額です。残りが為替の分です。投資信託は含みません。"
     >
       <QueryBoundary query={latest} label="銘柄ごとの含み損益">
         {(data) => <Holdings data={data} />}

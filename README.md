@@ -51,7 +51,7 @@ expense, works for the representative cases (done 2026-11-08). Phase 3's
 done-when (coverage, collection requests and telling resolved from unresolved
 accounts and instruments) held on 2026-11-09; no account is resolved across
 sources yet. The next milestone is **non-card events and dated state**.
-Valuation and lots/P&L follow; rewards can progress in parallel. See
+Valuation and gains over time are done; rewards can progress in parallel. See
 [current status](docs/current-status.md) for the bounded implementation
 assessment and [roadmap](docs/roadmap.md) for the delivery order and acceptance
 criteria.
