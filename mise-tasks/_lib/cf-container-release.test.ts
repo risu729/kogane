@@ -52,7 +52,7 @@ const app = () => ({
   name: target.appName,
   account_id: account,
   scheduling_policy: "default",
-  max_instances: 2,
+  max_instances: target.maxInstances,
   configuration: {
     vcpu: 0.25,
     memory_mib: 1024,
@@ -64,15 +64,15 @@ const app = () => ({
   version: 3,
   active_rollout_id: null,
 });
-const bindings = () => [
-  {
+// A target may own other classes beside the one with the container.
+const bindings = () =>
+  target.classes.map((className, index) => ({
     type: "durable_object_namespace",
-    name: "COLLECTOR_CONTAINER",
-    class_name: target.className,
+    name: index === 0 ? "COLLECTOR_CONTAINER" : `OTHER_${index}`,
+    class_name: className,
     script_name: target.worker,
-    namespace_id: namespace,
-  },
-];
+    namespace_id: index === 0 ? namespace : String(index).repeat(32),
+  }));
 
 describe("only the three admitted Container configurations change deployment backend", () => {
   const order = readDeployOrder();
@@ -341,7 +341,7 @@ describe("immutable local image and application identity", () => {
       const config = {
         name: target.appName,
         schedulingPolicy: "default",
-        maxInstances: 2,
+        maxInstances: target.maxInstances,
         instanceType: "basic",
         constraints: { regions: ["APAC"] },
         image: {
@@ -386,7 +386,9 @@ describe("immutable local image and application identity", () => {
     expect(() =>
       verifyApplicationIdentity(before, {
         ...before,
-        namespaces: [{ className: target.className, namespaceId: "f".repeat(32) }],
+        namespaces: before.namespaces.map((entry: { className: string }) =>
+          entry.className === target.className ? { ...entry, namespaceId: "f".repeat(32) } : entry,
+        ),
       }),
     ).toThrow("namespace_changed");
   });
@@ -828,7 +830,7 @@ test("real Node CLI binds and rechecks the image manifest, daemon, source and ta
       JSON.stringify({
         name: target.appName,
         schedulingPolicy: "default",
-        maxInstances: 2,
+        maxInstances: target.maxInstances,
         instanceType: "basic",
         constraints: { regions: ["APAC"] },
         image: {
@@ -1588,7 +1590,7 @@ describe("managed application beside the default one", () => {
       writeConfig("old", {
         name: target.appName,
         schedulingPolicy: "default",
-        maxInstances: 2,
+        maxInstances: target.maxInstances,
         instanceType: "basic",
         constraints: { regions: ["APAC"] },
         image: { localReference: localTag },

@@ -11,6 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { startConnectRelay } from "./connect-relay.mjs";
+import { parseCredentialRequest } from "./collect-request.mjs";
+import { validRelayAccess } from "./relay-access.mjs";
 
 const LOGIN_URL =
   "https://bk.web.sbishinseibank.co.jp/SFC/apps/services/www/SFC/desktopbrowser/default/login?mode=1";
@@ -23,6 +25,8 @@ const PROXY_HOSTS = new Set([
   "diproxy.cafisbrain.com",
   "platform-websdk.transmitsecurity.io",
 ]);
+/** This collector's own Worker, the only host a relay check opens. */
+const OWN_HOST = "kogane-sbi-shinsei-collector-poc.takuanimal.workers.dev";
 let collecting = false;
 process.env.DISPLAY = ":99";
 const xvfb = spawn("Xvfb", XVFB_ARGS, {
@@ -44,58 +48,6 @@ async function readJson(request) {
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
-
-function parseCredentialRequest(value) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    ![
-      "credentialJson,relayToken,relayUrl",
-      "credentialJson,relayToken,relayUrl,storedReportPeriods",
-    ].includes(Object.keys(value).sort().join(",")) ||
-    typeof value.credentialJson !== "string" ||
-    typeof value.relayToken !== "string" ||
-    value.relayToken.length < 32 ||
-    typeof value.relayUrl !== "string" ||
-    !value.relayUrl.startsWith("wss://")
-  ) {
-    throw new Error("request-shape");
-  }
-  const storedReportPeriods =
-    value.storedReportPeriods === undefined ? [] : value.storedReportPeriods;
-  if (
-    !Array.isArray(storedReportPeriods) ||
-    storedReportPeriods.length > 1200 ||
-    new Set(storedReportPeriods).size !== storedReportPeriods.length ||
-    storedReportPeriods.some(
-      (period) => typeof period !== "string" || !/^\d{4}-(?:0[1-9]|1[0-2])$/u.test(period),
-    )
-  )
-    throw new Error("request-shape");
-  const credential = JSON.parse(value.credentialJson);
-  if (
-    !credential ||
-    typeof credential !== "object" ||
-    Array.isArray(credential) ||
-    Object.keys(credential).sort().join(",") !== "accountNumber,branchNumber,powerDirectPassword" ||
-    typeof credential.branchNumber !== "string" ||
-    !/^\d{3}$/u.test(credential.branchNumber) ||
-    typeof credential.accountNumber !== "string" ||
-    !/^\d{7}$/u.test(credential.accountNumber) ||
-    typeof credential.powerDirectPassword !== "string" ||
-    credential.powerDirectPassword.length === 0 ||
-    credential.powerDirectPassword.length > 128
-  ) {
-    throw new Error("credential-shape");
-  }
-  return {
-    credential,
-    storedReportPeriods,
-    relayToken: value.relayToken,
-    relayUrl: value.relayUrl,
-  };
 }
 
 function failure(stage, authenticationAttempted = false) {
@@ -856,14 +808,66 @@ async function collect({ credential, relayToken, relayUrl, storedReportPeriods }
   }
 }
 
+/**
+ * Whether the collection's browser reaches this collector's own Worker through
+ * the relay. No provider page is opened.
+ */
+async function checkRelay({ relayToken, relayUrl }) {
+  const startedAt = Date.now();
+  const profileDirectory = await mkdtemp(path.join(os.tmpdir(), "kogane-sbi-shinsei-check-"));
+  let relay;
+  let child;
+  let lifecycle;
+  let browser;
+  try {
+    relay = await startConnectRelay({ relayToken, relayUrl, allowedHosts: new Set([OWN_HOST]) });
+    await waitForXvfb();
+    const debuggingPort = await availableLocalPort();
+    const endpoint = `http://127.0.0.1:${debuggingPort}`;
+    const launch = chromeLaunch(profileDirectory, debuggingPort, relay.port);
+    child = spawn(launch.executable, [...launch.args, "about:blank"], launch.options);
+    lifecycle = observeChildProcess(child, "chrome", { relayUrl });
+    await waitForChromeEndpoint(endpoint, lifecycle);
+    browser = await chromium.connectOverCDP(endpoint);
+    const browserMs = Date.now() - startedAt;
+    const page = await browser.contexts()[0].newPage();
+    const response = await page.goto(`https://${OWN_HOST}/health`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    return {
+      ok: response?.status() === 200,
+      httpStatus: response?.status() ?? null,
+      browserMs,
+      pageMs: Date.now() - startedAt - browserMs,
+    };
+  } finally {
+    // Each step runs whatever the one before it did; the Worker destroys the
+    // container next.
+    await browser?.close().catch(() => undefined);
+    if (child && lifecycle) await stopChild(child, lifecycle).catch(() => undefined);
+    await relay?.close().catch(() => undefined);
+    await rm(profileDirectory, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
 const server = http
   .createServer(async (request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       response.writeHead(200, { "content-type": "application/json" });
-      response.end('{"ok":true}');
+      response.end(
+        JSON.stringify({
+          ok: true,
+          // Set by the platform: where it placed this container.
+          location: process.env.CLOUDFLARE_LOCATION ?? null,
+          region: process.env.CLOUDFLARE_REGION ?? null,
+          country: process.env.CLOUDFLARE_COUNTRY_A2 ?? null,
+        }),
+      );
       return;
     }
-    if (request.method !== "POST" || request.url !== "/collect") {
+    const isRelayCheck = request.method === "POST" && request.url === "/relay-check";
+    if (!isRelayCheck && (request.method !== "POST" || request.url !== "/collect")) {
       response.writeHead(404, { "content-type": "application/json" });
       response.end('{"error":"not found"}');
       return;
@@ -885,6 +889,15 @@ const server = http
           "cache-control": "no-store",
         });
         response.end(failure("request-json"));
+        return;
+      }
+      if (isRelayCheck) {
+        const valid = validRelayAccess(requestJson);
+        const result = valid ? await checkRelay(requestJson).catch(() => undefined) : undefined;
+        response.writeHead(result ? 200 : valid ? 500 : 400, {
+          "content-type": "application/json",
+        });
+        response.end(JSON.stringify(result ?? { error: "relay check failed" }));
         return;
       }
       try {

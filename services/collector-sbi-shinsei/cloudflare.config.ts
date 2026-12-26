@@ -12,8 +12,15 @@ const collectorContainer = defineContainer({
   rollout: { activeGracePeriod: 300 },
 });
 
+// Replaces the one above (ADR 0043, amendment of 2026-12-24).
+const managedContainer = defineContainer({
+  name: "kogane-sbi-shinsei-collector",
+  schedulingPolicy: "durable-object",
+  images: { collector: { dockerfile: "./Dockerfile", buildContext: "." } },
+});
+
 export default defineConfig({
-  containers: [collectorContainer],
+  containers: [collectorContainer, managedContainer],
   accountId: "59ea63cc00914b30ca410b062ae2bb7f",
   worker: {
     name: "kogane-sbi-shinsei-collector-poc",
@@ -55,12 +62,21 @@ export default defineConfig({
         worker: "kogane-sbi-shinsei-collector-poc",
         exportName: "SbiShinseiCollectorContainer",
       }),
+      COLLECTOR: bindings.durableObject({
+        worker: "kogane-sbi-shinsei-collector-poc",
+        exportName: "SbiShinseiCollector",
+      }),
+      CF_VERSION_METADATA: bindings.versionMetadata(),
     },
 
     exports: {
       SbiShinseiCollectorContainer: exports.durableObject({
         storage: "sqlite",
         container: collectorContainer,
+      }),
+      SbiShinseiCollector: exports.durableObject({
+        storage: "sqlite",
+        container: managedContainer,
       }),
     },
   },

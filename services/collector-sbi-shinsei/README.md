@@ -14,7 +14,9 @@ existing Kogane collectors.
   `wrangler.jsonc`) from the Playwright base image in
   [`Dockerfile`](Dockerfile). Inside it, headed Google Chrome Stable (pinned in
   `container/chrome-manifest.json`) runs under Xvfb and Playwright attaches over
-  CDP (`container/browser-launch.mjs`, `container/server.mjs`).
+  CDP (`container/browser-launch.mjs`, `container/server.mjs`). A second
+  container class is deployed but does not collect yet; see
+  [The managed container](#the-managed-container).
 - In the browser: CAFIS generation, the bank page's own form and `login()`,
   login Authorization/CSRF and every read, within one page. Login rebuilt with
   direct `fetch` returned HTTP 403 where the page's own login returned 200
@@ -468,6 +470,27 @@ allowlist and port443 policy remain unchanged. Use these fields to locate a
 failure boundary; they do not by themselves establish the cause of a platform
 runtime exception. Payloads, tokens, URLs and arbitrary exception text remain
 excluded from diagnostics.
+
+### The managed container
+
+Cloudflare deprecated the scheduling policy of the container that collects. Its
+replacement, `SbiShinseiCollector` in `src/managed.ts` (application
+`kogane-sbi-shinsei-collector`), is deployed beside it and does not collect yet
+([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)).
+It runs the same image without Internet access. The internal host
+`relay.internal` leads to the `SbiShinseiRelay` entrypoint, which opens the same
+tunnel to TAMIA as the public `/tcp` route without a token and for now admits
+one host, this Worker's own, so the container cannot reach the bank.
+
+After each run that was stored it is started, lets the collection's own Chrome
+open this Worker's `/health` through that relay (`POST /relay-check` in the
+container), and is stopped. One `sbi-shinsei-managed-check` line gives the
+`outcome` (`ok`, or `failed` with the `stage`), the times, the platform's
+location codes, the image digest, and the Worker's and the Durable Object's
+versions. `sbi-shinsei-managed-container` lines record each start, exit and
+forced stop. A collection first makes this container stand aside and fails
+without a login if that is not possible; a stored alarm stops one that has run
+for 15 minutes.
 
 ### Verify the Container rollout before a manual smoke run
 

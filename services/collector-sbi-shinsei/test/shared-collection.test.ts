@@ -329,6 +329,7 @@ async function trigger(target: string | undefined) {
       COLLECTOR_SCHEMA_VERSION: "sbi-shinsei-worker-poc-v1",
       ...(target === undefined ? {} : { COLLECTION_TARGET: target }),
       COLLECTOR_CONTAINER: {},
+      COLLECTOR: { getByName: () => ({ standAside: async () => undefined }) },
       DATA: data,
       SNAPSHOTS: {
         put: async (key: string, value: string | Uint8Array, options: R2PutOptions) => {

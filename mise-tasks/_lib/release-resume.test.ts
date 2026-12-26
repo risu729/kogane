@@ -69,11 +69,23 @@ const digest = `sha256:${"c".repeat(64)}`;
 const target = CONTAINER_TARGETS.find((entry) => entry.managed === undefined)!;
 const image = `registry.cloudflare.com/synthetic/${target.appName}@${digest}`;
 const versionId = "dddddddd-dddd-4ddd-addd-dddddddddddd";
+// A target may own other classes beside the one with the container.
+const namespaces = target.classes.map((className, index) => ({
+  className,
+  namespaceId: (index === 0 ? "e" : String(index)).repeat(32),
+}));
+const classBindings = JSON.stringify(
+  namespaces.map((entry) => ({
+    type: "durable_object_namespace",
+    class_name: entry.className,
+    namespace_id: entry.namespaceId,
+  })),
+);
 const before = {
   name: target.name,
   appId: target.appId,
   appName: target.appName,
-  namespaces: [{ className: target.className, namespaceId: "e".repeat(32) }],
+  namespaces,
   version: 3,
   image,
   workerVersion: versionId,
@@ -830,9 +842,9 @@ for (const native of [false, true])
         let value;
         if(text.endsWith('/actions/artifacts/100'))value={id:100,digest:${JSON.stringify(artifactDigest)},expired:false,workflow_run:{id:123}};
         else if(text.endsWith('/deployments'))value={success:true,result:{deployments:[{versions:[{version_id:${JSON.stringify(versionId)},percentage:100}]}]}};
-        else if(text.includes('/workers/scripts/')&&text.includes('/versions/'))value={success:true,result:{resources:{bindings:[{type:'durable_object_namespace',class_name:${JSON.stringify(target.className)},namespace_id:${JSON.stringify("e".repeat(32))}}]}}};
+        else if(text.includes('/workers/scripts/')&&text.includes('/versions/'))value={success:true,result:{resources:{bindings:${classBindings}}}};
         else if(text.includes('/containers/applications/') && text.endsWith('/versions'))value={success:true,result:[{version:4,configuration:{image:${JSON.stringify(image)}},percentage:100}]};
-        else if(text.includes('/containers/applications/'))value={success:true,result:{id:${JSON.stringify(target.appId)},name:${JSON.stringify(target.appName)},account_id:${JSON.stringify("b".repeat(32))},scheduling_policy:'default',max_instances:2,configuration:{vcpu:0.25,memory_mib:1024,disk:{size_mb:4000},image:${JSON.stringify(image)}},constraints:{regions:['APAC']},durable_objects:{namespace_id:${JSON.stringify("e".repeat(32))}},version:4,active_rollout_id:null}};
+        else if(text.includes('/containers/applications/'))value={success:true,result:{id:${JSON.stringify(target.appId)},name:${JSON.stringify(target.appName)},account_id:${JSON.stringify("b".repeat(32))},scheduling_policy:'default',max_instances:${target.maxInstances},configuration:{vcpu:0.25,memory_mib:1024,disk:{size_mb:4000},image:${JSON.stringify(image)}},constraints:{regions:['APAC']},durable_objects:{namespace_id:${JSON.stringify("e".repeat(32))}},version:4,active_rollout_id:null}};
         else throw Error('unexpected request');
         return Response.json(value);
       };`,
@@ -1337,7 +1349,7 @@ for (const phase of [
         if(text.endsWith('/containers/me'))value={external_account_id:mode==='namespace'||(mode==='final-namespace'&&reads===2)?'alien':'synthetic'};
         else if(text.endsWith('/credentials'))value={account_id:'synthetic',registry_host:'registry.cloudflare.com',username:'synthetic',password:'synthetic'};
         else if(text.endsWith('/deployments')){reads++;value={deployments:[{versions:[{version_id:mode==='worker'||(mode==='legacy-drift'&&reads>=2)||(mode==='final-worker'&&reads===2)?'ffffffff-ffff-4fff-afff-ffffffffffff':${JSON.stringify(versionId)},percentage:100}]}]};}
-        else if(text.includes('/workers/scripts/'))value={resources:{bindings:[{type:'durable_object_namespace',class_name:${JSON.stringify(target.className)},namespace_id:${JSON.stringify("e".repeat(32))}}]}};
+        else if(text.includes('/workers/scripts/'))value={resources:{bindings:${classBindings}}};
         else if(text.endsWith('/versions')){
           versionReads++;
           if(mode==='late')clock=30000;
@@ -1346,7 +1358,7 @@ for (const phase of [
           if(mode==='ambiguous')versions.push({version:5,percentage:0,configuration:{image:${JSON.stringify(newImage)}}});
           if(mode==='final-app'&&versionReads===2)versions[1].configuration.image=${JSON.stringify(image)};
           value=versions;
-        } else if(text.includes('/containers/applications/'))value={id:${JSON.stringify(target.appId)},name:${JSON.stringify(target.appName)},account_id:${JSON.stringify("b".repeat(32))},scheduling_policy:'default',max_instances:2,configuration:{vcpu:0.25,memory_mib:1024,disk:{size_mb:4000},image:mode==='final-old-image'&&reads===2?${JSON.stringify(newImage)}:${JSON.stringify(image)}},constraints:{regions:['APAC']},durable_objects:{namespace_id:${JSON.stringify("e".repeat(32))}},version:mode==='final-newer'&&reads===2?5:mode==='final-older'&&reads===2?2:3,active_rollout_id:mode==='unstable'?'11111111-1111-4111-a111-111111111111':null};
+        } else if(text.includes('/containers/applications/'))value={id:${JSON.stringify(target.appId)},name:${JSON.stringify(target.appName)},account_id:${JSON.stringify("b".repeat(32))},scheduling_policy:'default',max_instances:${target.maxInstances},configuration:{vcpu:0.25,memory_mib:1024,disk:{size_mb:4000},image:mode==='final-old-image'&&reads===2?${JSON.stringify(newImage)}:${JSON.stringify(image)}},constraints:{regions:['APAC']},durable_objects:{namespace_id:${JSON.stringify("e".repeat(32))}},version:mode==='final-newer'&&reads===2?5:mode==='final-older'&&reads===2?2:3,active_rollout_id:mode==='unstable'?'11111111-1111-4111-a111-111111111111':null};
         else throw Error('unexpected request');
         return Response.json({success:true,result:value});
       };`,
@@ -1614,12 +1626,12 @@ for (const phase of [
           reads++;
           if(mode==='unknown')return new Response('synthetic', {status:403});
           value={deployments:[{versions:[{version_id:mode==='final-worker'&&registryReads>0?'ffffffff-ffff-4fff-afff-ffffffffffff':${JSON.stringify(versionId)},percentage:100}]}]};
-        } else if(text.includes('/workers/scripts/'))value={resources:{bindings:[{type:'durable_object_namespace',class_name:${JSON.stringify(target.className)},namespace_id:${JSON.stringify("e".repeat(32))}}]}};
+        } else if(text.includes('/workers/scripts/'))value={resources:{bindings:${classBindings}}};
         else if(text.endsWith('/versions')){value=[{version:mode==='delayed'&&reads===1?3:4,percentage:100,configuration:{image:mode==='delayed'&&reads===1?${JSON.stringify(image)}:${JSON.stringify(newImage)}}}];if(mode==='malformed-other')value.push({version:'bogus',percentage:0,configuration:{image:${JSON.stringify(newImage)}}});if(mode==='malformed-array')value={versions:value};}
         else if(text.includes('/containers/applications/')){
           if(mode==='delayed'&&reads===1)clock=590000;
           if(mode==='final-late'&&registryReads>0)clock=600000;
-          value={id:${JSON.stringify(target.appId)},name:${JSON.stringify(target.appName)},account_id:${JSON.stringify("b".repeat(32))},scheduling_policy:'default',max_instances:2,configuration:{vcpu:0.25,memory_mib:1024,disk:{size_mb:4000},image:(mode==='delayed'&&reads===1)||(mode==='final-image'&&registryReads>0)||mode==='final-older'&&registryReads>0?${JSON.stringify(image)}:${JSON.stringify(newImage)}},constraints:{regions:['APAC']},durable_objects:{namespace_id:${JSON.stringify("e".repeat(32))}},version:mode==='final-older'&&registryReads>0?2:mode==='delayed'&&reads===1?3:4,active_rollout_id:mode==='final-active'&&reads===2?'11111111-1111-4111-a111-111111111111':null};
+          value={id:${JSON.stringify(target.appId)},name:${JSON.stringify(target.appName)},account_id:${JSON.stringify("b".repeat(32))},scheduling_policy:'default',max_instances:${target.maxInstances},configuration:{vcpu:0.25,memory_mib:1024,disk:{size_mb:4000},image:(mode==='delayed'&&reads===1)||(mode==='final-image'&&registryReads>0)||mode==='final-older'&&registryReads>0?${JSON.stringify(image)}:${JSON.stringify(newImage)}},constraints:{regions:['APAC']},durable_objects:{namespace_id:${JSON.stringify("e".repeat(32))}},version:mode==='final-older'&&registryReads>0?2:mode==='delayed'&&reads===1?3:4,active_rollout_id:mode==='final-active'&&reads===2?'11111111-1111-4111-a111-111111111111':null};
         } else throw Error('unexpected request');
         if(mode==='cf-body-late')return {status:200,json:async()=>{clock=600000;return {success:true,result:value}}};
         return Response.json({success:true,result:value});

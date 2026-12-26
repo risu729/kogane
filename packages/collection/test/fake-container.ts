@@ -29,6 +29,45 @@ export class FakeContainer {
   }
 }
 
+/** A Durable Object's context with a managed container whose server is `answer`. */
+export function fakeManagedContext(
+  answer: (path: string) => Response,
+  exported: Record<string, unknown>,
+) {
+  const stored = new Map<string, unknown>();
+  const requests: { path: string; body: unknown }[] = [];
+  let running = false;
+  const ctx = {
+    container: {
+      get running() {
+        return running;
+      },
+      images: { collector: `registry.invalid/x@sha256:${"a".repeat(64)}` },
+      start: () => void (running = true),
+      monitor: () => new Promise<void>(() => undefined),
+      destroy: async () => void (running = false),
+      getTcpPort: () => ({
+        fetch: async (url: string, init?: RequestInit) => {
+          const path = new URL(url).pathname;
+          if (init?.body) requests.push({ path, body: JSON.parse(String(init.body)) });
+          return answer(path);
+        },
+      }),
+      setInactivityTimeout: async () => undefined,
+      interceptOutboundHttp: async () => undefined,
+    },
+    storage: {
+      get: async (key: string) => stored.get(key),
+      put: async (key: string, value: unknown) => void stored.set(key, value),
+      delete: async (key: string) => stored.delete(key),
+      setAlarm: async () => undefined,
+    },
+    abort: () => undefined,
+    exports: exported,
+  };
+  return { ctx, requests, stored, running: () => running };
+}
+
 /** A schedule database that grants the claim and then finds the lease gone. */
 export function leaseLostBy() {
   let beat: () => void = () => undefined;

@@ -50,6 +50,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | kogane-globalpass-collector-poc | GlobalPassCollector | v2 | sqlite |
 | kogane-globalpass-collector-poc | GlobalPassCollectorContainer | v1 | sqlite |
 | kogane-observation-pipeline | ScheduleAlarm | alarm-v1 | sqlite |
+| kogane-sbi-shinsei-collector-poc | SbiShinseiCollector | v2 | sqlite |
 | kogane-sbi-shinsei-collector-poc | SbiShinseiCollectorContainer | v1 | sqlite |
 | kogane-sbi-vc-session-poc | SbiVcSessionState | v1 | sqlite |
 | kogane-smbc-direct-backfill-poc | SmbcBackfillSession | v1 | sqlite |
@@ -498,9 +499,9 @@ No wrangler config.
 - R2: DATA → kogane-raw-evidence
 - KV: —
 - Queues: —
-- Durable Objects: COLLECTOR_CONTAINER → SbiShinseiCollectorContainer
-- DO migration tags: v1: SbiShinseiCollectorContainer
-- Containers: SbiShinseiCollectorContainer (./Dockerfile, basic, max 2)
+- Durable Objects: COLLECTOR_CONTAINER → SbiShinseiCollectorContainer<br>COLLECTOR → SbiShinseiCollector
+- DO migration tags: v1: SbiShinseiCollectorContainer<br>v2: SbiShinseiCollector
+- Containers: SbiShinseiCollectorContainer (./Dockerfile, basic, max 2)<br>SbiShinseiCollector (./Dockerfile, started by its Durable Object, kogane-sbi-shinsei-collector)
 - Browser binding: —
 - VPC networks: MESH → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
 - Service bindings: —

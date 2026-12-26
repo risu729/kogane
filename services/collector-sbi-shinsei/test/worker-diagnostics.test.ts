@@ -15,6 +15,7 @@ import { savingsRetention } from "../src/savings-activity";
 let handoff = "";
 let fetchCalls = 0;
 let destroyFails = false;
+let standAsideFails = false;
 let relayUrl = "";
 let fetchFails = false;
 let destroyCalls = 0;
@@ -57,6 +58,7 @@ afterEach(() => {
   lease?.spy.mockRestore();
   lease = undefined;
   destroyFails = false;
+  standAsideFails = false;
   fetchCalls = 0;
   fetchFails = false;
   destroyCalls = 0;
@@ -99,6 +101,14 @@ async function trigger(loggingFails = false, inventoryFails = false) {
       RELAY_PUBLIC_URL: "wss://worker.invalid/tcp",
       COLLECTOR_SCHEMA_VERSION: "sbi-shinsei-worker-poc-v1",
       COLLECTOR_CONTAINER: {},
+      COLLECTOR: {
+        getByName: (name: string, options: unknown) => ({
+          standAside: async (run: ContainerRun) => {
+            containerCalls.push([name, "stand-aside", run, options]);
+            if (standAsideFails) throw new Error("Bearer synthetic-secret");
+          },
+        }),
+      },
       DATA: data,
     } as unknown as Env);
     const result = response as {
@@ -362,14 +372,30 @@ describe("the container belongs to the run that holds the lease", () => {
     responseStatus = 503;
     const before = Date.now();
     const { result } = await trigger();
-    const { startedAt } = (containerCalls[0] as [string, string, ContainerRun])[2];
+    const { startedAt } = (containerCalls[1] as [string, string, ContainerRun])[2];
     expect(Date.parse(startedAt)).toBeGreaterThanOrEqual(before);
     const name = "sbi-shinsei-collection";
     expect(containerCalls).toEqual([
+      // Never a browser in both containers: the managed one is stopped first.
+      [
+        "sbi-shinsei",
+        "stand-aside",
+        { runId: result.runId, startedAt },
+        { locationHint: "apac-ne" },
+      ],
       [name, "begin", { runId: result.runId, startedAt }],
       [name, "fetch", result.runId],
       [name, "end", result.runId],
     ]);
+  });
+
+  test("a managed container that cannot be stopped fails the run before any login", async () => {
+    standAsideFails = true;
+    const { result, logs } = await trigger();
+    expect(result.status).toBe("failed");
+    expect(containerCalls.map((call) => (call as unknown[])[1])).toEqual(["stand-aside", "end"]);
+    expect(JSON.stringify(logs)).toContain("stand-aside-failed");
+    expect(JSON.stringify(logs)).not.toContain("synthetic-secret");
   });
 
   test("a run that loses its lease ends its container while the request still waits", async () => {
