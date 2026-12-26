@@ -150,7 +150,9 @@ test("a start waits for the server, and gives up on one that exited or never ans
   });
   expect((await slow.container.beginRun(run("a"))).startMs).toBe(600);
   const silent = platform({ answers: () => new Response(null, { status: 503 }) });
+  const began = clock;
   await expect(silent.container.beginRun(run("a"))).rejects.toThrow("container_not_ready");
+  expect(clock - began).toBe(2 * MINUTE);
   expect(await silent.container.endRun("a")).toEqual({ destroyed: true });
   const dead = platform({ exits: true, answers: () => new Response(null, { status: 503 }) });
   await expect(dead.container.beginRun(run("a"))).rejects.toThrow("container_exited");

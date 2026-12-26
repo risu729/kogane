@@ -151,7 +151,7 @@ export class ContainerRunOwner {
   }
 
   /**
-   * One start or destroy at a time. Both take seconds, and a destroy that
+   * One start or destroy at a time: a destroy that
    * overlaps another run's start would stop the container it just started.
    */
   #inTurn<T>(action: () => Promise<T>): Promise<T> {

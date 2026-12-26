@@ -322,9 +322,10 @@ since #430 the Processor alarm calls the Worker instead).
 All runs use one fixed Container instance, which belongs to one run at a time
 ([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-container-belongs-to-one-run)):
 a run destroys what an interrupted run left before it starts its own container,
-and ends only its own. A run that loses its lease ends its container at once.
-A container no run ends stops 60 seconds after its last request; if its Durable
-Object restarted meanwhile, the 15-minute alarm stops it.
+and ends only its own. A run that loses its lease ends its container at once. A
+container no run ends is stopped by the 15-minute alarm, or earlier if its
+Durable Object goes idle. A start that takes over about two minutes fails the
+run before any login.
 
 Daily/backfill destroys its Container instance last,
 regardless of success/failure including DATA storage. Destroy-request failures
