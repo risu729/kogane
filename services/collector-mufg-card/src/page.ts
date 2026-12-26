@@ -169,6 +169,13 @@ export function asksForCode(): boolean {
   );
 }
 
+/** Whether the page is the provider's own notice that its protection cut the
+ * connection. Seen after a correct answer to the dialog, in place of the member
+ * page. The words between the known ones were not logged. */
+export function cutsConnection(): boolean {
+  return /不正[^。\n]*検知[^。\n]*通信[^。\n]*遮断しました/u.test(document.body.innerText);
+}
+
 /** The inquiry's address, from the member page's own link, or null. */
 export function inquiryLink(): string | null {
   const links = Array.from(document.querySelectorAll("a")).filter(
@@ -558,8 +565,8 @@ export function outline(): unknown {
     |表示しない|表示|もっと見る|続きを見る|パソコン|スマートフォン|アプリ|よくあるご質問|問い合わせ|キャンペーン|未読|既読`
     .split("|")
     .map((word) => word.trim());
-  // What an error page may say. A page with table cells is not read with these,
-  // because a shop can have such a name.
+  // What an error page may say. They are used for the title of any page and for
+  // the lines of a page without table cells, because a shop can have such a name.
   const faults =
     `アクセス|操作|処理|リクエスト|検知|検出|遮断|切断|中断|拒否|失敗|疑い|可能性|判断|恐れ|再度|改めて
     |お手数|申し訳|環境|ブラウザ|セッション|タイムアウト|二重|ボタン|リンク|クリック|管理者|連絡`

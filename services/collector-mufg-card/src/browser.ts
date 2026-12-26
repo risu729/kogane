@@ -13,6 +13,7 @@ import {
 import type { Connection } from "./connections";
 import {
   asksForCode,
+  cutsConnection,
   factForm,
   inquiryLink,
   inquiryState,
@@ -81,6 +82,24 @@ function redacted(value: unknown, secrets: readonly string[]): unknown {
   return value;
 }
 
+/** What the page answers, unless it is busy: a page that waits for its own
+ * request answers nothing. */
+async function answered<T>(answer: Promise<T>): Promise<T | "no-answer" | "failed"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      answer,
+      new Promise<"no-answer">((resolve) => {
+        timer = setTimeout(() => resolve("no-answer"), 1_000);
+      }),
+    ]);
+  } catch {
+    return "failed";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Describing a page never changes the result of the step that failed, and a
  * page that no longer answers does not hold up the run. */
 function describer(
@@ -89,20 +108,7 @@ function describer(
   structure: (line: Record<string, unknown>) => void,
 ): Describe {
   return async (at: string, detail: Detail) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let found: unknown;
-    try {
-      found = await Promise.race([
-        page.evaluate(outline),
-        new Promise<string>((resolve) => {
-          timer = setTimeout(() => resolve("no-answer"), 1_000);
-        }),
-      ]);
-    } catch {
-      found = "failed";
-    } finally {
-      clearTimeout(timer);
-    }
+    const found = await answered(page.evaluate(outline));
     try {
       structure({
         at,
@@ -116,8 +122,16 @@ function describer(
   };
 }
 
+/** The provider's notice of a cut connection comes before any other reason for a
+ * failed step. */
+async function stated(page: Page, error: unknown): Promise<unknown> {
+  const cut = await answered(page.evaluate(cutsConnection));
+  return cut === true ? new MufgCardFailure("access-refused") : error;
+}
+
 /** A step of the signed-in pages. A page that is not the expected one may ask
- * for a verification, which ends the run and not only this login. */
+ * for a verification or say that the connection was cut, which ends the run and
+ * not only this login. */
 function memberStep<T>(
   trace: Trace,
   page: Page,
@@ -134,9 +148,10 @@ function memberStep<T>(
       try {
         return await task();
       } catch (error) {
-        if (await page.evaluate(asksForCode).catch(() => false))
+        const failure = await stated(page, error);
+        if (failure === error && (await page.evaluate(asksForCode).catch(() => false)))
           throw new MufgCardFailure("verification-required");
-        throw error;
+        throw failure;
       }
     },
     describe,
@@ -360,9 +375,9 @@ export async function openSession(
             name,
             code,
             () =>
-              task().catch((error: unknown) => {
+              task().catch(async (error: unknown) => {
                 guard.stop();
-                throw error;
+                throw await stated(page, error);
               }),
             describe,
           );

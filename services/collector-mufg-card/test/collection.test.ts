@@ -93,6 +93,7 @@ describe("a run over several logins", () => {
     ["login-rejected", "success"],
     ["login-unconfirmed", "not-attempted"],
     ["verification-required", "not-attempted"],
+    ["access-refused", "not-attempted"],
     ["login-form-unsupported", "not-attempted"],
   ] as const)("%s of the first login leaves the second %s", async (reason, next) => {
     let logins = 0;
@@ -115,18 +116,21 @@ describe("a run over several logins", () => {
     });
   });
 
-  test("a challenge on a later page ends the run and keeps what was read", async () => {
-    const data = await run(() => ({ months: fails("verification-required") }));
-    expect(data.cards[0]!.overview).toHaveProperty("body");
-    expect(data.cards[0]!.listError).toBe("verification-required");
-    expect(data.cards[1]!.overview).toEqual({ error: "not-attempted" });
-    const { run: manifest } = await plan(data);
-    expect(manifest.units.map((unit) => [unit.unitKey, unit.safeErrorCode])).toEqual([
-      [`overview:${connection.card}`, undefined],
-      [`confirmed:${connection.card}`, "verification-required"],
-      [`overview:${otherCard}`, "not-attempted"],
-    ]);
-  });
+  test.each(["verification-required", "access-refused"] as const)(
+    "%s on a later page ends the run and keeps what was read",
+    async (reason) => {
+      const data = await run(() => ({ months: fails(reason) }));
+      expect(data.cards[0]!.overview).toHaveProperty("body");
+      expect(data.cards[0]!.listError).toBe(reason);
+      expect(data.cards[1]!.overview).toEqual({ error: "not-attempted" });
+      const { run: manifest } = await plan(data);
+      expect(manifest.units.map((unit) => [unit.unitKey, unit.safeErrorCode])).toEqual([
+        [`overview:${connection.card}`, undefined],
+        [`confirmed:${connection.card}`, reason],
+        [`overview:${otherCard}`, "not-attempted"],
+      ]);
+    },
+  );
 });
 
 describe("one month", () => {
@@ -216,18 +220,21 @@ describe("the usage checks", () => {
     expect((await plan(failed)).run.providerOutcome).toBe("success");
   });
 
-  test("still stop the other logins when the open month asks for a verification", async () => {
-    const data = await run(() => ({ unconfirmed: fails("verification-required") }));
-    const { run: manifest } = await plan(data);
-    expect(data.cards[0]!.checks.unconfirmed).toBe("unreadable");
-    expect(data.cards[1]!.overview).toEqual({ error: "not-attempted" });
-    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      "not-attempted",
-    ]);
-  });
+  test.each(["verification-required", "access-refused"] as const)(
+    "still stop the other logins when the open month ends with %s",
+    async (reason) => {
+      const data = await run(() => ({ unconfirmed: fails(reason) }));
+      const { run: manifest } = await plan(data);
+      expect(data.cards[0]!.checks.unconfirmed).toBe("unreadable");
+      expect(data.cards[1]!.overview).toEqual({ error: "not-attempted" });
+      expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        "not-attempted",
+      ]);
+    },
+  );
 });
 
 test("no exception text is kept, and a failed close is explicit", async () => {

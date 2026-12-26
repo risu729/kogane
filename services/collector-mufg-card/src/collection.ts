@@ -12,10 +12,12 @@ export type Failure =
   | "login-rejected"
   | "login-unconfirmed"
   | "verification-required"
+  | "access-refused"
   | "navigation-failed"
   | "inquiry-unsupported"
   | "total-mismatch"
   | "run-deadline"
+  | "on-hold"
   | "not-attempted";
 
 export type Captured = { body: string } | { error: Failure };
@@ -33,6 +35,7 @@ const STOP: ReadonlySet<Failure> = new Set([
   "login-form-unsupported",
   "login-unconfirmed",
   "verification-required",
+  "access-refused",
   "run-deadline",
 ]);
 
@@ -97,7 +100,7 @@ export interface CardResult {
   /** Why the month list could not be read, when the overview could. */
   listError?: Failure;
   /** Why the unconfirmed month could not be read. No unit fails for it, but a
-   * challenge there still ends the run. */
+   * challenge or a cut connection there still ends the run. */
   checkError?: Failure;
   checks: CardChecks;
 }
@@ -153,8 +156,9 @@ async function readCard(
     unconfirmed: "unreadable",
   };
   const result: CardResult = { card, overview: { error: "not-attempted" }, months: [], checks };
-  /** Keeps what was read when a later page fails. A challenge or the deadline
-   * still ends the whole run, but only after this card is recorded. */
+  /** Keeps what was read when a later page fails. A challenge, a
+   * cut connection or the deadline still ends the whole run, but only after this
+   * card is recorded. */
   const attempt = async <T>(
     fallback: Failure,
     task: () => Promise<T>,
@@ -267,8 +271,8 @@ export async function collect(
   let closeFailed = false;
   let stopped = false;
   for (const connection of connections) {
-    if (stopped) {
-      cards.push(failedCard(connection.card, "not-attempted"));
+    if (connection.held || stopped) {
+      cards.push(failedCard(connection.card, connection.held ? "on-hold" : "not-attempted"));
       continue;
     }
     let session: MemberSession | undefined;

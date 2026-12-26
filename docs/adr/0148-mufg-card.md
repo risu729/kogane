@@ -7,9 +7,10 @@
   [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines) and
   [collection](#amendment-2026-12-24-collection); 2026-12-26 UTC,
   [the structure of a page](#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood),
-  [cards without points](#amendment-2026-12-26-cards-without-points-and-the-spelling-of-days)
-  and
+  [cards without points](#amendment-2026-12-26-cards-without-points-and-the-spelling-of-days),
   [lines that lower the bill](#amendment-2026-12-26-lines-that-lower-the-bill)
+  and
+  [a cut connection and a card on hold](#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -288,7 +289,8 @@ needed
 
 ## Amendment 2026-12-26: lines that lower the bill
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2401](https://github.com/risu729/kogane/pull/2401))
 - Scope: version 1.0.3 of both parsers and the collector's month reader. An
   agent's design.
 
@@ -325,3 +327,39 @@ short words, such as `ﾘﾎﾞ`, is shown as it is.
 
 **Consequences.** A refund is not linked to the purchase it belongs to. Results
 of 1.0.2 stay in use, for the reason given in the amendment above.
+
+## Amendment 2026-12-26: a cut connection ends the run, and a card on hold
+
+- Status: proposed
+- Scope: the collector. No parser change. An agent's design. What to do about
+  the third login is the owner's choice and still open.
+
+**Context.** After a password and digits it accepts, the provider answers one of
+the three logins in most runs with
+[a page](../sources/mufg-card.md#2026-12-26-utc--first-collection) that says it
+detected something improper and cut the connection. The decision above says that
+a refusal the page states concerns that login only. The two other cards are
+read, and their daily job should not wait for that choice.
+
+**Options considered** for such a page: go on with the next login, as after a
+refused password; sign in again; stop. For the card: leave its login out of the
+vault's answer, which is a change for the owner to make and to undo; skip a
+position in the list, which the vault can change; name the card in the Worker's
+configuration.
+
+**Decision.** Stop, with the code `access-refused`, on any page and before the
+next login. The notice speaks of the connection and not of the login, and what
+sets it off is not known, so another sign-in could make it worse. The run
+neither repeats the sign-in nor changes how it connects.
+
+`HELD_CARD` in the Worker's configuration is the SHA-256 of one card's alias.
+The repository is public, so it does not hold the alias itself. No run,
+scheduled or requested, signs in to that card. Its overview unit fails with
+`on-hold` and the other logins go on. A hold that fits none of the logins stops
+the run before any sign-in, because the card it was meant for would be tried.
+
+**Consequences.** A login that comes before another in the list can keep the
+later ones from being read. What was read before stays. While a card is on hold,
+every run is `partial` and the daily job counts as `degraded`, because the
+card's usage checks stay `unreadable`. So the gap stays visible. A rollback to a
+release before this one also drops the hold: disable the job first.

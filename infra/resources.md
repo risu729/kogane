@@ -378,7 +378,7 @@ No wrangler config.
 - Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
-- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>HELD_CARD<br>RELEASE_SHA
 - Required secrets (names only): —
 
 ### `services/collector-myjcb`

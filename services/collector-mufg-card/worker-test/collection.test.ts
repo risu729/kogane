@@ -1,6 +1,10 @@
 import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
-import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import {
+  readTerminal,
+  sha256Hex,
+  verifyReferencedObjects,
+} from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { MufgCardFailure, type MemberSession, type MonthPage } from "../src/collection";
 import worker, { alarmCollection } from "../src/worker";
@@ -123,6 +127,41 @@ test("a login that is not given or not usable starts no browser", async () => {
     ]);
   }
   expect(launch).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["card-syntheticfixture", "syntheticusertwo"],
+  ["card-syntheticseconds", "syntheticuserone"],
+])("no run signs in to the card on hold, %s", async (card, read) => {
+  const HELD_CARD = await sha256Hex(new TextEncoder().encode(card));
+  for (const everyMonth of [false, true]) {
+    const seen: string[] = [];
+    const result = await alarmCollection({ ...env, HELD_CARD }, "", 0, everyMonth, {
+      launch: async (_browser, connection) => {
+        seen.push(connection.userId);
+        return launched();
+      },
+    });
+    expect(seen).toEqual([read]);
+    expect(result.status).toBe("completed");
+    const manifest = await terminalOf(result);
+    expect(manifest.providerOutcome).toBe("partial");
+    expect(manifest.units.filter((unit) => unit.safeErrorCode)).toEqual([
+      expect.objectContaining({ unitKey: "overview:" + card, safeErrorCode: "on-hold" }),
+    ]);
+  }
+});
+
+test("a hold that fits no login starts no browser", async () => {
+  const launch = vi.fn(launched);
+  const HELD_CARD = await sha256Hex(new TextEncoder().encode("card-syntheticunknown"));
+  const manifest = await terminalOf(
+    await alarmCollection({ ...env, HELD_CARD }, "", 0, false, { launch }),
+  );
+  expect(launch).not.toHaveBeenCalled();
+  expect(manifest.units).toEqual([
+    expect.objectContaining({ unitKey: "connections", safeErrorCode: "configuration-invalid" }),
+  ]);
 });
 
 test("the wait for the vault counts towards the time limit of the run", async () => {

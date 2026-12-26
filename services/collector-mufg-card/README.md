@@ -72,6 +72,10 @@ The vault does not mention an item that is not released to this Worker or whose
 address does not match. Such a card is missing without a failed unit, so the
 number of cards is compared once, in the first production check.
 
+`HELD_CARD` in [`wrangler.jsonc`](wrangler.jsonc) is the SHA-256 of the alias of
+a card that no run signs in to, or empty
+([why](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold)).
+
 ## What gets stored
 
 UTF-8 JSON with role `sanitized_provider_capture`, in the
@@ -101,20 +105,22 @@ the alias as scope:
 | `unconfirmed-usage`    | The unconfirmed month says `ご請求はございません。`                                 | It lists a dated line                |
 
 Anything else is `unreadable`. A check never fails a unit. A verification that
-the unconfirmed month asks for still ends the run: the other logins are
-`not-attempted`, and the trace has the code.
+the unconfirmed month asks for, or a cut connection there, still ends the run:
+the other logins are `not-attempted`, and the trace has the code.
 
 ## What a failed unit says
 
 | Code                                         | Meaning                                                                                     | Other logins |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------ |
 | `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no login ([what each means](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)) (unit `connections`) | None starts |
-| `configuration-invalid` | A login has no usable alias, ID, password or phone digits, two share one, or there are more than eight (unit `connections`) | None starts |
+| `configuration-invalid` | A login has no usable alias, ID, password or phone digits, two share one, there are more than eight, or `HELD_CARD` fits none (unit `connections`) | None starts |
 | `browser-unavailable`                        | No Browser Run session                                                                      | Not tried    |
 | `login-form-unsupported`                     | The form or the dialog is not the observed one; nothing further was sent                    | Not tried    |
 | `login-rejected`                             | The page showed the provider's reason for refusing the ID, password or phone digits, and asked for no code         | Continue     |
 | `login-unconfirmed`                          | A check had no usable answer, or the page shows neither a member page nor a reason          | Not tried    |
 | `verification-required`                      | A CAPTCHA, or a page or a refusal that speaks of a code or an identity check                | Not tried    |
+| `access-refused`                             | The provider's page says that it detected something improper and cut the connection. The run does nothing about it | Not tried    |
+| `on-hold` | The card is `HELD_CARD`, so the run did not sign in to it | Continue |
 | `navigation-failed`                          | A page after the sign-in did not open, or shows another month                               | Continue     |
 | `inquiry-unsupported`                        | A page has another layout or a value the reader refuses, for example a foreign purchase     | Continue     |
 | `total-mismatch`                             | The lines of a month do not add up to its bill                                              | Continue     |
@@ -147,7 +153,8 @@ and addresses from the markup.
   address with another scheme only the scheme stays.
 - `found` is `no-answer` when the page did not answer within a second, and
   `failed` when it could not be read, for example during a navigation. The
-  failed step's `durationMs` includes this second.
+  failed step's `durationMs` includes this second, and up to one more for the
+  check whether the page says `access-refused`.
 
 A `login-rejected` writes no such line, because the page stated its reason.
 
