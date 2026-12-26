@@ -317,8 +317,9 @@ reported as `null`. The check that the lines add up to `当月ご請求額` coun
 sign, so a sign that was read wrongly refuses the month. A payment count other
 than `１`, another note and every overseas cell still refuse the month.
 
-The log's list of words gets those an error page may use, for text outside table
-cells and links only, because a shop can have such a name. In the `支払回数`
+The log's list of words gets those an error page may use, but only for the
+title and the lines of a page without table cells, because a shop can have such
+a name. In the `支払回数`
 column of the usage table, and nowhere else, a cell that is exactly one of a few
 short words, such as `ﾘﾎﾞ`, is shown as it is.
 

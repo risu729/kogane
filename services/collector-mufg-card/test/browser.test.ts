@@ -720,7 +720,14 @@ describe("a page that is not understood", () => {
           installment!,
           "300",
           "架空",
-        ]),
+        ]) +
+        // Alone in its cell, this is a payment count only in the count's column.
+        usageRow([day!, "他", count!, installment!, "300", ""]) +
+        "<style>.bare { display: contents }</style>" +
+        usageRow([day!, "アクセス", count!, installment!, "400", ""]).replaceAll(
+          "<td",
+          '<td class="bare"',
+        ),
     });
     const run = await collect(new Date().toISOString(), [connection], () => open(), false);
     expect(run.cards[0]!.months[0]).toEqual({
@@ -739,9 +746,10 @@ describe("a page that is not understood", () => {
       [1, "shown", "td:", "td:x", "td:|", "td:", "td:", ["td:", 3, 1]],
       [1, "shown", "td:#/#/#", "td:x ＃", "td:＃|", "td:", "td:－#", ["td:年会費（＃月分）", 3, 1]],
       [1, "shown", "td:#/#/#", ["td:x", 1, 1, "a"], "td:ﾘﾎﾞ|", "td:", "td:#", ["td:x", 3, 1]],
+      [2, "shown", "td:#/#/#", "td:x", "td:＃|", "td:", "td:#", ["td:", 3, 1]],
     ]);
     expect(JSON.stringify(structures)).not.toMatch(
-      /架空|アクセス|リンク|SYNTH|980|1,200|2096|2097|99XX/u,
+      /架空|アクセス|リンク|他|SYNTH|980|1,200|2096|2097|99XX/u,
     );
   });
 

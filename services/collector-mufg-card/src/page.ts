@@ -558,8 +558,8 @@ export function outline(): unknown {
     |表示しない|表示|もっと見る|続きを見る|パソコン|スマートフォン|アプリ|よくあるご質問|問い合わせ|キャンペーン|未読|既読`
     .split("|")
     .map((word) => word.trim());
-  // What an error page may say. Used for text outside cells and links only: a shop
-  // can have such a name.
+  // What an error page may say. A page with table cells is not read with these,
+  // because a shop can have such a name.
   const faults =
     `アクセス|操作|処理|リクエスト|検知|検出|遮断|切断|中断|拒否|失敗|疑い|可能性|判断|恐れ|再度|改めて
     |お手数|申し訳|環境|ブラウザ|セッション|タイムアウト|二重|ボタン|リンク|クリック|管理者|連絡`
@@ -641,7 +641,7 @@ export function outline(): unknown {
         (document.querySelector("body")?.innerText ?? "")
           .split(/[\n\t]/u)
           .filter((line) => !inCells.has(line))
-          .map((line) => say(line, wide)),
+          .map((line) => say(line, document.querySelector("td") ? labels : wide)),
       ),
     ]
       .filter((line) => /[^x#＃ ]/u.test(line))
