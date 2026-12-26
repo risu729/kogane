@@ -410,10 +410,10 @@ challenge. A scheduled Worker and production capture require further evidence.
 
 ### Member inquiry projection
 
-[ADR 0145](../adr/0145-wester-points-balance.md) accepts a single
-UTF-8 `application/json` projection up to 8 KiB. Use a null URL, dataset
-and unit `points-balance` and artifact key `points-balance.json` in one
-successful run. Remove the personal prefix from the first heading.
+[ADR 0145](../adr/0145-wester-points-balance.md) accepts a single UTF-8
+`application/json` projection up to 8 KiB. Use a null URL, dataset and unit
+`points-balance` and artifact key `points-balance.json`, in a run that may lack
+a month of the history. Remove the personal prefix from the first heading.
 Preserve every table and row in display order. Normalize the space before
 `までの有効ポイント` to one ASCII space and join each integer to its unit.
 
@@ -547,9 +547,9 @@ own button, then all 13 months with the same request. No row value was kept.
   `table.typeE` of the header row and one row, the newest day first. Above and
   below stands `ul.prevNext` with `<前へ` and `次へ>`, plain text in every month
   seen. `currentPage` suggests further pages after 100 rows.
-- The points read `300 P` for an increase and `-300 P` for a decrease. This
-  corrects [section 13](#monthly-search), which had seen increases only. No
-  grouped quantity and no zero appeared.
+- The points have the form `300 P` for an increase and `-300 P` for a decrease
+  (made-up numbers). This corrects [section 13](#monthly-search), which had seen
+  increases only. No grouped quantity and no zero appeared.
 - `サービス箇所` names the company. `内容` can say `利用` for an award as well
   as for a use, so only the sign tells them apart. `備考` was empty, a shop or a
   booking.

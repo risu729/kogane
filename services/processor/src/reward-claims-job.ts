@@ -352,7 +352,8 @@ const CANDIDATE_SQL = `WITH ${JPOINT_PUBLISHED_COHORT_CTES}
  AND pub.parser_name IN (${[...candidateParsers.values()].join(",")})
  AND ((f.status='success' AND f.failure_count=0) OR (
    ((a.source_id='myjcb' AND p.parser_name IN ('myjcb-jpoint-balance','myjcb-jpoint-history') AND a.dataset IN ('jpoint-balance','jpoint-history'))
-    OR (a.source_id='epos' AND ((a.dataset='points' AND p.parser_name='epos-points') OR (a.dataset='prepaid-balance' AND p.parser_name='epos-prepaid-balance'))))
+    OR (a.source_id='epos' AND ((a.dataset='points' AND p.parser_name='epos-points') OR (a.dataset='prepaid-balance' AND p.parser_name='epos-prepaid-balance')))
+    OR (a.source_id='wester' AND a.dataset='points-balance' AND p.parser_name='wester-points-balance'))
    AND ${unitScopedEligibilitySql("f", "a")})) AND (${candidateScope})
  AND NOT EXISTS (
    SELECT 1 FROM reward_bucket_claims_v2 claimed

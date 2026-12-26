@@ -184,6 +184,8 @@ export function searchMonth(month: string): "searched" | "not-offered" | "unsupp
   );
   if (offered.length !== 1) return "not-offered";
   select.value = month;
+  // Every result has the same address, so the page left behind is marked.
+  document.documentElement.dataset["searched"] = "true";
   button.click();
   return "searched";
 }
@@ -200,7 +202,8 @@ export function readHistory(month: string): string[][] | "history-unsupported" |
     location.href !== "https://icoca.jr-odekake.net/pc/pointref_search.do" ||
     mains.length !== 1 ||
     !main ||
-    // The page before the search shows the month too, but at another address.
+    // `searchMonth` was here, so this is still the page before the result.
+    document.documentElement.dataset["searched"] ||
     !(select instanceof HTMLSelectElement) ||
     select.value !== month ||
     main.querySelector("table:not(.typeP, .typeB, .typeE, .typeDetail)")
@@ -221,8 +224,10 @@ export function readHistory(month: string): string[][] | "history-unsupported" |
       : "history-unsupported";
   if (!tables.length || tables.length !== blocks.length || !pagers.length)
     return "history-unsupported";
-  // A second page was never seen. On the only page neither word is a control.
+  // A second page was never seen. On the only page neither word is a control. A
+  // page shows 100 rows at most, so a full one may not be the only one.
   if (
+    tables.length >= 100 ||
     pagers.some(
       (pager) =>
         text(pager).replaceAll(" ", "") !== "<前へ次へ>" ||

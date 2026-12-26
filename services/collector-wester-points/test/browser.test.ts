@@ -489,11 +489,32 @@ describe("the history", () => {
     [{ html: page.replace('class="typeE tableFixed"', 'class="typeX"') }, "history-unsupported"],
     [{ html: page.replaceAll(/<ul class="prevNext">.*?<\/ul>/gu, "") }, "history-unsupported"],
     [{ html: page.replaceAll("次へ&gt;", '<a href="#">次へ&gt;</a>') }, "history-paged"],
+    [{ html: historyPage("209602", Array(100).fill(rows[0])) }, "history-paged"],
     [{ html: page.replaceAll("<li>次へ", "<li>2</li>$&") }, "history-paged"],
   ] as [Reply, string][])("refuses another answer %#", async (answer, reason) => {
     answers[SEARCH] = answer;
     const session = await signedIn();
     expect(await code(session.readMonth("2096-02"))).toBe(reason);
+    await session.close();
+  });
+
+  test("99 rows are one page", async () => {
+    const many = Array(99).fill(rows[0]);
+    answers[SEARCH] = { html: historyPage("209602", many) };
+    const session = await signedIn();
+    expect(await session.readMonth("2096-02")).toEqual(many);
+    await session.close();
+  });
+
+  test("a result that is left for the next month is not read as that month", async () => {
+    answers[SEARCH] = { html: historyPage("209603", []) };
+    const session = await signedIn();
+    expect(await session.readMonth("2096-03")).toEqual([]);
+    const { readHistory, searchMonth } = await import("../src/page");
+    // The next answer is still on its way.
+    await tab.evaluate("search = () => {}");
+    expect(await tab.evaluate(searchMonth, "209602")).toBe("searched");
+    expect(await tab.evaluate(readHistory, "209602")).toBe("history-unsupported");
     await session.close();
   });
 

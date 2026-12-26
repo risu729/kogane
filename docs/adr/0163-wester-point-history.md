@@ -45,13 +45,15 @@ remark of each row as displayed.
   selected. A month is empty only when the page says
   `データが1件も検索されませんでした`. A pager with anything but its two plain
   words refuses the month with `history-paged`, because a further page was never
-  seen. So does any other table, column or row form with `history-unsupported`.
+  seen, and so does a full page of 100 rows. Any other table, column or row form
+  refuses it with `history-unsupported`.
 - The amount is the displayed quantity in `WESTER_POINT` with its sign, on the
   account `wester:member:points`, because the row does not say which kind of
   point it changes. The status only repeats the sign (`reported-increase`,
-  `reported-decrease`). The texts do not decide it: `EXサービス利用` is an
-  award. Whether a decrease is a use, an expiry or a correction stands in the
-  text alone, and no reader guesses it. A zero was never seen and is refused.
+  `reported-decrease`). The texts do not decide it, because an award can say
+  `利用` too. Whether a decrease is a use, an expiry or a correction stands in
+  the text alone, and no reader guesses it. A zero was never seen and is
+  refused.
 - The remark can name a shop or a booking. It is stored as displayed, because
   nothing else tells two uses of a day apart. No row text enters a log.
 - The parser joins `UNIT_CAPTURE_PARSERS`
@@ -66,13 +68,19 @@ run all 13.
 
 The balance and each month fail separately. The balance policy therefore moves
 to unit eligibility, with version 1.1.0 of its parser, which accepts a complete
-balance from a partial run. A run without the balance still counts as failed for
-its job, so that `limited-points` and `unknown-section`
+balance from a partial run. The reward promotion takes it from such a run too,
+or the expiry list would keep older rows than the balance shows. A run without
+the balance still counts as failed for its job, so that `limited-points` and
+`unknown-section`
 ([ADR 0145](0145-wester-points-balance.md#amendment-2026-12-24-utc--collection))
 stay as visible as before. A run that lacks only a month is completed and
 partial, with the month's code.
 
 ## Consequences
+
+The button was pressed by hand once, on the points page. That it works the same
+on a result is first shown by the first requested run; a page that differs fails
+its months with a code.
 
 A lost row can't be noticed: no count or running balance would show it. A row
 corrected more than two months back is noticed only by a requested run. If every

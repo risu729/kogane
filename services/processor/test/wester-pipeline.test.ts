@@ -194,6 +194,7 @@ test("a collector run registers under wester and publishes, and a failed one kee
            JOIN fetch_runs r ON r.id=a.fetch_run_id`)
         .all(),
     ).toEqual([{ parser_name: "wester-points-balance", source_id: "wester" }]);
+    await promoteRewardClaims(env.DB);
     const reader = createD1ObservationReader(env.DB);
     const latest = () =>
       reader.listLatestBalances({ source: "wester", offset: 0, limit: PAGE_LIMIT });
@@ -229,6 +230,11 @@ test("a collector run registers under wester and publishes, and a failed one kee
       });
       expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
       expect(await listed()).toHaveLength(expected);
+      // The expiry list follows the balance, although one month failed.
+      expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 2, skipped: 0 });
+      expect(
+        db.query("SELECT max(observed_at) AS newest FROM reward_bucket_claims_v2").get(),
+      ).toEqual({ newest: expect.stringContaining(day) });
     }
     expect((await listed()).sort()).toEqual([
       ["2096-02-10", "reported-increase", "120"],

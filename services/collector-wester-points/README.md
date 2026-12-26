@@ -82,7 +82,7 @@ the change instead of storing a partial balance:
 | `unknown-section`                                       | The main content has a heading, a table or a text other than the known ones, for example `チャージ専用`, `30P` or a new notice                                                                     |
 | `inquiry-unsupported`                                   | The known sections changed: for example a limited section that is not the one zero row, one or three dated basic rows, or a grouped amount such as `1,200ポイント`; none of these was observed yet |
 | `history-unsupported` | The search or its result is not the observed one: another month, table, column or row form, or neither rows nor the sentence that there are none |
-| `history-paged` | The result has a further page or another pager; none was ever seen |
+| `history-paged` | The result has a further page, another pager or a full page of 100 rows; none was ever seen |
 | `history-unavailable` | The page does not offer the month, or its result did not open |
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                                                                  |
 | `login-form-unsupported`                                | The form did not open, is not the observed one or did not ask for a passkey; nothing was sent                                                                                                                                 |
