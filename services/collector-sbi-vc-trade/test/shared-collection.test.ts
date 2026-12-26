@@ -39,6 +39,7 @@ const HEALTHY: HealthState = {
   lastReauthSuccessAt: null,
   lastReauthErrorCode: null,
   manualAgreementPendingSince: null,
+  lastSignatureFailure: null,
   sessionRefreshRequired: false,
 };
 
@@ -76,9 +77,24 @@ function inputOf(manifest: CollectionManifest) {
 
 describe("G3-10/G3-11 a session only a person can fix", () => {
   test("a failed re-authentication is human-required, not a retry", () => {
-    const health: HealthState = { ...HEALTHY, lastReauthErrorCode: "missing_passkey_credential" };
+    const health: HealthState = { ...HEALTHY, lastReauthErrorCode: "passkey_login_rejected" };
     expect(waitingForHuman(health)).toBe(true);
     expect(blockedErrorCode(health)).toBe("human_required_reauth");
+  });
+
+  test("a login without a signature keeps its own code and needs nobody", () => {
+    const health: HealthState = {
+      ...HEALTHY,
+      lastHttpStatus: 401,
+      lastErrorCode: "http_rejected",
+      lastSignatureFailure: { at: "2026-09-01T00:00:00.000Z", code: "login_unavailable" },
+    };
+    expect(waitingForHuman(health)).toBe(false);
+    expect(blockedErrorCode(health)).toBe("login_unavailable");
+    // An earlier refusal by the provider still needs a person.
+    expect(blockedErrorCode({ ...health, lastReauthErrorCode: "passkey_login_rejected" })).toBe(
+      "human_required_reauth",
+    );
   });
 
   test("a refused session that has never re-authenticated is human-required", () => {

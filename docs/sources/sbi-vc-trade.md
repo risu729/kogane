@@ -1023,10 +1023,9 @@ and `5 21 * * *` in `config/alarm-jobs.json` are the only ones
   Secret `SESSION_SEED`.
 - Use Worker Secret `SESSION_ENCRYPTION_KEY` as an AES-256-GCM key to encrypt
   rotated sessions in the Durable Object.
-- Worker Secret `PASSKEY_CREDENTIAL` contains only the existing Bitwarden
-  credential's credential ID, PKCS#8 P-256 private key, RP ID, user handle,
-  counter, and algorithm/curve. It excludes the master password and Bitwarden
-  session key.
+- Recludat signs the passkey challenge
+  ([ADR 0160](../adr/0160-collector-logins-from-recludat.md)). Until then the
+  Worker Secret `PASSKEY_CREDENTIAL` held the credential.
 - Each keepalive run (`*/15 * * * *`) sends the light read-only event
   `informationTitle` once; the official UI itself sends it every 10 minutes.
 - The daily job (`5 21 * * *`, 06:05 JST) reads cash balances, account margin,
@@ -1245,7 +1244,7 @@ deleted.
 - Durable Object class: `SbiVcSessionState`
 - Alarm jobs (Processor, `config/alarm-jobs.json`): `sbi-vc-keepalive`,
   `sbi-vc-trade`
-- Secrets: `SESSION_SEED`, `SESSION_ENCRYPTION_KEY`, `PASSKEY_CREDENTIAL`
+- Secrets: `SESSION_SEED`, `SESSION_ENCRYPTION_KEY`
   (`ADMIN_TOKEN` was retired on 2026-11-08 with its routes,
   [ADR 0069 amendment](../adr/0069-collector-admin-retirement.md#retirement-of-the-last-two-admin-routes-2026-11-08))
 

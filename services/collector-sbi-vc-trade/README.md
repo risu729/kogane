@@ -1,7 +1,7 @@
 # SBI VC Trade collector Worker PoC
 
-A temporary PoC that logs into VCTRADE using an existing Bitwarden passkey
-entirely in a Cloudflare Worker, refreshes the session on a rolling basis and
+A temporary PoC that logs into VCTRADE from a Cloudflare Worker with a passkey
+signature from Recludat, refreshes the session on a rolling basis and
 saves read-only data to R2. It uses no external Bun process, Container or
 Chrome.
 
@@ -10,10 +10,9 @@ Chrome.
 - **Browser: none.** No Cloudflare Browser Run, Container Chrome/Chromium or
   external browser session is used; `wrangler.jsonc` declares no browser or
   container binding.
-- The passkey login is signed with Workers Web Crypto (`src/passkey.ts`,
-  `src/crypto.ts`), and Worker `fetch` runs the keepalive and the fixed read
-  allowlist (`src/worker.ts`, `src/collector.ts`). There is no
-  browser-to-`fetch` handoff.
+- Recludat signs the passkey login (`src/passkey.ts`), and Worker `fetch` runs
+  the keepalive and the fixed read allowlist (`src/worker.ts`,
+  `src/collector.ts`). There is no browser-to-`fetch` handoff.
 - State: one SQLite Durable Object, `SbiVcSessionState` (binding
   `SESSION_STATE`, name `singleton`), holds the encrypted session and its
   health record and serializes keepalive, login and collection
@@ -52,16 +51,24 @@ Chrome.
   supplied only through `wrangler secret put`.
 - `SESSION_ENCRYPTION_KEY`: a base64-encoded random 32-byte key; AES-256-GCM
   encrypts the mutable session stored in the Durable Object.
-- `PASSKEY_CREDENTIAL`: only the required fields of the existing FIDO2
-  credential extracted through tmpfs with Bitwarden CLI. Never save it in Git.
 - The Durable Object stores only the encrypted session, status, cookie-update
   count and last-success time.
 - `__cf_bm` is not stored. Financial responses go to the shared DATA bucket
   (`kogane-raw-evidence`), with `meta.secureKey` removed before storage.
 
-Workers Web Crypto uses the existing Bitwarden passkey;
-`initiateLoginWithPasskey` and `loginWithPasskey` reconstruct 8 fresh cookies
-and `secureKey`. Normally only the 15-minute keepalive runs. Reauthentication
+[Recludat](../../docs/adr/0160-collector-logins-from-recludat.md) signs the
+challenge of `initiateLoginWithPasskey` with the passkey that it finds by the
+address `https://simple.sbivc.co.jp/login`, and `loginWithPasskey` then gives 8
+fresh cookies and `secureKey`. The Worker holds no private key.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+passkey` in its text field `kogane`. A signature is asked for once
+per login. Without one, no login is sent. The health record then keeps the
+`login_*` code in `lastSignatureFailure`, which is also the failure code of the
+run, and leaves the login cooldown as it was; an unforced login tries again
+after an hour.
+
+Normally only the 15-minute keepalive runs. Reauthentication
 occurs only for HTTP 401/403, gateway refusal or a missing seed, with a 6-hour
 cooldown. Required terms agreement stops execution without sending
 `setAgreement`.
@@ -208,7 +215,8 @@ remains to resend ([legacy-retirement.md](../../docs/legacy-retirement.md)).
 - D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (the execution lease, and
   the `provider_logins` row written before each passkey login,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
-- Worker Secrets: `SESSION_SEED`, `SESSION_ENCRYPTION_KEY`, `PASSKEY_CREDENTIAL`
+- Worker Secrets: `SESSION_SEED`, `SESSION_ENCRYPTION_KEY`.
+  `PASSKEY_CREDENTIAL` is left from the time before Recludat; nothing reads it.
 
 After verification, remove the resources together with:
 

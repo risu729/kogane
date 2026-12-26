@@ -24,6 +24,7 @@ const health: HealthState = {
   lastReauthSuccessAt: null,
   lastReauthErrorCode: "manual_agreement_required",
   manualAgreementPendingSince: null,
+  lastSignatureFailure: null,
   sessionRefreshRequired: false,
 };
 const summary: SharedRunSummary = {

@@ -7,7 +7,7 @@ export function sessionFailureCode(health: HealthState): string | null {
   if (health.lastReauthErrorCode === "manual_agreement_required")
     return "manual_agreement_required";
   if (health.lastReauthErrorCode !== null) return "human_required_reauth";
-  return "session_unavailable";
+  return health.lastSignatureFailure?.code ?? "session_unavailable";
 }
 
 const MANUAL_AGREEMENT = "manual_agreement_required";
@@ -42,6 +42,23 @@ export function shouldReauthenticate(health: HealthState): boolean {
     health.lastHttpStatus === 403 ||
     health.lastErrorCode === "gateway_rejected" ||
     health.lastErrorCode === "load_session_missing_session_seed"
+  );
+}
+
+/** How long an unforced login waits after one that got no signature. */
+export const SIGNATURE_RETRY_MS = 60 * 60 * 1000;
+
+/**
+ * Whether an unforced login has to wait. A login without a signature reached no
+ * account, so it leaves the cooldown as it was and has its own shorter spacing
+ * (ADR 0160, decision 6).
+ */
+export function reauthWaits(health: HealthState, now: number): boolean {
+  const within = (at: string | null | undefined, ms: number) =>
+    typeof at === "string" && now - Date.parse(at) < ms;
+  return (
+    within(health.lastReauthAttemptAt, reauthCooldownMs(health, now)) ||
+    within(health.lastSignatureFailure?.at, SIGNATURE_RETRY_MS)
   );
 }
 

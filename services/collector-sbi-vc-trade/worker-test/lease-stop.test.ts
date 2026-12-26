@@ -3,6 +3,7 @@
 // records the run uncertain, and the session's health record is left as it was.
 import { env, applyD1Migrations, runInDurableObject, type D1Migration } from "cloudflare:test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { passkeyBindings } from "../../../packages/collection/test/login-fixture";
 import type { HealthState } from "../src/types";
 import type { SbiVcSessionState } from "../src/worker";
 
@@ -72,4 +73,44 @@ test("a keepalive stopped at its deadline rejects with the code and leaves healt
     "SELECT lease_ref, heartbeat_at FROM collection_execution_leases WHERE source='sbi-vc-trade'",
   ).first<{ lease_ref: string | null; heartbeat_at: string | null }>();
   expect(lease).toEqual({ lease_ref: null, heartbeat_at: null });
+});
+
+test("a login stopped while the vault signs posts nothing and records no attempt", async () => {
+  const stub = env.SESSION_STATE.getByName("reauth-deadline");
+  const refused: Partial<HealthState> = { lastHttpStatus: 403, lastErrorCode: "http_rejected" };
+  const outcome = await runInDurableObject(stub, async (instance, state) => {
+    const object = instance as unknown as SbiVcSessionState & { env: Env };
+    Object.assign(
+      object.env,
+      passkeyBindings(() => new Promise(() => {})),
+    );
+    object.leaseTiming = {
+      heartbeatMs: 60_000,
+      heartbeatLossMs: 180_000,
+      deadlineMs: 200,
+      graceMs: 60_000,
+    };
+    await state.storage.put("health", refused);
+    const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({
+        meta: { status: "OK" },
+        body: { challenge: "c2ludGhldGlj", rpId: "sbivc.co.jp", userVerification: "required" },
+      }),
+    );
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = await object.runReauthenticate().then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    return {
+      error,
+      posts: fetched.mock.calls.length,
+      stored: await state.storage.get<HealthState>("health"),
+    };
+  });
+  expect((outcome.error as Error).message).toBe("collection_deadline_exceeded");
+  expect(outcome.posts).toBe(1);
+  expect(outcome.stored).toEqual(refused);
 });

@@ -10,6 +10,7 @@ import {
   COLLECTOR_OPERATION_VERSION,
   OPERATION_CONNECTIONS,
 } from "../../../packages/collection/src/operation-rpc";
+import { passkeyBindings } from "../../../packages/collection/test/login-fixture";
 import { ScheduledCollection } from "../src/schedule-entrypoint";
 import { alarmCollection } from "../src/worker";
 import type { HealthState } from "../src/types";
@@ -27,6 +28,7 @@ const health: HealthState = {
   lastReauthSuccessAt: null,
   lastReauthErrorCode: "manual_agreement_required",
   manualAgreementPendingSince: null,
+  lastSignatureFailure: null,
   sessionRefreshRequired: false,
 };
 
@@ -137,7 +139,7 @@ test("a requested login takes the hour; the next request inside it gets the alar
   await runInDurableObject(stub, async (instance, state) => {
     await state.storage.put("health", unavailable);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    // No passkey is bound here, so the forced login fails as a revoked one would.
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network_forbidden_in_fixture"));
     const first = await instance.runReauthenticate(true);
     expect(first.lastReauthAttemptAt).not.toBeNull();
     expect(first.lastReauthErrorCode).not.toBeNull();
@@ -211,8 +213,8 @@ describe("the login cooldown while an agreement is pending", () => {
     lastReauthAttemptAt: minutesAgo(attemptMinutesAgo),
     manualAgreementPendingSince: minutesAgo(sinceMinutesAgo),
   });
-  // The fixture's PASSKEY_CREDENTIAL is not a credential, so an attempt is
-  // visible as a new attempt time and a closed error code; nothing leaves the runtime.
+  // The site refuses the challenge, so an attempt is visible as a new attempt
+  // time and one request; nothing leaves the runtime.
   test.each([
     ["an hour after the last refusal, inside 72 hours", pending(61, 120), true],
     ["half an hour after the last refusal", pending(30, 120), false],
@@ -227,25 +229,79 @@ describe("the login cooldown while an agreement is pending", () => {
     const after = await stub.runReauthenticate(false);
     expect(after.lastReauthAttemptAt !== stored.lastReauthAttemptAt).toBe(attempted);
     if (!attempted) expect(after).toEqual(stored);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(attempted ? 1 : 0);
+  });
+
+  test.each([
+    ["with a pending agreement", pending(61, 120), "manual_agreement_required"],
+    [
+      "after a login that worked",
+      { ...health, lastReauthErrorCode: null, lastReauthAttemptAt: "2026-11-08T03:00:00.000Z" },
+      "login_unavailable",
+    ],
+  ])("a vault that gives no signature leaves the cooldown as it was, %s", async (...row) => {
+    const [, stored, code] = row;
+    const stub = env.SESSION_STATE.getByName(`unsigned-${crypto.randomUUID()}`);
+    await runInDurableObject(stub, async (instance, state) => {
+      const bindings = (instance as unknown as { env: Env }).env;
+      const original = { IDENTITY: bindings.IDENTITY, LOGIN: bindings.LOGIN };
+      Object.assign(
+        bindings,
+        passkeyBindings(() => ({ status: "unavailable" })),
+      );
+      const run = () =>
+        instance
+          .runScheduledCollection("*/15 * * * *", { forceReauth: false })
+          .then(({ failureCode }) => failureCode);
+      try {
+        const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(
+          async () =>
+            new Response(
+              JSON.stringify({
+                meta: { status: "OK" },
+                body: {
+                  challenge: "c2ludGhldGlj",
+                  rpId: "sbivc.co.jp",
+                  userVerification: "required",
+                },
+              }),
+              { headers: { "content-type": "application/json" } },
+            ),
+        );
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        await state.storage.put("health", { ...stored, sessionRefreshRequired: true });
+        expect(await run()).toBe(code);
+        // Only the challenge was asked for: no login was sent.
+        expect(fetched.mock.calls.map(([url]) => String(url))).toEqual([
+          expect.stringContaining("/initiateLoginWithPasskey"),
+        ]);
+        const after = await instance.getHealth();
+        expect(after).toEqual({
+          ...stored,
+          sessionRefreshRequired: true,
+          lastSignatureFailure: { at: expect.any(String), code: "login_unavailable" },
+        });
+        // Not again within the hour, neither the site nor the vault.
+        expect(await run()).toBe(code);
+        expect(fetched).toHaveBeenCalledTimes(1);
+        // A forced login ignores that hour, and keeps its own.
+        await instance.runReauthenticate(true);
+        expect(fetched).toHaveBeenCalledTimes(2);
+        expect(await state.storage.get("forcedReauthAt")).toBeUndefined();
+        await state.storage.put("health", {
+          ...after,
+          lastSignatureFailure: { at: minutesAgo(61), code: "login_unavailable" },
+        });
+        await run();
+        expect(fetched).toHaveBeenCalledTimes(3);
+      } finally {
+        Object.assign(bindings, original);
+      }
+    });
   });
 
   test("a login stopped at isAgreed opens the window once and keeps it until a login succeeds", async () => {
-    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
-      "sign",
-      "verify",
-    ]);
-    const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
-    // A synthetic key: the provider is a mock, so nothing leaves the runtime.
-    const credential = JSON.stringify({
-      credentialId: "00112233-4455-6677-8899-aabbccddeeff",
-      keyValue: Buffer.from(pkcs8).toString("base64url"),
-      rpId: "sbivc.co.jp",
-      userHandle: Buffer.from([1, 2, 3, 4]).toString("base64url"),
-      counter: "0",
-      keyAlgorithm: "ECDSA",
-      keyCurve: "P-256",
-    });
     const json = (body: unknown, cookies: string[] = []) => {
       const headers = new Headers({ "content-type": "application/json" });
       for (const cookie of cookies) headers.append("set-cookie", `${cookie}; Secure`);
@@ -259,11 +315,12 @@ describe("the login cooldown while an agreement is pending", () => {
     await runInDurableObject(stub, async (instance, state) => {
       const bindings = (instance as unknown as { env: Env }).env;
       const original = {
-        PASSKEY_CREDENTIAL: bindings.PASSKEY_CREDENTIAL,
+        IDENTITY: bindings.IDENTITY,
         SESSION_ENCRYPTION_KEY: bindings.SESSION_ENCRYPTION_KEY,
       };
       Object.assign(bindings, {
-        PASSKEY_CREDENTIAL: credential,
+        // The LOGIN binding is the synthetic vault of vitest.config.ts.
+        IDENTITY: { getToken: async () => "synthetic-token" },
         SESSION_ENCRYPTION_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
       });
       try {
@@ -288,6 +345,9 @@ describe("the login cooldown while an agreement is pending", () => {
         });
         const first = await instance.runReauthenticate(false);
         expect(fetched).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(String(fetched.mock.calls[1]?.[1]?.body))).toMatchObject({
+          data: { credentialId: "aWQ", clientDataJSON: "c2ludGhldGlj", userHandle: "dXNlcg" },
+        });
         expect(first.lastReauthErrorCode).toBe("manual_agreement_required");
         expect(first.manualAgreementPendingSince).toBe(first.lastReauthAttemptAt);
         expect(first.sessionRefreshRequired).toBe(true);
@@ -355,7 +415,8 @@ test.each([true, false])(
       runIds: [],
       failureCode: "terminal_persistence_failed",
     });
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    // A refused session asks for one login, which stops at its challenge.
+    expect(globalThis.fetch).toHaveBeenCalledTimes(blocked ? 1 : 0);
   },
 );
 
