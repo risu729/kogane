@@ -4,7 +4,6 @@ export const MYJCB_ORIGIN = "https://my.jcb.co.jp";
 
 export type ReadOperation =
   | "login-page"
-  | "login-submit"
   | "mypage"
   | "credit-menu"
   | "credit-detail"
@@ -62,11 +61,6 @@ const ACTIVE_ALLOWLIST: readonly RoutePolicy[] = [
     pathname: "/iss-pc/general_json/member/point/pointJson.json",
   },
   { operation: "login-page", method: "GET", pathname: "/Login" },
-  {
-    operation: "login-submit",
-    method: "POST",
-    pathname: "/iss-pc/member/user_manage/Login",
-  },
   {
     operation: "mypage",
     method: "GET",

@@ -8,15 +8,10 @@ import { collectJPointHistory } from "./jpoint-history";
 import { collectDebit, collectDebitOther } from "./debit";
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
-import { decodeMyJcbHtml, type MyJcbFetch, MyJcbReadClient } from "./client";
-import { CookieJar, responseCookieValues } from "./cookie-jar";
-import {
-  loginWithBitwardenPasskey,
-  loginWithOfficialProtection,
-  type LoginTrace,
-} from "./login-protection";
+import { type MyJcbFetch, MyJcbReadClient } from "./client";
+import { responseCookieValues } from "./cookie-jar";
+import { isOwnReason, type ProtectedLoginResult } from "./login-protection";
 import { extractCreditMenuLinkId, parseCardInventory } from "./parsers";
-import { allowedUrl, MYJCB_ORIGIN } from "./policy";
 import {
   currentCardKey,
   switchedConnectionId,
@@ -28,13 +23,12 @@ import type {
   ConnectionStopCode,
   ConnectionSummary,
   ExportOffer,
-  MyJcbCredential,
+  BootstrapMode,
   RawArtifact,
   SchedulePage,
-  SessionCredential,
   UnreadMonth,
 } from "./types";
-import { HumanRequiredError, StopConditionError } from "./types";
+import { StopConditionError } from "./types";
 
 export interface ConnectionCollection {
   readonly summary: ConnectionSummary;
@@ -53,8 +47,9 @@ export async function collectConnection(options: {
   diagnostic?: ReturnType<
     typeof import("../../../packages/collector-diagnostics/src/index").createDiagnostics
   >;
-  browserBinding: BrowserRun;
-  credential: MyJcbCredential;
+  connectionId: string;
+  /** Signs in and gives the session that the reads go on with. */
+  login: () => Promise<ProtectedLoginResult>;
   documentBudget?: DocumentBudget;
   /** The run's `collector-trace` emitter (ADR 0135); without it nothing is traced. */
   trace?: CollectorTrace;
@@ -67,15 +62,7 @@ export async function collectConnection(options: {
   const trace = options.trace;
   const op: Op = (name, action) => (trace ? trace.op(name, action) : action());
   const fetcher = trace ? tracedFetch(trace) : undefined;
-  const login = await loginStage(() =>
-    op("login", async () =>
-      options.credential.bootstrapMode === "password"
-        ? await loginWithOfficialProtection(options.browserBinding, options.credential, trace)
-        : options.credential.bootstrapMode === "passkey"
-          ? await loginWithBitwardenPasskey(options.browserBinding, options.credential, trace)
-          : await restoreSession(options.credential, fetcher, trace),
-    ),
-  );
+  const login = await loginStage(() => op("login", options.login));
   try {
     const plan = options.cardSwitch;
     // The login lands on whichever card the provider shows first; a switch
@@ -88,19 +75,19 @@ export async function collectConnection(options: {
       );
     const client = new MyJcbReadClient(login.jar, login.userAgent, fetcher);
     const card = {
-      bootstrapMode: options.credential.bootstrapMode,
+      bootstrapMode: "passkey" as const,
       cookieCount: () => login.jar.count(),
       op,
       ...(options.documentBudget === undefined ? {} : { documentBudget: options.documentBudget }),
     };
     const root = await collectCard(client, login.mypageHtml, {
       ...card,
-      connectionId: options.credential.connectionId,
+      connectionId: options.connectionId,
     });
     if (plan === undefined) return root;
     const switched = await collectSwitchedCards(client, plan, {
       ...card,
-      rootConnectionId: options.credential.connectionId,
+      rootConnectionId: options.connectionId,
       now: options.now ?? Date.now,
       ...(options.switchDeadline === undefined ? {} : { deadline: options.switchDeadline }),
       ...(trace === undefined ? {} : { secret: (value: string) => trace.secret(value) }),
@@ -118,7 +105,7 @@ export async function collectConnection(options: {
 
 interface CardOptions {
   readonly connectionId: string;
-  readonly bootstrapMode: MyJcbCredential["bootstrapMode"];
+  readonly bootstrapMode: BootstrapMode;
   readonly cookieCount: () => number;
   readonly op: Op;
   readonly documentBudget?: DocumentBudget;
@@ -228,11 +215,7 @@ async function collectCard(
     cookieCount: options.cookieCount(),
     // The keys the Processor's discovery validator admits, and no others: a
     // switched card says so in the manifest, not here.
-    limitations: [
-      options.bootstrapMode === "passkey"
-        ? "Passkey bootstrap uses an imported Bitwarden credential with a zero signature counter."
-        : "Passkey renewal remains human-operated; session bootstrap is short-lived.",
-    ],
+    limitations: ["Passkey bootstrap uses a signature from Recludat."],
   };
   artifacts.push({
     dataset: "discovery",
@@ -366,7 +349,7 @@ async function collectSwitchedCards(
 export function failedSwitchedCard(
   connectionId: string,
   options: {
-    readonly bootstrapMode: MyJcbCredential["bootstrapMode"];
+    readonly bootstrapMode: BootstrapMode;
     readonly rootConnectionId: string;
   },
   code: ConnectionStopCode,
@@ -389,8 +372,7 @@ export function failedSwitchedCard(
 }
 
 /**
- * Login and session restore: a person being needed stays
- * `HumanRequiredError`, a passkey stage keeps its own condition, and anything
+ * The login: an error that says why it stopped stays as it is, and anything
  * else becomes the `login` condition, so every error that leaves
  * `collectConnection` names its stage.
  */
@@ -398,185 +380,11 @@ async function loginStage<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();
   } catch (error) {
-    if (error instanceof HumanRequiredError) throw error;
-    if (error instanceof StopConditionError && error.code !== "unknown-upstream-state") throw error;
+    if (isOwnReason(error)) throw error;
     throw Object.assign(new StopConditionError("MyJCB login stopped", "login"), {
       httpStatus: safeErrorDetails(error).httpStatus,
     });
   }
-}
-
-export function parseCredentials(value: string): MyJcbCredential[] {
-  const parsed: unknown = JSON.parse(value);
-  if (!Array.isArray(parsed)) {
-    throw new Error("MYJCB_CONNECTIONS_JSON must be a JSON array");
-  }
-  return parseCredentialItems(parsed);
-}
-
-export function parseCredentialSecrets(values: readonly string[]): MyJcbCredential[] {
-  const items: unknown[] = [];
-  for (const value of values) {
-    const parsed: unknown = JSON.parse(value);
-    if (Array.isArray(parsed)) items.push(...parsed);
-    else items.push(parsed);
-  }
-  return parseCredentialItems(items);
-}
-
-function parseCredentialItems(parsed: readonly unknown[]): MyJcbCredential[] {
-  if (parsed.length === 0 || parsed.length > 16) {
-    throw new Error("MYJCB_CONNECTIONS_JSON must contain 1 to 16 connections");
-  }
-  const ids = new Set<string>();
-  return parsed.map((item, index) => {
-    if (!isRecord(item)) throw new Error(`MyJCB connection ${index + 1} is malformed`);
-    const connectionId = item.connectionId;
-    const bootstrapMode = item.bootstrapMode;
-    if (typeof connectionId !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(connectionId)) {
-      throw new Error(`MyJCB connection ${index + 1} has an invalid connectionId`);
-    }
-    if (ids.has(connectionId)) throw new Error("MyJCB connection IDs must be unique");
-    ids.add(connectionId);
-    if (bootstrapMode === "password") {
-      const userId = item.userId;
-      const password = item.password;
-      if (typeof userId !== "string" || userId.trim() === "") {
-        throw new Error(`MyJCB connection ${index + 1} is missing userId`);
-      }
-      if (typeof password !== "string" || password === "") {
-        throw new Error(`MyJCB connection ${index + 1} is missing password`);
-      }
-      return { connectionId, bootstrapMode, userId, password };
-    }
-    if (bootstrapMode === "session") {
-      const userAgent = item.userAgent;
-      const cookies = item.cookies;
-      if (typeof userAgent !== "string" || userAgent.trim() === "") {
-        throw new Error(`MyJCB connection ${index + 1} is missing userAgent`);
-      }
-      if (!Array.isArray(cookies) || cookies.length === 0 || cookies.length > 100) {
-        throw new Error(`MyJCB connection ${index + 1} has invalid session cookies`);
-      }
-      const normalizedCookies = cookies.map((cookie, cookieIndex) => {
-        if (
-          !isRecord(cookie) ||
-          typeof cookie.name !== "string" ||
-          typeof cookie.value !== "string"
-        ) {
-          throw new Error(`MyJCB connection ${index + 1} cookie ${cookieIndex + 1} is malformed`);
-        }
-        if (cookie.domain !== undefined && typeof cookie.domain !== "string") {
-          throw new Error(`MyJCB connection ${index + 1} cookie domain is malformed`);
-        }
-        if (cookie.path !== undefined && typeof cookie.path !== "string") {
-          throw new Error(`MyJCB connection ${index + 1} cookie path is malformed`);
-        }
-        if (cookie.secure !== undefined && typeof cookie.secure !== "boolean") {
-          throw new Error(`MyJCB connection ${index + 1} cookie secure flag is malformed`);
-        }
-        if (cookie.expires !== undefined && typeof cookie.expires !== "number") {
-          throw new Error(`MyJCB connection ${index + 1} cookie expiry is malformed`);
-        }
-        return {
-          name: cookie.name,
-          value: cookie.value,
-          ...(cookie.domain === undefined ? {} : { domain: cookie.domain }),
-          ...(cookie.path === undefined ? {} : { path: cookie.path }),
-          ...(cookie.secure === undefined ? {} : { secure: cookie.secure }),
-          ...(cookie.expires === undefined ? {} : { expires: cookie.expires }),
-        };
-      });
-      return { connectionId, bootstrapMode, userAgent, cookies: normalizedCookies };
-    }
-    if (bootstrapMode === "passkey") {
-      const credentialId = item.credentialId;
-      const privateKey = item.privateKey;
-      const rpId = item.rpId;
-      const userHandle = item.userHandle;
-      const counter = item.counter;
-      const discoverable = item.discoverable;
-      const userName = item.userName;
-      const userDisplayName = item.userDisplayName;
-      if (typeof credentialId !== "string" || !isBitwardenCredentialId(credentialId)) {
-        throw new Error(`MyJCB connection ${index + 1} has an invalid passkey credentialId`);
-      }
-      if (typeof privateKey !== "string" || !isBase64Url(privateKey)) {
-        throw new Error(`MyJCB connection ${index + 1} has an invalid passkey privateKey`);
-      }
-      if (rpId !== "my.jcb.co.jp" && rpId !== "jcb.co.jp") {
-        throw new Error(`MyJCB connection ${index + 1} has an unexpected passkey rpId`);
-      }
-      if (typeof userHandle !== "string" || !isBase64Url(userHandle)) {
-        throw new Error(`MyJCB connection ${index + 1} has an invalid passkey userHandle`);
-      }
-      if (counter !== 0) {
-        throw new Error(`MyJCB connection ${index + 1} has a stateful passkey counter`);
-      }
-      if (discoverable !== true) {
-        throw new Error(`MyJCB connection ${index + 1} passkey is not discoverable`);
-      }
-      if (userName !== undefined && typeof userName !== "string") {
-        throw new Error(`MyJCB connection ${index + 1} passkey userName is malformed`);
-      }
-      if (userDisplayName !== undefined && typeof userDisplayName !== "string") {
-        throw new Error(`MyJCB connection ${index + 1} passkey userDisplayName is malformed`);
-      }
-      return {
-        connectionId,
-        bootstrapMode,
-        credentialId,
-        privateKey,
-        rpId,
-        userHandle,
-        counter,
-        discoverable,
-        ...(userName === undefined ? {} : { userName }),
-        ...(userDisplayName === undefined ? {} : { userDisplayName }),
-      };
-    }
-    throw new Error(`MyJCB connection ${index + 1} has an unsupported bootstrapMode`);
-  });
-}
-
-function isBitwardenCredentialId(value: string): boolean {
-  return (
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value) ||
-    (value.startsWith("b64.") && isBase64Url(value.slice(4)))
-  );
-}
-
-function isBase64Url(value: string): boolean {
-  if (!/^[A-Za-z0-9_-]+$/u.test(value)) return false;
-  try {
-    const standard = value.replace(/-/gu, "+").replace(/_/gu, "/");
-    atob(standard.padEnd(Math.ceil(standard.length / 4) * 4, "="));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function restoreSession(
-  credential: SessionCredential,
-  fetcher: MyJcbFetch | undefined,
-  trace: Pick<LoginTrace, "secret"> | undefined,
-): Promise<{
-  readonly jar: CookieJar;
-  readonly userAgent: string;
-  readonly mypageHtml: string;
-  readonly close: () => Promise<void>;
-}> {
-  for (const cookie of credential.cookies) trace?.secret(cookie.value);
-  const jar = new CookieJar();
-  jar.importBrowserCookies(credential.cookies, new URL(MYJCB_ORIGIN));
-  const client = new MyJcbReadClient(jar, credential.userAgent, fetcher);
-  const response = await client.get("mypage");
-  const html = decodeMyJcbHtml(response.body, response.contentType);
-  if (!/(?:ログアウト|toHeaderUserLogout)/u.test(html)) {
-    throw new Error(`Restored MyJCB session did not reach ${allowedUrl("mypage").pathname}`);
-  }
-  return { jar, userAgent: credential.userAgent, mypageHtml: html, close: async () => {} };
 }
 
 type CollectorTrace = ReturnType<typeof createTrace>;
@@ -593,8 +401,4 @@ function tracedFetch(trace: CollectorTrace): MyJcbFetch {
     return response;
   });
   return (input, init) => send(input, init);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

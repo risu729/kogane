@@ -115,7 +115,7 @@ describe("MyJCB: the shared plan stores the collector's redacted pages unchanged
           cookieCount: 3,
           limitations: [
             "Root-card switching remains discovery-only until its current POST contract is observed.",
-            "Passkey bootstrap uses an imported Bitwarden credential with a zero signature counter.",
+            "Passkey bootstrap uses a signature from Recludat.",
           ],
         }),
       ),

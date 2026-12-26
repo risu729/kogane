@@ -436,6 +436,7 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
 | `parse5` | dependencies | `8.1.1` | 8.1.1 |
+| `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
 
@@ -750,7 +751,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `services/collector-mobile-suica` | bun.lock | 212 | `5c80cd2d31fae827e982f56f9ca3f59f11e9d3fbdf6a679a61078c51290c4a6d` |
 | `services/collector-moneyforward` | bun.lock | 131 | `7fc249b4265886cd8712c01b058b2af7ec2a0c4120b5f5b7d4af626003673b4a` |
 | `services/collector-mufg-card` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/collector-myjcb` | bun.lock | 137 | `428df5ab3ef235b1432c93b42162f6b1c35ec09ce4e849666bd9349341918abf` |
+| `services/collector-myjcb` | bun.lock | 139 | `89a935c5f241c2726e65f858ed36deadda0ba136168c528aa1539ffbfa87641c` |
 | `services/collector-prestia-bank` | bun.lock | 204 | `5e5a74e6b132dde3a247577a64c94c02addf0265279d7f921b60ca5373dc3699` |
 | `services/collector-recruit` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-sbi-securities` | bun.lock | 205 | `55949e71e2f5020700800bae66d9d00b194904f7dcfe7e0823ca8fddf8be4cb9` |

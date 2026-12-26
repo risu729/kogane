@@ -28,6 +28,7 @@ import {
   statedPaymentMonths,
   type MyJcbSchedulePageKind,
 } from "./parsers";
+import { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
 import type {
   ConnectionStopCode,
   CreditExportKind,
@@ -53,9 +54,6 @@ const STOP_CODE_BY_CONDITION: Readonly<Record<StopConditionCode, ConnectionStopC
   "unknown-upstream-state": "unclassified",
   login: "login",
   "passkey-browser-setup": "login",
-  "passkey-cdp-enable": "login",
-  "passkey-authenticator-add": "login",
-  "passkey-credential-add": "login",
   "passkey-login-page": "login",
   "passkey-control": "login",
   "passkey-trigger": "login",
@@ -101,6 +99,7 @@ const STOP_PAGE_CODES: ReadonlySet<ConnectionStopCode> = new Set([
 /** The closed stop code for whatever stopped a connection. */
 export function connectionStopCode(error: unknown): ConnectionStopCode {
   if (error instanceof HumanRequiredError) return "human_required";
+  if (error instanceof LoginReadFailure) return error.code;
   if (error instanceof StopConditionError) return STOP_CODE_BY_CONDITION[error.code];
   return "unclassified";
 }

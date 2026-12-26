@@ -32,6 +32,7 @@ export function passkeyBridge(
   answerName: string,
   conditional: boolean,
   reports: boolean,
+  platform: boolean,
 ): void {
   const global = globalThis as unknown as Record<string, unknown>;
   const send = global[binding] as ((payload: string) => void) | undefined;
@@ -170,6 +171,11 @@ export function passkeyBridge(
       value: async () => true,
       configurable: true,
     });
+  if (platform && typeof PublicKeyCredential !== "undefined")
+    Object.defineProperty(PublicKeyCredential, "isUserVerifyingPlatformAuthenticatorAvailable", {
+      value: async () => true,
+      configurable: true,
+    });
 }
 
 /**
@@ -185,6 +191,9 @@ export async function installPasskeyBridge(
   options: {
     /** Also answers the offer that a page makes beside its form by itself. */
     conditional?: boolean;
+    /** Tells a page that asks before its request that this browser has a passkey
+     * of its own, as the answer says as well. */
+    platform?: boolean;
     /** Called after a signature was made: whether the page still took it. */
     onAnswer?: (taken: boolean) => void;
     /** Called with the name of each field the page reads from the answer,
@@ -267,5 +276,6 @@ export async function installPasskeyBridge(
     ANSWER,
     options.conditional === true,
     options.onRead !== undefined,
+    options.platform === true,
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "../src/card-switch";
 import { collectConnection } from "../src/collector";
 import { myJcbRunPlan } from "../src/shared-collection";
+import { syntheticLogin } from "./synthetic-login";
 import { MYJCB_DEBIT_HEADERS } from "../../../packages/domain/src/myjcb-debit-page";
 import { myJcbEvidenceOnly } from "../../../packages/parsers/src/parsers/myjcb";
 
@@ -266,13 +267,8 @@ function run(
     spyOn(globalThis, "fetch").mockImplementation(fake.fetcher as unknown as typeof fetch),
   );
   return collectConnection({
-    browserBinding: {} as never,
-    credential: {
-      connectionId: "first-card",
-      bootstrapMode: "session",
-      userAgent: "fixture-agent",
-      cookies: [{ name: "fixture", value: "fixture-cookie" }],
-    },
+    connectionId: "first-card",
+    login: () => syntheticLogin(),
     cardSwitch: {
       root: "jcb-card-w",
       cards: ["recruit-card", "kyoto-jcb-debit", "mufg-jcb-debit", "mizuho-jcb-debit"],
@@ -453,14 +449,6 @@ describe("the run", () => {
     spies.push(collect, ...quiet);
     const env = {
       COLLECTOR_SCHEMA_VERSION: "myjcb-worker-poc-v1",
-      MYJCB_CONNECTIONS_JSON: JSON.stringify([
-        {
-          connectionId: "first-card",
-          bootstrapMode: "password",
-          userId: "synthetic-user",
-          password: "synthetic-password",
-        },
-      ]),
       MYJCB_CARD_SWITCH: JSON.stringify({
         "first-card": { root: "jcb-card-w", cards: ["recruit-card", "mizuho-jcb-debit"] },
       }),

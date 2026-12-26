@@ -14,9 +14,11 @@ import {
 } from "../src/parsers";
 import { myJcbRunPlan } from "../src/shared-collection";
 import { HumanRequiredError, StopConditionError } from "../src/types";
+import * as protection from "../src/login-protection";
 import { alarmCollection, runSharedCollection } from "../src/worker";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { readTerminal } from "../../../packages/collection/src/index";
+import { syntheticLogin } from "./synthetic-login";
 import { creditMenu } from "./synthetic-myjcb";
 
 const CONFIRMED_HEAD = "ご利用日 ご利用先など 支払区分 今回のお支払い金額";
@@ -699,6 +701,7 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
       return html(pages[month]!);
     }) as unknown as typeof fetch);
     const logs = [
+      spyOn(protection, "loginWithPasskey").mockImplementation(() => syntheticLogin()),
       spyOn(console, "log").mockImplementation(() => {}),
       spyOn(console, "warn").mockImplementation(() => {}),
       spyOn(console, "error").mockImplementation(() => {}),
@@ -707,14 +710,6 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
     try {
       const env = {
         COLLECTOR_SCHEMA_VERSION: "myjcb-worker-poc-v1",
-        MYJCB_CONNECTIONS_JSON: JSON.stringify([
-          {
-            connectionId: "account-one",
-            bootstrapMode: "session",
-            userAgent: "synthetic-agent",
-            cookies: [{ name: "synthetic", value: "synthetic-cookie" }],
-          },
-        ]),
         DATA: data,
       } as unknown as Env;
       // A partial run is a finished run.
@@ -732,7 +727,7 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
     expect(read.manifest.safeErrorCode).toBe("month_fetch");
     expect(read.manifest.units).toEqual([
       {
-        unitKey: "account-one",
+        unitKey: "first-card",
         unitKind: "connection",
         artifactCount: 7,
         coverageStatus: "partial",
@@ -740,13 +735,13 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
       },
     ]);
     expect(read.manifest.artifacts.map((entry) => entry.artifactKey)).toEqual([
-      "account-one/credit-detail-00.html",
-      "account-one/credit-detail-01.html",
-      "account-one/credit-ledger-00.json",
-      "account-one/credit-ledger-01.json",
-      "account-one/credit-menu.html",
-      "account-one/credit-past-months.json",
-      "account-one/discovery.json",
+      "first-card/credit-detail-00.html",
+      "first-card/credit-detail-01.html",
+      "first-card/credit-ledger-00.json",
+      "first-card/credit-ledger-01.json",
+      "first-card/credit-menu.html",
+      "first-card/credit-past-months.json",
+      "first-card/discovery.json",
       "manifest.json",
     ]);
     const stored = read.manifest.artifacts.find((entry) => entry.artifactKey === "manifest.json")!;
@@ -757,8 +752,8 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
     expect(manifest.connections).toEqual([
       {
         jpointCode: "unsupported",
-        connectionId: "account-one",
-        bootstrapMode: "session",
+        connectionId: "first-card",
+        bootstrapMode: "passkey",
         status: "partial",
         cardCount: 1,
         periodCount: 3,
@@ -769,7 +764,7 @@ describe("ADR 0005 amendment: the Worker keeps a stopped connection's months", (
       },
     ]);
     expect(manifest.failures).toEqual([
-      { connectionId: "account-one", operation: "collect", code: "month_fetch", position: 2 },
+      { connectionId: "first-card", operation: "collect", code: "month_fetch", position: 2 },
     ]);
     expect(text).not.toContain("synthetic upstream error body");
     expect(text).not.toContain("HTTP 500");
@@ -827,6 +822,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
       lines.push(values.map(String).join(" "));
     };
     const logs = [
+      spyOn(protection, "loginWithPasskey").mockImplementation(() => syntheticLogin()),
       spyOn(console, "log").mockImplementation(capture),
       spyOn(console, "warn").mockImplementation(capture),
       spyOn(console, "error").mockImplementation(capture),
@@ -845,14 +841,6 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
     try {
       const env = {
         COLLECTOR_SCHEMA_VERSION: "myjcb-worker-poc-v1",
-        MYJCB_CONNECTIONS_JSON: JSON.stringify([
-          {
-            connectionId: "account-one",
-            bootstrapMode: "session",
-            userAgent: "synthetic-agent",
-            cookies: [{ name: "synthetic", value: "synthetic-cookie" }],
-          },
-        ]),
         DATA: data,
       } as unknown as Env;
       const response = await runSharedCollection(env, "scheduled");
@@ -895,7 +883,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
   test("a thrown fetch at a month stops the connection with a code only", async () => {
     const result = await run((url) => (detail(2)(url) ? "throw" : undefined));
     expect(result.status).not.toBe("failed");
-    expect(blockers(result)).toEqual([{ connectionId: "account-one", code: "month_fetch" }]);
+    expect(blockers(result)).toEqual([{ connectionId: "first-card", code: "month_fetch" }]);
     expect(result.stored).toContain('"safeErrorCode":"month_fetch"');
     // The capture sees the stop log and the diagnostics, so the check below reads them.
     expect(result.logs).toContain('"event":"myjcb-credit-month-failed"');
@@ -910,7 +898,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
     const status = await run((url) =>
       detail(2)(url) ? new Response(leak, { status: 500 }) : undefined,
     );
-    expect(blockers(status)).toEqual([{ connectionId: "account-one", code: "month_fetch" }]);
+    expect(blockers(status)).toEqual([{ connectionId: "first-card", code: "month_fetch" }]);
     expectNoLeak(status);
     // A page whose empty marker contradicts it: the month is dropped whole.
     const unparsable = await run((url) =>
@@ -918,7 +906,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
         ? html(`<html><body><p>ご利用明細はありません</p><p>${leak}</p></body></html>`)
         : undefined,
     );
-    expect(blockers(unparsable)).toEqual([{ connectionId: "account-one", code: "month_parse" }]);
+    expect(blockers(unparsable)).toEqual([{ connectionId: "first-card", code: "month_parse" }]);
     expectNoLeak(unparsable);
   });
 
@@ -930,7 +918,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
     const result = await run((url) => (detail(2)(url) ? html(scheduled) : undefined));
     expect(result.status).not.toBe("failed");
     expect(blockers(result)).toEqual([
-      { connectionId: "account-one", code: "scheduled_payments_page" },
+      { connectionId: "first-card", code: "scheduled_payments_page" },
     ]);
     // The terminal's unit and the manifest carry the closed code and the
     // position; no failure is recorded, because the connection did not stop.
@@ -984,7 +972,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
     expect(result.stored).toContain('"periodCount":2');
     // The skip page is named by its h1, the name registration reads
     // (amendment (e)).
-    expect(result.stored).toContain("account-one/credit-skip-payment-08.html");
+    expect(result.stored).toContain("first-card/credit-skip-payment-08.html");
     expect(result.stored).not.toContain("credit-schedule-08");
     expect(result.stored).not.toContain("credit-schedule-07");
     expect(result.stored).not.toContain("credit-detail-08");
@@ -1005,7 +993,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
     );
     expect(result.status).toBe("failed");
     expect(blockers(result)).toEqual([
-      { connectionId: "account-one", code: "credit_menu_group_unrecognized" },
+      { connectionId: "first-card", code: "credit_menu_group_unrecognized" },
     ]);
     expect(result.stored).toContain('"safeErrorCode":"credit_menu_group_unrecognized"');
     expect(result.logs).toContain('"event":"myjcb-credit-menu-groups"');
@@ -1017,19 +1005,19 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
       url.pathname.endsWith("/detailMenu.html") ? "throw" : undefined,
     );
     expect(menuStop.status).toBe("failed");
-    expect(blockers(menuStop)).toEqual([{ connectionId: "account-one", code: "credit_menu" }]);
+    expect(blockers(menuStop)).toEqual([{ connectionId: "first-card", code: "credit_menu" }]);
     expect(menuStop.stored).toContain('"safeErrorCode":"credit_menu"');
     expectNoLeak(menuStop);
     const loginStop = await run((url) =>
       url.pathname.endsWith("/mypage.html") ? "throw" : undefined,
     );
-    expect(blockers(loginStop)).toEqual([{ connectionId: "account-one", code: "login" }]);
+    expect(blockers(loginStop)).toEqual([{ connectionId: "first-card", code: "login" }]);
     expectNoLeak(loginStop);
     const pastStop = await run((url) =>
       url.pathname.endsWith("/detailPastJson.json") ? new Response(leak) : undefined,
     );
     expect(blockers(pastStop)).toEqual([
-      { connectionId: "account-one", code: "credit_past_months" },
+      { connectionId: "first-card", code: "credit_past_months" },
     ]);
     // The refusal names its check in closed codes; the body never reaches the log.
     expect(pastStop.logs).toContain(
@@ -1058,7 +1046,7 @@ describe("ADR 0005 amendment: no stop path carries provider or error text", () =
         : undefined,
     );
     expect(blockers(errorPast)).toEqual([
-      { connectionId: "account-one", code: "credit_past_months" },
+      { connectionId: "first-card", code: "credit_past_months" },
     ]);
     expect(errorPast.logs).toContain(
       '"reason":"error_reported","menuMonthPositions":[0,1,2],"schedulePositions":[],"menuLinksBeyondRange":0,"errIdType":"string"',

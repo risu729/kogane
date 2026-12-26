@@ -8,14 +8,11 @@ run = "./node_modules/.bin/wrangler types"
 [tasks."typecheck"]
 description = "Type-check services/collector-myjcb."
 depends = ["//services/collector-myjcb:types"]
-run = [
-  "./node_modules/.bin/tsc --noEmit",
-  "./node_modules/.bin/tsc --noEmit -p tsconfig.scripts.json",
-]
+run = "./node_modules/.bin/tsc --noEmit"
 
 [tasks."test"]
 description = "Run the services/collector-myjcb tests."
-depends = ["//services/collector-myjcb:types"]
+depends = ["//services/collector-myjcb:types", "//apps/web:browser"]
 run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test"
 
 [tasks."dry-run"]
