@@ -322,11 +322,12 @@ No wrangler config.
 - Containers: —
 - Browser binding: BROWSER
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION
-- Required secrets (names only): JRE_ID_CREDENTIAL_JSON
+- Required secrets (names only): —
 
 ### `services/collector-moneyforward`
 

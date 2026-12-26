@@ -1450,18 +1450,18 @@ The media type in the terminal is `text/html`: `terminal-v1` media types carry
 no parameters, and `text/html` is what the central descriptor already declares
 for this artifact, with the CP932 charset a constant of the source.
 
-Run log: the `mobile-suica-collection-persisted` line carries the run's
-status, counts and closed codes (artifact and failure counts, terminal
-outcome, key and digest, and `reasonCode` when the terminal was not written).
-`transactionCount` and `pageCount` are in it, and in the run's returned
-manifest, only when the history walk finished; a finished walk over an empty
-history reports a known 0 transactions on its one page. A run that stopped
-earlier (no credential, a failed browser bootstrap, a refused or invalid
-history page) never learned them, so they are absent, not 0 (INV05); its
-failure code is the reason. The pages a stopped walk kept are counted in
-`artifactCount`, not as its `pageCount`. Until 2026-11-21 a stopped run
-reported a transaction count of 0 and its kept pages as its page count.
-Verified with a stubbed browser bootstrap and a mocked `fetch` in
+Run log: the `mobile-suica-collection-persisted` line carries the run's status,
+counts and closed codes (artifact and failure counts, terminal outcome, key and
+digest, and `reasonCode` when the terminal was not written). `transactionCount`
+and `pageCount` are in it, and in the run's returned manifest, only when the
+history walk finished; a finished walk over an empty history reports a known 0
+transactions on its one page. A run that stopped earlier (no login from
+Recludat, a failed browser bootstrap, a refused or invalid history page) never
+learned them, so they are absent, not 0 (INV05); its failure code is the reason.
+The pages a stopped walk kept are counted in `artifactCount`, not as its
+`pageCount`. Until 2026-11-21 a stopped run reported a transaction count of 0
+and its kept pages as its page count. Verified with a stubbed browser bootstrap
+and a mocked `fetch` in
 `services/collector-mobile-suica/test/run-counts.test.ts`.
 
 ### `sbi-securities` (`services/collector-sbi-securities`)

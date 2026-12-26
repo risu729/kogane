@@ -4,18 +4,22 @@
 // including a known 0 for an empty history. The browser bootstrap is a stub
 // and the provider is a mocked `fetch`; nothing leaves the test.
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import * as lease from "../../../packages/collection/src/schedule-lease";
+import { ASSERTION, vaultBindings } from "../../../packages/collection/test/login-fixture";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
-import { generateKeyPairSync } from "node:crypto";
 import { emptyPage, historyResponse, syntheticSession, walkPages } from "./history-fixture";
 import { TermsAgreementRequiredError } from "../src/login-return";
+import type { JreLogin } from "../src/browser-bootstrap";
 import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
 
-let bootstrap: (beforeLogin: () => Promise<void>) => Promise<typeof syntheticSession> = async () =>
-  syntheticSession;
+let bootstrap: (
+  beforeLogin: () => Promise<void>,
+  login: JreLogin,
+) => Promise<typeof syntheticSession> = async () => syntheticSession;
 mock.module("../src/browser-bootstrap", () => ({
   bootstrapMobileSuicaSessionWithBrowser: (
-    ...args: [unknown, unknown, unknown, unknown, () => Promise<void>]
-  ) => bootstrap(args[4]),
+    ...args: [unknown, JreLogin, unknown, unknown, () => Promise<void>]
+  ) => bootstrap(args[4], args[1]),
 }));
 const { alarmCollection } = await import("../src/worker");
 
@@ -28,24 +32,20 @@ afterEach(() => {
 
 const COUNT_FIELDS = ["transactionCount", "pageCount"] as const;
 
-function credentialJson(): string {
-  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  return JSON.stringify({
-    schemaVersion: "jre-id-bitwarden-passkey-v1",
-    syncedAt: "2026-08-31T00:00:00.000Z",
-    username: "fixture-user",
-    rpId: "id.jreast.co.jp",
-    credentialId: "00000000-0000-4000-8000-000000000000",
-    userHandle: Buffer.from("fixture-handle").toString("base64url"),
-    counter: 0,
-    privateKeyPkcs8Base64Url: privateKey
-      .export({ format: "der", type: "pkcs8" })
-      .toString("base64url"),
-  });
-}
+/** The vault's answers for one account with a username and a passkey (ADR 0160). */
+const LOGIN = {
+  ...vaultBindings(undefined),
+  LOGIN: {
+    login: async () => ({ status: "ok", logins: [{ username: "fixture-user", fields: {} }] }),
+    assertion: async () => ({ status: "ok", assertion: ASSERTION }),
+  },
+};
 
 /** Run one alarm collection against these history responses and return its persisted line. */
-async function run(responses: readonly Response[] | null): Promise<{
+async function run(
+  responses: readonly Response[],
+  vault: ReturnType<typeof vaultBindings> = LOGIN,
+): Promise<{
   line: Record<string, unknown>;
   fetches: number;
   result: ScheduledResult;
@@ -61,7 +61,7 @@ async function run(responses: readonly Response[] | null): Promise<{
     restores.push(() => spy.mockRestore());
   }
   let fetches = 0;
-  const pending = [...(responses ?? [])];
+  const pending = [...responses];
   const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async () => {
     fetches += 1;
     const next = pending.shift();
@@ -73,7 +73,7 @@ async function run(responses: readonly Response[] | null): Promise<{
   const env = {
     COLLECTOR_SCHEMA_VERSION: "mobile-suica-worker-poc-v2",
     DATA: data,
-    ...(responses === null ? {} : { JRE_ID_CREDENTIAL_JSON: credentialJson() }),
+    ...vault,
   } as unknown as Env;
   const result = await alarmCollection(env, "", 0);
   const persisted = records.filter(
@@ -111,11 +111,75 @@ describe("Mobile Suica run counts are reported only when the history walk finish
     for (const field of COUNT_FIELDS) expect(Object.hasOwn(line, field)).toBe(false);
   });
 
-  test("a run with no credential leaves both counts out and asks nothing", async () => {
-    const { line, fetches } = await run(null);
+  test("a run whose login the vault refuses opens no browser and leaves both counts out", async () => {
+    let opened = false;
+    bootstrap = async () => {
+      opened = true;
+      return syntheticSession;
+    };
+    const { line, fetches, data } = await run([], vaultBindings({ status: "refused" }));
+    expect(opened).toBe(false);
     expect(fetches).toBe(0);
     expect(line).toMatchObject({ status: "failed", artifactCount: 0, failureCount: 1 });
     for (const field of COUNT_FIELDS) expect(Object.hasOwn(line, field)).toBe(false);
+    expect(terminalOf(data)).toMatchObject({ safeErrorCode: "login-refused" });
+  });
+});
+
+/** The terminal a run wrote. */
+function terminalOf(data: FakeR2Bucket): Record<string, unknown> {
+  const [, stored] = [...data.entries].find(([key]) => key.endsWith("/terminal.json"))!;
+  return JSON.parse(new TextDecoder().decode(stored.bytes)) as Record<string, unknown>;
+}
+
+const REQUEST = {
+  origin: "https://id.jreast.co.jp",
+  request: { challenge: "c3ludGhldGlj", rpId: "id.jreast.co.jp", allowCredentials: [] },
+};
+
+describe("the login comes from the vault (ADR 0160)", () => {
+  test("the browser gets the username and the vault's signature", async () => {
+    let got: unknown;
+    bootstrap = async (_beforeLogin, { username, sign }) => {
+      got = [username, await sign(REQUEST)];
+      return syntheticSession;
+    };
+    await run([historyResponse(emptyPage)]);
+    expect(got).toEqual(["fixture-user", ASSERTION]);
+  });
+
+  test("a refused signature is stored with the vault's code", async () => {
+    bootstrap = async (_beforeLogin, { sign }) => {
+      await sign(REQUEST);
+      return syntheticSession;
+    };
+    const { result, data } = await run([], {
+      ...LOGIN,
+      LOGIN: { ...LOGIN.LOGIN, assertion: async () => ({ status: "none" }) },
+    });
+    expect(result).toMatchObject({ status: "failed", failureCode: "collection_failed" });
+    expect(terminalOf(data)).toMatchObject({ safeErrorCode: "login-none" });
+  });
+
+  test("a lease that ends during the login stores nothing", async () => {
+    const reason = new lease.CollectionLeaseAbort("collection_deadline_exceeded");
+    const held = spyOn(lease, "withCollectionLease").mockImplementation((async (
+      _env: unknown,
+      _source: unknown,
+      work: (signal: AbortSignal) => Promise<unknown>,
+    ) => work(AbortSignal.abort(reason))) as never);
+    restores.push(() => held.mockRestore());
+    const data = new FakeR2Bucket();
+    const env = { COLLECTOR_SCHEMA_VERSION: "test", DATA: data, ...LOGIN } as unknown as Env;
+    for (const method of ["log", "warn", "error"] as const) {
+      const spy = spyOn(console, method).mockImplementation(() => {});
+      restores.push(() => spy.mockRestore());
+    }
+    expect(await alarmCollection(env, "", 0)).toMatchObject({
+      status: "failed",
+      failureCode: "collection_deadline_exceeded",
+    });
+    expect(data.entries.size).toBe(0);
   });
 });
 

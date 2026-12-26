@@ -1,3 +1,5 @@
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
+
 export interface SessionEnvelope {
   capturedAt?: string;
   cookieHeader: string;
@@ -40,7 +42,8 @@ export interface CollectionFailure {
     | "collection_failed"
     | "history_boundary_unproven"
     | "artifact_store_failed"
-    | "manual_agreement_required";
+    | "manual_agreement_required"
+    | LoginReadCode;
   artifactKey?: string;
 }
 

@@ -544,15 +544,16 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   (`mobile-auth-probe.ts`, `mobile-vpass-client.ts`) are not traced;
 - Mobile Suica: each browser login step (`browser-launch`, `login-page-open`,
   `passkey-form`, `passkey-challenge`, `passkey-assertion`, `login-return`,
-  `history-page-open`, …) as a `wait` whose failed line carries the page's
-  host, path and title (the title is dropped when the page does not answer
-  within 2 seconds, as while a dialog is open); every failed browser request
-  except `net::ERR_ABORTED` (a load the next navigation cancelled); every
-  main-frame navigation; and each history request. The login ID and the
-  passkey (as stored and as sent to the browser) are registered before the
-  browser starts; the cookies sent to Mobile Suica and the form state once
-  the login ends; a cookie a history response sets before its line. The
-  existing closed-shape `collector-diagnostic` failure line is kept;
+  `history-page-open`, …) as a `wait` whose failed line carries the page's host,
+  path and title (the title is dropped when the page does not answer within 2
+  seconds, as while a dialog is open); every failed browser request except
+  `net::ERR_ABORTED` (a load the next navigation cancelled); every main-frame
+  navigation; and each history request. The read of the username
+  (`recludat-login`) and the vault's signature (`recludat-assertion`) are
+  operations too, and what they return is registered at once; the cookies sent
+  to Mobile Suica and the form state once the login ends; a cookie a history
+  response sets before its line. The existing closed-shape
+  `collector-diagnostic` failure line is kept;
 - MyJCB: `browser-launch`, then the password login's `login-page`,
   `login-form` and `login-submit` waits or each passkey stage
   (`passkey-browser-setup` … `passkey-session-import`) as a `wait` with its
