@@ -1033,7 +1033,8 @@ The [Worker](../services/collector-mufg-card/README.md) reads its logins from
 [Recludat](adr/0160-collector-logins-from-recludat.md), signs in once per login
 ID, each with a fresh Browser Run session, and reads the
 [member inquiry](sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months).
-One login ID is one card. CORE 0178 seeds a disabled daily job at 08:15 JST. A
+One login ID is one card. The daily job runs at 08:15 JST; CORE 0178 seeded it
+disabled, and it was enabled on 2026-12-26 UTC. A
 challenge, an unclear sign-in or a page that says the provider cut the
 connection stops the run before the next login.
 
