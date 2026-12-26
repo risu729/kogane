@@ -20,11 +20,10 @@ security-control bypass, or retention of secrets, PII, and real account values
 Use the official Mobile Suica member website as the primary SF source. The
 account owner has confirmed that the current account uses **JRE ID**, not the
 legacy Mobile Suica ID, and signs in with a passkey held in Bitwarden. The
-implemented route copies only the source-scoped JRE ID credential into a Worker
-Secret, uses Cloudflare Browser Rendering for each fresh login, and switches to
-plain Worker replay for the history pages. Bitwarden is read only by an explicit
-local sync command after credential changes; the scheduled Worker never connects
-to Bitwarden. `pnsk-lab/mnie`'s read-only
+implemented route has Recludat sign the page's passkey request
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md)), uses Cloudflare
+Browser Rendering for each fresh login, and switches to plain Worker replay for
+the history pages. `pnsk-lab/mnie`'s read-only
 `provider-mobile-suica` remains valuable for the post-login history protocol and
 parser, but its legacy login flow cannot be treated as the shortest path for
 this account.
@@ -52,9 +51,10 @@ states that the legacy ID/password stop working after JRE ID migration. That
 legacy client is consequently protocol prior art only for this account. The
 post-login session can be replayed from plain WSL Node and Cloudflare Workers.
 Unattended renewal is also live-validated: Browser Rendering executes the
-official JRE page, while a CDP virtual authenticator uses the stored P-256
-credential. Remaining work is operational hardening, retention policy and
-repeat-run observation rather than an authentication feasibility gate.
+official JRE page, while a CDP virtual authenticator used the stored P-256
+credential (now Recludat's signature). Remaining work is operational hardening,
+retention policy and repeat-run observation rather than an authentication
+feasibility gate.
 
 ## What was checked
 
@@ -388,7 +388,10 @@ credential and server validation. A JRE-specific adapter must preserve the
 server's exact RP ID, origin, allowed credential IDs, challenge, extensions and
 verification requirements instead of guessing them.
 
-The chosen boundary is **occasional local credential sync, cloud execution**:
+Since [ADR 0160](../adr/0160-collector-logins-from-recludat.md) Recludat gives
+the username and signs the page's passkey request, and the Worker holds no
+private key. The boundary before it was **occasional local credential sync,
+cloud execution**:
 
 1. After a passkey or JRE ID update, the owner unlocks Bitwarden in WSL and runs
    `bw:verify` followed by `bw:sync`.
@@ -660,7 +663,7 @@ exists.
 
 | Runtime                               | Mobile Suica SF through current JRE ID             | JRE POINT                 | Google Wallet secondary view                         | Why                                                                                                                                |
 | ------------------------------------- | -------------------------------------------------- | ------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Local Windows/WSL                     | High for credential sync, capture and replay tests | Medium                    | Medium for UI/export capture                         | Bitwarden is unlocked only for occasional source-scoped sync; no daily local job is needed                                         |
+| Local Windows/WSL                     | High for capture and replay tests | Medium                    | Medium for UI/export capture                         | No daily local job is needed                                         |
 | Cloudflare Worker + Browser Rendering | High                                               | Low                       | Very low                                             | Fresh JRE passkey login, Mobile Suica session bootstrap, plain fetch history collection and private R2 storage are all live-proven |
 | Cloudflare Container                  | Unnecessary for this source                        | Medium                    | Very low                                             | Full Linux browser adds operational cost without improving the proven Browser Rendering path                                       |
 | Generic OCI / Kubernetes              | Unnecessary for this source                        | Medium                    | Very low                                             | Useful only as a fallback experiment; the working collector is serverless                                                          |
@@ -672,8 +675,9 @@ See
 [Workers Node compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/)
 and [Containers overview](https://developers.cloudflare.com/containers/).
 
-The deployed sequence is occasional WSL `bw:sync`, then a serverless Worker that
-uses Browser Rendering for fresh authentication and plain fetch for history.
+The deployed sequence is a serverless Worker that uses Browser Rendering for
+fresh authentication with a signature from Recludat, and plain fetch for
+history.
 Container Chrome is not part of the operational path.
 Keep Google Wallet experiments local to the owned Android device/Takeout. Do not
 start with a cloud runtime and assume failures are source-side; first separate
@@ -686,7 +690,7 @@ work.
 
 | Deliverable                                                                     | Cost | Expected automation                                                                                 | Confidence                                                                  |
 | ------------------------------------------------------------------------------- | ---: | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Current Mobile Suica SF, Worker + Browser Rendering + stored passkey credential |  2/5 | Fully unattended daily collection; local `bw:sync` only after credential changes                    | High; live login, 15-row collection and R2 manifest retrieval succeeded     |
+| Current Mobile Suica SF, Worker + Browser Rendering + signature from Recludat |  2/5 | Fully unattended daily collection                    | High; live login, 15-row collection and R2 manifest retrieval succeeded     |
 | Current Mobile Suica SF, direct Worker JRE API                                  |  4/5 | Rejected at `AUTH_FS2` with `CO-AT5000`, both direct and TAMIA VPC                                  | High for the observed rejection; exact Fraud Defense signal remains unknown |
 | Current Mobile Suica SF, imported short-lived session replay                    |  2/5 | Useful for diagnostics only; not the daily bootstrap                                                | High for replay, deliberately superseded by fresh Browser Rendering login   |
 | Legacy Mobile Suica-ID fetch                                                    |  2/5 | Existing CAPTCHA flow and parser, but not applicable to the confirmed current account               | High on implementation, irrelevant as the production bootstrap              |
@@ -697,8 +701,8 @@ work.
 | Full Mobile Suica app automation in cloud                                       |  5/5 | Not recommended                                                                                     | High                                                                        |
 
 Overall recommendation: use the now-proven Worker + Browser Rendering collector.
-Keep Bitwarden access local and occasional, but accept that the selected
-source-scoped passkey private key is copied to a Worker Secret. A Kogane-only
+Recludat signs its passkey request
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md)). A Kogane-only
 passkey is an optional isolation improvement. Do not revive the direct JRE API,
 TAMIA or imported-session workaround unless Browser Rendering regresses.
 Use Google Wallet to inventory/cross-check recent device-visible data and test a
@@ -712,11 +716,10 @@ longer-lived, lossy rewards path.
    service stop and record only success/failure stage, duration, Browser usage,
    row count and manifest key. Do not keep sessions alive between runs.
 2. **Credential rotation drill.** After the next owner-initiated JRE ID/passkey
-   change, run `bw:verify` and `bw:sync`, then confirm
-   one collection. Ensure the old secret version is no longer deployed.
+   change, confirm one collection.
 3. **Optional Kogane-only passkey.** If isolation is worth another account
-   credential, register a dedicated passkey through the official UI and switch
-   the local sync selector after explicit owner review. The current credential
+   credential, register a dedicated passkey through the official UI and release
+   it in Recludat after explicit owner review. The current credential
    already works, so this is not a production gate.
 4. **Browser cost and failure telemetry.** Record Browser duration and
    acquisition errors without URLs, credential values or cookies. Alert on a

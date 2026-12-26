@@ -1,4 +1,7 @@
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
   scheduledResult,
@@ -11,12 +14,17 @@ import {
 } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { bootstrapMobileSuicaSessionWithBrowser } from "./browser-bootstrap";
+import {
+  LoginReadFailure,
+  readAssertion,
+  readPasskeyUsername,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { MANUAL_AGREEMENT_REQUIRED, TermsAgreementRequiredError } from "./login-return";
 import { collectMobileSuica, HistoryCollectionError, parseSessionEnvelope } from "./mobile-suica";
 import { persistMobileSuicaRun } from "./shared-run";
 import type { CollectionFailure, CollectionManifest, RawArtifact, StoredArtifact } from "./types";
-import { parseStoredJreCredential } from "./webauthn";
 /** What the shared target recorded about the run's terminal (03 §2). */
 interface SharedTerminalSummary {
   outcome: PersistRunResult["outcome"];
@@ -51,7 +59,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionOutcome> {
-  return withCollectionLease(env, "mobile-suica", async () => {
+  return withCollectionLease(env, "mobile-suica", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     // Every request and wait writes a `collector-trace` line (ADR 0135).
@@ -67,24 +75,20 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
       let complete = false;
       let capturedSessionAt: string | undefined;
       try {
-        const credential = await diagnostic.step("configuration", () =>
-          parseStoredJreCredential(
-            requiredSecret(secretBinding(env, "JRE_ID_CREDENTIAL_JSON"), "JRE_ID_CREDENTIAL_JSON"),
-          ),
-        );
-        for (const value of [
-          credential.username,
-          credential.credentialId,
-          credential.privateKeyPkcs8Base64Url,
-          credential.userHandle,
-        ])
-          trace.secret(value);
+        const vault = {
+          // The generated type knows the binding, not the other repository's entrypoint.
+          vault: env.LOGIN as unknown as RecludatVault,
+          identity: env.IDENTITY,
+          trace,
+          signal,
+        };
+        const username = await diagnostic.step("configuration", () => readPasskeyUsername(vault));
         const session = await diagnostic.step("browser-bootstrap", async () =>
           parseSessionEnvelope(
             JSON.stringify(
               await bootstrapMobileSuicaSessionWithBrowser(
                 env.BROWSER,
-                credential,
+                { username, sign: ({ request }) => readAssertion(vault, request) },
                 (stage, op) => diagnostic.step(stage, op),
                 trace,
                 () => recordProviderLogin(env.SCHEDULE_DB, "mobile-suica", "jre-passkey"),
@@ -123,6 +127,8 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
           collected.push(...collection.artifacts);
         }
       } catch (error) {
+        // The lease ended while the vault answered. JRE ID got no signature.
+        if (error instanceof CollectionLeaseAbort) throw error;
         // The pages a stopped walk kept are stored and counted as artifacts;
         // the walk's own page and transaction counts stay unknown.
         const keptPages = error instanceof HistoryCollectionError ? error.artifacts.length : 0;
@@ -135,7 +141,9 @@ async function runCollection(env: Env, asOfDateJst: string): Promise<CollectionO
               ? "history_boundary_unproven"
               : error instanceof TermsAgreementRequiredError
                 ? MANUAL_AGREEMENT_REQUIRED
-                : "collection_failed",
+                : error instanceof LoginReadFailure
+                  ? error.code
+                  : "collection_failed",
           ),
         );
       }
@@ -232,14 +240,6 @@ function reasonCodeOf(result: PersistRunResult): string {
   return result.outcome === "conflict" || result.outcome === "incomplete"
     ? result.reasonCode
     : "persisted";
-}
-function requiredSecret(value: string | undefined, name: string): string {
-  if (!value) throw new Error(`Missing Worker secret: ${name}`);
-  return value;
-}
-function secretBinding(env: Env, name: string): string | undefined {
-  const value = Reflect.get(env, name);
-  return typeof value === "string" ? value : undefined;
 }
 function tokyoDate(now: Date): string {
   return new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);

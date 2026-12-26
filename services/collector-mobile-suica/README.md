@@ -1,18 +1,20 @@
 # Mobile Suica read-only Worker PoC
 
 A PoC that runs daily in a Cloudflare Worker from JRE ID passkey authentication
-through Mobile Suica SF-history storage. The Worker does not access Bitwarden.
-Only when authentication material changes does the owner unlock Bitwarden in WSL
-and copy the necessary JRE ID credential into Worker Secret
-`JRE_ID_CREDENTIAL_JSON`.
+through Mobile Suica SF-history storage. The JRE ID username and the passkey's
+signature come from Recludat
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)); the Worker
+holds neither.
 
 Daily execution uses only this path.
 
-1. Read the source-scoped JRE ID credential from the Worker Secret.
-2. Start Cloudflare Browser Rendering and temporarily register the credential in
-   a CDP virtual authenticator.
+1. Read the username from Recludat, matched by `https://id.jreast.co.jp/`. If
+   that fails, no browser starts.
+2. Start Cloudflare Browser Rendering.
 3. Navigate from the official Mobile Suica entrypoint to JRE ID, running the
-   page's own Fingerprint/Fraud Defense processing and WebAuthn ceremony.
+   page's own Fingerprint/Fraud Defense processing and WebAuthn ceremony. When
+   the page asks for the passkey, Recludat signs its request
+   (`packages/collection/src/passkey-bridge.ts`).
 4. Click `SF（電子マネー）利用履歴` ("SF electronic-money usage history") in the
    member menu, receiving the history screen's short-lived cookies and
    `baseVariable` only inside the Worker.
@@ -36,8 +38,8 @@ raw WebAuthn assertions are stored in neither R2, logs, manifests nor Git.
   `BROWSER` in `wrangler.jsonc`) is launched through `@cloudflare/puppeteer`
   in `src/browser-bootstrap.ts`. No Container or external browser is used.
 - In the browser: the official Mobile Suica entrypoint, JRE ID's own page
-  processing and its WebAuthn ceremony (the stored credential is registered in
-  a temporary CDP virtual authenticator), and the member menu's
+  processing and its WebAuthn ceremony (answered with Recludat's signature),
+  and the member menu's
   JavaScript-generated POST to the SF history screen. Direct JRE API calls from
   a plain Worker were refused before the WebAuthn challenge (see the
   2026-08-31 live validation below), which is why login runs in the browser.
@@ -142,27 +144,18 @@ reported as failed.
 Each object's R2 custom metadata contains only `sha256` and `byteSize` written
 by `packages/collection`.
 
-<a id="bitwardenからのローカル同期"></a>
+## Login
 
-## Local synchronization from Bitwarden
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+username+passkey` in its text field `kogane`. The username is read
+once and the signature is asked for once per run. When either does not come, the
+run fails with its `login-*` code: without the username no browser starts, and
+without the signature the page submits none. The
+login is recorded with the signature in hand, right before the page submits it.
 
-Synchronize only after passkey registration/update/deletion, a JRE ID change or
-similar changes. The Worker's daily execution never connects to Bitwarden.
-
-```sh
-cd services/collector-mobile-suica
-export BW_SESSION="$(bw unlock --raw)"
-node scripts/verify-bitwarden-passkey.mjs
-node scripts/sync-bitwarden-passkey.mjs
-unset BW_SESSION
-```
-
-`scripts/sync-bitwarden-passkey.mjs` first checks that exactly 1 credential
-matches RP ID `id.jreast.co.jp`, then runs
-`wrangler secret put JRE_ID_CREDENTIAL_JSON`. It sends neither the whole vault
-nor master password. Local `scripts/verify-bitwarden-passkey.mjs` verifies
-signatures. The former public `/credential-check` and browser diagnostic
-entrypoints return 404 and expose no credential state.
+The former public `/credential-check` and browser diagnostic entrypoints return
+404 and expose no credential state.
 
 <a id="実行"></a>
 
@@ -205,7 +198,8 @@ confirmed.
   `packages/collection/src/schedule-lease.ts`, and the `provider_logins` row
   written before each JRE ID passkey login,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
-- Secrets: `JRE_ID_CREDENTIAL_JSON`
+- Secrets: none is read. `JRE_ID_CREDENTIAL_JSON` stays until a run through
+  Recludat has succeeded and the owner approves its deletion.
 
 The former `MOBILE_SUICA_SESSION_JSON`, `JRE_ID_FINGERPRINT` and TAMIA VPC
 binding are unnecessary for execution. Cleanup deletes only the Worker. Keep

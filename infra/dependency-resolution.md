@@ -123,7 +123,7 @@ Lockfile: `bun.lock`.
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
 | `@tanstack/react-query` | dependencies | `5.108.9` | 5.108.9 |
-| `@tanstack/react-table` | dependencies | `9.3.7` | 9.3.7 |
+| `@tanstack/react-table` | dependencies | `9.3.8` | 9.3.8 |
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
 | `@types/react` | devDependencies | `19.3.4` | 19.3.4 |
 | `@types/react-dom` | devDependencies | `19.3.0` | 19.3.0 |
@@ -389,8 +389,8 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `devtools-protocol` | devDependencies | `0.0.1781925` | 0.0.1781925 |
 | `iconv-lite` | dependencies | `0.7.3` | 0.7.3 |
+| `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
 | `wrangler` | devDependencies | `4.177.0` | 4.177.0 |
@@ -628,7 +628,7 @@ Lockfile: `bun.lock`.
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
 | `@clack/prompts` | dependencies | `1.9.0` | 1.9.0 |
-| `@cloudflare/workers-types` | devDependencies | `5.20261217.1` | 5.20261217.1 |
+| `@cloudflare/workers-types` | devDependencies | `5.20261223.1` | 5.20261223.1 |
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
@@ -725,7 +725,7 @@ closure; a changed one means a package in that closure changed version, appeared
 
 | package | lockfile | packages | closure sha256 |
 | --- | --- | --- | --- |
-| `apps/web` | bun.lock | 130 | `c7bc043071b2f686856cc3b820d6fcee40f15a4087cf0e7b8cb553e6b45f43a1` |
+| `apps/web` | bun.lock | 130 | `3ff2e0e4dfa9819f06ad53b2af7b42b68347fe988a44eeb3863028c702cc4ab2` |
 | `experiments/d1-conformance` | bun.lock | 125 | `0bda6e35ef52ca0fd4f54d1b66425dbe1a9c18d9ce35ae84aca380e71b85381c` |
 | `experiments/mizuho-direct` | bun.lock | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | `experiments/observation-pipeline-local` | bun.lock | 29 | `378640fec57f73110072675d889e2ba48cb2b857ea1691bbf95e97a8cdb72178` |
@@ -747,7 +747,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `services/collector-globalpass/container` | package-lock.json | 5 | `acaf955cf2cacfe8b6f31a00d74be04a392a794f07513671ac1b2fa7ef06569b` |
 | `services/collector-jal-mileage-bank` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-mizuho` | bun.lock | 206 | `b4142931aa811c658bd341017effaa338872969a32f8f2ed9bf501aa9c218825` |
-| `services/collector-mobile-suica` | bun.lock | 210 | `8a0f20694735693695b1699e6d6d1d62663059c172525a1007f4190c79df5e1f` |
+| `services/collector-mobile-suica` | bun.lock | 212 | `5c80cd2d31fae827e982f56f9ca3f59f11e9d3fbdf6a679a61078c51290c4a6d` |
 | `services/collector-moneyforward` | bun.lock | 131 | `7fc249b4265886cd8712c01b058b2af7ec2a0c4120b5f5b7d4af626003673b4a` |
 | `services/collector-mufg-card` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-myjcb` | bun.lock | 137 | `428df5ab3ef235b1432c93b42162f6b1c35ec09ce4e849666bd9349341918abf` |
@@ -763,7 +763,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `services/collector-st-george` | bun.lock | 203 | `197a2a54ac32c3947a11cfd954b0303817c2f6990b32311d21795a208ac983ba` |
 | `services/collector-st-george/container` | package-lock.json | 3 | `fe736f8d8fe78acc0515a30478c1f720a1b61c5307de98a2d86b7e0b0e306460` |
 | `services/collector-sumishin-sbi-bank` | bun.lock | 210 | `b1ac92ff7f6201ee4ce15a2bf1b2bfa4995d45a1bebe7ac941a0a185b56b9d38` |
-| `services/collector-vpass` | bun.lock | 147 | `2aa22965f83d9014d99813f0edeccc701baf7f843eae958e60300bb9b157ae89` |
+| `services/collector-vpass` | bun.lock | 147 | `fb05ac2de3eb9e60f34c37a4bb3284d2c6c56b35ca8ed9c5645620124a2c165f` |
 | `services/collector-vpoint` | bun.lock | 223 | `e7d5b0d486602078367bbe4157948c06b326fc24112a5cc23c0c615f0aa4cc16` |
 | `services/collector-wester-points` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
 | `services/collector-yodobashi` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |

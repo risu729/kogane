@@ -1,5 +1,7 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
-import type { Protocol } from "devtools-protocol";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
+import { installPasskeyBridge } from "../../../packages/collection/src/passkey-bridge";
+import { type OneSignature, signatureOnce } from "../../../packages/collection/src/one-signature";
 import { withDiagnosticShape } from "../../../packages/collector-diagnostics/src/index";
 import { readPageContext } from "../../../packages/collector-diagnostics/src/trace";
 import {
@@ -11,7 +13,13 @@ import {
   TermsAgreementRequiredError,
 } from "./login-return";
 import type { SessionEnvelope } from "./types";
-import type { StoredJreCredential } from "./webauthn";
+
+/** The JRE ID account, whose private key stays with Recludat (ADR 0160). */
+export interface JreLogin {
+  username: string;
+  /** Rejects with the reason why there is no signature. */
+  sign: SignPasskey;
+}
 
 /**
  * Runs one named part of the login and reports how it ended, so a failure
@@ -65,30 +73,31 @@ export function tracedStep(
 
 export async function bootstrapMobileSuicaSessionWithBrowser(
   browserBinding: BrowserRun,
-  credential: StoredJreCredential,
+  login: JreLogin,
   outerStep: BootstrapStep = unobserved,
   trace: BootstrapTrace = untraced,
-  /** Records the login just before the passkey login is submitted (ADR 0140); never throws. */
+  /** Records the login with the signature in hand, right before the page submits it (ADR 0140); never throws. */
   beforeLogin: () => Promise<void> = async () => {},
 ): Promise<SessionEnvelope> {
   const browserWorker: BrowserWorker = {
     fetch: browserBinding.fetch.bind(browserBinding) as typeof fetch,
   };
-  // The forms the passkey takes on its way to the browser are secrets too.
-  const passkey = virtualCredential(credential);
-  for (const value of [passkey.credentialId, passkey.privateKey, passkey.userHandle])
-    trace.secret(value);
   const current: { page?: Page } = {};
   const step = tracedStep(outerStep, trace, current);
-  const browser = await step("browser-launch", () => puppeteer.launch(browserWorker));
+  const browser = await step("browser-launch", () =>
+    // The signature can take a minute, in which the browser gets no command, and
+    // Browser Run ends an idle one after 60 seconds.
+    puppeteer.launch(browserWorker, { keep_alive: 120_000 }),
+  );
+  const signature = signatureOnce(login.sign, beforeLogin);
   try {
     const page = await step("login-page-open", () =>
-      openJreLoginPage(browser, credential, (opened) => {
+      openJreLoginPage(browser, signature.answer, (opened) => {
         current.page = opened;
         observePage(opened, trace);
       }),
     );
-    await performPasskeyLogin(page, credential, step, beforeLogin);
+    await performPasskeyLogin(page, login.username, step, signature);
     await step("history-page-open", async () => {
       await clickMobileSuicaHistoryApplication(page);
       await submitMobileSuicaForm(page, "/iq/ir/SuicaDisp.aspx");
@@ -112,6 +121,7 @@ export async function bootstrapMobileSuicaSessionWithBrowser(
       userAgent,
     };
   } finally {
+    signature.stop();
     await browser.close();
   }
 }
@@ -145,9 +155,9 @@ export function observePage(
 
 async function performPasskeyLogin(
   page: Page,
-  credential: StoredJreCredential,
+  username: string,
   step: BootstrapStep,
-  beforeLogin: () => Promise<void>,
+  signature: OneSignature,
 ): Promise<void> {
   const challengeResponsePromise = page.waitForResponse(
     (response) =>
@@ -167,7 +177,8 @@ async function performPasskeyLogin(
         response.request().postData(),
         true,
       ),
-    { timeout: 45_000 },
+    // The signature is made within this time, and it alone can take a minute.
+    { timeout: 105_000 },
   );
   // Both waits start before the clicks; a step that stops first leaves them
   // pending, so their rejection is handled here and not reported twice. Their
@@ -189,9 +200,9 @@ async function performPasskeyLogin(
       timeout: 10_000,
     });
     await page.waitForSelector('input[name="id"]', { visible: true, timeout: 10_000 });
-    await page.type('input[name="id"]', credential.username, { delay: 20 });
+    await page.type('input[name="id"]', username, { delay: 20 });
     // This click starts the challenge and the assertion the page posts itself.
-    await beforeLogin();
+    signature.start();
     if (!(await clickButton(page, "パスキーでログインする"))) {
       throw new Error("JRE ID passkey submit button was not available");
     }
@@ -207,7 +218,7 @@ async function performPasskeyLogin(
     }
   });
   await step("passkey-assertion", async () => {
-    const response = await assertionResponsePromise;
+    const response = await Promise.race([assertionResponsePromise, signature.refused]);
     // The body is read only for the diagnostic, so it may not hold the login.
     const resultCode = await Promise.race([
       responseResultCode(response),
@@ -354,12 +365,12 @@ async function clickMobileSuicaHistoryApplication(page: Page): Promise<void> {
 
 async function openJreLoginPage(
   browser: Awaited<ReturnType<typeof puppeteer.launch>>,
-  credential: StoredJreCredential,
+  answer: SignPasskey,
   onPage: (page: Page) => void = () => {},
 ): Promise<Page> {
   const page = await browser.newPage();
   onPage(page);
-  await installVirtualAuthenticator(page, credential);
+  await installPasskeyBridge(page, jreIdOrigin, answer);
   await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
   await page.setExtraHTTPHeaders({ "Accept-Language": "ja-JP,ja;q=0.9,en;q=0.8" });
   await page.goto(`${mobileSuicaOrigin}/`, { waitUntil: "domcontentloaded", timeout: 30_000 });
@@ -396,54 +407,6 @@ async function openJreLoginPage(
   await page.waitForSelector("input, button", { timeout: 20_000 });
   await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 }).catch(() => undefined);
   return page;
-}
-
-async function installVirtualAuthenticator(
-  page: Page,
-  credential: StoredJreCredential,
-): Promise<void> {
-  const client = await page.createCDPSession();
-  await client.send("WebAuthn.enable", { enableUI: false });
-  const authenticator = await client.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      ctap2Version: "ctap2_1",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      automaticPresenceSimulation: true,
-      isUserVerified: true,
-      defaultBackupEligibility: true,
-      defaultBackupState: true,
-    },
-  });
-  await client.send("WebAuthn.addCredential", {
-    authenticatorId: authenticator.authenticatorId,
-    credential: virtualCredential(credential),
-  });
-}
-
-function virtualCredential(credential: StoredJreCredential): Protocol.WebAuthn.Credential {
-  return {
-    credentialId: toBase64(credentialIdBytes(credential.credentialId)),
-    isResidentCredential: true,
-    rpId: credential.rpId,
-    privateKey: toBase64(Buffer.from(credential.privateKeyPkcs8Base64Url, "base64url")),
-    userHandle: toBase64(Buffer.from(credential.userHandle.replace(/=+$/u, ""), "base64url")),
-    signCount: credential.counter,
-    backupEligibility: true,
-    backupState: true,
-  };
-}
-
-function credentialIdBytes(value: string): Buffer {
-  if (value.startsWith("b64.")) return Buffer.from(value.slice(4), "base64url");
-  const hex = value.replaceAll("-", "");
-  return /^[0-9a-f]{32}$/iu.test(hex) ? Buffer.from(hex, "hex") : Buffer.from(value, "base64url");
-}
-
-function toBase64(value: Uint8Array): string {
-  return Buffer.from(value).toString("base64");
 }
 
 function isJreLoginResponse(
