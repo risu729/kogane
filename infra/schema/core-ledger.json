@@ -2280,6 +2280,17 @@
       "statementCount": 5,
       "insertStatements": [],
       "sha256": "e153a206d95f4f0e1a0c509144ac1a95e6c95ad7f9becae73999b06b80fd49d2"
+    },
+    {
+      "file": "0193_wester_points_history.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "087dbf9bbdd218d7dc3fea2f8278a733cc04ca64d9c3f6e586f5851d6b276684"
     }
   ],
   "tables": [
@@ -25505,7 +25516,8 @@
       "0188_publish_candidate_parses.sql",
       "0189_maintenance_references.sql",
       "0190_vpass_benefit_progress.sql",
-      "0191_drop_release_candidates.sql"
+      "0191_drop_release_candidates.sql",
+      "0193_wester_points_history.sql"
     ],
     "schemaSha256": "a4eb112a403651b96dd8d211a720aa323f5a561d0b1cc6c8face4a6146f23def"
   }

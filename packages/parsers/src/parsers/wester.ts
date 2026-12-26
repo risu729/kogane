@@ -1,7 +1,7 @@
 import { readWesterPointsBalance } from "../../../domain/src/wester.ts";
 import type { ArtifactMeta, BalanceObservation, Parser } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
-import { decodeUtf8 } from "./util.ts";
+import { decodeUtf8, unitScopeAdmitted } from "./util.ts";
 
 function accepts(artifact: ArtifactMeta): boolean {
   return (
@@ -13,10 +13,10 @@ function accepts(artifact: ArtifactMeta): boolean {
 
 export const westerPointsBalance: Parser = {
   name: "wester-points-balance",
-  version: "1.0.0",
+  version: "1.1.0",
   accepts,
   parse(bytes, artifact) {
-    // A wallet or activity inquiry does not complete the point balance snapshot.
+    // A wallet or history inquiry does not complete the point balance snapshot.
     if (
       !accepts(artifact) ||
       bytes.length > 8 * 1024 ||
@@ -25,8 +25,9 @@ export const westerPointsBalance: Parser = {
       artifact.artifactKey !== "points-balance.json" ||
       artifact.period != null ||
       (artifact.statementState != null && artifact.statementState !== "unknown") ||
-      artifact.runStatus !== "success" ||
-      artifact.runFailureCount !== 0
+      artifact.runStatus === "failed" ||
+      ((artifact.runStatus !== "success" || artifact.runFailureCount !== 0) &&
+        !unitScopeAdmitted(artifact))
     )
       throw new Error("wester_unit_ineligible");
 

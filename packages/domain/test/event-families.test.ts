@@ -115,7 +115,7 @@ describe("closed codes", () => {
 
 describe("registry entries", () => {
   test("every entry is valid, unique and in source/parser order", () => {
-    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(37);
+    expect(TRANSACTION_FAMILY_REGISTRY).toHaveLength(38);
     for (const entry of TRANSACTION_FAMILY_REGISTRY)
       expect(validTransactionFamilyEntry(entry)).toBe(true);
     const keys = TRANSACTION_FAMILY_REGISTRY.map(key);
@@ -139,7 +139,7 @@ describe("registry entries", () => {
         );
         memberships += 1;
       }
-    expect(memberships).toBe(54);
+    expect(memberships).toBe(55);
   });
 
   test("only Vpass/MyJCB card purchases, SMBC and SBI Shinsei card settlement debits and SBI Securities executions have writers", () => {
@@ -207,6 +207,7 @@ describe("registry entries", () => {
       "sbi-vc-trade/sbi-vc-position-summary",
       "smart-ex/smart-ex-points-history",
       "v-point/v-point-history-page",
+      "wester/wester-points-history",
     ]);
     for (const entry of TRANSACTION_FAMILY_REGISTRY) {
       const fingerprint =
@@ -424,6 +425,7 @@ const UNCLASSIFIED = [
   "smart-ex/smart-ex-usage-history",
   "st-george/st-george-transactions",
   "v-point/v-point-history-page",
+  "wester/wester-points-history",
 ];
 
 describe("consistency with classifyActivity", () => {

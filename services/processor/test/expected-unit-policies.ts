@@ -36,7 +36,7 @@ const policy = (
 const UNPINNED_AT = 1798156800000;
 
 // The closed default opt-ins of migrations 0080, 0088, 0090, 0092, 0094, 0095, 0096,
-// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163, 0166, 0175, 0179, 0184 and 0190, plus Sony 0089 and the SBI income
+// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163, 0166, 0175, 0179, 0184, 0190 and 0193, plus Sony 0089 and the SBI income
 // parser pin moved by 0104; 0187 removed every pin but that of the foreign positions.
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
@@ -69,6 +69,14 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
       replaces_previous_on_complete_empty: 0,
       snapshot_selection: dataset === "miles-balance" ? 1 : 0,
       updated_at_ms: 1798156800000,
+    }),
+  ),
+  ...["points-balance", "points-history"].map((dataset) =>
+    policy("wester", dataset, "wester-" + dataset, {
+      policy_id: "coverage-v1",
+      replaces_previous_on_complete_empty: 0,
+      snapshot_selection: dataset === "points-balance" ? 1 : 0,
+      updated_at_ms: 1798243200000,
     }),
   ),
   ...["activity", "balance"].map((dataset) =>

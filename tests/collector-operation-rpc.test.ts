@@ -166,6 +166,8 @@ const REQUESTED_RUN: Readonly<Record<string, string>> = {
   "collector-smart-ex": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the activity.
   "collector-jal-mileage-bank": "this.#run(cron, time, true)",
+  // Not a login decision: a requested run reads every month of the history.
+  "collector-wester-points": "this.#run(cron, time, true)",
   // Not a login decision: a requested run reads every month of the statement.
   "collector-sumishin-sbi-bank": "this.#run(cron, time, true)",
   // Not a login decision either: a requested run reads every confirmed month.

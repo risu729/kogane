@@ -67,7 +67,7 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
     { check: "other-balance", type: "balance", issue: 456 },
     { check: "term-deposit", type: "term_deposit", issue: 456 },
   ],
-  // The reader takes only a zero here, so a first point also fails the run.
+  // The reader takes only a zero here, so a first point also fails the balance.
   wester: [{ check: "limited-points", type: "reward_balance", issue: 498 }],
   yodobashi: [{ check: "point-history", type: "reward_activity", issue: 508 }],
   // The kinds of product each shown bank lists. It is also the only daily sight
@@ -188,10 +188,9 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     cash_movement: "in_use",
   },
   // Uncollected parts: top-up-only points and the dates of limited points, of
-  // which no page was ever seen (either fails the run), and the history.
+  // which no page was ever seen. Either fails the balance.
   wester: {
     reward_balance: "no_page",
-    reward_activity: "in_use",
     reward_expiry: "no_page",
   },
 };

@@ -18,6 +18,9 @@ const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 const launched = async () => ({
   signIn: async () => {},
   read: async (): Promise<unknown> => westerFixture(),
+  readMonth: async (month: string): Promise<unknown> => [
+    [month.replace("-", "/") + "/01", "架空鉄道", "架空のポイント利用", "-300 P", "架空の店"],
+  ],
   close: async () => {},
 });
 const ask = {
@@ -58,10 +61,10 @@ test("the health response carries no binding or credential", async () => {
   expect((await get("?collect=true")).status).toBe(404);
 });
 
-test("stores one verifiable balance and logs no value", async () => {
+test("stores the balance and the recent months, and logs no value", async () => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
-    const result = await alarmCollection(env, "", 0, { launch: signing([]) });
+    const result = await alarmCollection(env, false, { launch: signing([]) });
     expect(result).toMatchObject({ status: "completed", failureCode: null });
     const manifest = await terminalOf(result);
     expect(manifest).toMatchObject({
@@ -69,23 +72,24 @@ test("stores one verifiable balance and logs no value", async () => {
       producer: "collector-wester-points",
       providerOutcome: "success",
     });
-    expect(manifest.artifacts).toHaveLength(1);
+    expect(manifest.artifacts).toHaveLength(4);
     expect(usageCheckAnswers(manifest)).toEqual([
       { check: "limited-points", scope: "", result: "unused" },
     ]);
     await verifyReferencedObjects(env.DATA, manifest);
     // Run and trace ids are random hexadecimal, so they can hold any short amount by chance.
     const printed = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
-    expect(printed).not.toMatch(/c3ludGhldGlj|dXNlcg|1200|480|2096/u);
+    expect(printed).toContain("historyCount");
+    expect(printed).not.toMatch(/c3ludGhldGlj|dXNlcg|1200|480|2096|架空|300 P/u);
   } finally {
     logs.mockRestore();
   }
 });
 
-test("a first limited point fails the run under its own code", async () => {
+test("a first limited point fails the balance under its own code", async () => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
-    const result = await alarmCollection(env, "", 0, {
+    const result = await alarmCollection(env, false, {
       launch: async () => ({
         ...(await launched()),
         read: async () => {
@@ -96,10 +100,11 @@ test("a first limited point fails the run under its own code", async () => {
         },
       }),
     });
+    // The months are stored, and the job still counts as failed.
     expect(result.status).toBe("failed");
     const manifest = await terminalOf(result);
-    expect(manifest).toMatchObject({ providerOutcome: "failed", safeErrorCode: "limited-points" });
-    expect(manifest.artifacts).toHaveLength(0);
+    expect(manifest).toMatchObject({ providerOutcome: "partial", safeErrorCode: "limited-points" });
+    expect(manifest.artifacts).toHaveLength(3);
     expect(manifest.reports.map((row) => row.safeErrorCode)).toContain("browser-close-failed");
     expect(usageCheckAnswers(manifest)).toEqual([
       { check: "limited-points", scope: "", result: "in_use" },
@@ -114,7 +119,7 @@ test("signs in with the signature that the vault gives for the sign-in page", as
   const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
   const answers: unknown[] = [];
   try {
-    const result = await alarmCollection(env, "", 0, { launch: signing(answers) });
+    const result = await alarmCollection(env, false, { launch: signing(answers) });
     expect(result.status).toBe("completed");
     expect(answers).toEqual([
       {
@@ -133,7 +138,7 @@ test("signs in with the signature that the vault gives for the sign-in page", as
 
 test("a signature that is not given leaves a failed run with the vault's reason", async () => {
   const answers: unknown[] = [];
-  const result = await alarmCollection({ ...env, IDENTITY: identity("another-token") }, "", 0, {
+  const result = await alarmCollection({ ...env, IDENTITY: identity("another-token") }, false, {
     launch: signing(answers),
   });
   expect(result.status).toBe("failed");
@@ -145,8 +150,40 @@ test("a signature that is not given leaves a failed run with the vault's reason"
   ]);
 });
 
+test("a month that could not be read leaves the job completed", async () => {
+  const result = await alarmCollection(env, false, {
+    launch: async () => ({
+      ...(await launched()),
+      readMonth: async () => {
+        throw new WesterFailure("history-paged");
+      },
+    }),
+  });
+  expect(result.status).toBe("completed");
+  expect(await terminalOf(result)).toMatchObject({
+    providerOutcome: "partial",
+    safeErrorCode: "history-paged",
+  });
+});
+
+test("a requested run asks for every month the history offers", async () => {
+  const months: string[] = [];
+  const result = await alarmCollection(env, true, {
+    launch: async () => ({
+      ...(await launched()),
+      readMonth: async (month: string) => {
+        months.push(month);
+        return [];
+      },
+    }),
+  });
+  expect(result.status).toBe("completed");
+  expect(new Set(months).size).toBe(13);
+  expect((await terminalOf(result)).artifacts).toHaveLength(14);
+});
+
 test("a write failure yields no reference to an unwritten terminal", async () => {
-  const result = await alarmCollection(env, "", 0, {
+  const result = await alarmCollection(env, false, {
     launch: launched,
     persist: async () => {
       throw new Error("private");

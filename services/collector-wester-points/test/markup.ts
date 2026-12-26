@@ -1,6 +1,6 @@
-import { westerFixture } from "../../../packages/parsers/test/wester-fixture";
+import { westerFixture, westerHistoryMonth } from "../../../packages/parsers/test/wester-fixture";
 
-export { westerFixture };
+export { westerFixture, westerHistoryMonth };
 
 const heading = (text: string) => `<h3>${text}</h3>`;
 const table = (rows: string[][]) =>
@@ -11,8 +11,21 @@ const table = (rows: string[][]) =>
     )
     .join("")}</tbody></table>`;
 
-/** The member inquiry as observed on 2026-12-24, with synthetic amounts. */
-export function inquiryPage(sections = westerFixture().sections, extra = "", kigen = ""): string {
+/** The page's own search: it copies the chosen month into another form and posts it. */
+const SEARCH = `<form name="pointRefForm"><input type="hidden" name="ymref">
+  <input type="hidden" name="currentPage" value="1"><input type="hidden" name="ctId" value="synthetic"></form>
+  <script>function search() { const f = document.pointRefForm;
+    f.ymref.value = document.getElementById("ymref").value;
+    f.action = "pointref_search.do"; f.method = "post"; f.submit(); }</script>`;
+
+/** The member inquiry as observed on 2026-12-24 and 2026-12-26, with synthetic
+ * amounts. `result` stands where a search shows its month. */
+export function inquiryPage(
+  sections = westerFixture().sections,
+  extra = "",
+  kigen = "",
+  result = "",
+): string {
   const [total, basic, limited] = sections;
   return `<main id="contents"><h2>WESTERポイント照会<span class="fs3"></span></h2>
     <div class="contentMain"><h3>WESTERポイント履歴（当月を含め過去13ヶ月）</h3>
@@ -22,10 +35,40 @@ export function inquiryPage(sections = westerFixture().sections, extra = "", kig
       ${heading(limited!.heading)}
       <div id="kigenDiv" class="tableWrap js-accordionWrap last">${table(limited!.rows)}${kigen}</div>${extra}
       <table class="typeB bgGray mb50"><tbody><tr><td class="itemName">年/月
-        <select id="ymref" name="ymref"><option value="209603">2096/03</option></select>
-        <input class="btn_submit01" type="button" value="検索"></td><td>
-        <span>※</span>1ページにつき最大100件まで表示できます。</td></tr></tbody></table>
-      <div id="submitBtn"><p><a href="#"><img alt="戻る"></a></p></div><p><a href="#">↑表の一番上へ</a></p></div></main>`;
+        <select id="ymref" name="ymref"><option value="209603">2096/03</option><option value="209602">2096/02</option></select>
+        <input class="btn_submit01" type="image" name="Select" alt="検索" onclick="search(); return false;"></td><td>
+        <span>※</span>1ページにつき最大100件まで表示できます。</td></tr></tbody></table>${result}
+      <div id="submitBtn"><p><a href="#"><img alt="戻る"></a></p></div><p><a href="#">↑表の一番上へ</a></p></div></main>${SEARCH}`;
+}
+
+const HEADERS = ["日付", "サービス箇所", "内容", "ポイント数", "備考", "内訳"];
+const PAGER = '<ul class="prevNext"><li>&lt;前へ</li><li>次へ&gt;</li></ul>';
+const cells = (tag: string, texts: string[]) =>
+  `<tr>${texts.map((text) => `<${tag}>${text}</${tag}>`).join("")}</tr>`;
+
+/** The answer to a search as observed on 2026-12-26: every row is a table of its
+ * own, and only a row that adds points has a breakdown to open. */
+export function historyPage(month: string, rows: string[][], pager = PAGER): string {
+  const tables = rows.map(
+    (row, index) => `<div id="tbl${index}" class="detailTableWrap js-accordionWrap">
+      <table id="tblItem${index}" class="typeE tableFixed"><tbody>${cells("th", HEADERS)}${cells(
+        "td",
+        [
+          ...row,
+          row[3]!.startsWith("-")
+            ? ""
+            : '<a href="javascript:void(0);"><span>開く</span> <span style="display:none">閉じる</span></a>',
+        ],
+      )}</tbody></table></div>`,
+  );
+  return inquiryPage(undefined, "", "", rows.length ? pager + tables.join("") + pager : "")
+    .replace(`value="${month}"`, `value="${month}" selected`)
+    .replace(
+      '<div class="content">',
+      rows.length
+        ? '<div class="content">'
+        : '<div class="content"><div class="noData">データが1件も検索されませんでした。(errors.00000)</div>',
+    );
 }
 
 export const ERROR_PAGE = `<main id="contents"><h2>エラー</h2><div class="content">

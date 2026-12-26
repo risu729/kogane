@@ -68,7 +68,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   [Recludat](adr/0160-collector-logins-from-recludat.md). A requested run that
   day was asked for no code, and its balance was registered and published.
   [The outstanding scope](https://github.com/risu729/kogane/issues/498) includes
-  the 13 months of point history and a positive limited balance.
+  a positive limited balance. The 13 months of point history are read since
+  [ADR 0163](adr/0163-wester-point-history.md).
 - The [Yodobashi Worker](../services/collector-yodobashi/README.md) is part of
   the release, with a disabled schedule. It reads its login from
   [Recludat](adr/0160-collector-logins-from-recludat.md), which worked in three

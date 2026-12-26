@@ -251,7 +251,7 @@ the same member amount. Keep the original strings in
 `_kogane.validThrough`. No amount is attributed to an expiry lot. The
 balance remains separate from Recruit, site-limited balances and au PAY.
 
-## WESTER Points member balance
+## WESTER Points member balance and history
 
 [ADR 0145](adr/0145-wester-points-balance.md) covers the complete
 [three-section inquiry](sources/wester.md#balances-and-through-days).
@@ -264,6 +264,13 @@ original labels and civil dates in `_kogane.validThroughRows`. They carry
 no separate award, transaction time or account identity. Each becomes one
 [reward claim](rewards.md) with its through-day, or with an unknown expiry if
 that day cannot be read.
+
+[ADR 0163](adr/0163-wester-point-history.md) reads one month of the
+[history search](sources/wester.md#16-2026-12-26-utc--history-search) from
+`points-history:YYYY-MM`. `wester-points-history` emits each row's signed
+quantity in `WESTER_POINT` on `wester:member:points`, by displayed day. The
+status repeats the sign, and only the text says whether a decrease was a use, an
+expiry or a correction. `_kogane` keeps the place, content and remark.
 
 ## EX point balance and history
 

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { capture, collect, WesterFailure, type MemberSession } from "../src/collection";
+import { requestedMonths } from "../src/history";
 import { westerPointsRunPlan } from "../src/storage";
-import { westerFixture } from "./markup";
+import { westerFixture, westerHistoryMonth } from "./markup";
 
 const startedAt = "2096-03-01T00:00:00.000Z";
 const clock = () => Date.parse(startedAt);
@@ -14,10 +15,15 @@ const props = {
 const session: MemberSession = {
   async signIn() {},
   read: async () => westerFixture(),
+  readMonth: async (month) => (month === "2096-02" ? westerHistoryMonth().rows : []),
   async close() {},
 };
-const run = (over: Partial<MemberSession>, now = clock, signal?: AbortSignal) =>
-  collect(startedAt, async () => ({ ...session, ...over }), now, signal);
+const run = (
+  over: Partial<MemberSession>,
+  now = clock,
+  signal?: AbortSignal,
+  months: string[] = [],
+) => collect(startedAt, months, async () => ({ ...session, ...over }), now, signal);
 
 describe("one WESTER Points inquiry", () => {
   test("becomes one complete run with the exact projection", async () => {
@@ -72,7 +78,7 @@ describe("one WESTER Points inquiry", () => {
     }
     const body = " " + capture(sample);
     await expect(
-      westerPointsRunPlan({ ...props, result: { body }, closeFailed: false }),
+      westerPointsRunPlan({ ...props, result: { body }, history: [], closeFailed: false }),
     ).rejects.toThrow("noncanonical-wester-capture");
   });
 
@@ -115,5 +121,114 @@ describe("one WESTER Points inquiry", () => {
     const late = await run({ ...over, signIn: async () => void (time += 240_000) }, () => time);
     expect(late.result).toEqual({ error: "run-deadline" });
     expect(calls).toEqual(["close"]);
+  });
+});
+
+describe("the history", () => {
+  const months = ["2096-03", "2096-02", "2096-01"];
+  const february = JSON.stringify(westerHistoryMonth());
+
+  test("a scheduled run asks for 3 months in Japan and a requested one for all 13", () => {
+    expect(requestedMonths("2096-01-31T15:00:00.000Z", false)).toEqual([
+      "2096-02",
+      "2096-01",
+      "2095-12",
+    ]);
+    const all = requestedMonths("2096-01-31T14:59:59.000Z", true);
+    expect([all.length, all[0], all.at(-1)]).toEqual([13, "2096-01", "2095-01"]);
+  });
+
+  test("becomes one unit for each month, also for one without rows", async () => {
+    const plan = await westerPointsRunPlan({
+      ...props,
+      ...(await run({}, clock, undefined, months)),
+    });
+    expect(plan.run).toMatchObject({ providerOutcome: "success", coverageStatus: "complete" });
+    expect(plan.artifacts.map(({ unitKey, artifactKey }) => [unitKey, artifactKey])).toEqual([
+      ["points-balance", "points-balance.json"],
+      ...months.map((month) => ["points-history:" + month, `points-history/${month}.json`]),
+    ]);
+    const bodies = plan.artifacts.map(({ body }) =>
+      body.kind === "bytes" ? new TextDecoder().decode(body.bytes) : "",
+    );
+    expect(bodies[2]).toBe(february);
+    expect(JSON.parse(bodies[1]!)).toEqual({
+      heading: "WESTERポイント履歴",
+      month: "2096-03",
+      rows: [],
+    });
+  });
+
+  test("a failed month costs neither the balance nor the next month, and the reverse", async () => {
+    const readMonth = async (month: string) => {
+      if (month === "2096-03") throw new WesterFailure("history-paged");
+      if (month === "2096-01") return [["2096/01/10", "架空鉄道", "private", "0 P", ""]];
+      return westerHistoryMonth().rows;
+    };
+    const one = await run({ readMonth }, clock, undefined, months);
+    expect(one.history).toEqual([
+      { month: "2096-03", error: "history-paged" },
+      { month: "2096-02", body: february },
+      { month: "2096-01", error: "history-unsupported" },
+    ]);
+    const plan = await westerPointsRunPlan({ ...props, ...one });
+    expect(plan.run).toMatchObject({
+      providerOutcome: "partial",
+      coverageStatus: "partial",
+      safeErrorCode: "history-paged",
+    });
+    expect(plan.artifacts).toHaveLength(2);
+    expect(JSON.stringify(plan)).not.toContain("private");
+    const read = async () => {
+      throw new WesterFailure("limited-points");
+    };
+    const other = await run({ read }, clock, undefined, months);
+    const { run: manifest } = await westerPointsRunPlan({ ...props, ...other });
+    expect(manifest).toMatchObject({ providerOutcome: "partial", safeErrorCode: "limited-points" });
+    expect(manifest.units.map((unit) => unit.artifactCount)).toEqual([0, 1, 1, 1]);
+  });
+
+  test("a failed sign-in fails every month, and the deadline the rest", async () => {
+    const signIn = async () => {
+      throw new WesterFailure("login-unconfirmed");
+    };
+    const failed = await run({ signIn }, clock, undefined, months);
+    expect(failed.history).toEqual(
+      months.map((month) => ({ month, error: "login-unconfirmed" as const })),
+    );
+    expect((await westerPointsRunPlan({ ...props, ...failed })).run.providerOutcome).toBe("failed");
+    let time = clock();
+    const readMonth = async () => {
+      time += 240_000;
+      return [];
+    };
+    const late = await run({ readMonth }, () => time, undefined, months);
+    expect(late.history.map((row) => ("error" in row ? row.error : "stored"))).toEqual([
+      "stored",
+      "run-deadline",
+      "run-deadline",
+    ]);
+  });
+
+  test("a lost lease in the middle of a month ends the run and closes the browser", async () => {
+    const controller = new AbortController();
+    let closes = 0;
+    const over = {
+      readMonth: async () => {
+        controller.abort(new Error("lease-lost"));
+        return [];
+      },
+      close: async () => void closes++,
+    };
+    await expect(run(over, clock, controller.signal, months)).rejects.toThrow("lease-lost");
+    expect(closes).toBe(1);
+  });
+
+  test("a stored month must be the reader's own form", async () => {
+    const data = await run({});
+    const history = [{ month: "2096-02", body: february + " " }];
+    await expect(westerPointsRunPlan({ ...props, ...data, history })).rejects.toThrow(
+      "noncanonical-wester-capture",
+    );
   });
 });

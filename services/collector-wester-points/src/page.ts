@@ -1,6 +1,7 @@
 // Functions executed in the provider's pages. Each is self contained: no
 // import or Worker closure may be referenced, even after bundling, and none
-// returns page text other than the inquiry's known labels and numbers.
+// returns page text other than the inquiry's known labels and numbers and the
+// cells of the history.
 
 /** Checks that the page is the observed sign-in form and that nothing is typed.
  * The form itself is never submitted. */
@@ -158,4 +159,96 @@ export function readInquiry(): unknown {
     heading: KNOWN[0],
     sections: sections.map(({ heading, rows }) => ({ heading, rows })),
   };
+}
+
+/** Asks the page for one month (`YYYYMM`) with its own search button, which opens
+ * the result as a new page. The search reads only. */
+export function searchMonth(month: string): "searched" | "not-offered" | "unsupported" {
+  const selects = document.querySelectorAll("main#contents table.typeB select#ymref");
+  const select = selects[0];
+  const buttons = select?.closest("table")?.querySelectorAll('input[type="image"]');
+  const button = buttons?.[0];
+  if (
+    !/^https:\/\/icoca\.jr-odekake\.net\/pc\/pointref(?:_search)?\.do$/u.test(location.href) ||
+    selects.length !== 1 ||
+    !(select instanceof HTMLSelectElement) ||
+    buttons?.length !== 1 ||
+    !(button instanceof HTMLInputElement) ||
+    button.name !== "Select" ||
+    !button.matches(".btn_submit01")
+  )
+    return "unsupported";
+  const label = month.slice(0, 4) + "/" + month.slice(4);
+  const offered = Array.from(select.options).filter(
+    (option) => option.value === month && option.text.trim() === label,
+  );
+  if (offered.length !== 1) return "not-offered";
+  select.value = month;
+  // Every result has the same address, so the page left behind is marked.
+  document.documentElement.dataset["searched"] = "true";
+  button.click();
+  return "searched";
+}
+
+/** The rows of the month the page has just searched for, or why it is not the
+ * observed result. Every row is a table of its own. */
+export function readHistory(month: string): string[][] | "history-unsupported" | "history-paged" {
+  const HEADERS = "日付,サービス箇所,内容,ポイント数,備考,内訳";
+  const text = (element: Element) => element.textContent!.replace(/\s+/gu, " ").trim();
+  const mains = document.querySelectorAll("main#contents");
+  const main = mains[0];
+  const select = main?.querySelector("select#ymref");
+  if (
+    location.href !== "https://icoca.jr-odekake.net/pc/pointref_search.do" ||
+    mains.length !== 1 ||
+    !main ||
+    // `searchMonth` was here, so this is still the page before the result.
+    document.documentElement.dataset["searched"] ||
+    !(select instanceof HTMLSelectElement) ||
+    select.value !== month ||
+    main.querySelector("table:not(.typeP, .typeB, .typeE, .typeDetail)")
+  )
+    return "history-unsupported";
+  const tables = Array.from(main.querySelectorAll<HTMLTableElement>("table.typeE"));
+  const blocks = main.querySelectorAll(".detailTableWrap");
+  const empty = Array.from(main.querySelectorAll(".noData"));
+  const pagers = Array.from(main.querySelectorAll("ul.prevNext"));
+  if (empty.length)
+    // A missing table alone does not say that the month is empty.
+    return empty.length === 1 &&
+      /^データが1件も検索されませんでした。(?:\(errors\.\d+\))?$/u.test(text(empty[0]!)) &&
+      !tables.length &&
+      !blocks.length &&
+      !pagers.length
+      ? []
+      : "history-unsupported";
+  if (!tables.length || tables.length !== blocks.length || !pagers.length)
+    return "history-unsupported";
+  // A second page was never seen. On the only page neither word is a control. A
+  // page shows 100 rows at most, so a full one may not be the only one.
+  if (
+    tables.length >= 100 ||
+    pagers.some(
+      (pager) =>
+        text(pager).replaceAll(" ", "") !== "<前へ次へ>" ||
+        pager.querySelector("a, button, input, [onclick]"),
+    )
+  )
+    return "history-paged";
+  const rows: string[][] = [];
+  for (const table of tables) {
+    const [header, row, ...others] = Array.from(table.rows);
+    const cells = Array.from(row?.cells ?? [], text);
+    if (
+      !header ||
+      others.length ||
+      Array.from(header.cells, text).join() !== HEADERS ||
+      cells.length !== 6 ||
+      // The last cell only opens the breakdown, which is not read.
+      !/^(?:開く ?閉じる)?$/u.test(cells.pop()!)
+    )
+      return "history-unsupported";
+    rows.push(cells);
+  }
+  return rows;
 }

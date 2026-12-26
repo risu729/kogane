@@ -119,6 +119,14 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "points-balance",
   },
   {
+    source: "wester-points",
+    artifactKey: "points-history/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "points-history",
+    unitKey: "points-history:2099-01",
+  },
+  {
     source: "mufg-card",
     artifactKey: "overview/card-syntheticfixture.json",
     role: "sanitized_provider_capture",
@@ -1014,7 +1022,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
   vpass: ["statement-page", "credit-snapshot", "benefit-progress"],
-  wester: ["points-balance"],
+  wester: ["points-balance", "points-history"],
 };
 
 /** Parsers of sources no shared-R2 collector writes. */

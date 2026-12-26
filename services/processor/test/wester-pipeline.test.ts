@@ -5,7 +5,10 @@ import { readFileSync } from "node:fs";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
-import { westerFixture } from "../../../packages/parsers/test/wester-fixture.ts";
+import {
+  westerFixture,
+  westerHistoryMonth,
+} from "../../../packages/parsers/test/wester-fixture.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
 import {
   coreDatabase,
@@ -18,6 +21,7 @@ import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { captureRewardInput } from "../src/reward-read-projection.ts";
 import { sweep } from "../src/worker.ts";
 import { capture } from "../../collector-wester-points/src/collection.ts";
+import { captureMonth } from "../../collector-wester-points/src/history.ts";
 import { westerPointsRunPlan } from "../../collector-wester-points/src/storage.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { seedUnitRun } from "./harness.ts";
@@ -162,6 +166,7 @@ test("a collector run registers under wester and publishes, and a failed one kee
       runId: string,
       result: Parameters<typeof westerPointsRunPlan>[0]["result"],
       day: string,
+      history: Parameters<typeof westerPointsRunPlan>[0]["history"] = [],
     ) => {
       const plan = await westerPointsRunPlan({
         runId,
@@ -169,6 +174,7 @@ test("a collector run registers under wester and publishes, and a failed one kee
         startedAt: `${day}T15:00:00.000Z`,
         completedAt: `${day}T15:00:20.000Z`,
         result,
+        history,
         closeFailed: false,
       });
       expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
@@ -188,25 +194,67 @@ test("a collector run registers under wester and publishes, and a failed one kee
            JOIN fetch_runs r ON r.id=a.fetch_run_id`)
         .all(),
     ).toEqual([{ parser_name: "wester-points-balance", source_id: "wester" }]);
+    await promoteRewardClaims(env.DB);
     const reader = createD1ObservationReader(env.DB);
     const latest = () =>
       reader.listLatestBalances({ source: "wester", offset: 0, limit: PAGE_LIMIT });
-    const balances = await latest();
-    expect(balances).toHaveLength(3);
+    expect(await latest()).toHaveLength(3);
     const usage = () =>
       db.query("SELECT source_id,check_name,scope,answer FROM usage_check_state").all();
     expect(usage()).toEqual([
       { source_id: "wester", check_name: "limited-points", scope: "", answer: "unused" },
     ]);
+    // One month fails beside a complete balance and another month. The rows of a
+    // month captured again replace the earlier ones, unless the month is empty.
+    const february = westerHistoryMonth();
+    const months = (rows: string[][]): Parameters<typeof register>[3] => [
+      { month: "2096-03", error: "history-paged" },
+      { month: "2096-02", body: captureMonth("2096-02", rows) },
+    ];
+    const listed = async () =>
+      (await reader.listTransactions({ source: "wester", offset: 0 })).map((row) => [
+        row.as_of,
+        row.status,
+        row.amount_text,
+      ]);
+    const balance = { body: capture(westerFixture()) };
+    const again = [february.rows[0]!, february.rows[1]!];
+    for (const [runId, day, rows, expected] of [
+      ["wester-months", "2023-12-30", february.rows, 3],
+      ["wester-revised", "2023-12-31", again, 2],
+      ["wester-empty", "2024-01-01", [], 2],
+    ] as const) {
+      expect(await register(runId, balance, day, months(rows as string[][]))).toMatchObject({
+        outcome: "registered",
+        artifacts: 2,
+      });
+      expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+      expect(await listed()).toHaveLength(expected);
+      // The expiry list follows the balance, although one month failed.
+      expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 2, skipped: 0 });
+      expect(
+        db.query("SELECT max(observed_at) AS newest FROM reward_bucket_claims_v2").get(),
+      ).toEqual({ newest: expect.stringContaining(day) });
+    }
+    expect((await listed()).sort()).toEqual([
+      ["2096-02-10", "reported-increase", "120"],
+      ["2096-02-20", "reported-decrease", "-300"],
+    ]);
+    await identitySweep(env.DB, resolveIdentity, 40);
+    expect(
+      db.query("SELECT count(*) AS n FROM source_accounts WHERE source_id='wester'").get(),
+    ).toEqual({ n: 1 });
+    const kept = await latest();
+    expect(kept).toHaveLength(3);
     // A first campaign point: nothing is parsed, the last balance stays, and the
     // run says why in the column the collection-quality read shows.
     expect(
-      await register("wester-limited", { error: "limited-points" }, "2023-12-31"),
+      await register("wester-limited", { error: "limited-points" }, "2024-01-02"),
     ).toMatchObject({
       outcome: "blocked",
       code: "provider_run_failed",
     });
-    expect(await latest()).toEqual(balances);
+    expect(await latest()).toEqual(kept);
     expect(
       db
         .query(

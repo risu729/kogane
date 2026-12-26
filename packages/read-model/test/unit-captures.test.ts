@@ -72,6 +72,15 @@ const PARSERS: readonly UnitParser[] = [
     key: (month) => `points-history/${month}.json`,
     container: false,
   },
+  {
+    source: "wester",
+    parser: "wester-points-history",
+    version: "1.0.0",
+    dataset: "points-history",
+    unit: (month) => `points-history:${month}`,
+    key: (month) => `points-history/${month}.json`,
+    container: false,
+  },
 ];
 
 test("every listed parser is covered here", () => {

@@ -402,18 +402,18 @@ left the previous result visible until another search completed.
 
 ### Route decision
 
-The demonstrated [browser route](../new-collectors.md#2-routes) is a
-D candidate at cost 4. Start with a guarded balance parser and dated
-basic split. Defer activity until the direction, stable row association
-and next-page behavior are verified. Stop on any new challenge. A
-scheduled Worker and production capture require further evidence.
+The demonstrated [browser route](../new-collectors.md#2-routes) is a D candidate
+at cost 4. Start with a guarded balance parser and dated basic split. Defer
+activity until the direction, stable row association and next-page behavior are
+verified ([section 16](#16-2026-12-26-utc--history-search)). Stop on any new
+challenge. A scheduled Worker and production capture require further evidence.
 
 ### Member inquiry projection
 
-[ADR 0145](../adr/0145-wester-points-balance.md) accepts a single
-UTF-8 `application/json` projection up to 8 KiB. Use a null URL, dataset
-and unit `points-balance` and artifact key `points-balance.json` in one
-successful run. Remove the personal prefix from the first heading.
+[ADR 0145](../adr/0145-wester-points-balance.md) accepts a single UTF-8
+`application/json` projection up to 8 KiB. Use a null URL, dataset and unit
+`points-balance` and artifact key `points-balance.json`, in a run that may lack
+a month of the history. Remove the personal prefix from the first heading.
 Preserve every table and row in display order. Normalize the space before
 `までの有効ポイント` to one ASCII space and join each integer to its unit.
 
@@ -527,3 +527,37 @@ asked for no code. The page posted the signature once to
 `/web/v1/login/do_login_passkey`, which redirected through
 `/oauth2/v1/frontservce/callback` to `clubj.jr-odekake.net` and on to the points
 page within four seconds.
+
+## 16. 2026-12-26 UTC — history search
+
+The owner asked at 08:59 UTC for the point history. The search was looked at
+between 09:00 and 09:10 UTC in the owner's desktop Chrome: once with the page's
+own button, then all 13 months with the same request. No row value was kept.
+
+- The select `#ymref` (`YYYYMM`, shown as `YYYY/MM`) stands outside any form.
+  The button is an `input` of type `image`, named `Select`, with the class
+  `btn_submit01`. Its script copies the month into the form `pointRefForm`, next
+  to the hidden `currentPage` and `ctId`, and posts it to
+  `/pc/pointref_search.do`. `ctId` stayed the same over all searches.
+- The answer is a new page in Shift_JIS at that address, with the balance
+  tables, the select on the asked month and the result.
+- An empty month shows `div.noData` with `データが1件も検索されませんでした。`
+  and a suffix such as `(errors.00000)`, and neither a table nor a pager.
+- A month with rows shows one `div.detailTableWrap` for each row, each with a
+  `table.typeE` of the header row and one row, the newest day first. Above and
+  below stands `ul.prevNext` with `<前へ` and `次へ>`, plain text in every month
+  seen. `currentPage` suggests further pages after 100 rows.
+- The points have the form `300 P` for an increase and `-300 P` for a decrease
+  (made-up numbers). This corrects [section 13](#monthly-search), which had seen
+  increases only. No grouped quantity and no zero appeared.
+- `サービス箇所` names the company. `内容` can say `利用` for an award as well
+  as for a use, so only the sign tells them apart. `備考` was empty, a shop or a
+  booking.
+- Only rows that added points offered `開く` under `内訳`. The breakdown
+  comes by another request when it is opened and was not part of the page. It
+  was not looked at again.
+
+Unverified: a month with more than 100 rows, an expiry, a cancellation or a
+correction, and how late a row can appear. The
+[collector](../../services/collector-wester-points/README.md) reads the search
+since [ADR 0163](../adr/0163-wester-point-history.md).

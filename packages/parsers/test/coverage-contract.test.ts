@@ -377,6 +377,22 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
   "moppy-balance": { "held-and-pending": { ...complete(2), expected: 2 } },
   "ponta-balance": { "dated-total": { ...complete(1), expected: 1 } },
   "wester-points-balance": { "dated-split": { ...complete(3), expected: 3 } },
+  "wester-points-history": {
+    "window-rows": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 3,
+      absence: "not-applicable",
+      codes: [],
+    },
+    "explicit-empty": {
+      mode: "window",
+      completeness: "unknown",
+      observed: 0,
+      absence: "unknown",
+      codes: [],
+    },
+  },
   "yodobashi-balance": { "dated-total": { ...complete(1), expected: 1 } },
   "st-george-balances": { "complete-rows": { ...complete(2), expected: 2 } },
   "prestia-bank-balances": {

@@ -842,8 +842,8 @@ and MyJCB past-month connection CTEs of `src/current-captures.ts`, or
 `activeStateProjection` with `completeSnapshotCandidates.currentMember`. The
 unit-capture rule has no CTE here. Its unit is part of the cell key, so the
 cell's own rule names the same capture, with two exceptions. A
-`d-point-history`, `jal-mileage-bank-miles-activity` or
-`smart-ex-points-history` cell whose newest capture is empty names that capture
+`d-point-history`, `jal-mileage-bank-miles-activity`, `smart-ex-points-history`
+or `wester-points-history` cell whose newest capture is empty names that capture
 (`published_without_observations`), while Transactions still lists the older
 rows. A parser whose container policy names a version (foreign positions only,
 [why](parser-coverage.md#when-a-release-pins-its-parser-version)) is current in

@@ -6,6 +6,7 @@ import {
   usageCheckReport,
 } from "../../../packages/collection/src/index";
 import { capture, type Collection } from "./collection";
+import { captureMonth, historyArtifact, historyUnit } from "./history";
 
 export interface WesterPointsRun extends Collection {
   runId: string;
@@ -20,15 +21,27 @@ const UNIT = "points-balance";
 const ARTIFACT = "points-balance.json";
 
 export async function westerPointsRunPlan(input: WesterPointsRun): Promise<PersistRunPlan> {
-  const { result } = input;
-  const artifacts = [];
-  if ("body" in result) {
-    if (capture(JSON.parse(result.body)) !== result.body)
+  const { result, history } = input;
+  if ("body" in result && capture(JSON.parse(result.body)) !== result.body)
+    throw new Error("noncanonical-wester-capture");
+  for (const row of history)
+    if ("body" in row && captureMonth(row.month, JSON.parse(row.body).rows) !== row.body)
       throw new Error("noncanonical-wester-capture");
-    const bytes = new TextEncoder().encode(result.body);
+  const inquiries = [
+    { ...result, unitKey: UNIT, artifactKey: ARTIFACT },
+    ...history.map(({ month, ...row }) => ({
+      ...row,
+      unitKey: historyUnit(month),
+      artifactKey: historyArtifact(month),
+    })),
+  ];
+  const artifacts = [];
+  for (const inquiry of inquiries) {
+    if (!("body" in inquiry)) continue;
+    const bytes = new TextEncoder().encode(inquiry.body);
     artifacts.push({
-      artifactKey: ARTIFACT,
-      unitKey: UNIT,
+      artifactKey: inquiry.artifactKey,
+      unitKey: inquiry.unitKey,
       mediaType: "application/json",
       role: "sanitized_provider_capture",
       sha256: await sha256Hex(bytes),
@@ -36,13 +49,23 @@ export async function westerPointsRunPlan(input: WesterPointsRun): Promise<Persi
       body: { kind: "bytes" as const, bytes },
     });
   }
-  // One unit is the whole run, so the run carries the unit's own reason.
-  const failure = "error" in result ? { safeErrorCode: result.error } : {};
-  const outcome = "error" in result ? "failed" : "success";
+  const units = inquiries.map((inquiry) => {
+    const unit = { unitKey: inquiry.unitKey, unitKind: "container" as const };
+    return "error" in inquiry
+      ? {
+          ...unit,
+          artifactCount: 0,
+          coverageStatus: "unknown" as const,
+          safeErrorCode: inquiry.error,
+        }
+      : { ...unit, artifactCount: 1, coverageStatus: "complete" as const };
+  });
+  // The balance comes first, so its reason is the run's when both failed.
+  const reason = inquiries.find((inquiry) => "error" in inquiry)?.error;
+  const outcome = !reason ? "success" : artifacts.length ? "partial" : "failed";
   // The reader accepts only an explicit zero for limited points.
   const limited =
     "body" in result ? "unused" : result.error === "limited-points" ? "in_use" : "unreadable";
-  const coverageStatus = "error" in result ? "unknown" : "complete";
   return {
     run: {
       source: WESTER_POINTS_SOURCE,
@@ -56,31 +79,24 @@ export async function westerPointsRunPlan(input: WesterPointsRun): Promise<Persi
         scopeKind: "unspecified",
         startValue: null,
         endValue: null,
-        unitKeys: [UNIT],
+        unitKeys: units.map((unit) => unit.unitKey),
       },
       providerOutcome: outcome,
-      coverageStatus,
+      coverageStatus:
+        outcome === "success" ? "complete" : outcome === "partial" ? "partial" : "unknown",
       persistenceComplete: true,
-      ...failure,
-      units: [
-        {
-          unitKey: UNIT,
-          unitKind: "container",
-          artifactCount: artifacts.length,
-          coverageStatus,
-          ...failure,
-        },
-      ],
+      ...(reason ? { safeErrorCode: reason } : {}),
+      units,
       ranges: [],
       reports: [
-        {
-          reportRef: UNIT + "-terminal",
+        ...units.map((unit) => ({
+          reportRef: unit.unitKey.replace(":", ".") + "-terminal",
           reportKind: "terminal",
-          scope: "unit",
-          unitKey: UNIT,
-          outcome,
-          ...failure,
-        },
+          scope: "unit" as const,
+          unitKey: unit.unitKey,
+          outcome: "safeErrorCode" in unit ? ("failed" as const) : ("success" as const),
+          ...("safeErrorCode" in unit ? { safeErrorCode: unit.safeErrorCode } : {}),
+        })),
         ...(input.closeFailed
           ? [
               {

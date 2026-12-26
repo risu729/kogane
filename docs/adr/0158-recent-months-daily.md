@@ -59,6 +59,7 @@ Japanese (`READ_WHOLE_ON_REQUEST`, `apps/web/src/pages/Schedules.tsx`).
 | Money Forward      | twelve months                                                                                                                              |
 | Smart EX           | every offered month of the points ([ADR 0153](0153-smart-ex-points.md#collection))                                                         |
 | JAL Mileage Bank   | every offered month of the activity ([ADR 0156](0156-jmb-mileage-activity.md))                                                             |
+| WESTER Points      | every offered month of the points ([ADR 0163](0163-wester-point-history.md))                                                               |
 | My Digital Connect | every offered confirmed month ([ADR 0148](0148-mufg-card.md))                                                                              |
 
 ## Consequences

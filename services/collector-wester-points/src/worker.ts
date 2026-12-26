@@ -14,6 +14,7 @@ import {
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
 import { collect, WesterFailure, type Collection } from "./collection";
+import { requestedMonths } from "./history";
 import { persistWesterPointsRun } from "./storage";
 
 interface Dependencies {
@@ -26,6 +27,7 @@ interface Dependencies {
 function signInAndCollect(
   env: Env,
   startedAt: string,
+  everyMonth: boolean,
   signal: AbortSignal,
   trace: ReturnType<typeof createTrace>,
   launch: typeof openSession,
@@ -51,13 +53,18 @@ function signInAndCollect(
   };
   return collect(
     startedAt,
+    requestedMonths(startedAt, everyMonth),
     () => launch(env.BROWSER, { sign, beforeLogin }, trace),
     Date.now,
     signal,
   );
 }
 
-async function execute(env: Env, overrides: Partial<Dependencies>): Promise<ScheduledResult> {
+async function execute(
+  env: Env,
+  everyMonth: boolean,
+  overrides: Partial<Dependencies>,
+): Promise<ScheduledResult> {
   const { launch, persist } = {
     launch: openSession,
     persist: persistWesterPointsRun,
@@ -67,12 +74,17 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
     const runId = crypto.randomUUID();
     const trace = createTrace("wester-points", runId);
     const startedAt = new Date().toISOString();
-    const data = await signInAndCollect(env, startedAt, signal, trace, launch);
+    const data = await signInAndCollect(env, startedAt, everyMonth, signal, trace, launch);
     signal.throwIfAborted();
+    const historyErrors = data.history.flatMap((row) => ("error" in row ? [row.error] : []));
     const outcome = {
       runId,
-      status: "error" in data.result ? "failed" : "success",
+      // Without the balance the job counts as failed, also when months were
+      // stored: that is how a new kind of point gets noticed.
+      status: "error" in data.result ? "failed" : historyErrors.length ? "partial" : "success",
       ...("error" in data.result ? { error: data.result.error } : {}),
+      historyCount: data.history.length - historyErrors.length,
+      historyErrors: [...new Set(historyErrors)],
       closeFailed: data.closeFailed,
     };
     try {
@@ -92,14 +104,14 @@ async function execute(env: Env, overrides: Partial<Dependencies>): Promise<Sche
   return scheduledResult(body);
 }
 
+/** `everyMonth` reads all months the history offers instead of the recent ones. */
 export async function alarmCollection(
   env: Env,
-  _cron: string,
-  _scheduledTime: number,
+  everyMonth: boolean,
   overrides: Partial<Dependencies> = {},
 ): Promise<ScheduledResult> {
   try {
-    return await execute(env, overrides);
+    return await execute(env, everyMonth, overrides);
   } catch (error) {
     return scheduledFailure(error);
   }

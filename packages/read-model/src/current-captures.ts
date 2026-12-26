@@ -58,6 +58,7 @@ export const UNIT_CAPTURE_PARSERS: readonly string[] = [
   "jal-mileage-bank-miles-activity",
   "mufg-card-confirmed-usage",
   "smart-ex-points-history",
+  "wester-points-history",
 ];
 
 export const UNIT_CAPTURE_PARSER_LIST = UNIT_CAPTURE_PARSERS.map((name) => `'${name}'`).join(", ");

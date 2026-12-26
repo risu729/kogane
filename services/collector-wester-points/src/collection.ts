@@ -1,5 +1,6 @@
 import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import { readWesterPointsBalance } from "../../../packages/domain/src/wester";
+import { captureMonth } from "./history";
 
 /** The codes a run can fail with, besides those of the login read. `unknown-section` and `limited-points` say
  * that the member page shows something this collector does not read yet, for
@@ -14,11 +15,15 @@ export const FAILURES = [
   "unknown-section",
   "limited-points",
   "inquiry-unsupported",
+  "history-unsupported",
+  "history-paged",
+  "history-unavailable",
   "run-deadline",
 ] as const;
 export type Failure = LoginReadCode | (typeof FAILURES)[number];
 
 export type Result = { body: string } | { error: Failure };
+export type MonthResult = { month: string } & Result;
 
 export class WesterFailure extends Error {
   constructor(readonly code: Failure) {
@@ -48,17 +53,23 @@ export function capture(value: unknown): string {
 export interface MemberSession {
   signIn(): Promise<void>;
   read(): Promise<unknown>;
+  /** The rows of one month, `YYYY-MM`. */
+  readMonth(month: string): Promise<unknown>;
   close(): Promise<void>;
 }
 
 export interface Collection {
   result: Result;
+  /** One for each month the run asked for. */
+  history: MonthResult[];
   closeFailed: boolean;
 }
 
-/** One sign-in and one inquiry. Nothing is retried. */
+/** One sign-in, one inquiry and one search for each month. Nothing is retried,
+ * and neither the balance nor a month depends on another. */
 export async function collect(
   startedAt: string,
+  months: readonly string[],
   launch: () => Promise<MemberSession>,
   now: () => number = Date.now,
   signal?: AbortSignal,
@@ -68,19 +79,38 @@ export async function collect(
     signal?.throwIfAborted();
     if (now() >= deadline) throw new WesterFailure("run-deadline");
   };
+  const attempt = async (other: Failure, task: () => Promise<string>): Promise<Result> => {
+    try {
+      proceed();
+      return { body: await task() };
+    } catch (error) {
+      signal?.throwIfAborted();
+      return { error: error instanceof WesterFailure ? error.code : other };
+    }
+  };
   let session: MemberSession | undefined;
   let result: Result;
+  const history: MonthResult[] = [];
   let closeFailed = false;
   try {
     proceed();
     session = await launch();
     proceed();
-    await session.signIn();
-    proceed();
-    result = { body: capture(await session.read()) };
+    const member = session;
+    await member.signIn();
+    result = await attempt("inquiry-unsupported", async () => capture(await member.read()));
+    for (const month of months)
+      history.push({
+        month,
+        ...(await attempt("history-unsupported", async () =>
+          captureMonth(month, await member.readMonth(month)),
+        )),
+      });
   } catch (error) {
     signal?.throwIfAborted();
-    result = { error: error instanceof WesterFailure ? error.code : "navigation-failed" };
+    const reason = error instanceof WesterFailure ? error.code : "navigation-failed";
+    result = { error: reason };
+    history.push(...months.map((month) => ({ month, error: reason })));
   } finally {
     if (session) {
       try {
@@ -90,5 +120,5 @@ export async function collect(
       }
     }
   }
-  return { result, closeFailed };
+  return { result, history, closeFailed };
 }
