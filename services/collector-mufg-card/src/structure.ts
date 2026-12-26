@@ -48,7 +48,7 @@ export const HOSTS: ReadonlySet<string> = new Set(["www2.cr.mufg.jp", "www2.mufg
 const NAMES =
   "氏名|名前|名義人?|会員名|店名|店舗名|[先者社]名|カード名称?|銀行名|支店名|フリガナ|ふりがな|カナ";
 const PLACES =
-  "住所[0-9０-９]?|住まい|電話|携帯|TEL|メール|メールアドレス|e-?mail|address|生年月日|誕生日|勤務先|職業|年収|国籍|続柄|番号|口座|金融機関|会社|支店|店舗|利用カード|利用先|届け?先|連絡先|送付先|引落先|振替先|支払先|支払方法|加盟店|利用店|利用者|使用者|契約者|姓|ID|ＩＤ|パスワード|password|暗証|合言葉|name|holder|shop|merchant";
+  "住所[0-9０-９]?|住まい|電話|携帯|TEL|メール|メールアドレス|e-?mail|address|生年月日|誕生日|勤務先|勤め先|職業|年収|国籍|続柄|番号|口座|金融機関|会社|支店|店舗|利用カード|利用先|届け?先|連絡先|送付先|引落先|振替先|支払先|支払方法|加盟店|利用店|利用者|使用者|契約者|姓|ID|ＩＤ|パスワード|password|暗証|合言葉|(?:認証|確認|セキュリティ)コード|name|holder|shop|merchant";
 /** Labels whose value says who, where or which card. */
 const PERSONAL = new RegExp(
   `${NAMES}|${PLACES}|名|氏|在留|銀行|客様情報|客さま情報|会員|本人|家族|店|先|都市|カード`,
@@ -62,16 +62,23 @@ const NAME_LABEL = new RegExp(`(?:${NAMES}|利用先|利用店|加盟店)${NOTE}
 /** Other first cells of a row that say what the second one holds. */
 const PLAIN_LABEL =
   /^[^0-9０-９]{1,20}(?:日|額|合計|残高|区分|回数|ポイント|期限|期間|状況|状態|種別|月|締切|コード|内容)(?: ?[（(][^()（）]{0,20}[)）])?$/u;
+/** Labels that a value can end with as well, such as a branch. */
+const AMBIGUOUS = /(?:会社|支店|店舗|カナ|姓)$/u;
+const ALONE = /^[ごお]?(?:利用|発行|カード発行|取扱|勤務|氏名|名前)? ?(?:会社|支店|店舗|カナ|姓)$/u;
 /** A label without the marks of a form's field. */
 const bare = (text: string) => text.replace(/[*＊※【】［］[\]]|必須|任意/gu, "").trim();
+/** Whether a whole text is a label with a personal value. */
+const isPersonalLabel = (text: string, labels = LABEL) =>
+  labels.test(bare(text)) && (!AMBIGUOUS.test(bare(text)) || ALONE.test(bare(text)));
 // Every repeat is bounded, so the time stays linear in the length of the text.
 /** A label in running text: before a colon that is not one of a clock time, or
  * a word that is a label before a space or in brackets. */
 const INLINE = new RegExp(
-  `([^\\s、。:：]{0,29}[^\\s、。:：0-9０-９]) ?[:：] ?|(?<=^|[ 　【［])([^\\s、。:：【】［］]{0,8}(?:${NAMES}|${PLACES})${NOTE})(?:[】］] ?| (?=\\S))`,
+  `([^\\s、。:：]{0,29}[^\\s、。:：0-9０-９]) ?[:：] ?|(?<=^|[ 　【［】］])([^\\s、。:：【】［］]{0,8}(?:${NAMES}|${PLACES})${NOTE})(?:[】］] ?|(?:[*＊※]| ?【必須】)? (?=\\S))`,
   "giu",
 );
 const SENTENCE = /。|(?:ません|ました|ます|です|ください|下さい)[！!]?$/u;
+const STATED = /(?:ません|ました|ます|です|ください|下さい)[！!。]?$/u;
 
 const CODE = "[A-Z]{0,6}[-_]?[0-9]{1,6}(?:-[0-9]{1,3})?";
 // A longer number, a date or an amount is no code.
@@ -136,16 +143,34 @@ const guarded = (text: string) =>
     text,
   );
 
-/** Where the value of a text's first personal label starts. Nothing after such a
- * label tells a second label from the value, so the rest of the text goes. */
-function labelledFrom(text: string): number | null {
-  for (const found of text.matchAll(INLINE)) {
-    const label = found[1] ?? found[2]!;
-    const from = found.index + found[0].length;
-    if (PERSONAL.test(label) && !ERROR_LABEL.test(label) && from < text.length)
-      return SENTENCE.test(text.slice(from)) ? null : from;
+/** How much of what follows a personal label is its value: up to the first part
+ * that is a sentence, such as a note in the same cell. */
+function valueLength(text: string): number {
+  let end = 0;
+  for (const part of text.matchAll(/[ ※（(]*[^ ※（(。]*。?/gu)) {
+    if (!part[0] || STATED.test(part[0])) break;
+    end = part.index + part[0].length;
   }
-  return null;
+  return end;
+}
+
+/** A text without the values that follow its personal labels. Only a sentence
+ * ends a value: a second label can't be told from a part of it. */
+function withoutValues(text: string): { shown: string; values: string[] } {
+  const values: string[] = [];
+  let [shown, rest] = ["", text];
+  for (;;) {
+    const found = Array.from(rest.matchAll(INLINE)).find((label) => {
+      const said = label[1] ?? label[2]!;
+      return PERSONAL.test(said) && !ERROR_LABEL.test(said);
+    });
+    if (!found) return { shown: shown + rest, values };
+    const from = found.index + found[0].length;
+    const length = valueLength(rest.slice(from));
+    shown += rest.slice(0, from) + (length ? "<text>" : "");
+    if (length) values.push(rest.slice(from, from + length).trim());
+    rest = rest.slice(from + length);
+  }
 }
 
 /** A name or address from the markup. */
@@ -172,7 +197,7 @@ function named(rows: Outline["tables"][number]["rows"]): Labelled[][] {
   const above: { text: string; from: number; to: number }[] = [];
   const content = (cell: Cell | undefined) =>
     flat(cell?.values.map(([, text]) => text).join(" ") ?? "");
-  const isLabel = (text: string) => LABEL.test(bare(text)) || PLAIN_LABEL.test(bare(text));
+  const isLabel = (text: string) => isPersonalLabel(text) || PLAIN_LABEL.test(bare(text));
   const wide = rows.some(({ cells }) => cells.length > 1);
   return rows.map(({ cells }, line) => {
     const filled = cells.filter((cell) => content(cell));
@@ -235,7 +260,7 @@ function personal(found: Outline, lines: readonly string[], tables: readonly Lab
         NAME_LABEL.test(bare(lines[index]!)) ? [[lines[index]!, line]] : [],
       ),
   ].flatMap(([label, text]) =>
-    label !== null && PERSONAL.test(label!) && !SENTENCE.test(text!) ? [text!] : [],
+    label !== null && PERSONAL.test(label!) ? [text!.slice(0, valueLength(text!)).trim()] : [],
   );
   const texts = [
     found.title,
@@ -248,10 +273,7 @@ function personal(found: Outline, lines: readonly string[], tables: readonly Lab
     ...found.controls.map(([, , , , text]) => text),
     ...cells.flatMap((cell) => cell.said.map(([, text]) => text)),
   ];
-  for (const text of texts.map(flat)) {
-    const from = labelledFrom(text);
-    if (from !== null) values.push(text.slice(from));
-  }
+  for (const text of texts) values.push(...withoutValues(flat(text)).values);
   const names = texts.flatMap((text) =>
     Array.from(guarded(flat(text)).matchAll(HONORIFIC), ([, name]) =>
       name!
@@ -291,12 +313,12 @@ export function describeOutline(found: Outline, login: readonly string[]): Recor
 
   /** A text of the page without personal data and without its numbers. */
   const say = (from: string): string => {
-    let text = flat(from);
+    const text = flat(from);
     if (whole.has(text)) return "<text>";
-    const start = labelledFrom(text);
-    if (start !== null) text = `${text.slice(0, start)}<text>`;
     // Known values first, so that no rule below cuts one in two.
-    const kept = guarded(wordy.reduce((all, secret) => all.replaceAll(secret, "<secret>"), text))
+    const kept = guarded(
+      wordy.reduce((all, secret) => all.replaceAll(secret, "<secret>"), withoutValues(text).shown),
+    )
       // An error code is no secret unless it holds one of the page's or login's.
       .replace(ERROR_CODE, (all, before: string, code: string) =>
         holds(code) ? all : before + marked(code),
@@ -315,20 +337,18 @@ export function describeOutline(found: Outline, login: readonly string[]): Recor
   const value = (label: string | null, text: string): string => {
     if (!text) return "";
     if (label && ERROR_LABEL.test(label) && ONLY_CODE.test(text) && !holds(text)) return text;
-    return (label === null || PERSONAL.test(label)) && !SENTENCE.test(text) && !COMMON.test(text)
-      ? "<text>"
-      : say(text);
+    if ((label !== null && !PERSONAL.test(label)) || COMMON.test(text)) return say(text);
+    const length = valueLength(text);
+    return length ? `<text> ${say(text.slice(length))}`.trim() : say(text);
   };
   // Up to three lines after a label can be its value.
   const text = lines.map((line, index) => {
-    if (LABEL.test(bare(line))) return say(line);
+    if (isPersonalLabel(line) || ERROR_LABEL.test(line)) return say(line);
+    if (ERROR_LABEL.test(lines[index - 1] ?? "")) return value(lines[index - 1]!, line);
     const before = lines.slice(Math.max(0, index - 3), index).reverse();
     const end = before.findIndex((other) => SENTENCE.test(other) || other.length > 40);
-    const label = (end < 0 ? before : before.slice(0, end)).find((other) =>
-      LABEL.test(bare(other)),
-    );
-    if (label) return value(label, line);
-    return ERROR_LABEL.test(before[0] ?? "") ? value(before[0]!, line) : say(line);
+    const label = (end < 0 ? before : before.slice(0, end)).find((other) => isPersonalLabel(other));
+    return label ? value(label, line) : say(line);
   });
   return {
     title: say(found.title),
@@ -360,7 +380,7 @@ export function describeOutline(found: Outline, login: readonly string[]): Recor
               return say(content);
             const shown = value(label, content);
             // The parts say the rest of such a cell themselves.
-            return cell.parts && (label === null || shown !== "<text>") ? "" : shown;
+            return cell.parts && (label === null || !shown.startsWith("<text>")) ? "" : shown;
           });
           const all = (cell.head ? "th:" : "td:") + said.join("|");
           return cell.colSpan !== 1 || cell.rowSpan !== 1 || cell.controls.length

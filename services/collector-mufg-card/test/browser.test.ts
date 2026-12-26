@@ -706,7 +706,7 @@ describe("a page that is not understood", () => {
           title: "<secret> 様 #",
           headings: [[1, "title#", "<secret> 様への重要なお知らせ"]],
           text: [
-            "会員番号 # の会員情報をご確認ください",
+            "会員番号 <text> の会員情報をご確認ください",
             "会員名：<text>",
             "お住所",
             "<text>",

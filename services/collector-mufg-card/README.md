@@ -149,7 +149,8 @@ personal data and every number from them first.
   `ご利用店名`, `カード番号`, `氏名` or `お支払方法`, and for a table cell that
   nothing names. The label is the head of the table, the `dt`, the first of two
   cells, or what stands before it in the line or up to three lines above. In a
-  line, everything after the label goes. A sentence is no such value.
+  line, everything after the label goes up to the next sentence. A sentence is
+  no such value.
 - `<secret>` is a login's value, or a value with such a label or before `様`
   where the page shows it again. `<name>`, `<address>`, `<email>` and `<token>`
   were found by their form.
