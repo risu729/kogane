@@ -66,7 +66,11 @@ function step<T>(
 function redacted(value: unknown, secrets: readonly string[]): unknown {
   if (typeof value === "string") {
     const url = /^https?:/u.test(value) ? redactUrl(value, undefined, secrets) : undefined;
-    const text = url ? url.path : (redactText(value, secrets) ?? "");
+    // Only the provider's own paths say which page a link leads to.
+    if (url && !HOSTS.has(url.host)) return "other-host";
+    const text = url
+      ? url.path.replace(/[^/]+/gu, (part) => (/^[\w.-]+$/u.test(part) ? part : "*"))
+      : (redactText(value, secrets) ?? "");
     return (url?.host ?? "") + text.replace(/[0-9０-９]+/gu, "#");
   }
   if (Array.isArray(value)) return value.map((item) => redacted(item, secrets));

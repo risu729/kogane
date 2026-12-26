@@ -125,7 +125,8 @@ the unconfirmed month asks for still ends the run: the other logins are
 When a step fails, or the content of an overview or a month is refused, the run
 also writes a `collector-trace` line with `kind: "structure"`
 ([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)).
-It holds no value of the page.
+No text of the page's own gets into it, only words from a fixed list, and names
+and addresses from the markup.
 
 - `login` counts the logins in the order of the vault. `at` names the step,
   `overview-refused` or `month-refused`, and `code` the failure.
@@ -140,8 +141,9 @@ It holds no value of the page.
 - A table row starts with how often it occurs and whether it is shown. A cell
   starts with `th:` or `td:`. Its column and row span and its controls follow,
   when it has any.
-- Of an address only the host and path stay, and only the scheme when it is not
-  a web address.
+- Of an address the path stays for the two provider hosts, without its numbers.
+  Any other host is `other-host`. Of an address with another scheme only the
+  scheme stays.
 - `found` is `no-answer` when the page did not answer within a second, and
   `failed` when it could not be read, for example during a navigation. The
   failed step's `durationMs` includes this second.

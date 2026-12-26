@@ -608,6 +608,7 @@ describe("a page that is not understood", () => {
       `<title>山田 太郎 様 1985</title><img name="body"><h1 class="title2"><img alt="山田 太郎 様への重要なお知らせ"></h1>
       <p>会員番号 1234-5678 の会員情報をご確認ください</p>
       <p>重要なお知らせです。お客様情報の登録をお願いします</p><p>syntheticuser1985</p>
+      <a href="/newsplus/show('SYNTH','4,980')">あとで</a>
       <a href="/newsplus/change12345.html?id=syntheticuser">syntheticuser1985 の変更</a>
       <iframe src="https://frame.invalid/a?b=synthetic"></iframe><iframe src="data:text/html,YAMADA"></iframe>
       <form id="next" method="post" action="/newsplus/next.html?sid=synthetic">
@@ -627,11 +628,14 @@ describe("a page that is not understood", () => {
           text: [
             "会員番号 #-# x会員情報xご確認ください",
             "重要xお知らせx。お客x登録xお願いx",
-            "x# x変更",
+            "あとで x# x変更",
             "あとで",
           ],
-          links: [["x# x変更", "www2.cr.mufg.jp/newsplus/change#.html"]],
-          frames: ["frame.invalid/a", "data:"],
+          links: [
+            ["あとで", "www2.cr.mufg.jp/newsplus/*"],
+            ["x# x変更", "www2.cr.mufg.jp/newsplus/change#.html"],
+          ],
+          frames: ["other-host", "data:"],
           forms: [["next", "post", "www2.cr.mufg.jp/newsplus/next.html"]],
           controls: [
             [0, "action", "checkbox", "shown", ""],
