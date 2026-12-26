@@ -93,6 +93,11 @@ them, as
 [My Digital Connect](../services/collector-mufg-card/README.md#runtime-profile)
 has.
 
+A sign-in that works with a passkey gets no second way in: when the passkey
+fails, the run fails. A further check that the provider asks for, such as a code
+by SMS or mail, is handled (owner, 2026-12-26 09:06 UTC, for every collector
+that moves to Recludat too).
+
 A source whose only workable route is the last row stops at step 2. The owner
 put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
 UTC), so build no upload route, shared or inside a single source's PR, until the

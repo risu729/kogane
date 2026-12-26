@@ -4,6 +4,7 @@ import {
   type PersistRunPlan,
   type R2BucketLike,
 } from "../../../packages/collection/src/index";
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import {
   parsePrestiaBankBalancePage,
   sanitizePrestiaBankPage,
@@ -20,6 +21,8 @@ export interface PrestiaBankRun {
   startedAt: string;
   completedAt: string;
   version: string;
+  /** The login could not be read, so nothing was asked of the bank (ADR 0160). */
+  loginError?: LoginReadCode;
   body?: string;
   signoffFailed?: boolean;
   /** One entry per savings account; absent on a failed run. */
@@ -40,6 +43,7 @@ export const PRESTIA_BANK_SOURCE = "prestia-bank";
 export const PRESTIA_BANK_PRODUCER = "collector-prestia-bank";
 export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<PersistRunPlan> {
   const success = input.body !== undefined;
+  const failure = input.loginError ?? "collection-failed";
   if (success && (!input.body || sanitizePrestiaBankPage(input.body) !== input.body))
     throw new Error("unsafe-collection-artifact");
   if (input.body !== undefined) parsePrestiaBankBalancePage(input.body);
@@ -149,7 +153,7 @@ export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<Persist
       unitKind: "container",
       artifactCount: balanceArtifacts.length,
       coverageStatus: success ? ("complete" as const) : ("unknown" as const),
-      ...(!success ? { safeErrorCode: "collection-failed" } : {}),
+      ...(!success ? { safeErrorCode: failure } : {}),
     },
     ...activityUnits,
     ...statementUnits,
@@ -173,7 +177,7 @@ export async function prestiaBankRunPlan(input: PrestiaBankRun): Promise<Persist
       coverageStatus: !success ? "unknown" : partial ? "partial" : "complete",
       persistenceComplete: true,
       ...(!success
-        ? { safeErrorCode: "collection-failed" }
+        ? { safeErrorCode: failure }
         : partial
           ? { safeErrorCode: activityPartial ? "activity-incomplete" : "statement-incomplete" }
           : {}),

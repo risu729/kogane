@@ -425,11 +425,12 @@ No wrangler config.
 - Containers: —
 - Browser binding: —
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>PRESTIA_BANK_USER_AGENT<br>RELEASE_SHA
-- Required secrets (names only): PRESTIA_BANK_PASSWORD<br>PRESTIA_BANK_USER_ID
+- Required secrets (names only): —
 
 ### `services/collector-recruit`
 

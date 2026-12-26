@@ -18,6 +18,15 @@ their movements. The decision and its limits are in
 - **Browser: none.** No Cloudflare Browser Run, Container Chrome/Chromium or
   external browser session is used; `wrangler.jsonc` declares no browser,
   container or Durable Object binding.
+- Login: read from Recludat at the start of each run, matched by the address of
+  the sign-in page
+  ([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)).
+  [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+  has to list the ID of this Worker, and the vault item has to release
+  `<Worker ID>+username+password` in its text field `kogane`. The Worker needs
+  no secret. A temporary failure is asked again once after 60 seconds, so the
+  read can take up to 3 minutes. When the login cannot be read, the run ends
+  with its `login-*` code before anything contacts the bank.
 - Worker `fetch` posts the mobile login form with the user ID and password,
   reads the balance page, walks each savings account's detail, query and
   result pages (fresh single-use form token per request), reads the statement
@@ -53,16 +62,18 @@ their movements. The decision and its limits are in
   refused: the codes in brackets in the bank's message, or `none`; an accepted
   empty year adds none, so `ACESLST01` here is a refused year) and
   `signoffFailed` after a successful read, and the closed `error` code when the
-  run failed (one of `PRESTIA_ERROR_CODES` in `src/client.ts`, or
-  `persistence-failed`, which replaces the read's code when the save threw). No
-  provider text is logged. The alarm's result carries only `collection_failed`
-  and the terminal only `collection-failed`, so this line is the only place the
-  read's closed code is recorded.
+  run failed (one of `PRESTIA_ERROR_CODES` in `src/client.ts`, a `login-*` code
+  of `packages/collection/src/recludat-login.ts`, or `persistence-failed`, which
+  replaces the read's code when the save threw). No provider text is logged. The
+  alarm's result carries only `collection_failed`. The terminal keeps a
+  `login-*` code, and `collection-failed` for the bank's codes, so this line is
+  the only place those are recorded.
 - Budgets: `wrangler.jsonc` sets no `limits`; the CPU and subrequest budgets in
   effect are not recorded in the repository. A daily run makes about four
   requests per account plus three or four for statements; a full walk adds
   about 20 page requests and 72 PDFs (held in memory, at most 64 MiB). No
-  statement request starts after 240 s; the run's deadline is 300 s.
+  statement request starts after 240 s; the run's deadline is 300 s. Both
+  count from the end of the login read.
 
 The Worker serves only `GET /health` (source, schema version and release SHA);
 every other path is 404 (`src/worker.ts`).

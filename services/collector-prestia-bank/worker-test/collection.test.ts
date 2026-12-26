@@ -1,6 +1,7 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import * as lease from "../../../packages/collection/src/schedule-lease";
 import { prestiaBankHtml } from "../../../packages/parsers/test/prestia-bank-fixture";
 import {
   parsePrestiaBankBalancePage,
@@ -11,6 +12,9 @@ import { persistPrestiaBankRun, prestiaBankRunPlan } from "../src/storage";
 import type { PrestiaStatement } from "../src/statements";
 import { PrestiaBankError, type PrestiaActivityResult } from "../src/client";
 import { renderPrestiaBankActivity } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 const request = (body = "{}", token = "local-test-only") =>
   new Request("https://collector.test/trigger", {
     method: "POST",
@@ -206,6 +210,64 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
       releaseSha: "0000000000000000000000000000000000000000",
     });
   });
+  it("signs in with the login of the vault", async () => {
+    const collect = vi.fn(async (_input: { userId: string; password: string }) => collection());
+    await createCollection({ collect })(env);
+    expect(collect).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ userId: "syntheticuser12", password: "syntheticpassword" }),
+      expect.any(Function),
+    );
+  });
+  it("ends the run before the bank when the login cannot be read", async () => {
+    const collect = vi.fn(async () => collection());
+    const login = { username: "syntheticuser12", password: "syntheticpassword", fields: {} };
+    const vault = (logins: unknown) =>
+      ({ login: async () => ({ status: "ok", logins }) }) as unknown as Env["LOGIN"];
+    for (const [changed, error] of [
+      [{ IDENTITY: identity("another-token") }, "login-refused"],
+      [{ LOGIN: vault([login, { ...login, username: "other" }]) }, "login-several"],
+      [{ LOGIN: vault([{ ...login, password: null }]) }, "login-missing"],
+    ] as const) {
+      const { httpStatus, body } = await createCollection({ collect })({ ...env, ...changed });
+      expect(httpStatus).toBe(502);
+      expect(body).toMatchObject({ status: "failed", persistence: "persisted", error });
+      const terminal = await readTerminal(env.DATA, "prestia-bank", body.runId!);
+      if (terminal.outcome !== "found") throw Error("missing-terminal");
+      expect(terminal.manifest).toMatchObject({
+        providerOutcome: "failed",
+        safeErrorCode: error,
+        units: [{ unitKey: "balance-summary", safeErrorCode: error }],
+      });
+    }
+    expect(collect).not.toHaveBeenCalled();
+  });
+  it("neither signs in nor stores a run when the lease ends during the read", async () => {
+    const collect = vi.fn(async () => collection());
+    const persist = vi.fn(persistPrestiaBankRun);
+    const lost = new AbortController();
+    const spy = vi
+      .spyOn(lease, "withCollectionLease")
+      .mockImplementation((async (
+        _env: unknown,
+        _source: string,
+        run: (signal: AbortSignal) => unknown,
+      ) => run(lost.signal)) as typeof lease.withCollectionLease);
+    const ending: OidcTokenBinding = {
+      getToken: async () => {
+        lost.abort(new lease.CollectionLeaseAbort("collection_lease_lost"));
+        return "synthetic-token";
+      },
+    };
+    try {
+      await expect(
+        createCollection({ collect, persist })({ ...env, IDENTITY: ending }),
+      ).rejects.toThrow("collection_lease_lost");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(collect).not.toHaveBeenCalled();
+    expect(persist).not.toHaveBeenCalled();
+  });
   it("asks for every statement only when the caller does", async () => {
     const collect = vi.fn(async (_input: { everyStatement?: boolean }) => collection()),
       handler = createHandler({ collect });
@@ -345,7 +407,11 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
       })(env);
       expect(response.body).toMatchObject({ status: "failed" });
       const trace = lines.filter((line) => line.event === "collector-trace");
-      expect(trace).toEqual([
+      expect(trace.map((line) => [line.op, line.outcome])).toContainEqual([
+        "recludat-login",
+        "success",
+      ]);
+      expect(trace.filter((line) => line.op === "collect")).toEqual([
         expect.objectContaining({ source: "prestia-bank", op: "collect", outcome: "started" }),
         expect.objectContaining({
           op: "collect",
@@ -362,7 +428,7 @@ describe("PRESTIA bank Worker shared DATA acquisition", () => {
           message: "refused <secret> <secret>",
         }),
       ]);
-      for (const secret of [env.PRESTIA_BANK_USER_ID, env.PRESTIA_BANK_PASSWORD])
+      for (const secret of ["syntheticuser12", "syntheticpassword", "synthetic-token"])
         expect(JSON.stringify(trace)).not.toContain(secret);
     } finally {
       log.mockRestore();

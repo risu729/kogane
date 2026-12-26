@@ -1,9 +1,18 @@
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
   scheduledResult,
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
+import {
+  LoginReadFailure,
+  type LoginReadCode,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { collectPrestiaBank, safePrestiaBankError, type PrestiaBankCollection } from "./client";
 import { persistPrestiaBankRun } from "./storage";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
@@ -17,20 +26,27 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
     ...overrides,
   };
   async function execute(env: Env, options: { everyStatement?: boolean } = {}) {
-    const result = await withCollectionLease(env, "prestia-bank", async () => {
+    const result = await withCollectionLease(env, "prestia-bank", async (signal) => {
       const runId = crypto.randomUUID(),
         startedAt = new Date().toISOString();
       let collection: PrestiaBankCollection | undefined, errorCode: string | undefined;
+      let loginError: LoginReadCode | undefined;
       // Every provider request writes a `collector-trace` line (ADR 0135).
       const trace = createTrace("prestia-bank", runId);
-      trace.secret(env.PRESTIA_BANK_USER_ID);
-      trace.secret(env.PRESTIA_BANK_PASSWORD);
       try {
+        // Read before anything contacts the bank (ADR 0160).
+        const { username, password } = await readPasswordLogin({
+          // The generated type knows the binding, not the other repository's entrypoint.
+          vault: env.LOGIN as unknown as RecludatVault,
+          identity: env.IDENTITY,
+          trace,
+          signal,
+        });
         collection = await trace.op("collect", () =>
           deps.collect(
             {
-              userId: env.PRESTIA_BANK_USER_ID,
-              password: env.PRESTIA_BANK_PASSWORD,
+              userId: username,
+              password,
               userAgent: env.PRESTIA_BANK_USER_AGENT,
               beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "prestia-bank", "mobile-app"),
               everyStatement: options.everyStatement ?? false,
@@ -39,7 +55,10 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
           ),
         );
       } catch (error) {
-        errorCode = safePrestiaBankError(error);
+        // The lease ended while the vault was read. Nothing was asked of the bank.
+        if (error instanceof CollectionLeaseAbort) throw error;
+        if (error instanceof LoginReadFailure) loginError = error.code;
+        errorCode = loginError ?? safePrestiaBankError(error);
       }
       const unitFailures = collection
         ? collection.activity.filter((entry) => entry.body === undefined).length +
@@ -58,6 +77,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
           startedAt,
           completedAt: new Date().toISOString(),
           version: env.COLLECTOR_SCHEMA_VERSION,
+          ...(loginError ? { loginError } : {}),
           ...(collection
             ? {
                 body: collection.body,
