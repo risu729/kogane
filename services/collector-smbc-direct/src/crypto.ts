@@ -42,30 +42,3 @@ export async function decryptJson<T>(payload: EncryptedPayload, secret: string):
   );
   return JSON.parse(decoder.decode(plaintext)) as T;
 }
-
-export function parseCredentials(value: string): CredentialsResult {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value) as unknown;
-  } catch {
-    throw new Error("smbc_credentials_json_invalid");
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("smbc_credentials_invalid");
-  }
-  const record = parsed as Record<string, unknown>;
-  const user = record.user;
-  const password = record.password;
-  if (typeof user !== "string" || typeof password !== "string" || password.length === 0) {
-    throw new Error("smbc_credentials_invalid");
-  }
-  const match = /^(\d+)-(\d+)$/u.exec(user);
-  if (!match?.[1] || !match[2]) throw new Error("smbc_credentials_user_invalid");
-  return { branchNo: match[1], accountNo: match[2], password };
-}
-
-interface CredentialsResult {
-  branchNo: string;
-  accountNo: string;
-  password: string;
-}

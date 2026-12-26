@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { DirectProfile } from "../src/smbc";
 
 test("a successful balance records the account actually selected by its request", async () => {
-  const credentials = { branchNo: "123", accountNo: "0012345", password: "never-store-this" };
+  const account = { branchNo: "123", accountNo: "0012345" };
   const requests: Record<string, unknown>[] = [];
   const profile = DirectProfile.import(
     { baseURL: "https://direct3.smbc.co.jp", loginURL: "https://direct.smbc.co.jp" },
-    credentials,
     {
+      account,
       cookies: [],
       topPage: {
         url: "https://direct3.smbc.co.jp/ib/web/top/TPALTOP.smbc",
@@ -17,9 +17,9 @@ test("a successful balance records the account actually selected by its request"
     {
       fetch: async (_input, init) => {
         requests.push(JSON.parse(String(init?.body)));
-        // A caller changing its credential object while a request is in flight
+        // A caller changing its account object while a request is in flight
         // must not change the evidence describing the already-sent request.
-        credentials.accountNo = "9999999";
+        account.accountNo = "9999999";
         return new Response(
           JSON.stringify({ success: true, response: { ajaxSavingAccountBalance: "1,000" } }),
         );
@@ -36,7 +36,6 @@ test("a successful balance records the account actually selected by its request"
     branchCode: "123",
     accountNumber: "0012345",
   });
-  expect(JSON.stringify(result.account)).not.toContain("never-store-this");
 });
 
 const topHtml =
@@ -44,8 +43,8 @@ const topHtml =
 test("a rejected balance remains unavailable even with a numeric display value", async () => {
   const profile = DirectProfile.import(
     { baseURL: "https://direct3.smbc.co.jp", loginURL: "https://direct.smbc.co.jp" },
-    { branchNo: "123", accountNo: "0012345", password: "synthetic-only" },
     {
+      account: { branchNo: "123", accountNo: "0012345" },
       cookies: [],
       topPage: { url: "https://direct3.smbc.co.jp/ib/web/top/TPALTOP.smbc", html: topHtml },
     },
@@ -59,12 +58,12 @@ test("a rejected balance remains unavailable even with a numeric display value",
 
 for (const accepted of [true, false]) {
   test("transactions pin the requested account; response accepted=" + accepted, async () => {
-    const credentials = { branchNo: "123", accountNo: "0012345", password: "never-store-this" };
+    const account = { branchNo: "123", accountNo: "0012345" };
     const selections: URLSearchParams[] = [];
     const profile = DirectProfile.import(
       { baseURL: "https://direct3.smbc.co.jp", loginURL: "https://direct.smbc.co.jp" },
-      credentials,
       {
+        account,
         cookies: [],
         topPage: { url: "https://direct3.smbc.co.jp/ib/web/top/TPALTOP.smbc", html: topHtml },
       },
@@ -89,8 +88,8 @@ for (const accepted of [true, false]) {
             });
           } else {
             // Includes the awaited continueSession before the selection request.
-            credentials.branchNo = "999";
-            credentials.accountNo = "9999999";
+            account.branchNo = "999";
+            account.accountNo = "9999999";
             body = topHtml;
           }
           const response = new Response(body);
@@ -108,7 +107,6 @@ for (const accepted of [true, false]) {
         branchCode: "123",
         accountNumber: "0012345",
       });
-      expect(JSON.stringify(result.account)).not.toContain("never-store-this");
     } else {
       await expect(pending).rejects.toThrow("transactions_rejected");
     }

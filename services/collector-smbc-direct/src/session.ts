@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
-import { decryptJson, encryptJson, parseCredentials } from "./crypto";
+import type { RecludatVault } from "../../../packages/collection/src/recludat-login";
+import { decryptJson, encryptJson } from "./crypto";
 import {
   foreignOrdinaryRange,
   lastFinishedJapanDay,
@@ -9,6 +10,7 @@ import {
   nextJapanMidnight,
   validateDate,
 } from "./dates";
+import { readCredentials } from "./login";
 import { isResumable } from "./progress";
 import { foreignFailureCodes } from "./foreign-ordinary";
 import {
@@ -30,6 +32,7 @@ import {
 } from "./smbc";
 import { runPrefix, storeBytes, storeJson, storeManifest } from "./storage";
 import type {
+  Account,
   AuthenticatedSession,
   BackfillManifest,
   BackfillProgress,
@@ -96,8 +99,16 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       // The run id is chosen when the approval finishes; until then the
       // trace's invocation id ties the login's lines together.
       const { trace, transport } = this.#traced("unknown");
+      // The only read of the login: the approval and its alarms keep the
+      // account number, encrypted, and never the password.
+      const credentials = await readCredentials({
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: this.env.LOGIN as unknown as RecludatVault,
+        identity: this.env.IDENTITY,
+        trace,
+      });
       const { state, qrSvgDataUrl } = await trace.op("login-start", () =>
-        startLogin(this.#origins(), this.#credentials(), transport),
+        startLogin(this.#origins(), credentials, transport),
       );
       const encrypted = await encryptJson(state, this.env.SESSION_ENCRYPTION_KEY);
       const resumable = isResumable(progress);
@@ -146,11 +157,14 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       // A fresh run's id is chosen here, before the login, so the login's
       // trace lines carry it; a resumed run keeps its own.
       const freshRunId = crypto.randomUUID();
-      const { trace, transport } = this.#traced(resume ? (current.runId ?? "unknown") : freshRunId);
+      const { trace, transport } = this.#traced(
+        resume ? (current.runId ?? "unknown") : freshRunId,
+        challenge.account,
+      );
       let profile: DirectProfile;
       try {
         profile = await trace.op("login-finish", () =>
-          finishLogin(this.#origins(), this.#credentials(), challenge, transport),
+          finishLogin(this.#origins(), challenge, transport),
         );
       } catch (error) {
         if (error instanceof ApprovalNotCompletedError) {
@@ -411,18 +425,13 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       const ranges = monthRanges(progress.from, progress.to);
       const artifacts = (await this.ctx.storage.get<StoredArtifact[]>("artifacts")) ?? [];
       const failureCodes = (await this.ctx.storage.get<string[]>("failureCodes")) ?? [];
-      const encrypted = await this.ctx.storage.get<EncryptedPayload>("session");
-      if (!encrypted) {
+      const session = await this.#loadSession();
+      if (!session) {
         await this.#fail(progress, artifacts, [...failureCodes, "session_missing"]);
         return;
       }
-      const { trace, transport } = this.#traced(progress.runId);
-      const profile = DirectProfile.import(
-        this.#origins(),
-        this.#credentials(),
-        await decryptJson<AuthenticatedSession>(encrypted, this.env.SESSION_ENCRYPTION_KEY),
-        transport,
-      );
+      const { trace, transport } = this.#traced(progress.runId, session.account);
+      const profile = DirectProfile.import(this.#origins(), session, transport);
       const diagnostic = createDiagnostics("smbc-direct", progress.runId, {
         onStage: trace.setStage,
       });
@@ -676,11 +685,21 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       logoutSucceeded: progress.logoutSucceeded,
     };
   }
-  async #loadChallenge(): Promise<ChallengeState | null> {
-    const encrypted = await this.ctx.storage.get<EncryptedPayload>("challenge");
-    return encrypted
-      ? decryptJson<ChallengeState>(encrypted, this.env.SESSION_ENCRYPTION_KEY)
-      : null;
+  #loadChallenge(): Promise<ChallengeState | null> {
+    return this.#loadEncrypted<ChallengeState>("challenge");
+  }
+  #loadSession(): Promise<AuthenticatedSession | null> {
+    return this.#loadEncrypted<AuthenticatedSession>("session");
+  }
+  /** One stored without its account, before ADR 0160, counts as missing. */
+  async #loadEncrypted<T extends { account: Account }>(key: string): Promise<T | null> {
+    const encrypted = await this.ctx.storage.get<EncryptedPayload>(key);
+    if (!encrypted) return null;
+    const value = await decryptJson<T | Omit<T, "account">>(
+      encrypted,
+      this.env.SESSION_ENCRYPTION_KEY,
+    );
+    return "account" in value ? value : null;
   }
   #origins(): DirectOrigins {
     return {
@@ -688,23 +707,21 @@ export class SmbcBackfillSession extends DurableObject<Env> {
       loginURL: this.env.SMBC_DIRECT_LOGIN_BASE_URL,
     };
   }
-  #credentials() {
-    return parseCredentials(this.env.SMBC_CREDENTIAL_JSON);
-  }
   /**
-   * One invocation's `collector-trace` emitter, with the credentials it holds
-   * registered as secrets, and the provider transport wrapped so that every
+   * One invocation's `collector-trace` emitter, with the account it reads
+   * registered as a secret, and the provider transport wrapped so that every
    * request writes a line (ADR 0135).
    */
-  #traced(runId: string): {
+  #traced(
+    runId: string,
+    account?: Account,
+  ): {
     trace: ReturnType<typeof createTrace>;
     transport: FetchTransport;
   } {
     const trace = createTrace("smbc-direct", runId);
-    const credentials = this.#credentials();
-    trace.secret(credentials.password);
-    trace.secret(credentials.accountNo);
-    trace.secret(credentials.branchNo);
+    trace.secret(account?.accountNo);
+    trace.secret(account?.branchNo);
     const tamia = this.env.TAMIA;
     return {
       trace,

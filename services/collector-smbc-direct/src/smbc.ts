@@ -18,6 +18,7 @@ import type {
   AuthenticatedSession,
   ChallengeState,
   CookieRecord,
+  Account,
   Credentials,
   DateRange,
 } from "./types";
@@ -421,13 +422,13 @@ export async function startLogin(
     cookies: jar.export(),
     confirmationForm,
     confirmationUrl: confirmation.url,
+    account: { branchNo: credentials.branchNo, accountNo: credentials.accountNo },
   };
   return { state, qrSvgDataUrl: qrDataUrl(state.appUrl) };
 }
 
 export async function finishLogin(
   originsInput: DirectOrigins,
-  credentials: Credentials,
   challenge: ChallengeState,
   transport: FetchTransport,
 ): Promise<DirectProfile> {
@@ -470,7 +471,7 @@ export async function finishLogin(
     response.url,
     transport,
   );
-  return new DirectProfile(origins, credentials, jar, topPage, transport);
+  return new DirectProfile(origins, challenge.account, jar, topPage, transport);
 }
 
 async function requestTopPage(
@@ -507,7 +508,7 @@ export class DirectProfile {
 
   constructor(
     readonly origins: DirectOrigins,
-    readonly credentials: Credentials,
+    readonly account: Account,
     readonly jar: CookieJar,
     topPage: { html: string; url: string },
     readonly transport: FetchTransport,
@@ -517,7 +518,6 @@ export class DirectProfile {
 
   static import(
     originsInput: DirectOrigins,
-    credentials: Credentials,
     session: AuthenticatedSession,
     transport: FetchTransport,
   ): DirectProfile {
@@ -526,7 +526,7 @@ export class DirectProfile {
     if (topPageUrl.origin !== origins.baseURL) throw new Error("session_origin_invalid");
     return new DirectProfile(
       origins,
-      credentials,
+      session.account,
       new CookieJar(session.cookies),
       { html: session.topPage.html, url: topPageUrl.toString() },
       transport,
@@ -534,7 +534,11 @@ export class DirectProfile {
   }
 
   export(): AuthenticatedSession {
-    return { cookies: this.jar.export(), topPage: { ...this.#topPage } };
+    return {
+      cookies: this.jar.export(),
+      topPage: { ...this.#topPage },
+      account: { ...this.account },
+    };
   }
 
   #topForms(): { topForm: Record<string, string>; headerForm: Record<string, string> } {
@@ -569,8 +573,8 @@ export class DirectProfile {
   }
 
   async getBalance(): Promise<BalanceResult> {
-    const branch = this.credentials.branchNo;
-    const accountNumber = this.credentials.accountNo;
+    const branch = this.account.branchNo;
+    const accountNumber = this.account.accountNo;
     const { topForm } = this.#topForms();
     const url = new URL("/ib/ajax/top/TPALTOPAjaxSavingBalance.smbc", this.origins.baseURL);
     url.searchParams.set("_TOKEN", required(topForm, "_TOKEN"));
@@ -615,8 +619,8 @@ export class DirectProfile {
   }
 
   async getTransactions(range: DateRange): Promise<TransactionResult> {
-    const branch = this.credentials.branchNo;
-    const accountNumber = this.credentials.accountNo;
+    const branch = this.account.branchNo;
+    const accountNumber = this.account.accountNo;
     const startDate = compactDate(range.start);
     const endDate = compactDate(range.end);
     await this.continueSession();

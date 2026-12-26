@@ -63,7 +63,10 @@ async function harness(
     values.set("progress", { phase: "partial", transactionCount: 0, ...saved });
     values.set("artifacts", artifacts);
   }
-  const challenge = await encryptJson({ expiresAt: "2099-04-01T00:00:00Z" }, KEY);
+  const challenge = await encryptJson(
+    { expiresAt: "2099-04-01T00:00:00Z", account: { branchNo: "123", accountNo: "0012345" } },
+    KEY,
+  );
   values.set("challenge", challenge);
   const profile = {
     continueSession: async () => undefined,
@@ -104,7 +107,7 @@ async function harness(
       if (foreignFailure) throw new Error(foreignFailure);
       return { currency: "AUD", range, emptyCode: "PC-AIFDDT1-00134-E", transactions: [] };
     },
-    export: () => ({}),
+    export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
     logout: async () => undefined,
   } as unknown as smbc.DirectProfile;
   const login = spyOn(smbc, "finishLogin").mockResolvedValue(profile);
@@ -130,7 +133,6 @@ async function harness(
   const session = new SmbcBackfillSession(state, {
     DEFAULT_BACKFILL_FROM: "2099-03-01",
     SESSION_ENCRYPTION_KEY: KEY,
-    SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
     COLLECTOR_SCHEMA_VERSION: "smbc-direct-backfill-worker-poc-v2",
     DATA: bucket,
   } as unknown as Env);

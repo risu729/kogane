@@ -496,7 +496,8 @@ no Workers Observability scope, so it cannot read them.
 (`started`, then `success` or `failed`), per page it reports and per count,
 next to its coarse `collector-diagnostic` stage lines. Today:
 
-- SMBC Direct: every request through its `TAMIA` transport, the
+- SMBC Direct: the read of the login as `recludat-login` when a sign-in starts,
+  every request through its `TAMIA` transport, the
   `login-start`, `login-finish` and `transactions-month` operations, and a
   `transactions` count per month;
 - Mizuho: the read of the login as `recludat-login`, then every request, under

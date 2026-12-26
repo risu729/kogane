@@ -49,6 +49,8 @@ const request=async(path,body)=>{
 // The screen explains only known outcomes. Never echo an exception or infer
 // a service schedule from a generic unavailability response.
 const errorText=(code)=>{
+  if(code==="login-unavailable")return "保存済みのログイン情報を一時的に読み取れませんでした。1分ほど待って、もう一度QRを生成してください。";
+  if(/^login-[a-z]+$/.test(code)||code==="smbc_credentials_invalid")return "保存済みのログイン情報を利用できませんでした。設定の確認が必要です。";
   switch(code){
     case "transactions_service_time_unavailable":return "明細照会のサービス時間外です。";
     case "login_response_service_unavailable":return "銀行のサービスを一時的に利用できません。";
