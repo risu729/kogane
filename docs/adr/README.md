@@ -740,3 +740,6 @@ for current behavior.
   — proposed until the PR merges. The page's own search is pressed for each
   month, a month captured again replaces its rows, and the sign alone says
   whether points came or went.
+- [ADR 0164 – Keep a collector's browser cookies encrypted in CORE](0164-encrypted-browser-cookies.md)
+  — proposed until the PR merges. A bank that asks unknown browsers for a call
+  knows this one again; a scheduled run without the cookies does not sign in.

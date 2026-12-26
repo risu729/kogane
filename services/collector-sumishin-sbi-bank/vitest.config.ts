@@ -1,5 +1,6 @@
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { parseJsonc } from "../../scripts/jsonc.ts";
 
@@ -10,6 +11,9 @@ const { services } = parseJsonc(
   services: { service: string; entrypoint: string; props: Record<string, string> }[];
 };
 const recludat = services[0]!;
+const MIGRATIONS = await readD1Migrations(
+  fileURLToPath(new URL("../../packages/storage-d1/migrations/core", import.meta.url)),
+);
 
 /** Answers only the token of the test and the properties a real vault would accept. */
 const VAULT = `
@@ -41,9 +45,13 @@ export default defineConfig({
         compatibilityDate: "2026-09-07",
         compatibilityFlags: ["nodejs_compat"],
         r2Buckets: ["DATA"],
+        d1Databases: ["SCHEDULE_DB"],
         bindings: {
           RELEASE_SHA: "0000000000000000000000000000000000000000",
           COLLECTOR_SCHEMA_VERSION: "sumishin-sbi-bank-collector-v1",
+          // A synthetic key of 32 bytes.
+          COOKIE_KEY: Buffer.alloc(32, 7).toString("base64"),
+          MIGRATIONS,
         },
         // The binding of wrangler.jsonc, answered by a synthetic vault over real RPC.
         serviceBindings: {

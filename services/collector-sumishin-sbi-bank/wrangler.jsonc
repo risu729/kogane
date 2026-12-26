@@ -30,6 +30,8 @@
     },
   ],
   "oidc_tokens": [{ "binding": "IDENTITY", "audience": "recludat-vault/kogane-login-v1" }],
+  // Encrypts the cookies in SCHEDULE_DB (docs/ci-cd.md, "Worker secrets").
+  "secrets": { "required": ["COOKIE_KEY"] },
   "vars": {
     "RELEASE_SHA": "",
     "COLLECTOR_SCHEMA_VERSION": "sumishin-sbi-bank-collector-v1",

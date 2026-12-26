@@ -1013,9 +1013,10 @@ in a fresh Browser Run session, where Recludat signs the page's passkey request
 ([ADR 0160](adr/0160-collector-logins-from-recludat.md)), opens the balance,
 statement and point pages and keeps the JSON
 [the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
-without the customer number. A second sign-in follows only in
-[the trial of the bank's further check](../services/collector-sumishin-sbi-bank/README.md#the-owners-check-trial).
-CORE 0186 seeds a disabled daily job at 07:40 JST.
+without the customer number. The bank knows the browser by cookies that the
+Worker keeps encrypted ([ADR 0164](adr/0164-encrypted-browser-cookies.md)); a
+scheduled run without them does not sign in. CORE 0186 seeds a disabled daily
+job at 07:40 JST.
 
 Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
 `balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`

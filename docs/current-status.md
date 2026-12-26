@@ -90,9 +90,10 @@ coverage are separate claims. Historical acceptance records are linked from the
   [a phone call](sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
   On 2026-12-26 the owner passed it once, the first captures were stored and
   published (the statement is not complete yet), and a second browser with the
-  first one's cookies was not asked. Keeping those cookies for the daily run is
-  not built yet. The points are stored without a reader
-  ([issue 456](https://github.com/risu729/kogane/issues/456)).
+  first one's cookies was not asked. The Worker now keeps those cookies
+  [encrypted](adr/0164-encrypted-browser-cookies.md) for the daily run, which
+  starts after one more check by the owner. The points are stored without a
+  reader ([issue 456](https://github.com/risu729/kogane/issues/456)).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point
   balance, its through-days and the monthly point history. It is part of the

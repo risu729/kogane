@@ -41,14 +41,13 @@ export type Cookies = {
 }[];
 
 export interface Visit {
-  /** The owner is there and passes the further check in this browser. */
-  owner?: {
-    signal: AbortSignal;
-    /** Called on closing if the owner passed a check, with what the bank left. */
-    keep(cookies: Cookies | "unread"): void;
-  };
   /** The cookies of an earlier browser. */
   cookies?: Cookies;
+  /** Called on closing if the home page was reached, with what the bank left. */
+  keep(cookies: Cookies | "unread"): void;
+  /** The owner is there and passes the further check in this browser, until
+   * this signal ends the wait. */
+  owner?: AbortSignal;
 }
 
 /** Page and browser exceptions can carry provider text. Replace them with a
@@ -150,7 +149,7 @@ async function answerTo(...request: Parameters<typeof answered>): Promise<Answer
 }
 
 /** The cookies of the bank that the next day's run would still have. Never log
- * or store them. */
+ * them; `cookies.ts` stores them encrypted. */
 async function lastingCookies(tab: CDPSession): Promise<Cookies> {
   const { cookies } = await tab.send("Network.getAllCookies");
   return cookies
@@ -228,17 +227,19 @@ export async function openSession(
   /** Called with a signature in hand, right before the page can submit it. */
   beforeLogin: () => Promise<void>,
   trace: Trace,
-  visit: Visit = {},
+  visit: Visit,
 ): Promise<MemberSession> {
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
     // The signature can take a minute, in which the browser gets no command.
     // Browser Run ends an idle one after 60 seconds.
     puppeteer.launch(binding as unknown as BrowserWorker, { keep_alive: 120_000 }),
   );
-  let beforeClose = async () => {};
+  let readCookies: (() => Promise<Cookies>) | undefined;
   const close = () =>
     step(trace, "browser-close", "browser-unavailable", async () => {
-      await beforeClose();
+      const cookies = await readCookies?.().catch(() => "unread" as const);
+      if (cookies && cookies !== "unread") trace.count("cookies-kept", cookies.length);
+      if (cookies) visit.keep(cookies);
       await browser.close();
     });
   // Why no signature was given. The page only sees that none came.
@@ -328,7 +329,11 @@ export async function openSession(
               .catch(() => false);
             const reached = await Promise.race([settled, refused]);
             waiting = false;
-            if (reached === "home") return 0;
+            const home = (checked: number) => {
+              readCookies = () => lastingCookies(tab);
+              return checked;
+            };
+            if (reached === "home") return home(0);
             // The owner's check needs addresses that are not recorded yet.
             if (!visit.owner || reached !== "challenge") onlyReads();
             // Which check it is decides whether it can be answered at all.
@@ -343,18 +348,10 @@ export async function openSession(
             ]);
             trace.count(`check-${kind}`, 1);
             if (visit.owner && reached === "challenge" && OWNER_CHECKS.includes(kind)) {
-              const { signal, keep } = visit.owner;
               const since = Date.now();
-              const passed = await ownerPasses(page, signal);
+              const passed = await ownerPasses(page, visit.owner);
               trace.count("owner-passed", passed ? 1 : 0);
-              if (passed) {
-                beforeClose = async () => {
-                  const cookies = await lastingCookies(tab).catch(() => "unread" as const);
-                  if (cookies !== "unread") trace.count("cookies-kept", cookies.length);
-                  keep(cookies);
-                };
-                return Date.now() - since;
-              }
+              if (passed) return home(Date.now() - since);
             }
             throw new SbiBankFailure(
               reached === "challenge" ? "verification-required" : "login-unconfirmed",

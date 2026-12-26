@@ -460,6 +460,12 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "usage check answers",
   },
+  // ADR 0164 (0194): encrypted, replaced by each run. A lost row costs the
+  // owner one more check at the bank.
+  collector_browser_cookies: {
+    classification: "operational-mutable",
+    planRow: "encrypted cookies of a collector's browser",
+  },
   balance_coverage_scopes: {
     classification: "operational-mutable",
     planRow: "published coverage lookup for current balance candidates",

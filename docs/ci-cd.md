@@ -315,16 +315,15 @@ replacing one makes the stored sessions unreadable. `RELEASE_SECRETS` in
 `mise-tasks/_lib/deploy-order.ts` is the list, and a test refuses any other
 `secrets-json` (G5-17).
 
-A key that nobody needs to know can be made where nobody sees it. The manual
-workflow `sumishin-sbi-bank-key.yml` does this once for `COOKIE_KEY` of
-`kogane-sumishin-sbi-bank-collector` (owner, 2026-12-26 12:10 UTC): 32 random
-bytes that will encrypt the cookies of
-[the bank's passed check](sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
-It uses the release's Cloudflare token, never prints the value, keeps no copy in
-GitHub, and changes nothing when the Worker already has the secret. Dispatch it
-from `main` while no release runs. A key that is lost is made anew, and the
-owner then passes the bank's check once more. The workflow is removed once the
-Worker has its key.
+A key that nobody needs to know can be made where nobody sees it. `COOKIE_KEY`
+of `kogane-sumishin-sbi-bank-collector`, which encrypts
+[a browser's cookies](adr/0164-encrypted-browser-cookies.md), came from a manual
+workflow that ran once (owner, 2026-12-26 12:10 UTC) and was then removed. It
+made 32 random bytes, gave them to that Worker with the release's Cloudflare
+token, printed nothing and kept no copy; it changed nothing when the Worker
+already had the secret. If the key is lost, restore
+`.github/workflows/sumishin-sbi-bank-key.yml` from the commit that removed it,
+run it, and let the owner pass the bank's check once more.
 
 ### A Worker last edited in the dashboard
 
