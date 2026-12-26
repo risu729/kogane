@@ -252,10 +252,10 @@ expense was done for the representative cases on 2026-11-08 (roadmap Phase 2).
 Phase 3's done-when (coverage, collection requests and telling resolved from
 unresolved accounts and instruments) held on 2026-11-09; no account is resolved
 across sources yet. The next product milestone is non-card events and dated
-state (Phase 4); then valuation and lots/P&L. Rewards can progress in
-parallel. See the [roadmap](roadmap.md) for delivery order and acceptance
-criteria. The official maintenance pages are re-read by an agent on the 1st and
-the 15th of each month
+state (Phase 4); valuation and gains over time (Phases 5 and 6) are done.
+Rewards can progress in parallel. See the [roadmap](roadmap.md) for delivery
+order and acceptance criteria. The official maintenance pages are re-read by an
+agent on the 1st and the 15th of each month
 ([schedules](schedules.md#re-reading-the-official-pages)); the Processor lane
 that was to read them was removed on 2026-12-24
 ([ADR 0050](adr/0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24)).

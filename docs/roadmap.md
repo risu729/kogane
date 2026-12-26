@@ -2,8 +2,8 @@
 
 **The infrastructure migration is complete; the financial product roadmap is
 not.** The next objective is to turn collected provider displays into connected
-transactions, explainable assets and liabilities, valuations, and eventually
-cost basis and P&L.
+transactions, explainable assets and liabilities, valuations, and gains
+over time.
 
 The code status was reviewed on 2026-11-06 against main `46246f3`. It
 distinguishes implemented contracts and calculation components from a feature
@@ -400,9 +400,14 @@ Issues: [#556](https://github.com/risu729/kogane/issues/556),
 損益の推移 draws what SBI Securities itself reports
 ([gains over time](calculation-and-reports.md#gains-over-time)); for BTC at SBI
 VC Trade Kogane computes the cost and the gain. Each stock's cost and gain are
-SBI Securities' own. Lots for securities follow.
+SBI Securities' own, and the gain of a US stock is split into price and exchange
+rate.
 
-**Done when:** the layers 12 + 14 criteria hold.
+**Done when:** those numbers are on the page and over MCP. On 2026-12-26 the
+owner ended the phase there: Kogane does not match a sale of a share to its
+purchases, and gives no return over a period. SBI Securities itself states the
+cost and the gain of each sale of a Japanese stock; sales of US stock are not
+read yet.
 
 ### Phase 7 — Tax (dropped)
 
@@ -485,7 +490,7 @@ new source touches and the checks common to all of them.
 | 9 + 13: prices and valuation            | Price contracts, pure valuation functions, fixed report artifacts with a list route and a read-only page ([ADR 0072](adr/0072-report-artifact-pages.md)); as-of price/FX selection under the owner's approved policies; the yen value of securities, deposits and BTC on a date, with a route, a page and an agent read                                                                                                                                                                                          | Debts; products without a reading                                                                                                                                                                                                                            |
 | 10: rewards                             | Bucket claims, expiry and conversion functions, READ projections with displayed and computed expiry apart and their basis                                                                                                                                                                                                                                                                                                                                                                                        | Classified activity history, verified applicable rules, membership                                                                                                                                                                                           |
 | 11: derived balances and positions      | Difference contracts and reconciliation readers; a pure fold from a start snapshot and adopted events, a commit-log knowledge selector, a query of up to 20 accounts at one cut, its route, agent tool, page ([ADR 0052](adr/0052-reconstructed-state-fold.md), [ADR 0058](adr/0058-knowledge-selector-and-reconstruction-adapter.md), [ADR 0116](adr/0116-reconstructed-state-account-scope.md))                                                                                                                | Events for salary, cash withdrawals and fees; lists of banks other than SBI Shinsei and SMBC                                                                                                                                                                      |
-| 12 + 14: cost basis and P&L             | Input gates, some P&L decomposition functions, a pure lot/disposal-allocation engine over provisional inputs, and an adapter from selected revisions that holds the recorded securities trades, which state no class or amount ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md))                                                                                                                                                                                                                                     | Instrument class and trade amounts, transfers with carried cost, fee and FX evidence, persisted results, realized and unrealized P&L                                                                                                                                        |
+| 12 + 14: cost basis and P&L             | Input gates, some P&L decomposition functions, a pure lot/disposal-allocation engine over provisional inputs, and an adapter from selected revisions that holds the recorded securities trades, which state no class or amount ([ADR 0059](adr/0059-lot-adapter-from-selected-revisions.md))                                                                                                                                                                                                                                     | Nothing is planned ([Phase 6](#phase-6--lots-cost-basis-and-pl) ended). Not built: instrument class and trade amounts, transfers with carried cost, fee and FX evidence, persisted results, realized and unrealized P&L                                                                                                                                        |
 | 15: tax                                 | Dropped: Kogane does not calculate tax. The policy gate still refuses a tax purpose                                                                                                                                                                                                                                                                                                                                                                                                                              | None                                                                                                                                                                                                                                                         |
 | 16: AI / MCP                            | Shared query/explanation/proposal service and transports; scoped audit, instrument-history, instrument-coverage, account-candidate, economic-readiness and dated reported-state reads; MCP operations applied by any MCP client Access admits, as itself ([ADR 0063](adr/0063-delegated-ai-operation-path.md), [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md))                                                                                                                                | Complete analysis and correction flows using the same services as the UI                                                                                                                                                                                     |
 
@@ -504,7 +509,7 @@ account/instrument identity and data coverage
   → cross-source reconciliation and economic events
   → dated balances, holdings and liabilities
   → price/FX acquisition and valuation
-  → lots, cost basis and P&L
+  → cost basis and gains over time (ended, see Phase 6)
 ```
 
 Rewards are a parallel workstream. UI and AI/MCP work accompany every stage.
@@ -755,6 +760,10 @@ separately, on the page and to an agent.
 Contract: [rewards](rewards.md).
 
 ### Layers 12 + 14 — Lots, cost basis and P&L
+
+[Phase 6](#phase-6--lots-cost-basis-and-pl) ended on 2026-12-26 with less than
+this section describes, by the owner's decision. What it leaves out stays here
+as the contract of a later step, if the owner asks for one.
 
 Implement acquisition and disposal history, additional purchases, partial
 sales, transfers, fees and supported corporate actions such as splits. Carry

@@ -1741,8 +1741,9 @@ in `captures`, Japanese stocks first; `view: history` needs `code` and lists
 that stock at the last complete capture of each Tokyo day, newest first. There
 is one item per stock, `account` class, `sourceAccount` (the list with its
 deposit type) and `market`. It has `quantity`, `unitCost`, `cost`, `value` and
-`gain` in yen, and in `own` the same in dollars for a US stock. An amount the
-provider does not state is null. 100 a page, continued by `next.arguments`.
+`gain` in yen, and for a US stock the same in dollars in `own` and the yen gain
+split into `price` and `exchange` in `gainParts`. An amount the provider does
+not state is null. 100 a page, continued by `next.arguments`.
 `code` with `latest`, or none with `history`, is `400 invalid_query`.
 
 `kogane.reported-holdings-change.read` takes `{ from, to, source?, account?,
