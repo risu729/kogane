@@ -144,7 +144,8 @@ async function readJsonObject(request: Request): Promise<Record<string, unknown>
 function classifyError(error: unknown): string {
   if (error instanceof Error) {
     const code = error.message.toLowerCase();
-    if (/^[a-z0-9_]+$/u.test(code)) return code;
+    // A `login-*` code says why the saved login could not be read (ADR 0160).
+    if (/^(?:[a-z0-9_]+|login-[a-z]+)$/u.test(code)) return code;
   }
   if (error instanceof SyntaxError) return "json_parse_failed";
   if (error instanceof TypeError) return "type_error";

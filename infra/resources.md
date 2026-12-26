@@ -587,7 +587,8 @@ No wrangler config.
 - Containers: —
 - Browser binding: —
 - VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>DEFAULT_BACKFILL_FROM<br>SMBC_DIRECT_BASE_URL<br>SMBC_DIRECT_LOGIN_BASE_URL

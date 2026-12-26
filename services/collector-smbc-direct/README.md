@@ -141,8 +141,9 @@ contain account numbers or user names.
 
 - The QR challenge and authenticated cookie/top page are encrypted with
   AES-256-GCM in Durable Object storage.
-- The SMBC password is not stored in the Durable Object; each operation reads it
-  from a Worker secret.
+- The SMBC password is not stored. Pressing `QRを生成` reads the login from
+  Recludat; the branch and account numbers that every later read asks for are
+  kept inside the encrypted challenge and session.
 - 1 Durable Object is used per 1 Access identity, with the identity hashed using
   SHA-256 for its name.
 - Each 1 alarm processes 3 monthly chunks, persisting the session/manifest after
@@ -151,25 +152,23 @@ contain account numbers or user names.
 - Raw details are not returned to UI/API. The screen shows only run ID, period
   progress, counts, error code and manifest key.
 
-<a id="secret同期"></a>
+## Login and secret
 
-## Secret synchronization
+The login is read from Recludat once per sign-in, when `QRを生成` starts one,
+matched by the address of the sign-in page
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)). Finishing
+the approval, the alarms and the republication read nothing.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+username+password+店番号` in its text field `kogane`. The username
+is the seven-digit account number, and the item's field `店番号` holds the
+three-digit branch number; any other shape stops before the bank is asked. When
+the login cannot be read, the screen says so and no QR is made. It is not asked
+again by itself, because a person is waiting and can press the button again.
 
-Only the Bitwarden item ID is kept in local metadata. No intermediate password
-or item-JSON file is made.
-
-```bash
-cd services/collector-smbc-direct
-export BW_SESSION="$(bw unlock --raw)"
-printf '%s\n' '<item-id>' > /home/risu/.local/state/kogane/smbc-direct-bitwarden-item-id
-./scripts/sync-local-secrets.sh
-```
-
-`SESSION_ENCRYPTION_KEY` is generated as 32 bytes on first synchronization and
-saved in local `smbc-direct-session-encryption-key` and the Worker secret.
-Generation/synchronization of an unused admin token is retired. Existing Access
-authentication, same-origin/action-header validation and the session encryption
-key remain. Authentication values are not printed to stdout.
+The Worker's one secret is `SESSION_ENCRYPTION_KEY`, 32 random bytes in base64.
+It encrypts the challenge and the session in the Durable Object, so a new key
+costs an unfinished run a new QR approval.
 
 <a id="中央raw-evidenceへの保存"></a>
 
@@ -192,7 +191,7 @@ GitHub Actions cron, Queue or extra scheduled trigger is used.
 - Durable Object: `SmbcBackfillSession`
 - R2 binding: `DATA` → `kogane-raw-evidence` (shared by all collectors; the old
   dedicated source bucket was deleted on 2026-09-13)
-- Worker secrets: `SMBC_CREDENTIAL_JSON`, `SESSION_ENCRYPTION_KEY`
+- Worker secret: `SESSION_ENCRYPTION_KEY`
 - Worker-level Cloudflare Access: protects production and preview (preview
   itself is disabled)
 

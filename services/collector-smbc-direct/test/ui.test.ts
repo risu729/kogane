@@ -44,6 +44,18 @@ describe("renderUi", () => {
     return { screen, elements };
   }
 
+  test("a login that could not be read is told apart from a passing failure", () => {
+    const { screen, elements } = renderScreen();
+    const text = () => elements.get("status")?.textContent;
+    screen.showError(new Error("login-unavailable"));
+    expect(text()).toContain("もう一度QRを生成");
+    for (const code of ["login-none", "login-missing", "smbc_credentials_invalid"]) {
+      screen.showError(new Error(code));
+      expect(text()).toContain("設定の確認が必要");
+      expect(text()).not.toContain(code);
+    }
+  });
+
   test("approval, service time, partial acquisition and logout are reported independently", () => {
     const { screen, elements } = renderScreen();
     const text = () => elements.get("status")?.textContent;

@@ -1,6 +1,9 @@
-export interface Credentials {
+/** The yen ordinary account that the login names and every read asks for. */
+export interface Account {
   branchNo: string;
   accountNo: string;
+}
+export interface Credentials extends Account {
   password: string;
 }
 
@@ -19,11 +22,14 @@ export interface ChallengeState {
   cookies: CookieRecord[];
   confirmationForm: Record<string, string>;
   confirmationUrl: string;
+  /** Kept with the approval, so that its reads need no second look at the login. */
+  account: Account;
 }
 
 export interface AuthenticatedSession {
   cookies: CookieRecord[];
   topPage: { html: string; url: string };
+  account: Account;
 }
 
 export interface EncryptedPayload {

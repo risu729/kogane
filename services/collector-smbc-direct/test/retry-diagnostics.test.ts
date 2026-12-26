@@ -33,7 +33,7 @@ test("an unavailable logging sink does not suppress the existing retry alarm", a
         retryCount: 0,
       },
     ],
-    ["session", await encryptJson({}, key)],
+    ["session", await encryptJson({ account: { branchNo: "123", accountNo: "0012345" } }, key)],
   ]);
   const alarms: number[] = [];
   const state = {
@@ -52,7 +52,7 @@ test("an unavailable logging sink does not suppress the existing retry alarm", a
     getTransactions: async () => {
       throw new Error("transactions_service_time_unavailable");
     },
-    export: () => ({}),
+    export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
   } as unknown as DirectProfile);
   restores.push(() => profile.mockRestore());
   for (const method of ["log", "warn", "error"] as const) {
@@ -63,7 +63,6 @@ test("an unavailable logging sink does not suppress the existing retry alarm", a
   }
   const session = new SmbcBackfillSession(state, {
     SESSION_ENCRYPTION_KEY: key,
-    SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
   } as unknown as Env);
   await session.alarm();
   expect(alarms).toHaveLength(1);
@@ -115,7 +114,7 @@ test("a normalized write fault preserves raw evidence and the next alarm repairs
       ],
     ],
     ["failureCodes", []],
-    ["session", await encryptJson({}, key)],
+    ["session", await encryptJson({ account: { branchNo: "123", accountNo: "0012345" } }, key)],
   ]);
   const alarms: number[] = [];
   const state = {
@@ -165,13 +164,12 @@ test("a normalized write fault preserves raw evidence and the next alarm repairs
       rawBytes: new TextEncoder().encode('{"fixture":true}'),
       rawContentType: "application/json;charset=Shift_JIS",
     }),
-    export: () => ({}),
+    export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
     logout: async () => undefined,
   } as unknown as DirectProfile);
   restores.push(() => profile.mockRestore());
   const session = new SmbcBackfillSession(state, {
     SESSION_ENCRYPTION_KEY: key,
-    SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
     COLLECTOR_SCHEMA_VERSION: "smbc-direct-backfill-worker-poc-v1",
     DATA: bucket,
   } as unknown as Env);
@@ -226,7 +224,7 @@ test.each([true, false])(
       ],
       ["artifacts", []],
       ["failureCodes", []],
-      ["session", await encryptJson({}, key)],
+      ["session", await encryptJson({ account: { branchNo: "123", accountNo: "0012345" } }, key)],
     ]);
     const alarms: number[] = [];
     const state = {
@@ -259,7 +257,7 @@ test.each([true, false])(
     } as unknown as R2Bucket;
     let logouts = 0;
     const profile = spyOn(DirectProfile, "import").mockReturnValue({
-      export: () => ({}),
+      export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
       // A session that already logged out cannot log out again.
       logout: async () => {
         logouts += 1;
@@ -270,7 +268,6 @@ test.each([true, false])(
     restores.push(() => profile.mockRestore());
     const session = new SmbcBackfillSession(state, {
       SESSION_ENCRYPTION_KEY: key,
-      SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
       COLLECTOR_SCHEMA_VERSION: "smbc-direct-backfill-worker-poc-v1",
       DATA: bucket,
     } as unknown as Env);
@@ -315,7 +312,7 @@ test.each([true, false])(
       ],
       ["artifacts", []],
       ["failureCodes", []],
-      ["session", await encryptJson({}, key)],
+      ["session", await encryptJson({ account: { branchNo: "123", accountNo: "0012345" } }, key)],
     ]);
     const state = {
       storage: {
@@ -333,7 +330,7 @@ test.each([true, false])(
     } as unknown as DurableObjectState;
     const bucket = { put: async () => ({}) } as unknown as R2Bucket;
     const profile = spyOn(DirectProfile, "import").mockReturnValue({
-      export: () => ({}),
+      export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
       getTransactions: async () => {
         throw new Error("transactions_service_time_unavailable");
       },
@@ -344,7 +341,6 @@ test.each([true, false])(
     restores.push(() => profile.mockRestore());
     const session = new SmbcBackfillSession(state, {
       SESSION_ENCRYPTION_KEY: key,
-      SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
       COLLECTOR_SCHEMA_VERSION: "smbc-direct-backfill-worker-poc-v1",
       DATA: bucket,
     } as unknown as Env);
@@ -390,7 +386,7 @@ test("a completion that exhausts its retries after logging out keeps that logout
     ],
     ["artifacts", []],
     ["failureCodes", []],
-    ["session", await encryptJson({}, key)],
+    ["session", await encryptJson({ account: { branchNo: "123", accountNo: "0012345" } }, key)],
   ]);
   const state = {
     storage: {
@@ -420,7 +416,7 @@ test("a completion that exhausts its retries after logging out keeps that logout
   } as unknown as R2Bucket;
   let logouts = 0;
   const profile = spyOn(DirectProfile, "import").mockReturnValue({
-    export: () => ({}),
+    export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
     // A session that already logged out cannot log out again.
     logout: async () => {
       logouts += 1;
@@ -432,7 +428,6 @@ test("a completion that exhausts its retries after logging out keeps that logout
   restores.push(() => silenced.mockRestore());
   const session = new SmbcBackfillSession(state, {
     SESSION_ENCRYPTION_KEY: key,
-    SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
     COLLECTOR_SCHEMA_VERSION: "smbc-direct-backfill-worker-poc-v1",
     DATA: bucket,
   } as unknown as Env);
@@ -468,7 +463,7 @@ test("a completion step that fails is retried under its own closed stage", async
     ],
     ["artifacts", []],
     ["failureCodes", []],
-    ["session", await encryptJson({}, key)],
+    ["session", await encryptJson({ account: { branchNo: "123", accountNo: "0012345" } }, key)],
   ]);
   const alarms: number[] = [];
   const state = {
@@ -494,7 +489,7 @@ test("a completion step that fails is retried under its own closed stage", async
     },
   } as unknown as R2Bucket;
   const profile = spyOn(DirectProfile, "import").mockReturnValue({
-    export: () => ({}),
+    export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
     logout: async () => undefined,
   } as unknown as DirectProfile);
   restores.push(() => profile.mockRestore());
@@ -507,7 +502,6 @@ test("a completion step that fails is retried under its own closed stage", async
   }
   const session = new SmbcBackfillSession(state, {
     SESSION_ENCRYPTION_KEY: key,
-    SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
     COLLECTOR_SCHEMA_VERSION: "smbc-direct-backfill-worker-poc-v1",
     DATA: bucket,
   } as unknown as Env);
@@ -549,7 +543,7 @@ test("a failing provider request leaves trace lines that name it, without the cr
         retryCount: 0,
       },
     ],
-    ["session", await encryptJson({}, key)],
+    ["session", await encryptJson({ account: { branchNo: "123", accountNo: "0012345" } }, key)],
   ]);
   const state = {
     storage: {
@@ -562,7 +556,7 @@ test("a failing provider request leaves trace lines that name it, without the cr
     },
   } as unknown as DurableObjectState;
   const profile = spyOn(DirectProfile, "import").mockImplementation(
-    (_origins, _credentials, _session, transport) =>
+    (_origins, _session, transport) =>
       ({
         getTransactions: async () => {
           const response = await transport.fetch(
@@ -573,7 +567,7 @@ test("a failing provider request leaves trace lines that name it, without the cr
           );
           throw new Error(`transactions_http_${response.status}`);
         },
-        export: () => ({}),
+        export: () => ({ account: { branchNo: "123", accountNo: "0012345" } }),
       }) as unknown as DirectProfile,
   );
   restores.push(() => profile.mockRestore());
@@ -586,7 +580,6 @@ test("a failing provider request leaves trace lines that name it, without the cr
   }
   const session = new SmbcBackfillSession(state, {
     SESSION_ENCRYPTION_KEY: key,
-    SMBC_CREDENTIAL_JSON: JSON.stringify({ user: "1234567-12345", password: "synthetic-only" }),
     TAMIA: {
       fetch: async () =>
         new Response("<html><title>エラー</title></html>", {

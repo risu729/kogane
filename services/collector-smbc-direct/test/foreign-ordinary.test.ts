@@ -179,8 +179,8 @@ function profile(wrongAccount = false, hiddenLookalike = false) {
   const requests: Array<{ path: string; body: string }> = [];
   const selected = DirectProfile.import(
     { baseURL: "https://direct3.smbc.co.jp", loginURL: "https://direct.smbc.co.jp" },
-    { branchNo: "999", accountNo: "0000001", password: "synthetic-password" },
     {
+      account: { branchNo: "999", accountNo: "0000001" },
       cookies: [],
       topPage: { html: top, url: "https://direct3.smbc.co.jp/ib/web/top/TPALTOPacctList.smbc" },
     },

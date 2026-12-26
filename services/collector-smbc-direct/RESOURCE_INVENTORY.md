@@ -14,9 +14,9 @@ not recorded.
 | Worker URL                   | `https://kogane-smbc-direct-backfill-poc.takuanimal.workers.dev`    | Access protected                               |
 | Durable Object class/storage | `SmbcBackfillSession`                                               | active; encrypted challenge/session only       |
 | R2 bucket                    | `kogane-smbc-direct-backfill-poc`                                   | active; successful 93-month run retained       |
-| Worker secrets               | `SMBC_CREDENTIAL_JSON`, `SESSION_ENCRYPTION_KEY`                    | active; values not retrievable from Cloudflare |
+| Worker secret                | `SESSION_ENCRYPTION_KEY`                                            | active; values not retrievable from Cloudflare |
 | Access application           | `Kogane SMBC Direct backfill`                                       | active; existing `default` policy attached     |
-| Local selector metadata      | `/home/risu/.local/state/kogane/smbc-direct-bitwarden-item-id`      | item ID only                                   |
+| Local selector metadata      | `/home/risu/.local/state/kogane/smbc-direct-bitwarden-item-id`      | item ID only; no longer used                   |
 | Local encryption key         | `/home/risu/.local/state/kogane/smbc-direct-session-encryption-key` | secret; never commit                           |
 
 Delete R2 as a whole bucket only after establishing that the entire bucket is
