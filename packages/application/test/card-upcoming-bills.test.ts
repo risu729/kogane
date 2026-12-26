@@ -457,6 +457,110 @@ describe("each card's next bill", () => {
   });
 });
 
+describe("a My Digital Connect card", () => {
+  const CARD = "mufg-card:card-syntheticfixture";
+  /** One read of `請求額一覧`: the confirmed bill and the amount that can still change. */
+  const overview = (
+    store: DatedStore,
+    fetchedAt: string,
+    confirmed: { on: string; minor: number },
+    provisional: { on: string; minor: number },
+  ) => {
+    const captured = store.capture({
+      source: "mufg-card",
+      dataset: "billing-overview",
+      parser: "mufg-card-billing-overview",
+      fetchedAt,
+    });
+    const rows = (
+      [
+        ["confirmed", confirmed],
+        ["provisional", provisional],
+      ] as const
+    ).map(([finality, bill]) =>
+      store.db.run(
+        `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,observed_at,raw_locator,extra_json)
+         VALUES(?,?,?,?,?,0,'JPY',NULL,NULL,'$.bills',?)`,
+        [
+          captured.parse,
+          CARD,
+          `displayed_${finality}_payment_yen`,
+          bill.minor,
+          String(bill.minor),
+          JSON.stringify({ _kogane: { scheduledOn: bill.on, finality } }),
+        ],
+      ),
+    );
+    store.identify(
+      { ...captured, balances: rows.map((row) => Number(row.lastInsertRowid)) },
+      "mufg-card",
+      "acct-mdc",
+      "aggregate",
+    );
+  };
+  const NEXT = { on: "2026-10-10", minor: 7_000 };
+
+  test("has its confirmed amount and payment day as the bill, from the newest read", async () => {
+    const store = scenario();
+    overview(store, "2026-09-18T01:00:00Z", { on: "2026-10-10", minor: 6_000 }, NEXT);
+    overview(store, "2026-09-19T01:00:00Z", NEXT, { on: "2026-11-10", minor: 900 });
+    const answer = await review(store);
+    expect(validUpcomingCardBills(answer)).toBe(true);
+    expect(answer.bills.filter((bill) => bill.card.source === "mufg-card")).toEqual([
+      expect.objectContaining({
+        card: expect.objectContaining({ sourceAccount: CARD }),
+        statementPeriod: "2026-10",
+        debitDate: "2026-10-10",
+        amount: { value: "7000", unit: "JPY", status: "exact" },
+        debitAccount: expect.objectContaining({ answer: "unknown", codes: expect.any(Array) }),
+      }),
+    ]);
+    // The other cards' answers are the ones without it.
+    expect(answer.bills.filter((bill) => bill.card.source !== "mufg-card")).toEqual(
+      (await review(scenario())).bills,
+    );
+  });
+
+  test("whose confirmed bill was debited has none: the amount that can change is no bill", async () => {
+    const store = scenario();
+    overview(store, "2026-09-19T01:00:00Z", { on: "2026-09-10", minor: 6_000 }, NEXT);
+    const answer = await review(store);
+    expect(answer.bills.map((bill) => bill.card.source)).not.toContain("mufg-card");
+    expect(answer.notListed.find((card) => card.card === CARD)).toEqual({
+      card: CARD,
+      source: "mufg-card",
+      reason: "no_statement_due",
+      last: { period: "2026-09", debitDate: "2026-09-10" },
+    });
+  });
+
+  test("whose payment day moved within the month has only the moved bill", async () => {
+    const store = scenario();
+    overview(store, "2026-09-18T01:00:00Z", { on: "2026-10-10", minor: 6_000 }, NEXT);
+    overview(store, "2026-09-19T01:00:00Z", { on: "2026-10-13", minor: 6_500 }, NEXT);
+    expect(
+      (await review(store)).bills.filter((bill) => bill.card.source === "mufg-card"),
+    ).toMatchObject([{ debitDate: "2026-10-13", amount: { value: "6500" } }]);
+  });
+
+  test.each([0, -500])("with a bill of %d has nothing to pay", async (minor) => {
+    const store = scenario();
+    overview(store, "2026-09-19T01:00:00Z", { on: "2026-10-10", minor }, NEXT);
+    expect((await review(store)).notListed.find((card) => card.card === CARD)).toMatchObject({
+      reason: "statement_total_refund_or_zero",
+    });
+  });
+
+  test("has the earlier bill's day as an earlier debit", async () => {
+    const store = scenario();
+    overview(store, "2026-08-19T01:00:00Z", { on: "2026-09-10", minor: 6_000 }, NEXT);
+    overview(store, "2026-09-19T01:00:00Z", NEXT, { on: "2026-11-10", minor: 900 });
+    expect(
+      await executor(store).first(EARLIER_STATEMENT_DUE_SQL, ["mufg-card", CARD, DATE, "2026-10"]),
+    ).toEqual({ payment_date: "2026-09-10" });
+  });
+});
+
 describe("covers", () => {
   test("bank A covers card-001 exactly; card-004's total makes the next line unknown", async () => {
     const lines = (await review(scenario())).byDebitAccount;
@@ -1727,30 +1831,39 @@ describe("cost and authority", () => {
     expect(plan.filter((line) => /^SCAN a\b/u.test(line))).toEqual([]);
   });
 
-  test("without table statistics, one card's earlier statements are reached by key", () => {
-    // On the complete CORE schema (no `sqlite_stat*` table): the card's source
-    // and source account are pushed into `card_statement_facts`' ranking, so
-    // its statement totals come from `idx_bal_obs_account` and every other
-    // table by key; the only scan is of that card's own ranked rows.
-    const db = fullCoreSchema();
-    try {
-      expect(
-        db.query("SELECT name FROM sqlite_master WHERE name LIKE 'sqlite_stat%'").all(),
-      ).toEqual([]);
-      const plan = (
-        db
-          .query(`EXPLAIN QUERY PLAN ${EARLIER_STATEMENT_DUE_SQL}`)
-          .all("vpass", "vpass:card-001", DATE, "2026-09") as { detail: string }[]
-      ).map((row) => row.detail);
-      expect(plan).toContain(
-        "SEARCH b USING INDEX idx_bal_obs_account (source_account=? AND metric=?)",
-      );
-      expect(
-        plan.filter((line) => /^SCAN /u.test(line) && !/^SCAN \(subquery-\d+\)$/u.test(line)),
-      ).toEqual([]);
-      expect(plan.filter((line) => /AUTOMATIC/u.test(line))).toEqual([]);
-    } finally {
-      db.close();
-    }
-  }, 60_000);
+  test.each([
+    ["vpass", "vpass:card-001"],
+    ["mufg-card", "mufg-card:card-syntheticfixture"],
+  ])(
+    "without table statistics, one %s card's earlier statements are reached by key",
+    (source, card) => {
+      // On the complete CORE schema (no `sqlite_stat*` table): the card's source
+      // and source account are pushed into both rankings of `CARD_BILL_FACTS_SQL`, so
+      // its statement totals come from `idx_bal_obs_account` and every other
+      // table by key; the only scan is of that card's own ranked rows.
+      const db = fullCoreSchema();
+      try {
+        expect(
+          db.query("SELECT name FROM sqlite_master WHERE name LIKE 'sqlite_stat%'").all(),
+        ).toEqual([]);
+        const plan = (
+          db
+            .query(`EXPLAIN QUERY PLAN ${EARLIER_STATEMENT_DUE_SQL}`)
+            .all(source, card, DATE, "2026-09") as { detail: string }[]
+        ).map((row) => row.detail);
+        expect(plan).toContain(
+          "SEARCH b USING INDEX idx_bal_obs_account (source_account=? AND metric=?)",
+        );
+        expect(
+          plan.filter(
+            (line) => /^SCAN /u.test(line) && !/^SCAN (?:\(subquery-\d+\)|ranked)$/u.test(line),
+          ),
+        ).toEqual([]);
+        expect(plan.filter((line) => /AUTOMATIC/u.test(line))).toEqual([]);
+      } finally {
+        db.close();
+      }
+    },
+    60_000,
+  );
 });

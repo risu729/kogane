@@ -57,6 +57,7 @@ import { CARD_INFORMATION_READER_VERSION } from "../../../domain/src/myjcb-card-
 import type { FinancialError } from "../../../domain/src/result.ts";
 import type { TemporalValue } from "../../../domain/src/time.ts";
 import type { Quantity } from "../../../domain/src/values.ts";
+import { CARD_BILL_FACTS_SQL } from "../../../read-model/src/card-bill-facts.ts";
 import { cardSettlementOwnershipCtes } from "../../../read-model/src/card-settlement-ownership.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { financialError } from "../errors.ts";
@@ -80,8 +81,12 @@ export const CARD_DEBIT_ACCOUNT_SETTINGS_MAX = 500;
 /** At most this many bank account references are listed as a setting's choices. */
 export const CARD_DEBIT_BANK_REFERENCES_MAX = 500;
 
-/** The card sources whose statements the settlement review reads. */
-type CardDebitAccountSource = "vpass" | "myjcb";
+/**
+ * The card sources whose bills are read. The settlement review reads the
+ * statements of the first two only, so a My Digital Connect card has no
+ * settlement and its answer is the owner's setting or unknown.
+ */
+type CardDebitAccountSource = "vpass" | "myjcb" | "mufg-card";
 /** Sources with a reader of a provider-stated debit account (ADR 0032). */
 const STATED_READER_SOURCES: readonly CardDebitAccountSource[] = ["myjcb"];
 
@@ -196,12 +201,12 @@ type CardRow = StatementTotalRow & {
  * Each card's newest current statement total (`?1` the card bound plus one),
  * by source and source account, with its resolved account. The card is the
  * statement's source and source account; the ranking is over
- * `card_statement_facts`, as the settlement sweep's own page.
+ * `CARD_BILL_FACTS_SQL` (packages/read-model/src/card-bill-facts.ts).
  */
 export const CARD_DEBIT_ACCOUNT_CARDS_SQL = `WITH latest AS MATERIALIZED (
  SELECT * FROM (SELECT f.*,row_number() OVER(PARTITION BY f.source_id,f.source_account
    ORDER BY f.period IS NULL,f.period DESC,f.payment_date IS NULL,f.payment_date DESC,f.id DESC) AS card_position
-  FROM card_statement_facts f)
+  FROM ${CARD_BILL_FACTS_SQL} f)
  WHERE card_position=1 ORDER BY source_id,source_account LIMIT ?1
 ), observed AS (SELECT id AS observation_id FROM latest),
 ${cardSettlementOwnershipCtes("balance")}
@@ -362,7 +367,7 @@ ORDER BY a.id,sa.source_id,reference LIMIT ?1`;
 const invalid = () => new Error("card_debit_accounts_row_invalid");
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const cardSource = (value: unknown): value is CardDebitAccountSource =>
-  value === "vpass" || value === "myjcb";
+  value === "vpass" || value === "myjcb" || value === "mufg-card";
 const reasonCode = (value: unknown): value is CardDebitAccountReason =>
   (CARD_DEBIT_ACCOUNT_REASONS as readonly unknown[]).includes(value);
 const cardKey = (sourceId: string, sourceAccount: string) => sourceId + "\n" + sourceAccount;

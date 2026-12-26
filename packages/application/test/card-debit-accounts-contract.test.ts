@@ -92,7 +92,7 @@ function store(seed: number) {
   let evidenceId = 0;
   let proposal = 0;
   for (let n = 0; n < 1 + int(5); n++) {
-    const sourceId = pick(["vpass", "myjcb"] as const);
+    const sourceId = pick(["vpass", "myjcb", "mufg-card"] as const);
     const sourceAccount = `${sourceId}:synthetic-${n}`;
     // The view's shapes: an exact total has both decimal-v1 columns, any
     // other status neither, and null is an observation without a decimal row.

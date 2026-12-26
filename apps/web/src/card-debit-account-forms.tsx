@@ -17,7 +17,10 @@ import type {
   CardDebitAccountSetting,
   CardDebitBankAccount,
 } from "../../../packages/application/src/query/card-debit-accounts.ts";
-import { CARD_SETTING_ISSUING_CURRENCY } from "../../../packages/domain/src/card-debit-account-setting.ts";
+import {
+  CARD_SETTING_ISSUING_CURRENCY,
+  type CardSettingSource,
+} from "../../../packages/domain/src/card-debit-account-setting.ts";
 import { referenceCurrency } from "../../../packages/domain/src/card-debit-account.ts";
 import { useFeatures } from "./api.ts";
 import { BusyButton } from "./busy-button.tsx";
@@ -35,7 +38,7 @@ const sameReference = (
 
 /** The bank accounts a card's setting can name: no reference states another currency. */
 function bankChoices(
-  sourceId: "vpass" | "myjcb",
+  sourceId: CardSettingSource,
   banks: readonly CardDebitBankAccount[],
 ): CardDebitBankAccount[] {
   const issuing = CARD_SETTING_ISSUING_CURRENCY[sourceId];

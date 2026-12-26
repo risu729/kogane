@@ -56,7 +56,7 @@ function validBill(value: unknown, asked: string): boolean {
   const account = value.debitAccount;
   const unknown = account.answer === "unknown";
   return (
-    oneOf(["vpass", "myjcb"], value.card.source) &&
+    oneOf(["vpass", "myjcb", "mufg-card"], value.card.source) &&
     text(value.card.sourceAccount) &&
     nullableText(value.card.label) &&
     nullableText(value.statementPeriod) &&
@@ -168,7 +168,7 @@ function validNotListed(value: unknown): boolean {
   return (
     record(value) &&
     text(value.card) &&
-    oneOf(["vpass", "myjcb"], value.source) &&
+    oneOf(["vpass", "myjcb", "mufg-card"], value.source) &&
     oneOf(NOT_LISTED_REASONS, value.reason) &&
     (value.reason === "no_statement"
       ? value.last === null

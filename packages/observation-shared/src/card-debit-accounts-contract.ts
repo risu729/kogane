@@ -274,7 +274,7 @@ export function validCardDebitAccountsReview(value: unknown): boolean {
     if (!record(item) || !record(item.card)) return false;
     const statement = item.latestStatement;
     return (
-      oneOf(["vpass", "myjcb"], item.card.sourceId) &&
+      oneOf(["vpass", "myjcb", "mufg-card"], item.card.sourceId) &&
       text(item.card.sourceAccount) &&
       nullableText(item.card.accountId) &&
       // A label names a CORE card account: a card has one exactly when it has the other.

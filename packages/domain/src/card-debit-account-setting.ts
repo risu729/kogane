@@ -69,11 +69,14 @@ export function cardDebitAccountSettingDecisionSubject(settingId: string): strin
 /**
  * The card sources a setting may name and the currency each issues cards in:
  * a card is debited from an account in its issuing currency (the owner,
- * 2026-12-11; ADR 0032 amendment 2026-12-11). Both are Japanese issuers.
+ * 2026-12-11; ADR 0032 amendment 2026-12-11). All are Japanese issuers.
  */
-export const CARD_SETTING_ISSUING_CURRENCY: Readonly<Record<"vpass" | "myjcb", string>> = {
+export const CARD_SETTING_ISSUING_CURRENCY: Readonly<
+  Record<"vpass" | "myjcb" | "mufg-card", string>
+> = {
   vpass: "JPY",
   myjcb: "JPY",
+  "mufg-card": "JPY",
 };
 export type CardSettingSource = keyof typeof CARD_SETTING_ISSUING_CURRENCY;
 export function isCardSettingSource(value: unknown): value is CardSettingSource {

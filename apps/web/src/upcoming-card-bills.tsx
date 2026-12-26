@@ -18,7 +18,7 @@ import type {
 } from "../../../packages/domain/src/card-upcoming-bills.ts";
 import { CARD_DEBIT_ACCOUNTS_PATH } from "../../../packages/observation-shared/src/card-debit-accounts-contract.ts";
 import { debitAccountUnknownReason } from "./card-debit-accounts.tsx";
-import { bankSourceLabel } from "./reconciliation-display.tsx";
+import { bankSourceLabel, cardSourceLabel } from "./reconciliation-display.tsx";
 import { formatDecimalText } from "./money.ts";
 import { Badge, Nullable, QueryBoundary } from "./ui.tsx";
 
@@ -200,8 +200,8 @@ export function UpcomingCardBills(): ReactNode {
                       {data.bills.map((bill) => (
                         <tr key={bill.card.source + "\n" + bill.card.sourceAccount}>
                           <td>
-                            {bill.card.label ?? (bill.card.source === "vpass" ? "Vpass" : "MyJCB")}{" "}
-                            · <code>{bill.card.sourceAccount}</code>
+                            {bill.card.label ?? cardSourceLabel(bill.card.source)} ·{" "}
+                            <code>{bill.card.sourceAccount}</code>
                           </td>
                           <td>
                             <Nullable value={bill.statementPeriod} />

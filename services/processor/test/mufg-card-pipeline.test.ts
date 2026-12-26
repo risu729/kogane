@@ -1,9 +1,14 @@
 // The first test starts at a sealed run. The second registers a run written by
 // the collector under the real ingest bootstrap. No provider is contacted.
+import type { SQLQueryBindings } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { cardSettingAccounts } from "../../../packages/application/src/operations/card-debit-account-target.ts";
+import { reviewUpcomingCardBills } from "../../../packages/application/src/query/card-upcoming-bills.ts";
+import { sqliteCommandStore } from "../../../packages/application/test/sqlite-store.ts";
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
+import { cardDebitAccountSettingDecisionSubject } from "../../../packages/domain/src/card-debit-account-setting.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
 import {
   cardOverview,
@@ -38,6 +43,65 @@ afterAll(() => {
   db.close();
   read.sqlite.close();
 });
+
+/** The confirmed amount is the card's next bill, and the owner's setting names
+ * the account it is debited from (ADR 0114, ADR 0139). */
+async function expectUpcomingBill() {
+  const upcoming = async () => {
+    const outcome = await reviewUpcomingCardBills({
+      grant: {
+        principal: "synthetic-reader",
+        scopes: { sources: "*", accounts: "*" },
+        capabilities: ["records.read"],
+        budget: { maxRows: 1000, maxProposalTargets: 1, maxExplainDepth: 6 },
+      },
+      sql: {
+        all: async <T>(sql: string, args: readonly unknown[]) =>
+          db.query(sql).all(...(args as SQLQueryBindings[])) as T[],
+        first: async <T>(sql: string, args: readonly unknown[]) =>
+          (db.query(sql).get(...(args as SQLQueryBindings[])) as T | null) ?? null,
+      },
+      date: "2096-02-05",
+    });
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome.error));
+    return outcome.review.bills;
+  };
+  const bill = {
+    card: { source: "mufg-card", sourceAccount: "mufg-card:" + testCard },
+    statementPeriod: "2096-02",
+    debitDate: "2096-02-09",
+    amount: { value: "2400", unit: "JPY", status: "exact" },
+  };
+  expect(await upcoming()).toMatchObject([{ ...bill, debitAccount: { answer: "unknown" } }]);
+  db.run("INSERT INTO accounts VALUES('acct-bank','Synthetic','deposit','identified')");
+  db.run(
+    `INSERT INTO source_accounts VALUES('sa-bank','smbc-bank','collector-r2-importer','["smbc-bank:ordinary-yen"]')`,
+  );
+  db.run(
+    "INSERT INTO account_mappings VALUES('m-bank','sa-bank',1,'acct-bank','rule','synthetic',1,'2026-01-01','Synthetic','identified')",
+  );
+  const { id } = db
+    .query(
+      `SELECT m.account_id AS id FROM current_account_mappings m JOIN source_accounts s ON s.id=m.source_account_id
+       WHERE s.source_id='mufg-card' AND s.reference_json NOT LIKE '%exchangeable%'`,
+    )
+    .get() as { id: string };
+  const store = sqliteCommandStore(db);
+  expect(await cardSettingAccounts(store, id, "acct-bank")).toEqual({ ok: true });
+  const setting = "cdas_" + "1".repeat(64);
+  db.run(
+    `INSERT INTO decision_revisions(id,subject_kind,subject_ref,revision,decision_kind,method,actor_id,operation_id,reason,evidence_refs_json,previous_revision,superseded_by,created_at)
+     VALUES('dr-setting','relation',?,1,'accept','manual','synthetic-operator',NULL,'synthetic','[]',NULL,NULL,'2096-01-01T00:00:00Z')`,
+    [cardDebitAccountSettingDecisionSubject(setting)],
+  );
+  db.run(
+    "INSERT INTO card_debit_account_settings VALUES(?,1,'record',?,'acct-bank','2096-01-01',NULL,'dr-setting','2096-01-01T00:00:00Z')",
+    [setting, id],
+  );
+  expect(await upcoming()).toMatchObject([
+    { ...bill, debitAccount: { answer: "owner-setting", sourceAccount: "smbc-bank:ordinary-yen" } },
+  ]);
+}
 
 test("MDC publishes a bound card's payment and point displays and only the confirmed item rows", async () => {
   const source = "mufg-card";
@@ -89,6 +153,7 @@ test("MDC publishes a bound card's payment and point displays and only the confi
     db.query("SELECT count(*) AS n FROM source_accounts WHERE source_id='mufg-card'").get(),
   ).toEqual({ n: 2 });
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0 });
+  await expectUpcomingBill();
   await seed(903, false, { ...cardOverview(), card: "card-othercardfixture" });
   await seed(904, true, { ...confirmedUsage(), rows: [] });
   expect(await sweep(env)).toMatchObject({ parsed: 0, error: 2 });

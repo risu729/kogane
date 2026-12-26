@@ -22,6 +22,7 @@ import type {
 import { CARD_DEBIT_ACCOUNTS_PATH } from "../../../packages/observation-shared/src/card-debit-accounts-contract.ts";
 import {
   bankSourceLabel,
+  cardSourceLabel,
   debitAccountReason,
   NullableDate,
   SettlementQuantity,
@@ -273,7 +274,7 @@ function CardRow({
   return (
     <li className="debit-account-card">
       <p>
-        <strong>{card.sourceId === "vpass" ? "Vpass" : "MyJCB"}</strong> ·{" "}
+        <strong>{cardSourceLabel(card.sourceId)}</strong> ·{" "}
         {card.label === null ? null : <>{card.label} · </>}
         <code>{card.sourceAccount}</code>
         {statement === null ? (

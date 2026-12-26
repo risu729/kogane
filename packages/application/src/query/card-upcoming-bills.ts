@@ -58,6 +58,7 @@ import {
 import type { FinancialError } from "../../../domain/src/result.ts";
 import { parseLocalDate } from "../../../domain/src/time.ts";
 import { absentQuantity, type Quantity } from "../../../domain/src/values.ts";
+import { CARD_BILL_FACTS_SQL } from "../../../read-model/src/card-bill-facts.ts";
 import {
   INSTITUTION_TOTALS_SQL,
   type InstitutionTotalRow,
@@ -95,18 +96,18 @@ export type UpcomingCardBillsOutcome =
 
 /**
  * One card's latest provider due date on or before the date among its
- * current statements (`card_statement_facts`, migration 0044) of another
+ * current statements (`CARD_BILL_FACTS_SQL`) of another
  * month than its newest statement's: `?1` the card source, `?2` its source
  * account, `?3` the date, `?4` the newest statement's period (null when it
  * has none, which leaves out every statement without one). Only a civil
  * `YYYY-MM-DD` value is a due date (`date(x)=x`, as `parseLocalDate`); a
  * statement with an absent or unreadable one is not read as debited. The
- * source and source account are the view's partition columns, so SQLite
- * pushes them into its ranking and reaches the card's statement totals by
+ * source and source account are partition columns of both arms, so SQLite
+ * pushes them into each ranking and reaches the card's statement totals by
  * `idx_bal_obs_account (source_account, metric)`, never ranking another
  * card's statements (checked without table statistics).
  */
-export const EARLIER_STATEMENT_DUE_SQL = `SELECT max(payment_date) AS payment_date FROM card_statement_facts
+export const EARLIER_STATEMENT_DUE_SQL = `SELECT max(payment_date) AS payment_date FROM ${CARD_BILL_FACTS_SQL}
  WHERE source_id=?1 AND source_account=?2 AND period IS NOT ?4
  AND payment_date<=?3 AND date(payment_date)=payment_date`;
 
