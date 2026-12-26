@@ -66,4 +66,73 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
       .filter((row) => row.outputArtifactKey.startsWith("credit/"))
       .map((row) => row.transformerId),
   ).toEqual(["vpass-credit-json-sanitizer", "vpass-credit-json-sanitizer"]);
+  // Installment and cashing debt are noticed per card (ADR 0152).
+  const usage = async (fields: Record<string, unknown>, cashback?: string) => {
+    const source = authori();
+    Object.assign(source.body.content.AuthoriShokaiDisplayServiceBean.authoriShokaiVo, fields);
+    const { reports } = (
+      await vpassCreditRunPlan(run, {
+        authori: JSON.stringify(source),
+        revo: JSON.stringify(revo()),
+        cashback,
+      })
+    ).run;
+    return Object.fromEntries(
+      reports
+        .filter((report) => report.reportKind === "usage-check")
+        .map((report) => [report.reportRef, report.outcome]),
+    );
+  };
+  const installment = "usage-check.installment-balance.card-001";
+  const cashing = "usage-check.cashing-balance.card-001";
+  const carried = "usage-check.cashback-balance.card-001";
+  const answer = (fields: Record<string, unknown>, card = 1, header = {}) => {
+    const whole = envelope(
+      {
+        VmValueShokaiDisplayServiceBean: {
+          balanceAllKingaku: "0",
+          balanceVpKingaku: "0",
+          balanceOtherKingaku: "0",
+          ...fields,
+        },
+      },
+      card,
+    );
+    return JSON.stringify({ ...whole, header: { ...whole.header, ...header } });
+  };
+  expect(await usage({ divisionBalance: "0" }, answer({}))).toEqual({
+    [installment]: "success",
+    [cashing]: "success",
+    [carried]: "success",
+  });
+  expect(
+    await usage(
+      { divisionBalance: "12", cashingOnceBalance: "3" },
+      answer({ balanceAllKingaku: "1,234", balanceOtherKingaku: "1,234" }),
+    ),
+  ).toEqual({
+    [installment]: "partial",
+    [cashing]: "partial",
+    [carried]: "partial",
+  });
+  for (const unread of [
+    undefined,
+    "not json",
+    "{}",
+    answer({ balanceVpKingaku: "" }),
+    // Another card's zero, and one of a session that is not signed in.
+    answer({}, 2),
+    answer({}, 1, { loginFlg: false }),
+    answer({}, 1, { vpSessionBean: undefined }),
+  ])
+    expect((await usage({ divisionBalance: "0" }, unread))[carried]).toBe("failed");
+  for (const unread of [
+    { divisionBalance: "", cashingBalance: null },
+    { divisionBalance: "0", dataNotFindFlag: true },
+  ])
+    expect(await usage(unread)).toEqual({
+      [installment]: "failed",
+      [cashing]: "failed",
+      [carried]: "failed",
+    });
 });

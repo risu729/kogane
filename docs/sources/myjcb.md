@@ -2729,3 +2729,13 @@ answers were taken.
   bonus parts add up to it too.
 - Points of the Recruit card are Recruit points, read from Recruit's own site.
   Neither the MUFG nor the Mizuho debit card shows points or cashback here.
+
+## Scheduled bonus payments (2026-12-24)
+
+The ボーナス払い page is stored but not parsed, because it has only been seen
+empty. Each credit card's stored page now answers the usage check
+`bonus-payment` ([ADR 0152](../adr/0152-usage-checks.md)): `unused` only when
+its one ledger holds nothing but `ご利用明細はございません。` (no usage details;
+the shape of both cards' pages on 2026-12-23), `in_use` once it shows a row, and
+`unreadable` for any other shape or heading, a failed fetch, or a credit card
+that stopped before the page.

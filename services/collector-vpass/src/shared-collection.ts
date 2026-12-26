@@ -44,6 +44,8 @@ import {
   type TerminalTransformation,
   type TerminalUnit,
   sha256Hex,
+  usageCheckReport,
+  type UsageCheckResult,
 } from "../../../packages/collection/src/index";
 import {
   deriveVpassCardBinding,
@@ -557,6 +559,14 @@ function vpassFailedRunPlan(run: VpassFailedRun): PersistRunPlan {
           outcome: "failed",
           safeErrorCode: "collector_failed",
         },
+        // The card's credit answer was not read; its scope still answers.
+        ...(run.runKind === "credit"
+          ? [
+              usageCheckReport("installment-balance", "unreadable", run.unitKey),
+              usageCheckReport("cashing-balance", "unreadable", run.unitKey),
+              usageCheckReport("cashback-balance", "unreadable", run.unitKey),
+            ]
+          : []),
       ],
       transformations: [],
     },
@@ -649,10 +659,87 @@ export function sharedRunDiagnostic(
   };
 }
 
+/** Cashing debt fields of `authoriShokaiVo`; the page hides their rows for a card without cashing. */
+const CASHING_FIELDS = [
+  "cashingBalance",
+  "cashingOnceBalance",
+  "cashingRevoBalance",
+  "overseasCashingBalance",
+] as const;
+
+/**
+ * Whether the available-credit page shows a debt whose exact amount Kogane
+ * does not collect (ADR 0152): installments, which it states only in steps of
+ * 1,000 JPY, and cashing, whose rows are not published. A hidden row's zero is
+ * no balance (ADR 0105), but a card with no such debt has nothing to collect.
+ * A debt under 1,000 JPY may read as zero.
+ */
+function creditUsage(authoriRawJson: string, fields: readonly string[]): UsageCheckResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(authoriRawJson);
+  } catch {
+    return "unreadable";
+  }
+  const bean = objectField(
+    objectField(objectField(parsed, "body"), "content"),
+    "AuthoriShokaiDisplayServiceBean",
+  );
+  const vo = objectField(bean, "authoriShokaiVo");
+  const values = fields.map((field) => objectField(vo, field));
+  if (
+    objectField(objectField(parsed, "header"), "loginFlg") !== true ||
+    objectField(vo, "dataNotFindFlag") !== false ||
+    !values.every((value) => typeof value === "string" && /^[+-]?\d{1,16}$/u.test(value))
+  )
+    return "unreadable";
+  return values.every((value) => /^[+-]?0+$/u.test(value as string)) ? "unused" : "in_use";
+}
+
+/** One card's answers of the daily credit read; `cashback` serves its usage check only and is not stored. */
+export interface VpassCreditAnswers {
+  readonly authori: string;
+  readonly revo: string;
+  readonly cashback?: string | undefined;
+}
+
+const CASHBACK_FIELDS = ["balanceAllKingaku", "balanceVpKingaku", "balanceOtherKingaku"] as const;
+
+/**
+ * Whether the card has a cashback balance carried over to its next bills
+ * (キャッシュバック繰越残高, ADR 0152): Kogane does not collect it. `undefined`
+ * is an answer the run did not get, and one that can't be tied to the run's
+ * card says nothing about it.
+ */
+async function cashbackUsage(
+  run: VpassCardRun,
+  binding: VpassCardBinding,
+  rawJson: string | undefined,
+): Promise<UsageCheckResult> {
+  if (rawJson === undefined || binding.status !== "derived") return "unreadable";
+  const answered = await deriveVpassCardBinding({ ...run, webMeisaiTopRawJson: rawJson });
+  if (answered.status !== "derived" || answered.token !== binding.token) return "unreadable";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return "unreadable";
+  }
+  const bean = objectField(
+    objectField(objectField(parsed, "body"), "content"),
+    "VmValueShokaiDisplayServiceBean",
+  );
+  const values = CASHBACK_FIELDS.map((field) => objectField(bean, field));
+  if (objectField(objectField(parsed, "header"), "loginFlg") !== true) return "unreadable";
+  if (!values.every((value) => typeof value === "string" && /^\d[\d,]{0,20}$/u.test(value)))
+    return "unreadable";
+  return values.every((value) => /^0+$/u.test(value as string)) ? "unused" : "in_use";
+}
+
 /** An independent per-card daily snapshot run, preserving the existing binding contract. */
 export async function vpassCreditRunPlan(
   run: VpassCardRun,
-  credit: { readonly authori: string; readonly revo: string },
+  credit: VpassCreditAnswers,
 ): Promise<PersistRunPlan> {
   const binding = await deriveVpassCardBinding(run);
   if (binding.status === "derived") {
@@ -705,6 +792,24 @@ export async function vpassCreditRunPlan(
       runId: `${run.sessionRunId}-credit-${run.cardLabel}`,
       acquisitionSessionRef: run.sessionRunId,
       coverageStatus: "complete",
+      reports: [
+        ...base.run.reports,
+        usageCheckReport(
+          "installment-balance",
+          creditUsage(credit.authori, ["divisionBalance"]),
+          run.cardLabel,
+        ),
+        usageCheckReport(
+          "cashing-balance",
+          creditUsage(credit.authori, CASHING_FIELDS),
+          run.cardLabel,
+        ),
+        usageCheckReport(
+          "cashback-balance",
+          await cashbackUsage(run, binding, credit.cashback),
+          run.cardLabel,
+        ),
+      ],
       units: base.run.units.map((unit) =>
         unit.unitKey === run.cardLabel
           ? { ...unit, artifactCount: 5, coverageStatus: "complete" as const }
@@ -725,7 +830,7 @@ export async function vpassCreditRunPlan(
 export async function persistCreditRun(
   bucket: R2BucketLike,
   run: VpassCardRun,
-  credit: { readonly authori: string; readonly revo: string },
+  credit: VpassCreditAnswers,
 ): Promise<PersistRunResult> {
   return persistRun(bucket, await vpassCreditRunPlan(run, credit));
 }

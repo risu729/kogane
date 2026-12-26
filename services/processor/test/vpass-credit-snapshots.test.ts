@@ -112,6 +112,7 @@ async function collect(day: number) {
             ...revo(`+${100000 + selected + day}`),
             header: envelope({}, selected).header,
           });
+        if (path.includes("/vmvalue/vmvalue_shokai/")) return Response.json(envelope({}, selected));
         throw new Error("unexpected_synthetic_route");
       },
       { preconnect: () => {} },

@@ -42,6 +42,8 @@ import {
   type TerminalTransformation,
   type TerminalUnit,
   sha256Hex,
+  usageCheckReport,
+  type UsageCheckResult,
 } from "../../../packages/collection/src/index";
 
 export const SOURCE = "sony-bank";
@@ -63,6 +65,8 @@ export interface SharedRunInput {
   readonly transactionCount: number | null;
   readonly artifacts: readonly RawArtifact[];
   readonly failures: readonly CollectionFailure[];
+  /** The session's core run, whose overall balance answers the usage check; a supplement's is not. */
+  readonly core?: boolean;
   /**
    * Where a core run stopped, when a core step threw (ADR 0099, amendment
    * 2026-11-18). The artifacts are then exactly those of `completed`.
@@ -334,6 +338,72 @@ function assertStoppedCoreScope(
   }
 }
 
+/** Every product row the overall balance states: assets 001 to 011, loans 012 to 015. */
+const PRODUCT_TYPES: readonly string[] = Array.from({ length: 15 }, (_, index) =>
+  String(index + 1).padStart(3, "0"),
+);
+
+/** The dashboard's product rows Kogane collects: yen and foreign ordinary deposits. */
+const COLLECTED_PRODUCTS: ReadonlySet<unknown> = new Set(["001", "003"]);
+
+/**
+ * Funds and FX margin: with neither account opened, their hidden rows always
+ * say that no balance was obtained.
+ */
+const UNOPENED_PRODUCTS: ReadonlySet<unknown> = new Set(["008", "010"]);
+
+/**
+ * Whether the overall balance shows a product Kogane does not collect (ADR
+ * 0152): a time, installment or structured deposit, a fund, FX or a loan. The
+ * bank's page shows the rows whose display flag is `"1"` and no others; the
+ * acquisition flag only says whether a shown balance could be read
+ * (docs/sources/sony-bank.md, 2026-12-24).
+ */
+function otherProductUsage(artifacts: readonly RawArtifact[]): UsageCheckResult {
+  const body = artifacts.find((artifact) => artifact.dataset === "gross-balance")?.body;
+  if (typeof body !== "string") return "unreadable";
+  let parsed: Record<string, unknown> | null;
+  try {
+    parsed = JSON.parse(body) as Record<string, unknown> | null;
+  } catch {
+    return "unreadable";
+  }
+  const { assetBalAcTypTyp: assets, loanBalAcTypTyp: loans, errors } = parsed ?? {};
+  if (!Array.isArray(assets) || !Array.isArray(loans)) return "unreadable";
+  const rows = [
+    ...assets.map((row: Record<string, unknown> | null) => ({
+      type: row?.["assetGrsBalanceAccountType"],
+      shown: row?.["assetItmDispFlg"],
+      obtained: row?.["assetAcqRsltFlg"],
+      balance: row?.["assetBalance"],
+    })),
+    ...loans.map((row: Record<string, unknown> | null) => ({
+      type: row?.["loanGrsBalanceAccountType"],
+      shown: row?.["loanItmDispFlg"],
+      obtained: row?.["loanAcqRsltFlg"],
+      balance: row?.["loanBalance"],
+    })),
+  ];
+  const products = rows.filter((row) => !COLLECTED_PRODUCTS.has(row.type));
+  if (products.some((row) => row.shown === "1")) return "in_use";
+  // Only the whole list can say that nothing else is held.
+  if (
+    !Array.isArray(errors) ||
+    errors.length > 0 ||
+    rows.length !== PRODUCT_TYPES.length ||
+    !PRODUCT_TYPES.every((type) => rows.some((row) => row.type === type))
+  )
+    return "unreadable";
+  return products.every(
+    (row) =>
+      row.shown === "0" &&
+      row.balance === "0" &&
+      (row.obtained === "1" || UNOPENED_PRODUCTS.has(row.type)),
+  )
+    ? "unused"
+    : "unreadable";
+}
+
 /** Build the persist plan for a finished run. Pure apart from hashing. */
 export async function sonyBankRunPlan(input: SharedRunInput): Promise<PersistRunPlan> {
   const outcome = providerOutcome(input.status);
@@ -458,6 +528,7 @@ export async function sonyBankRunPlan(input: SharedRunInput): Promise<PersistRun
       outcome,
       ...(errorCode === undefined ? {} : { safeErrorCode: errorCode }),
     },
+    ...(input.core ? [usageCheckReport("other-products", otherProductUsage(input.artifacts))] : []),
   ];
 
   const operationId = identifier(input.operationId, "shared_operation_id_invalid");
