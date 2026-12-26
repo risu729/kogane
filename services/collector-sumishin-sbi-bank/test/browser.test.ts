@@ -34,6 +34,7 @@ import {
 
 const PAGES = "https://www.netbk.co.jp/contents/pages/";
 const LOGIN = PAGES + "wpl010101E/i010101CT/DI01010240";
+const HOME = PAGES + homePath.slice("/contents/pages/".length).split("?")[0]!;
 const STATEMENT = PAGES + "wpl020201/i020201CT/DI02020100";
 const MEMO = apiHost + "wpl020201/v2/doDecideMemoEdit";
 /** Another site's address that sends a request on to the bank. */
@@ -163,7 +164,7 @@ beforeEach(() => {
   lines.length = 0;
   pages = {
     [LOGIN]: LOGIN_PAGE,
-    [PAGES + homePath.slice("/contents/pages/".length).split("?")[0]!]: "<h1>ホーム</h1>",
+    [HOME]: "<h1>ホーム</h1>",
     [PAGES + "wpl020101A/i020101CT/DI02010105"]: dataPage("wpl020101A/v1/doInit"),
     [STATEMENT]: STATEMENT_PAGE,
     [PAGES + "wpl021103/i021103CT/DI02110300"]: dataPage("wpl021103/v1/doShow", "POST"),
@@ -496,6 +497,11 @@ for (const [kind, shown] of [
 
 test("the owner passes the check, and a new browser with the cookies meets none", async () => {
   const shown = dialog("電話着信認証", "<a>この番号で着信する</a>");
+  // The home page also asks for a change, which must not leave.
+  pages[HOME] = `<h1>ホーム</h1><script>
+    setInterval(() => fetch("${MEMO}", { method: "POST" }).catch(() => {}), 50);
+  </script>`;
+  api["wpl020201/v2/doDecideMemoEdit"] = () => ({});
   // What the owner does sends a request no list has, and the bank then marks the browser.
   pages[LOGIN] = LOGIN_PAGE.replace(
     "location.href = (await response.json()).next;",
@@ -504,8 +510,9 @@ test("the owner passes the check, and a new browser with the cookies meets none"
     document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(shown)});
     setTimeout(async () => {
       await fetch("${apiHost}login/v1/doTelCertification", { method: "POST" });
-      document.cookie = "device=synthetic-device; domain=netbk.co.jp; path=/; max-age=9999; secure";
-      document.cookie = "own=synthetic-own; path=/; max-age=9999";
+      document.cookie = "device=synthetic-device; domain=netbk.co.jp; path=/; max-age=999999; secure";
+      document.cookie = "own=synthetic-own; path=/; max-age=999999";
+      document.cookie = "short=synthetic-short; path=/; max-age=9999";
       document.cookie = "visit=synthetic-visit; path=/";
       location.href = next;
     }, 1500);`,
@@ -514,23 +521,28 @@ test("the owner passes the check, and a new browser with the cookies meets none"
   let kept: Cookies = [];
   const owner = {
     signal: new AbortController().signal,
-    keep: (cookies: Cookies) => void (kept = cookies),
+    keep: (cookies: Cookies | "unread") => void (kept = cookies === "unread" ? [] : cookies),
   };
   const first = await open(signs, undefined, { owner });
   expect(await first.signIn()).toBeGreaterThan(0);
   expect(arrived).toContain(`POST ${apiHost}login/v1/doTelCertification`);
-  captureBalance(await first.balance());
+  expect(["check-call", "owner-passed"].map(counted)).toEqual([[1], [1]]);
   // Only the reads are left once the owner is through.
   arrived = [];
+  lines.length = 0;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(arrived).toEqual([]);
+  expect(traceText(lines)).toContain("doDecideMemoEdit");
+  captureBalance(await first.balance());
   await first.close();
   expect(kept.map(({ name, domain }) => [name, domain]).sort()).toEqual([
     ["device", ".netbk.co.jp"],
     ["own", "www.netbk.co.jp"],
   ]);
-  expect(["check-call", "owner-passed", "cookies-kept"].map(counted)).toEqual([[1], [1], [2]]);
+  expect(counted("cookies-kept")).toEqual([2]);
   const second = await open(signs, undefined, { cookies: kept });
   expect(await second.signIn()).toBe(0);
-  expect(counted("check-call")).toEqual([1]);
+  expect(counted("check-call")).toEqual([]);
   await second.close();
   expect(closed).toBe(2);
   expect(traceText(lines)).not.toMatch(/synthetic-|device/u);

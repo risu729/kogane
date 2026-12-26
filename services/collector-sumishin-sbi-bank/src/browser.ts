@@ -21,6 +21,8 @@ const NAV = { waitUntil: "domcontentloaded" as const, timeout: 30_000 };
 const DRAWN_MS = 700;
 /** How long a run waits for the owner to pass the bank's further check. */
 const OWNER_MS = 360_000;
+/** Only cookies that would still be there for the next day's run are kept. */
+const NEXT_RUN_MS = 25 * 3_600_000;
 /** The checks the owner passes with a call or a message to a registered number. */
 const OWNER_CHECKS = ["call", "code", "sms-code"];
 type Trace = ReturnType<typeof createTrace>;
@@ -43,7 +45,7 @@ export interface Visit {
   owner?: {
     signal: AbortSignal;
     /** Called on closing if the owner passed a check, with what the bank left. */
-    keep(cookies: Cookies): void;
+    keep(cookies: Cookies | "unread"): void;
   };
   /** The cookies of an earlier browser. */
   cookies?: Cookies;
@@ -147,11 +149,17 @@ async function answerTo(...request: Parameters<typeof answered>): Promise<Answer
   };
 }
 
-/** The cookies of the bank that outlive the browser. Never log or store them. */
+/** The cookies of the bank that the next day's run would still have. Never log
+ * or store them. */
 async function lastingCookies(tab: CDPSession): Promise<Cookies> {
   const { cookies } = await tab.send("Network.getAllCookies");
   return cookies
-    .filter(({ domain, session }) => !session && /(?:^|\.)netbk\.co\.jp$/u.test(domain))
+    .filter(
+      ({ domain, session, expires }) =>
+        !session &&
+        expires * 1000 > Date.now() + NEXT_RUN_MS &&
+        /(?:^|\.)netbk\.co\.jp$/u.test(domain),
+    )
     .map(({ name, value, domain, path, secure, httpOnly, sameSite, expires }) => ({
       name,
       value,
@@ -230,7 +238,7 @@ export async function openSession(
   let beforeClose = async () => {};
   const close = () =>
     step(trace, "browser-close", "browser-unavailable", async () => {
-      await beforeClose().catch(() => trace.count("cookies-unread", 1));
+      await beforeClose();
       await browser.close();
     });
   // Why no signature was given. The page only sees that none came.
@@ -341,8 +349,8 @@ export async function openSession(
               trace.count("owner-passed", passed ? 1 : 0);
               if (passed) {
                 beforeClose = async () => {
-                  const cookies = await lastingCookies(tab);
-                  trace.count("cookies-kept", cookies.length);
+                  const cookies = await lastingCookies(tab).catch(() => "unread" as const);
+                  if (cookies !== "unread") trace.count("cookies-kept", cookies.length);
                   keep(cookies);
                 };
                 return Date.now() - since;

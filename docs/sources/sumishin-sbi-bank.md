@@ -435,10 +435,11 @@ The trial comes before any storage: in one requested run
 [the owner passes the check by hand](../../services/collector-sumishin-sbi-bank/README.md#the-owners-check-trial),
 and the same run then signs in from a second browser with the first one's
 cookies. Browser Run gave each of four sessions, 12 seconds apart, another IP
-address on 2026-12-26, so the second browser differs from the first as the next
-day's would. If the bank asks again, the attempt ends and nothing is stored. If
-it does not, the cookies get an encrypted store, which needs a key and one more
-check by the owner.
+address on 2026-12-26, so the second browser comes from another address, as the
+next day's would. If the bank asks again, the attempt ends and nothing is
+stored. If it does not, the cookies get an encrypted store, which needs a key
+and one more check by the owner. Only the daily runs after that can show whether
+the bank also trusts the browser the next day.
 
 ### What each sign-in may do
 

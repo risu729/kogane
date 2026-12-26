@@ -80,8 +80,8 @@ async function execute(
         trace,
         how,
       );
-    let kept: Cookies | undefined;
-    const keep = (cookies: Cookies) => void (kept = cookies);
+    let kept: Cookies | "unread" | undefined;
+    const keep = (cookies: Cookies | "unread") => void (kept = cookies);
     const data = await collect(
       startedAt,
       requestedMonths(startedAt, requested),
@@ -115,11 +115,13 @@ async function execute(
     }
     // The owner passed the check once. Does the bank ask a new browser again
     // that has the first one's cookies? They are only in this run's memory.
-    const again =
-      kept && Date.now() - Date.parse(startedAt) < AGAIN_BEFORE_MS
-        ? await signInAgain((proceed) => visit(proceed, { cookies: kept! }), signal)
-        : undefined;
-    return { ...outcome, persistence, ...(again && { again }) };
+    const again = async (cookies: Cookies | "unread") => {
+      if (cookies === "unread") return "cookies-unread";
+      if (!cookies.length) return "no-cookies";
+      if (Date.now() - Date.parse(startedAt) >= AGAIN_BEFORE_MS) return "skipped-late";
+      return signInAgain((proceed) => visit(proceed, { cookies }), signal);
+    };
+    return { ...outcome, persistence, ...(kept && { again: await again(kept) }) };
   });
   console.log(JSON.stringify({ event: "sumishin-sbi-bank-scheduled-collection", ...body }));
   return scheduledResult(body);

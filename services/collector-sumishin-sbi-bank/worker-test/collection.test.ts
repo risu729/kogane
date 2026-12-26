@@ -6,6 +6,7 @@ import { SbiBankFailure, type MemberSession } from "../src/collection";
 import * as providerLogin from "../../../packages/collection/src/provider-login";
 import * as lease from "../../../packages/collection/src/schedule-lease";
 import type { openSession, Visit } from "../src/browser";
+import { persistSumishinSbiBankRun } from "../src/storage";
 import worker, { alarmCollection } from "../src/worker";
 import { balanceAnswer, monthAnswer, pointsAnswer } from "../test/bank";
 
@@ -195,13 +196,16 @@ const COOKIES = [
   },
 ];
 /** The owner passes the check of the first browser, and `next` is the second one's sign-in. */
-const afterOwner = (next: () => Promise<number>, took = 0) => {
+const afterOwner = (
+  next: () => Promise<number>,
+  { took = 0, cookies = COOKIES as typeof COOKIES | "unread" } = {},
+) => {
   const visits: Visit[] = [];
   const launch = async (...[, , , , visit = {}]: Parameters<typeof openSession>) => {
     visits.push(visit);
     const member = await launched();
     if (visit.cookies) return { ...member, signIn: next, balance: vi.fn() };
-    const close = async () => visit.owner?.keep(COOKIES);
+    const close = async () => visit.owner?.keep(cookies);
     const signIn = async () => {
       vi.setSystemTime(Date.now() + took);
       return took;
@@ -213,12 +217,22 @@ const afterOwner = (next: () => Promise<number>, took = 0) => {
 
 test("after the owner's check a new browser with its cookies signs in once", () =>
   quietly(async (logged) => {
-    for (const [next, again] of [
+    for (const [end, again] of [
       [async () => 0, "home"],
       [() => Promise.reject(new SbiBankFailure("verification-required")), "verification-required"],
     ] as const) {
-      const { launch, visits } = afterOwner(next);
-      const result = await alarmCollection(env, true, { launch });
+      const order: string[] = [];
+      const { launch, visits } = afterOwner(() => {
+        order.push("again");
+        return end();
+      });
+      const persist: typeof persistSumishinSbiBankRun = async (...run) => {
+        const saved = await persistSumishinSbiBankRun(...run);
+        order.push("stored");
+        return saved;
+      };
+      const result = await alarmCollection(env, true, { launch, persist });
+      expect(order).toEqual(["stored", "again"]);
       // The stored run does not depend on the second sign-in.
       expect(result.status).toBe("completed");
       expect((await terminalOf(result)).artifacts).toHaveLength(15);
@@ -231,17 +245,24 @@ test("after the owner's check a new browser with its cookies signs in once", () 
     expect(logged()).not.toContain("synthetic-cookie");
   }));
 
-test("no second sign-in without the owner's check, on a schedule or late in the lease", () =>
-  quietly(async () => {
+test("no second sign-in without the owner's check, on a schedule, late or without cookies", () =>
+  quietly(async (logged) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const next = vi.fn(async () => 0);
       const scheduled = afterOwner(next);
       await alarmCollection(env, false, scheduled);
       expect(scheduled.visits).toEqual([{}]);
-      const late = afterOwner(next, 570_000);
-      await alarmCollection(env, true, late);
-      expect(late.visits).toHaveLength(1);
+      for (const [how, reason] of [
+        [{ took: 570_000 }, "skipped-late"],
+        [{ cookies: [] }, "no-cookies"],
+        [{ cookies: "unread" as const }, "cookies-unread"],
+      ] as const) {
+        const { launch, visits } = afterOwner(next, how as Parameters<typeof afterOwner>[1]);
+        await alarmCollection(env, true, { launch });
+        expect(visits).toHaveLength(1);
+        expect(logged()).toContain(`\\"again\\":\\"${reason}\\"`);
+      }
       expect(next).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
