@@ -606,6 +606,13 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       dataset: "credit-snapshot",
     },
     {
+      // In the credit run too (ADR 0105 amendment 2026-12-24).
+      key: "credit/benefit.json",
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "benefit-progress",
+    },
+    {
       // The collector writes its pages as sanitized captures (ADR 0021).
       key: /^months\/\d{6}\/(?:top|answer)-\d{3}\.json$/u,
       role: "sanitized_provider_capture",
@@ -686,7 +693,9 @@ const V8_ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDatasetRule
 /** v7 predates the Vpass credit snapshot routes. */
 const V7_ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDatasetRule[]>> = {
   ...V8_ARTIFACT_DATASETS,
-  vpass: V8_ARTIFACT_DATASETS["vpass"]!.filter((rule) => rule.dataset !== "credit-snapshot"),
+  vpass: V8_ARTIFACT_DATASETS["vpass"]!.filter(
+    (rule) => !["credit-snapshot", "benefit-progress"].includes(String(rule.dataset)),
+  ),
 };
 
 /** v6 predates the retained foreign-cash statement mapping. */

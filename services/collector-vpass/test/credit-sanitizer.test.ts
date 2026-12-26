@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
-import { sanitizedCreditEnvelopeBytes, sanitizedEnvelopeBytes } from "../src/sanitize";
-import { authori, revo } from "../../../packages/parsers/test/fixtures/vpass-credit";
+import {
+  projectedBenefitEnvelopeBytes,
+  sanitizedCreditEnvelopeBytes,
+  sanitizedEnvelopeBytes,
+} from "../src/sanitize";
+import {
+  authori,
+  benefitCapture,
+  mysetAnswer,
+  revo,
+} from "../../../packages/parsers/test/fixtures/vpass-credit";
 import { vpassCreditRunPlan } from "../src/shared-collection";
 import { envelope } from "../../../packages/parsers/test/fixtures/vpass-credit";
 test("credit sanitizer keeps Authori financial data and precision while removing auth and card references", () => {
@@ -24,6 +33,15 @@ test("credit sanitizer keeps Authori financial data and precision while removing
   const old = new TextDecoder().decode(sanitizedEnvelopeBytes(raw, "credit_json_invalid"));
   expect(old).toContain('"AuthoriShokaiDisplayServiceBean":"<redacted-vpass-sensitive>"');
 });
+test("benefit projection keeps the meter and drops the contract, its dates and the settings", () => {
+  const stored = (value: unknown) =>
+    JSON.parse(
+      new TextDecoder().decode(projectedBenefitEnvelopeBytes(JSON.stringify(value))),
+    ) as unknown;
+  expect(stored(mysetAnswer())).toEqual(benefitCapture());
+  expect(stored(mysetAnswer(null))).toEqual(benefitCapture(null));
+  expect(() => stored({ ...mysetAnswer(), body: { content: {} } })).toThrow("benefit_json_invalid");
+});
 test("snapshot run keeps the existing card-NNN plus durable-binding unit shape", async () => {
   const run = {
     sessionRunId: "synthetic-session",
@@ -41,7 +59,7 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
     webMeisaiTopRawJson: JSON.stringify(envelope({})),
     months: {},
   };
-  const plan = await vpassCreditRunPlan(run, {
+  const { plan } = await vpassCreditRunPlan(run, {
     authori: JSON.stringify(authori()),
     revo: JSON.stringify(revo()),
   });
@@ -52,6 +70,33 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
       revo: JSON.stringify(wrongCard),
     }),
   ).rejects.toThrow("credit_binding_mismatch");
+  const answers = { authori: JSON.stringify(authori()), revo: JSON.stringify(revo()) };
+  const { plan: withBenefit, benefitFailure } = await vpassCreditRunPlan(run, {
+    ...answers,
+    benefit: JSON.stringify(mysetAnswer()),
+  });
+  expect(benefitFailure).toBeNull();
+  expect(withBenefit.run.units[0]).toMatchObject({ artifactCount: 6, coverageStatus: "complete" });
+  expect(
+    withBenefit.run.transformations.find((row) => row.outputArtifactKey === "credit/benefit.json"),
+  ).toMatchObject({ transformerId: "vpass-benefit-projection", transformerVersion: "v1" });
+  const hidden = (meter: Record<string, unknown>) => {
+    const answer = mysetAnswer(null);
+    Object.assign(answer.body.content.MysetInfoDisplayServiceBean.UseMeterAreaDisplayVo, meter);
+    return JSON.stringify(answer);
+  };
+  // Another card's answer, one without the meter or a hidden one with fields costs only the benefit capture.
+  for (const [benefit, benefitFailure] of [
+    [JSON.stringify(mysetAnswer("123456", 2)), "card_mismatch"],
+    [JSON.stringify(envelope({})), "answer_invalid"],
+    [hidden({ usageAmount: "123456" }), "answer_invalid"],
+    [hidden({ newField: "1" }), "answer_invalid"],
+    [undefined, "not_read"],
+  ] as const)
+    expect(await vpassCreditRunPlan(run, { ...answers, benefit })).toEqual({
+      plan,
+      benefitFailure,
+    });
   expect(plan.run.runId).toBe("synthetic-session-credit-card-001");
   expect(plan.run.acquisitionSessionRef).toBe("synthetic-session");
   expect(plan.run.units).toHaveLength(2);
@@ -76,7 +121,7 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
         revo: JSON.stringify(revo()),
         cashback,
       })
-    ).run;
+    ).plan.run;
     return Object.fromEntries(
       reports
         .filter((report) => report.reportKind === "usage-check")

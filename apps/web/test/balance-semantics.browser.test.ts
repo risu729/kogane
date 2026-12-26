@@ -95,6 +95,7 @@ const latest = [
     instrument: "V_POINT",
     as_of: null,
   },
+  row(110, "vpass", "vpass-benefit-progress", "reported_benefit_spending_yen", "9000"),
 ];
 const history = [row(101), row(102, undefined, undefined, "yen_deposit_savings_balance")].map(
   (value) => ({ ...value, superseded_by_parse_run_id: null, parse_status: "succeeded" }),
@@ -257,10 +258,15 @@ describe.if(runnable)("balance meaning and evidence display", () => {
         ).toBe("rgb(37, 43, 41)");
         const earned = page.locator('section[aria-labelledby="balance-period-totals"]');
         expect(await earned.innerText()).toContain("先月の獲得ポイント");
-        expect(await earned.innerText()).toContain("先月分（対象年月は未特定）");
-        expect(await earned.locator("tbody .col-amount").innerText()).toBe(
+        expect(await earned.locator("tbody .col-amount").allInnerTexts()).toEqual([
           "88 V_POINT (minor units)",
-        );
+          "9,000 JPY",
+        ]);
+        // Only V Point's amount is last month's; the benefit's date is stated.
+        const dates = await earned.locator("tbody .col-dates").allInnerTexts();
+        expect(dates[0]).toContain("先月分（対象年月は未特定）");
+        expect(dates[1]).toContain("2026-09-08");
+        expect(dates[1]).not.toContain("先月分");
         if (process.env["BALANCE_REVIEW_SCREENSHOTS"])
           await page.screenshot({
             path: join(process.env["BALANCE_REVIEW_SCREENSHOTS"], `balance-semantics-${width}.png`),

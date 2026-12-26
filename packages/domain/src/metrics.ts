@@ -737,6 +737,23 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
       ),
     ),
   ),
+  entry([balance("vpass", "vpass-benefit-progress", ["reported_benefit_spending_yen"])], {
+    metricId: "vpass.reported-benefit-spending-yen",
+    measurementKind: "period-total",
+    subjectKind: "account",
+    unitDimension: "currency",
+    signMeaning: "unsigned",
+    timeBasis: "period",
+    aggregationRule: "non-additive",
+    overlapGroup: "vpass:benefit-progress",
+    sourceAuthority: "provider-reported",
+    legacyBalance: {
+      kind: "period_total",
+      measurementKind: "period_total",
+      assetClass: "unknown",
+      timeBasis: "unknown",
+    },
+  }),
   ...(["outstanding", "repayment"] as const).map((measure) =>
     entry([balance("vpass", "vpass-credit-snapshot", [`reported_revolving_${measure}_yen`])], {
       metricId: `vpass.reported-revolving-${measure}-yen`,

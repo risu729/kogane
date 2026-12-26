@@ -212,6 +212,14 @@ const SAMPLES: readonly Sample[] = [
     dataset: "credit-snapshot",
     unitKey: "card-001",
   })),
+  {
+    source: "vpass",
+    artifactKey: "credit/benefit.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "benefit-progress",
+    unitKey: "card-001",
+  },
   ...(["csv", "pdf", "ofx"] as const).map((kind) => ({
     source: "myjcb",
     artifactKey: `conn-a/credit-document-2098-01.${kind}`,
@@ -1005,7 +1013,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   "sumishin-sbi-bank": ["activity", "balance"],
   "v-point": ["balance-info", "smfg-point", "history-page-0001"],
   "v-point-pay": ["notification-event"],
-  vpass: ["statement-page", "credit-snapshot"],
+  vpass: ["statement-page", "credit-snapshot", "benefit-progress"],
   wester: ["points-balance"],
 };
 
@@ -1491,7 +1499,11 @@ describe("the registration dataset table (ADR 0022)", () => {
 });
 
 test("Vpass credit routes map only under v8; statement and binding descriptors retain their earlier meanings", () => {
-  for (const kind of ["authori", "revo"]) {
+  for (const [kind, dataset] of [
+    ["authori", "credit-snapshot"],
+    ["revo", "credit-snapshot"],
+    ["benefit", "benefit-progress"],
+  ] as const) {
     const artifact = {
       artifactKey: `credit/${kind}.json`,
       role: "sanitized_provider_capture",
@@ -1499,7 +1511,7 @@ test("Vpass credit routes map only under v8; statement and binding descriptors r
     };
     for (const version of REGISTRATION_CONTRACT_VERSIONS.slice(0, 7))
       expect(artifactDataset("vpass", artifact, version)).toBeNull();
-    expect(artifactDataset("vpass", artifact)).toBe("credit-snapshot");
+    expect(artifactDataset("vpass", artifact)).toBe(dataset);
     expect(artifactDataset("vpass", { ...artifact, role: "provider_response" })).toBeNull();
   }
 });

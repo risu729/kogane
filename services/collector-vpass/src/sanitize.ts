@@ -211,6 +211,61 @@ function creditDataKey(key: string): boolean {
 export const VPASS_CREDIT_SANITIZER_ID = "vpass-credit-json-sanitizer";
 export const VPASS_CREDIT_SANITIZER_VERSION = "v1";
 
+export const VPASS_BENEFIT_PROJECTION_ID = "vpass-benefit-projection";
+export const VPASS_BENEFIT_PROJECTION_VERSION = "v1";
+const BENEFIT_METER_KEYS = [
+  "displayPattern",
+  "annualCode",
+  "annual",
+  "usageAmount",
+  "totalStartDate",
+  "totalEndDate",
+  "pointGrantDate",
+  "inquiryDate",
+  "createDate",
+] as const;
+
+function pick(value: JsonObject, keys: readonly string[]): { [key: string]: JsonValue } {
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const child = value[key];
+      return child === null || ["string", "number", "boolean"].includes(typeof child)
+        ? [[key, child as JsonValue]]
+        : [];
+    }),
+  );
+}
+
+/**
+ * The yearly benefit meter of the card settings answer. That answer also holds
+ * a contract number, contract dates and the card's settings, so the stored
+ * bytes are only the fields named here. A field that is missing stays missing
+ * and the parser refuses the capture.
+ */
+export function projectedBenefitEnvelopeBytes(rawJson: string): Uint8Array {
+  const root = parseEnvelope(rawJson, "benefit_json_invalid");
+  const header = objectAt(root, "header");
+  const bean = objectAt(root, "body", "content", "MysetInfoDisplayServiceBean");
+  const meter = objectAt(bean, "UseMeterAreaDisplayVo");
+  if (header === null || bean === null || meter === null)
+    throw new VpassSanitizeError("benefit_json_invalid");
+  // The projection would hide what a hidden meter holds, and an empty one
+  // replaces the card's earlier progress.
+  if (bean["useMeterInfoAreaDisplayFlag"] !== "1" && Object.keys(meter).length > 0)
+    throw new VpassSanitizeError("benefit_json_invalid");
+  return encodeCanonical({
+    header: pick(header, ["resultCode", "transitTo", "loginFlg"]),
+    body: {
+      content: {
+        MysetInfoDisplayServiceBean: {
+          ...pick(bean, ["useMeterInfoAreaDisplayFlag", "useMeterInfoAreaDataStatus"]),
+          UseMeterAreaDisplayVo: pick(meter, BENEFIT_METER_KEYS),
+        },
+      },
+    },
+  });
+}
+
 /** Credit-only sanitizer: retain observed financial fields, redact credentials and identifiers. */
 export function sanitizedCreditEnvelopeBytes(rawJson: string, code: string): Uint8Array {
   const sanitized = sanitizeJson(parseEnvelope(rawJson, code), false, true);

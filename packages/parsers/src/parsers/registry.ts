@@ -1,5 +1,6 @@
 import { sonyBankDocumentMetadata } from "./sony-document-metadata.ts";
 import { sonyBankRealisedGains } from "./sony-realised-gains.ts";
+import { vpassBenefitProgress } from "./vpass-benefit.ts";
 import { vpassCreditSnapshot } from "./vpass-credit.ts";
 import { sbiIncomePayments, sbiRealisedGains } from "./sbi-income-history.ts";
 import type { Parser } from "../types.ts";
@@ -165,6 +166,7 @@ export const PARSERS: readonly Parser[] = [
   vPointPayNotificationEvent,
   vpassStatementPage,
   vpassCreditSnapshot,
+  vpassBenefitProgress,
   recruitPointBalances,
   jmbMileageBalance,
   jmbMileageActivity,

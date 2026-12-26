@@ -1,6 +1,11 @@
 import { sonyBankRealisedGains } from "../src/parsers/sony-realised-gains.ts";
+import { vpassBenefitProgress } from "../src/parsers/vpass-benefit.ts";
 import { vpassCreditSnapshot } from "../src/parsers/vpass-credit.ts";
-import { authori as creditAuthori, revo as creditRevo } from "./fixtures/vpass-credit.ts";
+import {
+  authori as creditAuthori,
+  benefitCapture,
+  revo as creditRevo,
+} from "./fixtures/vpass-credit.ts";
 // Synthetic inputs for the parser coverage contract (design review D01).
 //
 // Every case is built here from code, never from data/. The expected
@@ -529,6 +534,18 @@ const VPASS_CREDIT: ContractParser = {
   ],
 };
 
+const benefitMeta = meta("vpass", "benefit-progress", {
+  artifactKey: "credit/benefit.json",
+  fetchUnitKey: "card-001",
+});
+const VPASS_BENEFIT: ContractParser = {
+  parser: vpassBenefitProgress,
+  cases: [
+    { name: "amount-so-far", artifact: benefitMeta, bytes: json(benefitCapture()) },
+    { name: "no-benefit", artifact: benefitMeta, bytes: json(benefitCapture(null)) },
+  ],
+};
+
 export const CONTRACT_PARSERS: ContractParser[] = [
   cases(
     jmbMileageBalance,
@@ -837,6 +854,7 @@ export const CONTRACT_PARSERS: ContractParser[] = [
     },
   ),
   VPASS_CREDIT,
+  VPASS_BENEFIT,
   cases(
     moneyForwardDetailBalances,
     meta("moneyforward-me", "account-detail", {

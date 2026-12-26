@@ -18,3 +18,36 @@ export function revo(outstanding = "+123456") {
     userName: "Synthetic person", cardName: "Synthetic card", revoMonthlyKinFlag: 0, revoAnnaiCode: "0", totalLimit: 70, hensaiAmount: "+10000", courseExplanation: "", revoPayCoursePtn: "0", revoPaymentCode: "0",
   }, Condition: { RiyouHouhouMsg: { value: "" } }, ContextRootServiceBean: { contextRootInfo: {} } });
 }
+/** The card settings answer, with the fields the collector drops. */
+export function mysetAnswer(usageAmount: string | null = "123456", card = 1) {
+  return envelope({ MysetInfoDisplayServiceBean: {
+    opeCustomerFlag: "0",
+    useMeterInfoAreaDisplayFlag: usageAmount === null ? "0" : "1",
+    useMeterInfoAreaDataStatus: usageAmount === null ? "" : "00",
+    UseMeterAreaDisplayVo: usageAmount === null ? {} : {
+      cardNyukaiDate: "20980401", displayPattern: "1", annualCode: "1", annual: "1", usageAmount,
+      pointGrantDate: "20990531", totalStartDate: "20980501", totalEndDate: "20990430",
+      contentPublishStartDate: "20980501", contentPublishEndDate: "20990430",
+      inquiryDate: "20990101", createDate: "20990101030000",
+      directContractNum: "synthetic-contract", debitContractDate: "20980401", regularAnnualFee: "5500",
+      annualFeeWithdrawalDate: "20990426", annualFeeStatus: "00", cpCode: "",
+    },
+    familyPlanInfoAreaDisplayFlag: "0", FamilyPlanInfoAreaDisplayVo: {},
+    PaymentMethodAreaDisplayVo: { revoPaymentCode: "00" },
+  } }, card);
+}
+/** The bytes the collector stores for `mysetAnswer`. */
+export function benefitCapture(usageAmount: string | null = "123456") {
+  return {
+    header: { resultCode: 0 as unknown, transitTo: "", loginFlg: true },
+    body: { content: { MysetInfoDisplayServiceBean: {
+      useMeterInfoAreaDisplayFlag: usageAmount === null ? "0" : "1",
+      useMeterInfoAreaDataStatus: usageAmount === null ? "" : "00",
+      UseMeterAreaDisplayVo: (usageAmount === null ? {} : {
+        displayPattern: "1", annualCode: "1", annual: "1", usageAmount,
+        totalStartDate: "20980501", totalEndDate: "20990430", pointGrantDate: "20990531",
+        inquiryDate: "20990101", createDate: "20990101030000",
+      }) as Record<string, unknown>,
+    } } },
+  };
+}

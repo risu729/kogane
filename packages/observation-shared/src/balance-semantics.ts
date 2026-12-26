@@ -88,6 +88,12 @@ export function classifyBalance(input: BalanceSemanticInput): BalanceSemantic {
   }
   const matches = (source: string, parser: string, metrics: string[]) =>
     input.sourceId === source && input.parserName === parser && metrics.includes(input.metric);
+  if (matches("vpass", "vpass-benefit-progress", ["reported_benefit_spending_yen"]))
+    return result(
+      "period_total",
+      "特典達成状況 現在の累計金額",
+      "カードの特典の対象期間に数えられた利用額です。残高でも請求額でもなく、加算しません。",
+    );
   if (matches("yodobashi", "yodobashi-balance", ["displayed_yodobashi_gold_points"]))
     return result(
       "asset",

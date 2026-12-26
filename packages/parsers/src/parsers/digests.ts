@@ -242,6 +242,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "5cca9f126be4da0422bfe1dab6407f450ca73920dee19adfd2ce94fa81db6c0d",
     "poc/observation-pipeline/src/parsers/v-point.ts":
       "67e8b851360f2da7046967231407dfe2e0c01ee87e58a670d7a1f355efe2bb7d",
+    "poc/observation-pipeline/src/parsers/vpass-benefit.ts":
+      "ff34a9217b5b71839d54792c8d78ac7a7a47979271ab6dd690bd64631a895697",
     "poc/observation-pipeline/src/parsers/vpass-credit.ts":
       "2c2fa509b9df39c75c854adca077284ef02b34c834cfc7caf5a524eb407b62d7",
     "poc/observation-pipeline/src/parsers/vpass.ts":
@@ -1588,6 +1590,20 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/parsers/v-point.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "vpass-benefit-progress": {
+      version: "1.0.0",
+      codeDigest: "bcb6b3c3f9bdc2e96f781a0738de4a591965920dddc9f4a5479cfa6b65903b52",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/parsers/vpass-benefit.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },

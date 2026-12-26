@@ -1,0 +1,35 @@
+{
+  "vpass-benefit-progress": {
+    "amount-so-far": {
+      "observations": [
+        {
+          "kind": "balance",
+          "sourceAccount": "vpass:card-001",
+          "metric": "reported_benefit_spending_yen",
+          "amountText": "123456",
+          "amountScale": 0,
+          "instrument": "JPY",
+          "asOf": "2098-12-30",
+          "rawLocator": "json:$.body.content.MysetInfoDisplayServiceBean.UseMeterAreaDisplayVo.usageAmount",
+          "extra": {
+            "displayPattern": "1",
+            "annualCode": "1",
+            "annual": "1",
+            "_kogane": {
+              "nonAdditive": true,
+              "periodStart": "2098-05-01",
+              "periodEnd": "2099-04-30",
+              "pointGrantDate": "2099-05-31",
+              "inquiryDate": "2099-01-01"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "no-benefit": {
+      "observations": [],
+      "warnings": []
+    }
+  }
+}
