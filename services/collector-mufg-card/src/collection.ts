@@ -57,7 +57,7 @@ export type MonthPage =
   | {
       state: "bill";
       view: Record<string, unknown>;
-      /** `当月ご請求額`, digits only. */
+      /** `当月ご請求額` without its separators, with `-` when it is below zero. */
       total: string;
       otherMethods: UsageCheckResult;
     };

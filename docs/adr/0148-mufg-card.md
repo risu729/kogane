@@ -302,19 +302,25 @@ saw both on one card: every line has a blank note, and some have a `-`.
 
 - Keep refusing such months. Every bill of that card would stay unread.
 - Give a negative line a status of its own, as EPOS does with
-  `reported-cancellation`. EPOS states a cancellation day; this page states no
-  reason, and a discount would look the same.
+  `reported-cancellation`. EPOS states a cancellation day. The provider's
+  [public FAQ](../sources/mufg-card.md#2026-08-26-utc--public-research) says
+  that refunds appear as negatives, but this page states no reason, and a
+  discount would look the same.
 - Keep the line with its sign and conclude nothing. Chosen.
 
-**Decision.** A usage line and a billed amount may have a half-width `-` in
-front of a number that is not zero. The sign is the provider's: a negative line
+**Decision.** A usage line and the overview's confirmed amount may have a
+half-width `-` in front of a number that is not zero. For the overview this is
+inferred from the month page, which shows the same bill; the provisional amount
+still takes no sign. The sign is the provider's: a negative line
 lowers the bill. The status stays `reported-usage`. A blank note is admitted and
 reported as `null`. The check that the lines add up to `当月ご請求額` counts the
 sign, so a sign that was read wrongly refuses the month. A payment count other
 than `１`, another note and every overseas cell still refuse the month.
 
-The log's list of words gets those an error page may use. A payment count is
-shown as it is when the whole cell is one of a few short words, such as `ﾘﾎﾞ`.
+The log's list of words gets those an error page may use, for text outside table
+cells and links only, because a shop can have such a name. In the `支払回数`
+column of the usage table, and nowhere else, a cell that is exactly one of a few
+short words, such as `ﾘﾎﾞ`, is shown as it is.
 
 **Consequences.** A refund is not linked to the purchase it belongs to. Results
 of 1.0.2 stay in use, for the reason given in the amendment above.

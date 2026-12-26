@@ -33,7 +33,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/moppy.ts":
       "08a52e90c11a9199d665eea2104282dab2c027d4286321858640e2f5699b4f0a",
     "packages/domain/src/mufg-card.ts":
-      "06c9763cace03746e052404993640b9a89985beaf7261a61db7fa1c98cff79d6",
+      "a933d62a8def1a78c662c5526354d434c58c1590ebcc0eb62dd379647634e658",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
@@ -612,7 +612,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "mufg-card-billing-overview": {
       version: "1.0.3",
-      codeDigest: "aebe29ef239035619002ac865847347184b131414ccbf9af49850c0e9eec6122",
+      codeDigest: "877d951173e314975c62dbba5533835bb820033db94a0e21b16ccc7c9e2e3d53",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -630,7 +630,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     },
     "mufg-card-confirmed-usage": {
       version: "1.0.3",
-      codeDigest: "aebe29ef239035619002ac865847347184b131414ccbf9af49850c0e9eec6122",
+      codeDigest: "877d951173e314975c62dbba5533835bb820033db94a0e21b16ccc7c9e2e3d53",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

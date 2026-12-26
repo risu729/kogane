@@ -4337,6 +4337,6 @@ An empty or unrecognized shape cannot retire a prior snapshot. Since 1.0.1 a
 usage line counts the full-width `１` payment and has a month note such as
 `１月分`, which is not interpreted. Since 1.0.2 a day or a note's month is read
 with or without its leading zero, and the note is given without it. Since 1.0.3
-the note can be blank (`null`), and a usage line or a billed amount can be
+the note can be blank (`null`), and a usage line or the confirmed amount can be
 negative, as the page shows it. The status of such a line stays
 `reported-usage`, because the page does not say why it lowers the bill.

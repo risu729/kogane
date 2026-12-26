@@ -135,19 +135,10 @@ test("unknown amounts stay unknown and swapped states or ambiguous days are refu
     [],
     [...valid.bills].reverse(),
     [...valid.bills, valid.bills[0]],
-    ...[
-      "－",
-      "0",
-      "△34円",
-      "－3円",
-      "-0円",
-      "--3円",
-      "- 3円",
-      "00円",
-      "1,0円",
-      "",
-      "9".repeat(300) + "円",
-    ].map((b) => [["未確定分", "2096年3月9日", b], valid.bills[1]]),
+    ...["－", "0", "△34円", "-3円", "00円", "1,0円", "", "9".repeat(300) + "円"].map((b) => [
+      ["未確定分", "2096年3月9日", b],
+      valid.bills[1],
+    ]),
     ...["2096年2月9日", "2096年2月30日", "2096年1月11日", "2096-03-09"].map((d) => [
       ["未確定分", d, "12円"],
       valid.bills[1],
@@ -212,6 +203,10 @@ test("a line that lowers the bill keeps its sign, and a blank note is none", () 
     overview({ ...cardOverview(), bills: [bills[0], ["確定分", "2096年2月9日", "-1,200円"]] })
       .observations[0],
   ).toMatchObject({ metric: "displayed_confirmed_payment_yen", amountMinor: -1200 });
+  for (const amount of ["-0円", "－3円", "△3円", "--3円"])
+    expect(() =>
+      overview({ ...cardOverview(), bills: [bills[0], ["確定分", "2096年2月9日", amount]] }),
+    ).toThrow();
 });
 
 test("only a known, non-empty confirmed detail can state purchases", () => {

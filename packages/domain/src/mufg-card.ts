@@ -61,10 +61,14 @@ function cardAlias(value: unknown) {
   return value;
 }
 
-function bill(value: unknown, expected: string) {
+// A confirmed bill below zero was seen on its month page only. That the overview
+// shows it in the same form is inferred. No other sign was seen, so the
+// provisional amount takes none.
+function bill(value: unknown, expected: "未確定分" | "確定分") {
   const [state, day, amount] = cells(value, 3);
   check(state === expected);
-  return { scheduledOn: date(day), amount: yen(amount!, "円") };
+  const read = state === "確定分" ? yen : quantity;
+  return { scheduledOn: date(day), amount: read(amount!, "円") };
 }
 
 function exchangeable(value: unknown) {
