@@ -120,7 +120,8 @@ CORE 0177 moves the snapshot policy to 1.0.1. No capture was stored under
 
 ## Amendment 2026-12-24: collection
 
-- Status: proposed
+- Status: accepted (merged 2026-12-25 in
+  [#2261](https://github.com/risu729/kogane/pull/2261))
 - Scope: [My Digital Connect](https://github.com/risu729/kogane/issues/458),
   after the owner asked at about 14:00 UTC to move the open issues forward.
 
@@ -177,7 +178,8 @@ the log. A Processor test registers and publishes a run of this collector.
 
 ## Amendment 2026-12-25 UTC: the logins come from Recludat
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2369](https://github.com/risu729/kogane/pull/2369))
 - Scope: the owner decided on 2026-12-25 that collectors read their logins from
   Recludat ([ADR 0160](0160-collector-logins-from-recludat.md)). How this
   collector does so is an agent's design.
@@ -330,7 +332,8 @@ of 1.0.2 stay in use, for the reason given in the amendment above.
 
 ## Amendment 2026-12-26: a cut connection ends the run, and a card on hold
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2404](https://github.com/risu729/kogane/pull/2404))
 - Scope: the collector. No parser change. An agent's design. What to do about
   the third login is the owner's choice and still open.
 

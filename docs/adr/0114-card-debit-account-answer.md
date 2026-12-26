@@ -1076,7 +1076,8 @@ balances, cash totals and settlements do not read it.
 
 ## Amendment 2026-12-26: My Digital Connect cards have a next bill
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2406](https://github.com/risu729/kogane/pull/2406))
 - Scope: the debit-account read and its `upcoming` view. No migration and no new
   field; `source` gains the value `mufg-card`. An agent's design for the owner's
   request in [#458](https://github.com/risu729/kogane/issues/458) to see these

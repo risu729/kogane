@@ -38,8 +38,9 @@ link and month form. No payment, instalment, point or setting control is used.
 Nothing at the provider
 is retried.
 
-The Processor owns the schedule. CORE 0178 seeds a **disabled** daily job at
-08:15 JST (`15 23 * * *` in UTC). A scheduled run reads the two newest confirmed
+The Processor owns the schedule. The daily job runs at 08:15 JST
+(`15 23 * * *` in UTC); CORE 0178 seeded it disabled, and it was enabled on
+2026-12-26 UTC. A scheduled run reads the two newest confirmed
 months; a requested run (`runOperation`) reads every month offered. Both use the
 `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait and each
 background check is limited to 20 seconds, and nothing new starts 9 minutes into

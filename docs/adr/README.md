@@ -444,7 +444,7 @@ for current behavior.
   the read, and each line compares the account's balance in its own unit;
   amendment 2026-12-24 (accepted, #1414): beside a balance too old to compare,
   the line shows the bank's total from MoneyForward (`institutionTotal`), which
-  never decides `covers`; amendment 2026-12-26 (proposed): My
+  never decides `covers`; amendment 2026-12-26 (accepted, #2406): My
   Digital Connect cards have a next bill, the confirmed amount of the newest
   overview
 - [ADR 0115: V Point Pay notification provenance: the parser checks the sender, the collector checks the recipient](0115-v-point-pay-email-sender-and-recipient-checks.md)
