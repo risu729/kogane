@@ -245,10 +245,19 @@ export async function openSession(
               .then(async (handle): Promise<unknown> => handle.jsonValue())
               .catch(() => false);
             const reached = await Promise.race([settled, refused]);
+            waiting = false;
             if (reached === "home") return;
+            onlyReads();
             // Which check it is decides whether it can be answered at all.
-            await new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
-            const kind = await page.evaluate(furtherCheck).catch(() => "unseen");
+            const drawn = () => new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
+            await drawn();
+            const kind = await Promise.race([
+              page.evaluate(furtherCheck).catch(() => "unseen"),
+              // A page that is busy or shows a dialog of the browser never answers.
+              drawn()
+                .then(drawn)
+                .then(() => "unseen"),
+            ]);
             trace.count(`check-${kind}`, 1);
             throw new SbiBankFailure(
               reached === "challenge" ? "verification-required" : "login-unconfirmed",

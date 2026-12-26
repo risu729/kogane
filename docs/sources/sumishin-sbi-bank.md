@@ -407,10 +407,11 @@ seconds. Nothing was read.
 - Read in that script on 2026-12-26, without a sign-in: the bank's answer names
   the check by a number (`flg`). For `3` the page asks for the check at once and
   opens `認証コードの入力`, which takes six characters and has the button
-  `送信`. For `4` it opens `電話着信認証` first: the member picks a registered
-  number (`この番号で着信する`), the bank calls it, and the same dialog then
-  takes the code. Other numbers open a dialog that wants the transaction
-  password, the card's PIN or the number table before the SMS or the call.
+  `送信`. After an SMS this dialog says `…にメッセージを送信しました。`; after a
+  call it does not. For `4` the page opens `電話着信認証` first: the member
+  picks a registered number (`この番号で着信する`), and the code dialog follows.
+  Other numbers open a dialog that wants the transaction password, the card's
+  PIN or the number table before the SMS (`SMS認証`) or the call.
 - The bank [says](https://www.netbk.co.jp/contents/security/measures/mail.html)
   that it judges by cookies and IP address whether a sign-in comes from an
   unusual environment. A browser without its earlier cookies counts as one, and
@@ -424,9 +425,10 @@ The Worker ends the run as `verification-required` and does not answer the
 check. The owner decided on 2026-12-26 at 08:52 UTC to try the daily run: the
 check is answered once, the browser's cookies are kept encrypted for the next
 runs, and the attempt ends if the bank asks every time. A code that comes by SMS
-is to be taken from the owner's SMS relay without the owner's hands. Neither is
-built yet. First a run records which check it is (`check-…` in the trace), since
-a phone call can't be answered that way.
+is to be read automatically, an exception the owner made here to the rule that
+the owner enters such codes. Neither is built yet. First a run records which
+check it is (`check-…` in the trace), since a phone call can't be answered that
+way.
 
 ### What each sign-in may do
 

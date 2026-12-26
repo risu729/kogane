@@ -21,29 +21,31 @@ export function arrival(): "home" | "challenge" | false {
 }
 
 /**
- * Which further check the page shows, by the titles and buttons of the dialogs
- * in the bank's script:
- * - `sms-code`: a code was sent by SMS, and the dialog takes it.
- * - `call-code`: the same dialog, for a code told in a phone call.
+ * Which further check the page shows, by the titles and texts of the dialogs in
+ * the bank's script:
+ * - `sms-code`: the dialog that takes a code, and it says that an SMS was sent.
+ * - `code`: the same dialog without that text.
  * - `call`: the dialog whose button makes the bank call a registered number.
- * - `password`: a dialog that asks for a password or PIN first.
+ * - `password`: another dialog with a password field.
  * - `no-number`: no dialog; the page says that no number for SMS is registered.
- * - `other`: a dialog or field not known here.
- * - `none`: nothing of these.
+ * - `other`: a dialog or a field for a code that is not known here.
+ * - `none`: nothing of these, as for a CAPTCHA or a page that stays as it was.
  */
 export function furtherCheck() {
   const text = (element: Element | null | undefined) =>
     (element?.textContent ?? "").replace(/\s+/gu, "");
-  const dialog = Array.from(document.querySelectorAll(".password-pane-class")).findLast(
-    (element) => element.getClientRects().length,
-  );
+  const visible = (selector: string) =>
+    Array.from(document.querySelectorAll(selector)).findLast(
+      (element) => element.getClientRects().length,
+    );
+  const dialog = visible(".password-pane-class");
   if (!dialog) {
     if (text(document.body).includes("SMS認証が可能な携帯電話番号")) return "no-number";
-    return document.querySelector('input[autocomplete="one-time-code"]') ? "other" : "none";
+    return visible('input[autocomplete="one-time-code"]') ? "other" : "none";
   }
   const title = text(dialog.querySelector(".onetime_title"));
   if (title === "認証コードの入力")
-    return text(dialog).includes("にメッセージを送信しました") ? "sms-code" : "call-code";
+    return text(dialog).includes("にメッセージを送信しました") ? "sms-code" : "code";
   if (title === "電話着信認証") return "call";
   return dialog.querySelector('input[type="password"]') ? "password" : "other";
 }

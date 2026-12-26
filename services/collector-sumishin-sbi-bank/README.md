@@ -135,8 +135,9 @@ first of them. A run is `partial` when only some units failed:
    verification, stop and keep the schedule disabled. It did on 2026-12-25 at
    20:17 UTC, see
    [the source page](../../docs/sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
-   The next run records which check the bank shows, as a count named `check-`
-   and the kind (`furtherCheck` in `src/page.ts`). What follows is on that page.
+   A run that does not reach the home page after the link was pressed records
+   what the page shows, as a count named `check-` and the kind (`furtherCheck`
+   in `src/page.ts`; `unseen` when the page did not answer).
 3. Record from the trace which requests follow the signature until the home
    page, and let the limit to reading begin with the signature.
 4. Check registration, publication, the balance and the 13 months in READ. Then
