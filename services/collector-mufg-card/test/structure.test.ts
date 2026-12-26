@@ -27,6 +27,8 @@ test.each([
   "カードについて:現在メンテナンス中のため、しばらくお待ちください",
   "12月27日2:00から6:00までご利用いただけません".replace(/[0-9]+/gu, "#"),
   "NOT FOUND",
+  "SESSION EXPIRED",
+  "ご本人様確認のお願い",
   "MY DIGITAL CONNECT",
   "アクセスがたくさん発生し、様々なサービスが多様な様子です",
   "ご利用区分",
@@ -59,7 +61,23 @@ test.each([
   ["氏名：架空花子、架空太郎", "氏名：<text>"],
   ["フリガナ：カクウ ハナコ", "フリガナ：<text>"],
   ["Name: Taro Yamada", "Name: <text>"],
-  ["カード番号エラー：4242-4242-4242-4242", "カード番号エラー：#"],
+  ["お名前：架空花子：本会員", "お名前：<text>"],
+  ["カード名称：架空ゴールド（番号：1234）", "カード名称：<text>"],
+  ["カード名称 架空ゴールド：本会員", "カード名称 <text>"],
+  ["【エラー】氏名：架空花子", "【エラー】氏名：<text>"],
+  ["【氏名】架空花子", "【氏名】<text>"],
+  ["氏名(カナ) カクウ", "氏名(カナ) <text>"],
+  ["勤務先名：架空商事", "勤務先名：<text>"],
+  ["ご利用カード：架空", "ご利用カード：<text>"],
+  ["ご本人：架空花子", "ご本人：<text>"],
+  ["パスワード：Syn-pw", "パスワード：<text>"],
+  ["ログインID hanako_k", "ログインID <text>"],
+  ["KAKUU HANAKO CARD", "<name>"],
+  ["認証コードエラー：481516", "認証コードエラー：#"],
+  ["カード番号 エラー：4242", "カード番号 <text>"],
+  ["エラーコード：4242/4242/4242", "エラーコード：#/#/#"],
+  ["エラーコード：4242・4242", "エラーコード：#・#"],
+  ["カード番号エラー：4242-4242-4242-4242", "カード番号エラー：<text>"],
   ["入力エラー 090-1234-5678", "入力エラー #"],
   ["エラー：2096年1月4日", "エラー：#年#月#日"],
   ["お支払いエラー：5,000円", "お支払いエラー：#円"],
@@ -191,7 +209,53 @@ test("a table cell is read by what names it", () => {
   });
 });
 
+test("a title and a head cell that is a value name nothing", () => {
+  expect(
+    rows(
+      [head("ご登録内容", { colSpan: 2 })],
+      [cell("お名前"), cell("架空花子")],
+      [cell("フリガナ"), cell("カクウ")],
+      [cell("架空"), cell("架空")],
+    ),
+  ).toEqual([
+    [["th:ご登録内容", 2, 1]],
+    ["td:お名前", "td:<text>"],
+    ["td:フリガナ", "td:<text>"],
+    ["td:<text>", "td:<text>"],
+  ]);
+  const found = described({
+    lines: ["架空ゴールドのご案内", "模様替え本舗のご案内"],
+    links: [["", ""]],
+    tables: [
+      table(
+        [head("カード名称"), head("ご利用店名")],
+        [head("架空ゴールド"), cell("模様替え本舗")],
+        [head("合計"), cell("")],
+      ),
+    ],
+  });
+  expect(found).toMatchObject({
+    title: "",
+    text: ["<secret>のご案内"],
+    links: [["", ""]],
+    tables: [
+      {
+        rows: [
+          [1, "shown", "th:カード名称", "th:ご利用店名"],
+          [1, "shown", "th:<text>", "td:<text>"],
+          [1, "shown", "th:<text>", "td:"],
+        ],
+      },
+    ],
+  });
+});
+
 test("a line is read by the label above it", () => {
+  expect(said("お名前 必須", "架空花子", "お名前*", "架空太郎")).toEqual([
+    "お名前 <text>",
+    "<text>",
+    "お名前*",
+  ]);
   expect(
     said("ご住所", "〒100-0001", "架空荘", "以上です。", "架空の案内", "エラーコード", "E0012"),
   ).toEqual(["ご住所", "<text>", "以上です。", "架空の案内", "エラーコード", "E0012"]);
@@ -207,7 +271,7 @@ test("a large page takes no long time", () => {
   for (const part of ["山", "A", "ﾔ ", "1 ", "東京都", "名：", "県市", " A", "名 ", "様", "エラー"])
     said(part.repeat(20_000));
   const lines = Array.from({ length: 300 }, (_, index) => `${"架空の文章".repeat(50)}${index}`);
-  const usage = Array.from({ length: 300 }, (_, index) => [
+  const usage = Array.from({ length: 500 }, (_, index) => [
     cell(`架空書店${"店".repeat(index % 40)}${index}番`),
     cell("1,200円"),
   ]);

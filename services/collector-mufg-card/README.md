@@ -142,13 +142,14 @@ personal data and every number from them first.
   `day-after-payment`. It is empty when only the parts together are refused, for
   example a payment day in another month than the one asked for.
 - `found` has the title, headings, lines, links, frames, forms, controls and
-  tables. A number of any length is `#`, or `＃` in full-width digits. Only a
-  code after `エラー` or `error code` keeps its digits.
+  tables, each text cut at 200 characters. A number of any length is `#`, or
+  `＃` in full-width digits. Only a code after `エラー` or `error code` keeps
+  its digits.
 - `<text>` stands for a value whose label says who, where or which card, such as
   `ご利用店名`, `カード番号`, `氏名` or `お支払方法`, and for a table cell that
   nothing names. The label is the head of the table, the `dt`, the first of two
-  cells, or what stands before a colon or up to three lines above. A sentence is
-  no such value.
+  cells, or what stands before it in the line or up to three lines above. In a
+  line, everything after the label goes. A sentence is no such value.
 - `<secret>` is a login's value, or a value with such a label or before `様`
   where the page shows it again. `<name>`, `<address>`, `<email>` and `<token>`
   were found by their form.

@@ -402,17 +402,18 @@ as data loss prevention tools do, with a library or without.
 `services/collector-mufg-card/src/structure.ts` makes the line:
 
 - A value goes when its label says who, where or which card. The label is the
-  table's head, the `dt`, the first of two cells, or what stands before a colon
-  or up to three lines above. A table cell that nothing names goes too. A
-  sentence stays, because it is what the provider says.
+  table's head, the `dt`, the first of two cells, or what stands before it in
+  the line or up to three lines above. In a line, everything after the label
+  goes. A table cell that nothing names goes too. A sentence stays, because it
+  is what the provider says.
 - The same value is then removed everywhere else on the page, also without its
   spaces and its other parts of three or more characters, as are the login's own
   values.
 - Names before `様`, `さま`, `さん` or `殿`, names in Latin capitals or
   half-width kana, addresses with a prefecture or block numbers, e-mail
   addresses and tokens go by their form.
-- Every number becomes `#`. Only a code that follows `エラー` or `error code`
-  stays, because it is what an error page is read for.
+- Every number becomes `#`. Only an error code stays, because it is what an
+  error page is read for.
 - The rest of the text stays as the provider wrote it.
 
 **Consequences.** A new page can be read from its first log line. The log is

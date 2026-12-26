@@ -608,6 +608,8 @@ export function outline(): Outline {
     ...cells.flatMap((cell) => cell.innerText.split(/[\n\t]/u)),
     ...Array.from(document.querySelectorAll("option"), (option) => option.text),
   ]);
+  // What the Worker does with the rows takes the square of their number.
+  let left = 500;
   return {
     title: text(document.querySelector("title")?.textContent),
     headings: every("h1, h2, h3, h4, legend, caption")
@@ -654,13 +656,14 @@ export function outline(): Outline {
       ]),
     tables: Array.from(document.querySelectorAll("table"))
       .slice(0, 30)
-      .map((table) => ({
-        head: table.tHead?.rows.length ?? 0,
-        bodies: table.tBodies.length,
-        more: Math.max(0, table.rows.length - 300),
-        rows: Array.from(table.rows)
-          .slice(0, 300)
-          .map((row) => ({
+      .map((table) => {
+        const taken = Array.from(table.rows).slice(0, left);
+        left -= taken.length;
+        return {
+          head: table.tHead?.rows.length ?? 0,
+          bodies: table.tBodies.length,
+          more: table.rows.length - taken.length,
+          rows: taken.map((row) => ({
             shown: shown(row),
             cells: Array.from(row.cells, (cell) => {
               const described = Array.from(cell.querySelectorAll<HTMLElement>("dd"));
@@ -680,6 +683,7 @@ export function outline(): Outline {
               };
             }),
           })),
-      })),
+        };
+      }),
   };
 }
