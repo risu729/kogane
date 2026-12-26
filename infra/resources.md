@@ -241,7 +241,8 @@ No wrangler config.
 - Containers: GlobalPassCollectorContainer (./Dockerfile, basic, max 2)<br>GlobalPassCollector (./Dockerfile, started by its Durable Object, kogane-globalpass-collector)
 - Browser binding: BROWSER
 - VPC networks: MESH → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33<br>CF_EGRESS → cf1:network
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELAY_PUBLIC_URL

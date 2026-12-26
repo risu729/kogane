@@ -1,3 +1,8 @@
+import {
+  LoginReadFailure,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -20,6 +25,7 @@ import {
   createDiagnostics,
   safeErrorDetails,
 } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { logEvent, relayRunId, withRunId } from "./log-context";
 import {
   artifactFilename,
@@ -300,6 +306,14 @@ async function collectWithContainer(
   };
   try {
     signal.throwIfAborted();
+    // Read before a container starts and anything contacts the provider (ADR 0160).
+    const { username, password } = await readPasswordLogin({
+      // The generated type knows the binding, not the other repository's entrypoint.
+      vault: env.LOGIN as unknown as RecludatVault,
+      identity: env.IDENTITY,
+      trace: createTrace("prestia-globalpass", runId),
+      signal,
+    });
     await diagnostics.step("container-start", async () => {
       // Never a browser in both containers: this fails the run before a login
       // if the other one cannot be stopped (ADR 0085).
@@ -327,8 +341,8 @@ async function collectWithContainer(
           headers: { "content-type": "application/json", [CONTAINER_RUN_HEADER]: runId },
           body: JSON.stringify({
             mode,
-            user: requiredSecret(env.GLOBALPASS_ID, "GLOBALPASS_ID"),
-            password: requiredSecret(env.GLOBALPASS_PASSWORD, "GLOBALPASS_PASSWORD"),
+            user: username,
+            password,
             relayUrl: withRunId(INTERNAL_RELAY_URL, runId),
           }),
         }),
@@ -491,13 +505,21 @@ async function collectWithContainer(
     // sent every page it said it would walk.
     if (walk && !walkFinished(walk)) throw new CollectionContractError();
   } catch (error) {
-    diagnostics.failure("browser-collection", error);
+    const loginCode = error instanceof LoginReadFailure ? error.code : undefined;
+    if (loginCode)
+      logEvent(
+        "error",
+        JSON.stringify({ event: "globalpass-login-read-failed", runId, errorCode: loginCode }),
+      );
+    else diagnostics.failure("browser-collection", error);
     failures.push(
-      collectionFailure(
-        streamStarted ? "contract" : "browser-collection",
-        error,
-        streamStarted ? "container_contract_invalid" : "browser_collection_failed",
-      ),
+      loginCode
+        ? collectionFailure("login-read", error, loginCode)
+        : collectionFailure(
+            streamStarted ? "contract" : "browser-collection",
+            error,
+            streamStarted ? "container_contract_invalid" : "browser_collection_failed",
+          ),
     );
   }
   // A month still open here was cut short by a contract failure; it is
@@ -929,10 +951,6 @@ async function validBearer(request: Request, expected: string | undefined): Prom
 interface VpcNetworkBinding extends Fetcher {
   connect(address: SocketAddress | string, options?: SocketOptions): Socket;
 }
-function requiredSecret(value: string | undefined, name: string): string {
-  if (!value) throw new Error(`Missing Worker secret: ${name}`);
-  return value;
-}
 function collectionFailure(
   operation: CollectionFailure["operation"],
   error: unknown,
@@ -950,7 +968,7 @@ function collectionFailure(
  * The Worker's own error names a failure entry may carry besides the shared
  * closed set (`closedErrorType`); every other thrown name is `UnknownError`.
  */
-const GLOBALPASS_ERROR_TYPES = ["CollectionContractError"] as const;
+const GLOBALPASS_ERROR_TYPES = ["CollectionContractError", "LoginReadFailure"] as const;
 function safeErrorType(error: unknown): string {
   return closedErrorType(error, GLOBALPASS_ERROR_TYPES);
 }

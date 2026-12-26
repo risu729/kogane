@@ -43,6 +43,7 @@ for (const worker of workers) {
 
 /** The collectors that read their login from Recludat instead of a Worker secret. */
 const READ_FROM_RECLUDAT = new Set([
+  "kogane-globalpass-collector-poc",
   "kogane-jal-mileage-bank-collector",
   "kogane-mufg-card-collector",
   "kogane-prestia-bank-collector",

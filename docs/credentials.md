@@ -4,13 +4,13 @@
 decision for collector logins: a collector reads its login from Recludat when it
 signs in. Yodobashi was the first to do so in production, and WESTER Points,
 Recruit ID, Smart EX, JAL Mileage Bank, Sumishin SBI Net Bank, My Digital
-Connect and PRESTIA bank follow. WESTER Points, Recruit ID, JAL Mileage Bank and
-Sumishin SBI Net Bank sign in with a passkey signature; the other collectors
-keep their logins in Worker secrets until each one moves. The rest of this page
-is the earlier Vpass design with a separate browser issuer, which the Vpass
-collector does not use. Still in force are its rules that no credential, cookie
-or token goes into logs or stored evidence, or unencrypted into D1, KV, R2 or
-Durable Object state.
+Connect, PRESTIA bank and GLOBAL PASS follow. WESTER Points, Recruit ID, JAL
+Mileage Bank and Sumishin SBI Net Bank sign in with a passkey signature; the
+other collectors keep their logins in Worker secrets until each one moves. The
+rest of this page is the earlier Vpass design with a separate browser issuer,
+which the Vpass collector does not use. Still in force are its rules that no
+credential, cookie or token goes into logs or stored evidence, or unencrypted
+into D1, KV, R2 or Durable Object state.
 
 Vpass now has two different secret boundaries. The accepted browser issuer
 needs the Vpass ID/password when a login or refresh is required. A cloud replay
