@@ -353,8 +353,8 @@ remove that Worker's `.cloudflare/output` first
 Until the Action can pass `--force`, set a secret that is not one of the three
 [Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
-`wrangler`, not `dash` (read from the versions API on 2026-12-24). What it
-leaves in the field below has not been read yet.
+`wrangler`, not `dash` (read from the versions API on 2026-12-24). It leaves the
+field below at `cf_cli` (read after setting `COOKIE_KEY` on 2026-12-26).
 
 `cf deploy` 1.4.0 decides from the Worker's `last_deployed_from`, not from the
 source of its newest version. For `dash` it compares the configurations as
