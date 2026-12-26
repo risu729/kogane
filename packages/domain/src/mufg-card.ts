@@ -39,6 +39,14 @@ function quantity(value: string, suffix: string) {
   return amount;
 }
 
+/** Yen with the provider's sign. Only the half-width `-` was seen. */
+function yen(value: string, suffix: string) {
+  if (!value.startsWith("-")) return quantity(value, suffix);
+  const magnitude = quantity(value.slice(1), suffix);
+  check(magnitude !== "0" && magnitude.length < DECIMAL_DIGIT_LIMIT);
+  return "-" + magnitude;
+}
+
 function date(value: unknown) {
   check(typeof value === "string");
   const parts = /^(\d{4})年(\d{1,2})月(\d{1,2})日$/u.exec(value);
@@ -53,10 +61,14 @@ function cardAlias(value: unknown) {
   return value;
 }
 
-function bill(value: unknown, expected: string) {
+// A confirmed bill below zero was seen on its month page only. That the overview
+// shows it in the same form is inferred. No other sign was seen, so the
+// provisional amount takes none.
+function bill(value: unknown, expected: "未確定分" | "確定分") {
   const [state, day, amount] = cells(value, 3);
   check(state === expected);
-  return { scheduledOn: date(day), amount: quantity(amount!, "円") };
+  const read = state === "確定分" ? yen : quantity;
+  return { scheduledOn: date(day), amount: read(amount!, "円") };
 }
 
 function exchangeable(value: unknown) {
@@ -84,21 +96,22 @@ export function readMufgCardOverview(value: unknown) {
 
 function usage(value: unknown, scheduledOn: string) {
   // The ten cells follow the two header rows. A cell the row does not show is
-  // projected as "". Every ordinary line seen counts "１" payment and notes a
-  // month, both in full-width digits. As far as the log of their form tells,
-  // months were refused for a day like "2096/1/4" and a note like "０１月分", so
-  // both are read with and without leading zeros. Any other note, and any
-  // overseas cell, was never seen filled, so a refund, a foreign purchase or a
-  // changed payment is refused, not misread.
+  // projected as "". Every line read so far counts "１" payment. One card notes
+  // a month on each line, another leaves the note blank. As far as the log of
+  // their form tells, months were refused for a day like "2096/1/4" and a note
+  // like "０１月分", so both are read with and without leading zeros. A line that
+  // lowers the bill has a "-" and says no reason, so none is concluded from it.
+  // Any other note, and any overseas cell, was never seen filled, so a foreign
+  // purchase or a changed payment is refused, not misread.
   const [day, place, count, installment, amount, note, ...overseas] = cells(value, 10);
   const parts = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/u.exec(day!);
   check(parts);
   const usedOn = [parts[1], parts[2]!.padStart(2, "0"), parts[3]!.padStart(2, "0")].join("-");
   check(parseLocalDate(usedOn) !== null && usedOn <= scheduledOn);
   check(place && count === "１" && installment === "");
-  check(/^(?:０?[１-９]|１[０-２])月分$/u.test(note!));
+  check(note === "" || /^(?:０?[１-９]|１[０-２])月分$/u.test(note!));
   check(overseas.every((cell) => cell === ""));
-  return { usedOn, place, amount: quantity(amount!, ""), note: note!.replace(/^０/u, "") };
+  return { usedOn, place, amount: yen(amount!, ""), note: note!.replace(/^０/u, "") || null };
 }
 
 // Only the first, domestic one-payment layout is understood. The browser

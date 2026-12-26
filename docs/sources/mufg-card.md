@@ -39,6 +39,21 @@ and a second requested run at 12:53 UTC showed the causes:
   fits a month without a leading zero. The log has no digits, so both spellings
   are inferred. The note and the day need not name the same month.
 
+A third requested run at 14:18 UTC, with a reader changed for these causes,
+stored both overviews it reached and every bill of the first card. What was
+left:
+
+- The bills of the second card have another kind of line. Its `摘要` is blank,
+  and some amounts have a half-width `-` in front. The page gives no reason for
+  them. `当月ご請求額` is negative as well when they outweigh the others.
+- One older bill of that card has a line whose `支払回数` is no number. The log
+  does not say which word stands there, so that bill is still refused.
+- The third login met the unknown page of the first run again: after the digits
+  were accepted, the form post got a page (200) with the heading `エラー`. Its
+  text speaks of something `不正` and of the `通信`; the rest is not in the
+  log's list of words. Up to now it came for this login only, in two runs of
+  three.
+
 The schedule stays disabled until all three cards are read.
 
 ## 2026-12-24 UTC — sign-in form and 16 months
@@ -228,7 +243,8 @@ number, name or URL. The values below are invented.
 Each row holds the ten cells of the two header rows in order. Copy a cell's
 trimmed text and use `""` for a cell the row does not show. Never drop text
 from the notes or overseas cells: the reader refuses a month with any overseas
-text, or with anything but a month label such as `０１月分` as its note.
+text, or with a note that is neither blank nor a month label such as `０１月分`.
+An amount can have a `-` in front.
 Leave out only the cardholder separator.
 
 ## 2026-08-26 UTC — public research

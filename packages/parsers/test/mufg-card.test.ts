@@ -178,6 +178,37 @@ test("a day without leading zeros and a month note with one are the same line", 
     expect(() => read(day, "１月分")).toThrow();
 });
 
+test("a line that lowers the bill keeps its sign, and a blank note is none", () => {
+  const data = confirmedUsage();
+  const line = (amount: string) => [
+    "2096/1/4",
+    "架空ショップ",
+    "１",
+    "",
+    amount,
+    "",
+    "",
+    "",
+    "",
+    "",
+  ];
+  const rows = usage({ ...data, rows: [line("1,200"), line("-1,200")] }).observations;
+  expect(rows).toMatchObject([
+    { amountText: "1200", amountMinor: 1200, extra: { _kogane: { note: null } } },
+    { amountText: "-1200", amountMinor: -1200, extra: { _kogane: { note: null } } },
+  ]);
+  expect(rows[1]).toMatchObject({ status: "reported-usage" });
+  const { bills } = cardOverview();
+  expect(
+    overview({ ...cardOverview(), bills: [bills[0], ["確定分", "2096年2月9日", "-1,200円"]] })
+      .observations[0],
+  ).toMatchObject({ metric: "displayed_confirmed_payment_yen", amountMinor: -1200 });
+  for (const amount of ["-0円", "－3円", "△3円", "--3円"])
+    expect(() =>
+      overview({ ...cardOverview(), bills: [bills[0], ["確定分", "2096年2月9日", amount]] }),
+    ).toThrow();
+});
+
 test("only a known, non-empty confirmed detail can state purchases", () => {
   const data = confirmedUsage();
   for (const patch of [
@@ -204,10 +235,14 @@ test("only a known, non-empty confirmed detail can state purchases", () => {
     ["2096/01/01", "店", "1", "", "2", "１月分", ...overseas],
     ["2096/01/01", "店", "２", "１", "2", "１月分", ...overseas],
     ["2096/01/01", "店", "１", "１", "2", "１月分", ...overseas],
-    ["2096/01/01", "店", "１", "", "-2", "１月分", ...overseas],
-    // A missing or another note is unread text and refuses the month.
-    ...[
+    ...["-0", "--2", "- 2", "－2", "△2", "+2", ""].map((amount) => [
+      ...purchase.slice(0, 4),
+      amount,
       "",
+      ...overseas,
+    ]),
+    // Another note is unread text and refuses the month.
+    ...[
       "返品",
       "１３月分",
       "０月分",

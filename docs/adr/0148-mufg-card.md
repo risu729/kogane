@@ -6,9 +6,10 @@
 - Amended: 2026-12-24 UTC,
   [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines) and
   [collection](#amendment-2026-12-24-collection); 2026-12-26 UTC,
-  [the structure of a page](#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)
-  and
+  [the structure of a page](#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood),
   [cards without points](#amendment-2026-12-26-cards-without-points-and-the-spelling-of-days)
+  and
+  [lines that lower the bill](#amendment-2026-12-26-lines-that-lower-the-bill)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -252,7 +253,8 @@ The pages seen so far have none.
 
 ## Amendment 2026-12-26: cards without points, and the spelling of days
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2399](https://github.com/risu729/kogane/pull/2399))
 - Scope: version 1.0.2 of both parsers and the collector's overview reader.
 
 **Context.** The
@@ -283,3 +285,43 @@ Results of 1.0.1 stay in use until 1.0.2 has read the same capture, because it
 only admits more pages. No snapshot policy pins a version, so no migration is
 needed
 ([the rule](../parser-coverage.md#when-a-release-pins-its-parser-version)).
+
+## Amendment 2026-12-26: lines that lower the bill
+
+- Status: proposed
+- Scope: version 1.0.3 of both parsers and the collector's month reader. An
+  agent's design.
+
+**Context.** The original decision and the amendment of 2026-12-24 refuse a
+negative amount and a blank note, because neither had been seen and either could
+mark a refund or a changed payment. The
+[third collection](../sources/mufg-card.md#2026-12-26-utc--first-collection)
+saw both on one card: every line has a blank note, and some have a `-`.
+
+**Options considered.**
+
+- Keep refusing such months. Every bill of that card would stay unread.
+- Give a negative line a status of its own, as EPOS does with
+  `reported-cancellation`. EPOS states a cancellation day. The provider's
+  [public FAQ](../sources/mufg-card.md#2026-08-26-utc--public-research) says
+  that refunds appear as negatives, but this page states no reason, and a
+  discount would look the same.
+- Keep the line with its sign and conclude nothing. Chosen.
+
+**Decision.** A usage line and the overview's confirmed amount may have a
+half-width `-` in front of a number that is not zero. For the overview this is
+inferred from the month page, which shows the same bill; the provisional amount
+still takes no sign. The sign is the provider's: a negative line
+lowers the bill. The status stays `reported-usage`. A blank note is admitted and
+reported as `null`. The check that the lines add up to `当月ご請求額` counts the
+sign, so a sign that was read wrongly refuses the month. A payment count other
+than `１`, another note and every overseas cell still refuse the month.
+
+The log's list of words gets those an error page may use, but only for the
+title and the lines of a page without table cells, because a shop can have such
+a name. In the `支払回数`
+column of the usage table, and nowhere else, a cell that is exactly one of a few
+short words, such as `ﾘﾎﾞ`, is shown as it is.
+
+**Consequences.** A refund is not linked to the purchase it belongs to. Results
+of 1.0.2 stay in use, for the reason given in the amendment above.

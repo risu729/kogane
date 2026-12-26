@@ -456,7 +456,9 @@ export function readMonth(month: string): unknown {
     (row) => text(row.cells[0]) === "当月ご請求額",
   );
   const total =
-    totals.length === 1 ? /^(\d{1,3}(?:,\d{3})*|\d+)円$/u.exec(text(totals[0]!.cells[1])) : null;
+    totals.length === 1
+      ? /^(-?(?:\d{1,3}(?:,\d{3})*|\d+))円$/u.exec(text(totals[0]!.cells[1]))
+      : null;
   if (!total) return unsupported("total");
 
   const usage = first("ご利用日");
@@ -555,18 +557,27 @@ export function outline(): unknown {
     |次へ進む|次へ|進む|戻る|後で|あとで|今すぐ|スキップ|閉じる|詳細|こちら|トップページ|トップ|ページ|画面|メニュー|はい|いいえ
     |表示しない|表示|もっと見る|続きを見る|パソコン|スマートフォン|アプリ|よくあるご質問|問い合わせ|キャンペーン|未読|既読`
     .split("|")
-    .map((word) => word.trim())
-    .sort((a, b) => b.length - a.length);
+    .map((word) => word.trim());
+  // What an error page may say. A page with table cells is not read with these,
+  // because a shop can have such a name.
+  const faults =
+    `アクセス|操作|処理|リクエスト|検知|検出|遮断|切断|中断|拒否|失敗|疑い|可能性|判断|恐れ|再度|改めて
+    |お手数|申し訳|環境|ブラウザ|セッション|タイムアウト|二重|ボタン|リンク|クリック|管理者|連絡`
+      .split("|")
+      .map((word) => word.trim());
   // In a cell that is no label, only what tells one kind of line from another.
   const kinds =
     "年会費|手数料|返品|返金|取消|訂正|調整|海外|現地|換算|キャッシング|回払い|分割|リボ|ボーナス|一括|月分|ポイント";
-  const [wide, narrow] = [words.join("|"), kinds].map(
+  const [wide, labels, narrow] = [[...words, ...faults], words, kinds.split("|")].map(
     (known) =>
       new RegExp(
-        `([おご]?(?:${known}))|([0-9][0-9,.]*)|([０-９][０-９，．]*)|((?<=[0-9０-９（(])[年月日時分円回件枚桁])|([ /／・,，.．:：()（）「」【】+＋\\-−－▲△※*＊?？!！、。])|([\\x00-\\x1f\\x7f])|[^]`,
+        `([おご]?(?:${[...known].sort((a, b) => b.length - a.length).join("|")}))|([0-9][0-9,.]*)|([０-９][０-９，．]*)|((?<=[0-9０-９（(])[年月日時分円回件枚桁])|([ /／・,，.．:：()（）「」【】+＋\\-−－▲△※*＊?？!！、。])|([\\x00-\\x1f\\x7f])|[^]`,
         "gu",
       ),
-  ) as [RegExp, RegExp];
+  ) as [RegExp, RegExp, RegExp];
+  // What a payment count other than a number may be. The one seen so far held
+  // none of `kinds`.
+  const counts = new Set("ﾘﾎﾞ|ﾎﾞｰﾅｽ|ﾌﾞﾝｶﾂ|リ|ﾘ|Ｒ|R|分|ボ|ﾎﾞ|Ｂ|B|残|定|他|ー".split("|"));
   // Method syntax for the reason given in `readOverview`.
   const { say, value, level, shown, every, spoken, address } = {
     say(text: string, known: RegExp): string {
@@ -583,7 +594,7 @@ export function outline(): unknown {
     },
     /** A cell that is no label can hold a place, a name or a card. */
     value(text: string): string {
-      const all = say(text, wide);
+      const all = say(text, labels);
       return all.includes("x") ? say(text, narrow) : all;
     },
     /** The level of a heading, or its kind, and its first class. */
@@ -604,7 +615,7 @@ export function outline(): unknown {
       );
     },
     spoken(element: HTMLElement): string {
-      return say(element.innerText || element.querySelector("img")?.alt || "", wide);
+      return say(element.innerText || element.querySelector("img")?.alt || "", labels);
     },
     address(from: string | null): string {
       try {
@@ -630,7 +641,7 @@ export function outline(): unknown {
         (document.querySelector("body")?.innerText ?? "")
           .split(/[\n\t]/u)
           .filter((line) => !inCells.has(line))
-          .map((line) => say(line, wide)),
+          .map((line) => say(line, document.querySelector("td") ? labels : wide)),
       ),
     ]
       .filter((line) => /[^x#＃ ]/u.test(line))
@@ -665,13 +676,15 @@ export function outline(): unknown {
         control.tagName === "BUTTON"
           ? spoken(control)
           : ["submit", "button", "image"].includes(control.type)
-            ? say(control.getAttribute("value") ?? control.getAttribute("alt") ?? "", wide)
+            ? say(control.getAttribute("value") ?? control.getAttribute("alt") ?? "", labels)
             : "",
       ]),
     tables: Array.from(document.querySelectorAll("table"))
       .slice(0, 30)
       .map((table) => {
         const rows = new Map<string, number>();
+        const heads = Array.from(table.rows[0]?.cells ?? [], (cell) => cell.innerText.trim());
+        const usage = heads[0] === "ご利用日" && heads[2] === "支払回数";
         for (const row of table.rows) {
           const cells = Array.from(row.cells, (cell) => {
             const values = Array.from(cell.querySelectorAll("dd"));
@@ -679,7 +692,13 @@ export function outline(): unknown {
               cell.tagName === "TH"
                 ? "th:" + spoken(cell)
                 : "td:" +
-                  (values.length ? values : [cell]).map((part) => value(part.innerText)).join("|");
+                  (values.length ? values : [cell])
+                    .map(({ innerText: said }) =>
+                      usage && cell.cellIndex === 2 && counts.has(said.trim())
+                        ? said.trim()
+                        : value(said),
+                    )
+                    .join("|");
             const controls = Array.from(
               cell.querySelectorAll("a, input, select, button, img"),
               (element) => element.tagName.toLowerCase(),
