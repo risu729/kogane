@@ -9,6 +9,7 @@ import { emptyReportHandoff, inventoryDatabase } from "./monthly-report-fixtures
 // can prove the sanitizer removes it before anything reaches DATA.
 import { describe, expect, mock, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { loginBindings } from "../../../packages/collection/test/login-fixture";
 import {
   objectKey,
   parseTerminalKey,
@@ -25,6 +26,7 @@ import {
 } from "../src/shared-collection";
 import type { CollectionFailure, CollectionManifest } from "../src/types";
 
+const SYNTHETIC = "synthetic-secret";
 const RUN_ID = "00000000-0000-4000-8000-000000000000";
 const PLACEHOLDER_NAMES = {
   customerName: "PLACEHOLDER HOLDER",
@@ -319,11 +321,7 @@ async function trigger(target: string | undefined) {
     handoff = emptyReportHandoff(handoff);
     const response = await runCollection({
       SCHEDULE_DB: inventoryDatabase,
-      SBI_SHINSEI_CREDENTIAL_JSON: JSON.stringify({
-        branchNumber: "012",
-        accountNumber: "0345678",
-        powerDirectPassword: "synthetic-secret",
-      }),
+      ...loginBindings({ username: "0120345678", password: SYNTHETIC }),
       RELAY_TOKEN: "synthetic-relay",
       RELAY_PUBLIC_URL: "wss://worker.invalid/tcp",
       COLLECTOR_SCHEMA_VERSION: "sbi-shinsei-worker-poc-v1",
@@ -428,7 +426,7 @@ describe("G1-15 the collector writes the run where COLLECTION_TARGET says", () =
       .join("\n");
     expect(everything).not.toContain("synthetic-next-csrf-token");
     expect(everything).not.toContain("newToken");
-    expect(everything).not.toContain("synthetic-secret");
+    expect(everything).not.toContain(SYNTHETIC);
   });
 
   test("the collector manifest describes the bytes DATA holds, not the bytes before sanitization", async () => {

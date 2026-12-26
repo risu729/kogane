@@ -1,7 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { parseCredential } from "../src/credential";
+import { loginCredentialJson, parseCredential } from "../src/credential";
 
-describe("SBI Shinsei credential secret", () => {
+describe("SBI Shinsei credential", () => {
+  test("the saved username is the branch and the account number", () => {
+    const password = "synthetic-password";
+    expect(parseCredential(loginCredentialJson({ username: "4001234567", password }))).toEqual({
+      branchNumber: "400",
+      accountNumber: "1234567",
+      powerDirectPassword: password,
+    });
+    for (const username of ["1234567", "400-1234567", "40012345678", "synthetic"])
+      expect(() => parseCredential(loginCredentialJson({ username, password }))).toThrow(
+        "invalid fields",
+      );
+  });
   test("accepts the isolated three-field secret", () => {
     expect(
       parseCredential(

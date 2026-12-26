@@ -45,6 +45,16 @@ export default defineConfig({
       RELAY_PUBLIC_URL: bindings.text(
         "wss://kogane-sbi-shinsei-collector-poc.takuanimal.workers.dev/tcp",
       ),
+      // The vault finds the login by the sign-in page's address (ADR 0160).
+      LOGIN: bindings.worker({
+        worker: "recludat-vault",
+        exportName: "KoganeLogin",
+        props: {
+          consumer: "kogane",
+          url: "https://bk.web.sbishinseibank.co.jp/SFC/apps/services/www/SFC/desktopbrowser/default/login?mode=1",
+        },
+      }),
+      IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",
         id: "b335a887-250d-45c9-bd72-af83f35fdc60",

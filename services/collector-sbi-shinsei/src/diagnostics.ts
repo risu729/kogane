@@ -53,6 +53,7 @@ const READ_FAILURE = new RegExp(
   "u",
 );
 const WORKER_STAGES = new Set([
+  "login-read",
   "report-inventory",
   "credential-validation",
   "container-start",
@@ -278,6 +279,14 @@ export function failure(
     if (["transport-disconnected", "startup-failed", "proxy-failed"].includes(error.responseReason))
       diagnostics.responseReason = error.responseReason;
   }
+  // Its closed code says why the login could not be read (ADR 0160).
+  if (error instanceof errors.LoginReadFailure)
+    return {
+      operation: "login-read",
+      errorType: "LoginReadFailure",
+      message: error.code,
+      diagnostics,
+    };
   return {
     operation,
     errorType: safeErrorType(error),

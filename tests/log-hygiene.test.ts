@@ -171,6 +171,10 @@ const MESSAGE_READS: Readonly<Record<string, { count: number; reason: string }>>
     count: 1,
     reason: "matched against exact runtime phrases; only the mapped closed reason is kept",
   },
+  "services/collector-sbi-shinsei/src/shared-collection.ts": {
+    count: 1,
+    reason: "the message of a login-read failure is a closed LoginReadCode",
+  },
   "services/collector-sbi-vc-trade/src/documents.ts": {
     count: 1,
     reason:

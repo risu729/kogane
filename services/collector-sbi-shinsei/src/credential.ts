@@ -1,17 +1,26 @@
 import type { SbiShinseiCredential } from "./types";
 
+/** The saved login as the container takes it. The username is the branch and the account number. */
+export function loginCredentialJson(login: { username: string; password: string }): string {
+  return JSON.stringify({
+    branchNumber: login.username.slice(0, 3),
+    accountNumber: login.username.slice(3),
+    powerDirectPassword: login.password,
+  });
+}
+
 export function parseCredential(value: string): SbiShinseiCredential {
   let parsed: unknown;
   try {
     parsed = JSON.parse(value);
   } catch {
-    throw new Error("SBI Shinsei credential secret is not valid JSON");
+    throw new Error("SBI Shinsei credential is not valid JSON");
   }
   if (
     !isRecord(parsed) ||
     !hasExactKeys(parsed, ["branchNumber", "accountNumber", "powerDirectPassword"])
   ) {
-    throw new Error("SBI Shinsei credential secret has an invalid shape");
+    throw new Error("SBI Shinsei credential has an invalid shape");
   }
   if (
     typeof parsed.branchNumber !== "string" ||
@@ -23,7 +32,7 @@ export function parseCredential(value: string): SbiShinseiCredential {
     parsed.powerDirectPassword.length > 128 ||
     /[\r\n\0]/u.test(parsed.powerDirectPassword)
   ) {
-    throw new Error("SBI Shinsei credential secret has invalid fields");
+    throw new Error("SBI Shinsei credential has invalid fields");
   }
   return {
     branchNumber: parsed.branchNumber,

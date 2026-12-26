@@ -126,6 +126,7 @@ function sharedArtifactBytes(artifact: RawArtifact): Uint8Array {
 
 /** The importer's failure-message allowlist, so no diagnostic text is stored. */
 function safeFailureMessage(failure: CollectionFailure): string {
+  if (failure.operation === "login-read") return failure.message;
   if (failure.operation === "collect") return "collector_request_failed";
   if (failure.operation.startsWith("r2:")) return "staging_write_failed";
   if (failure.operation === "derive:normalized") {

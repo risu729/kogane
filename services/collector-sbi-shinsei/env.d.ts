@@ -1,7 +1,6 @@
 // Wrangler generates all configured bindings in worker-configuration.d.ts.
-// Dashboard secrets are not present in wrangler.jsonc, so this declaration
-// only augments the generated Env with their names.
+// The relay token is not present in wrangler.jsonc, so this declaration only
+// augments the generated Env with its name.
 interface Env {
-  SBI_SHINSEI_CREDENTIAL_JSON: string;
   RELAY_TOKEN: string;
 }

@@ -1,5 +1,6 @@
 import { emptyReportHandoff, inventoryDatabase } from "./monthly-report-fixtures";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { loginBindings, vaultBindings } from "../../../packages/collection/test/login-fixture";
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import {
   CONTAINER_RUN_HEADER,
@@ -17,6 +18,8 @@ let fetchCalls = 0;
 let destroyFails = false;
 let standAsideFails = false;
 let relayUrl = "";
+let handedCredential = "";
+let bucket = new FakeR2Bucket();
 let fetchFails = false;
 let destroyCalls = 0;
 let responseStatus = 200;
@@ -39,7 +42,10 @@ mock.module("@cloudflare/containers", () => ({
         lease.beat();
         return answer;
       }
-      relayUrl = ((await request.json()) as { relayUrl: string }).relayUrl;
+      ({ relayUrl, credentialJson: handedCredential } = (await request.json()) as {
+        relayUrl: string;
+        credentialJson: string;
+      });
       if (fetchFails) throw new Error("Bearer synthetic-secret");
       return new Response(handoff, { status: responseStatus });
     },
@@ -65,7 +71,7 @@ afterEach(() => {
   responseStatus = 200;
 });
 
-async function trigger(loggingFails = false, inventoryFails = false) {
+async function trigger(loggingFails = false, inventoryFails = false, bindings: object = {}) {
   const logs: Record<string, unknown>[] = [];
   const capture = (value: string) => {
     if (loggingFails) throw new Error("logger unavailable");
@@ -76,7 +82,7 @@ async function trigger(loggingFails = false, inventoryFails = false) {
     spyOn(console, "warn").mockImplementation(capture),
     spyOn(console, "log").mockImplementation(capture),
   ];
-  const data = new FakeR2Bucket();
+  const data = (bucket = new FakeR2Bucket());
   try {
     handoff = emptyReportHandoff(handoff);
     const response = await runCollection({
@@ -92,11 +98,8 @@ async function trigger(loggingFails = false, inventoryFails = false) {
               }),
             }
           : inventoryDatabase,
-      SBI_SHINSEI_CREDENTIAL_JSON: JSON.stringify({
-        branchNumber: "012",
-        accountNumber: "0345678",
-        powerDirectPassword: "synthetic-secret",
-      }),
+      ...loginBindings({ username: "0120345678", password: "synthetic-secret" }),
+      ...bindings,
       RELAY_TOKEN: "synthetic-relay",
       RELAY_PUBLIC_URL: "wss://worker.invalid/tcp",
       COLLECTOR_SCHEMA_VERSION: "sbi-shinsei-worker-poc-v1",
@@ -127,6 +130,7 @@ async function trigger(loggingFails = false, inventoryFails = false) {
       result,
       logs,
       stored,
+      data,
     };
   } finally {
     spies.forEach((spy) => spy.mockRestore());
@@ -364,6 +368,58 @@ describe("Shinsei logging remains best effort", () => {
     expect(result.status).toBe("success");
     expect(destroyCalls).toBe(1);
     expect(stored).toHaveLength(6);
+  });
+});
+
+describe("the login comes from Recludat (ADR 0160)", () => {
+  test("the container gets the branch, the account number and the password of the saved login", async () => {
+    responseStatus = 503;
+    const { logs } = await trigger();
+    expect(JSON.parse(handedCredential)).toEqual({
+      branchNumber: "012",
+      accountNumber: "0345678",
+      powerDirectPassword: "synthetic-secret",
+    });
+    expect(logs).toContainEqual(
+      expect.objectContaining({ op: "recludat-login", outcome: "success" }),
+    );
+    for (const secret of ["0120345678", "0345678", "synthetic-secret", "synthetic-token"])
+      expect(JSON.stringify(logs)).not.toContain(secret);
+  });
+
+  const login = { username: "0120345678", password: "synthetic-secret", fields: {} };
+  test.each<[string, unknown, string]>([
+    ["no saved login", { status: "none" }, "login-none"],
+    ["a refused Worker", { status: "refused" }, "login-refused"],
+    ["two logins", { status: "ok", logins: [login, login] }, "login-several"],
+  ])("%s ends the run before a container starts", async (_name, answer, expected) => {
+    const { result, logs, data } = await trigger(false, false, vaultBindings(answer));
+    expect(result.status).toBe("failed");
+    expect(containerCalls.map((call) => (call as unknown[])[1])).toEqual(["end"]);
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        event: "sbi-shinsei-collection-failure",
+        operation: "login-read",
+        errorType: "LoginReadFailure",
+        message: expected,
+      }),
+    );
+    const [, terminal] = [...data.entries].find(([key]) => key.startsWith("runs/"))!;
+    expect(JSON.parse(new TextDecoder().decode(terminal.bytes)).safeErrorCode).toBe(expected);
+  });
+
+  test("a lease that ends during the read stores nothing", async () => {
+    lease = leaseLostBy();
+    const lost = lease;
+    const vault = {
+      login: async () => {
+        lost.beat();
+        return new Promise(() => undefined);
+      },
+    };
+    await expect(trigger(false, false, { LOGIN: vault })).rejects.toThrow("collection_lease_lost");
+    expect(fetchCalls).toBe(0);
+    expect(bucket.entries.size).toBe(0);
   });
 });
 

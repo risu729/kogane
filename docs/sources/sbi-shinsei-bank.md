@@ -875,7 +875,7 @@ The schedule is the Processor's alarm job `sbi-shinsei` (06:00 JST,
 `0 21 * * *` in `config/alarm-jobs.json`), which calls the Worker's private
 `ScheduledCollection` entrypoint; the Worker has no Cron trigger since
 [#430](https://github.com/risu729/kogane/pull/430) (2026-10-05). Teardown
-inventory is the active Worker, the SBI credential and relay secrets (the
+inventory is the active Worker, the relay secret (the
 public admin trigger is retired), the Container application and image
 revisions, and the explicit-tunnel VPC binding configuration. The collector's
 own R2 bucket was emptied and deleted on 2026-09-13 after its objects were
