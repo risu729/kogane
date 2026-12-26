@@ -505,16 +505,16 @@ async function collectWithContainer(
     // sent every page it said it would walk.
     if (walk && !walkFinished(walk)) throw new CollectionContractError();
   } catch (error) {
-    const loginError = error instanceof LoginReadFailure ? error.code : undefined;
-    if (loginError)
+    const loginCode = error instanceof LoginReadFailure ? error.code : undefined;
+    if (loginCode)
       logEvent(
         "error",
-        JSON.stringify({ event: "globalpass-login-read-failed", runId, errorCode: loginError }),
+        JSON.stringify({ event: "globalpass-login-read-failed", runId, errorCode: loginCode }),
       );
     else diagnostics.failure("browser-collection", error);
     failures.push(
-      loginError
-        ? collectionFailure("login-read", error, loginError)
+      loginCode
+        ? collectionFailure("login-read", error, loginCode)
         : collectionFailure(
             streamStarted ? "contract" : "browser-collection",
             error,
