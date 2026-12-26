@@ -1,4 +1,4 @@
-import { collectSonyBank, parseCredential } from "../src/sony-bank";
+import { checkedCredential, collectSonyBank } from "../src/sony-bank";
 
 const rawCredential = process.env.SONY_BANK_CREDENTIAL_FILE
   ? await Bun.file(process.env.SONY_BANK_CREDENTIAL_FILE).text()
@@ -8,7 +8,7 @@ if (!rawCredential) throw new Error("SONY_BANK_CREDENTIAL_JSON is missing");
 const from = process.argv[2] ?? new Date().toISOString().slice(0, 8) + "01";
 const to = process.argv[3] ?? new Date().toISOString().slice(0, 10);
 const result = await collectSonyBank({
-  credential: parseCredential(rawCredential),
+  credential: checkedCredential(JSON.parse(rawCredential)),
   from,
   to,
 });
