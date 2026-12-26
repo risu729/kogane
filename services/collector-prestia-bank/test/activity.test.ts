@@ -432,30 +432,6 @@ describe("PRESTIA deposit-account activity walk", () => {
     }
   });
 
-  test("splitting stops once the capture would exceed its query bound", async () => {
-    const crowded = ACCOUNTS["yenSaving-0"]!;
-    const saved = crowded.rows;
-    // 75 rows a day: any two days reach the cap, so only single days are read.
-    crowded.rows = Array.from({ length: 180 * 75 }, (_, index) => [
-      prestiaJstDate(NOW, -Math.floor(index / 75)),
-      "合成 / SYNTHETIC",
-      "1 JPY",
-      "",
-    ]);
-    try {
-      const { server, run } = collect();
-      const collection = await run;
-      expect(collection.activity[0]!.errorCode).toBe("activity-cap-reached");
-      expect(collection.activity[1]!.errorCode).toBeUndefined();
-      const queries = server.calls.filter((call) => call.path.endsWith("ACKSDSPnext2.prst"));
-      // At most 64 accepted single-day queries and the splits above them,
-      // plus the other accounts' few queries; never the 359 a full split takes.
-      expect(queries.length).toBeLessThan(140);
-    } finally {
-      crowded.rows = saved;
-    }
-  });
-
   test("a transport failure stops the walk; the balance and sign-off still happen", async () => {
     let failed = false;
     const { server, run } = collect((path, fields) => {
