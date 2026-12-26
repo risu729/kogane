@@ -72,7 +72,8 @@ enabled.
 - The source's unpublished data and usage checks stand on the line of each of
   its enabled jobs, because a stored unit does not name a job. So a card whose
   checks no run could read for 35 days, or ever, makes the jobs of the other
-  cards `degraded` as well. Only its own job is `failing`.
+  cards `degraded` as well. Its own job is `failing` when its run fails;
+  otherwise no line says which card it is.
 - Two jobs of a source that come due at the same instant, because a maintenance
   window ends or their times were set alike, meet at the lease. One runs, the
   other fails as `collection_busy` and waits for its next time or a request. It
@@ -80,7 +81,9 @@ enabled.
 - A request stored without a job before the release, for a source that then has
   several, ends as `collection_unsupported`. Nothing is contacted.
 - A Processor older than this change ignores the job of a request and would
-  start `mufg-card` for every card. Roll the App back with it, or before it.
+  start `mufg-card` for every card. It does not know the new jobs either, so
+  their alarms fail. Before such a rollback, disable the new jobs, and roll the
+  App back with the Processor or before it.
 - A failed job stays `failing` until its next scheduled run succeeds. A
   requested run in between does not clear it.
 - Another login needs a PR (a job, a trigger and the hash) before the vault

@@ -601,7 +601,7 @@ state is reached; `expiresAt` is acceptance + 24 h.
 
 | Reason code                   | When                                                              | Next look                                       |
 | ----------------------------- | ----------------------------------------------------------------- | ----------------------------------------------- |
-| `collection_unsupported`      | no `collect` connection for the source (SMBC Direct, V Point Pay) | terminal (`unsupported`)                        |
+| `collection_unsupported`      | no `collect` connection for the source (SMBC Direct, V Point Pay), or several and the stored request names no job | terminal (`unsupported`)                        |
 | `session_refresh_unsupported` | no `refresh-session` connection for the source                    | terminal (`unsupported`)                        |
 | `collector_binding_missing`   | the connection has no Service Binding in this deployment          | terminal (`unsupported`)                        |
 | `operation_expired`           | 24 h after acceptance                                             | terminal (`expired`)                            |
