@@ -822,6 +822,10 @@ supported production code, including for a one-Worker rollback:
   ([ADR 0162](adr/0162-remove-release-candidates.md)); migration `0191` drops
   them. An older Processor reads tables that no longer exist. The floor
   includes all three retirements.
+- [#2272](https://github.com/risu729/kogane/pull/2272) removed the maintenance
+  re-survey lane ([ADR 0050](adr/0050-maintenance-survey-proposals.md));
+  migration `0192` drops its tables. It is older than #2335, so the floor
+  already covers it.
 
 A migration-list prefix alone does not prove compatibility after a destructive
 retirement. The existing prefix check remains an additional requirement: the
