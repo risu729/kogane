@@ -16,6 +16,7 @@ import type {
   PasskeyRequest,
   SignPasskey,
 } from "../../../packages/collection/src/passkey";
+import type { Cookies, Visit } from "../src/browser";
 import { furtherCheck } from "../src/page";
 import { SIGNATURE } from "../src/reads";
 import {
@@ -33,6 +34,7 @@ import {
 
 const PAGES = "https://www.netbk.co.jp/contents/pages/";
 const LOGIN = PAGES + "wpl010101E/i010101CT/DI01010240";
+const HOME = PAGES + homePath.slice("/contents/pages/".length).split("?")[0]!;
 const STATEMENT = PAGES + "wpl020201/i020201CT/DI02020100";
 const MEMO = apiHost + "wpl020201/v2/doDecideMemoEdit";
 /** Another site's address that sends a request on to the bank. */
@@ -162,7 +164,7 @@ beforeEach(() => {
   lines.length = 0;
   pages = {
     [LOGIN]: LOGIN_PAGE,
-    [PAGES + homePath.slice("/contents/pages/".length).split("?")[0]!]: "<h1>ホーム</h1>",
+    [HOME]: "<h1>ホーム</h1>",
     [PAGES + "wpl020101A/i020101CT/DI02010105"]: dataPage("wpl020101A/v1/doInit"),
     [STATEMENT]: STATEMENT_PAGE,
     [PAGES + "wpl021103/i021103CT/DI02110300"]: dataPage("wpl021103/v1/doShow", "POST"),
@@ -191,7 +193,7 @@ const signs = async (request: PasskeyRequest) => {
   return signature;
 };
 
-const open = (sign: SignPasskey = signs, beforeLogin = async () => {}) =>
+const open = (sign: SignPasskey = signs, beforeLogin = async () => {}, visit: Visit = {}) =>
   openSession(
     {} as BrowserRun,
     sign,
@@ -199,6 +201,7 @@ const open = (sign: SignPasskey = signs, beforeLogin = async () => {}) =>
     createTrace("sumishin-sbi-bank", "synthetic", {
       sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
     }),
+    visit,
   );
 /** The values the trace has under this name. */
 const counted = (wanted: string) =>
@@ -491,6 +494,84 @@ for (const [kind, shown] of [
     expect(traceText(lines)).not.toMatch(/0000|メッセージ|認証|番号|確認/u);
     await session.close();
   }, 20_000);
+
+test("the owner passes the check, and a new browser with the cookies meets none", async () => {
+  const shown = dialog("電話着信認証", "<a>この番号で着信する</a>");
+  // The home page also asks for a change, which must not leave.
+  pages[HOME] = `<h1>ホーム</h1><script>
+    setInterval(() => fetch("${MEMO}", { method: "POST" }).catch(() => {}), 50);
+  </script>`;
+  api["wpl020201/v2/doDecideMemoEdit"] = () => ({});
+  // What the owner does sends a request no list has, and the bank then marks the browser.
+  pages[LOGIN] = LOGIN_PAGE.replace(
+    "location.href = (await response.json()).next;",
+    `const { next } = await response.json();
+    if (/(^|; )device=synthetic-device/.test(document.cookie)) { location.href = next; return; }
+    document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(shown)});
+    setTimeout(async () => {
+      await fetch("${apiHost}login/v1/doTelCertification", { method: "POST" });
+      document.cookie = "device=synthetic-device; domain=netbk.co.jp; path=/; max-age=999999; secure";
+      document.cookie = "own=synthetic-own; path=/; max-age=999999";
+      document.cookie = "short=synthetic-short; path=/; max-age=9999";
+      document.cookie = "visit=synthetic-visit; path=/";
+      location.href = next;
+    }, 1500);`,
+  );
+  api["login/v1/doTelCertification"] = () => ({});
+  let kept: Cookies = [];
+  const owner = {
+    signal: new AbortController().signal,
+    keep: (cookies: Cookies | "unread") => void (kept = cookies === "unread" ? [] : cookies),
+  };
+  const first = await open(signs, undefined, { owner });
+  expect(await first.signIn()).toBeGreaterThan(0);
+  expect(arrived).toContain(`POST ${apiHost}login/v1/doTelCertification`);
+  expect(["check-call", "owner-passed"].map(counted)).toEqual([[1], [1]]);
+  // Only the reads are left once the owner is through.
+  arrived = [];
+  lines.length = 0;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(arrived).toEqual([]);
+  expect(traceText(lines)).toContain("doDecideMemoEdit");
+  captureBalance(await first.balance());
+  await first.close();
+  expect(kept.map(({ name, domain }) => [name, domain]).sort()).toEqual([
+    ["device", ".netbk.co.jp"],
+    ["own", "www.netbk.co.jp"],
+  ]);
+  expect(counted("cookies-kept")).toEqual([2]);
+  const second = await open(signs, undefined, { cookies: kept });
+  expect(await second.signIn()).toBe(0);
+  expect(counted("check-call")).toEqual([]);
+  await second.close();
+  expect(closed).toBe(2);
+  expect(traceText(lines)).not.toMatch(/synthetic-|device/u);
+}, 30_000);
+
+test("the run does not wait for a check with a password, or for an owner whose run has ended", async () => {
+  const ended = AbortSignal.abort();
+  const running = new AbortController().signal;
+  for (const [shown, signal, passed] of [
+    [dialog("", '<input type="password">'), running, []],
+    [dialog("電話着信認証"), ended, [0]],
+  ] as const) {
+    lines.length = 0;
+    pages[LOGIN] = LOGIN_PAGE.replace(
+      "location.href = (await response.json()).next;",
+      `document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(shown)});
+      setInterval(() => fetch("${MEMO}", { method: "POST" }).catch(() => {}), 50);`,
+    );
+    const session = await open(signs, undefined, {
+      owner: { signal, keep: () => expect.unreachable() },
+    });
+    expect(await code(session.signIn())).toBe("verification-required");
+    expect(counted("owner-passed")).toEqual([...passed]);
+    arrived = [];
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(arrived).toEqual([]);
+    await session.close();
+  }
+}, 20_000);
 
 test("a signature that comes after a further check was seen is not used", async () => {
   // The field shows while the signature is still being made.

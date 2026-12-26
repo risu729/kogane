@@ -418,17 +418,28 @@ seconds. Nothing was read.
   so does an IP address that changes. Every Browser Run session starts without
   cookies. That this judgement causes the further check is likely and not
   proven.
+- On 2026-12-26 at 10:15 UTC a third run met the check again and recorded its
+  kind: `call`, the dialog `電話着信認証`. It pressed nothing, so the bank made
+  no call, and no SMS came.
 - Whether the check comes again once a browser that passed it keeps its cookies
   is not known.
 
-The Worker ends the run as `verification-required` and does not answer the
-check. The owner decided on 2026-12-26 at 08:52 UTC to try the daily run: the
-check is answered once, the browser's cookies are kept encrypted for the next
-runs, and the attempt ends if the bank asks every time. A code that comes by SMS
-is to be read automatically, an exception the owner made here to the rule that
-the owner enters such codes. Neither is built yet. First a run records which
-check it is (`check-…` in the trace), since a phone call can't be answered that
-way.
+The Worker does not answer the check. The owner decided on 2026-12-26 at 08:52
+UTC to try the daily run: the check is answered once, the browser's cookies are
+kept encrypted for the next runs, and the attempt ends if the bank asks every
+time. A code that comes by SMS is to be read automatically, an exception the
+owner made here to the rule that the owner enters such codes. The bank asks for
+a call, so that exception has no use here.
+
+The trial comes before any storage: in one requested run
+[the owner passes the check by hand](../../services/collector-sumishin-sbi-bank/README.md#the-owners-check-trial),
+and the same run then signs in from a second browser with the first one's
+cookies. Browser Run gave each of four sessions, 12 seconds apart, another IP
+address on 2026-12-26, so the second browser comes from another address, as the
+next day's would. If the bank asks again, the attempt ends and nothing is
+stored. If it does not, the cookies get an encrypted store, which needs a key
+and one more check by the owner. Only the daily runs after that can show whether
+the bank also trusts the browser the next day.
 
 ### What each sign-in may do
 
