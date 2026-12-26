@@ -17,8 +17,9 @@ const command = (gate?.body.split("        run: |-\n")[1] ?? "")
   .map((line) => line.slice(10))
   .join("\n");
 
-// #207 includes both the #206 CORE/ingestion retirement and demo retirement.
-const retirement = "87da571c7aa35dd76f9b00737a886ac41e6d3491";
+// #2335 is the first commit whose code does not use the tables CORE 0191 drops; it
+// includes the #206 and #207 retirements.
+const retirement = "eeef1c87ead2ca9f1de8df261353d34427c49a84";
 
 describe("the trusted workflow enforces the production compatibility floor", () => {
   test("the floor is not supplied by an input or the target checkout", () => {
@@ -55,29 +56,24 @@ describe("the trusted workflow enforces the production compatibility floor", () 
       accepted: false,
     },
     {
-      name: "#206 before demo retirement",
-      sha: "49d5d65e511101923127e874dcb16129237bfd9d",
+      name: "#207, the floor before #2335",
+      sha: "87da571c7aa35dd76f9b00737a886ac41e6d3491",
       status: "behind",
       accepted: false,
     },
     {
-      name: "#207 floor itself with legacy scripts",
+      name: "#2335, the floor itself",
       sha: retirement,
       status: "identical",
       accepted: true,
     },
     {
-      name: "compatible legacy script layout",
-      sha: "294ab4e5184d225d66e8264949ae2a617d445a90",
-      status: "ahead",
-      accepted: true,
+      name: "#2350, the last commit that reads the dropped tables",
+      sha: "1445bc4b6048c9ed3e2782eff06114767fc53fee",
+      status: "behind",
+      accepted: false,
     },
-    {
-      name: "current mise layout",
-      sha: "fbc0f59799673d3f6c528ccd528e12bca201ebdf",
-      status: "ahead",
-      accepted: true,
-    },
+    { name: "a commit after the floor", sha: "a".repeat(40), status: "ahead", accepted: true },
     { name: "diverged history", sha: "d".repeat(40), status: "diverged", accepted: false },
     { name: "missing comparison result", sha: retirement, status: "", accepted: false },
     { name: "unexpected comparison result", sha: retirement, status: "unknown", accepted: false },

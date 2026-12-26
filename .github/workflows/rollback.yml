@@ -12,7 +12,7 @@ name: Rollback
         description: >-
           The exact commit on main to go back to. It must include the production
           compatibility floor
-          (#207) and be an ancestor of the recorded release.
+          (#2335) and be an ancestor of the recorded release.
         required: true
         type: string
       targets:

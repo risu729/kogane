@@ -365,8 +365,8 @@ and the field stayed `cf_cli`. Nine of them had been released again by
    file of an unconfirmed commit — not `mise.toml`, not a script — is ever
    read or run. An API error fails the step. The current workflow then checks
    that the target includes the production compatibility floor before checkout:
-   it must equal or descend from `87da571c7aa35dd76f9b00737a886ac41e6d3491`
-   ([#207](https://github.com/risu729/kogane/pull/207)). The comparison must
+   it must equal or descend from `eeef1c87ead2ca9f1de8df261353d34427c49a84`
+   ([#2335](https://github.com/risu729/kogane/pull/2335)). The comparison must
    return `identical` or `ahead`; any other status or API error fails closed.
    This applies to manual releases as well as every rollback subset.
 3. **Checks out that exact commit** (`persist-credentials: false`,
@@ -808,8 +808,8 @@ anything else.
 
 Before any target code is checked out, the current trusted workflow also
 requires that the target equal or descend from
-`87da571c7aa35dd76f9b00737a886ac41e6d3491`
-([#207](https://github.com/risu729/kogane/pull/207)). This is the oldest
+`eeef1c87ead2ca9f1de8df261353d34427c49a84`
+([#2335](https://github.com/risu729/kogane/pull/2335)). This is the oldest
 supported production code, including for a one-Worker rollback:
 
 - [#206](https://github.com/risu729/kogane/pull/206), commit
@@ -817,8 +817,11 @@ supported production code, including for a one-Worker rollback:
   Workers; migration `0042` removed obsolete CORE projection tables. Earlier
   releases can require resources or tables that no longer exist.
 - #207 removed the public demo Worker and shared synthetic rendering;
-  migration `0043` removed audited synthetic bootstrap metadata. #206 alone
-  is therefore still too old. The floor includes both retirements.
+  migration `0043` removed audited synthetic bootstrap metadata.
+- #2335 stopped reading and writing the release-candidate tables
+  ([ADR 0162](adr/0162-remove-release-candidates.md)); migration `0191` drops
+  them. An older Processor reads tables that no longer exist. The floor
+  includes all three retirements.
 
 A migration-list prefix alone does not prove compatibility after a destructive
 retirement. The existing prefix check remains an additional requirement: the
@@ -829,8 +832,9 @@ cannot bypass the floor.
 
 Dispatch the current `rollback.yml` from `main`, specifying the old commit only
 in `sha`. The floor is embedded in the trusted workflow rather than read from
-the old checkout, which may not know the retirement exists. Compatible commits
-that predate the mise automation layout still use the legacy adapter. Historical
+the old checkout, which may not know the retirement exists. Every
+commit at or above the floor has the mise automation layout, so the workflow's
+branch for the older layout is no longer reached. Historical
 workflow reruns do not acquire new workflow protections and are not a supported
 rollback procedure. Future retirements must establish an immutable compatible
 commit boundary and activate its workflow floor before irreversible production

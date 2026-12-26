@@ -166,7 +166,7 @@ stored row. What the guards cover today:
 Open limits, pinned by
 `packages/storage-d1/test/no-replace-rowid-migration.test.ts`:
 
-- Thirty-six tables refuse `DELETE` by trigger but have no replacement guard,
+- Thirty-three tables refuse `DELETE` by trigger but have no replacement guard,
   among them `card_debit_account_statement`,
   `card_settlement_debit_account_evidence`, `fetch_run_annotations`,
   `parse_runs`, `published_parse_runs`, `metadata_projections`,
