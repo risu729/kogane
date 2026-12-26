@@ -65,8 +65,17 @@ test("one read gives the saved username and password", async () => {
   expect(await readPasswordLogin(options)).toEqual({
     username: LOGIN.username,
     password: LOGIN.password,
+    fields: {},
   });
   expect(tokens).toEqual(["synthetic-token-1"]);
+});
+
+test("the trace keeps a released field only when the collector names it as open", async () => {
+  const fields = { branch: "001", code: "4321" };
+  const { options, lines, trace } = setup([ok({ ...LOGIN, fields })], { openFields: ["branch"] });
+  expect((await readPasswordLogin(options)).fields).toEqual(fields);
+  trace.page({ title: "branch 001, code 4321" });
+  expect(lines.at(-1)).toContain("branch 001, code <secret>");
 });
 
 test("every account of one site is returned with its requested fields", async () => {

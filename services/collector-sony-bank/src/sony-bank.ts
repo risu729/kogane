@@ -159,19 +159,9 @@ export function splitSetCookie(value: string | null): string[] {
   return value.split(/,(?=\s*[^;,=\s]+=[^;,]*)/gu);
 }
 
-export function parseCredential(value: string): SonyBankCredential {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    throw new Error("SONY_BANK_CREDENTIAL_JSON must be valid JSON");
-  }
-  if (!isObject(parsed)) {
-    throw new Error("SONY_BANK_CREDENTIAL_JSON must be an object");
-  }
-  const branchNum = parsed.branchNum;
-  const accountNum = parsed.accountNum;
-  const loginPwd = parsed.loginPwd;
+/** The values of a login in the form that the sign-in page takes. */
+export function checkedCredential(value: unknown): SonyBankCredential {
+  const { branchNum, accountNum, loginPwd } = isObject(value) ? value : {};
   if (
     typeof branchNum !== "string" ||
     !/^\d{3}$/u.test(branchNum) ||

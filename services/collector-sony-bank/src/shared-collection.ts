@@ -206,6 +206,8 @@ function safeErrorCode(input: SharedRunInput): string | undefined {
   if (status === "success") return undefined;
   for (const entry of input.failures) {
     const reason = entry.diagnostics?.reason;
+    // `LoginReadCode`: the login could not be read (ADR 0160).
+    if (reason?.startsWith("login-")) return reason;
     if (
       reason === "realised_gains_invalid" ||
       reason === "realised_gains_csv_invalid" ||

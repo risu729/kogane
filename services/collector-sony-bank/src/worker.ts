@@ -1,4 +1,12 @@
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
+import {
+  LoginReadFailure,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   scheduledFailure,
@@ -17,7 +25,7 @@ import {
   sharedBucket,
   sharedRunDiagnostic,
 } from "./shared-collection";
-import { collectSonyBank, coreProgress, parseCredential, type Supplement } from "./sony-bank";
+import { collectSonyBank, checkedCredential, coreProgress, type Supplement } from "./sony-bank";
 import type { CollectionFailure, CollectionManifest, RawArtifact } from "./types";
 export default {
   async fetch(request, env): Promise<Response> {
@@ -32,6 +40,8 @@ export default {
     return Response.json({ error: "Not found" }, { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+/** The saved login's field with the branch number, under the bank's own name for it. */
+const BRANCH_FIELD = "店番号";
 interface SharedResult {
   readonly runId: string;
   readonly runIds: string[];
@@ -57,7 +67,7 @@ interface SharedResult {
 export async function runSharedCollection(env: Env, read: ReadWindow): Promise<SharedResult> {
   // What the canonical history files hold: every retained row, or the window's.
   const window = { from: read.range === "all" ? null : read.from, to: read.to };
-  return withCollectionLease(env, "sony-bank", async () => {
+  return withCollectionLease(env, "sony-bank", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     const failures: CollectionFailure[] = [];
@@ -68,13 +78,24 @@ export async function runSharedCollection(env: Env, read: ReadWindow): Promise<S
     // Every provider request writes a `collector-trace` line (ADR 0135).
     const trace = createTrace("sony-bank", runId);
     try {
+      // Read before anything contacts the bank (ADR 0160). The username is the
+      // account number.
+      const login = await readPasswordLogin({
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: env.LOGIN as unknown as RecludatVault,
+        identity: env.IDENTITY,
+        trace,
+        signal,
+        openFields: [BRANCH_FIELD],
+      });
+      if (!login.fields[BRANCH_FIELD]) throw new LoginReadFailure("login-missing");
       const credential = await atStage("credential", async () =>
-        parseCredential(requiredSecret(env.SONY_BANK_CREDENTIAL_JSON, "SONY_BANK_CREDENTIAL_JSON")),
+        checkedCredential({
+          branchNum: login.fields[BRANCH_FIELD],
+          accountNum: login.username,
+          loginPwd: login.password,
+        }),
       );
-      // The three-digit branch number is not a credential, and registering it
-      // would blank every screen name or number holding those digits.
-      trace.secret(credential.accountNum);
-      trace.secret(credential.loginPwd);
       const collection = await collectSonyBank({
         credential,
         from: read.from,
@@ -90,6 +111,8 @@ export async function runSharedCollection(env: Env, read: ReadWindow): Promise<S
       artifacts = collection.artifacts;
       supplements = collection.supplements;
     } catch (error) {
+      // The lease ended while the vault was read. Nothing was asked of the bank.
+      if (error instanceof CollectionLeaseAbort) throw error;
       // A core step threw: the steps that finished before it keep their
       // validated artifacts, and the run is `partial` when any exist
       // (ADR 0099, amendment 2026-11-18). The failing step keeps nothing.
@@ -251,10 +274,6 @@ export function readWindow(now: Date, due: Date, requested: boolean): ReadWindow
   return range === "all"
     ? { range, ...month }
     : { range, from: `${oldestRecentMonth(now, RECENT_MONTHS)}-01`, to: month.to };
-}
-function requiredSecret(value: string | undefined, name: string): string {
-  if (!value) throw new Error(`Missing Worker secret: ${name}`);
-  return value;
 }
 
 /** Private service-binding collection; public HTTP cannot invoke collection. */

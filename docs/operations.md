@@ -502,8 +502,9 @@ next to its coarse `collector-diagnostic` stage lines. Today:
 - Mizuho: the read of the login as `recludat-login`, then every request, under
   its phase as `stage`, inside the `login` and `collect` operations, and
   `accounts` and `histories` counts;
-- Sony Bank: every request, under its diagnostic stage (`realised-gains` and
-  `documents` for the supplements);
+- Sony Bank: the read of the login as `recludat-login`, then every request,
+  under its diagnostic stage (`realised-gains` and `documents` for the
+  supplements);
 - PRESTIA bank: the read of the login as `recludat-login`, then every request
   inside one `collect` operation;
 - Money Forward: every request, under its stage, inside one `collect`

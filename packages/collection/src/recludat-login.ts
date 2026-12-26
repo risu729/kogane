@@ -63,6 +63,11 @@ export interface LoginReadOptions {
   attemptTimeoutMs?: number;
   /** `LOGIN_READ_ATTEMPTS` by default. */
   attempts?: number;
+  /**
+   * Released fields that the trace keeps, such as a three-digit branch number.
+   * As a secret it would blank every number that holds its digits.
+   */
+  openFields?: readonly string[];
 }
 
 /**
@@ -175,11 +180,15 @@ async function ask(
  * or refuses more than one. It never takes the first silently.
  */
 export async function readLogins(options: LoginReadOptions): Promise<RecludatLogin[]> {
-  const { trace, signal } = options;
+  const { trace, signal, openFields = [] } = options;
   const attempt = async () => {
     const logins = readAnswer(await ask(options, (vault, token) => vault.login(token)));
-    for (const { username, password, fields } of logins)
-      for (const value of [username, password, ...Object.values(fields)]) trace.secret(value);
+    for (const { username, password, fields } of logins) {
+      trace.secret(username);
+      trace.secret(password);
+      for (const [name, value] of Object.entries(fields))
+        if (!openFields.includes(name)) trace.secret(value);
+    }
     return logins;
   };
   for (let attempts = 1; ; attempts += 1) {
@@ -263,10 +272,10 @@ export async function readPasskeyUsername(options: LoginReadOptions): Promise<st
  */
 export async function readPasswordLogin(
   options: LoginReadOptions,
-): Promise<{ username: string; password: string }> {
+): Promise<{ username: string; password: string; fields: Record<string, string> }> {
   const [login, ...others] = await readLogins(options);
   if (!login || others.length > 0) throw new LoginReadFailure("login-several");
-  const { username, password } = login;
+  const { username, password, fields } = login;
   if (!username || !password) throw new LoginReadFailure("login-missing");
-  return { username, password };
+  return { username, password, fields };
 }

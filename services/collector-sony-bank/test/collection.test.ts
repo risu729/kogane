@@ -6,8 +6,12 @@ import { collectSonyBank } from "../src/sony-bank";
 import { failure, SonyBankDiagnostics } from "../src/diagnostics";
 import { alarmCollection, runSharedCollection, type ReadWindow } from "../src/worker";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { loginBindings } from "../../../packages/collection/test/login-fixture";
 import { artifactDataset } from "../../../packages/application/src/collection/descriptors";
 
+/** The two login bindings; the vault releases the branch number as a field. */
+const sonyLogin = (branch: string, username: string, secret: string) =>
+  loginBindings({ username, password: secret, fields: { 店番号: branch } });
 const runId = "123e4567-e89b-42d3-a456-426614174000";
 const privateValue = "synthetic-private-financial-value";
 function csvBytes(currency: string, count: number): Uint8Array<ArrayBuffer> {
@@ -501,11 +505,7 @@ describe("Sony CSV completeness reaches the shared terminal", () => {
             {
               DATA: data,
               COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v2",
-              SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
-                branchNum: "123",
-                accountNum: "1234567",
-                loginPwd: privateValue,
-              }),
+              ...sonyLogin("123", "1234567", privateValue),
             } as unknown as Env,
             { range: "all", from: "2099-01-01", to: "2099-01-02" },
           ),
@@ -659,11 +659,7 @@ describe("scheduled retained history", () => {
         runSharedCollection(
           {
             COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v2",
-            SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
-              branchNum: "001",
-              accountNum: "1234567",
-              loginPwd: privateValue,
-            }),
+            ...sonyLogin("001", "1234567", privateValue),
             DATA: data,
           } as unknown as Env,
           { range: "all", from: "2099-04-01", to: "2099-04-02" },
@@ -737,11 +733,7 @@ describe("how far back a run reads (ADR 0158)", () => {
         alarmCollection(
           {
             COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v2",
-            SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
-              branchNum: "001",
-              accountNum: "1234567",
-              loginPwd: privateValue,
-            }),
+            ...sonyLogin("001", "1234567", privateValue),
             DATA: data,
           } as unknown as Env,
           "0 21 * * *",
@@ -801,11 +793,7 @@ describe("a core failure keeps the steps that finished (ADR 0099 amendment 2026-
   const env = (data: FakeR2Bucket) =>
     ({
       COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v3",
-      SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
-        branchNum: "001",
-        accountNum: "1234567",
-        loginPwd: privateValue,
-      }),
+      ...sonyLogin("001", "1234567", privateValue),
       DATA: data,
     }) as unknown as Env;
   async function run(
@@ -1031,11 +1019,7 @@ describe("a stop after each core step keeps exactly the real artifact names (ADR
   const env = (data: FakeR2Bucket) =>
     ({
       COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v3",
-      SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
-        branchNum: "001",
-        accountNum: "1234567",
-        loginPwd: privateValue,
-      }),
+      ...sonyLogin("001", "1234567", privateValue),
       DATA: data,
     }) as unknown as Env;
   // The last currency's CSV in one range, so every earlier request of the
@@ -1421,11 +1405,7 @@ for (const options of [{}, { csvShort: true }, { documentTotal: 11 }, { badPdf: 
           {
             DATA: bucket,
             COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v3",
-            SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
-              branchNum: "001",
-              accountNum: "1234567",
-              loginPwd: privateValue,
-            }),
+            ...sonyLogin("001", "1234567", privateValue),
           } as unknown as Env,
           { range: "all", from: "2099-04-01", to: "2099-04-02" },
         ),
@@ -1517,11 +1497,7 @@ test("a missing supplemental terminal reports failure with every independently p
         {
           DATA: bucket,
           COLLECTOR_SCHEMA_VERSION: "sony-bank-worker-poc-v3",
-          SONY_BANK_CREDENTIAL_JSON: JSON.stringify({
-            branchNum: "001",
-            accountNum: "1234567",
-            loginPwd: privateValue,
-          }),
+          ...sonyLogin("001", "1234567", privateValue),
         } as unknown as Env,
         "0 21 * * *",
         0,

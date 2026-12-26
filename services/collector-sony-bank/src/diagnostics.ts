@@ -1,3 +1,4 @@
+import { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
 import type { CollectionFailure, CsvValidationDiagnostics } from "./types";
 
 const OPERATIONS: Record<string, string> = {
@@ -105,6 +106,11 @@ export function failure(operation: string, error: unknown): CollectionFailure {
     reason: "unexpected_error",
   };
   let errorType = error instanceof Error ? "Error" : "UnknownError";
+  if (error instanceof LoginReadFailure) {
+    errorType = "LoginReadFailure";
+    details.stage = "credential";
+    details.reason = error.code;
+  }
   if (error instanceof SonyBankStageError) {
     errorType = "SonyBankStageError";
     if (STAGES.has(error.stage)) details.stage = error.stage;

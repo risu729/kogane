@@ -10,6 +10,7 @@
 // is planned).
 import { describe, expect, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { vaultBindings } from "../../../packages/collection/test/login-fixture";
 import {
   objectKey,
   readTerminal,
@@ -580,7 +581,8 @@ describe("G1-15 shared mode writes once", () => {
         {
           COLLECTOR_SCHEMA_VERSION: schemaVersion,
           COLLECTION_TARGET: "shared",
-          // Missing credential deliberately fails before any provider request.
+          // No saved login: the run ends before any provider request.
+          ...vaultBindings({ status: "none" }),
           DATA: data,
           SNAPSHOTS: {
             put: async () => {

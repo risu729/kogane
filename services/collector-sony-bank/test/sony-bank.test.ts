@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { SonyBankError } from "../src/diagnostics";
 import {
   CookieBag,
-  parseCredential,
+  checkedCredential,
   sanitizeWalletHtml,
   selectedWalletMonth,
   splitSetCookie,
@@ -13,11 +13,23 @@ import {
 describe("Sony Bank credential", () => {
   test("accepts only the captured field shape", () => {
     expect(
-      parseCredential(
-        JSON.stringify({ branchNum: "001", accountNum: "1234567", loginPwd: "secret" }),
-      ),
+      checkedCredential({ branchNum: "001", accountNum: "1234567", loginPwd: "secret" }),
     ).toEqual({ branchNum: "001", accountNum: "1234567", loginPwd: "secret" });
-    expect(() => parseCredential("{}")).toThrow();
+    for (const changed of [
+      { branchNum: undefined },
+      { branchNum: "01" },
+      { accountNum: "0011234567" },
+      { loginPwd: "" },
+    ])
+      expect(() =>
+        checkedCredential({
+          branchNum: "001",
+          accountNum: "1234567",
+          loginPwd: "secret",
+          ...changed,
+        }),
+      ).toThrow();
+    expect(() => checkedCredential(null)).toThrow();
   });
 });
 describe("Sony Bank cookie handling", () => {
