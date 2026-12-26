@@ -85,7 +85,7 @@ function meterObservation(
  */
 export const vpassBenefitProgress: Parser = {
   name: "vpass-benefit-progress",
-  version: "1.0.0",
+  version: "1.0.1",
   accepts: (artifact) =>
     artifact.sourceId === "vpass" &&
     artifact.dataset === "benefit-progress" &&
@@ -111,23 +111,24 @@ export const vpassBenefitProgress: Parser = {
       "vpass_benefit_body_invalid",
     );
     const bean = strictObject(content["MysetInfoDisplayServiceBean"], "vpass_benefit_bean_invalid");
+    const flag = bean["useMeterInfoAreaDisplayFlag"];
+    // A card without the benefit has no status field at all.
     exactKeys(
       bean,
-      ["useMeterInfoAreaDisplayFlag", "useMeterInfoAreaDataStatus", "UseMeterAreaDisplayVo"],
+      [
+        "useMeterInfoAreaDisplayFlag",
+        ...(flag === "0" ? [] : ["useMeterInfoAreaDataStatus"]),
+        "UseMeterAreaDisplayVo",
+      ],
       "vpass_benefit_bean_invalid",
     );
     const meter = strictObject(bean["UseMeterAreaDisplayVo"], "vpass_benefit_meter_shape");
-    const flag = bean["useMeterInfoAreaDisplayFlag"];
     const observations: BalanceObservation[] = [];
     if (flag === "1") {
       if (bean["useMeterInfoAreaDataStatus"] !== "00")
         throw new Error("vpass_benefit_status_unknown");
       observations.push(meterObservation(meter, artifact));
-    } else if (
-      flag !== "0" ||
-      bean["useMeterInfoAreaDataStatus"] !== "" ||
-      Object.keys(meter).length !== 0
-    )
+    } else if (flag !== "0" || Object.keys(meter).length !== 0)
       throw new Error("vpass_benefit_flag_unknown");
     return {
       observations,

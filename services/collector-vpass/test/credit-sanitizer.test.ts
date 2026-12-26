@@ -85,12 +85,21 @@ test("snapshot run keeps the existing card-NNN plus durable-binding unit shape",
     Object.assign(answer.body.content.MysetInfoDisplayServiceBean.UseMeterAreaDisplayVo, meter);
     return JSON.stringify(answer);
   };
-  // Another card's answer, one without the meter or a hidden one with fields costs only the benefit capture.
+  const withStatus = (useMeterInfoAreaDataStatus: unknown) => {
+    const answer = mysetAnswer(null);
+    Object.assign(answer.body.content.MysetInfoDisplayServiceBean, { useMeterInfoAreaDataStatus });
+    return JSON.stringify(answer);
+  };
+  // Another card's answer, one without the meter, a hidden one with fields or one
+  // with a status that is no text costs only the benefit capture.
   for (const [benefit, benefitFailure] of [
     [JSON.stringify(mysetAnswer("123456", 2)), "card_mismatch"],
     [JSON.stringify(envelope({})), "answer_invalid"],
     [hidden({ usageAmount: "123456" }), "answer_invalid"],
     [hidden({ newField: "1" }), "answer_invalid"],
+    [withStatus({ code: "99" }), "answer_invalid"],
+    [withStatus(["99"]), "answer_invalid"],
+    [withStatus(null), "answer_invalid"],
     [undefined, "not_read"],
   ] as const)
     expect(await vpassCreditRunPlan(run, { ...answers, benefit })).toEqual({
