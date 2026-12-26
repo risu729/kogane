@@ -1,4 +1,9 @@
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
+import {
+  LoginReadFailure,
+  readLogins,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -8,12 +13,36 @@ import {
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
 import { collect, type Failure } from "./collection";
-import { parseConnections } from "./connections";
+import { toConnections, type Connection } from "./connections";
 import { persistMufgCardRun } from "./storage";
 
 interface Dependencies {
   launch: typeof openSession;
   persist: typeof persistMufgCardRun;
+}
+
+/** Reads every login before anything contacts the provider (ADR 0160). One that
+ * is not usable stops all of them: a card would otherwise stay uncollected
+ * without a sign of it. */
+async function readConnections(
+  env: Env,
+  trace: ReturnType<typeof createTrace>,
+  signal: AbortSignal,
+): Promise<{ connections: Connection[]; error?: Failure }> {
+  try {
+    const logins = await readLogins({
+      // The generated type knows the binding, not the other repository's entrypoint.
+      vault: env.LOGIN as unknown as RecludatVault,
+      identity: env.IDENTITY,
+      trace,
+      signal,
+    });
+    const connections = toConnections(logins);
+    return connections ? { connections } : { connections: [], error: "configuration-invalid" };
+  } catch (error) {
+    if (!(error instanceof LoginReadFailure)) throw error;
+    return { connections: [], error: error.code };
+  }
 }
 
 async function execute(
@@ -26,18 +55,12 @@ async function execute(
     const runId = crypto.randomUUID();
     const trace = createTrace("mufg-card", runId);
     const startedAt = new Date().toISOString();
-    // The Worker is deployed before the owner sets the secret.
-    const secret = env.MUFG_CARD_CONNECTIONS_JSON;
-    const connections = secret ? parseConnections(secret) : [];
-    const configurationError: Failure | undefined =
-      connections === null
-        ? "configuration-invalid"
-        : connections.length === 0
-          ? "not-configured"
-          : undefined;
+    const { connections, error: configurationError } = await readConnections(env, trace, signal);
+    // The time limit counts from the start of the run: with the wait for the
+    // vault on top of it, the lease could end first.
     const data = await collect(
       startedAt,
-      connections ?? [],
+      connections,
       (connection) =>
         launch(env.BROWSER, connection, trace, async () => {
           signal.throwIfAborted();
@@ -64,7 +87,7 @@ async function execute(
       cardCount: data.cards.length,
       artifactCount,
       errors,
-      // In the order of the secret, without the alias.
+      // In the order of the vault, without the alias.
       checks: data.cards.map((card) => card.checks),
       closeFailed: data.closeFailed,
     };

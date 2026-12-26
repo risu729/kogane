@@ -1021,7 +1021,8 @@ the balance page for products no parser reads.
 
 ### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
 
-The [Worker](../services/collector-mufg-card/README.md) signs in once per login
+The [Worker](../services/collector-mufg-card/README.md) reads its logins from
+[Recludat](adr/0160-collector-logins-from-recludat.md), signs in once per login
 ID, each with a fresh Browser Run session, and reads the
 [member inquiry](sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months).
 One login ID is one card. CORE 0178 seeds a disabled daily job at 08:15 JST. A
