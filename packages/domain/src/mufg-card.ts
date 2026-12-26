@@ -87,8 +87,9 @@ function usage(value: unknown, scheduledOn: string) {
   // projected as "". Every ordinary line seen counts "１" payment and notes a
   // month, both in full-width digits. As far as the log of their form tells,
   // months were refused for a day like "2096/1/4" and a note like "０１月分", so
-  // both are read with and without leading zeros. Any other note, and any overseas cell, was never seen filled, so a refund, a
-  // foreign purchase or a changed payment is refused, not misread.
+  // both are read with and without leading zeros. Any other note, and any
+  // overseas cell, was never seen filled, so a refund, a foreign purchase or a
+  // changed payment is refused, not misread.
   const [day, place, count, installment, amount, note, ...overseas] = cells(value, 10);
   const parts = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/u.exec(day!);
   check(parts);
