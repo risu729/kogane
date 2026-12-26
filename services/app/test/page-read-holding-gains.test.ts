@@ -51,6 +51,19 @@ const foreign = (code: string, account: string, value: string, own: string): Hol
   },
 });
 
+/** Worth 15 yen and one dollar, with the two stated gains. */
+const split = (code: string, gain: string, ownGain: string): Holding => {
+  const holding = foreign(code, "NORMAL", "15", "1");
+  return {
+    ...holding,
+    metrics: {
+      ...holding.metrics,
+      evaluation_profit_loss: gain,
+      frn_evaluation_profit_loss: ownGain,
+    },
+  };
+};
+
 async function capture(
   at: string,
   list: "domestic" | "foreign",
@@ -193,6 +206,11 @@ beforeAll(async () => {
   await capture("2026-09-20T00:00:00Z", "foreign", [
     foreign("ZZ B", "NORMAL", "44500", "310.00"),
     foreign("ZZ0", "NORMAL", "0", "0.00"),
+    // No yen value, but a dollar one.
+    foreign("ZZ1", "NORMAL", "0", "0.01"),
+    // Price parts of exactly -1.5 and 1.5 yen.
+    split("ZZ2", "-3", "-0.10"),
+    split("ZZ3", "3", "0.10"),
   ]);
 }, 60_000);
 
@@ -291,6 +309,19 @@ describe(TOOL, () => {
     expect(items).toMatchObject([
       { gain: "-500", own: { value: "0", gain: "9.7" }, gainParts: null },
     ]);
+    expect((await body({ view: "history", code: "ZZ1" }))["items"]).toMatchObject([
+      { value: "0", own: { value: "0.01" }, gainParts: null },
+    ]);
+  });
+
+  it("rounds half a yen away from zero, and leaves the rest to the exchange rate", async () => {
+    for (const [code, gain, price, exchange] of [
+      ["ZZ2", "-3", "-2", "-1"],
+      ["ZZ3", "3", "2", "1"],
+    ]) {
+      const { items } = await body({ view: "history", code: code! });
+      expect(items).toMatchObject([{ gain, gainParts: { price, exchange } }]);
+    }
   });
 
   it("answers an account class it cannot read as null", async () => {

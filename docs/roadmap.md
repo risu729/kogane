@@ -2,8 +2,8 @@
 
 **The infrastructure migration is complete; the financial product roadmap is
 not.** The next objective is to turn collected provider displays into connected
-transactions, explainable assets and liabilities, valuations, and eventually
-cost basis and P&L.
+transactions, explainable assets and liabilities, valuations, and gains
+over time.
 
 The code status was reviewed on 2026-11-06 against main `46246f3`. It
 distinguishes implemented contracts and calculation components from a feature
@@ -405,8 +405,9 @@ rate.
 
 **Done when:** those numbers are on the page and over MCP. On 2026-12-26 the
 owner ended the phase there: Kogane does not match a sale of a share to its
-purchases, because SBI Securities states the cost and the gain of each sale, and
-gives no return over a period.
+purchases, and gives no return over a period. SBI Securities itself states the
+cost and the gain of each sale of a Japanese stock; sales of US stock are not
+read yet.
 
 ### Phase 7 — Tax (dropped)
 
@@ -508,7 +509,7 @@ account/instrument identity and data coverage
   → cross-source reconciliation and economic events
   → dated balances, holdings and liabilities
   → price/FX acquisition and valuation
-  → lots, cost basis and P&L
+  → cost basis and gains over time (ended, see Phase 6)
 ```
 
 Rewards are a parallel workstream. UI and AI/MCP work accompany every stage.

@@ -12,6 +12,7 @@ import {
   decimalFromString,
   decimalToString,
   divideDecimals,
+  isZeroDecimal,
   multiplyDecimals,
   subtractDecimals,
   type ExactDecimal,
@@ -91,6 +92,7 @@ function gainParts(yen: HoldingAmounts, own: HoldingAmounts | null): HoldingGain
   const [ownGain, ownValue] = [decimal(own?.gain ?? null), decimal(own?.value ?? null)];
   if (gain === null || value === null || ownGain === null || ownValue === null) return null;
   // A stock worth nothing implies no rate.
+  if (isZeroDecimal(value)) return null;
   const price = divideDecimals(multiplyDecimals(ownGain, value), ownValue, {
     scale: 0,
     mode: "half-up",

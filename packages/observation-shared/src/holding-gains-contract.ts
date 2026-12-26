@@ -4,7 +4,7 @@
 // stated is null and never a zero.
 import { hasExactKeys, isOneOf, isRecord } from "../../domain/src/guards.ts";
 import { validInstantText, validLocalDateText } from "../../domain/src/time.ts";
-import { decimalFromString } from "../../domain/src/values.ts";
+import { addDecimals, decimalEquals, decimalFromString } from "../../domain/src/values.ts";
 import { validPagedFields, type PagedFields } from "./paging-contract.ts";
 
 export const HOLDING_GAINS_PATH = "/api/v2/holding-gains";
@@ -67,6 +67,20 @@ const text = (value: unknown): boolean =>
   value === null || (typeof value === "string" && value !== "");
 const instant = (value: unknown): boolean => value === null || validInstantText(value);
 
+/** Two stated parts that add up to the stated gain. */
+function validParts(parts: unknown, gain: unknown): boolean {
+  if (!isRecord(parts) || !hasExactKeys(parts, ["price", "exchange"])) return false;
+  const [price, exchange, sum] = [parts["price"], parts["exchange"], gain].map((value) =>
+    typeof value === "string" ? decimalFromString(value) : null,
+  );
+  return (
+    price?.ok === true &&
+    exchange?.ok === true &&
+    sum?.ok === true &&
+    decimalEquals(addDecimals(price.value, exchange.value), sum.value)
+  );
+}
+
 function validItem(value: unknown, view: unknown, code: unknown): boolean {
   if (
     !isRecord(value) ||
@@ -107,11 +121,7 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
         hasExactKeys(own, ["currency", ...AMOUNTS]) &&
         /^[A-Z]{3}$/u.test(String(own["currency"])) &&
         AMOUNTS.every((key) => amount(own[key])))) &&
-    (parts === null ||
-      (isRecord(parts) &&
-        own !== null &&
-        hasExactKeys(parts, ["price", "exchange"]) &&
-        [parts["price"], parts["exchange"]].every((part) => part !== null && amount(part))))
+    (parts === null || (own !== null && validParts(parts, value["gain"])))
   );
 }
 
