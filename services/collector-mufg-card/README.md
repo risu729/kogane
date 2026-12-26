@@ -142,8 +142,9 @@ and addresses from the markup.
   starts with `th:` or `td:`. Its column and row span and its controls follow,
   when it has any.
 - Of an address the path stays for the two provider hosts, without its numbers.
-  Any other host is `other-host`. Of an address with another scheme only the
-  scheme stays.
+  A part of it with other characters than ASCII letters, digits, `_`, `.` and
+  `-`, or with a login's value, is `*`. Any other host is `other-host`. Of an
+  address with another scheme only the scheme stays.
 - `found` is `no-answer` when the page did not answer within a second, and
   `failed` when it could not be read, for example during a navigation. The
   failed step's `durationMs` includes this second.

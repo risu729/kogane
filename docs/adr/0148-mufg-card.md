@@ -232,8 +232,9 @@ or month write one `structure` line:
   login ID with digits still got through, so nothing is kept by default.
 - Names from the markup (fields, forms, a heading's class) and the paths of the
   two provider hosts pass that redaction, with the login's own values, and lose
-  their numbers and queries. Of any other address only `other-host` or the
-  scheme stays, because a `javascript:` link can carry a line's values.
+  their numbers, queries and unusual parts. Of any other address only
+  `other-host` or the scheme stays, because a `javascript:` link can carry a
+  line's values.
 - It names the parts of a view that the reader refuses, found by putting each
   part alone into a view the reader accepts. The reader itself is unchanged, so
   the parsers keep their version.
