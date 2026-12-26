@@ -360,4 +360,6 @@ the run before any sign-in, because the card it was meant for would be tried.
 
 **Consequences.** A login that comes before another in the list can keep the
 later ones from being read. What was read before stays. While a card is on hold,
-every run is `partial`, so the gap stays visible.
+every run is `partial` and the daily job counts as `degraded`, because the
+card's usage checks stay `unreadable`. So the gap stays visible. A rollback to a
+release before this one also drops the hold: disable the job first.
