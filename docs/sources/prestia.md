@@ -1379,12 +1379,14 @@ any search, the 12 most recent issue months in `table.mc_table-normal__1`, one
 row of `<td>YYYY/MM</td><td>閲覧する</td>` each; the link calls
 `doTransaction('/accountinfo/ACESLSTnext2','<row 0-11>',…,ACESLST,'_blank',…)`.
 A year before the account's first statement prints a message with code
-`ACESLST01` (2026-12-24, one requested run; every such year returned the same
-page). Not observed: whether that page still holds a list table, whether the
-mobile `ACESLST` form carries `hashedCIF` like the home form, and whether a
-list's token still works for a list search after its PDF downloads (the
-collector starts every list from a fresh home form instead).
-`POST /ib/accountinfo/ACESLSTnext2.prst` with the `ACESLST` fields and
+`ACESLST01`, and the page still links statements (2026-12-26, a requested run
+refused each such year for that). By its size it is the menu page with its 12
+recent months plus the message: every such year returned 33,465 bytes, the menu
+33,207 and a list with one row fewer 32,891. The rows of such a page were not
+read. Not observed: whether the mobile `ACESLST` form carries `hashedCIF` like
+the home form, and whether a list's token still works for a list search after
+its PDF downloads (the collector starts every list from a fresh home form
+instead). `POST /ib/accountinfo/ACESLSTnext2.prst` with the `ACESLST` fields and
 `_SUBINDEX=<row>` returns `200 application/pdf` as an attachment; it does not
 spend the form's token, and two downloads of one statement had identical bytes.
 
@@ -1410,8 +1412,8 @@ current and previous issue months only. Each PDF is stored unchanged as
 `statement/<YYYY-MM>.pdf` (unit `statement:<YYYY-MM>`). A year whose list can't
 be read is recorded (`statementError`, `statementMessageCodes`) and the walk
 goes on with the next year; `ACESLST01` alone means a year without statements
-and is no error, unless the page links a statement or the newest list shows one
-in that year.
+and is no error, unless the page or the newest list shows a statement of that
+year, or the page links statements in a list the collector can't read.
 
 ## Statement PDF contents (2026-12-24)
 

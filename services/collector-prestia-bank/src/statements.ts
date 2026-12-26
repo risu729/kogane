@@ -127,19 +127,27 @@ const VIEW_LINK =
  * months (`year` undefined); a year search (`ACESLSTnext1`, month すべて) lists
  * one year, and every row must belong to it. Months must be distinct and the
  * indexes 0, 1, 2… in row order. A year search whose only message is
- * `EMPTY_YEAR_CODE` and that links no statement has no row. Any other provider
- * message, or a list with no row, fails closed.
+ * `EMPTY_YEAR_CODE` has no row: the page then keeps the menu's list of the most
+ * recent months, so a list there must be readable and hold no month of `year`.
+ * Any other provider message, or a list with no row, fails closed.
  */
 export function readStatementRows(
   html: string,
   year?: number,
 ): { issueMonth: string; index: number }[] {
   const doc = parse(html) as unknown as Node;
-  if (refuseMessage(doc, year === undefined ? undefined : EMPTY_YEAR_CODE)) {
-    if (nodes(doc).some((n) => tag(n) === "a" && text(n) === "閲覧する"))
-      throw new PrestiaStatementError("statement-list-unknown", [EMPTY_YEAR_CODE]);
-    return [];
+  if (!refuseMessage(doc, year === undefined ? undefined : EMPTY_YEAR_CODE))
+    return listRows(doc, year);
+  if (!nodes(doc).some((n) => tag(n) === "a" && text(n) === "閲覧する")) return [];
+  try {
+    if (listRows(doc).every((row) => !row.issueMonth.startsWith(`${year}-`))) return [];
+  } catch (error) {
+    if (!(error instanceof PrestiaStatementError)) throw error;
   }
+  throw new PrestiaStatementError("statement-list-unknown", [EMPTY_YEAR_CODE]);
+}
+
+function listRows(doc: Node, year?: number): { issueMonth: string; index: number }[] {
   const tables = nodes(doc).filter(
     (n) =>
       tag(n) === "table" && (attr(n, "class") ?? "").split(/\s+/u).includes("mc_table-normal__1"),
