@@ -4,7 +4,6 @@ import {
   sanitizePrestiaBankPage,
 } from "../../../packages/parsers/src/parsers/prestia-bank-html";
 import {
-  PRESTIA_ACTIVITY_MAX_QUERIES,
   PRESTIA_ACTIVITY_PAGE_SIZE,
   PRESTIA_ACTIVITY_ROW_CAP,
   PrestiaActivityError,
@@ -16,6 +15,7 @@ import {
   type PrestiaActivityQuery,
   type PrestiaDetailKey,
 } from "../../../packages/parsers/src/parsers/prestia-bank-activity";
+import { walkActivityPeriod } from "./activity-walk";
 import {
   EMPTY_YEAR_CODE,
   PRESTIA_STATEMENT_ERROR_CODES,
@@ -640,11 +640,7 @@ export async function collectPrestiaBank(
       throw new PrestiaActivityError("activity-account-mismatch");
     let form = extractPrestiaForm(page, "ACKSDSP");
     const today = dayNumber(prestiaJstDate(now()));
-    const queries: PrestiaActivityQuery[] = [];
-    async function walk(fromDay: number, toDay: number): Promise<void> {
-      // Every call adds at least one query; the capture holds a bounded number.
-      if (queries.length >= PRESTIA_ACTIVITY_MAX_QUERIES)
-        throw new PrestiaActivityError("activity-cap-reached");
+    async function read(fromDay: number, toDay: number): Promise<PrestiaActivityQuery | null> {
       const period = {
         inquiryPeriodDesignate: "3",
         tradingHistoryPeriodFrom: dateOf(fromDay),
@@ -660,14 +656,7 @@ export async function collectPrestiaBank(
         !prestiaAccountLabelMatches(first.accountLabel, account)
       )
         throw new PrestiaActivityError("activity-paging-mismatch");
-      if (first.totalRow >= PRESTIA_ACTIVITY_ROW_CAP) {
-        // A capped query is never accepted: split it into two whole-day halves.
-        if (fromDay === toDay) throw new PrestiaActivityError("activity-cap-reached");
-        const middle = Math.floor((fromDay + toDay) / 2);
-        await walk(fromDay, middle);
-        await walk(middle + 1, toDay);
-        return;
-      }
+      if (first.totalRow >= PRESTIA_ACTIVITY_ROW_CAP) return null;
       const pages = Math.max(1, Math.ceil(first.totalRow / PRESTIA_ACTIVITY_PAGE_SIZE));
       if (first.totalPage !== pages) throw new PrestiaActivityError("activity-paging-mismatch");
       const rows = [...first.rows];
@@ -692,16 +681,15 @@ export async function collectPrestiaBank(
       }
       if (rows.length !== first.totalRow)
         throw new PrestiaActivityError("activity-paging-mismatch");
-      queries.push({
+      return {
         from: first.from,
         to: first.to,
         totalRow: first.totalRow,
         totalPage: first.totalPage,
         rows,
-      });
+      };
     }
-    await walk(today - ACTIVITY_DAYS, today);
-    return queries;
+    return walkActivityPeriod(today - ACTIVITY_DAYS, today, read);
   }
   return { ...result, signoffFailed };
 }

@@ -24,7 +24,7 @@ const month = (value: string): Answer => ({
   body: monthAnswer(value.replace("-", "")),
 });
 const session = (changes: Partial<MemberSession> = {}): MemberSession => ({
-  signIn: async () => {},
+  signIn: async () => 0,
   balance: async () => ({ query: {}, body: balanceAnswer() }),
   async *months(wanted) {
     for (const value of wanted) yield { month: value, answer: month(value) };
@@ -162,6 +162,18 @@ test("nothing starts after the deadline or a lost lease", async () => {
   expect(collect(START, ["2096-02"], launch, () => Date.parse(START), lost)).rejects.toThrow(
     "lease-lost",
   );
+});
+
+test("the owner's check costs the reads no time", async () => {
+  let time = Date.parse(START);
+  const waited = (reported: number) => async () => {
+    time = Date.parse(START) + 400_000;
+    return reported;
+  };
+  const now = () => time;
+  expect((await run({ signIn: waited(0) }, now)).points).toEqual({ error: "run-deadline" });
+  time = Date.parse(START);
+  expect((await run({ signIn: waited(360_000) }, now)).points).toHaveProperty("body");
 });
 
 test("a month of another account or with another page is not stored", () => {
