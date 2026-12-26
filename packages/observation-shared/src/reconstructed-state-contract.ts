@@ -21,6 +21,7 @@ import {
   UNLOGGED_REASONS,
   UNSUPPORTED_REASONS,
 } from "../../domain/src/knowledge-selector.ts";
+import { LISTED_ROWS_REASONS } from "../../domain/src/listed-rows.ts";
 import { ADAPTER_NOTES } from "../../domain/src/reconstruction-adapter.ts";
 import {
   EXPLANATION_STATUSES,
@@ -34,9 +35,15 @@ import {
   UNAVAILABLE_REASONS as FOLD_UNAVAILABLE_REASONS,
 } from "../../domain/src/reconstruction.ts";
 import { validInstantText, validLocalDateText } from "../../domain/src/time.ts";
-import { isZeroDecimal, type Quantity, validQuantity } from "../../domain/src/values.ts";
+import {
+  isZeroDecimal,
+  type Quantity,
+  subtractQuantities,
+  sumQuantities,
+  validQuantity,
+} from "../../domain/src/values.ts";
 
-export const RECONSTRUCTED_STATE_QUERY_SCHEMA = "reconstructed-state-query-v4";
+export const RECONSTRUCTED_STATE_QUERY_SCHEMA = "reconstructed-state-query-v5";
 /** `RECONSTRUCTION_ACCOUNTS_MAX` of the query: the most accounts one scope names (ADR 0116). */
 export const RECONSTRUCTED_STATE_WIRE_ACCOUNTS_MAX = 20;
 /** `RECONSTRUCTED_STATE_BASES` of the query. */
@@ -555,6 +562,8 @@ function validManifest(value: unknown): boolean {
       "accountSources",
       "instrumentUnits",
       "tradeDateLeads",
+      "listedRowsRelease",
+      "listedRows",
       "innerManifestDigest",
     ]) &&
     value.schemaVersion === RECONSTRUCTED_STATE_QUERY_SCHEMA &&
@@ -593,7 +602,172 @@ function validManifest(value: unknown): boolean {
     (value.basis !== "cash" ||
       ((value.instrumentUnits as unknown[]).length === 0 &&
         (value.tradeDateLeads as unknown[]).length === 0)) &&
+    text(value.listedRowsRelease) &&
+    list(
+      value.listedRows,
+      (pin) =>
+        Array.isArray(pin) &&
+        pin.length === 4 &&
+        text(pin[0]) &&
+        text(pin[1]) &&
+        list(pin[2], count) &&
+        list(pin[3], count),
+    ) &&
     digest(value.innerManifestDigest)
+  );
+}
+
+const listedBalance = (value: unknown): value is { amount: Quantity } =>
+  record(value) &&
+  exactKeys(value, ["ref", "snapshotRef", "capturedAt", "amount"]) &&
+  text(value.ref) &&
+  text(value.snapshotRef) &&
+  instant(value.capturedAt) &&
+  validQuantity(value.amount);
+const listedTotal = (value: unknown): value is { count: number; total: Quantity } =>
+  record(value) &&
+  exactKeys(value, ["count", "total"]) &&
+  count(value.count) &&
+  validQuantity(value.total);
+const sameQuantity = (left: ReturnType<typeof sumQuantities>, right: Quantity): boolean => {
+  const difference = left.ok ? subtractQuantities(left.quantity, right) : left;
+  return difference.ok && exactValue(difference.quantity) === "zero";
+};
+
+/**
+ * One change split by the bank's list: a split or a closed reason, never
+ * both. The figures are the split's own: the change is end minus start, each
+ * total is the sum of its rows, and the remainder is what they leave.
+ */
+function validListedChange(value: unknown): boolean {
+  if (!(
+    record(value) &&
+    exactKeys(value, ["accountId", "unitRef", "reason", "start", "end", "split"]) &&
+    text(value.accountId) &&
+    text(value.unitRef) &&
+    (value.reason === null || member(LISTED_ROWS_REASONS)(value.reason)) &&
+    (value.start === null || listedBalance(value.start)) &&
+    (value.end === null || listedBalance(value.end)) &&
+    (value.reason === null) === (value.split !== null) &&
+    (value.reason !== "bank_not_supported" || (value.start === null && value.end === null)) &&
+    (value.reason !== "start_balance_missing" || value.start === null) &&
+    (value.reason !== "end_balance_missing" || value.end === null)
+  ))
+    return false;
+  const { split, start, end, unitRef } = value;
+  if (split === null) return true;
+  if (!(
+    record(split) &&
+    exactKeys(split, ["change", "recorded", "unrecorded", "remainder", "rows"]) &&
+    start !== null &&
+    end !== null &&
+    validQuantity(split.change) &&
+    listedTotal(split.recorded) &&
+    listedTotal(split.unrecorded) &&
+    validQuantity(split.remainder) &&
+    list<{ amount: Quantity; events: string[] }>(
+      split.rows,
+      (row) =>
+        record(row) &&
+        exactKeys(row, ["ref", "date", "amount", "description", "events"]) &&
+        text(row.ref) &&
+        date(row.date) &&
+        validQuantity(row.amount) &&
+        (row.description === null || typeof row.description === "string") &&
+        list(row.events, text),
+    )
+  ))
+    return false;
+  const { recorded, unrecorded, change, remainder, rows } = split;
+  const sums = (total: { count: number; total: Quantity }, claimed: boolean): boolean => {
+    const own = rows.filter((row) => row.events.length > 0 === claimed);
+    return (
+      own.length === total.count &&
+      sameQuantity(
+        sumQuantities(
+          unitRef as string,
+          own.map((row) => row.amount),
+        ),
+        total.total,
+      )
+    );
+  };
+  return (
+    sums(recorded, true) &&
+    sums(unrecorded, false) &&
+    sameQuantity(
+      subtractQuantities(
+        (end as { amount: Quantity }).amount,
+        (start as { amount: Quantity }).amount,
+      ),
+      change,
+    ) &&
+    sameQuantity(
+      sumQuantities(unitRef as string, [recorded.total, unrecorded.total, remainder]),
+      change,
+    )
+  );
+}
+
+interface ListedCell {
+  accountId: string;
+  unitRef: string | null;
+  start: { snapshotRef: string; reported: Quantity } | null;
+  explanation: { reported: { snapshotRef: string; reported: Quantity } | null };
+}
+interface ListedEntry {
+  accountId: string;
+  unitRef: string;
+  start: { snapshotRef: string; amount: Quantity } | null;
+  end: { snapshotRef: string; amount: Quantity } | null;
+  split: unknown;
+}
+
+/** One snapshot states one balance: where the fold used the same one, the figures are equal. */
+const sameReported = (
+  listed: ListedEntry["start"],
+  folded: { snapshotRef: string; reported: Quantity } | null,
+): boolean =>
+  listed === null ||
+  folded === null ||
+  listed.snapshotRef !== folded.snapshotRef ||
+  sameQuantity({ ok: true, quantity: listed.amount }, folded.reported);
+
+/**
+ * One entry per cell with a unit on the cash basis, in the cells' order; none
+ * by trade date. Every split names the list parses it was read from.
+ */
+function listedChangesOfCells(value: Record<string, unknown>): boolean {
+  const cells = (value.reconstruction as { cells: ListedCell[] }).cells;
+  const pins = (value.manifest as { listedRows: [string, string, number[], number[]][] })
+    .listedRows;
+  const key = (accountId: string, unitRef: string) => JSON.stringify([accountId, unitRef]);
+  const pinned = new Set(pins.map(([accountId, unitRef]) => key(accountId, unitRef)));
+  const cellOf = new Map(
+    cells.flatMap((cell) =>
+      cell.unitRef === null ? [] : [[key(cell.accountId, cell.unitRef), cell] as const],
+    ),
+  );
+  const wanted =
+    value.basis === "cash"
+      ? cells.flatMap((cell) => (cell.unitRef === null ? [] : [key(cell.accountId, cell.unitRef)]))
+      : [];
+  return (
+    list<ListedEntry>(value.listedRows, validListedChange) &&
+    sameScope(
+      value.listedRows.map((entry) => key(entry.accountId, entry.unitRef)),
+      wanted,
+    ) &&
+    pinned.size === pins.length &&
+    [...pinned].every((pin) => wanted.includes(pin)) &&
+    value.listedRows.every((entry) => {
+      const cell = cellOf.get(key(entry.accountId, entry.unitRef))!;
+      return (
+        (entry.split === null || pinned.has(key(entry.accountId, entry.unitRef))) &&
+        sameReported(entry.start, cell.start) &&
+        sameReported(entry.end, cell.explanation.reported)
+      );
+    })
   );
 }
 
@@ -616,6 +790,7 @@ export function validReconstructedState(value: unknown): boolean {
       "reconstruction",
       "late",
       "lateUnavailable",
+      "listedRows",
       "manifest",
       "contextId",
     ]) &&
@@ -644,6 +819,7 @@ export function validReconstructedState(value: unknown): boolean {
         value.reported,
         value.late,
         value.lateUnavailable,
+        value.listedRows,
         value.manifest,
         value.contextId,
       ].every((field) => field === null)
@@ -669,6 +845,7 @@ export function validReconstructedState(value: unknown): boolean {
       member(RECONSTRUCTED_STATE_LATE_UNAVAILABLE)(value.lateUnavailable)) &&
     (value.late === null) !== (value.lateUnavailable === null) &&
     validManifest(value.manifest) &&
+    listedChangesOfCells(value) &&
     digest(value.contextId) &&
     // The fold, the manifest and the answer name the same scope, every account listed.
     sameScope(

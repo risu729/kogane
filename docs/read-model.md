@@ -987,6 +987,12 @@ the plan of every statement the route runs, and on workerd over a local D1 by
 `services/app/scripts/reconstructed-state-workerd.ts` (ADR 0058, amendment of
 2026-10-09).
 
+`LISTED_ROWS_SQL` (`src/listed-rows.ts`,
+[the change by the bank's list](reconstructed-state.md#the-change-by-the-banks-list))
+reads, for each asked balance, the published list pages of its fetch run and the
+account's rows on them: every step by key, with a list of asks bound as JSON,
+and past 20,000 rows no change is split. The same scale test checks its plan.
+
 `LOT_INSTRUMENT_IDENTIFIERS_SQL`
 (`packages/application/src/query/lots-on-selection.ts`, ADR 0059) is, like
 `ACCOUNTS_SOURCES_SQL`, one pass over a mapping table: no index orders

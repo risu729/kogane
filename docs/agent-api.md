@@ -2033,13 +2033,15 @@ the route's HTTP status; the `financial-error-v1` code is its category:
 (`413 budget_exceeded`). It reads and never writes, adopts or approves.
 
 The answer is not paged, so the grant's `budget.maxRows` does not bound it
-(`purchases.explain` pages and enforces it). It is bounded instead by the
-range (366 days) and by the bounds of what it reads, each refused as
-`result_limit_exceeded` rather than cut: the selector's `SELECTOR_BOUNDS`
-(2,000 events, 5,000 revisions, 20,000 legs and claims, 25,000 times, 20,000
-effects, 5,000 commits and subjects, 1,000 pins), the fold's
-`RECONSTRUCTION_BUDGET` (5,000 revisions, 20,000 legs, 5,000 reported rows a
-side, 1,000 coverage rows) and the reported state's 5,000 rows a read.
+(`purchases.explain` pages and enforces it). It is bounded instead by the range
+(366 days) and by the bounds of what it reads, each refused as
+`result_limit_exceeded` rather than cut: the selector's `SELECTOR_BOUNDS` (2,000
+events, 5,000 revisions, 20,000 legs and claims, 25,000 times, 20,000 effects,
+5,000 commits and subjects, 1,000 pins), the fold's `RECONSTRUCTION_BUDGET`
+(5,000 revisions, 20,000 legs, 5,000 reported rows a side, 1,000 coverage rows)
+and the reported state's 5,000 rows a read. On the `cash` basis `listedRows`
+splits each balance's change by those lists
+([the change by the bank's list](reconstructed-state.md#the-change-by-the-banks-list)).
 
 ### Maintenance windows
 

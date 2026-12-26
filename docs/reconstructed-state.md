@@ -32,13 +32,14 @@ request and never stored.
 | Fold              | `reconstructState({ request, policy, start, end, selection, baseline })`                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Late diff         | `explainLate(baseline, now)`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Manifest          | `canonicalReconstructionManifest(manifest)`, digested by the caller                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| By the list       | `packages/domain/src/listed-rows.ts` (`splitByListedRows`), `packages/read-model/src/listed-rows.ts` (banks and SQL), `packages/application/src/query/listed-rows.ts`                                                                                                                                                                                                                                                                                                                   |
 | Policy            | `RECONSTRUCTION_FOLD_V2` (`reconstruction-fold-v2`), passed explicitly                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Query             | `packages/application/src/query/reconstructed-state.ts`: `queryReconstructedState(sql, input)`                                                                                                                                                                                                                                                                                                                                                                                          |
 | Service           | `packages/application/src/query/reconstructed-state-read.ts`: `readReconstructedState({ grant, sql, body, now })`, `reconstructedStateBodyFromQuery`                                                                                                                                                                                                                                                                                                                                    |
 | Route, tool       | `services/app/src/reconstructed-state-api.ts` (`GET /api/v2/reconstructed-state`), `kogane.reconstructed-state.read` (`src/agent-service.ts`, `src/mcp.ts`)                                                                                                                                                                                                                                                                                                                             |
 | Wire contract     | `packages/observation-shared/src/reconstructed-state-contract.ts`: `validReconstructedState`                                                                                                                                                                                                                                                                                                                                                                                            |
 | Page              | `apps/web/src/pages/ReconstructedState.tsx` (`/reconstruction`)                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Tests             | `packages/domain/test/{reconstruction,knowledge-selector,reconstruction-adapter}.test.ts`, `packages/read-model/test/economic-selector*.test.ts`, `packages/application/test/reconstructed-state-{query,read,scale}.test.ts`, `services/app/test/reconstructed-state-api.test.ts`, `apps/web/test/reconstructed-state-contract.test.ts`, `apps/web/test/reconstructed-state.browser.test.ts` (synthetic only); `services/app/scripts/reconstructed-state-workerd.ts` (by hand, workerd) |
+| Tests             | `packages/domain/test/{reconstruction,knowledge-selector,reconstruction-adapter,listed-rows}.test.ts`, `packages/read-model/test/economic-selector*.test.ts`, `packages/application/test/{reconstructed-state-{query,read,scale},listed-rows}.test.ts`, `services/app/test/reconstructed-state-api.test.ts`, `apps/web/test/reconstructed-state-contract.test.ts`, `apps/web/test/reconstructed-state.browser.test.ts` (synthetic only); `services/app/scripts/reconstructed-state-workerd.ts` (by hand, workerd) |
 
 ## Inputs
 
@@ -143,7 +144,7 @@ the selector's diagnostics, both reported context ids (of dated reads without
 the count of statements before the payable window, so not the `/state` answer's;
 [reported state](reported-state.md#the-answer)), the fold's state, the late part
 (at the cut of the end capture, when every end balance of the scope comes from
-captures of one instant), and an outer manifest (`reconstructed-state-query-v4`)
+captures of one instant), and an outer manifest (`reconstructed-state-query-v5`)
 pinning the scope, the basis, the releases, the cut, the set version, the
 identity epoch and pins, alias rule versions, the coverage producer, both
 snapshot contexts, each account's mapped sources (`accountSources`: the
@@ -151,10 +152,71 @@ snapshot contexts, each account's mapped sources (`accountSources`: the
 perimeter the snapshot contexts pin decide which account no reported container
 lists), the instrument each trade's stored identifier was restated in
 (`instrumentUnits`), the days each container's holdings may run ahead of a trade
-date (`tradeDateLeads`) and the fold manifest's digest, with its `contextId`. A
+date (`tradeDateLeads`), the rule and the list parses each change was split by
+(`listedRowsRelease`, `listedRows`;
+[below](#the-change-by-the-banks-list)) and the fold manifest's digest, with
+its `contextId`. A
 mapping that adds or removes a source of a scope account moves the id even when
 no capture on either date lists it
 ([ADR 0116, amendment of 2026-11-21](adr/0116-reconstructed-state-account-scope.md#amendment-the-context-id-pins-each-accounts-mapped-sources-2026-11-21)).
+
+## The change by the bank's list
+
+Beside the fold, a cash answer splits each cell's reported change by the rows
+its bank newly listed (`listedRows`;
+[ADR 0052, amendment of 2026-12-26](adr/0052-reconstructed-state-fold.md#amendment-a-balances-change-is-also-split-by-the-banks-own-list-2026-12-26)).
+The run that read each end's balance also read the account's transaction list. A
+row the end run lists and the start run did not is new, and the answer gives,
+per account and unit:
+
+- `change`: the reported end balance minus the reported start balance;
+- `recorded`: how many new rows an event in force at the cut claims, and their
+  total;
+- `unrecorded`: how many new rows no event claims (a salary, a cash withdrawal,
+  a fee), and their total;
+- `remainder`: `change` minus both totals. Zero means that the rows add up;
+- `rows`: the new rows with date, amount, description, observation ref and
+  claiming events.
+
+No event is created and the fold does not read any of this: its figures, status
+and reasons are the same as without it. The counts can differ from the fold's,
+because the fold places an event by its posting date between the two captures,
+and this places a row by whether the bank had listed it yet.
+
+A row counts once, by the bank's own id. It is recorded when an active event
+holds a `cash-movement` claim on its key or on its alias class (the same bank id
+read from another list).
+
+| Source             | Balance                                                      | List read by the same run                                                                                                                              |
+| ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sbi-shinsei-bank` | `sbi-shinsei-top-balances-and-activity`, `account_balance`   | `savings-activity` (two years). The top page's own list states the same period but only holds the newest ten rows, so it is not used                     |
+| `smbc-bank`        | `smbc-direct-balance`, `account_balance`                     | `transactions-normalized` (one page a month). Each row states the balance after it, so the newest row's must equal the reported balance                 |
+
+Where the lists may not show every row between the two runs, the entry has a
+`reason` and no figures:
+
+| Reason | Means |
+| --- | --- |
+| `bank_not_supported` | None of the account's mapped sources is in the table above |
+| `start_balance_missing`, `end_balance_missing` | No balance of the table's metric and this unit on that side |
+| `balance_unusable` | Two such balances, or one without an exact value |
+| `same_capture_as_start` | Both dates show one capture, so nothing was compared |
+| `start_list_missing`, `end_list_missing` | The run that read the balance stored no row of the account's list |
+| `list_unreadable` | A row without a provider id, date or exact amount, an id twice, a page without its period, or days missing between two pages |
+| `list_too_long` | The lists of the scope together pass 20,000 rows (`LISTED_ROWS_BOUND`); the fold is answered as usual |
+| `start_balance_beyond_list`, `end_balance_beyond_list` | The newest listed row states another balance: something moved after the list |
+| `end_list_too_short` | The end list does not reach back to the start list |
+| `row_before_start_list` | A new row is dated before the days the start list covers |
+| `row_gone`, `row_changed` | A row of the start list is missing from the end list's days, or its amount changed |
+| `row_claim_unplaced` | Only an event whose standing at the cut is unknown (`knowledge_unlogged`, `chain_inconsistent`) claims a new row |
+
+A row whose date alone changed is the same row. All lists of a scope are read by
+one statement.
+SBI Shinsei comparisons start on 2026-11-12 (JST), when the two-year list was
+first collected with every run. An SMBC comparison ends at the last run that
+read the list, and an SMBC run needs the owner's approval on the phone. Another
+bank is added to the table only after its lists were compared with its balances
+in production.
 
 ## HTTP, agent tool and page
 
@@ -199,12 +261,15 @@ log coverage, the selector's unlogged, inconsistent, identity, conflict and
 unsupported entries), the late part and each leg's disposition. Every code is
 shown beside its words. A difference is shown as a difference, never as an
 adjustment or a zero; an absent figure is shown with its reason; a refusal is
-shown with its code. A pin button re-asks the resolved sequence. With several
-accounts, the cell and disposition tables gain an account column, a
-`口座ごとの状況` panel lists each account's reported containers, cell count and
-family coverage, and the page says that the status and reasons are the scope's;
-nothing is totalled across accounts. The page writes, adopts and approves
-nothing, and shows no valuation.
+shown with its code. On a cash answer the panel `銀行の明細で見た残高の変化`
+gives each balance's change, its recorded and unrecorded rows (each linked to
+its observation) and what they leave, or why the lists cannot be compared
+([above](#the-change-by-the-banks-list)). A pin button re-asks the resolved
+sequence. With several accounts, the cell and disposition tables gain an account
+column, a `口座ごとの状況` panel lists each account's reported containers, cell
+count and family coverage, and the page says that the status and reasons are the
+scope's; nothing is totalled across accounts. The page writes, adopts and
+approves nothing, and shows no valuation.
 
 ## Step 1: knowledge selection
 
@@ -369,7 +434,8 @@ an assurance of identical output identities across reader versions.
   overlapping a concurrent statement counts as D1. Against the default 30 s
   of CPU per request on Workers Paid (no `limits.cpu_ms` is set) that rest is
   about 2%, and the whole wall time about 6%. 26 D1 statements per answer
-  (ADR 0058, amendment of 2026-10-09). Remote D1 is not measured.
+  (ADR 0058, amendment of 2026-10-09), measured before a cash answer also read
+  the banks' lists (at most one more). Remote D1 is not measured.
 - The page and the route answer a scope of one to 20 accounts and a range, and
   no valuation is shown. A scope shares one cut, one load and one read per date:
   on the CI-scale statement store, the six mapped accounts together took

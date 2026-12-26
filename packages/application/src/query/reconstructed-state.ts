@@ -16,7 +16,11 @@
 //   fold         the B adapter's `resolved-at-cut` input to one
 //                `reconstructStateWithLate` with `reconstruction-fold-v2`,
 //                its cells per (account, unit); nothing is added across
-//                accounts.
+//                accounts;
+//   listed rows  on the cash basis, each cell's reported change split by the
+//                rows its bank newly listed (listed-rows.ts), beside the
+//                fold and never part of it: no status, reason or figure of
+//                the fold reads it.
 //
 // The answer says what it is before what it computed: `unavailable` (CORE
 // 0070 is not applied, or no reported container lists an account of the scope),
@@ -57,6 +61,7 @@ import {
   type ReconstructionReportedPosition,
   type ReconstructionReportedSide,
 } from "../../../domain/src/reconstruction.ts";
+import { LISTED_ROWS_RELEASE } from "../../../domain/src/listed-rows.ts";
 import { captureDate, type UncountedReportedState } from "../../../domain/src/reported-state.ts";
 import { daysFromCivil, parseLocalDate, validInstantText } from "../../../domain/src/time.ts";
 import { absentQuantity, decimalFromString, exactQuantity } from "../../../domain/src/values.ts";
@@ -73,9 +78,10 @@ import {
 } from "../../../read-model/src/economic-selector.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { queryDatedState } from "./dated-state.ts";
+import { type ListedRowsChange, type ListedRowsPin, readListedRows } from "./listed-rows.ts";
 import { LOT_INSTRUMENT_MAPPINGS_SQL } from "./lots-on-selection.ts";
 
-export const RECONSTRUCTED_STATE_QUERY_SCHEMA = "reconstructed-state-query-v4";
+export const RECONSTRUCTED_STATE_QUERY_SCHEMA = "reconstructed-state-query-v5";
 /** The longest range asked about, in days. */
 export const RECONSTRUCTION_RANGE_MAX_DAYS = 366;
 /** The bases a request may name: balances by posting date, holdings by trade date. */
@@ -251,6 +257,9 @@ interface ReconstructedStateManifest {
    * may run ahead of a trade date, sorted. Empty on the cash basis.
    */
   tradeDateLeads: [string, number][];
+  /** The rule the changes were split by, and the list parses each was split by, in the changes' order. */
+  listedRowsRelease: typeof LISTED_ROWS_RELEASE;
+  listedRows: ListedRowsPin[];
   /** `canonicalDigest` of the fold's own manifest. */
   innerManifestDigest: string;
 }
@@ -298,6 +307,12 @@ export interface ReconstructedStateResult {
   reconstruction: ReconstructedState | null;
   late: LateExplanation | null;
   lateUnavailable: LateUnavailableReason | null;
+  /**
+   * What each cell's reported change is made of by the bank's own list, one
+   * entry per cell with a unit, in the cells' order. Empty on the trade-date
+   * basis; null without a reconstruction.
+   */
+  listedRows: ListedRowsChange[] | null;
   manifest: ReconstructedStateManifest | null;
   contextId: string | null;
 }
@@ -504,6 +519,7 @@ export async function queryReconstructedState(
       reconstruction: null,
       late: null,
       lateUnavailable: null,
+      listedRows: null,
       manifest: null,
       contextId: null,
     };
@@ -610,6 +626,18 @@ export async function queryReconstructedState(
   });
   refusedIfNot(folded);
   const { state, late } = folded;
+  const listed = await readListedRows(sql, {
+    cells:
+      basis === "cash"
+        ? state.cells.flatMap(({ accountId, unitRef }) =>
+            unitRef === null ? [] : [{ accountId, unitRef }],
+          )
+        : [],
+    start: startState,
+    end: endState,
+    sources,
+    revisions: now.selection.revisions,
+  });
 
   // Every reason is the scope's: one account's reason is the answer's
   // (`reconstruction.accounts` and each cell say which account it is).
@@ -692,6 +720,8 @@ export async function queryReconstructedState(
     instrumentUnits,
     tradeDateLeads:
       basis === "trade-date" ? [...TRADE_DATE_LEAD_DAYS].sort(([a], [b]) => (a < b ? -1 : 1)) : [],
+    listedRowsRelease: LISTED_ROWS_RELEASE,
+    listedRows: listed.pins,
     innerManifestDigest: await canonicalDigest(state.manifest),
   };
   return {
@@ -720,6 +750,7 @@ export async function queryReconstructedState(
     reconstruction: state,
     late,
     lateUnavailable,
+    listedRows: listed.changes,
     manifest,
     contextId: await canonicalDigest(manifest),
   };
