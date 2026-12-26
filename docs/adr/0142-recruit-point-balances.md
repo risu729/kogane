@@ -117,7 +117,8 @@ production sign-in, the first collection and READ need separate verification.
 
 ## Amendment 2026-12-25 UTC — earliest days in the expiry list
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2372](https://github.com/risu729/kogane/pull/2372))
 - Scope: showing the earliest expiry of each site-limited balance. Lot sizes,
   history and scheduled additions stay out.
 

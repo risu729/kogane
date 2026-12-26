@@ -664,7 +664,7 @@ for current behavior.
 - [ADR 0142 – Keep Recruit Point balances separate by spending scope](0142-recruit-point-balances.md)
   — accepted. Require both displayed totals to reconcile and keep the five
   sites' earliest expiries separate from lots. Amendment 2026-12-24 (accepted):
-  one Worker collects this page and Ponta's. Amendment 2026-12-25 (proposed):
+  one Worker collects this page and Ponta's. Amendment 2026-12-25 (accepted):
   the expiry list shows each site's earliest day without a quantity.
 - [ADR 0143 – Keep d POINT member observations separate from reward claims](0143-d-point-observations.md)
   — proposed until the PR merges. Preserve one member's split, activity
@@ -680,7 +680,7 @@ for current behavior.
 - [ADR 0146 – Reconcile the two PontaWeb displays as one balance](0146-ponta-balance.md)
   — accepted. Require both Ponta blocks to agree
   and exclude the other programs shown on the same host. Amendment 2026-12-25
-  (proposed): one reward claim with the displayed through-day.
+  (accepted): one reward claim with the displayed through-day.
 - [ADR 0147 – Keep pending Moppy points outside member assets](0147-moppy-balance.md)
   — proposed until the PR merges. Record held points and the pending
   decision separately without inferring a credit or renewal.
