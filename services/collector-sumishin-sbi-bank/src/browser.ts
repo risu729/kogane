@@ -69,9 +69,8 @@ function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<
  * popup, a shared worker or a frame that runs in a process of its own.
  *
  * `onSignature`: from then on `afterSignature` decides about each request. One
- * request with the signature may leave, to the address the bank takes it at. A
- * page that loads itself again makes Chromium repeat a form POST, and a script
- * can loop.
+ * request with the signature may leave, to the address the bank takes it at; a
+ * script can loop.
  *
  * `onlyReads`: the requests of the sign-in may not leave any more either.
  */

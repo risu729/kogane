@@ -458,8 +458,8 @@ hours later signed in with them, went from `authcode/callback` straight to the
 home page and read the three pages. How long the bank keeps trusting the browser
 is still open. A run that meets the check ends as `verification-required`.
 
-The six sign-ins recorded on 2026-12-25 and 26 used the same addresses from the
-signature to the home page:
+The six sign-ins recorded on 2026-12-25 and 26 used the same addresses after the
+signature. Four of them reached the home page, and two ended at the check:
 
 | Address | Method |
 | --- | --- |

@@ -38,6 +38,8 @@ const LOGIN = PAGES + "wpl010101E/i010101CT/DI01010240";
 const HOME = PAGES + homePath.slice("/contents/pages/".length).split("?")[0]!;
 const STATEMENT = PAGES + "wpl020201/i020201CT/DI02020100";
 const MEMO = apiHost + "wpl020201/v2/doDecideMemoEdit";
+/** A request of the sign-in, which may leave only until the home page. */
+const CHECK = apiHost + "login/v1/doTelCertification";
 /** Another site's address that sends a request on to the bank. */
 const MOVED = "https://statistics.example/moved";
 const chrome = await chromium.launch({
@@ -283,7 +285,14 @@ test("one passkey sign-in reads the three pages through their own requests", asy
   expect(log).not.toMatch(/2096|2095|synthetic-|12,?300|架空|9900000001|c3ludGhldGlj/u);
 }, 30_000);
 
-test("after the sign-in only the reads leave the browser", async () => {
+test("from the signature on only the sign-in, and after it only the reads leave the browser", async () => {
+  pages[LOGIN] = LOGIN_PAGE.replace(
+    "location.href = (await response.json()).next;",
+    `const post = (address) => fetch(address, { method: "POST" }).catch(() => {});
+    await post("${MEMO}");
+    await post("${CHECK}");
+    location.href = "${homePath}";`,
+  );
   // A page that also asks for changes in every way it can.
   const other = PAGES + "wpl040101/i040101CT/DI04010100";
   const inWorker = (name: string) =>
@@ -294,6 +303,7 @@ test("after the sign-in only the reads leave the browser", async () => {
       const got = [
         await attempt("${MEMO}", { method: "POST", body: "{}" }),
         await attempt("${MOVED}", { method: "POST", body: "{}" }),
+        await attempt("${CHECK}", { method: "POST", body: "{}" }),
         await attempt("${apiHost}wpl020201/v1/doMonthlyShow", { method: "DELETE" }),
         await attempt("/wpl/NBGate/p900517CT", { method: "POST" }),
       ];
@@ -308,10 +318,12 @@ test("after the sign-in only the reads leave the browser", async () => {
     report();
   </script>`;
   pages[other] = "<h1>振込</h1>";
-  for (const path of ["wpl020201/v2/doDecideMemoEdit", "worker", "sharedWorker", "frame"])
-    api[path] = () => ({});
+  for (const address of [MEMO, CHECK]) api[address.slice(apiHost.length)] = () => ({});
+  for (const path of ["worker", "sharedWorker", "frame"]) api[path] = () => ({});
   const session = await open();
   await session.signIn();
+  expect(arrived).toContain(`POST ${CHECK}`);
+  expect(arrived).not.toContain(`POST ${MEMO}`);
   arrived = [];
   lines.length = 0;
   // The trace names what was stopped, so a new read of the pages is found.
@@ -331,6 +343,7 @@ test("after the sign-in only the reads leave the browser", async () => {
     "POST DI04010100",
     "POST doDecideMemoEdit",
     "POST doDecideMemoEdit",
+    "POST doTelCertification",
     "POST p**17CT",
   ];
   captureBalance(await session.balance());
@@ -348,7 +361,7 @@ test("after the sign-in only the reads leave the browser", async () => {
       `GET ${apiHost}wpl020201/v2/doInit`,
       `GET ${apiHost}wpl020201/v1/doMonthlyShow`,
       `POST ${MOVED}`,
-      "GET https://statistics.example/stopped-stopped-stopped-204",
+      "GET https://statistics.example/stopped-stopped-stopped-stopped-204",
       `GET ${PAGES}wpl021103/i021103CT/DI02110300`,
       `POST ${apiHost}wpl021103/v1/doShow`,
       ...[
@@ -362,19 +375,26 @@ test("after the sign-in only the reads leave the browser", async () => {
 }, 30_000);
 
 test("a sign-in that did not succeed leaves only the reads too", async () => {
-  pages[LOGIN] =
-    LOGIN_PAGE +
-    `<input autocomplete="one-time-code"><script>setInterval(() => fetch("${MEMO}", { method: "POST" }), 50)</script>`;
-  api["wpl020201/v2/doDecideMemoEdit"] = () => ({});
+  api["login/v1/doTelCertification"] = () => ({});
   // The page stays: a sign-in that reached the home page before the first look
   // at the field would have succeeded.
   api["login"] = () => ({ next: "#" });
-  const session = await open();
-  expect(await code(session.signIn())).toBe("verification-required");
-  arrived = [];
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  expect(arrived).toEqual([]);
-  await session.close();
+  pages[LOGIN] =
+    LOGIN_PAGE +
+    `<input autocomplete="one-time-code"><script>
+      setInterval(() => fetch("${CHECK}", { method: "POST" }).catch(() => {}), 50);
+    </script>`;
+  // The second one ends before there is a signature.
+  for (const reason of ["verification-required", "login-form-unsupported"]) {
+    const session = await open();
+    expect(await code(session.signIn())).toBe(reason);
+    expect(arrived).toContain(`POST ${CHECK}`);
+    arrived = [];
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(arrived).toEqual([]);
+    await session.close();
+    delete api["login/v1/doPasskeyLogin"];
+  }
 }, 20_000);
 
 test("a failed signature submits nothing and keeps its own reason", async () => {
@@ -395,10 +415,13 @@ test("a failed signature submits nothing and keeps its own reason", async () => 
 test("a page that asks again gets no second signature", async () => {
   pages[LOGIN] = LOGIN_PAGE.replace(
     "location.href = (await response.json()).next;",
-    `get().catch(() => {}); setTimeout(() => { location.href = "${homePath}"; }, 500);`,
+    `get().catch(() => {}); setTimeout(() => { location.href = "${homePath}"; }, 500);
+    location.href = "?again";`,
   );
   const session = await open();
   await session.signIn();
+  // Nor does the login page open once more.
+  expect(arrived.filter((request) => request === `GET ${LOGIN}`)).toHaveLength(1);
   expect(asked).toHaveLength(1);
   expect(submitted).toHaveLength(1);
   await session.close();

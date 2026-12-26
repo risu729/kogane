@@ -29,7 +29,8 @@ So the Worker limits itself. From the moment it has the passkey's signature,
   their data, each with its one method, and the browser's question before them
   (`OPTIONS`). Transfers, settings, memos and downloads are other addresses
   there and are stopped, as is every other host of the bank.
-- Only the balance, statement and point pages open.
+- Of the pages only the balance, statement and point pages open, and before them
+  the home page.
 - The bank's older gateway (`/wpl/` on `www.netbk.co.jp`) gets nothing. The
   pages report their opening and their errors there, and a report that fails is
   reported again, so they get an empty answer (204) made in the browser.
@@ -37,7 +38,7 @@ So the Worker limits itself. From the moment it has the passkey's signature,
   other sites pass.
 - Until the home page is seen or the sign-in has failed, the rest of the sign-in
   passes too: eight addresses on the bank's three sign-in hosts, each with its
-  one method, and the home page. They are the ones
+  one method. They are the ones
   [every recorded sign-in used](../../docs/sources/sumishin-sbi-bank.md#further-check-after-the-passkey),
   the owner's check by phone included.
 
@@ -112,11 +113,11 @@ six minutes with the browser open. Request one only when the owner is ready. The
 owner opens that browser in the Cloudflare dashboard (Browser Run, Live
 Sessions), presses the bank's button, takes the call and enters the code there.
 The Worker looks only at which page is open. No link to the browser is made,
-logged or sent. The limit above holds meanwhile. Only the check by phone is
-recorded, so a check by SMS could need an address that is stopped; the trace
-then names it. A check with a password field ends the run at once, as every
-check does in a scheduled run. The wait does not count toward the run's 240
-seconds.
+logged or sent. The limit above holds meanwhile if there is a signature. Only
+the check by phone is recorded, so a check by SMS could need an address that is
+stopped; the trace then names it. A check with a password field ends the run at
+once, as every check does in a scheduled run. The wait does not count toward the
+run's 240 seconds.
 
 The log's `cookiesLoaded` is `loaded`, `missing` or `unreadable`, and
 `cookiesSaved` says whether the run replaced them.
@@ -162,22 +163,23 @@ first of them. A run is `partial` when only some units failed:
 | `browser-unavailable`, `run-deadline` | No Browser Run session, or out of time |
 | `run-failed` | An unexpected error in the Worker |
 
-## First production check
+## Starting without cookies
+
+Done on 2026-12-26 UTC. The same steps apply when the cookies are lost or the
+bank asks again.
 
 1. Recludat must list this Worker's ID, and the saved login must release its
    passkey to it: `<Worker ID>+passkey` in the item's `kogane` field.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `sumishin-sbi-bank`, with the owner ready for
-   [the check](#the-owners-check). If the bank asks for more
-   verification, stop and keep the schedule disabled. It did on 2026-12-25 at
-   20:17 UTC, see
-   [the source page](../../docs/sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
-   A run that does not reach the home page after the link was pressed records
-   what the page shows, as a count named `check-` and the kind (`furtherCheck`
-   in `src/page.ts`; `unseen` when the page did not answer).
-3. Check registration, publication, the balance and the 13 months in READ. Then
-   enable the schedule. Report only counts, stages and closed codes.
+   [the check](#the-owners-check). A run that does not reach the home page after
+   the link was pressed records what the page shows, as a count named `check-`
+   and the kind (`furtherCheck` in `src/page.ts`; `unseen` when the page did not
+   answer).
+3. Check registration, publication, the balance and the 13 months in READ, and
+   that the log has `cookiesSaved` `true`. Then the schedule can be on. Report
+   only counts, stages and closed codes.
 
 ## Local verification
 
