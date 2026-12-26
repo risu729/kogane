@@ -28,16 +28,15 @@ and a second requested run at 12:53 UTC showed the causes:
 
 - All three logins signed in. The unknown page did not come back, and what it
   was is not known.
-- Two of the overviews have no `交換可能ポイント` table, and their menu has no
-  link to the point pages. The rest is as on the first card. Both cards belong
-  to another company's reward program, JAL and WESTER.
+- Two of the overviews have no `交換可能ポイント` table and do not name points
+  anywhere. Their menu is the one of the first card's detail page without its
+  link that starts with `ポイント照会`. The rest is as on the first card.
 - In the nine refused bills only two cells differ. The note is a full-width
   month that is neither `１月分` to `９月分` nor `１０月分` to `１２月分`, so it
-  has a leading zero (`０９月分`). In the eight oldest the usage day has three
-  numbers but not the two-digit form (`2096/1/4`, not `2096/01/04`). That fits
-  a month without a leading zero: the day passed only in the three newest bills,
-  whose usage falls in October to December when a bill follows one month later.
-  The log has no digits, so both spellings are inferred.
+  has a leading zero (like `０１月分`). In eight of them the usage day has three
+  numbers but not the two-digit form (like `2096/1/4`, not `2096/01/04`), which
+  fits a month without a leading zero. The log has no digits, so both spellings
+  are inferred. The note and the day need not name the same month.
 
 The schedule stays disabled until all three cards are read.
 
@@ -109,7 +108,7 @@ other eleven had a bill. In those eleven:
   cardholder name. The line's amount was the month's `当月お支払合計額`.
 - The payment count is the full-width `１`; `何回目` is blank.
 - `摘要` spans the last three columns and held a month in full-width digits on
-  every line, such as `０１月分`. The page does not say what it dates.
+  every line, such as `１月分`. The page does not say what it dates.
 - A second table, `ご請求明細`, splits the bill by payment method. Only its
   first row had a name, `通常払い`, and an amount; the other rows were blank.
 
@@ -205,8 +204,8 @@ number, name or URL. The values below are invented.
 }
 ```
 
-`points` is `null` for a card whose page has neither the point table nor a link
-to the point pages.
+`points` is `null` for a card whose page names neither `交換可能ポイント` nor
+`ポイント照会`.
 
 `confirmed/{alias}/YYYY-MM.json` in unit `confirmed:{alias}:YYYY-MM`, dataset
 `confirmed-usage`, where the month is that of the payment day:

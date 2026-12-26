@@ -241,15 +241,19 @@ export function readOverview(): unknown {
         return labels.every((label) => heads.includes(label));
       });
     },
-    /** A card without this provider's points has neither the table nor a link
-     * to its point pages. A table that is missing beside such a link moved. */
+    /** The page of a card without this provider's points names neither the
+     * balance nor the point pages. One that names either has them elsewhere. */
     points(): string[] | null {
       const tables = tablesWith("交換可能ポイント");
+      const shown = [
+        text(document.querySelector("body")),
+        ...Array.from(document.querySelectorAll("img"))
+          .filter((image) => image.getClientRects().length)
+          .map((image) => image.alt),
+      ].map((said) => said.replace(/\s+/gu, ""));
       if (
         !tables.length &&
-        !Array.from(document.querySelectorAll("a")).some(
-          (link) => link.getClientRects().length && text(link).includes("ポイント照会"),
-        )
+        !shown.some((said) => said.includes("交換可能ポイント") || said.includes("ポイント照会"))
       )
         return null;
       const rows = tables.flatMap((table) =>

@@ -258,16 +258,19 @@ The pages seen so far have none.
 **Context.** The
 [second collection](../sources/mufg-card.md#2026-12-26-utc--first-collection)
 showed why two overviews and nine bills were refused: the two cards have no
-point table, and a usage day and a month note use other zeros than the reader
-expected.
+point table, and the usage days and month notes seem to use other zeros than the
+reader expected. The log shows only that these cells were refused and their
+form.
 
 **Decision.**
 
 - `points` is `null` for a card without the point table. The parser then reports
   the two payment amounts and no point balance, not a zero. The page function
-  returns `null` only when the page shows no link to the point pages
-  (`ポイント照会`) either. A table that is missing beside such a link has moved,
-  and the overview is refused, so a point balance does not vanish silently.
+  returns `null` only when the shown page names neither `交換可能ポイント` nor
+  `ポイント照会`, the start of the menu's link to the point pages. A page that
+  names either without the expected table has moved it, and the overview is
+  refused. A page that renames both, or drops them together, is read as a card
+  without points; the balance then ends without a failure.
 - The month and the day of a usage day may have one digit, and the month of the
   note may have a leading `０`. Both have one meaning in either form. The parser
   gives the padded day and the note without its zero, so that a line keeps its
