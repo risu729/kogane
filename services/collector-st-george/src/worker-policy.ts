@@ -3,6 +3,7 @@ import {
   parseStGeorgeSnapshot,
   type StGeorgeSnapshot,
 } from "../../../packages/parsers/src/st-george-contract";
+import { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
 import { sharedRunPersisted, type SharedRunInput } from "./shared-collection";
 import type { PersistRunResult, UsageCheckResult } from "../../../packages/collection/src/index";
 
@@ -32,32 +33,19 @@ export interface Credential {
   securityNumber: string;
   password: string;
 }
-export function parseCredential(value: string | undefined): Credential {
-  try {
-    if (!value || value.length > 4096) throw new Error();
-    const input: unknown = JSON.parse(value);
-    if (typeof input !== "object" || input === null || Array.isArray(input)) throw new Error();
-    const record = input as Record<string, unknown>;
-    if (Object.keys(record).sort().join(",") !== "password,securityNumber,userId")
-      throw new Error();
-    for (const field of ["userId", "securityNumber", "password"]) {
-      const text = record[field];
-      if (
-        typeof text !== "string" ||
-        text.length === 0 ||
-        text.length > 256 ||
-        /[\r\n\0]/u.test(text)
-      )
-        throw new Error();
-    }
-    return {
-      userId: record.userId as string,
-      securityNumber: record.securityNumber as string,
-      password: record.password as string,
-    };
-  } catch {
+/** The saved login, with the item's released field that holds the third value the form asks for. */
+export const SECURITY_NUMBER_FIELD = "Security number";
+export function loginCredential(login: {
+  username: string;
+  password: string;
+  fields: Record<string, string>;
+}): Credential {
+  const securityNumber = login.fields[SECURITY_NUMBER_FIELD];
+  if (!securityNumber) throw new LoginReadFailure("login-missing");
+  const credential = { userId: login.username, securityNumber, password: login.password };
+  if (Object.values(credential).some((text) => text.length > 256 || /[\r\n\0]/u.test(text)))
     throw new Error("invalid-credentials");
-  }
+  return credential;
 }
 
 export type CollectionOutput =
@@ -134,11 +122,13 @@ interface PausedState {
   since?: string;
   credential?: CredentialDigest;
 }
-type StoredState =
-  | { kind: "running" }
+type PauseState =
   | PausedState
   /** Written before 2026-11-08; read as a pause without a credential digest. */
-  | { kind: "blocked"; reason: FailureCode; runId?: string; since?: string }
+  | { kind: "blocked"; reason: FailureCode; runId?: string; since?: string };
+type StoredState =
+  | { kind: "running" }
+  | PauseState
   | {
       kind: "pending";
       run: Omit<SharedRunInput, "snapshot">;
@@ -159,8 +149,11 @@ export interface CredentialDigest {
   salt: string;
   hash: string;
 }
-/** The digest of the configured credential under `salt`, or null when it cannot be read. */
-export type CredentialFingerprint = (salt: string) => Promise<string | null>;
+/**
+ * Called by a collection once it has read the login and before it contacts the
+ * bank. During a pause it throws when the login may not be tried.
+ */
+export type BeginLogin = (credential: Credential) => Promise<void>;
 
 /** A requested collection lifts a pause for one login at most this often. */
 export const REQUESTED_LOGIN_SPACING_MS = 24 * 60 * 60 * 1000;
@@ -223,6 +216,8 @@ export function blocksLaterLogins(reason: FailureCode, diagnostic?: RunDiagnosti
 
 /** What `withCollectionLease` throws when another execution holds the source. */
 const LEASE_REFUSAL = "collection_busy_or_uncertain";
+/** What `BeginLogin` throws during a pause that nothing has ended. */
+const LOGIN_PAUSED = "login-paused";
 
 export interface TriggerOptions {
   /** An accepted operations-API collection request; the alarm never sets it. */
@@ -231,10 +226,12 @@ export interface TriggerOptions {
 
 /**
  * Serializes attempts in one object. The durable attempt marker is written
- * before any provider request; one left by a reset object is logged and
- * cleared, because the collection lease, not the marker, keeps a second login
- * from overlapping the interrupted one. Nothing here waits for a resume: a
- * pause ends when the credential changes or an operator requests a collection.
+ * once the login is read and before any provider request; one left by a reset
+ * object is logged and cleared, because the collection lease, not the marker,
+ * keeps a second login from overlapping the interrupted one. Nothing here
+ * waits for a resume: a pause ends when the credential changes or an operator
+ * requests a collection. It ends only right before that login, so an attempt
+ * that stops earlier (a busy source, a login that cannot be read) keeps it.
  */
 export class CollectionCoordinator {
   private active = false;
@@ -243,9 +240,9 @@ export class CollectionCoordinator {
     private readonly collect: (
       runId: string,
       archive: StatementArchive,
+      begin: BeginLogin,
     ) => Promise<CollectionOutput>,
     private readonly persist: (run: SharedRunInput) => Promise<PersistRunResult>,
-    private readonly fingerprint: CredentialFingerprint = async () => null,
     private readonly now: () => number = Date.now,
   ) {}
   async trigger(options: TriggerOptions = {}): Promise<PublicRunResult> {
@@ -257,39 +254,21 @@ export class CollectionCoordinator {
         // The object was reset during an attempt. Its lease outlived it, so no
         // other attempt can still be running once this one holds the lease.
         logBlockEvent({ event: "st-george-interrupted-attempt-cleared" });
+        await this.storage.delete("state");
         state = undefined;
       }
-      // Put back if the lease is refused after a requested lift, so a busy
-      // source neither loses its pause nor spends the day's requested login.
-      let restore: { pause: StoredState; requestedLoginAt: number | undefined } | undefined;
+      let pause: PauseState | undefined;
       if (state?.kind === "paused" || state?.kind === "blocked") {
-        const requestedLoginAt = await this.storage.get<number>("requestedLoginAt");
-        const lift = blocksLaterLogins(state.reason)
-          ? await this.liftCause(state, options)
-          : "not-a-login-refusal";
-        if (lift === "requested-collection") restore = { pause: state, requestedLoginAt };
-        if (lift === null) {
-          logBlockEvent({
-            event: "st-george-collection-skipped-paused",
-            reason: state.reason,
-            pausedRunId: state.runId ?? null,
-            pausedSince: state.since ?? null,
-            liftedBy: "credential-change-or-requested-collection",
-          });
-          return {
-            status: "paused",
-            reason: state.reason,
-            ...(state.runId ? { runId: state.runId } : {}),
-          };
+        if (blocksLaterLogins(state.reason)) pause = state;
+        else {
+          logPauseLifted(state, "not-a-login-refusal");
+          await this.storage.delete("state");
         }
-        logBlockEvent({
-          event: "st-george-pause-lifted",
-          reason: state.reason,
-          pausedRunId: state.runId ?? null,
-          cause: lift,
-        });
         state = undefined;
       }
+      const requested = pause !== undefined && (await this.requestedLogin(options));
+      // Without a digest nothing can show a changed login, so none is read.
+      if (pause && !requested && !digestOf(pause)) return skipped(pause, "no-credential-digest");
       let run: SharedRunInput;
       let pending: Extract<StoredState, { kind: "pending" }>;
       if (state?.kind === "pending") {
@@ -299,22 +278,37 @@ export class CollectionCoordinator {
         const startedAt = new Date(this.now()).toISOString();
         const runId = crypto.randomUUID();
         const attemptId = `attempt-${crypto.randomUUID()}`;
+        let sent: Credential | undefined;
         // This must finish before any container or provider request starts.
-        await this.storage.put("state", { kind: "running" });
+        const begin: BeginLogin = async (credential) => {
+          if (pause) {
+            const cause = (await credentialChanged(pause, credential))
+              ? "credential-changed"
+              : requested
+                ? "requested-collection"
+                : null;
+            if (cause === null) throw new Error(LOGIN_PAUSED);
+            if (cause === "requested-collection")
+              await this.storage.put("requestedLoginAt", this.now());
+            logPauseLifted(pause, cause);
+          }
+          await this.storage.put("state", { kind: "running" });
+          sent = credential;
+        };
         let output: CollectionOutput;
         try {
-          output = await this.collect(runId, await this.archive());
+          output = await this.collect(runId, await this.archive(), begin);
           if (output.status === "success") checkSnapshot(output.snapshot);
         } catch (error) {
-          if (error instanceof Error && error.message === LEASE_REFUSAL) {
-            // Another execution holds the source; nothing was contacted.
-            if (restore) {
-              await this.storage.put("state", restore.pause);
-              if (restore.requestedLoginAt === undefined)
-                await this.storage.delete("requestedLoginAt");
-              else await this.storage.put("requestedLoginAt", restore.requestedLoginAt);
-            } else await this.storage.delete("state");
-            return { status: "busy" };
+          const message = error instanceof Error ? error.message : null;
+          // Another execution holds the source; nothing was contacted.
+          if (message === LEASE_REFUSAL) return { status: "busy" };
+          // The pause stands: the bank was not asked, and there is no run to store.
+          if (pause && !sent) {
+            if (message === LOGIN_PAUSED) return skipped(pause, "credential-unchanged");
+            const reason = thrownFailureCode(error);
+            logSkipped(pause, reason);
+            return { status: "failed", reason };
           }
           output = {
             status: "failed",
@@ -337,11 +331,11 @@ export class CollectionCoordinator {
                 ...(output.diagnostic ? { diagnostic: output.diagnostic } : {}),
               }),
         };
-        // The digest is taken in the trigger that sent the credential, so a
-        // secret changed before a late persist cannot be mistaken for it.
+        // The digest is of the login that this attempt sent, so one changed
+        // before a late persist cannot be mistaken for it.
         const credential =
-          run.reason !== undefined && blocksLaterLogins(run.reason, run.diagnostic)
-            ? await this.digest()
+          sent && run.reason !== undefined && blocksLaterLogins(run.reason, run.diagnostic)
+            ? await newDigest(sent)
             : undefined;
         // Save validated financial evidence, never the credential or browser session.
         pending = await this.writePending(run, credential);
@@ -392,30 +386,13 @@ export class CollectionCoordinator {
     }
   }
   /**
-   * Why a login pause may end now, or null. A changed credential always lifts
-   * it. A requested collection lifts it for one login, at most once per
-   * `REQUESTED_LOGIN_SPACING_MS`, whoever sends the request.
+   * Whether an operator's request may try one login during a pause: at most
+   * once per `REQUESTED_LOGIN_SPACING_MS`, whoever sends the request.
    */
-  private async liftCause(
-    state: PausedState | Extract<StoredState, { kind: "blocked" }>,
-    options: TriggerOptions,
-  ): Promise<string | null> {
-    if (state.kind === "paused" && state.credential) {
-      const current = await this.fingerprint(state.credential.salt);
-      if (current !== null && current !== state.credential.hash) return "credential-changed";
-    }
-    if (options.operatorRequested !== true) return null;
+  private async requestedLogin(options: TriggerOptions): Promise<boolean> {
+    if (options.operatorRequested !== true) return false;
     const last = await this.storage.get<number>("requestedLoginAt");
-    const now = this.now();
-    if (typeof last === "number" && now - last < REQUESTED_LOGIN_SPACING_MS) return null;
-    await this.storage.put("requestedLoginAt", now);
-    return "requested-collection";
-  }
-  private async digest(): Promise<CredentialDigest | undefined> {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    const salt = btoa(String.fromCharCode(...bytes));
-    const hash = await this.fingerprint(salt);
-    return hash === null ? undefined : { salt, hash };
+    return typeof last !== "number" || this.now() - last >= REQUESTED_LOGIN_SPACING_MS;
   }
   private async archive(): Promise<StatementArchive> {
     return (await this.storage.get<StatementArchive>("statements")) ?? EMPTY_ARCHIVE;
@@ -529,11 +506,51 @@ function logBlockEvent(
   }
 }
 
+function logPauseLifted(pause: PauseState, cause: string): void {
+  logBlockEvent({
+    event: "st-george-pause-lifted",
+    reason: pause.reason,
+    pausedRunId: pause.runId ?? null,
+    cause,
+  });
+}
+
+function logSkipped(pause: PauseState, cause: string): void {
+  logBlockEvent({
+    event: "st-george-collection-skipped-paused",
+    reason: pause.reason,
+    pausedRunId: pause.runId ?? null,
+    pausedSince: pause.since ?? null,
+    liftedBy: "credential-change-or-requested-collection",
+    cause,
+  });
+}
+
+/** The answer of a trigger that a pause stopped, and its log line. */
+function skipped(pause: PauseState, cause: string): PublicRunResult {
+  logSkipped(pause, cause);
+  return {
+    status: "paused",
+    reason: pause.reason,
+    ...(pause.runId ? { runId: pause.runId } : {}),
+  };
+}
+
+const digestOf = (pause: PauseState) => (pause.kind === "paused" ? pause.credential : undefined);
+async function credentialChanged(pause: PauseState, credential: Credential): Promise<boolean> {
+  const refused = digestOf(pause);
+  return (
+    refused !== undefined && (await credentialDigest(credential, refused.salt)) !== refused.hash
+  );
+}
+async function newDigest(credential: Credential): Promise<CredentialDigest> {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const salt = btoa(String.fromCharCode(...bytes));
+  return { salt, hash: await credentialDigest(credential, salt) };
+}
+
 const PBKDF2_ITERATIONS = 100_000;
-/**
- * A salted PBKDF2-SHA-256 digest of the parsed credential fields, so a
- * re-pasted secret with other whitespace or key order is the same credential.
- */
+/** A salted PBKDF2-SHA-256 digest of the login's three values. */
 export async function credentialDigest(credential: Credential, salt: string): Promise<string> {
   const material = await crypto.subtle.importKey(
     "raw",

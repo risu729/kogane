@@ -1,5 +1,6 @@
 import { describe, expect, test, spyOn } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
 import { readTerminal } from "../../../packages/collection/src/index";
 import {
   CollectionCoordinator,
@@ -8,7 +9,10 @@ import {
   blocksLaterLogins,
   credentialDigest,
   parseCollectionOutput,
-  parseCredential,
+  loginCredential,
+  type BeginLogin,
+  type CollectionOutput,
+  type Credential,
   type StateStorage,
 } from "../src/worker-policy";
 import { persistSharedRun, type SharedRunInput } from "../src/shared-collection";
@@ -47,6 +51,14 @@ class Storage implements StateStorage {
     }
   }
 }
+const LOGIN: Credential = { userId: "u", securityNumber: "1", password: "p" };
+/** A collection that reads the saved login first, then asks the bank. */
+const signIn =
+  (bank: () => Promise<CollectionOutput>, login: () => Credential = () => LOGIN) =>
+  async (_runId: string, _archive: StatementArchive, begin: BeginLogin) => {
+    await begin(login());
+    return bank();
+  };
 describe("durable collection policy", () => {
   test("ambiguous bank failures pause only after an observed login POST or without a diagnostic", async () => {
     for (const reason of ["http-denied", "bank-request-error", "unexpected-route"] as const) {
@@ -54,32 +66,24 @@ describe("durable collection policy", () => {
         const state = new Storage();
         const bucket = new FakeR2Bucket();
         let reads = 0;
-        let digests = 0;
         const create = () =>
           new CollectionCoordinator(
             state,
-            async () => {
+            signIn(async () => {
               reads++;
               return {
                 status: "failed",
                 reason,
                 ...(count === undefined ? {} : { diagnostic: loginDiagnostic(count) }),
               };
-            },
+            }),
             (run) => persistSharedRun(bucket, run),
-            async () => {
-              digests++;
-              return "unchanged";
-            },
           );
         expect(await create().trigger()).toMatchObject({
           status: count === 0 ? "failed" : "blocked",
           reason,
         });
-        if (count === 0) {
-          expect(state.values.get("state")).toBeUndefined();
-          expect(digests).toBe(0);
-        }
+        if (count === 0) expect(state.values.get("state")).toBeUndefined();
         expect(await create().trigger()).toMatchObject({
           status: count === 0 ? "failed" : "paused",
           reason,
@@ -100,10 +104,10 @@ describe("durable collection policy", () => {
         let reads = 0;
         const coordinator = new CollectionCoordinator(
           state,
-          async () => {
+          signIn(async () => {
             reads++;
             return { status: "failed", reason, diagnostic: loginDiagnostic(count) };
-          },
+          }),
           (run) => persistSharedRun(bucket, run),
         );
         expect(await coordinator.trigger()).toMatchObject({ status: "blocked", reason });
@@ -147,11 +151,11 @@ describe("durable collection policy", () => {
     const bucket = new FakeR2Bucket();
     const coordinator = new CollectionCoordinator(
       state,
-      async () => ({
+      signIn(async () => ({
         status: "failed",
         reason: "http-denied",
         diagnostic: { ...loginDiagnostic(0), stage: "private-invalid-stage" },
-      }),
+      })),
       (run) => persistSharedRun(bucket, run),
     );
     expect(await coordinator.trigger()).toMatchObject({ status: "blocked", reason: "http-denied" });
@@ -250,12 +254,11 @@ describe("durable collection policy", () => {
       const create = () =>
         new CollectionCoordinator(
           state,
-          async () => {
+          signIn(async () => {
             reads++;
             return { status: "failed", reason };
-          },
+          }),
           (run) => persistSharedRun(bucket, run),
-          async () => "unchanged",
           () => clock,
         );
       const first = await create().trigger();
@@ -285,93 +288,111 @@ describe("durable collection policy", () => {
   });
   test("a changed credential lifts the pause by itself; an unreadable one does not", async () => {
     const state = new Storage();
-    let credential: string | null = "first";
-    let reads = 0;
-    let outcome: "failed" | "success" = "failed";
+    let password: string | null = "first";
+    let asked = 0;
+    let outcome: CollectionOutput = { status: "failed", reason: "login-rejected" };
+    const coordinator = new CollectionCoordinator(
+      state,
+      signIn(
+        async () => {
+          asked++;
+          return outcome;
+        },
+        () => {
+          if (password === null) throw new LoginReadFailure("login-unavailable");
+          return { ...LOGIN, password };
+        },
+      ),
+      (run) => persistSharedRun(new FakeR2Bucket(), run),
+    );
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(await coordinator.trigger()).toMatchObject({ status: "blocked" });
+      const paused = state.values.get("state") as { credential: { salt: string; hash: string } };
+      const { salt, hash } = paused.credential;
+      expect(hash).toBe(await credentialDigest({ ...LOGIN, password }, salt));
+      expect(await coordinator.trigger()).toMatchObject({ status: "paused" });
+      password = null;
+      const unread = { status: "failed", reason: "login-unavailable" };
+      expect(await coordinator.trigger()).toEqual(unread as never);
+      // A requested collection spends its one login only when it signs in.
+      expect(await coordinator.trigger({ operatorRequested: true })).toEqual(unread as never);
+      expect(state.values).toEqual(new Map([["state", paused]]));
+      expect(asked).toBe(1);
+      expect(
+        warn.mock.calls.slice(1).map(([line]) => JSON.parse(line as string).cause as string),
+      ).toEqual(["credential-unchanged", "login-unavailable", "login-unavailable"]);
+      password = "second";
+      outcome = { status: "success", snapshot: snapshot() };
+      expect(await coordinator.trigger()).toMatchObject({ status: "stored" });
+      expect(asked).toBe(2);
+      // The digest is gone with the pause.
+      expect(state.values.size).toBe(0);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+  test("a login that cannot be read is a failed run with its code and pauses nothing", async () => {
+    const state = new Storage();
     const coordinator = new CollectionCoordinator(
       state,
       async () => {
-        reads++;
-        return outcome === "failed"
-          ? { status: "failed", reason: "login-rejected" }
-          : { status: "success", snapshot: snapshot() };
+        throw new LoginReadFailure("login-none");
       },
       (run) => persistSharedRun(new FakeR2Bucket(), run),
-      async (salt) => (credential === null ? null : `${credential}:${salt}`),
     );
-    expect(await coordinator.trigger()).toMatchObject({ status: "blocked" });
-    const paused = state.values.get("state") as { credential?: { salt: string; hash: string } };
-    expect(paused.credential?.salt).toBeString();
-    expect(paused.credential?.hash).toBe(`first:${paused.credential!.salt}`);
-    expect(await coordinator.trigger()).toMatchObject({ status: "paused" });
-    credential = null;
-    expect(await coordinator.trigger()).toMatchObject({ status: "paused" });
-    expect(reads).toBe(1);
-    credential = "second";
-    outcome = "success";
-    expect(await coordinator.trigger()).toMatchObject({ status: "stored" });
-    expect(reads).toBe(2);
-    // The digest is gone with the pause.
+    const result = await coordinator.trigger();
+    expect(result).toMatchObject({ status: "failed", reason: "login-none" });
+    expect(stGeorgeScheduledResult(result).failureCode).toBe("st_george_login_none");
     expect(state.values.size).toBe(0);
   });
-  test("the credential digest reads the parsed fields, not the JSON spelling", async () => {
+  test("the saved login needs its security number and values that one line can hold", async () => {
+    const login = { username: "u", password: "p", fields: { "Security number": "1" } };
+    expect(loginCredential(login)).toEqual(LOGIN);
+    expect(() => loginCredential({ ...login, fields: {} })).toThrow("login-missing");
+    for (const password of ["a\nb", "a\0b", "x".repeat(257)])
+      expect(() => loginCredential({ ...login, password })).toThrow("invalid-credentials");
+  });
+  test("the credential digest changes with every value and with the salt", async () => {
     const salt = btoa("synthetic-salt-0");
-    const a = await credentialDigest({ userId: "u", securityNumber: "1", password: "p" }, salt);
-    expect(a).toBe(
-      await credentialDigest(
-        parseCredential('{"userId":"u","securityNumber":"1","password":"p"}'),
-        salt,
-      ),
-    );
-    expect(a).toBe(
-      await credentialDigest(
-        parseCredential('{ "password": "p",\n  "securityNumber": "1", "userId": "u" }\n'),
-        salt,
-      ),
-    );
-    expect(a).not.toBe(
-      await credentialDigest({ userId: "u", securityNumber: "1", password: "q" }, salt),
-    );
-    expect(a).not.toBe(
-      await credentialDigest(
-        { userId: "u", securityNumber: "1", password: "p" },
-        btoa("synthetic-salt-1"),
-      ),
-    );
+    const a = await credentialDigest(LOGIN, salt);
+    expect(a).toBe(await credentialDigest({ ...LOGIN }, salt));
+    for (const other of [{ userId: "x" }, { securityNumber: "2" }, { password: "q" }])
+      expect(a).not.toBe(await credentialDigest({ ...LOGIN, ...other }, salt));
+    expect(a).not.toBe(await credentialDigest(LOGIN, btoa("synthetic-salt-1")));
     // A base64 SHA-256 output: nothing of the credential is kept in it.
     expect(a).toMatch(/^[A-Za-z0-9+/]{43}=$/u);
-    expect(a).not.toContain("SYNTHETIC_SECRET_PASSWORD");
-    expect(
-      await credentialDigest(
-        { userId: "u", securityNumber: "1", password: "SYNTHETIC_SECRET_PASSWORD" },
-        salt,
-      ),
-    ).not.toContain("SYNTHETIC_SECRET_PASSWORD");
   });
   test("a refused run persisted late keeps the digest of the credential it sent", async () => {
     const state = new Storage();
-    let credential = "old";
+    let password = "old";
     let outage = true;
     let reads = 0;
     const coordinator = new CollectionCoordinator(
       state,
-      async () => {
-        reads++;
-        return { status: "failed", reason: "login-rejected" };
-      },
+      signIn(
+        async () => {
+          reads++;
+          return { status: "failed", reason: "login-rejected" };
+        },
+        () => ({ ...LOGIN, password }),
+      ),
       async (run) => {
         if (outage) throw new Error("synthetic storage outage");
         return persistSharedRun(new FakeR2Bucket(), run);
       },
-      async (salt) => `${credential}:${salt}`,
     );
     expect(await coordinator.trigger()).toMatchObject({ reason: "persistence-incomplete" });
-    // The owner rotates the secret before the refused run is stored.
-    credential = "new";
+    // The owner changes the login before the refused run is stored.
+    password = "new";
     outage = false;
     expect(await coordinator.trigger()).toMatchObject({ status: "blocked" });
-    const paused = state.values.get("state") as { credential?: { salt: string; hash: string } };
-    expect(paused.credential?.hash).toBe(`old:${paused.credential!.salt}`);
+    const { credential } = state.values.get("state") as {
+      credential: { salt: string; hash: string };
+    };
+    expect(credential.hash).toBe(
+      await credentialDigest({ ...LOGIN, password: "old" }, credential.salt),
+    );
     // So the new credential is tried by the next alarm, with no request.
     expect(await coordinator.trigger()).toMatchObject({ status: "blocked" });
     expect(reads).toBe(2);
@@ -382,10 +403,12 @@ describe("durable collection policy", () => {
     let reads = 0;
     const coordinator = new CollectionCoordinator(
       state,
-      async () => {
+      async (...args) => {
         if (busy) throw new Error("collection_busy_or_uncertain");
-        reads++;
-        return { status: "failed", reason: "login-rejected" };
+        return signIn(async () => {
+          reads++;
+          return { status: "failed", reason: "login-rejected" };
+        })(...args);
       },
       (run) => persistSharedRun(new FakeR2Bucket(), run),
     );
@@ -415,10 +438,10 @@ describe("durable collection policy", () => {
     let reads = 0;
     const coordinator = new CollectionCoordinator(
       state,
-      async () => {
+      signIn(async () => {
         reads++;
         return { status: "success", snapshot: snapshot() };
-      },
+      }),
       (run) => persistSharedRun(new FakeR2Bucket(), run),
     );
     const warn = spyOn(console, "warn").mockImplementation(() => {});
@@ -439,7 +462,7 @@ describe("durable collection policy", () => {
     try {
       const coordinator = new CollectionCoordinator(
         state,
-        async () => ({ status: "failed", reason: "login-rejected" }),
+        signIn(async () => ({ status: "failed", reason: "login-rejected" })),
         (run) => persistSharedRun(new FakeR2Bucket(), run),
       );
       const first = await coordinator.trigger();
@@ -461,6 +484,7 @@ describe("durable collection policy", () => {
           pausedRunId: first.runId,
           pausedSince: events[0].pausedSince,
           liftedBy: "credential-change-or-requested-collection",
+          cause: "credential-unchanged",
         },
         {
           event: "st-george-pause-lifted",
@@ -833,7 +857,6 @@ describe("durable collection policy", () => {
     }
   });
   test("credentials and error text cannot enter the safe outcome", () => {
-    expect(() => parseCredential('{"password":"synthetic"}')).toThrow("invalid-credentials");
     expect(
       parseCollectionOutput({
         status: "failed",
