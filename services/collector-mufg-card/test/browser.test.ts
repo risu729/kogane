@@ -677,11 +677,15 @@ test("a browser without a tab is closed again", async () => {
 });
 
 describe("a page that is not understood", () => {
-  test("after the sign-in is described in known words only", async () => {
+  const text = () => JSON.stringify(structures);
+
+  test("after the sign-in is described without personal data", async () => {
     pages[ACTION] =
       `<title>山田 太郎 様 1985</title><img name="body"><h1 class="title2"><img alt="山田 太郎 様への重要なお知らせ"></h1>
-      <p>会員番号 1234-5678 の会員情報をご確認ください</p>
-      <p>不正なアクセスです</p><p>重要なお知らせです。お客様情報の登録をお願いします</p><p>syntheticuser1985</p>
+      <p>会員番号 1234-5678 の会員情報をご確認ください</p><p>会員名：架空 花子</p>
+      <p>お住所</p><p>架空町１－２－３</p>
+      <p>不正なアクセスです</p><p>重要なお知らせです。お客様情報の登録をお願いします</p>
+      <p>syntheticuser1985</p><p>担当 山田太郎</p>
       <a href="/newsplus/show('SYNTH','4,980')">あとで</a>
       <a href="/newsplus/change12345.html?id=syntheticuser">syntheticuser1985 の変更</a>
       <iframe src="https://frame.invalid/a?b=synthetic"></iframe><iframe src="data:text/html,YAMADA"></iframe>
@@ -697,18 +701,23 @@ describe("a page that is not understood", () => {
         code: "login-unconfirmed",
         page: "www2.cr.mufg.jp/newsplus/loginaction.html",
         found: {
-          title: "x #",
-          headings: [[1, "title#", "x重要xお知らせ"]],
+          title: "<secret> 様 #",
+          headings: [[1, "title#", "<secret> 様への重要なお知らせ"]],
           text: [
-            "会員番号 #-# x会員情報xご確認ください",
-            "不正xアクセスx",
-            "重要xお知らせx。お客x登録xお願いx",
-            "あとで x# x変更",
+            "会員番号 # の会員情報をご確認ください",
+            "会員名：<text>",
+            "お住所",
+            "<text>",
+            "不正なアクセスです",
+            "重要なお知らせです。お客様情報の登録をお願いします",
+            "<secret>#",
+            "担当 <secret>",
+            "あとで <secret># の変更",
             "あとで",
           ],
           links: [
             ["あとで", "www2.cr.mufg.jp/newsplus/*"],
-            ["x# x変更", "www2.cr.mufg.jp/newsplus/change#.html"],
+            ["<secret># の変更", "www2.cr.mufg.jp/newsplus/change#.html"],
           ],
           frames: ["other-host", "data:"],
           forms: [["next", "post", "www2.cr.mufg.jp/newsplus/next.html"]],
@@ -730,19 +739,17 @@ describe("a page that is not understood", () => {
     months["209602"] = detailPage("209602", {
       rows:
         HOLDER +
-        usageRow([day!, "アクセス ２", count!, installment!, "－1,200", "年会費（１２月分）"]) +
+        usageRow([day!, "架空書店 ２", count!, installment!, "－1,200", "年会費（１２月分）"]) +
         usageRow([
           "2097/01/01",
-          '<a href="javascript:show(&quot;SYNTHSTORE&quot;,&quot;4,980&quot;)">リンク</a>',
+          '<a href="javascript:show(&quot;SYNTHSTORE&quot;,&quot;4,980&quot;)">架空リンク</a>',
           "ﾘﾎﾞ",
           installment!,
           "300",
-          "架空",
+          "新しい摘要",
         ]) +
-        // Alone in its cell, this is a payment count only in the count's column.
-        usageRow([day!, "他", count!, installment!, "300", ""]) +
         "<style>.bare { display: contents }</style>" +
-        usageRow([day!, "アクセス", count!, installment!, "400", ""]).replaceAll(
+        usageRow([day!, "架空食堂", count!, installment!, "400", ""]).replaceAll(
           "<td",
           '<td class="bare"',
         ),
@@ -760,23 +767,33 @@ describe("a page that is not understood", () => {
     });
     const { tables } = structures[0]!["found"] as { tables: { rows: unknown[][] }[] };
     const usage = tables.find(({ rows }) => JSON.stringify(rows[0]).includes("th:ご利用日"))!;
+    const note = (said: string) => [`td:${said}`, 3, 1];
     expect(usage.rows.slice(2)).toEqual([
-      [1, "shown", "td:", "td:x", "td:|", "td:", "td:", ["td:", 3, 1]],
-      [1, "shown", "td:#/#/#", "td:x ＃", "td:＃|", "td:", "td:－#", ["td:年会費（＃月分）", 3, 1]],
-      [1, "shown", "td:#/#/#", ["td:x", 1, 1, "a"], "td:ﾘﾎﾞ|", "td:", "td:#", ["td:x", 3, 1]],
-      [2, "shown", "td:#/#/#", "td:x", "td:＃|", "td:", "td:#", ["td:", 3, 1]],
+      [1, "shown", "td:", "td:<text>", "td:|", "td:", "td:", note("")],
+      [1, "shown", "td:#/#/#", "td:<text>", "td:＃|", "td:", "td:－#", note("年会費（＃月分）")],
+      [
+        1,
+        "shown",
+        "td:#/#/#",
+        ["td:<text>", 1, 1, "a"],
+        "td:ﾘﾎﾞ|",
+        "td:",
+        "td:#",
+        note("新しい摘要"),
+      ],
+      [1, "shown", "td:#/#/#", "td:<text>", "td:＃|", "td:", "td:#", note("")],
     ]);
-    expect(JSON.stringify(structures)).not.toMatch(
-      /架空|アクセス|リンク|他|SYNTH|980|1,200|2096|2097|99XX/u,
-    );
+    expect(text()).not.toMatch(/架空|SYNTH|980|1,200|2096|2097|99XX/u);
   });
 
   test("as an overview keeps the labels and drops the card", async () => {
-    pages[INQUIRY + "index.html"] = overviewPage(
-      undefined,
-      undefined,
-      "<tr><td>カード番号</td><td><select><option>架空カード 9999</option></select></td></tr>",
-    );
+    pages[INQUIRY + "index.html"] =
+      overviewPage(
+        undefined,
+        undefined,
+        "<tr><td>カード番号</td><td><select><option>架空カード 9999</option></select></td></tr>",
+      ) +
+      "<p>架空カードをお持ちの方へ</p><table><tr><td>一</td><td>架空</td><td>三</td></tr></table>";
     const session = await member();
     expect(await code(session.overview())).toBe("inquiry-unsupported");
     await session.close();
@@ -786,15 +803,28 @@ describe("a page that is not understood", () => {
       code: "inquiry-unsupported",
       part: "card",
     });
-    const text = JSON.stringify(structures);
     for (const name of [
       '[2,"h#","請求額一覧"]',
       "th:カード番号",
       "td:カード番号",
       "th:交換可能ポイント",
       "td:#ポイント",
+      '"td:<text>","td:<text>","td:<text>"',
+      "<secret>をお持ちの方へ",
     ])
-      expect(text).toContain(name);
-    expect(text).not.toMatch(/架空|99|13|2096/u);
+      expect(text()).toContain(name);
+    expect(text()).not.toMatch(/架空|99|13|2096/u);
+  });
+
+  test("laid out in a table keeps its text", async () => {
+    pages[ACTION] =
+      `<table><tr><td><h1>エラー</h1>不正な架空を検知しました。<br>エラーコード：AB-0123</td></tr></table>`;
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    await session.close();
+    expect(structures[0]!["found"]).toMatchObject({
+      text: ["エラー", "不正な架空を検知しました。", "エラーコード：AB-0123"],
+      tables: [{ rows: [[1, "shown", "td:"]] }],
+    });
   });
 });

@@ -210,7 +210,9 @@ that Kogane may keep. They are therefore written once and left alone.
 ## Amendment 2026-12-26: the structure of a page that was not understood
 
 - Status: accepted (merged 2026-12-26 in
-  [#2391](https://github.com/risu729/kogane/pull/2391))
+  [#2391](https://github.com/risu729/kogane/pull/2391)). Its first point, the
+  fixed list of words, was replaced by
+  [the amendment below](#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line)
 - Scope: what the collector logs when it can't read a page. An agent's design.
 
 **Context.** The
@@ -366,3 +368,51 @@ later ones from being read. What was read before stays. While a card is on hold,
 every run is `partial` and the daily job counts as `degraded`, because the
 card's usage checks stay `unreadable`. So the gap stays visible. A rollback to a
 release before this one also drops the hold: disable the job first.
+
+## Amendment 2026-12-26: personal data is removed from the structure line
+
+- Status: accepted (owner, 2026-12-26 21:03 UTC)
+- Scope: the `structure` line of this collector. It replaces the fixed list of
+  words of the amendments above. The rules below are an agent's design.
+
+**Context.** With the list, a page nobody had seen came out as `x` in the places
+that mattered. The page that cuts the connection took two longer lists and two
+more sign-ins to read, and one payment count is still unknown. The owner decided
+that a log keeps its text and that personal data is found and removed instead,
+as data loss prevention tools do, with a library or without.
+
+**Options considered.** Tried on 2026-12-26 with 15 synthetic Japanese lines:
+
+- [`@openredaction/core`](https://www.npmjs.com/package/@openredaction/core)
+  2.0.10 found one card number and one mobile number (as a British one).
+- [`@himorishige/noren-core`](https://www.npmjs.com/package/@himorishige/noren-core)
+  with its Japanese plugin 0.6.4 found card numbers, phone numbers, postal
+  codes, an account number and an e-mail address.
+- Neither found a name, an address or a shop. What they found, the redaction of
+  [ADR 0135](0135-collector-trace-logs.md) masks already.
+- A model that recognises names, such as
+  [OpenAI's Privacy Filter](https://openai.com/index/introducing-openai-privacy-filter/)
+  (1.5B parameters), does not fit into a Worker. Sending the page to a hosted
+  one would pass on the data that must not leave.
+- Own rules that use what the page says about its values. Chosen, without a new
+  dependency.
+
+**Decision.** The page function returns the texts to the Worker, and
+`services/collector-mufg-card/src/structure.ts` makes the line:
+
+- A value goes when its label (the table's head, the `dt`, the text before a
+  colon or the line before) says who, where or which card. A table cell without
+  a label goes too. The same value is then removed everywhere else on the page,
+  as are the login's own values.
+- Names before `様`, `さま`, `さん` or `殿`, names in Latin capitals or
+  half-width kana, addresses, e-mail addresses and tokens go by their form.
+- Every number becomes `#`. Only a code that follows `エラー` or `error code`
+  stays, because it is what an error page is read for.
+- The rest of the text stays as the provider wrote it.
+
+**Consequences.** A new page can be read from its first log line. A name, a shop
+or a card that stands in running text without a label, an honorific or a second
+place that names it would get into the log, which is kept for seven days. The
+rules err on the side of removing: a sentence can lose the words before a name.
+They stay in this collector until another one logs the texts of a page; a change
+in the shared package rebuilds every container image.

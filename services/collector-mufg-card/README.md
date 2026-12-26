@@ -131,9 +131,9 @@ the other logins are `not-attempted`, and the trace has the code.
 
 When a step fails, or the content of an overview or a month is refused, the run
 also writes a `collector-trace` line with `kind: "structure"`
-([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)).
-No text of the page's own gets into it, only words from a fixed list, and names
-and addresses from the markup.
+([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line)).
+It keeps the page's own words. [`structure.ts`](src/structure.ts) removes
+personal data and every number from them first.
 
 - `login` counts the logins in the order of the vault. `at` names the step,
   `overview-refused` or `month-refused`, and `code` the failure.
@@ -142,9 +142,15 @@ and addresses from the markup.
   `day-after-payment`. It is empty when only the parts together are refused, for
   example a payment day in another month than the one asked for.
 - `found` has the title, headings, lines, links, frames, forms, controls and
-  tables. A text shows only the words of the fixed list in
-  [`page.ts`](src/page.ts). Everything else is `x`, and a number of any length
-  is `#`, or `＃` in full-width digits.
+  tables. A number of any length is `#`, or `＃` in full-width digits. Only the
+  code after `エラーコード`, `エラー番号`, `エラー` or `error code` keeps its
+  digits.
+- `<text>` stands for a value whose label says who, where or which card, such as
+  `ご利用店名`, `カード番号`, `氏名` or `お支払方法`, and for a table cell
+  without a label. The same value is `<secret>` wherever else the page shows it,
+  like the login's own values. `<name>`, `<address>`, `<email>` and `<token>`
+  were found by their form.
+- What the table cells say is in `tables` only.
 - A table row starts with how often it occurs and whether it is shown. A cell
   starts with `th:` or `td:`. Its column and row span and its controls follow,
   when it has any.

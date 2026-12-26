@@ -1,6 +1,5 @@
 import puppeteer, { type BrowserWorker, type Page, type CDPEvents } from "@cloudflare/puppeteer";
 import type { UsageCheckResult } from "../../../packages/collection/src/usage-check";
-import { redactText, redactUrl } from "../../../packages/collector-diagnostics/src/redact";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   MufgCardFailure,
@@ -26,12 +25,12 @@ import {
   signInState,
   unconfirmedUse,
 } from "./page";
+import { describeOutline, HOSTS, pageAddress } from "./structure";
 
 /** The brand is chosen in the address; without it a fresh browser first gets
  * a page that asks for the service logo. */
 const ENTRY = "https://www2.cr.mufg.jp/newsplus/?cardBrand=0011";
 const LOGIN_ACTION = "https://www2.cr.mufg.jp/newsplus/loginaction.html";
-const HOSTS = new Set(["www2.cr.mufg.jp", "www2.mufgcard.com"]);
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 20_000 };
 type Trace = ReturnType<typeof createTrace>;
 
@@ -60,26 +59,6 @@ function step<T>(
       throw failure;
     }
   });
-}
-
-/** The outline as a log line may carry it (ADR 0135). Its texts hold no value
- * already; this is for names and addresses from the markup. */
-function redacted(value: unknown, secrets: readonly string[]): unknown {
-  if (typeof value === "string") {
-    const url = /^https?:/u.test(value) ? redactUrl(value, undefined, secrets) : undefined;
-    // Only the provider's own paths say which page a link leads to.
-    if (url && !HOSTS.has(url.host)) return "other-host";
-    const text = url
-      ? url.path.replace(/[^/]+/gu, (part) => (/^[\w.-]+$/u.test(part) ? part : "*"))
-      : (redactText(value, secrets) ?? "");
-    return (url?.host ?? "") + text.replace(/[0-9０-９]+/gu, "#");
-  }
-  if (Array.isArray(value)) return value.map((item) => redacted(item, secrets));
-  if (typeof value === "object" && value !== null)
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, redacted(item, secrets)]),
-    );
-  return value;
 }
 
 /** What the page answers, unless it is busy: a page that waits for its own
@@ -113,8 +92,8 @@ function describer(
       structure({
         at,
         ...detail,
-        page: redacted(page.url(), secrets),
-        found: redacted(found, secrets),
+        page: pageAddress(page.url(), secrets),
+        found: typeof found === "string" ? found : describeOutline(found, secrets),
       });
     } catch {
       /* Logging is best effort. */

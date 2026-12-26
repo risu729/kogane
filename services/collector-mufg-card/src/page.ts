@@ -1,8 +1,10 @@
 // Functions executed in the provider's pages. Each is self contained: no
 // import or Worker closure may be referenced, even after bundling. The two
-// readers return the labelled cells of the projection, and `outline` returns
-// known words and addresses. Nothing else returns page text, and no function
-// returns a card name, a card number, the cardholder's name or the bank.
+// readers return the labelled cells of the projection, and nothing else but
+// `outline` returns page text or a card name, a card number, the cardholder's
+// name or the bank. What `outline` returns is never stored, and reaches a log
+// only through `describeOutline`.
+import type { Outline } from "./structure";
 
 type Phase = "ready" | "challenge" | "unsupported";
 
@@ -540,69 +542,15 @@ export function readMonth(month: string): unknown {
   };
 }
 
-/** What a page that was not understood is made of (ADR 0148, amendment
- * 2026-12-26). Text leaves the page only as words of the fixed list below, which
- * are words of the provider's own pages. Everything else becomes `x`, and a
- * number `#` (`＃` in full-width digits), however long it is. Attribute names and
- * addresses are left to the Worker's redaction. */
-export function outline(): unknown {
-  const words = `
-    My Digital Connect|ログインID|ログイン|ログアウト|パスワード|パスキー|暗証番号|認証番号|認証コード
-    |ワンタイム|セキュリティ|本人確認|本人認証|認証|会員番号|会員情報|会員規約|会員|客さま情報|客さま
-    |客|メールアドレス|メール|電話番号|携帯電話|携帯|自宅|勤務先|住所|氏名|名前|生年月日|職業|年収|国籍|在留期間
-    |在留カード|在留|取引目的|取引|利用目的|目的|法令|法律|犯罪収益|マイナンバー|本人|家族|届出|届け出|申告|回答
-    |知らせ|重要|案内|願い|注意|規約|特約|改定|改訂|同意|承諾|確認事項|確認|登録情報|登録型リボ|楽Ｐａｙ
-    |未登録|登録済み|登録済|登録|変更|更新|設定|選択|入力|送信|申込|手続き|手続|サービス|利用|停止|制限|再開|終了
-    |開始|予定|期間|期限|期日|有効期限|締切日|切替|切り替え|統合|移行|カード名称|カード番号|カード発行会社|カード
-    |ブランド|名称|番号|一覧|請求額|請求明細|請求月|請求|利用明細|明細|照会|支払日|支払方法|支払回数|支払合計額|支払額
-    |支払い|支払|口座振替|口座|銀行|金融機関|振替|合計額|合計|金額|残高|元金|前月|当月|翌月|今月|事前|総額
-    |ポイント|グローバル|交換可能|交換|獲得|有効|未確定分|未確定|確定分|確定|過去|通常払い|回払い|分割払い|分割|リボ払い|リボ
-    |ボーナス|一括|ショッピング|キャッシング|限度額|可能額|可能|利用日|利用店名|利用区分|利用金額|区分|摘要|何回目|回目
-    |海外|現地通貨額|現地|通貨名称|通貨|換算レート|換算|都市名|年会費|手数料|返品|返金|取消|訂正|調整|月分|ダウンロード
-    |エラー|通信|発生|システム|メンテナンス|時間|混雑|しばらく|もう一度|やり直し|最初|不正|異常|無効|該当|存在|見つかりません
-    |ございません|ありません|できません|してください|ください|いたします|しました|しております|されています|について|および|または
-    |次へ進む|次へ|進む|戻る|後で|あとで|今すぐ|スキップ|閉じる|詳細|こちら|トップページ|トップ|ページ|画面|メニュー|はい|いいえ
-    |表示しない|表示|もっと見る|続きを見る|パソコン|スマートフォン|アプリ|よくあるご質問|問い合わせ|キャンペーン|未読|既読`
-    .split("|")
-    .map((word) => word.trim());
-  // What an error page may say. They are used for the title of any page and for
-  // the lines of a page without table cells, because a shop can have such a name.
-  const faults =
-    `アクセス|操作|処理|リクエスト|検知|検出|遮断|切断|中断|拒否|失敗|疑い|可能性|判断|恐れ|再度|改めて
-    |お手数|申し訳|環境|ブラウザ|セッション|タイムアウト|二重|ボタン|リンク|クリック|管理者|連絡`
-      .split("|")
-      .map((word) => word.trim());
-  // In a cell that is no label, only what tells one kind of line from another.
-  const kinds =
-    "年会費|手数料|返品|返金|取消|訂正|調整|海外|現地|換算|キャッシング|回払い|分割|リボ|ボーナス|一括|月分|ポイント";
-  const [wide, labels, narrow] = [[...words, ...faults], words, kinds.split("|")].map(
-    (known) =>
-      new RegExp(
-        `([おご]?(?:${[...known].sort((a, b) => b.length - a.length).join("|")}))|([0-9][0-9,.]*)|([０-９][０-９，．]*)|((?<=[0-9０-９（(])[年月日時分円回件枚桁])|([ /／・,，.．:：()（）「」【】+＋\\-−－▲△※*＊?？!！、。])|([\\x00-\\x1f\\x7f])|[^]`,
-        "gu",
-      ),
-  ) as [RegExp, RegExp, RegExp];
-  // What a payment count other than a number may be. The one seen so far held
-  // none of `kinds`.
-  const counts = new Set("ﾘﾎﾞ|ﾎﾞｰﾅｽ|ﾌﾞﾝｶﾂ|リ|ﾘ|Ｒ|R|分|ボ|ﾎﾞ|Ｂ|B|残|定|他|ー".split("|"));
+/** What a page that was not understood is made of (ADR 0148). The texts are the
+ * page's own: only `describeOutline` may turn them into a log line. */
+export function outline(): Outline {
+  /** A cell that holds a part of the page and not a value. */
+  const parts = "table, form, h1, h2, h3, h4";
   // Method syntax for the reason given in `readOverview`.
-  const { say, value, level, shown, every, spoken, address } = {
-    say(text: string, known: RegExp): string {
-      return text
-        .replace(/\s+/gu, " ")
-        .trim()
-        .replace(
-          known,
-          (_part, word, half, full, unit, mark, control) =>
-            word ?? (half ? "#" : full ? "＃" : (unit ?? mark ?? (control ? "^" : "x"))),
-        )
-        .replace(/x(?: ?x)*/gu, "x")
-        .slice(0, 120);
-    },
-    /** A cell that is no label can hold a place, a name or a card. */
-    value(text: string): string {
-      const all = say(text, labels);
-      return all.includes("x") ? say(text, narrow) : all;
+  const { text, level, shown, every, spoken, address, described } = {
+    text(said: string | null | undefined): string {
+      return (said ?? "").replace(/\s+/gu, " ").trim().slice(0, 300);
     },
     /** The level of a heading, or its kind, and its first class. */
     level(element: Element): [number | string, string] {
@@ -622,7 +570,7 @@ export function outline(): unknown {
       );
     },
     spoken(element: HTMLElement): string {
-      return say(element.innerText || element.querySelector("img")?.alt || "", labels);
+      return text(element.innerText || element.querySelector("img")?.alt);
     },
     address(from: string | null): string {
       try {
@@ -634,34 +582,92 @@ export function outline(): unknown {
         return "";
       }
     },
+    /** The rows of a table, each value with what its head cells say. */
+    described(table: HTMLTableElement): Outline["tables"][number]["rows"] {
+      const taken = new Set<string>();
+      const above: { said: string; colSpan: number }[][] = [];
+      return Array.from(table.rows)
+        .slice(0, 300)
+        .map((row, line) => {
+          const beside: string[] = [];
+          // Only a row of heads names the cells below it.
+          const names = !Array.from(row.cells).some(
+            (cell) => cell.tagName !== "TH" && cell.innerText.trim(),
+          );
+          let column = 0;
+          const cells = Array.from(row.cells, (cell) => {
+            while (taken.has(`${line},${column}`)) column += 1;
+            const head = cell.tagName === "TH";
+            const first = column;
+            const width = Math.min(cell.colSpan, 50);
+            for (let down = 0; down < Math.min(cell.rowSpan, 300); down += 1)
+              for (let right = 0; right < width; right += 1)
+                taken.add(`${line + down},${first + right}`);
+            column += width;
+            // A head cell over a part of this cell does not name all of it.
+            const over = Array.from({ length: width }, (_, right) => above[first + right] ?? [])
+              .flat()
+              .filter(({ colSpan }) => colSpan >= width);
+            const heads = [...beside, ...over.map(({ said }) => said)].filter(Boolean);
+            const lone = row.cells.length === 2 && !row.querySelector("th");
+            const label = heads.length
+              ? heads.join(" ")
+              : !lone
+                ? null
+                : cell.cellIndex === 0
+                  ? ""
+                  : text(row.cells[0]!.innerText);
+            const values = Array.from(cell.querySelectorAll<HTMLElement>("dd"));
+            const controls = Array.from(
+              cell.querySelectorAll("a, input, select, button, img"),
+              (element) => element.tagName.toLowerCase(),
+            );
+            if (head) {
+              const said = spoken(cell);
+              beside.push(said);
+              if (names)
+                for (let right = 0; right < width; right += 1)
+                  (above[first + right] ??= []).push({ said, colSpan: width });
+            }
+            return {
+              head,
+              values: cell.querySelector(parts)
+                ? []
+                : (values.length ? values : [cell]).map((value) => {
+                    const own =
+                      value === cell ? "" : text(value.previousElementSibling?.textContent);
+                    return [
+                      own ? `${own} ${label ?? ""}`.trim() : label,
+                      text(value.innerText),
+                    ] as [string | null, string];
+                  }),
+              colSpan: cell.colSpan,
+              rowSpan: cell.rowSpan,
+              controls: [...new Set(controls)],
+            };
+          });
+          return { shown: shown(row), cells };
+        });
+    },
   };
   const forms = Array.from(document.querySelectorAll("form"));
-  const inCells = new Set(every("td").flatMap((cell) => cell.innerText.split(/[\n\t]/u)));
+  // The tables below tell what a cell holds.
+  const cells = every("td, th").filter((cell) => !cell.querySelector(parts));
+  const inCells = new Set(cells.flatMap((cell) => cell.innerText.split(/[\n\t]/u)));
+  const outside = (element: Element) => !cells.some((cell) => cell.contains(element));
   return {
-    title: say(document.querySelector("title")?.textContent ?? "", wide),
+    title: text(document.querySelector("title")?.textContent),
     headings: every("h1, h2, h3, h4, legend, caption")
       .slice(0, 40)
       .map((element) => [...level(element), spoken(element)]),
-    // Lines outside table cells. One without a known word says nothing.
-    text: [
-      ...new Set(
-        (document.querySelector("body")?.innerText ?? "")
-          .split(/[\n\t]/u)
-          .filter((line) => !inCells.has(line))
-          .map((line) => say(line, document.querySelector("td") ? labels : wide)),
-      ),
-    ]
-      .filter((line) => /[^x#＃ ]/u.test(line))
-      .slice(0, 100),
-    links: [
-      ...new Set(
-        every("a[href]").map((link) =>
-          JSON.stringify([spoken(link), address(link.getAttribute("href"))]),
-        ),
-      ),
-    ]
-      .slice(0, 80)
-      .map((link) => JSON.parse(link) as unknown),
+    lines: (document.querySelector("body")?.innerText ?? "")
+      .split(/[\n\t]/u)
+      .filter((line) => line.trim() && !inCells.has(line))
+      .slice(0, 300)
+      .map((line) => text(line)),
+    links: every("a[href]")
+      .slice(0, 300)
+      .map((link) => [outside(link) ? spoken(link) : "", address(link.getAttribute("href"))]),
     frames: every("iframe").map((frame) => address(frame.getAttribute("src"))),
     // Read through attributes: a control's name can hide a property of its form.
     forms: forms.map((form) => [
@@ -679,52 +685,21 @@ export function outline(): unknown {
         control.form ? forms.indexOf(control.form) : -1,
         control.getAttribute("name") ?? control.getAttribute("id") ?? "",
         control.type,
-        shown(control as Element) ? "shown" : "hidden",
-        control.tagName === "BUTTON"
-          ? spoken(control)
-          : ["submit", "button", "image"].includes(control.type)
-            ? say(control.getAttribute("value") ?? control.getAttribute("alt") ?? "", labels)
-            : "",
+        shown(control) ? "shown" : "hidden",
+        !outside(control)
+          ? ""
+          : control.tagName === "BUTTON"
+            ? spoken(control)
+            : ["submit", "button", "image"].includes(control.type)
+              ? text(control.getAttribute("value") ?? control.getAttribute("alt"))
+              : "",
       ]),
     tables: Array.from(document.querySelectorAll("table"))
       .slice(0, 30)
-      .map((table) => {
-        const rows = new Map<string, number>();
-        const heads = Array.from(table.rows[0]?.cells ?? [], (cell) => cell.innerText.trim());
-        const usage = heads[0] === "ご利用日" && heads[2] === "支払回数";
-        for (const row of table.rows) {
-          const cells = Array.from(row.cells, (cell) => {
-            const values = Array.from(cell.querySelectorAll("dd"));
-            const text =
-              cell.tagName === "TH"
-                ? "th:" + spoken(cell)
-                : "td:" +
-                  (values.length ? values : [cell])
-                    .map(({ innerText: said }) =>
-                      usage && cell.cellIndex === 2 && counts.has(said.trim())
-                        ? said.trim()
-                        : value(said),
-                    )
-                    .join("|");
-            const controls = Array.from(
-              cell.querySelectorAll("a, input, select, button, img"),
-              (element) => element.tagName.toLowerCase(),
-            );
-            return cell.colSpan > 1 || cell.rowSpan > 1 || controls.length
-              ? [text, cell.colSpan, cell.rowSpan, ...new Set(controls)]
-              : text;
-          });
-          const key = JSON.stringify([shown(row) ? "shown" : "hidden", ...cells]);
-          rows.set(key, (rows.get(key) ?? 0) + 1);
-        }
-        return {
-          head: table.tHead?.rows.length ?? 0,
-          bodies: table.tBodies.length,
-          rows: Array.from(rows)
-            .slice(0, 25)
-            .map(([key, count]) => [count, ...(JSON.parse(key) as unknown[])]),
-          moreRows: Math.max(0, rows.size - 25),
-        };
-      }),
+      .map((table) => ({
+        head: table.tHead?.rows.length ?? 0,
+        bodies: table.tBodies.length,
+        rows: described(table),
+      })),
   };
 }
