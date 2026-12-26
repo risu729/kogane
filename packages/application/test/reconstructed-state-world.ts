@@ -25,6 +25,11 @@ import {
 } from "../src/query/reconstructed-state-read.ts";
 
 const SMBC = { source: "smbc-bank", dataset: "balance-normalized", parser: "smbc-direct-balance" };
+const SMBC_LIST = {
+  source: "smbc-bank",
+  dataset: "transactions-normalized",
+  parser: "smbc-direct-transactions",
+};
 const SHINSEI = {
   source: "sbi-shinsei-bank",
   dataset: "top-accounts-balance-and-activity",
@@ -32,7 +37,10 @@ const SHINSEI = {
 };
 const SETTLEMENT_RELEASE = KNOWN_WRITER_RELEASES["card-settlement-review"][0]!;
 
-/** A bank account with logged history: reconstructed 9,000 against a reported 8,500. */
+/**
+ * A bank account with logged history: reconstructed 9,000 against a reported
+ * 8,500. Its bank's list holds the settlement's 1,000 and 500 nothing recorded.
+ */
 export const WORLD_BANK = "acct-bank";
 /** A card account: no reported container, so `unavailable`. */
 export const WORLD_CARD = "acct-card";
@@ -91,6 +99,60 @@ function bankWorld(account: string, endMinor: number): EconomicHistory {
   });
   store.identify(statement, "vpass", WORLD_CARD, "identified");
   return new EconomicHistory(store);
+}
+
+/**
+ * The list each of the bank world's two runs read beside its balance, one
+ * artifact a month: February's row in both, March's two in the later one.
+ * Returns the later run's row of the 1,000 the settlement takes.
+ */
+function listBankRows(world: EconomicHistory): number {
+  const { store } = world;
+  const runs = (
+    store.db
+      .query("SELECT fetch_run_id AS run FROM fetch_artifacts WHERE dataset=? ORDER BY id")
+      .all(SMBC.dataset) as { run: number }[]
+  ).map(({ run }) => run);
+  const february = {
+    artifactKey: "transactions/20260201-20260228.normalized.json",
+    transactions: [
+      { account: "smbc-a", id: "row-feb", date: "2026-02-10", amount: 400, balanceAfter: 10_000 },
+    ],
+  };
+  const at = ["2026-03-01T03:00:00Z", "2026-03-31T03:00:00Z"] as const;
+  store.capture({ ...SMBC_LIST, ...february, fetchedAt: at[0], inRun: runs[0]! });
+  store.capture({
+    ...SMBC_LIST,
+    fetchedAt: at[0],
+    inRun: runs[0]!,
+    artifactKey: "transactions/20260301-20260301.normalized.json",
+  });
+  store.capture({ ...SMBC_LIST, ...february, fetchedAt: at[1], inRun: runs[1]! });
+  const march = store.capture({
+    ...SMBC_LIST,
+    fetchedAt: at[1],
+    inRun: runs[1]!,
+    artifactKey: "transactions/20260301-20260331.normalized.json",
+    transactions: [
+      {
+        account: "smbc-a",
+        id: "row-atm",
+        date: "2026-03-20",
+        amount: -500,
+        description: "Synthetic cash machine",
+        balanceAfter: 8_500,
+      },
+      {
+        account: "smbc-a",
+        id: "row-card",
+        date: "2026-03-15",
+        amount: -1_000,
+        description: "Synthetic card debit",
+        balanceAfter: 9_000,
+      },
+    ],
+  });
+  return march.transactions[1]!;
 }
 
 /** A broker account whose trade carries another identifier of the instrument it holds. */
@@ -171,7 +233,9 @@ function settle(
 /** Every account's world, keyed by account id. */
 export function reconstructedStateWorlds(): Map<string, EconomicHistory> {
   const bank = bankWorld(WORLD_BANK, 8_500);
-  settle(bank, WORLD_BANK, "ev-settle");
+  settle(bank, WORLD_BANK, "ev-settle", {
+    claims: [{ book: "cash-movement", observationId: listBankRows(bank) }],
+  });
   bank.adopt({
     eventId: "ev-purchase",
     revision: 1,

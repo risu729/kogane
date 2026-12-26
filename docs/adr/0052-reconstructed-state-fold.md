@@ -2,7 +2,8 @@
 
 - Status: accepted (merged 2026-10-08 in #579); amended by
   [ADR 0154](0154-own-transfer-auto-rule.md#the-reconstructed-state-applies-it)
-  (a whole transfer between two own accounts is applied, not held)
+  (a whole transfer between two own accounts is applied, not held) and by the
+  amendments below
 - Date: 2026-10-08
 - Issue: #550 (state at a date: reconstruct balances and
   holdings from adopted events), first PR (engine only)
@@ -432,3 +433,80 @@ position with a known lead is compared with its reported end like a balance, and
 a trade dated within the lead after a capture is a boundary candidate of it.
 This answers question 11 for SBI Securities' holdings. Every other basis and
 container stays `snapshot_basis_unknown`. A cash answer's figures do not change.
+
+## Amendment: a balance's change is also split by the bank's own list (2026-12-26)
+
+- Status: accepted (approved by the owner on 2026-12-26)
+- Issue: [#550](https://github.com/risu729/kogane/issues/550)
+
+### Context
+
+A bank account's events are its card settlements and own transfers. Its salary,
+cash withdrawals and fees are rows no event records, so every bank cell ends
+with a difference that says nothing about its cause. The bank's transaction list
+does: the runs that read the balance also store the list. Read-only production
+counts on 2026-12-26 compared, for every pair of runs, the change of the balance
+with the sum of the rows the later run's list has and the earlier one's had not:
+
+- SBI Shinsei, its two-year list (`savings-activity`), both yen accounts: every
+  pair adds up exactly (666 of 666 each), and no row disappeared or changed its
+  amount. The top page's list does not work: it holds only the newest ten rows
+  whatever period it states.
+- SMBC, its monthly lists: 6 of 10 pairs add up. The other four all involve one
+  run whose balance is not the balance its newest row states.
+
+### Options considered
+
+1. Create an event for every row of the list, so that the fold explains the
+   balance. An event's kind and counterpart would be invented from a row
+   (INV07), and it is a much larger decision: which rows are income or spending.
+2. Create one adjustment for the difference. Forbidden by this ADR.
+3. Sum the rows by their dates between the two captures. A row on a capture day
+   may be on either side, and a bank can list a row late under an earlier date.
+4. Split the reported change by the rows newly listed, beside the fold.
+
+### Decision
+
+Option 4. `queryReconstructedState` gives, per cell of a cash answer, the
+reported change, the count and total of the new rows an event in force claims,
+the count and total of those none claims, and the remainder. The rules are:
+
+- The balance and the list of one end come from the same collection run.
+- A row is new when the end list has its bank id and the start list has not. It
+  counts once, on the recorded side when an active event claims its key or its
+  alias class.
+- A remainder is shown as it is. No event and no adjustment is created, and
+  nothing of the fold (figures, status, reasons, `difference_unexplained`)
+  changes.
+- Where the lists may not show every row between the two runs, a closed reason
+  replaces the figures. SMBC's balance must equal the one its newest row states;
+  the end list must reach back to the start list; no new row may be older than
+  the start list's days; no row may have disappeared from the end list's days or
+  changed its amount.
+- A bank is supported only after the same comparison in production.
+
+The answer's schema becomes `reconstructed-state-query-v5`, whose manifest pins
+the rule (`listed-rows-v1`) and the list parses, so every context id changes
+once.
+
+### Consequences
+
+- The fold's figure and this split stand side by side and can count different
+  rows: one goes by posting dates, the other by what the bank had listed. The
+  page says so.
+- A cell stays `not_comparable` or `difference_unexplained` even where every row
+  is listed. Recording salary or withdrawals as events is not decided here.
+- SBI Shinsei comparisons start at the first run with the two-year list
+  (2026-11-12 JST). SMBC ones end at the last run the owner approved.
+- A row that SBI Shinsei dates after its list's period is stored by a later run
+  only ([SBI Shinsei](../sources/sbi-shinsei-bank.md)); if the balance already
+  includes it, it is a remainder until then.
+- One more statement per cash answer, by key, bounded at 20,000 rows.
+
+### Verification
+
+`packages/domain/test/listed-rows.test.ts` covers the split and every reason;
+`packages/application/test/listed-rows.test.ts` both banks' stored shapes,
+claims by key and by alias, an earlier cut, the pins and the bound;
+`reconstructed-state-scale.test.ts` the query plan. The wire contract recomputes
+every figure from the rows, and the browser test reads the panel. All synthetic.

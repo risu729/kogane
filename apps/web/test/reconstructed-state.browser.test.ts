@@ -224,6 +224,30 @@ describe.if(runnable)("reconstructed state", () => {
     await page.close();
   }, 30_000);
 
+  test("the bank's own list says what the change is made of, each row linked", async () => {
+    const page = await open();
+    await ask(page, WORLD_BANK);
+    await answered(page);
+    const region = page.getByRole("region", { name: "銀行の明細で見た残高の変化の一覧" });
+    const cells = await region.locator("tbody td").allInnerTexts();
+    expect(cells[0]).toBe("-1,500 JPY");
+    expect(cells[1]).toContain("1 件 -1,000 JPY");
+    expect(cells[2]).toContain("1 件 -500 JPY");
+    expect(cells[3]).toContain("0 JPY");
+    expect(cells[3]).toContain("合計は一致");
+    await region.getByText("記録していない明細", { exact: true }).click();
+    const row = region.getByRole("link", { name: "2026-03-20 Synthetic cash machine" });
+    expect(await row.getAttribute("href")).toMatch(/^\/observations\/transaction\/\d+$/u);
+    await region.getByText("記録済みの明細", { exact: true }).click();
+    await region.getByRole("link", { name: "2026-03-15 Synthetic card debit" }).waitFor();
+    // A list that cannot be compared says why, never a figure.
+    await ask(page, WORLD_NO_TIME);
+    await region.getByText("合計を出せません").waitFor();
+    expect(await region.innerText()).toContain("start_list_missing");
+    expect(await region.innerText()).not.toContain("合計は一致");
+    await page.close();
+  }, 30_000);
+
   test("an answer can be pinned to its commit and asked again by sequence", async () => {
     const page = await open();
     await ask(page, WORLD_BANK);

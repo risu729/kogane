@@ -2038,7 +2038,10 @@ range (366 days) and by the bounds of what it reads, each refused as
 (2,000 events, 5,000 revisions, 20,000 legs and claims, 25,000 times, 20,000
 effects, 5,000 commits and subjects, 1,000 pins), the fold's
 `RECONSTRUCTION_BUDGET` (5,000 revisions, 20,000 legs, 5,000 reported rows a
-side, 1,000 coverage rows) and the reported state's 5,000 rows a read.
+side, 1,000 coverage rows), the reported state's 5,000 rows a read and the
+20,000 rows of the banks' lists. On the `cash` basis `listedRows` splits each
+balance's change by those lists
+([the change by the bank's list](reconstructed-state.md#the-change-by-the-banks-list)).
 
 ### Maintenance windows
 
