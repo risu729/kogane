@@ -401,31 +401,33 @@ account each card is debited from, under rule `card-debit-account-answer-v2`
 settings,
 [ADR 0139, amendment 2026-12-11](adr/0139-card-debit-account-settings.md#amendment-2026-12-11-the-read-answers-from-the-owners-setting-first)).
 A card is a statement's source and source account (`myjcb:<connection>:root`,
-`vpass:card-00N`); every card with a current statement total, a stated reading
-with evidence or a settlement candidate is listed, by source and source account,
-at most 100 (`cardsTruncated` says when more exist). Per card:
+`vpass:card-00N`, `mufg-card:<alias>`); every card with a current statement
+total, a stated reading with evidence or a settlement candidate is listed, by
+source and source account, at most 100 (`cardsTruncated` says when more exist).
+Per card:
 
 - `latestStatement`: its newest current statement total: of its
-  `card_statement_facts` rows, the latest period (compared as its `YYYY-MM`
-  text), then the latest due date (compared as the stored
+  `CARD_BILL_FACTS_SQL` rows (`card_statement_facts`, and the confirmed amount
+  of a My Digital Connect card, below), the latest period (compared as its
+  `YYYY-MM` text), then the latest due date (compared as the stored
   `_kogane.paymentDate` text, not as a calendar date), then the highest
   observation id, a row without a period or due date after one with it
   (`CARD_DEBIT_ACCOUNT_CARDS_SQL`). It carries the provider's total and due
-  date, so a card whose last
-  statement is zero still shows how old its answer is. The total is always a
-  quantity: one that is not exact keeps its decimal-v1 status with the reason
-  `stored:<status>` (`missing`, `unparsed`, `conflict`), or `missing` with
-  `decimal_not_projected` when no decimal-v1 value was recorded, the reasons
-  the card purchase read gives the same view's `providerTotal`; it is never
-  null or zero (INV05), and the page shows it as unknown with that reason. An
-  `exact` status without both decimal-v1 columns, which CORE 0024's CHECK
-  never stores, fails the read (`card_debit_accounts_row_invalid`). The due
-  date (`paymentDate`) is a `local-date` when the stored `_kogane.paymentDate`
-  is a civil `YYYY-MM-DD` date, else null with `paymentDateReason`
+  date, so a card whose last statement is zero still shows how old its answer
+  is. The total is always a quantity: one that is not exact keeps its decimal-v1
+  status with the reason `stored:<status>` (`missing`, `unparsed`, `conflict`),
+  or `missing` with `decimal_not_projected` when no decimal-v1 value was
+  recorded, the reasons the card purchase read gives the same view's
+  `providerTotal`; it is never null or zero (INV05), and the page shows it as
+  unknown with that reason. An `exact` status without both decimal-v1 columns,
+  which CORE 0024's CHECK never stores, fails the read
+  (`card_debit_accounts_row_invalid`). The due date (`paymentDate`) is a
+  `local-date` when the stored `_kogane.paymentDate` is a civil `YYYY-MM-DD`
+  date, else null with `paymentDateReason`
   ([ADR 0114, amendment 2026-11-21](adr/0114-card-debit-account-answer.md#amendment-2026-11-21-a-null-due-or-debit-date-carries-its-reason)):
   `payment_date_absent` when nothing is recorded there, `payment_date_invalid`
-  when a value that is not a civil date is. The reason is there exactly when
-  the date is null;
+  when a value that is not a civil date is. The reason is there exactly when the
+  date is null;
 - `stated`: the readings the settlement sweep compared with a candidate (the
   `card_debit_account_statement` rows under `CARD_INFORMATION_READER_VERSION`
   that `card_settlement_debit_account_evidence` cites under
@@ -511,6 +513,12 @@ Limits:
 - Only MyJCB states a debit account; Vpass cards are answered only by the
   owner's setting or an accepted settlement, and cards Kogane does not collect
   are not listed.
+- A My Digital Connect card is answered only by the owner's setting
+  ([amendment](adr/0114-card-debit-account-answer.md#amendment-2026-12-26-my-digital-connect-cards-have-a-next-bill)).
+  Its bill is the row `確定分` of `請求額一覧` in the newest published overview,
+  under the month of the payment day, because the page names no statement month.
+  The settlement sweep does not read it, so it has no candidate, and its setting
+  settles nothing.
 - A card is named by the account list's label
   ([ADR 0120](adr/0120-readable-account-labels.md)): the owner's manual label,
   else a Vpass card's name from its newest credit capture
@@ -652,7 +660,8 @@ Limits:
   against a bill or added to a balance, so a line can read `no` where the
   bank would have paid.
 - A card whose debit account is unknown (every Vpass card without an accepted
-  settlement) makes the account lines due on or after its bill `unknown`.
+  settlement, every My Digital Connect card without a setting) makes the account
+  lines due on or after its bill `unknown`.
 - A card whose newest statement has no readable due date and no accepted
   settlement paying it makes every line of its account, or every line when
   its account is unknown, `unknown` (`cards_with_unknown_due_date`), with no
@@ -1576,7 +1585,8 @@ named bank accounts; `account_mappings` has no index on its account, so that
 read scans the mappings once, on demand. Settings are written by hand, a few
 per card.
 
-Each card's debit account costs one ranking of `card_statement_facts` (the same
+Each card's debit account costs one ranking of `card_statement_facts` and one of
+the My Digital Connect overviews, found by their source (the first is the same
 as the sweep's page, with each card's resolved account through the ownership
 CTEs for its newest statement only), one scan of
 `card_settlement_debit_account_evidence` under the current policy with each
@@ -1613,11 +1623,11 @@ over the current account mappings, the connection reviews and, with a Vpass
 card, its credit captures), and `EARLIER_STATEMENT_DUE_SQL` once per card with a
 statement whose debit account is answered (at most
 `CARD_DEBIT_ACCOUNTS_CARDS_MAX`, 100, issued together): the card's source and
-source account are partition columns of `card_statement_facts`' ranking, so
-SQLite pushes them into it and ranks only that card's statement totals, found
-through `idx_bal_obs_account (source_account, metric)`, with every other table
-by key; it returns one row. When the balance alone keeps a line `unknown`, one
-more read follows, `INSTITUTION_TOTALS_SQL`
+source account are partition columns of both rankings of `CARD_BILL_FACTS_SQL`,
+so SQLite pushes them into each and ranks only that card's statement totals,
+found through `idx_bal_obs_account (source_account, metric)`, with every other
+table by key; it returns one row. When the balance alone keeps a line `unknown`,
+one more read follows, `INSTITUTION_TOTALS_SQL`
 (`packages/read-model/src/institution-totals.ts`): the newest accounts index
 through `idx_fetch_artifacts_source_dataset_time` (one row per stored accounts
 index, sorted), its links (at most 64), each link's page by run and key, and the

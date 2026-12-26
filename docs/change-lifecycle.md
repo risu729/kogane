@@ -42,7 +42,7 @@ payloads are exact-key objects (`validCardDebitAccountSettingPayload`,
 The planner (`cardDebitAccountSettingPlan`,
 `packages/application/src/operations/card-debit-account-target.ts`) refuses
 with `needs_scope_resolution` and a closed reason: `card_account_not_card`
-(the card is not a resolved Vpass or MyJCB card account),
+(the card is not a resolved Vpass, MyJCB or My Digital Connect card account),
 `bank_account_not_deposit` (not a resolved deposit account),
 `bank_account_currency_differs` (a reference of the bank account states a
 currency other than the card's issuing currency, JPY for both sources) and

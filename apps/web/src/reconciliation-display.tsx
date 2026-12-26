@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { CardSettingSource } from "../../../packages/domain/src/card-debit-account-setting.ts";
 import type { Quantity } from "../../../packages/domain/src/values.ts";
 import type { TemporalValue } from "../../../packages/domain/src/time.ts";
 import type { SourceFactRef } from "../../../packages/domain/src/events.ts";
@@ -97,6 +98,16 @@ function DebitAccountEvidence({
   );
 }
 
+const CARD_SOURCES: Record<string, string> = {
+  vpass: "Vpass",
+  myjcb: "MyJCB",
+  "mufg-card": "My Digital Connect",
+} satisfies Record<CardSettingSource, string>;
+
+export function cardSourceLabel(sourceId: string): string {
+  return Object.hasOwn(CARD_SOURCES, sourceId) ? CARD_SOURCES[sourceId]! : sourceId;
+}
+
 export function bankSourceLabel(sourceId: string): string {
   return Object.hasOwn(BANK_SOURCES, sourceId) ? BANK_SOURCES[sourceId]! : sourceId;
 }
@@ -191,8 +202,7 @@ export function CardSettlementDetails({ review }: { review: CardSettlementReview
           · 判断の版 {review.revision}
         </KvRow>
         <KvRow label="カードの取得元">
-          {facts.statement.sourceId === "vpass" ? "Vpass" : "MyJCB"} ·{" "}
-          {facts.statement.sourceAccount}
+          {cardSourceLabel(facts.statement.sourceId)} · {facts.statement.sourceAccount}
         </KvRow>
         <KvRow label="請求対象期間">
           <Nullable value={facts.statement.period} />

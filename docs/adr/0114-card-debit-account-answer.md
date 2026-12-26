@@ -1073,3 +1073,43 @@ balances, cash totals and settlements do not read it.
   SQLite, after the review lane pinned the account.
 - `packages/observation-shared/test/card-upcoming-bills-contract.test.ts` and
   `apps/web/test/card-settlement.browser.test.ts`: the wire check and the page.
+
+## Amendment 2026-12-26: My Digital Connect cards have a next bill
+
+- Status: proposed
+- Scope: the debit-account read and its `upcoming` view. No migration and no new
+  field; `source` gains the value `mufg-card`. An agent's design for the owner's
+  request in [#458](https://github.com/risu729/kogane/issues/458) to see these
+  cards' amounts and debit days here.
+- Related: [ADR 0148](0148-mufg-card.md),
+  [ADR 0139](0139-card-debit-account-settings.md)
+
+**Context.** Both reads take bills from `card_statement_facts`, which names
+Vpass and MyJCB. My Digital Connect's overview has a confirmed amount with its
+payment day, and an unconfirmed one that can still change. It names no statement
+month and no debit account.
+
+**Options considered.**
+
+- Add the source to `card_statement_facts`. The view also feeds the settlement
+  candidates, the unmatched statements and the purchase links, whose types,
+  guards and rules know two sources. That is a larger change than the request
+  needs.
+- Read the card as a bill in the two reads only, beside the view. Chosen. One
+  text, `CARD_BILL_FACTS_SQL`, holds both.
+- Show the unconfirmed amount too. It is not a bill yet, and a sum with it would
+  look exact.
+
+**Decision.** The confirmed amount of the newest published overview is the bill,
+with its payment day as the due date and that day's month as the period. When
+that day has passed, the card has no bill until the provider confirms the next
+one. The owner can record the card's debit account as for the other cards
+(ADR 0139), and it is the only basis of an answer.
+
+**Consequences.**
+
+- Until such a setting exists, the bill is on the line of unknown accounts, and
+  the lines due on or after it say `cards_with_unknown_account`.
+- No settlement is proposed for these cards, so a bill is never
+  `statement_settled`, and a setting settles nothing.
+- A card that no run has read yet is not listed.
