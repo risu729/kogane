@@ -1088,7 +1088,8 @@ balances, cash totals and settlements do not read it.
 Vpass and MyJCB. My Digital Connect's overview has a confirmed amount with its
 payment day, and an unconfirmed one that can still change. It names no statement
 month. The confirmed bill's own page shows the debit account, which the
-collector leaves out on purpose (ADR 0148).
+collector leaves out on purpose
+([README](../../services/collector-mufg-card/README.md#what-gets-stored)).
 
 **Options considered.**
 

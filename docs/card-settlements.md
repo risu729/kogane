@@ -511,18 +511,17 @@ candidate, statement-total, setting or bank-reference row fails the read
 
 Limits:
 
-- Only MyJCB states a debit account; Vpass cards are answered only by the
-  owner's setting or an accepted settlement, and cards Kogane does not collect
-  are not listed.
+- Only MyJCB's stated debit account is read; Vpass cards are answered only by
+  the owner's setting or an accepted settlement, and cards Kogane does not
+  collect are not listed.
 - A My Digital Connect card is answered only by the owner's setting
   ([amendment](adr/0114-card-debit-account-answer.md#amendment-2026-12-26-my-digital-connect-cards-have-a-next-bill)).
   Its bill is the row `確定分` of `請求額一覧` in the newest published overview,
   under the month of the payment day, because the page names no statement month.
-  Were
-  a payment day moved to an earlier month, the later month's bill would stand.
-  The bill's own page also shows the debit account; the collector does not keep
-  it. The settlement sweep does not read it, so it has no candidate, and its
-  setting settles nothing.
+  Were a payment day moved to an earlier month, the later month's bill would
+  stand. The bill's own page also shows the debit account; the collector does
+  not keep it. The settlement sweep does not read the bill, so it has no
+  candidate, and its setting settles nothing.
 - A card is named by the account list's label
   ([ADR 0120](adr/0120-readable-account-labels.md)): the owner's manual label,
   else a Vpass card's name from its newest credit capture
