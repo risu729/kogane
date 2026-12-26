@@ -20,6 +20,34 @@ export function arrival(): "home" | "challenge" | false {
     : false;
 }
 
+/**
+ * Which further check the page shows, by the titles and buttons of the dialogs
+ * in the bank's script:
+ * - `sms-code`: a code was sent by SMS, and the dialog takes it.
+ * - `call-code`: the same dialog, for a code told in a phone call.
+ * - `call`: the dialog whose button makes the bank call a registered number.
+ * - `password`: a dialog that asks for a password or PIN first.
+ * - `no-number`: no dialog; the page says that no number for SMS is registered.
+ * - `other`: a dialog or field not known here.
+ * - `none`: nothing of these.
+ */
+export function furtherCheck() {
+  const text = (element: Element | null | undefined) =>
+    (element?.textContent ?? "").replace(/\s+/gu, "");
+  const dialog = Array.from(document.querySelectorAll(".password-pane-class")).findLast(
+    (element) => element.getClientRects().length,
+  );
+  if (!dialog) {
+    if (text(document.body).includes("SMS認証が可能な携帯電話番号")) return "no-number";
+    return document.querySelector('input[autocomplete="one-time-code"]') ? "other" : "none";
+  }
+  const title = text(dialog.querySelector(".onetime_title"));
+  if (title === "認証コードの入力")
+    return text(dialog).includes("にメッセージを送信しました") ? "sms-code" : "call-code";
+  if (title === "電話着信認証") return "call";
+  return dialog.querySelector('input[type="password"]') ? "password" : "other";
+}
+
 /** Whether a visible link or button with this text is there, and pressed if asked. */
 export function control(text: string, press: boolean): boolean {
   const label = (element: HTMLElement) => (element.textContent ?? "").replace(/\s+/gu, "");

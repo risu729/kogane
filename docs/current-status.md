@@ -88,8 +88,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   browser. A synthetic run covers registration and publication. On 2026-12-25
   the bank took the signature, then started
   [a further check](sources/sumishin-sbi-bank.md#further-check-after-the-passkey)
-  and showed no home page. No run is requested until the owner has decided how
-  to go on. The points are stored without a reader
+  and showed no home page. The owner chose to try answering that check once.
+  The points are stored without a reader
   ([issue 456](https://github.com/risu729/kogane/issues/456)).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point

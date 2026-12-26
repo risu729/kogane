@@ -16,6 +16,7 @@ import type {
   PasskeyRequest,
   SignPasskey,
 } from "../../../packages/collection/src/passkey";
+import { furtherCheck } from "../src/page";
 import { SIGNATURE } from "../src/reads";
 import {
   apiHost,
@@ -468,16 +469,39 @@ test("the signature leaves only for the address that takes it", async () => {
   await session.close();
 }, 20_000);
 
-test("a further check that the bank asks for ends the sign-in", async () => {
-  pages[LOGIN] = LOGIN_PAGE.replace(
-    "location.href = (await response.json()).next;",
-    `document.body.insertAdjacentHTML("beforeend", '<div class="password-pane-class">確認</div>');`,
-  );
-  const session = await open();
-  expect(await code(session.signIn())).toBe("verification-required");
-  expect(submitted).toHaveLength(1);
-  await session.close();
-}, 20_000);
+const dialog = (title: string, rest = "") =>
+  `<div class="password-pane-class"><p class="onetime_title"> ${title}
+</p>${rest}</div>`;
+for (const [kind, shown] of [
+  ["sms-code", dialog("認証コードの入力", "<div>*******0000にメッセージを送信しました。</div>")],
+  ["call-code", dialog("認証コードの入力", '<input type="password">')],
+  ["call", dialog("電話着信認証", "<a>この番号で着信する</a>")],
+  ["password", dialog("", '<input type="password"><button>SMS認証</button>')],
+  ["other", '<div class="password-pane-class">確認</div>'],
+  ["other", '<input autocomplete="one-time-code">'],
+] as const)
+  test(`a further check ends the sign-in and is named in the trace: ${kind}`, async () => {
+    pages[LOGIN] = LOGIN_PAGE.replace(
+      "location.href = (await response.json()).next;",
+      `document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(shown)});`,
+    );
+    const session = await open();
+    expect(await code(session.signIn())).toBe("verification-required");
+    expect(submitted).toHaveLength(1);
+    expect(counted(`check-${kind}`)).toEqual([1]);
+    expect(traceText(lines)).not.toContain("0000");
+    await session.close();
+  }, 20_000);
+
+test("a page without a dialog says whether a number for SMS is missing", async () => {
+  const context = await chrome.newContext({ offline: true });
+  const page = await context.newPage();
+  await page.setContent("<p>SMS認証が可能な携帯電話番号の登録をお願いします。</p>");
+  expect(await page.evaluate(furtherCheck)).toBe("no-number");
+  await page.setContent("<p>ログイン</p>");
+  expect(await page.evaluate(furtherCheck)).toBe("none");
+  await context.close();
+});
 
 test("a signature that comes after the end is not used or recorded", async () => {
   let recorded = 0;

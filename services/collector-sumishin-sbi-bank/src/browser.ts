@@ -9,7 +9,7 @@ import { installPasskeyBridge } from "../../../packages/collection/src/passkey-b
 import { signatureFinder } from "../../../packages/collection/src/single-submit";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { SbiBankFailure, type Answer, type Failure, type MemberSession } from "./collection";
-import { arrival, control } from "./page";
+import { arrival, control, furtherCheck } from "./page";
 import { afterSignIn, API, BALANCE, POINTS, SIGNATURE, STATEMENT } from "./reads";
 
 const ORIGIN = "https://www.netbk.co.jp";
@@ -240,11 +240,19 @@ export async function openSession(
           await step(trace, "member-login", "login-unconfirmed", async () => {
             onPressed();
             // The signature, which can take a minute, is made within this time too.
-            const settled = page.waitForFunction(arrival, { timeout: 90_000, polling: 250 });
-            settled.catch(() => {});
-            const handle = await Promise.race([settled, refused]);
-            if ((await handle.jsonValue()) === "challenge")
-              throw new SbiBankFailure("verification-required");
+            const settled = page
+              .waitForFunction(arrival, { timeout: 90_000, polling: 250 })
+              .then(async (handle): Promise<unknown> => handle.jsonValue())
+              .catch(() => false);
+            const reached = await Promise.race([settled, refused]);
+            if (reached === "home") return;
+            // Which check it is decides whether it can be answered at all.
+            await new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
+            const kind = await page.evaluate(furtherCheck).catch(() => "unseen");
+            trace.count(`check-${kind}`, 1);
+            throw new SbiBankFailure(
+              reached === "challenge" ? "verification-required" : "login-unconfirmed",
+            );
           });
         } finally {
           waiting = false;

@@ -402,9 +402,15 @@ seconds. Nothing was read.
   `POST web/login/v1/doTelCertification`, which answered 299, and a second round
   stopped after `auth/v2/notify/authenticationResult`.
 - The login page's script calls `doTelCertification` only when the answer to the
-  signature has `telAuthKbn` `1`. It has a dialog for a further check, and its
-  texts name `SMS認証` (a code by SMS) and `電話着信認証` (a phone call). The
-  run did not record whether a dialog opened or which one.
+  signature has `telAuthKbn` `1`. The run did not record whether a dialog opened
+  or which one.
+- Read in that script on 2026-12-26, without a sign-in: the bank's answer names
+  the check by a number (`flg`). For `3` the page asks for the check at once and
+  opens `認証コードの入力`, which takes six characters and has the button
+  `送信`. For `4` it opens `電話着信認証` first: the member picks a registered
+  number (`この番号で着信する`), the bank calls it, and the same dialog then
+  takes the code. Other numbers open a dialog that wants the transaction
+  password, the card's PIN or the number table before the SMS or the call.
 - The bank [says](https://www.netbk.co.jp/contents/security/measures/mail.html)
   that it judges by cookies and IP address whether a sign-in comes from an
   unusual environment. A browser without its earlier cookies counts as one, and
@@ -414,9 +420,13 @@ seconds. Nothing was read.
 - Whether the check comes again once a browser that passed it keeps its cookies
   is not known.
 
-The check belongs to the owner. The Worker ends the run as
-`verification-required` and does not answer it. How to go on is the owner's
-decision and is open.
+The Worker ends the run as `verification-required` and does not answer the
+check. The owner decided on 2026-12-26 at 08:52 UTC to try the daily run: the
+check is answered once, the browser's cookies are kept encrypted for the next
+runs, and the attempt ends if the bank asks every time. A code that comes by SMS
+is to be taken from the owner's SMS relay without the owner's hands. Neither is
+built yet. First a run records which check it is (`check-…` in the trace), since
+a phone call can't be answered that way.
 
 ### What each sign-in may do
 
