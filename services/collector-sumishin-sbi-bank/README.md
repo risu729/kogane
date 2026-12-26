@@ -8,8 +8,9 @@
 
 The `kogane-sumishin-sbi-bank-collector` Worker opens a fresh desktop browser
 with the `BROWSER` binding for the whole collection: one passkey sign-in and
-three pages. There is no Container, Durable Object, saved login or stored
-browser state.
+three pages (a second sign-in follows only
+[the owner's check](#the-owners-check-trial)). There is no Container, Durable
+Object, saved login or stored browser state.
 
 The passkey stays in Recludat's vault, and the Worker has no secret. When the
 bank's page asks for the passkey, the Worker passes the request on with its
@@ -71,7 +72,29 @@ the signature in every request, in the forms that
 stops it at any other address.
 
 A CAPTCHA, a one-time code or any page other than the home page ends the run, a
-notice of the bank included. Nothing is retried, and no notice is accepted.
+notice of the bank included. Nothing is retried, and no notice is accepted. One
+case differs, for the trial below.
+
+### The owner's check (trial)
+
+A **requested** run that meets the call dialog or the code dialog waits up to
+six minutes with the browser open. The owner opens that browser in the
+Cloudflare dashboard (Browser Run, Live Sessions), presses the bank's button,
+takes the call and enters the code there. The Worker looks only at which page is
+open. No link to the browser is made, logged or sent. Until the home page is
+seen every address stays open, because the check needs addresses that are not
+recorded yet; from then on the limit above holds. A check with a password field
+ends the run at once, as every check does in a scheduled run. The wait does not
+count toward the run's 240 seconds.
+
+After the collection is stored, the run opens a second browser with the first
+one's lasting cookies of `netbk.co.jp`, signs in with the passkey once more,
+reads nothing and closes it. The log's `again` says where that ended: `home`, or
+a code of the table below. This shows whether the bank asks a browser again that
+passed its check. The cookies are only in the memory of this run. Session
+cookies are left out, since a browser drops them on closing. The second sign-in
+is left out when the run is already 9.5 minutes old, because its lease ends
+after 13.
 
 After the sign-in the run opens the balance, statement and point pages. It keeps
 the JSON the pages themselves receive and calls no API on its own. On the

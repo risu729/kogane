@@ -113,7 +113,8 @@ export const capturePoints = ({ body }: Answer) =>
   });
 
 export interface MemberSession {
-  signIn(): Promise<void>;
+  /** Resolves on the home page with the time the owner's check took, in ms. */
+  signIn(): Promise<number>;
   balance(): Promise<Answer>;
   /** The statement of each month, in the order given. The current month comes first. */
   months(wanted: readonly string[]): AsyncIterable<{ month: string; answer: Answer }>;
@@ -143,7 +144,7 @@ export async function collect(
   now: () => number = Date.now,
   signal?: AbortSignal,
 ): Promise<Collection> {
-  const deadline = Date.parse(startedAt) + 240_000;
+  let deadline = Date.parse(startedAt) + 240_000;
   const proceed = () => {
     signal?.throwIfAborted();
     if (now() >= deadline) throw new SbiBankFailure("run-deadline");
@@ -172,7 +173,7 @@ export async function collect(
     proceed();
     session = await launch(proceed);
     proceed();
-    await session.signIn();
+    deadline += await session.signIn();
     const member = session;
     balance = await attempt(async () => {
       const captured = captureBalance(await member.balance());

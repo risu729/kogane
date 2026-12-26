@@ -11,8 +11,8 @@ import {
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
-import { openSession } from "./browser";
-import { collect, requestedMonths, SbiBankFailure } from "./collection";
+import { openSession, type Cookies, type Visit } from "./browser";
+import { collect, requestedMonths, SbiBankFailure, type MemberSession } from "./collection";
 import { persistSumishinSbiBankRun } from "./storage";
 
 interface Dependencies {
@@ -24,9 +24,29 @@ const coded = (error: unknown): never => {
   throw error instanceof LoginReadFailure ? new SbiBankFailure(error.code) : error;
 };
 
+/** A second sign-in can take three minutes, and the lease ends after 13. */
+const AGAIN_BEFORE_MS = 9.5 * 60_000;
+
+/** Signs in and reads nothing. The answer is where it ended. */
+async function signInAgain(
+  open: (proceed: () => void) => Promise<MemberSession>,
+  signal: AbortSignal,
+): Promise<string> {
+  let session: MemberSession | undefined;
+  try {
+    session = await open(() => signal.throwIfAborted());
+    await session.signIn();
+    return "home";
+  } catch (error) {
+    return error instanceof SbiBankFailure ? error.code : "run-failed";
+  } finally {
+    await session?.close().catch(() => {});
+  }
+}
+
 async function execute(
   env: Env,
-  everyMonth: boolean,
+  requested: boolean,
   overrides: Partial<Dependencies>,
 ): Promise<ScheduledResult> {
   const { launch, persist } = {
@@ -45,23 +65,27 @@ async function execute(
       trace,
       signal,
     };
+    const visit = (proceed: () => void, how: Visit) =>
+      launch(
+        env.BROWSER,
+        ({ request }) => {
+          proceed();
+          return readAssertion(options, request).catch(coded);
+        },
+        async () => {
+          proceed();
+          await recordProviderLogin(env.SCHEDULE_DB, "sumishin-sbi-bank", "netbk-web");
+          proceed();
+        },
+        trace,
+        how,
+      );
+    let kept: Cookies | undefined;
+    const keep = (cookies: Cookies) => void (kept = cookies);
     const data = await collect(
       startedAt,
-      requestedMonths(startedAt, everyMonth),
-      (proceed) =>
-        launch(
-          env.BROWSER,
-          ({ request }) => {
-            proceed();
-            return readAssertion(options, request).catch(coded);
-          },
-          async () => {
-            proceed();
-            await recordProviderLogin(env.SCHEDULE_DB, "sumishin-sbi-bank", "netbk-web");
-            proceed();
-          },
-          trace,
-        ),
+      requestedMonths(startedAt, requested),
+      (proceed) => visit(proceed, requested ? { owner: { signal, keep } } : {}),
       Date.now,
       signal,
     );
@@ -76,6 +100,7 @@ async function execute(
       activityCount: data.activity.length - activityErrors,
       closeFailed: data.closeFailed,
     };
+    let persistence: string;
     try {
       const saved = await persist(env.DATA, {
         runId,
@@ -84,23 +109,31 @@ async function execute(
         version: env.COLLECTOR_SCHEMA_VERSION,
         ...data,
       });
-      return { ...outcome, persistence: saved.outcome };
+      persistence = saved.outcome;
     } catch {
-      return { ...outcome, persistence: "failed" };
+      persistence = "failed";
     }
+    // The owner passed the check once. Does the bank ask a new browser again
+    // that has the first one's cookies? They are only in this run's memory.
+    const again =
+      kept && Date.now() - Date.parse(startedAt) < AGAIN_BEFORE_MS
+        ? await signInAgain((proceed) => visit(proceed, { cookies: kept! }), signal)
+        : undefined;
+    return { ...outcome, persistence, ...(again && { again }) };
   });
   console.log(JSON.stringify({ event: "sumishin-sbi-bank-scheduled-collection", ...body }));
   return scheduledResult(body);
 }
 
-/** `everyMonth` reads all months the statement page offers instead of the recent ones. */
+/** A `requested` run reads all months the statement page offers instead of the
+ * recent ones, and waits for the owner when the bank asks for a further check. */
 export async function alarmCollection(
   env: Env,
-  everyMonth: boolean,
+  requested: boolean,
   overrides: Partial<Dependencies> = {},
 ): Promise<ScheduledResult> {
   try {
-    return await execute(env, everyMonth, overrides);
+    return await execute(env, requested, overrides);
   } catch (error) {
     return scheduledFailure(error);
   }

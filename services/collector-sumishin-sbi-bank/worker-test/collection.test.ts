@@ -5,7 +5,7 @@ import { traceText } from "../../../packages/collector-diagnostics/test/trace-te
 import { SbiBankFailure, type MemberSession } from "../src/collection";
 import * as providerLogin from "../../../packages/collection/src/provider-login";
 import * as lease from "../../../packages/collection/src/schedule-lease";
-import type { openSession } from "../src/browser";
+import type { openSession, Visit } from "../src/browser";
 import worker, { alarmCollection } from "../src/worker";
 import { balanceAnswer, monthAnswer, pointsAnswer } from "../test/bank";
 
@@ -18,7 +18,7 @@ const asked = {
 };
 
 const launched = async (): Promise<MemberSession> => ({
-  signIn: async () => {},
+  signIn: async () => 0,
   balance: async () => ({ query: {}, body: balanceAnswer() }),
   async *months(wanted) {
     for (const month of wanted) {
@@ -92,6 +92,7 @@ test("the vault signs what the page asks, and its refusal is the run's reason", 
           expect(record).not.toHaveBeenCalled();
           await beforeLogin();
           expect(record).toHaveBeenCalledWith(env.SCHEDULE_DB, "sumishin-sbi-bank", "netbk-web");
+          return 0;
         },
       }));
     };
@@ -122,6 +123,7 @@ test("nothing is signed or submitted once the time is up", () =>
           vi.setSystemTime(Date.now() + 240_000);
           await expect(beforeLogin()).rejects.toEqual(new SbiBankFailure("run-deadline"));
           await sign(asked);
+          return 0;
         },
       });
       const late = { ...env, IDENTITY: { getToken } };
@@ -152,6 +154,7 @@ test("nothing is signed once the lease is lost", () =>
         signIn: async () => {
           controller.abort(new Error("lease-lost"));
           await sign(asked);
+          return 0;
         },
       }));
       await alarmCollection({ ...env, IDENTITY: { getToken } }, false, { launch });
@@ -178,6 +181,71 @@ test("a sign-in that needs a code fails the run under its own reason", () =>
     });
     expect(manifest.artifacts).toHaveLength(0);
     expect(logged()).toContain("verification-required");
+  }));
+
+const COOKIES = [
+  {
+    name: "device",
+    value: "synthetic-cookie",
+    domain: ".netbk.co.jp",
+    path: "/",
+    secure: true,
+    httpOnly: true,
+    expires: 4_000_000_000,
+  },
+];
+/** The owner passes the check of the first browser, and `next` is the second one's sign-in. */
+const afterOwner = (next: () => Promise<number>, took = 0) => {
+  const visits: Visit[] = [];
+  const launch = async (...[, , , , visit = {}]: Parameters<typeof openSession>) => {
+    visits.push(visit);
+    const member = await launched();
+    if (visit.cookies) return { ...member, signIn: next, balance: vi.fn() };
+    const close = async () => visit.owner?.keep(COOKIES);
+    const signIn = async () => {
+      vi.setSystemTime(Date.now() + took);
+      return took;
+    };
+    return { ...member, signIn, close };
+  };
+  return { launch, visits };
+};
+
+test("after the owner's check a new browser with its cookies signs in once", () =>
+  quietly(async (logged) => {
+    for (const [next, again] of [
+      [async () => 0, "home"],
+      [() => Promise.reject(new SbiBankFailure("verification-required")), "verification-required"],
+    ] as const) {
+      const { launch, visits } = afterOwner(next);
+      const result = await alarmCollection(env, true, { launch });
+      // The stored run does not depend on the second sign-in.
+      expect(result.status).toBe("completed");
+      expect((await terminalOf(result)).artifacts).toHaveLength(15);
+      expect(visits).toEqual([
+        { owner: { signal: expect.any(AbortSignal), keep: expect.any(Function) } },
+        { cookies: COOKIES },
+      ]);
+      expect(logged()).toContain(`\\"again\\":\\"${again}\\"`);
+    }
+    expect(logged()).not.toContain("synthetic-cookie");
+  }));
+
+test("no second sign-in without the owner's check, on a schedule or late in the lease", () =>
+  quietly(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const next = vi.fn(async () => 0);
+      const scheduled = afterOwner(next);
+      await alarmCollection(env, false, scheduled);
+      expect(scheduled.visits).toEqual([{}]);
+      const late = afterOwner(next, 570_000);
+      await alarmCollection(env, true, late);
+      expect(late.visits).toHaveLength(1);
+      expect(next).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   }));
 
 test("a write failure yields no reference to an unwritten terminal", async () => {

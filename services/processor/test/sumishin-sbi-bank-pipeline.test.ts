@@ -143,7 +143,7 @@ test("a collector run registers through the bootstrap, and its points stay store
       startedAt,
       months,
       async () => ({
-        signIn: async () => {},
+        signIn: async () => 0,
         balance: async () => ({ query: {}, body: balanceAnswer() }),
         async *months(wanted) {
           for (const month of wanted) {

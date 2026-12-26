@@ -1,5 +1,6 @@
 import puppeteer, {
   type Browser,
+  type CDPSession,
   type BrowserWorker,
   type HTTPResponse,
   type Page,
@@ -18,7 +19,35 @@ const NAV = { waitUntil: "domcontentloaded" as const, timeout: 30_000 };
 /** The page still works on an answer that has arrived: it draws a month, or
  * makes its passkey offer. */
 const DRAWN_MS = 700;
+/** How long a run waits for the owner to pass the bank's further check. */
+const OWNER_MS = 360_000;
+/** The checks the owner passes with a call or a message to a registered number. */
+const OWNER_CHECKS = ["call", "code", "sms-code"];
 type Trace = ReturnType<typeof createTrace>;
+
+/** What a browser keeps when it is closed and opened again. */
+export type Cookies = {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  secure: boolean;
+  httpOnly: boolean;
+  /** In seconds, as the browser gives it. */
+  expires: number;
+  sameSite?: "Strict" | "Lax" | "None";
+}[];
+
+export interface Visit {
+  /** The owner is there and passes the further check in this browser. */
+  owner?: {
+    signal: AbortSignal;
+    /** Called on closing if the owner passed a check, with what the bank left. */
+    keep(cookies: Cookies): void;
+  };
+  /** The cookies of an earlier browser. */
+  cookies?: Cookies;
+}
 
 /** Page and browser exceptions can carry provider text. Replace them with a
  * closed code before they reach the trace. */
@@ -76,6 +105,7 @@ async function limitRequests(browser: Browser, page: Page, trace: Trace) {
   await tab.send("Network.setBypassServiceWorker", { bypass: true });
   await client.send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   return {
+    tab,
     onSignature: (signature: string) => {
       holds = signatureFinder(signature);
     },
@@ -117,6 +147,38 @@ async function answerTo(...request: Parameters<typeof answered>): Promise<Answer
   };
 }
 
+/** The cookies of the bank that outlive the browser. Never log or store them. */
+async function lastingCookies(tab: CDPSession): Promise<Cookies> {
+  const { cookies } = await tab.send("Network.getAllCookies");
+  return cookies
+    .filter(({ domain, session }) => !session && /(?:^|\.)netbk\.co\.jp$/u.test(domain))
+    .map(({ name, value, domain, path, secure, httpOnly, sameSite, expires }) => ({
+      name,
+      value,
+      domain,
+      path,
+      secure,
+      httpOnly,
+      expires,
+      ...(sameSite && { sameSite }),
+    }));
+}
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Waits while the owner passes the check in the open browser. The Worker only
+ * looks at where the page is; it presses and reads nothing. */
+async function ownerPasses(page: Page, signal: AbortSignal): Promise<boolean> {
+  const end = Date.now() + OWNER_MS;
+  while (Date.now() < end && !signal.aborted) {
+    // A page that is just loading, or shows a dialog of the browser, gives no answer.
+    const at = await Promise.race([page.evaluate(arrival).catch(() => false), pause(2_000)]);
+    if (at === "home") return true;
+    await pause(1_000);
+  }
+  return false;
+}
+
 async function press(page: Page, text: string) {
   await page.waitForFunction(control, { timeout: NAV.timeout, polling: 250 }, text, false);
   if (!(await page.evaluate(control, text, true))) throw new Error("control-missing");
@@ -138,7 +200,7 @@ async function* statements(page: Page, wanted: readonly string[]) {
   const [current] = wanted;
   if (current === undefined) return;
   const show = async (text: string, month: string) => {
-    await new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
+    await pause(DRAWN_MS);
     return {
       month,
       answer: await answerTo(page, "wpl020201/v1/doMonthlyShow", () => press(page, text), {
@@ -158,13 +220,19 @@ export async function openSession(
   /** Called with a signature in hand, right before the page can submit it. */
   beforeLogin: () => Promise<void>,
   trace: Trace,
+  visit: Visit = {},
 ): Promise<MemberSession> {
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
     // The signature can take a minute, in which the browser gets no command.
     // Browser Run ends an idle one after 60 seconds.
     puppeteer.launch(binding as unknown as BrowserWorker, { keep_alive: 120_000 }),
   );
-  const close = () => step(trace, "browser-close", "browser-unavailable", () => browser.close());
+  let beforeClose = async () => {};
+  const close = () =>
+    step(trace, "browser-close", "browser-unavailable", async () => {
+      await beforeClose().catch(() => trace.count("cookies-unread", 1));
+      await browser.close();
+    });
   // Why no signature was given. The page only sees that none came.
   let refusal: SbiBankFailure | undefined;
   let onRefusal = () => {};
@@ -179,33 +247,39 @@ export async function openSession(
   let onPressed = () => {};
   const pressed = new Promise<void>((resolve) => (onPressed = resolve));
   try {
-    const { page, onlyReads } = await step(trace, "member-tab", "browser-unavailable", async () => {
-      const tab = await browser.newPage();
-      await tab.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-      const { onSignature, onlyReads } = await limitRequests(browser, tab, trace);
-      const answer: SignPasskey = async (request) => {
-        try {
-          await pressed;
-          if (!waiting) throw new SbiBankFailure("login-unconfirmed");
-          const assertion = await sign(request);
-          if (!waiting) throw new SbiBankFailure("login-unconfirmed");
-          for (const value of Object.values(assertion)) if (value) trace.secret(value);
-          onSignature(assertion.signature);
-          await beforeLogin();
-          if (!waiting) throw new SbiBankFailure("login-unconfirmed");
-          return assertion;
-        } catch (error) {
-          refusal =
-            error instanceof SbiBankFailure ? error : new SbiBankFailure("passkey-unavailable");
-          onRefusal();
-          throw refusal;
-        }
-      };
-      await installPasskeyBridge(tab, ORIGIN, answer, {
-        onAnswer: (taken) => trace.count("signature-taken", taken ? 1 : 0),
-      });
-      return { page: tab, onlyReads };
-    });
+    const { page, tab, onlyReads } = await step(
+      trace,
+      "member-tab",
+      "browser-unavailable",
+      async () => {
+        const page = await browser.newPage();
+        await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
+        const { tab, onSignature, onlyReads } = await limitRequests(browser, page, trace);
+        if (visit.cookies) await tab.send("Network.setCookies", { cookies: visit.cookies });
+        const answer: SignPasskey = async (request) => {
+          try {
+            await pressed;
+            if (!waiting) throw new SbiBankFailure("login-unconfirmed");
+            const assertion = await sign(request);
+            if (!waiting) throw new SbiBankFailure("login-unconfirmed");
+            for (const value of Object.values(assertion)) if (value) trace.secret(value);
+            onSignature(assertion.signature);
+            await beforeLogin();
+            if (!waiting) throw new SbiBankFailure("login-unconfirmed");
+            return assertion;
+          } catch (error) {
+            refusal =
+              error instanceof SbiBankFailure ? error : new SbiBankFailure("passkey-unavailable");
+            onRefusal();
+            throw refusal;
+          }
+        };
+        await installPasskeyBridge(page, ORIGIN, answer, {
+          onAnswer: (taken) => trace.count("signature-taken", taken ? 1 : 0),
+        });
+        return { page, tab, onlyReads };
+      },
+    );
     page.setDefaultTimeout(NAV.timeout);
     page.on("response", (response) => {
       const url = new URL(response.url());
@@ -231,13 +305,13 @@ export async function openSession(
               const response = await page.goto(LOGIN, NAV);
               if (!response?.ok()) throw new Error("login-page");
             });
-            await new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
+            await pause(DRAWN_MS);
             // This answer has what the passkey is to sign.
             await answered(page, "login/v1/doPasskeyLogin", () =>
               press(page, "パスキーでログイン"),
             );
           });
-          await step(trace, "member-login", "login-unconfirmed", async () => {
+          return await step(trace, "member-login", "login-unconfirmed", async () => {
             onPressed();
             // The signature, which can take a minute, is made within this time too.
             const settled = page
@@ -246,10 +320,11 @@ export async function openSession(
               .catch(() => false);
             const reached = await Promise.race([settled, refused]);
             waiting = false;
-            if (reached === "home") return;
-            onlyReads();
+            if (reached === "home") return 0;
+            // The owner's check needs addresses that are not recorded yet.
+            if (!visit.owner || reached !== "challenge") onlyReads();
             // Which check it is decides whether it can be answered at all.
-            const drawn = () => new Promise((resolve) => setTimeout(resolve, DRAWN_MS));
+            const drawn = () => pause(DRAWN_MS);
             await drawn();
             const kind = await Promise.race([
               page.evaluate(furtherCheck).catch(() => "unseen"),
@@ -259,6 +334,20 @@ export async function openSession(
                 .then(() => "unseen"),
             ]);
             trace.count(`check-${kind}`, 1);
+            if (visit.owner && reached === "challenge" && OWNER_CHECKS.includes(kind)) {
+              const { signal, keep } = visit.owner;
+              const since = Date.now();
+              const passed = await ownerPasses(page, signal);
+              trace.count("owner-passed", passed ? 1 : 0);
+              if (passed) {
+                beforeClose = async () => {
+                  const cookies = await lastingCookies(tab);
+                  trace.count("cookies-kept", cookies.length);
+                  keep(cookies);
+                };
+                return Date.now() - since;
+              }
+            }
             throw new SbiBankFailure(
               reached === "challenge" ? "verification-required" : "login-unconfirmed",
             );
