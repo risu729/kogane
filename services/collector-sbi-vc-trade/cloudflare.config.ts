@@ -18,9 +18,15 @@ export default defineConfig({
     env: {
       SESSION_SEED: bindings.secret(),
       SESSION_ENCRYPTION_KEY: bindings.secret(),
-      PASSKEY_CREDENTIAL: bindings.secret(),
 
       COLLECTOR_SCHEMA_VERSION: bindings.text("sbi-vc-trade-worker-poc-v1"),
+      // The vault finds the passkey by the sign-in page's address (ADR 0160).
+      LOGIN: bindings.worker({
+        worker: "recludat-vault",
+        exportName: "KoganeLogin",
+        props: { consumer: "kogane", url: "https://simple.sbivc.co.jp/login" },
+      }),
+      IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
       DATA: bindings.r2({ name: "kogane-raw-evidence" }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",

@@ -39,6 +39,11 @@ export interface HealthState {
    * after a successful login.
    */
   manualAgreementPendingSince: string | null;
+  /**
+   * The last login that got no signature from Recludat, so that nothing was
+   * submitted; null again after the next one that did (ADR 0160).
+   */
+  lastSignatureFailure: { at: string; code: string } | null;
   /** A refused gateway session waits for a successful login before another keepalive. */
   sessionRefreshRequired: boolean;
 }
@@ -46,16 +51,6 @@ export interface HealthState {
 export interface GatewayMeta {
   status: string;
   secureKey?: string;
-}
-
-export interface PasskeyCredential {
-  credentialId: string;
-  keyValue: string;
-  rpId: "sbivc.co.jp";
-  userHandle: string;
-  counter: 0;
-  keyAlgorithm: "ECDSA";
-  keyCurve: "P-256";
 }
 
 export type ReadEvent =

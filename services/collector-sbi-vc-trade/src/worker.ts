@@ -1,4 +1,5 @@
 import {
+  CollectionLeaseAbort,
   withCollectionLease,
   type CollectionLeaseOptions,
   type LeaseTiming,
@@ -13,6 +14,11 @@ import { createDiagnostics } from "../../../packages/collector-diagnostics/src/i
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { objectKey } from "../../../packages/collection/src/index";
 import { readRange, type ReadRange } from "../../../packages/collection/src/read-range";
+import {
+  LoginReadFailure,
+  readAssertion,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import { collectSbiVcTrade, isLocalSbiVcCashflowFailure } from "./collector";
 import { collectSbiVcDocuments, isLocalSbiVcReportFailure } from "./documents";
@@ -20,7 +26,7 @@ import { collectSbiVcLeverageExecutions, isLocalSbiVcLeverageFailure } from "./l
 import { readLendingUse, type LendingUse } from "./usage-checks";
 import { decryptSession, encryptSession } from "./crypto";
 import { classifyCryptoError, classifyError } from "./error-code";
-import { createPasskeySession, parsePasskeyCredential } from "./passkey";
+import { createPasskeySession } from "./passkey";
 import { applySessionUpdates, cookieHeader, parseGatewayMeta, parseSession } from "./session";
 import {
   blockedErrorCode,
@@ -37,7 +43,7 @@ import { describeArtifact, runPrefix } from "./storage";
 import {
   blockedScheduleResult,
   manualAgreementPendingSince,
-  reauthCooldownMs,
+  reauthWaits,
   sessionFailureCode,
   shouldReauthenticate,
 } from "./session-policy";
@@ -71,6 +77,7 @@ const INITIAL_HEALTH: HealthState = {
   lastReauthSuccessAt: null,
   lastReauthErrorCode: null,
   manualAgreementPendingSince: null,
+  lastSignatureFailure: null,
   sessionRefreshRequired: false,
 };
 export class SbiVcSessionState extends DurableObject<Env> {
@@ -146,9 +153,9 @@ export class SbiVcSessionState extends DurableObject<Env> {
     return withCollectionLease(
       this.env,
       "sbi-vc-trade",
-      async () => {
+      async (signal) => {
         if (this.#reauthRunning) return this.#reauthRunning;
-        this.#reauthRunning = this.#exclusive(() => this.#performReauthenticate(requested));
+        this.#reauthRunning = this.#exclusive(() => this.#performReauthenticate(requested, signal));
         try {
           return await this.#reauthRunning;
         } finally {
@@ -398,8 +405,8 @@ export class SbiVcSessionState extends DurableObject<Env> {
         // U09: the run's completion record is the terminal this Durable Object
         // writes into DATA, after the content-addressed objects; the staging
         // bucket is not written and the central upload is skipped, so exactly
-        // one copy exists and the Processor reads it (G1-15). There is no
-        // service binding in the chain, so a run with many historical pages
+        // one copy exists and the Processor reads it (G1-15). No importer
+        // is called, so a run with many historical pages
         // finishes here instead of deferring to the backfill route.
         const identity = { attemptId, ...(await this.#acquisitionSessionRef()) };
         const shared = await diagnostic.step("central-import", () =>
@@ -448,24 +455,26 @@ export class SbiVcSessionState extends DurableObject<Env> {
       throw error;
     }
   }
-  async #performReauthenticate(requested: boolean): Promise<HealthState> {
+  async #performReauthenticate(requested: boolean, signal: AbortSignal): Promise<HealthState> {
     const previous = await this.getHealth();
     const attemptAt = new Date().toISOString();
     const force = requested && (await this.#claimForcedReauth(attemptAt));
     // Inside the hour a request gets exactly what the alarm would do.
     if (requested && !force && !shouldReauthenticate(previous)) return previous;
-    if (!force && previous.lastReauthAttemptAt) {
-      const elapsed = Date.now() - Date.parse(previous.lastReauthAttemptAt);
-      if (Number.isFinite(elapsed) && elapsed < reauthCooldownMs(previous, Date.now()))
-        return previous;
-    }
+    if (!force && reauthWaits(previous, Date.now())) return previous;
+    const runId = crypto.randomUUID();
     try {
-      if (typeof this.env.PASSKEY_CREDENTIAL !== "string" || !this.env.PASSKEY_CREDENTIAL) {
-        throw new Error("missing_passkey_credential");
-      }
-      const credential = parsePasskeyCredential(JSON.parse(this.env.PASSKEY_CREDENTIAL) as unknown);
-      const session = await createPasskeySession(credential, fetch, () =>
-        recordProviderLogin(this.env.SCHEDULE_DB, "sbi-vc-trade", "passkey"),
+      const vault = {
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: this.env.LOGIN as unknown as RecludatVault,
+        identity: this.env.IDENTITY,
+        trace: createTrace("sbi-vc-trade", runId),
+        signal,
+      };
+      const session = await createPasskeySession(
+        ({ request }) => readAssertion(vault, request),
+        fetch,
+        () => recordProviderLogin(this.env.SCHEDULE_DB, "sbi-vc-trade", "passkey"),
       );
       const encrypted = await encryptSession(session, this.env.SESSION_ENCRYPTION_KEY);
       const health: HealthState = {
@@ -475,6 +484,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
         lastReauthSuccessAt: attemptAt,
         lastReauthErrorCode: null,
         manualAgreementPendingSince: null,
+        lastSignatureFailure: null,
         sessionRefreshRequired: false,
       };
       // New session, new generation — written in the same batch as the session
@@ -485,18 +495,34 @@ export class SbiVcSessionState extends DurableObject<Env> {
         health,
         sessionRef: `session-${crypto.randomUUID()}`,
       });
-      console.log(JSON.stringify({ message: "sbi_vc_reauth", outcome: "success" }));
+      console.log(JSON.stringify({ message: "sbi_vc_reauth", runId, outcome: "success" }));
       return health;
     } catch (error) {
+      // The lease ended while the vault signed. No login was sent, so none is recorded.
+      if (error instanceof CollectionLeaseAbort) throw error;
       const errorCode = classifyError(error);
+      const unsigned = error instanceof LoginReadFailure;
       const health: HealthState = {
         ...previous,
-        lastReauthAttemptAt: attemptAt,
-        lastReauthErrorCode: errorCode,
-        manualAgreementPendingSince: manualAgreementPendingSince(previous, errorCode, attemptAt),
+        ...(unsigned
+          ? { lastSignatureFailure: { at: attemptAt, code: errorCode } }
+          : {
+              lastReauthAttemptAt: attemptAt,
+              lastReauthErrorCode: errorCode,
+              manualAgreementPendingSince: manualAgreementPendingSince(
+                previous,
+                errorCode,
+                attemptAt,
+              ),
+              lastSignatureFailure: null,
+            }),
       };
+      // No login was sent, so a request may still force one within the hour.
+      if (unsigned && force) await this.ctx.storage.delete("forcedReauthAt");
       await this.ctx.storage.put("health", health);
-      console.error(JSON.stringify({ message: "sbi_vc_reauth", outcome: "failure", errorCode }));
+      console.error(
+        JSON.stringify({ message: "sbi_vc_reauth", runId, outcome: "failure", errorCode }),
+      );
       return health;
     }
   }
@@ -588,6 +614,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
         lastCookieUpdateCount: updated.updateCount,
         consecutiveFailures: 0,
         lastErrorCode: null,
+        lastSignatureFailure: null,
       };
       await this.ctx.storage.put({ session: encrypted, health });
       console.log(

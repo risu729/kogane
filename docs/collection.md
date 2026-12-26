@@ -2104,12 +2104,13 @@ keep-alive and the daily collection — both unchanged. Terminal source id
   provider's terms wait for the owner), and `waitingForHuman` is reported in
   the summary and the keepalive alarm history (the `/health` and `/collect`
   routes were removed on 2026-11-08, ADR 0069). A recoverable
-  session error uses `session_unhealthy` instead. The blocked collection
+  session error uses `session_unhealthy` instead, and a login that got no
+  signature from Recludat its `login_*` code. The blocked collection
   retries no login; the keepalive's re-authentication keeps its cooldown,
   6 hours, or 1 hour for up to 72 hours while a terms agreement is pending
   ([source note §16](sources/sbi-vc-trade.md#16-resuming-after-a-terms-agreement-2026-11-07);
   G3-10, G3-11).
-- No deferral: with no service binding in the chain, a run with more than
+- No deferral: no importer is called, so a run with more than
   eleven artifacts finishes in place. The retired importer path deferred such
   a run to a backfill route, which no longer exists.
 - Staging: **none**. Every sanitized envelope is held in memory until the

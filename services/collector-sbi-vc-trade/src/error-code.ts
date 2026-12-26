@@ -11,7 +11,6 @@
  */
 const FIXED_CODES = [
   // worker.ts
-  "missing_passkey_credential",
   "missing_session_seed",
   "missing_encryption_key",
   "session_seed_json_invalid",
@@ -32,18 +31,20 @@ const FIXED_CODES = [
   "invalid_session_seed",
   "invalid_gateway_envelope",
   // passkey.ts
-  "invalid_passkey_credential",
-  "nonzero_passkey_counter_not_supported",
   "invalid_passkey_challenge",
-  "unexpected_passkey_signature_format",
   "passkey_initiation_rejected",
   "passkey_login_rejected",
   "manual_agreement_required",
   "passkey_login_missing_account_id",
   "passkey_non_json_response",
   "invalid_passkey_gateway_envelope",
-  "invalid_passkey_credential_id",
-  "invalid_base64url",
+  // recludat-login.ts, folded: why the vault did not sign (ADR 0160)
+  "login_none",
+  "login_missing",
+  "login_unsupported",
+  "login_refused",
+  "login_disconnected",
+  "login_unavailable",
   // collector.ts
   "executions_recent_invalid_pagination",
   "executions_recent_page_limit_exceeded",

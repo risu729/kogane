@@ -110,7 +110,8 @@ test.each([401, 403, 200])(
       expect(login.lastReauthErrorCode).not.toBeNull();
       expect(login.sessionRefreshRequired).toBe(true);
       expect(await instance.runKeepAlive()).toEqual(login);
-      expect(fetched).toHaveBeenCalledOnce();
+      // One keepalive, and the login that stopped at its challenge.
+      expect(fetched).toHaveBeenCalledTimes(2);
       expect(login.consecutiveFailures).toBe(1);
     });
   },

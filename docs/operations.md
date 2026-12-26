@@ -514,8 +514,9 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   `links` counts;
 - SBI VC Trade: every gateway request of a collection run, under its
   diagnostic stage (`gateway-cash-balances`, …); all go to one gateway path,
-  so the stage names the read. Keepalive and re-authentication are not
-  traced;
+  so the stage names the read. Keepalive is not traced, and of a
+  re-authentication only the vault's signature is (`recludat-assertion`, with
+  the `runId` of the `sbi_vc_reauth` line);
 - SBI Securities: every request (app passkey login, MTS, foreign stock REST
   and GraphQL, main site, mailbox) through one transport
   (`src/transport.ts`), under its diagnostic stage, with `passkey-login`,

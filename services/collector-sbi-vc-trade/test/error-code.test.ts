@@ -76,7 +76,7 @@ describe("classifyError keeps only the collector's own closed codes", () => {
 
   test.each([
     "missing_session_seed",
-    "missing_passkey_credential",
+    "login_refused",
     "manual_agreement_required",
     "passkey_login_rejected",
     "invalid_gateway_envelope",

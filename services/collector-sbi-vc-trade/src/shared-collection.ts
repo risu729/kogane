@@ -125,6 +125,8 @@ async function artifactOf(options: {
  */
 export function waitingForHuman(health: HealthState): boolean {
   if (health.lastReauthErrorCode !== null) return true;
+  // The vault gave no signature: the login is tried again on its own.
+  if (health.lastSignatureFailure !== null) return false;
   // Authentication was refused and re-authentication is still in its cooldown,
   // so nothing will try again on its own.
   return (
@@ -137,7 +139,8 @@ export function waitingForHuman(health: HealthState): boolean {
 export function blockedErrorCode(health: HealthState): string {
   if (health.lastReauthErrorCode === "manual_agreement_required")
     return "manual_agreement_required";
-  return waitingForHuman(health) ? HUMAN_REQUIRED_CODE : SESSION_UNHEALTHY_CODE;
+  if (waitingForHuman(health)) return HUMAN_REQUIRED_CODE;
+  return health.lastSignatureFailure?.code ?? SESSION_UNHEALTHY_CODE;
 }
 
 /** A `partial` run stays partial and a `failed` run never claims coverage. */

@@ -1,108 +1,102 @@
 import { describe, expect, test } from "bun:test";
-import { createAssertion, createPasskeySession, parsePasskeyCredential } from "../src/passkey";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
+import { ASSERTION } from "../../../packages/collection/test/login-fixture";
+import { createPasskeySession } from "../src/passkey";
 
-const encode = (value: Uint8Array): string => Buffer.from(value).toString("base64url");
-const challenge = encode(crypto.getRandomValues(new Uint8Array(32)));
+const challenge = "c3ludGhldGljLWNoYWxsZW5nZQ";
 
-async function syntheticCredential() {
-  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
-    "sign",
-    "verify",
-  ]);
-  const keyValue = encode(new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)));
-  return parsePasskeyCredential({
-    credentialId: "00112233-4455-6677-8899-aabbccddeeff",
-    keyValue,
-    rpId: "sbivc.co.jp",
-    userHandle: encode(new Uint8Array([1, 2, 3, 4])),
-    counter: "0",
-    keyAlgorithm: "ECDSA",
-    keyCurve: "P-256",
-  });
+/** The site's two passkey calls, with the challenge's answer changed by `opened`. */
+function site(opened: Record<string, unknown> = {}) {
+  const calls: { url: string; cookie: string | null; body: unknown }[] = [];
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({
+      url,
+      cookie: new Headers(init?.headers).get("cookie"),
+      body: JSON.parse(String(init?.body)),
+    });
+    const answer = (body: object, cookies: string[]) => {
+      const headers = new Headers({ "content-type": "application/json" });
+      for (const cookie of cookies) headers.append("set-cookie", `${cookie}; Secure; HttpOnly`);
+      return new Response(JSON.stringify({ meta: { status: "OK" }, body }), { headers });
+    };
+    return url.endsWith("/initiateLoginWithPasskey")
+      ? answer({ challenge, rpId: "sbivc.co.jp", userVerification: "required", ...opened }, [
+          "JSESSIONID=jsession",
+          "AWSALB=alb",
+          "AWSALBCORS=cors",
+        ])
+      : answer({ accountId: "secure", isAgreed: true }, [
+          "vct_bff_sid=sid",
+          ...[0, 1, 2, 3].map((index) => `AWSALBAPP-${index}=app${index}`),
+        ]);
+  }) as typeof fetch;
+  return { calls, fetcher };
 }
 
-describe("Bitwarden passkey assertion", () => {
-  test("converts a Bitwarden UUID and emits the observed WebAuthn shape", async () => {
-    const credential = await syntheticCredential();
-    const assertion = await createAssertion(credential, challenge);
-    expect(assertion.credentialId).toBe("ABEiM0RVZneImaq7zN3u_w");
-    expect(Object.keys(assertion)).toEqual([
-      "challenge",
-      "credentialId",
-      "authenticatorData",
-      "clientDataJSON",
-      "signature",
-      "userHandle",
-    ]);
-    const authenticatorData = Buffer.from(assertion.authenticatorData!, "base64url");
-    expect(authenticatorData).toHaveLength(37);
-    expect(authenticatorData[32]).toBe(0x1d);
-    expect(authenticatorData.readUInt32BE(33)).toBe(0);
-    expect(Buffer.from(assertion.signature!, "base64url")[0]).toBe(0x30);
-    expect(
-      JSON.parse(Buffer.from(assertion.clientDataJSON!, "base64url").toString("utf8")),
-    ).toEqual({
-      type: "webauthn.get",
-      challenge,
-      origin: "https://simple.sbivc.co.jp",
-      crossOrigin: false,
-    });
-  });
-
-  test("builds a fresh session from the two passkey calls", async () => {
-    const credential = await syntheticCredential();
-    const calls: Array<{ url: string; cookie: string | null }> = [];
-    const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
-      const url = String(input);
-      const headers = new Headers(init?.headers);
-      calls.push({ url, cookie: headers.get("cookie") });
-      if (url.endsWith("/initiateLoginWithPasskey")) {
-        const responseHeaders = new Headers({ "content-type": "application/json" });
-        responseHeaders.append("set-cookie", "JSESSIONID=jsession; Secure; HttpOnly");
-        responseHeaders.append("set-cookie", "AWSALB=alb; Secure");
-        responseHeaders.append("set-cookie", "AWSALBCORS=cors; Secure");
-        return new Response(
-          JSON.stringify({
-            meta: { status: "OK" },
-            body: { challenge, rpId: "sbivc.co.jp", userVerification: "required" },
-          }),
-          { status: 200, headers: responseHeaders },
-        );
-      }
-      expect(headers.get("cookie")).toContain("JSESSIONID=jsession");
-      const responseHeaders = new Headers({ "content-type": "application/json" });
-      responseHeaders.append("set-cookie", "vct_bff_sid=sid; Secure; HttpOnly");
-      for (let index = 0; index < 4; index += 1) {
-        responseHeaders.append("set-cookie", `AWSALBAPP-${index}=app${index}; Secure`);
-      }
-      return new Response(
-        JSON.stringify({
-          meta: { status: "OK" },
-          body: { accountId: "secure", isAgreed: true },
-        }),
-        { status: 200, headers: responseHeaders },
-      );
-    }) as typeof fetch;
-
+describe("a session from a signature of the vault (ADR 0160)", () => {
+  test("the vault signs the site's challenge and the site gets its answer", async () => {
+    const { calls, fetcher } = site();
+    const asked: Parameters<SignPasskey>[0][] = [];
     let callsWhenRecorded: number | undefined;
-    const session = await createPasskeySession(credential, fetcher, async () => {
-      callsWhenRecorded = calls.length;
+    const session = await createPasskeySession(
+      async (input) => {
+        asked.push(input);
+        return ASSERTION;
+      },
+      fetcher,
+      async () => {
+        callsWhenRecorded = calls.length;
+      },
+    );
+    expect(asked).toEqual([
+      {
+        origin: "https://simple.sbivc.co.jp",
+        request: {
+          challenge,
+          rpId: "sbivc.co.jp",
+          allowCredentials: [],
+          userVerification: "required",
+        },
+      },
+    ]);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.cookie).toContain("JSESSIONID=jsession");
+    expect(calls[1]!.body).toEqual({
+      event: "loginWithPasskey",
+      data: { challenge, ...ASSERTION },
     });
     expect(session.secureKey).toBe("secure");
     expect(session.cookies.awsAlbApp).toEqual(["app0", "app1", "app2", "app3"]);
-    expect(calls).toHaveLength(2);
-    // The login record is written after the challenge and before the assertion is posted.
+    // The login record is written after the signature and before it is posted.
     expect(callsWhenRecorded).toBe(1);
   });
 
-  test("rejects non-zero counters instead of risking vault divergence", async () => {
-    const credential = await syntheticCredential();
-    expect(() => parsePasskeyCredential({ ...credential, counter: 1 })).toThrow(
-      "nonzero_passkey_counter_not_supported",
+  test("a refused signature posts no login and records none", async () => {
+    const { calls, fetcher } = site();
+    let recorded = false;
+    const refused = createPasskeySession(
+      async () => {
+        throw new Error("login-refused");
+      },
+      fetcher,
+      async () => {
+        recorded = true;
+      },
     );
+    await expect(refused).rejects.toThrow("login-refused");
+    expect(calls).toHaveLength(1);
+    expect(recorded).toBe(false);
   });
 
-  test("does not misclassify a malformed credential as a counter divergence", () => {
-    expect(() => parsePasskeyCredential({})).toThrow("invalid_passkey_credential");
+  test.each([
+    [{ rpId: "example.com" }, "passkey_initiation_rejected"],
+    [{ userVerification: "preferred" }, "passkey_initiation_rejected"],
+    [{ challenge: "not base64url!" }, "invalid_passkey_challenge"],
+  ])("the vault is not asked for %p", async (opened, code) => {
+    const sign: SignPasskey = async () => {
+      throw new Error("must not be asked");
+    };
+    await expect(createPasskeySession(sign, site(opened).fetcher)).rejects.toThrow(code);
   });
 });

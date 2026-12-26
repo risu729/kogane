@@ -132,8 +132,8 @@ describe("SBI VC Trade shared DATA bucket", () => {
 
   it("records a collection blocked on re-authentication as a human-required failure", async () => {
     const stub = env.SESSION_STATE.getByName("blocked-run");
-    // No passkey credential is bound in this runtime, so re-authentication
-    // fails exactly as a revoked credential would. Nothing retries it.
+    // The site answers nothing, so re-authentication fails. Nothing retries it.
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network_forbidden_in_fixture"));
     const health = await stub.runReauthenticate(true);
     expect(health.lastReauthErrorCode).not.toBeNull();
 
