@@ -131,9 +131,9 @@ the other logins are `not-attempted`, and the trace has the code.
 
 When a step fails, or the content of an overview or a month is refused, the run
 also writes a `collector-trace` line with `kind: "structure"`
-([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)).
-No text of the page's own gets into it, only words from a fixed list, and names
-and addresses from the markup.
+([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line)).
+It keeps the page's own words. [`structure.ts`](src/structure.ts) removes
+personal data and every number from them first.
 
 - `login` counts the logins in the order of the vault. `at` names the step,
   `overview-refused` or `month-refused`, and `code` the failure.
@@ -142,12 +142,25 @@ and addresses from the markup.
   `day-after-payment`. It is empty when only the parts together are refused, for
   example a payment day in another month than the one asked for.
 - `found` has the title, headings, lines, links, frames, forms, controls and
-  tables. A text shows only the words of the fixed list in
-  [`page.ts`](src/page.ts). Everything else is `x`, and a number of any length
-  is `#`, or `＃` in full-width digits.
+  tables, each text cut at 200 characters. A number of any length is `#`, or
+  `＃` in full-width digits. Only a code after `エラー` or `error code` keeps
+  its digits.
+- `<text>` stands for a value whose label says who, where or which card, such as
+  `ご利用店名`, `カード番号`, `氏名` or `お支払方法`, and for a table cell that
+  nothing names. The label is the head of the table, the `dt`, the first of two
+  cells, or what stands before it in the line or up to three lines above. In a
+  line, everything after the label goes up to the next sentence. A sentence is
+  no such value.
+- `<secret>` is a login's value, or a value with such a label or before `様`
+  where the page shows it again. `<name>`, `<address>`, `<email>` and `<token>`
+  were found by their form.
+- The lines leave out table cells and the options of a select. A cell with a
+  form, a heading or another table is empty in `tables`, and its text is in the
+  lines.
 - A table row starts with how often it occurs and whether it is shown. A cell
   starts with `th:` or `td:`. Its column and row span and its controls follow,
-  when it has any.
+  when it has any. `moreRows` counts the kinds of rows after the 25th and the
+  rows after the 300th.
 - Of an address the path stays for the two provider hosts, without its numbers.
   A part of it with other characters than ASCII letters, digits, `_`, `.` and
   `-`, or with a login's value, is `*`. Any other host is `other-host`. Of an

@@ -55,8 +55,9 @@ no longer names the keys of its answer.
 ## Amendment 2026-12-26: My Digital Connect names the structure of an unread page
 
 The collector writes the same kind of line when it could not read a page. Its
-texts hold only words of a fixed list. The decision and its limits are in
-[ADR 0148](0148-mufg-card.md#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood).
+texts keep the page's own words after personal data and numbers are removed. The
+decision and its limits are in
+[ADR 0148](0148-mufg-card.md#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line).
 
 ## Context
 

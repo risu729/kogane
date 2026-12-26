@@ -210,7 +210,9 @@ that Kogane may keep. They are therefore written once and left alone.
 ## Amendment 2026-12-26: the structure of a page that was not understood
 
 - Status: accepted (merged 2026-12-26 in
-  [#2391](https://github.com/risu729/kogane/pull/2391))
+  [#2391](https://github.com/risu729/kogane/pull/2391)). Its first point, the
+  fixed list of words, was replaced by
+  [the amendment below](#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line)
 - Scope: what the collector logs when it can't read a page. An agent's design.
 
 **Context.** The
@@ -366,3 +368,66 @@ later ones from being read. What was read before stays. While a card is on hold,
 every run is `partial` and the daily job counts as `degraded`, because the
 card's usage checks stay `unreadable`. So the gap stays visible. A rollback to a
 release before this one also drops the hold: disable the job first.
+
+## Amendment 2026-12-26: personal data is removed from the structure line
+
+- Status: proposed. The owner chose on 2026-12-26 at 21:03 UTC to remove
+  personal data instead of keeping known words.
+- Scope: the `structure` line of this collector. It replaces the fixed list of
+  words of the amendments above. The rules below are an agent's design.
+
+**Context.** With the list, a page nobody had seen came out as `x` in the places
+that mattered. The page that cuts the connection took two longer lists and two
+more sign-ins to read, and one payment count is still unknown. The owner decided
+that a log keeps its text and that personal data is found and removed instead,
+as data loss prevention tools do, with a library or without.
+
+**Options considered.** Tried on 2026-12-26 with 15 synthetic Japanese lines:
+
+- [`@openredaction/core`](https://www.npmjs.com/package/@openredaction/core)
+  2.0.10 found one card number and one mobile number (as a British one).
+- [`@himorishige/noren-core`](https://www.npmjs.com/package/@himorishige/noren-core)
+  with its Japanese plugin 0.6.4 found card numbers, phone numbers, postal
+  codes, an account number and an e-mail address.
+- Neither found a name, an address or a shop. What they found, the redaction of
+  [ADR 0135](0135-collector-trace-logs.md) masks already.
+- A model that recognises names, such as
+  [OpenAI's Privacy Filter](https://openai.com/index/introducing-openai-privacy-filter/)
+  (1.5B parameters), does not fit into a Worker. Sending the page to a hosted
+  one would pass on the data that must not leave.
+- Own rules that use what the page says about its values. Chosen, without a new
+  dependency.
+
+**Decision.** The page function returns the texts to the Worker, and
+`services/collector-mufg-card/src/structure.ts` makes the line:
+
+- A value goes when its label says who, where or which card. The label is the
+  table's head, the `dt`, the first of two cells, or what stands before it in
+  the line or up to three lines above. In a line, everything after the label
+  goes. A table cell that nothing names goes too. A sentence stays, because it
+  is what the provider says.
+- The same value is then removed everywhere else on the page, also without its
+  spaces and its other parts of three or more characters, as are the login's own
+  values.
+- Names before `様`, `さま`, `さん` or `殿`, names in Latin capitals or
+  half-width kana, addresses with a prefecture or block numbers, e-mail
+  addresses and tokens go by their form.
+- Every number becomes `#`. Only an error code stays, because it is what an
+  error page is read for.
+- The rest of the text stays as the provider wrote it.
+
+**Consequences.** A new page can be read from its first log line. The log is
+kept for seven days, and some personal data can still get into it:
+
+- a name, a shop or a card in running text that nothing names, neither there nor
+  elsewhere on the page, such as a card's name in a heading;
+- a name or a shop of one or two characters outside its own place;
+- a name in mixed Latin letters without a label;
+- a value after a note in the same line, such as
+  `お名前 ※全角で入力してください 架空`, and one that ends like a label itself,
+  such as `普通口座`.
+
+The rules err on the side of removing: a sentence can lose the words before a
+name, and a short menu item the three lines after a label. They stay in this
+collector until another one logs the texts of a page; a change in the shared
+package rebuilds every container image.
