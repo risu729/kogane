@@ -22,8 +22,23 @@ recognised. What it got:
   page (200) instead of the redirect (302) of the other two, and that page is
   neither the member page nor a stated refusal.
 
-The collector now logs the structure of such pages
-([README](../../services/collector-mufg-card/README.md#the-structure-of-a-page-that-was-not-understood)).
+The collector then logged the structure of such pages
+([README](../../services/collector-mufg-card/README.md#the-structure-of-a-page-that-was-not-understood)),
+and a second requested run at 12:53 UTC showed the causes:
+
+- All three logins signed in. The unknown page did not come back, and what it
+  was is not known.
+- Two of the overviews have no `交換可能ポイント` table, and their menu has no
+  link to the point pages. The rest is as on the first card. Both cards belong
+  to another company's reward program, JAL and WESTER.
+- In the nine refused bills only two cells differ. The note is a full-width
+  month that is neither `１月分` to `９月分` nor `１０月分` to `１２月分`, so it
+  has a leading zero (`０９月分`). In the eight oldest the usage day has three
+  numbers but not the two-digit form (`2096/1/4`, not `2096/01/04`). That fits
+  a month without a leading zero: the day passed only in the three newest bills,
+  whose usage falls in October to December when a bill follows one month later.
+  The log has no digits, so both spellings are inferred.
+
 The schedule stays disabled until all three cards are read.
 
 ## 2026-12-24 UTC — sign-in form and 16 months
@@ -94,7 +109,7 @@ other eleven had a bill. In those eleven:
   cardholder name. The line's amount was the month's `当月お支払合計額`.
 - The payment count is the full-width `１`; `何回目` is blank.
 - `摘要` spans the last three columns and held a month in full-width digits on
-  every line, such as `１月分`. The page does not say what it dates.
+  every line, such as `０１月分`. The page does not say what it dates.
 - A second table, `ご請求明細`, splits the bill by payment method. Only its
   first row had a name, `通常払い`, and an amount; the other rows were blank.
 
@@ -190,6 +205,9 @@ number, name or URL. The values below are invented.
 }
 ```
 
+`points` is `null` for a card whose page has neither the point table nor a link
+to the point pages.
+
 `confirmed/{alias}/YYYY-MM.json` in unit `confirmed:{alias}:YYYY-MM`, dataset
 `confirmed-usage`, where the month is that of the payment day:
 
@@ -203,14 +221,14 @@ number, name or URL. The values below are invented.
     ["ご利用日", "ご利用店名", "支払回数", "何回目", "ご利用金額（円）", "摘要"],
     ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"]
   ],
-  "rows": [["2096/01/04", "架空ショップ", "１", "", "1,200", "１月分", "", "", "", ""]]
+  "rows": [["2096/1/4", "架空ショップ", "１", "", "1,200", "０１月分", "", "", "", ""]]
 }
 ```
 
 Each row holds the ten cells of the two header rows in order. Copy a cell's
 trimmed text and use `""` for a cell the row does not show. Never drop text
 from the notes or overseas cells: the reader refuses a month with any overseas
-text, or with anything but a month label such as `１月分` as its note.
+text, or with anything but a month label such as `０１月分` as its note.
 Leave out only the cardholder separator.
 
 ## 2026-08-26 UTC — public research

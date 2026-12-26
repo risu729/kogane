@@ -4,9 +4,11 @@
   [#2169](https://github.com/risu729/kogane/pull/2169))
 - Date: 2026-12-21 UTC
 - Amended: 2026-12-24 UTC,
-  [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines)
-  and [collection](#amendment-2026-12-24-collection); 2026-12-26 UTC,
+  [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines) and
+  [collection](#amendment-2026-12-24-collection); 2026-12-26 UTC,
   [the structure of a page](#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)
+  and
+  [cards without points](#amendment-2026-12-26-cards-without-points-and-the-spelling-of-days)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -203,7 +205,8 @@ that Kogane may keep. They are therefore written once and left alone.
 
 ## Amendment 2026-12-26: the structure of a page that was not understood
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2391](https://github.com/risu729/kogane/pull/2391))
 - Scope: what the collector logs when it can't read a page. An agent's design.
 
 **Context.** The
@@ -246,3 +249,33 @@ or month write one `structure` line:
 longer list before it can be read. A name in the markup or a provider path that
 holds a value in plain letters, such as a person or a place, would be logged.
 The pages seen so far have none.
+
+## Amendment 2026-12-26: cards without points, and the spelling of days
+
+- Status: proposed
+- Scope: version 1.0.2 of both parsers and the collector's overview reader.
+
+**Context.** The
+[second collection](../sources/mufg-card.md#2026-12-26-utc--first-collection)
+showed why two overviews and nine bills were refused: the two cards have no
+point table, and a usage day and a month note use other zeros than the reader
+expected.
+
+**Decision.**
+
+- `points` is `null` for a card without the point table. The parser then reports
+  the two payment amounts and no point balance, not a zero. The page function
+  returns `null` only when the page shows no link to the point pages
+  (`ポイント照会`) either. A table that is missing beside such a link has moved,
+  and the overview is refused, so a point balance does not vanish silently.
+- The month and the day of a usage day may have one digit, and the month of the
+  note may have a leading `０`. Both have one meaning in either form. The parser
+  gives the padded day and the note without its zero, so that a line keeps its
+  identity if the page changes the spelling. The stored projection keeps the
+  text as shown. Every other note and every overseas cell still refuses the
+  month.
+
+Results of 1.0.1 stay in use until 1.0.2 has read the same capture, because it
+only admits more pages. No snapshot policy pins a version, so no migration is
+needed
+([the rule](../parser-coverage.md#when-a-release-pins-its-parser-version)).

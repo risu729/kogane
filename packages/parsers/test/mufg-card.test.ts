@@ -149,9 +149,33 @@ test("unknown amounts stay unknown and swapped states or ambiguous days are refu
     ["ポイント", "2ポイント"],
     ["交換可能ポイント", ""],
     ["交換可能ポイント", "5円"],
-    null,
+    [],
+    "",
   ])
     expect(() => overview({ ...valid, points })).toThrow();
+  const { points: _points, ...without } = valid;
+  expect(() => overview(without)).toThrow();
+});
+
+test("a card without this provider's points reports its two amounts and no zero", () => {
+  const data = cardOverview();
+  expect(overview({ ...data, points: null }).observations).toEqual(
+    overview(data).observations.slice(0, 2),
+  );
+});
+
+test("a day without leading zeros and a month note with one are the same line", () => {
+  const data = confirmedUsage();
+  const [, ...cells] = data.rows[0]!;
+  const read = (day: string, note: string) =>
+    usage({ ...data, rows: [[day, ...cells.slice(0, 4), note, ...cells.slice(5)]] }).observations;
+  for (const day of ["2096/1/4", "2096/1/04", "2096/01/4"])
+    expect(read(day, "０１月分")).toEqual(read("2096/01/04", "１月分"));
+  expect(read("2095/12/31", "１０月分")).toMatchObject([
+    { asOf: "2095-12-31", extra: { _kogane: { note: "１０月分" } } },
+  ]);
+  for (const day of ["96/1/4", "2096/1/32", "2096/0/4", "2096/001/4", "2096/1", "2096/2/10"])
+    expect(() => read(day, "１月分")).toThrow();
 });
 
 test("only a known, non-empty confirmed detail can state purchases", () => {
@@ -182,7 +206,17 @@ test("only a known, non-empty confirmed detail can state purchases", () => {
     ["2096/01/01", "店", "１", "１", "2", "１月分", ...overseas],
     ["2096/01/01", "店", "１", "", "-2", "１月分", ...overseas],
     // A missing or another note is unread text and refuses the month.
-    ...["", "返品", "１３月分", "０月分", "1月分", "１月分 返品"].map(noted),
+    ...[
+      "",
+      "返品",
+      "１３月分",
+      "０月分",
+      "００月分",
+      "０１０月分",
+      "1月分",
+      "01月分",
+      "１月分 返品",
+    ].map(noted),
     // So does any overseas cell.
     ...overseas.map((_, filled) => [
       ...purchase,

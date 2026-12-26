@@ -59,6 +59,14 @@ function bill(value: unknown, expected: string) {
   return { scheduledOn: date(day), amount: quantity(amount!, "円") };
 }
 
+function exchangeable(value: unknown) {
+  const [name, points] = cells(value, 2);
+  check(name === "交換可能ポイント");
+  return quantity(points!, "ポイント");
+}
+
+// `points` is null for a card whose page has no point balance, as cards with
+// another company's reward program have.
 export function readMufgCardOverview(value: unknown) {
   const data = exact(value, ["card", "heading", "section", "headers", "bills", "points"]);
   check(data.heading === "請求額・利用明細照会" && data.section === "請求額一覧");
@@ -67,30 +75,30 @@ export function readMufgCardOverview(value: unknown) {
   const provisional = bill(data.bills[0], "未確定分");
   const confirmed = bill(data.bills[1], "確定分");
   check(provisional.scheduledOn > confirmed.scheduledOn);
-  const [name, points] = cells(data.points, 2);
-  check(name === "交換可能ポイント");
   return {
     card: cardAlias(data.card),
     confirmed,
     provisional,
-    points: quantity(points!, "ポイント"),
+    points: data.points === null ? null : exchangeable(data.points),
   };
 }
 
 function usage(value: unknown, scheduledOn: string) {
   // The ten cells follow the two header rows. A cell the row does not show is
   // projected as "". Every ordinary line seen counts "１" payment and notes a
-  // month ("１月分"), both in full-width digits. Any other note, and any
-  // overseas cell, was never seen filled, so a refund, a foreign purchase or a
-  // changed payment is refused, not misread.
+  // month, both in full-width digits. The day has no leading zeros ("2096/1/4")
+  // and the month of the note has one ("０１月分"), so both spellings are read.
+  // Any other note, and any overseas cell, was never seen filled, so a refund, a
+  // foreign purchase or a changed payment is refused, not misread.
   const [day, place, count, installment, amount, note, ...overseas] = cells(value, 10);
-  check(/^\d{4}\/\d{2}\/\d{2}$/u.test(day!));
-  const usedOn = day!.replaceAll("/", "-");
+  const parts = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/u.exec(day!);
+  check(parts);
+  const usedOn = [parts[1], parts[2]!.padStart(2, "0"), parts[3]!.padStart(2, "0")].join("-");
   check(parseLocalDate(usedOn) !== null && usedOn <= scheduledOn);
   check(place && count === "１" && installment === "");
-  check(/^(?:[１-９]|１[０-２])月分$/u.test(note!));
+  check(/^(?:０?[１-９]|１[０-２])月分$/u.test(note!));
   check(overseas.every((cell) => cell === ""));
-  return { usedOn, place, amount: quantity(amount!, ""), note: note! };
+  return { usedOn, place, amount: quantity(amount!, ""), note: note!.replace(/^０/u, "") };
 }
 
 // Only the first, domestic one-payment layout is understood. The browser
