@@ -140,8 +140,11 @@ It holds no value of the page.
 - A table row starts with how often it occurs and whether it is shown. A cell
   starts with `th:` or `td:`. Its column and row span and its controls follow,
   when it has any.
+- Of an address only the host and path stay, and only the scheme when it is not
+  a web address.
 - `found` is `no-answer` when the page did not answer within a second, and
-  `failed` when it could not be read, for example during a navigation.
+  `failed` when it could not be read, for example during a navigation. The
+  failed step's `durationMs` includes this second.
 
 A `login-rejected` writes no such line, because the page stated its reason.
 

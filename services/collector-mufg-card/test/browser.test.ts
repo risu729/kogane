@@ -605,10 +605,11 @@ test("a browser without a tab is closed again", async () => {
 describe("a page that is not understood", () => {
   test("after the sign-in is described in known words only", async () => {
     pages[ACTION] =
-      `<title>山田 太郎 様 1985</title><h1 class="title2"><img alt="山田 太郎 様への重要なお知らせ"></h1>
-      <p>会員番号 1234-5678 の会員情報をご確認ください</p><p>syntheticuser1985</p>
+      `<title>山田 太郎 様 1985</title><img name="body"><h1 class="title2"><img alt="山田 太郎 様への重要なお知らせ"></h1>
+      <p>会員番号 1234-5678 の会員情報をご確認ください</p>
+      <p>重要なお知らせです。お客様情報の登録をお願いします</p><p>syntheticuser1985</p>
       <a href="/newsplus/change12345.html?id=syntheticuser">syntheticuser1985 の変更</a>
-      <iframe src="https://frame.invalid/a?b=synthetic"></iframe>
+      <iframe src="https://frame.invalid/a?b=synthetic"></iframe><iframe src="data:text/html,YAMADA"></iframe>
       <form id="next" method="post" action="/newsplus/next.html?sid=synthetic">
         <input name="action" type="checkbox" value="山田"><input name="webId" value="syntheticuser">
         <input type="image" alt="次へ進む"><button name="later">あとで</button></form>`;
@@ -622,10 +623,15 @@ describe("a page that is not understood", () => {
         page: "www2.cr.mufg.jp/newsplus/loginaction.html",
         found: {
           title: "x #",
-          headings: ["h1.title2: x重要xお知らせ"],
-          text: ["会員番号 #-# x会員情報xご確認ください", "x# x変更", "あとで"],
+          headings: [[1, "title#", "x重要xお知らせ"]],
+          text: [
+            "会員番号 #-# x会員情報xご確認ください",
+            "重要xお知らせx。お客x登録xお願いx",
+            "x# x変更",
+            "あとで",
+          ],
           links: [["x# x変更", "www2.cr.mufg.jp/newsplus/change#.html"]],
-          frames: ["frame.invalid/a"],
+          frames: ["frame.invalid/a", "data:"],
           forms: [["next", "post", "www2.cr.mufg.jp/newsplus/next.html"]],
           controls: [
             [0, "action", "checkbox", "shown", ""],
@@ -646,7 +652,14 @@ describe("a page that is not understood", () => {
       rows:
         HOLDER +
         usageRow([day!, "架空店 ２", count!, installment!, "-1,200", "年会費（１２月分）"]) +
-        usageRow(["2097/01/01", '<a href="#">架空の店</a>', "３", installment!, "300", "架空"]),
+        usageRow([
+          "2097/01/01",
+          '<a href="javascript:show(&quot;SYNTHSTORE&quot;,&quot;4,980&quot;)">架空の店</a>',
+          "３",
+          installment!,
+          "300",
+          "架空",
+        ]),
     });
     const run = await collect(new Date().toISOString(), [connection], () => open(), false);
     expect(run.cards[0]!.months[0]).toEqual({
@@ -666,7 +679,7 @@ describe("a page that is not understood", () => {
       [1, "shown", "td:#/#/#", "td:x ＃", "td:＃|", "td:", "td:-#", ["td:年会費（＃月分）", 3, 1]],
       [1, "shown", "td:#/#/#", ["td:x", 1, 1, "a"], "td:＃|", "td:", "td:#", ["td:x", 3, 1]],
     ]);
-    expect(JSON.stringify(structures)).not.toMatch(/架空|1,200|2096|2097|99XX/u);
+    expect(JSON.stringify(structures)).not.toMatch(/架空|SYNTH|980|1,200|2096|2097|99XX/u);
   });
 
   test("as an overview keeps the labels and drops the card", async () => {
@@ -686,7 +699,7 @@ describe("a page that is not understood", () => {
     });
     const text = JSON.stringify(structures);
     for (const name of [
-      "h2.h2: 請求額一覧",
+      '[2,"h#","請求額一覧"]',
       "th:カード番号",
       "td:カード番号",
       "th:交換可能ポイント",

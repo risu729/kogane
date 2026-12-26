@@ -230,8 +230,10 @@ or month write one `structure` line:
   headings, labels and links as text and relied on the redaction of ADR 0135.
   The review showed that a name before `様`, a card name, a linked place and a
   login ID with digits still got through, so nothing is kept by default.
-- Names and addresses from the markup (fields, forms, links) do pass that
-  redaction, with the login's own values, and lose their numbers.
+- Names from the markup (fields, forms, a heading's class) and web addresses
+  pass that redaction, with the login's own values, and lose their numbers and
+  queries. Of any other address only the scheme stays, because a `javascript:`
+  link can carry a line's values.
 - It names the parts of a view that the reader refuses, found by putting each
   part alone into a view the reader accepts. The reader itself is unchanged, so
   the parsers keep their version.
@@ -240,5 +242,5 @@ or month write one `structure` line:
   page send its form.
 
 **Consequences.** A word the list lacks shows as `x`, so a new page can need a
-longer list before it can be read. A field name or an address that holds a
-person's name would be logged. The pages seen so far have none.
+longer list before it can be read. A name or an address in the markup that holds
+a person's name would be logged. The pages seen so far have none.

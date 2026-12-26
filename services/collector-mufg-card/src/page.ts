@@ -1,7 +1,7 @@
 // Functions executed in the provider's pages. Each is self contained: no
 // import or Worker closure may be referenced, even after bundling. The two
-// readers return the labelled cells of the projection; nothing else returns
-// page text, and no function returns a card name, a card number, the
+// readers return the labelled cells of the projection, and `outline` returns
+// known words and addresses. Nothing else returns page text, and no function returns a card name, a card number, the
 // cardholder's name or the bank.
 
 type Phase = "ready" | "challenge" | "unsupported";
@@ -521,8 +521,8 @@ export function readMonth(month: string): unknown {
 export function outline(): unknown {
   const words = `
     My Digital Connect|ログインID|ログイン|ログアウト|パスワード|パスキー|暗証番号|認証番号|認証コード
-    |ワンタイム|セキュリティ|本人確認|本人認証|認証|会員番号|会員情報|会員規約|会員|客さま情報|客さま|客様情報
-    |客様|メールアドレス|メール|電話番号|携帯電話|携帯|自宅|勤務先|住所|氏名|名前|生年月日|職業|年収|国籍|在留期間
+    |ワンタイム|セキュリティ|本人確認|本人認証|認証|会員番号|会員情報|会員規約|会員|客さま情報|客さま
+    |客|メールアドレス|メール|電話番号|携帯電話|携帯|自宅|勤務先|住所|氏名|名前|生年月日|職業|年収|国籍|在留期間
     |在留カード|在留|取引目的|取引|利用目的|目的|法令|法律|犯罪収益|マイナンバー|本人|家族|届出|届け出|申告|回答
     |知らせ|重要|案内|願い|注意|規約|特約|改定|改訂|同意|承諾|確認事項|確認|登録情報|登録型リボ|楽Ｐａｙ
     |未登録|登録済み|登録済|登録|変更|更新|設定|選択|入力|送信|申込|手続き|手続|サービス|利用|停止|制限|再開|終了
@@ -550,7 +550,7 @@ export function outline(): unknown {
       ),
   ) as [RegExp, RegExp];
   // Method syntax for the reason given in `readOverview`.
-  const { say, value, tag, shown, every, spoken, address } = {
+  const { say, value, level, shown, every, spoken, address } = {
     say(text: string, known: RegExp): string {
       return text
         .replace(/\s+/gu, " ")
@@ -568,9 +568,14 @@ export function outline(): unknown {
       const all = say(text, wide);
       return all.includes("x") ? say(text, narrow) : all;
     },
-    tag(element: Element): string {
-      const [first] = element.classList;
-      return element.tagName.toLowerCase() + (first ? "." + first : "");
+    /** The level of a heading, or its kind, and its first class. */
+    level(element: Element): [number | string, string] {
+      const name = element.tagName.toLowerCase();
+      const [first = ""] = element.classList;
+      return [
+        /^h[1-4]$/u.test(name) ? Number(name[1]) : name,
+        /^[a-z][\w-]*$/iu.test(first) ? first : "",
+      ];
     },
     shown(element: Element): boolean {
       return element.getClientRects().length > 0;
@@ -585,7 +590,10 @@ export function outline(): unknown {
     },
     address(from: string | null): string {
       try {
-        return from ? new URL(from, document.baseURI).href : "";
+        if (!from) return "";
+        const url = new URL(from, document.baseURI);
+        // Another scheme, such as `javascript:`, can carry what the page shows.
+        return /^https?:$/u.test(url.protocol) ? url.href : url.protocol;
       } catch {
         return "";
       }
@@ -594,14 +602,14 @@ export function outline(): unknown {
   const forms = Array.from(document.querySelectorAll("form"));
   const inCells = new Set(every("td").flatMap((cell) => cell.innerText.split(/[\n\t]/u)));
   return {
-    title: say(document.title, wide),
+    title: say(document.querySelector("title")?.textContent ?? "", wide),
     headings: every("h1, h2, h3, h4, legend, caption")
       .slice(0, 40)
-      .map((element) => tag(element) + ": " + spoken(element)),
+      .map((element) => [...level(element), spoken(element)]),
     // Lines outside table cells. One without a known word says nothing.
     text: [
       ...new Set(
-        document.body.innerText
+        (document.querySelector("body")?.innerText ?? "")
           .split(/[\n\t]/u)
           .filter((line) => !inCells.has(line))
           .map((line) => say(line, wide)),
@@ -622,7 +630,7 @@ export function outline(): unknown {
     // Read through attributes: a control's name can hide a property of its form.
     forms: forms.map((form) => [
       form.getAttribute("id") ?? form.getAttribute("name") ?? "",
-      form.getAttribute("method") ?? "",
+      /^(?:get|post)$/iu.exec(form.getAttribute("method") ?? "")?.[0] ?? "",
       address(form.getAttribute("action")),
     ]),
     controls: Array.from(

@@ -66,8 +66,8 @@ function step<T>(
 function redacted(value: unknown, secrets: readonly string[]): unknown {
   if (typeof value === "string") {
     const url = /^https?:/u.test(value) ? redactUrl(value, undefined, secrets) : undefined;
-    const text = url ? url.host + url.path : (redactText(value, secrets) ?? "");
-    return text.replace(/[0-9]{2,}/gu, "#");
+    const text = url ? url.path : (redactText(value, secrets) ?? "");
+    return (url?.host ?? "") + text.replace(/[0-9０-９]+/gu, "#");
   }
   if (Array.isArray(value)) return value.map((item) => redacted(item, secrets));
   if (typeof value === "object" && value !== null)
