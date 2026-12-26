@@ -45,6 +45,7 @@ for (const worker of workers) {
 const READ_FROM_RECLUDAT = new Set([
   "kogane-jal-mileage-bank-collector",
   "kogane-mufg-card-collector",
+  "kogane-prestia-bank-collector",
   "kogane-recruit-collector",
   "kogane-smart-ex-collector",
   "kogane-sumishin-sbi-bank-collector",

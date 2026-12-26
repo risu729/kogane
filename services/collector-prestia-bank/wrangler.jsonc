@@ -6,9 +6,6 @@
   "compatibility_flags": ["nodejs_compat"],
   "account_id": "59ea63cc00914b30ca410b062ae2bb7f",
   "preview_urls": false,
-  "secrets": {
-    "required": ["PRESTIA_BANK_USER_ID", "PRESTIA_BANK_PASSWORD"],
-  },
   "triggers": { "crons": [] },
   "observability": { "enabled": true, "issues": { "enabled": true } },
   "r2_buckets": [{ "binding": "DATA", "bucket_name": "kogane-raw-evidence" }],
@@ -19,6 +16,19 @@
       "database_id": "b335a887-250d-45c9-bd72-af83f35fdc60",
     },
   ],
+  // The vault finds the login by the sign-in page's address (ADR 0160).
+  "services": [
+    {
+      "binding": "LOGIN",
+      "service": "recludat-vault",
+      "entrypoint": "KoganeLogin",
+      "props": {
+        "consumer": "kogane",
+        "url": "https://mlogin.smbctb.co.jp/ib/portal/POSNIN1prestiatop.prst?LOCALE=ja_JP",
+      },
+    },
+  ],
+  "oidc_tokens": [{ "binding": "IDENTITY", "audience": "recludat-vault/kogane-login-v1" }],
   "vars": {
     "RELEASE_SHA": "",
     "COLLECTOR_SCHEMA_VERSION": "prestia-bank-collector-v1",

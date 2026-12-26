@@ -503,7 +503,8 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   `collect` operations, and `accounts` and `histories` counts;
 - Sony Bank: every request, under its diagnostic stage (`realised-gains` and
   `documents` for the supplements);
-- PRESTIA bank: every request inside one `collect` operation;
+- PRESTIA bank: the read of the login as `recludat-login`, then every request
+  inside one `collect` operation;
 - Money Forward: every request, under its stage, inside one `collect`
   operation, and `account-details`, `monthly-fragments`, `asset-histories` and
   `links` counts;

@@ -121,7 +121,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   requested on 2026-11-09, was published on 2026-11-12 after the missing ingest
   route was applied ([#1270](https://github.com/risu729/kogane/issues/1270);
   [ops API](ops-api.md#enabling-collector-execution-adr-0048)). Its daily 06:30
-  JST job was enabled on 2026-12-10 UTC.
+  JST job was enabled on 2026-12-10 UTC. It reads its login from
+  [Recludat](adr/0160-collector-logins-from-recludat.md).
   Savings activity (180 days) and the statement PDFs (every month since the
   accounts opened) are parsed as movements, one shown row per movement.
   See [ADR 0042](adr/0042-prestia-bank-worker.md), the

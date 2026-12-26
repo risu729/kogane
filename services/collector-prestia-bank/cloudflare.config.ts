@@ -21,8 +21,16 @@ export default defineConfig({
       RELEASE_SHA: bindings.text(legacyConfig.vars.RELEASE_SHA),
       COLLECTOR_SCHEMA_VERSION: bindings.text("prestia-bank-collector-v1"),
       PRESTIA_BANK_USER_AGENT: bindings.text(legacyConfig.vars.PRESTIA_BANK_USER_AGENT),
-      PRESTIA_BANK_USER_ID: bindings.secret(),
-      PRESTIA_BANK_PASSWORD: bindings.secret(),
+      // The vault finds the login by the sign-in page's address (ADR 0160).
+      LOGIN: bindings.worker({
+        worker: "recludat-vault",
+        exportName: "KoganeLogin",
+        props: {
+          consumer: "kogane",
+          url: "https://mlogin.smbctb.co.jp/ib/portal/POSNIN1prestiatop.prst?LOCALE=ja_JP",
+        },
+      }),
+      IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
       DATA: bindings.r2({ name: "kogane-raw-evidence" }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",
