@@ -54,6 +54,17 @@ left:
   log's list of words. Up to now it came for this login only, in two runs of
   three.
 
+A fourth requested run at 15:40 UTC stored the second card's overview and all
+its bills but the older one with the unread `支払回数`. That cell holds none of
+the payment words the log knows; the bill's `リボ払い` row has figures. The
+third login met the same page again. With more known words the log now shows
+what it says: something `不正` was detected (`検知`), the connection was cut
+(`通信…遮断しました`), and one is asked to access again (`再度アクセス`). So it
+is a protection of the provider, not a page the collector fails to read. What
+sets it off is not known. It came in three runs of four, only for this login,
+which is also always the last of the three. The run does nothing about it and
+reports `access-refused`.
+
 The schedule stays disabled until all three cards are read.
 
 ## 2026-12-24 UTC — sign-in form and 16 months

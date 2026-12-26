@@ -12,6 +12,7 @@ export type Failure =
   | "login-rejected"
   | "login-unconfirmed"
   | "verification-required"
+  | "access-refused"
   | "navigation-failed"
   | "inquiry-unsupported"
   | "total-mismatch"
@@ -33,6 +34,7 @@ const STOP: ReadonlySet<Failure> = new Set([
   "login-form-unsupported",
   "login-unconfirmed",
   "verification-required",
+  "access-refused",
   "run-deadline",
 ]);
 

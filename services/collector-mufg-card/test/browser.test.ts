@@ -473,6 +473,24 @@ test("a dialog does not hold up the pages", async () => {
   await session.close();
 });
 
+test("the provider's notice of a cut connection is told apart from an unknown page", async () => {
+  const notice = "<h1>エラー</h1><p>不正な架空を検知したため、\n通信を遮断しました。</p>";
+  const kept = pages;
+  pages = { ...kept, [ACTION]: notice };
+  const session = await open();
+  expect(await code(session.signIn())).toBe("access-refused");
+  expect(posts).toHaveLength(3);
+  await session.close();
+  pages = { ...kept, [INQUIRY + "index.html"]: notice };
+  const later = await member();
+  expect(await code(later.overview())).toBe("access-refused");
+  await later.close();
+  pages = { ...kept, [ACTION]: "<p>不正な利用を検知した場合</p><p>通信を遮断しました</p>" };
+  const other = await open();
+  expect(await code(other.signIn())).toBe("login-unconfirmed");
+  await other.close();
+}, 60_000);
+
 test("a CAPTCHA that a press puts into the page stops the other logins too", async () => {
   pages[INQUIRY + "index.html"] =
     overviewPage() +
