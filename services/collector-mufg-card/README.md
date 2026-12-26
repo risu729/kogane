@@ -186,7 +186,8 @@ because repeated wrong passwords can lock the login.
    new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one collection for `mufg-card` and each `job`. The first one, on
+   and request one collection for `mufg-card` and each `job`, one at a time and
+   well apart. The first one, on
    2026-12-26, showed that a sign-in from Browser Run is accepted, but did not
    read every card
    ([what it found](../../docs/sources/mufg-card.md#2026-12-26-utc--first-collection)).

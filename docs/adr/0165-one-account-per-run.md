@@ -62,13 +62,25 @@ Recruit and Ponta are two jobs already.
 My Digital Connect runs at 06:45, 07:30 and 08:15 JST. The login that was cut
 off has the first time, so that nothing signs in before it. This replaces its
 [hold](0148-mufg-card.md#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold).
-CORE 0195 adds the two new jobs, disabled.
+CORE 0195 adds the two new jobs, disabled. The enabled job read two cards before
+the release and reads one after it, so right after the release both new jobs are
+enabled.
 
 ## Consequences
 
 - A failed account is a failed job with its own line, history and request.
 - The source's unpublished data and usage checks stand on the line of each of
-  its enabled jobs, because a stored unit does not name a job.
+  its enabled jobs, because a stored unit does not name a job. So a card whose
+  checks no run could read for 35 days, or ever, makes the jobs of the other
+  cards `degraded` as well. Only its own job is `failing`.
+- Two jobs of a source that come due at the same instant, because a maintenance
+  window ends or their times were set alike, meet at the lease. One runs, the
+  other fails as `collection_busy` and waits for its next time or a request. It
+  is not started right after the first, which is what this decision avoids.
+- A request stored without a job before the release, for a source that then has
+  several, ends as `collection_unsupported`. Nothing is contacted.
+- A Processor older than this change ignores the job of a request and would
+  start `mufg-card` for every card. Roll the App back with it, or before it.
 - A failed job stays `failing` until its next scheduled run succeeds. A
   requested run in between does not clear it.
 - Another login needs a PR (a job, a trigger and the hash) before the vault

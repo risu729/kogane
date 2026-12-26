@@ -340,6 +340,17 @@ test("a request that names a job starts that account's connection only", async (
   });
 });
 
+test("a stored request without a job is declined once its source has several", async () => {
+  const w = world({ connections: [COLLECT, { ...COLLECT, connectionId: "synthetic-2" }] });
+  const operationId = await collect(w);
+  expect(await w.tick(T0 + MINUTE)).toMatchObject({ declined: 1 });
+  expect(w.calls).toEqual([]);
+  expect((await read(w, operationId)).execution).toMatchObject({
+    state: "unsupported",
+    reasonCode: "collection_unsupported",
+  });
+});
+
 test("a throwing import leaves collected publication tracking able to finish", async () => {
   const w = world();
   const operationId = await collect(w);

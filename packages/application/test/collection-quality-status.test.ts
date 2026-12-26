@@ -1394,6 +1394,36 @@ describe("usage checks (ADR 0152)", () => {
     expect((await line(store, "sony-bank")).uncollectedUse).toBeUndefined();
   });
 
+  test("an account no run could read degrades every enabled job of its source", async () => {
+    const store = new QualityStore();
+    store.db.run(
+      "UPDATE collection_schedules SET enabled=1 WHERE id IN ('mufg-card','mufg-card-2')",
+    );
+    const checks = USAGE_CHECKS["mufg-card"]!.slice(0, 1);
+    const { check } = checks[0]!;
+    const states = async () =>
+      (await status(store, (source) => (source === "mufg-card" ? checks : []))).sources
+        .filter((entry) => entry.source === "mufg-card")
+        .map((entry) => [entry.job, entry.state]);
+    await answered(
+      store,
+      at(19),
+      { [`${check}/a`]: "unused", [`${check}/b`]: "unreadable" },
+      "mufg-card",
+    );
+    expect(await states()).toEqual([
+      ["mufg-card", "degraded"],
+      ["mufg-card-2", "degraded"],
+      ["mufg-card-3", "disabled"],
+    ]);
+    await answered(store, at(20), { [`${check}/b`]: "unused" }, "mufg-card");
+    expect(await states()).toEqual([
+      ["mufg-card", "ok"],
+      ["mufg-card-2", "ok"],
+      ["mufg-card-3", "disabled"],
+    ]);
+  });
+
   test("the view reads the real sources' checks when it is given none", async () => {
     const store = new QualityStore();
     const read = async () =>

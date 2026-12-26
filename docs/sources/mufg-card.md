@@ -69,7 +69,8 @@ run reported `login-unconfirmed`; since then such a page has its own code,
 The daily job started on 2026-12-26 UTC with the two other logins. The owner
 chose at 21:04 UTC to try the third at another time. Each login now has a job of
 its own ([ADR 0165](../adr/0165-one-account-per-run.md)), 45 minutes apart, and
-that one runs first.
+the third login has the first time of the day. The two new jobs are enabled
+after the release that adds them.
 
 ## 2026-12-24 UTC — sign-in form and 16 months
 

@@ -388,7 +388,8 @@ unpaged; the fields below are its. The rules, as the code applies them:
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
   published parse with no observation (#450) is published and not listed.
 - `uncollectedUse`, on a job whose source has
-  [usage checks](#usage-checks-adr-0152), lists those that do not read unused:
+  [usage checks](#usage-checks-adr-0152), lists those that do not read unused,
+  for a source with several jobs those of all its accounts on each of them:
   `in_use` (until a run reads it as unused), `unreadable` (the newest run could
   not tell), or `overdue` (none could tell for more than 35 Asia/Tokyo days, or
   ever), with `checkedAt` and the issue to take up. The summary names the checks

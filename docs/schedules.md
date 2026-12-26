@@ -14,7 +14,7 @@ view instead of combining this page's receipts by hand:
 top of `/collection-quality`. It reads the same receipts from CORE, counts
 failures since the newest success, and treats a failed receipt that a successful
 collection (fetch run) of the same source followed before the next receipt as
-recovered
+recovered, unless the source has a job for each of several accounts
 ([collection](collection.md#is-anything-stuck-the-collection-status-view)).
 
 Save a daily time/weekdays or an interval and enable/disable the job. A daily

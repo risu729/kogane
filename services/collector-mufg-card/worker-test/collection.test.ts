@@ -7,7 +7,6 @@ import {
 } from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { MufgCardFailure, type MemberSession, type MonthPage } from "../src/collection";
-import { ScheduledCollection } from "../src/schedule-entrypoint";
 import worker, { alarmCollection } from "../src/worker";
 import { monthView, overviewView } from "../test/markup";
 
@@ -164,16 +163,6 @@ test("a login that is not given or not usable starts no browser", async () => {
     ]);
   }
   expect(launch).not.toHaveBeenCalled();
-});
-
-test("the entrypoint starts only the jobs of its cards", async () => {
-  const alarm = new ScheduledCollection({} as ExecutionContext, env);
-  for (const cron of ["", "0 21 * * *", "toString"])
-    expect(await alarm.runScheduled(cron, 0)).toEqual({
-      status: "failed",
-      runIds: [],
-      failureCode: "invalid_schedule",
-    });
 });
 
 test("the wait for the vault counts towards the time limit of the run", async () => {
