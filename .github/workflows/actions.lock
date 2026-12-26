@@ -31,6 +31,9 @@ workflows:
         - 'jdx/mise-action@v5.7.0'
         - 'risu729/repo-checks@v12.2.0'
     '.github/workflows/rollback.yml': []
+    '.github/workflows/sumishin-sbi-bank-key.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/mise-action@v5.7.0'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
