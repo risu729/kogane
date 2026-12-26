@@ -956,8 +956,8 @@ passkey signature from Recludat
 ([ADR 0160](adr/0160-collector-logins-from-recludat.md)) in a fresh Browser Run
 session and reads the
 [member inquiry](sources/wester.md#13-2026-12-21-utc--wester-points-member-inquiry).
-CORE 0169 seeds a disabled daily job at 07:50 JST. A verification request stops
-the run.
+The daily job runs at 07:50 JST, enabled on 2026-12-25 UTC after a requested
+run; CORE 0169 seeded it disabled. A verification request stops the run.
 
 Terminal source `wester-points` registers under CORE source `wester`. Producer
 `collector-wester-points` publishes one unit, `points-balance`, with one
@@ -965,6 +965,8 @@ sanitized JSON projection, `points-balance.json`. When the page shows
 something the collector does not know, the run fails with `limited-points` or
 `unknown-section`, so a scheduled run reports it
 ([ADR 0145](adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
+Each run also answers the [usage check](adr/0152-usage-checks.md)
+`limited-points`.
 
 ### Yodobashi Gold Point (`services/collector-yodobashi`, `kogane-yodobashi-collector`)
 

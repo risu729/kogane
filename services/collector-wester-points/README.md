@@ -39,12 +39,12 @@ ended. Every later one is stopped
 signature in the usual text forms, and of requests to the sign-in host that it
 cannot read, one may leave for each address. It covers this tab only.
 
-The Processor owns the schedule. CORE 0169 seeds a **disabled** daily job at
-07:50 JST (`50 22 * * *` in UTC). Requests use the same `ScheduledCollection`
-entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
-is limited to 20 seconds. Later than 240 seconds after the run began, neither
-the sign-in nor the reading starts. Logs contain closed codes and a redacted
-trace; the member's name never leaves the page.
+The Processor owns the schedule: daily at 07:50 JST (`50 22 * * *` in UTC),
+enabled on 2026-12-25 UTC. CORE 0169 seeded it disabled. Requests use the same
+`ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is
+public. Each page wait is limited to 20 seconds. Later than 240 seconds after
+the run began, neither the sign-in nor the reading starts. Logs contain closed
+codes and a redacted trace; the member's name never leaves the page.
 
 ## What gets stored
 
@@ -81,7 +81,7 @@ Every stored run also reports the usage check `limited-points`
 zero, `in_use` with the failure of that name, `unreadable` after any other
 failure.
 
-## First production check
+## Production check
 
 1. Check that the release applied the
    [ingest bootstrap](../../infra/bootstrap/ingest-clients.sql).
@@ -94,9 +94,9 @@ failure.
    and request one `collect` for `wester`. The first one with the
    passkey, on 2026-12-25,
    [signed in without a code](../../docs/sources/wester.md#15-2026-12-25-utc--first-sign-in-from-browser-run).
-   If a run is asked for one, stop and keep the schedule disabled.
-3. Check registration, publication and the balance in READ, then enable the
-   schedule. Report only counts, stages and closed codes.
+   If a run is asked for one, stop and disable the schedule.
+3. Check registration, publication and the balance in READ. Enable the schedule
+   again if it was disabled. Report only counts, stages and closed codes.
 
 ## Local verification
 
