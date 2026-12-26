@@ -737,6 +737,6 @@ for current behavior.
   and rollback of a parser release go, and their four tables in a later
   migration
 - [ADR 0163 – Read the WESTER point history by month](0163-wester-point-history.md)
-  — proposed until the PR merges. The page's own search is pressed for each
+  — accepted. The page's own search is pressed for each
   month, a month captured again replaces its rows, and the sign alone says
   whether points came or went.
