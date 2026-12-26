@@ -142,18 +142,23 @@ personal data and every number from them first.
   `day-after-payment`. It is empty when only the parts together are refused, for
   example a payment day in another month than the one asked for.
 - `found` has the title, headings, lines, links, frames, forms, controls and
-  tables. A number of any length is `#`, or `＃` in full-width digits. Only the
-  code after `エラーコード`, `エラー番号`, `エラー` or `error code` keeps its
-  digits.
+  tables. A number of any length is `#`, or `＃` in full-width digits. Only a
+  code after `エラー` or `error code` keeps its digits.
 - `<text>` stands for a value whose label says who, where or which card, such as
-  `ご利用店名`, `カード番号`, `氏名` or `お支払方法`, and for a table cell
-  without a label. The same value is `<secret>` wherever else the page shows it,
-  like the login's own values. `<name>`, `<address>`, `<email>` and `<token>`
+  `ご利用店名`, `カード番号`, `氏名` or `お支払方法`, and for a table cell that
+  nothing names. The label is the head of the table, the `dt`, the first of two
+  cells, or what stands before a colon or up to three lines above. A sentence is
+  no such value.
+- `<secret>` is a login's value, or a value with such a label or before `様`
+  where the page shows it again. `<name>`, `<address>`, `<email>` and `<token>`
   were found by their form.
-- What the table cells say is in `tables` only.
+- The lines leave out table cells and the options of a select. A cell with a
+  form, a heading or another table is empty in `tables`, and its text is in the
+  lines.
 - A table row starts with how often it occurs and whether it is shown. A cell
   starts with `th:` or `td:`. Its column and row span and its controls follow,
-  when it has any.
+  when it has any. `moreRows` counts the kinds of rows after the 25th and the
+  rows after the 300th.
 - Of an address the path stays for the two provider hosts, without its numbers.
   A part of it with other characters than ASCII letters, digits, `_`, `.` and
   `-`, or with a login's value, is `*`. Any other host is `other-host`. Of an

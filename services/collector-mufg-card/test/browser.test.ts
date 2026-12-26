@@ -686,6 +686,8 @@ describe("a page that is not understood", () => {
       <p>お住所</p><p>架空町１－２－３</p>
       <p>不正なアクセスです</p><p>重要なお知らせです。お客様情報の登録をお願いします</p>
       <p>syntheticuser1985</p><p>担当 山田太郎</p>
+      <dl><dt>会員名</dt><dd>カクウ</dd><dd><a href="/newsplus/a.html">架空ハナコ</a></dd></dl>
+      <p>表示の切替</p><select><option>架空ゴールド</option></select>
       <a href="/newsplus/show('SYNTH','4,980')">あとで</a>
       <a href="/newsplus/change12345.html?id=syntheticuser">syntheticuser1985 の変更</a>
       <iframe src="https://frame.invalid/a?b=synthetic"></iframe><iframe src="data:text/html,YAMADA"></iframe>
@@ -712,16 +714,19 @@ describe("a page that is not understood", () => {
             "重要なお知らせです。お客様情報の登録をお願いします",
             "<secret>#",
             "担当 <secret>",
+            "会員名",
             "あとで <secret># の変更",
             "あとで",
           ],
           links: [
+            ["<text>", "www2.cr.mufg.jp/newsplus/a.html"],
             ["あとで", "www2.cr.mufg.jp/newsplus/*"],
             ["<secret># の変更", "www2.cr.mufg.jp/newsplus/change#.html"],
           ],
           frames: ["other-host", "data:"],
           forms: [["next", "post", "www2.cr.mufg.jp/newsplus/next.html"]],
           controls: [
+            [-1, "", "select-one", "shown", ""],
             [0, "action", "checkbox", "shown", ""],
             [0, "webId", "text", "shown", ""],
             [0, "", "image", "shown", "次へ進む"],
@@ -818,13 +823,19 @@ describe("a page that is not understood", () => {
 
   test("laid out in a table keeps its text", async () => {
     pages[ACTION] =
-      `<table><tr><td><h1>エラー</h1>不正な架空を検知しました。<br>エラーコード：AB-0123</td></tr></table>`;
+      `<table><tr><td><h1>エラー</h1>不正な架空を検知しました。<br>エラーコード：AB-0123</td></tr></table>
+      <table><tr><th>カード名称</th><td><form>架空ゴールド <button>変更</button></form></td></tr></table>
+      <table hidden><tr><td>金額</td><td><script>const name = "架空花子";</script>300</td></tr></table>`;
     const session = await open();
     expect(await code(session.signIn())).toBe("login-unconfirmed");
     await session.close();
     expect(structures[0]!["found"]).toMatchObject({
-      text: ["エラー", "不正な架空を検知しました。", "エラーコード：AB-0123"],
-      tables: [{ rows: [[1, "shown", "td:"]] }],
+      text: ["エラー", "不正な架空を検知しました。", "エラーコード：AB-0123", "<text>"],
+      tables: [
+        { rows: [[1, "shown", "td:"]] },
+        { rows: [[1, "shown", "th:カード名称", ["td:<text>", 1, 1, "button"]]] },
+        { rows: [[1, "hidden", "td:金額", "td:#"]] },
+      ],
     });
   });
 });

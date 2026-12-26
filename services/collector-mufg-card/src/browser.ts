@@ -25,7 +25,7 @@ import {
   signInState,
   unconfirmedUse,
 } from "./page";
-import { describeOutline, HOSTS, pageAddress } from "./structure";
+import { describeOutline, fromMarkup, HOSTS } from "./structure";
 
 /** The brand is chosen in the address; without it a fresh browser first gets
  * a page that asks for the service logo. */
@@ -92,7 +92,7 @@ function describer(
       structure({
         at,
         ...detail,
-        page: pageAddress(page.url(), secrets),
+        page: fromMarkup(page.url(), secrets),
         found: typeof found === "string" ? found : describeOutline(found, secrets),
       });
     } catch {

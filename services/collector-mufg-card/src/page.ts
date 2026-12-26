@@ -545,12 +545,20 @@ export function readMonth(month: string): unknown {
 /** What a page that was not understood is made of (ADR 0148). The texts are the
  * page's own: only `describeOutline` may turn them into a log line. */
 export function outline(): Outline {
-  /** A cell that holds a part of the page and not a value. */
+  /** What makes a cell a part of the page and not only a value. */
   const parts = "table, form, h1, h2, h3, h4";
   // Method syntax for the reason given in `readOverview`.
-  const { text, level, shown, every, spoken, address, described } = {
-    text(said: string | null | undefined): string {
-      return (said ?? "").replace(/\s+/gu, " ").trim().slice(0, 300);
+  const { text, said, level, shown, every, spoken, address, values } = {
+    text(from: string | null | undefined): string {
+      return (from ?? "").replace(/\s+/gu, " ").trim().slice(0, 300);
+    },
+    /** An element that is not shown would give its scripts as its text. */
+    said(element: HTMLElement): string {
+      if (element.getClientRects().length || !element.querySelector("script, style"))
+        return element.innerText;
+      const copy = element.cloneNode(true) as HTMLElement;
+      for (const code of Array.from(copy.querySelectorAll("script, style"))) code.remove();
+      return copy.textContent ?? "";
     },
     /** The level of a heading, or its kind, and its first class. */
     level(element: Element): [number | string, string] {
@@ -570,7 +578,7 @@ export function outline(): Outline {
       );
     },
     spoken(element: HTMLElement): string {
-      return text(element.innerText || element.querySelector("img")?.alt);
+      return text(said(element) || element.querySelector("img")?.alt);
     },
     address(from: string | null): string {
       try {
@@ -582,79 +590,24 @@ export function outline(): Outline {
         return "";
       }
     },
-    /** The rows of a table, each value with what its head cells say. */
-    described(table: HTMLTableElement): Outline["tables"][number]["rows"] {
-      const taken = new Set<string>();
-      const above: { said: string; colSpan: number }[][] = [];
-      return Array.from(table.rows)
-        .slice(0, 300)
-        .map((row, line) => {
-          const beside: string[] = [];
-          // Only a row of heads names the cells below it.
-          const names = !Array.from(row.cells).some(
-            (cell) => cell.tagName !== "TH" && cell.innerText.trim(),
-          );
-          let column = 0;
-          const cells = Array.from(row.cells, (cell) => {
-            while (taken.has(`${line},${column}`)) column += 1;
-            const head = cell.tagName === "TH";
-            const first = column;
-            const width = Math.min(cell.colSpan, 50);
-            for (let down = 0; down < Math.min(cell.rowSpan, 300); down += 1)
-              for (let right = 0; right < width; right += 1)
-                taken.add(`${line + down},${first + right}`);
-            column += width;
-            // A head cell over a part of this cell does not name all of it.
-            const over = Array.from({ length: width }, (_, right) => above[first + right] ?? [])
-              .flat()
-              .filter(({ colSpan }) => colSpan >= width);
-            const heads = [...beside, ...over.map(({ said }) => said)].filter(Boolean);
-            const lone = row.cells.length === 2 && !row.querySelector("th");
-            const label = heads.length
-              ? heads.join(" ")
-              : !lone
-                ? null
-                : cell.cellIndex === 0
-                  ? ""
-                  : text(row.cells[0]!.innerText);
-            const values = Array.from(cell.querySelectorAll<HTMLElement>("dd"));
-            const controls = Array.from(
-              cell.querySelectorAll("a, input, select, button, img"),
-              (element) => element.tagName.toLowerCase(),
-            );
-            if (head) {
-              const said = spoken(cell);
-              beside.push(said);
-              if (names)
-                for (let right = 0; right < width; right += 1)
-                  (above[first + right] ??= []).push({ said, colSpan: width });
-            }
-            return {
-              head,
-              values: cell.querySelector(parts)
-                ? []
-                : (values.length ? values : [cell]).map((value) => {
-                    const own =
-                      value === cell ? "" : text(value.previousElementSibling?.textContent);
-                    return [
-                      own ? `${own} ${label ?? ""}`.trim() : label,
-                      text(value.innerText),
-                    ] as [string | null, string];
-                  }),
-              colSpan: cell.colSpan,
-              rowSpan: cell.rowSpan,
-              controls: [...new Set(controls)],
-            };
-          });
-          return { shown: shown(row), cells };
-        });
+    /** Each `dd` with the `dt` before it. */
+    values(elements: HTMLElement[]): [string | null, string][] {
+      return elements.map((element) => {
+        let term = element.previousElementSibling;
+        while (term?.tagName === "DD") term = term.previousElementSibling;
+        return [term?.tagName === "DT" ? text(term.textContent) : null, text(said(element))];
+      });
     },
   };
   const forms = Array.from(document.querySelectorAll("form"));
   // The tables below tell what a cell holds.
   const cells = every("td, th").filter((cell) => !cell.querySelector(parts));
-  const inCells = new Set(cells.flatMap((cell) => cell.innerText.split(/[\n\t]/u)));
   const outside = (element: Element) => !cells.some((cell) => cell.contains(element));
+  // A page's text also has the options of its lists, which can be the cards.
+  const elsewhere = new Set([
+    ...cells.flatMap((cell) => cell.innerText.split(/[\n\t]/u)),
+    ...Array.from(document.querySelectorAll("option"), (option) => option.text),
+  ]);
   return {
     title: text(document.querySelector("title")?.textContent),
     headings: every("h1, h2, h3, h4, legend, caption")
@@ -662,9 +615,14 @@ export function outline(): Outline {
       .map((element) => [...level(element), spoken(element)]),
     lines: (document.querySelector("body")?.innerText ?? "")
       .split(/[\n\t]/u)
-      .filter((line) => line.trim() && !inCells.has(line))
+      .filter((line) => line.trim() && !elsewhere.has(line))
       .slice(0, 300)
       .map((line) => text(line)),
+    listed: values(
+      every("dd")
+        .filter((element) => outside(element))
+        .slice(0, 300),
+    ),
     links: every("a[href]")
       .slice(0, 300)
       .map((link) => [outside(link) ? spoken(link) : "", address(link.getAttribute("href"))]),
@@ -699,7 +657,29 @@ export function outline(): Outline {
       .map((table) => ({
         head: table.tHead?.rows.length ?? 0,
         bodies: table.tBodies.length,
-        rows: described(table),
+        more: Math.max(0, table.rows.length - 300),
+        rows: Array.from(table.rows)
+          .slice(0, 300)
+          .map((row) => ({
+            shown: shown(row),
+            cells: Array.from(row.cells, (cell) => {
+              const described = Array.from(cell.querySelectorAll<HTMLElement>("dd"));
+              const controls = Array.from(
+                cell.querySelectorAll("a, input, select, button, img"),
+                (element) => element.tagName.toLowerCase(),
+              );
+              return {
+                head: cell.tagName === "TH",
+                values: described.length
+                  ? values(described)
+                  : [[null, spoken(cell)] as [string | null, string]],
+                parts: cell.querySelector(parts) !== null,
+                colSpan: cell.colSpan,
+                rowSpan: cell.rowSpan,
+                controls: [...new Set(controls)],
+              };
+            }),
+          })),
       })),
   };
 }

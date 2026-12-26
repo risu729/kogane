@@ -371,7 +371,8 @@ release before this one also drops the hold: disable the job first.
 
 ## Amendment 2026-12-26: personal data is removed from the structure line
 
-- Status: accepted (owner, 2026-12-26 21:03 UTC)
+- Status: proposed. The owner chose on 2026-12-26 at 21:03 UTC to remove
+  personal data instead of keeping known words.
 - Scope: the `structure` line of this collector. It replaces the fixed list of
   words of the amendments above. The rules below are an agent's design.
 
@@ -400,19 +401,29 @@ as data loss prevention tools do, with a library or without.
 **Decision.** The page function returns the texts to the Worker, and
 `services/collector-mufg-card/src/structure.ts` makes the line:
 
-- A value goes when its label (the table's head, the `dt`, the text before a
-  colon or the line before) says who, where or which card. A table cell without
-  a label goes too. The same value is then removed everywhere else on the page,
-  as are the login's own values.
+- A value goes when its label says who, where or which card. The label is the
+  table's head, the `dt`, the first of two cells, or what stands before a colon
+  or up to three lines above. A table cell that nothing names goes too. A
+  sentence stays, because it is what the provider says.
+- The same value is then removed everywhere else on the page, also without its
+  spaces and its other parts of three or more characters, as are the login's own
+  values.
 - Names before `様`, `さま`, `さん` or `殿`, names in Latin capitals or
-  half-width kana, addresses, e-mail addresses and tokens go by their form.
+  half-width kana, addresses with a prefecture or block numbers, e-mail
+  addresses and tokens go by their form.
 - Every number becomes `#`. Only a code that follows `エラー` or `error code`
   stays, because it is what an error page is read for.
 - The rest of the text stays as the provider wrote it.
 
-**Consequences.** A new page can be read from its first log line. A name, a shop
-or a card that stands in running text without a label, an honorific or a second
-place that names it would get into the log, which is kept for seven days. The
-rules err on the side of removing: a sentence can lose the words before a name.
-They stay in this collector until another one logs the texts of a page; a change
-in the shared package rebuilds every container image.
+**Consequences.** A new page can be read from its first log line. The log is
+kept for seven days, and some personal data can still get into it:
+
+- a name, a shop or a card in running text that nothing names, neither there nor
+  elsewhere on the page, such as a card's name in a heading;
+- a name or a shop of one or two characters outside its own place;
+- a name in mixed Latin letters without a label.
+
+The rules err on the side of removing: a sentence can lose the words before a
+name, and a short menu item the three lines after a label. They stay in this
+collector until another one logs the texts of a page; a change in the shared
+package rebuilds every container image.
