@@ -313,6 +313,40 @@ describe("the recovered rule (#1414)", () => {
     });
   });
 
+  test("another account's run does not recover a job that shares its source", async () => {
+    const store = new QualityStore();
+    store.db.run("UPDATE collection_schedules SET enabled=1 WHERE source='mufg-card'");
+    const receipt = (job: string, hour: string, result: "failed" | "completed") =>
+      store.occurrence(job, {
+        nominalAt: at(18, `${hour}:00:00.000`),
+        startedAt: at(18, `${hour}:00:01.000`),
+        finishedAt: at(18, `${hour}:01:00.000`),
+        status: result,
+        ...(result === "failed" ? { failureCode: "collection_failed" } : {}),
+      });
+    receipt("mufg-card-3", "21", "failed");
+    receipt("mufg-card-2", "22", "completed");
+    store.run({
+      source: "mufg-card",
+      at: at(18, "22:00:30.000"),
+      outcome: "success",
+      artifacts: [],
+    });
+    const failed = await row(store, "mufg-card-3");
+    expect(failed).toMatchObject({
+      state: "failing",
+      failuresSinceSuccess: 1,
+      failureCode: "collection_failed",
+      lastSuccessAt: null,
+    });
+    expect(failed.lastRun).not.toHaveProperty("recovered");
+    expect(await row(store, "mufg-card-2")).toMatchObject({
+      state: "ok",
+      lastSuccessAt: at(18, "22:01:00.000"),
+    });
+    expect(await row(store, "mufg-card")).toMatchObject({ lastRun: null, lastSuccessAt: null });
+  });
+
   test("a daily failure that recovers every day stays ok", async () => {
     const store = new QualityStore();
     for (const day of [15, 16, 17, 18]) {

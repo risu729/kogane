@@ -979,7 +979,12 @@ describe.if(runnable)("operator schedule administration", () => {
       const sent = collections[0]!;
       expect(sent.origin).toBe(origin);
       expect(sent.type).toBe("application/json");
-      expect(Object.keys(sent.body).sort()).toEqual(["idempotencyKey", "requestedScope", "source"]);
+      expect(Object.keys(sent.body).sort()).toEqual([
+        "idempotencyKey",
+        "job",
+        "requestedScope",
+        "source",
+      ]);
       expect(sent.body["source"]).toBe("sony-bank");
       const scope = sent.body["requestedScope"] as { from: string; to: string };
       expect(scope.from).toMatch(/^\d{4}-\d{2}-\d{2}$/u);

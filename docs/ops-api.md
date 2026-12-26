@@ -75,13 +75,20 @@ like any other.
 
 | Route                                        | Body                                                       | Answers                     | What "done" means                                                          |
 | -------------------------------------------- | ---------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------- |
-| `POST /api/ops/v1/collections`               | `{source, requestedScope:{from,to}, idempotencyKey?}`      | `202 {operationId, status}` | The request is stored. A provider is contacted later, by the collector.    |
+| `POST /api/ops/v1/collections`               | `{source, job?, requestedScope:{from,to}, idempotencyKey?}` | `202 {operationId, status}` | The request is stored. A provider is contacted later, by the collector.    |
 | `POST /api/ops/v1/imports`                   | `{source, runId, idempotencyKey?}`                         | `202 {operationId, status}` | The request is stored. Registration is complete when `registered` is.      |
 | `POST /api/ops/v1/replays`                   | `{scope:{source,from,to}, parserRelease, idempotencyKey?}` | `202 {operationId, status}` | A `planned` replay plan exists. Parsing is complete when `parsed` is.      |
 | `POST /api/ops/v1/projections`               | `{reason, idempotencyKey?}`                                | `202 {operationId, status}` | The request is stored. Publication is complete when `projected` is.        |
 | `POST /api/ops/v1/sessions/{source}/refresh` | `{idempotencyKey?}`                                        | `202 {operationId, status}` | The request is stored; `waiting_for_human` when a person must act.         |
 | `GET /api/ops/v1/operations/{id}`            | –                                                          | `200` operation record      | Reads the stored record; it never asks a downstream system "are you done". |
 | `GET /api/ops/v1/operations`                 | query `kind`, `status`, `cursor`, `limit`                  | `200` one page of summaries | Reads every principal's stored requests, newest first ([list](#the-list)). |
+
+A collection's `job` is a job id of `config/alarm-jobs.json`. A source with
+several accounts has one job for each
+([ADR 0165](adr/0165-one-account-per-run.md)), and a request without the job is
+then refused with `400 target_ambiguous` and `refs: ["job"]`. A job that does
+not collect the source is refused with `400 target_missing`. Nothing is stored
+in either case.
 
 An import's `runId` is checked against the bucket key's own run grammar
 (`RUN_ID` in `packages/collection/src/keys.ts`, imported by
@@ -389,7 +396,7 @@ carries the route label, the status and the code, never a ref.
 | ---------------------- | ---- | -------------------------------------------------------------------------------------- |
 | `invalid_request`      | 400  | The body failed the published schema; `refs` names the fields                          |
 | `invalid_query`        | 400  | A query string where none is taken, or a list query outside its closed keys and values |
-| `target_missing`       | 400  | The source or parser release is not declared in the registry                           |
+| `target_missing`       | 400  | The source or parser release is not declared in the registry, or the job is not the source's |
 | `approval_required`    | 403  | An agent asked for work only an operator may request                                   |
 | `subject_not_granted`  | 403  | The verified subject is in neither grant list                                          |
 | `actor_not_supported`  | 403  | The verified subject is not a shape the decision log can record                        |

@@ -6,7 +6,8 @@
 //
 //   jobs          SCHEDULE_QUALITY_SQL (every configured job);
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
-//   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source;
+//   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source,
+//                 for a job that is the only one of its source;
 //   publication   the source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
@@ -96,7 +97,8 @@ export function jobCoreSources(job: Pick<ScheduleQualityRow, "kind" | "source">)
  * The earliest successful collection that recovers a failed receipt: a
  * successful fetch run of the job's source that completed strictly after the
  * receipt finished (its start when it has no finish) and strictly before the
- * next receipt started. Whether a parse of that run is published yet is the
+ * next receipt started. `successes` is empty for a job that shares its source
+ * with another. Whether a parse of that run is published yet is the
  * Processor's later stage, which `notPublishing` reports. Nominal times decide
  * nothing (ADR 0045's V Point amendment).
  */
@@ -502,8 +504,13 @@ export async function queryCollectionQualityStatus(
     asOf: input.asOf,
     sources: jobs.map((job) => {
       const own = jobCoreSources(job);
+      // With one job for each account of a source (ADR 0165), a run does not
+      // say whose it is: another account's success must not recover this job.
+      const alone = own.filter(
+        (source) => jobs.filter((other) => jobCoreSources(other).includes(source)).length === 1,
+      );
       const successes = runs
-        .filter((run) => own.includes(run.source_id) && run.succeeded === 1)
+        .filter((run) => alone.includes(run.source_id) && run.succeeded === 1)
         .flatMap((run) => {
           const time = Date.parse(run.completed_at ?? "");
           return Number.isFinite(time) ? [{ at: run.completed_at!, time }] : [];

@@ -105,13 +105,15 @@ coverage are separate claims. Historical acceptance records are linked from the
   Receipts are not collected
   ([issue 460](https://github.com/risu729/kogane/issues/460)).
 - The [My Digital Connect Worker](../services/collector-mufg-card/README.md) has
-  a daily schedule, enabled on 2026-12-26 UTC. It reads its logins from
+  one daily job for each of its three logins
+  ([ADR 0165](adr/0165-one-account-per-run.md)); the first has run since
+  2026-12-26 UTC. It reads its logins from
   [Recludat](adr/0160-collector-logins-from-recludat.md). A synthetic run covers
   registration and publication of the bills, the points and the usage lines.
   [The first collections](sources/mufg-card.md#2026-12-26-utc--first-collection)
-  read two cards, except one older bill. The third login is refused by a
-  protection of the provider in most runs and is
-  [on hold](adr/0148-mufg-card.md#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold).
+  read two cards, except one older bill. A protection of the provider refused
+  the third login in most runs, always as the third within a minute. It now runs
+  alone, before the others.
   The collector logs the structure of a page it can't read. The confirmed bills
   are among [the upcoming bills](card-settlements.md).
   [The outstanding scope](https://github.com/risu729/kogane/issues/458) includes

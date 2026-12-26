@@ -744,3 +744,6 @@ for current behavior.
 - [ADR 0164 – Keep a collector's browser cookies encrypted in CORE](0164-encrypted-browser-cookies.md)
   — proposed until the PR merges. A bank that asks unknown browsers for a call
   knows this one again; a scheduled run without the cookies does not sign in.
+- [ADR 0165 – One run signs in to one account](0165-one-account-per-run.md)
+  — proposed until the PR merges. A source with several logins has one job for
+  each, with its own time, and a collection request names the job.

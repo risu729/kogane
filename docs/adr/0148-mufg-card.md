@@ -338,6 +338,8 @@ of 1.0.2 stay in use, for the reason given in the amendment above.
   [#2404](https://github.com/risu729/kogane/pull/2404))
 - Scope: the collector. No parser change. An agent's design. What to do about
   the third login is the owner's choice and still open.
+- Replaced: the hold and the order of the logins, by
+  [ADR 0165](0165-one-account-per-run.md) (one login for each run).
 
 **Context.** After a password and digits it accepts, the provider answers one of
 the three logins in most runs with
@@ -371,7 +373,9 @@ release before this one also drops the hold: disable the job first.
 
 ## Amendment 2026-12-26: personal data is removed from the structure line
 
-- Status: proposed. The owner chose on 2026-12-26 at 21:03 UTC to remove
+- Status: accepted (merged 2026-12-26 in
+  [#2416](https://github.com/risu729/kogane/pull/2416)). The owner chose on
+  2026-12-26 at 21:03 UTC to remove
   personal data instead of keeping known words.
 - Scope: the `structure` line of this collector. It replaces the fixed list of
   words of the amendments above. The rules below are an agent's design.

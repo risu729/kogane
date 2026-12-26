@@ -220,6 +220,7 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     action: "collect",
     cron: "0 23 * * *",
   },
+  // One job for each login of the member site: one run signs in to one account.
   {
     connectionId: "mufg-card",
     workspace: "collector-mufg-card",
@@ -227,6 +228,22 @@ export const OPERATION_CONNECTIONS: readonly OperationConnection[] = [
     terminalSource: "mufg-card",
     action: "collect",
     cron: "15 23 * * *",
+  },
+  {
+    connectionId: "mufg-card-2",
+    workspace: "collector-mufg-card",
+    source: "mufg-card",
+    terminalSource: "mufg-card",
+    action: "collect",
+    cron: "30 22 * * *",
+  },
+  {
+    connectionId: "mufg-card-3",
+    workspace: "collector-mufg-card",
+    source: "mufg-card",
+    terminalSource: "mufg-card",
+    action: "collect",
+    cron: "45 21 * * *",
   },
   {
     connectionId: "st-george",

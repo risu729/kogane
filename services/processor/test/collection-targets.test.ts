@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import jobs from "../../../config/alarm-jobs.json";
+import { connectionFor } from "../../../packages/application/src/index";
 import { OPERATION_CONNECTIONS } from "../../../packages/collection/src/operation-rpc";
-import { collectionRequestTarget, connectionFor } from "../src/operations/collection-targets";
+import { collectionRequestTarget } from "../src/operations/collection-targets";
 
 const ON = { OPS_DISPATCH_ENABLED: "true" };
 
@@ -34,15 +35,9 @@ test("jobs no collector serves for a request have no target", () => {
     expect(collectionRequestTarget(ON, id)).toBeNull();
 });
 
-test("an ambiguous source is no target, never a guess", () => {
-  const twice = [
-    ...OPERATION_CONNECTIONS,
-    {
-      ...OPERATION_CONNECTIONS.find((entry) => entry.connectionId === "sony-bank")!,
-      connectionId: "sony-bank-2",
-    },
-  ];
-  expect(collectionRequestTarget(ON, "sony-bank", twice)).toBeNull();
+test("each job of a source with several accounts has its own target", () => {
+  for (const id of ["mufg-card", "mufg-card-2", "mufg-card-3"])
+    expect(collectionRequestTarget(ON, id)).toEqual({ source: "mufg-card", dispatch: "enabled" });
 });
 
 test("every target resolves back to its own job on the dispatch lane", () => {
@@ -51,6 +46,8 @@ test("every target resolves back to its own job on the dispatch lane", () => {
   for (const id of collectionJobs) {
     const target = collectionRequestTarget(ON, id);
     expect(target).not.toBeNull();
-    expect(connectionFor(OPERATION_CONNECTIONS, target!.source, "collect")?.connectionId).toBe(id);
+    expect(connectionFor(OPERATION_CONNECTIONS, target!.source, "collect", id)?.connectionId).toBe(
+      id,
+    );
   }
 });

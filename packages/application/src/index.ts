@@ -149,6 +149,7 @@ export {
 } from "./operations/targets.ts";
 
 // ── operations services (02 §4, U06) ─────────────────────────────────
+export { connectionFor } from "./operations/connections.ts";
 export {
   type AcceptedOperation,
   type CollectionRequest,

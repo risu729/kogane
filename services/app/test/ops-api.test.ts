@@ -339,6 +339,29 @@ describe("collection requests are accepted, not executed (G3-06, G3-14)", () => 
     });
   });
 
+  it("needs the job of a source with several accounts, and refuses one that is not the source's", async () => {
+    const mufg = { ...COLLECTION, source: "mufg-card" };
+    for (const [body, error] of [
+      [mufg, "target_ambiguous"],
+      [{ ...mufg, job: "sony-bank" }, "target_missing"],
+      [{ ...COLLECTION, job: "mufg-card" }, "target_missing"],
+    ] as const) {
+      const refused = await ops("/collections", body);
+      expect(refused.status).toBe(400);
+      expect(refused.json).toMatchObject({ error, refs: ["job"] });
+    }
+    const accepted = await Promise.all(
+      [
+        { ...mufg, job: "mufg-card" },
+        { ...mufg, job: "mufg-card-2" },
+        { ...COLLECTION, job: "sony-bank" },
+      ].map((body) => ops("/collections", body)),
+    );
+    expect(accepted.map((answer) => answer.status)).toEqual([202, 202, 202]);
+    // The same source and day for two accounts are two operations.
+    expect(new Set(accepted.map((answer) => answer.json["operationId"])).size).toBe(3);
+  });
+
   it("returns the same operation for a re-send instead of collecting twice", async () => {
     const body = { ...COLLECTION, idempotencyKey: "nightly-2026-01" };
     const first = await ops("/collections", body);

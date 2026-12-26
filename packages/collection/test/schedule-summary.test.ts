@@ -81,7 +81,6 @@ test("a job line keeps the job's closed states, its dispatch and its newest rece
     schedules: [
       {
         id: "synthetic-a",
-        source: "synthetic-a",
         kind: "collection",
         enabled: true,
         supported: true,
@@ -96,7 +95,6 @@ test("a job line keeps the job's closed states, its dispatch and its newest rece
       },
       {
         id: "synthetic-b",
-        source: "synthetic-b",
         kind: "collection",
         enabled: false,
         supported: false,

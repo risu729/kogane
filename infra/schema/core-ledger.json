@@ -2297,6 +2297,21 @@
       "statementCount": 1,
       "insertStatements": [],
       "sha256": "4129f33ae96484860e420d063eb56fcf2422c3a8ea34587a1406e7d7571b77eb"
+    },
+    {
+      "file": "0195_mufg_card_schedules.sql",
+      "statementCount": 2,
+      "insertStatements": [
+        {
+          "table": "collection_schedules",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "collection_schedule_revisions",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "03bbe2068c626346514da17e44890fd528610a0c9ab6b38668bca6cd65d1567d"
     }
   ],
   "tables": [
@@ -25566,7 +25581,8 @@
       "0189_maintenance_references.sql",
       "0190_vpass_benefit_progress.sql",
       "0191_drop_release_candidates.sql",
-      "0193_wester_points_history.sql"
+      "0193_wester_points_history.sql",
+      "0195_mufg_card_schedules.sql"
     ],
     "schemaSha256": "20c1e82ce62114bdbf042a1446158da91c37c8aa890fe915393ad8bf6ed3eba9"
   }

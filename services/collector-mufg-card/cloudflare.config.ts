@@ -6,7 +6,7 @@ import { bindings, defineConfig } from "cf/config";
 const legacyConfig = parseJsonc(
   readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"),
   "wrangler.jsonc",
-) as { vars: { RELEASE_SHA: string; HELD_CARD: string } };
+) as { vars: { RELEASE_SHA: string } };
 
 export default defineConfig({
   accountId: "59ea63cc00914b30ca410b062ae2bb7f",
@@ -20,7 +20,6 @@ export default defineConfig({
     env: {
       RELEASE_SHA: bindings.text(legacyConfig.vars.RELEASE_SHA),
       COLLECTOR_SCHEMA_VERSION: bindings.text("mufg-card-collector-v1"),
-      HELD_CARD: bindings.text(legacyConfig.vars.HELD_CARD),
       BROWSER: bindings.browser({}),
       // The vault finds the member logins by the sign-in page's address (ADR 0160).
       LOGIN: bindings.worker({

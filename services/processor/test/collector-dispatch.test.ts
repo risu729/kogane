@@ -312,6 +312,34 @@ test("success: accepted, started, collected and published are distinct, timestam
   expect(w.calls).toHaveLength(1);
 });
 
+test("a request that names a job starts that account's connection only", async () => {
+  const source = "mufg-card";
+  const accounts = ["mufg-card", "mufg-card-2"].map((connectionId) => ({
+    ...COLLECT,
+    connectionId,
+    source,
+    terminalSource: source,
+  }));
+  const w = world({ connections: accounts });
+  w.answer = async () => ({ status: "failed", runIds: [], failureCode: "collection_failed" });
+  const accepted = await requestCollection({
+    store: w.store,
+    principal: PRINCIPAL,
+    now: ACCEPTED_AT,
+    request: {
+      source,
+      job: "mufg-card-2",
+      requestedScope: { from: "2026-09-01", to: "2026-09-10" },
+    },
+  });
+  if (!accepted.ok) throw new Error(`acceptance failed: ${accepted.error}`);
+  expect(await w.tick(T0 + MINUTE)).toMatchObject({ claimed: 1, started: 1 });
+  expect(w.calls).toEqual([expect.objectContaining({ connectionId: "mufg-card-2", source })]);
+  expect((await read(w, accepted.receipt.operationId)).execution).toMatchObject({
+    connectionId: "mufg-card-2",
+  });
+});
+
 test("a throwing import leaves collected publication tracking able to finish", async () => {
   const w = world();
   const operationId = await collect(w);

@@ -508,7 +508,9 @@ page and one from an MCP client are the same kind of stored operation.
   that request. The key is held in the page's state only: leaving the Schedules
   page or reloading it forgets it, and the next confirmation is a new request
   (the notice says so). This is an open limit.
-- **The request.** `{source, requestedScope: {from, to}, idempotencyKey}`:
+- **The request.** `{source, job, requestedScope: {from, to}, idempotencyKey}`:
+  `job` is the job of the card
+  ([ADR 0165](adr/0165-one-account-per-run.md)),
   the window is the date in Japan of the confirmation's first send (stored,
   not applied: the collector runs its daily scope), and the key is
   `ui-collect-<uuid>`, new for each confirmation except as below. A retry

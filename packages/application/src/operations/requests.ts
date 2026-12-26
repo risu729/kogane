@@ -35,6 +35,7 @@ import {
 import { canonicalDigest } from "../../../domain/src/context.ts";
 import type { CommandStore, PreparedWrite, Principal } from "../command/contract.ts";
 import { commandError, type CommandResult } from "../command/errors.ts";
+import { collectionJobError } from "./connections.ts";
 import { collectorExecution, type CollectorExecutionReport } from "./collector-trail.ts";
 import {
   coverageAt,
@@ -115,6 +116,8 @@ interface Keyed {
 }
 export interface CollectionRequest extends Keyed {
   source: string;
+  /** The collector job (`config/alarm-jobs.json`). Needed when the source has several. */
+  job?: string | undefined;
   requestedScope: { from: string; to: string };
 }
 export interface ImportRequest extends Keyed {
@@ -1005,6 +1008,8 @@ export async function previewProviderOperation(
     const request = input.request as CollectionRequest;
     if (!request.requestedScope || request.requestedScope.from > request.requestedScope.to)
       return commandError("invalid_command");
+    const jobError = collectionJobError(request.source, request.job);
+    if (jobError) return jobError;
   }
   const mode = kind === "session-refresh" ? (policy?.(input.request.source) ?? "human") : null;
   const key = input.request.idempotencyKey ?? (await operationPayloadDigest(kind, input.request));

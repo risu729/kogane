@@ -17,6 +17,8 @@
 - Amended: 2026-11-08, five connections enabled and verified in production
   ([below](#amendment-2026-11-08-five-connections-enabled-and-verified-in-production);
   accepted, #1179)
+- Amended: 2026-12-26, a source with several accounts has one connection for
+  each, and the request names it ([ADR 0165](0165-one-account-per-run.md))
 - Amended: 2026-11-08, St George and SBI VC enabled
   ([below](#amendment-2026-11-08-st-george-and-sbi-vc-enabled);
   accepted, #1189)

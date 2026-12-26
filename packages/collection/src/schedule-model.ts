@@ -126,7 +126,8 @@ export interface ScheduleSummary {
   detail: "summary";
   schedules: {
     id: string;
-    source: string | null;
+    /** Left out when it is the job's id. */
+    source?: string | null;
     kind: ScheduleView["kind"];
     enabled: boolean;
     supported: boolean;
@@ -156,7 +157,7 @@ export function scheduleSnapshotSummary(snapshot: ScheduleSnapshot): ScheduleSum
     detail: "summary",
     schedules: snapshot.schedules.map((schedule) => ({
       id: schedule.id,
-      source: schedule.source,
+      ...(schedule.source === schedule.id ? {} : { source: schedule.source }),
       kind: schedule.kind,
       enabled: schedule.enabled,
       supported: schedule.supported,

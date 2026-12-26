@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { sha256Hex } from "../../../packages/collection/src/index";
 import {
   collect,
   MufgCardFailure,
@@ -6,7 +7,7 @@ import {
   type MemberSession,
   type MonthPage,
 } from "../src/collection";
-import { toConnections, type Connection } from "../src/connections";
+import { connectionOf, toConnections, type Connection } from "../src/connections";
 import { mufgCardRunPlan } from "../src/storage";
 import { connection, monthView, otherCard, overviewView } from "./markup";
 
@@ -41,75 +42,62 @@ const fails = (code: Failure) => async () => {
   throw new MufgCardFailure(code);
 };
 function run(
-  over: (connection: Connection) => Partial<MemberSession> = () => ({}),
+  over: () => Partial<MemberSession> = () => ({}),
   { everyMonth = false, now = clock, signal = undefined as AbortSignal | undefined } = {},
 ) {
   return collect(
     startedAt,
-    [connection, second],
-    async (item) => ({ ...session, ...over(item) }),
+    connection,
+    async () => ({ ...session, ...over() }),
     everyMonth,
     now,
     signal,
   );
 }
-const plan = async (data: Awaited<ReturnType<typeof run>>) =>
-  mufgCardRunPlan({ ...props, ...data });
+const plan = async (outcome: Awaited<ReturnType<typeof run>>) =>
+  mufgCardRunPlan({ ...props, outcome });
 
-describe("a run over several logins", () => {
-  test("stores the overview and the two newest bills of each card", async () => {
+describe("a run", () => {
+  const { card } = connection;
+  test("stores the overview and the two newest bills of its card", async () => {
     const { run: manifest, artifacts } = await plan(await run());
     expect(manifest).toMatchObject({ providerOutcome: "success", coverageStatus: "complete" });
-    const { card } = connection;
-    expect(artifacts.map((artifact) => [artifact.unitKey, artifact.artifactKey])).toEqual(
-      [card, otherCard].flatMap((alias) => [
-        [`overview:${alias}`, `overview/${alias}.json`],
-        [`confirmed:${alias}:2096-02`, `confirmed/${alias}/2096-02.json`],
-        [`confirmed:${alias}:2096-01`, `confirmed/${alias}/2096-01.json`],
-      ]),
-    );
+    expect(artifacts.map((artifact) => [artifact.unitKey, artifact.artifactKey])).toEqual([
+      [`overview:${card}`, `overview/${card}.json`],
+      [`confirmed:${card}:2096-02`, `confirmed/${card}/2096-02.json`],
+      [`confirmed:${card}:2096-01`, `confirmed/${card}/2096-01.json`],
+    ]);
     const usage = manifest.reports.filter((report) => report.reportKind === "usage-check");
     expect(usage.map((report) => [report.reportRef, report.outcome])).toEqual(
-      [card, otherCard].flatMap((alias) =>
-        ["other-payment-method", "revolving-plan", "unconfirmed-usage"].map((name) => [
-          `usage-check.${name}.${alias}`,
-          "success",
-        ]),
-      ),
+      ["other-payment-method", "revolving-plan", "unconfirmed-usage"].map((name) => [
+        `usage-check.${name}.${card}`,
+        "success",
+      ]),
     );
   });
 
-  test("a requested run reads every month and names none without a bill", async () => {
+  test("that was requested reads every month and names none without a bill", async () => {
     const { run: manifest } = await plan(await run(undefined, { everyMonth: true }));
     expect(manifest.providerOutcome).toBe("success");
-    expect(manifest.units.map((unit) => unit.unitKey).slice(0, 4)).toEqual([
-      `overview:${connection.card}`,
-      ...["2096-02", "2096-01", "2095-12"].map((month) => `confirmed:${connection.card}:${month}`),
+    expect(manifest.units.map((unit) => unit.unitKey)).toEqual([
+      `overview:${card}`,
+      ...["2096-02", "2096-01", "2095-12"].map((month) => `confirmed:${card}:${month}`),
     ]);
-    expect(manifest.units).toHaveLength(8);
   });
 
   test.each([
-    ["login-rejected", "success"],
-    ["login-unconfirmed", "not-attempted"],
-    ["verification-required", "not-attempted"],
-    ["access-refused", "not-attempted"],
-    ["login-form-unsupported", "not-attempted"],
-  ] as const)("%s of the first login leaves the second %s", async (reason, next) => {
-    let logins = 0;
-    const data = await run((item) => ({
-      signIn: async () => {
-        logins++;
-        if (item === connection) await fails(reason)();
-      },
-    }));
+    "login-rejected",
+    "login-unconfirmed",
+    "verification-required",
+    "access-refused",
+    "login-form-unsupported",
+  ] as const)("fails with %s of its sign-in and answers no usage check", async (reason) => {
+    const data = await run(() => ({ signIn: fails(reason) }));
     const { run: manifest } = await plan(data);
-    expect(logins).toBe(next === "success" ? 2 : 1);
+    expect(manifest.units).toHaveLength(1);
     expect(manifest.units[0]).toMatchObject({ artifactCount: 0, safeErrorCode: reason });
-    if (next === "success") expect(manifest.units[1]!.safeErrorCode).toBeUndefined();
-    else expect(manifest.units[1]!.safeErrorCode).toBe(next);
-    expect(manifest.providerOutcome).toBe(next === "success" ? "partial" : "failed");
-    expect(data.cards[0]!.checks).toEqual({
+    expect(manifest.providerOutcome).toBe("failed");
+    expect(data.card.checks).toEqual({
       otherMethods: "unreadable",
       revolving: "unreadable",
       unconfirmed: "unreadable",
@@ -117,17 +105,13 @@ describe("a run over several logins", () => {
   });
 
   test.each(["verification-required", "access-refused"] as const)(
-    "%s on a later page ends the run and keeps what was read",
+    "keeps what was read before %s on a later page",
     async (reason) => {
-      const data = await run(() => ({ months: fails(reason) }));
-      expect(data.cards[0]!.overview).toHaveProperty("body");
-      expect(data.cards[0]!.listError).toBe(reason);
-      expect(data.cards[1]!.overview).toEqual({ error: "not-attempted" });
-      const { run: manifest } = await plan(data);
+      const { run: manifest } = await plan(await run(() => ({ months: fails(reason) })));
+      expect(manifest.providerOutcome).toBe("partial");
       expect(manifest.units.map((unit) => [unit.unitKey, unit.safeErrorCode])).toEqual([
-        [`overview:${connection.card}`, undefined],
-        [`confirmed:${connection.card}`, reason],
-        [`overview:${otherCard}`, "not-attempted"],
+        [`overview:${card}`, undefined],
+        [`confirmed:${card}`, reason],
       ]);
     },
   );
@@ -138,7 +122,7 @@ describe("one month", () => {
     const data = await run(() => ({
       confirmed: async (name) => (name === "2096-02" ? page : bill(name)),
     }));
-    return data.cards[0]!.months;
+    return data.card.months;
   };
   const view = monthView();
   test("that the reader does not accept is refused alone and stores nothing of it", async () => {
@@ -174,7 +158,7 @@ describe("one month", () => {
         return "unused";
       },
     }));
-    expect(data.cards[0]!.months.map((entry) => entry.result)).toEqual([
+    expect(data.card.months.map((entry) => entry.result)).toEqual([
       { error: "navigation-failed" },
       { error: "not-attempted" },
     ]);
@@ -184,7 +168,7 @@ describe("one month", () => {
 
 describe("the usage checks", () => {
   const checks = async (over: Partial<MemberSession>, everyMonth = false) =>
-    (await run(() => over, { everyMonth })).cards[0]!.checks;
+    (await run(() => over, { everyMonth })).card.checks;
   test("take the payment methods from the newest bill only", async () => {
     const use = (used: string) => ({
       confirmed: async (month: string): Promise<MonthPage> => ({
@@ -215,26 +199,10 @@ describe("the usage checks", () => {
       (await checks({ months: async () => ({ unconfirmed: [], confirmed: [] }) })).unconfirmed,
     ).toBe("unreadable");
     const failed = await run(() => ({ unconfirmed: fails("navigation-failed") }));
-    expect(failed.cards[0]!.checks.unconfirmed).toBe("unreadable");
+    expect(failed.card.checks.unconfirmed).toBe("unreadable");
     // A check never fails the data beside it.
     expect((await plan(failed)).run.providerOutcome).toBe("success");
   });
-
-  test.each(["verification-required", "access-refused"] as const)(
-    "still stop the other logins when the open month ends with %s",
-    async (reason) => {
-      const data = await run(() => ({ unconfirmed: fails(reason) }));
-      const { run: manifest } = await plan(data);
-      expect(data.cards[0]!.checks.unconfirmed).toBe("unreadable");
-      expect(data.cards[1]!.overview).toEqual({ error: "not-attempted" });
-      expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual([
-        undefined,
-        undefined,
-        undefined,
-        "not-attempted",
-      ]);
-    },
-  );
 });
 
 test("no exception text is kept, and a failed close is explicit", async () => {
@@ -273,18 +241,14 @@ test("a lost lease and the deadline both close the browser before the next step"
   const late = await run(() => ({ ...over(), signIn: async () => void (time += 540_000) }), {
     now: () => time,
   });
-  expect(late.cards.map((card) => card.overview)).toEqual([
-    { error: "run-deadline" },
-    { error: "not-attempted" },
-  ]);
+  expect(late.card.overview).toEqual({ error: "run-deadline" });
   expect(calls).toEqual(["close"]);
 });
 
 test("only a canonical capture is stored", async () => {
   const data = await run();
-  const [first] = data.cards;
-  const body = " " + (first!.overview as { body: string }).body;
-  await expect(plan({ ...data, cards: [{ ...first!, overview: { body } }] })).rejects.toThrow(
+  const body = " " + (data.card.overview as { body: string }).body;
+  await expect(plan({ ...data, card: { ...data.card, overview: { body } } })).rejects.toThrow(
     "noncanonical-mufg-card-capture",
   );
 });
@@ -317,4 +281,22 @@ test("the vault's logins become cards only when every one of them is usable", ()
     })),
   ])
     expect(toConnections(logins)).toBeNull();
+});
+
+test("a job reads its own login, wherever the vault lists it", async () => {
+  const hash = (alias: string) => sha256Hex(new TextEncoder().encode(alias));
+  const cards = { "0 1 * * *": await hash(connection.card), "0 2 * * *": await hash(otherCard) };
+  for (const logins of [
+    [connection, second],
+    [second, connection],
+  ]) {
+    expect(await connectionOf(logins, cards, "0 1 * * *")).toBe(connection);
+    expect(await connectionOf(logins, cards, "0 2 * * *")).toBe(second);
+  }
+  // A login that is gone fails its own job only.
+  expect(await connectionOf([second], cards, "0 1 * * *")).toBe("configuration-invalid");
+  expect(await connectionOf([second], cards, "0 2 * * *")).toBe(second);
+  // A login without a job fails every job.
+  const { "0 2 * * *": _, ...one } = cards;
+  expect(await connectionOf([connection, second], one, "0 1 * * *")).toBe("login-unassigned");
 });

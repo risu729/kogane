@@ -3,7 +3,7 @@
 // and the schedules snapshot reports with the same ones, so the page that
 // offers 収集を依頼 cannot disagree with the lane that runs it.
 import { coreSourceId } from "../../../../packages/application/src/collection/index.ts";
-import type { CollectorAction } from "../../../../packages/application/src/index.ts";
+import { connectionFor } from "../../../../packages/application/src/index.ts";
 import {
   OPERATION_CONNECTIONS,
   type OperationConnection,
@@ -14,23 +14,6 @@ export function opsDispatchEnabled(value: string | undefined): boolean {
   return value === "1" || value === "true";
 }
 
-/**
- * The one connection that serves a CORE source for an action: the named
- * collector job whose terminals register under that source. None, or an
- * ambiguous table, is no connection — never a guess.
- */
-export function connectionFor(
-  connections: readonly OperationConnection[],
-  coreSource: string | null,
-  action: CollectorAction,
-): OperationConnection | null {
-  if (coreSource === null) return null;
-  const matches = connections.filter(
-    (entry) => entry.action === action && coreSourceId(entry.terminalSource) === coreSource,
-  );
-  return matches.length === 1 ? matches[0]! : null;
-}
-
 export interface CollectionTargetEnv {
   OPS_DISPATCH_ENABLED?: string | undefined;
 }
@@ -38,9 +21,8 @@ export interface CollectionTargetEnv {
 /**
  * What a collection request for this schedule job would be: the CORE source
  * id a request names, and whether the dispatch lane would start it. Null when
- * no collector connection serves a request for the job, or when the request's
- * source would resolve to a different connection than this job (the lane
- * resolves by source, never by job).
+ * no collector connection serves a request for the job. The request also names
+ * the job, because a source with several accounts has one job for each.
  *
  * `dispatch` is a closed code:
  *   * `enabled` — the lane runs, and it calls every connection;
@@ -58,7 +40,7 @@ export function collectionRequestTarget(
   );
   if (!connection) return null;
   const source = coreSourceId(connection.terminalSource);
-  if (connectionFor(connections, source, "collect")?.connectionId !== scheduleId) return null;
+  if (!connectionFor(connections, source, "collect", scheduleId)) return null;
   return {
     source: source!,
     dispatch: opsDispatchEnabled(env.OPS_DISPATCH_ENABLED) ? "enabled" : "lane_disabled",

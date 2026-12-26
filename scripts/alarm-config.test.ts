@@ -18,7 +18,7 @@ describe("alarm activation configuration", () => {
   });
   test("all 14 prior jobs are preserved, manual/email sources stay disabled", () => {
     expect(jobs.filter((j) => j.enabled)).toHaveLength(14);
-    expect(new Set(jobs.map((j) => j.id)).size).toBe(26);
+    expect(new Set(jobs.map((j) => j.id)).size).toBe(28);
     for (const job of jobs) {
       expect(validPattern(job.pattern)).toBe(true);
       if (!job.supported) expect(job.enabled).toBe(false);
@@ -75,11 +75,18 @@ describe("alarm activation configuration", () => {
       supported: true,
       pattern: { time: "07:40" },
     });
-    expect(jobs.find((j) => j.id === "mufg-card")).toMatchObject({
-      enabled: false,
-      supported: true,
-      pattern: { time: "08:15" },
-    });
+    // One job for each login, 45 minutes apart (ADR 0165).
+    for (const [id, time] of [
+      ["mufg-card", "08:15"],
+      ["mufg-card-2", "07:30"],
+      ["mufg-card-3", "06:45"],
+    ] as const)
+      expect(jobs.find((j) => j.id === id)).toMatchObject({
+        workspace: "collector-mufg-card",
+        enabled: false,
+        supported: true,
+        pattern: { time },
+      });
     expect(jobs.find((j) => j.id === "st-george")?.pattern).toMatchObject({ time: "06:35" });
   });
   test("migration seeds exactly the reviewed jobs and provenance without arming", () => {
@@ -108,6 +115,9 @@ describe("alarm activation configuration", () => {
     db.exec(readFileSync("packages/storage-d1/migrations/core/0174_smart_ex_schedule.sql", "utf8"));
     db.exec(
       readFileSync("packages/storage-d1/migrations/core/0178_mufg_card_schedule.sql", "utf8"),
+    );
+    db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0195_mufg_card_schedules.sql", "utf8"),
     );
     db.exec(
       readFileSync("packages/storage-d1/migrations/core/0189_maintenance_references.sql", "utf8"),
