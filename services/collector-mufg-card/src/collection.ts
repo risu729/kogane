@@ -2,6 +2,7 @@ import type { LoginReadCode } from "../../../packages/collection/src/recludat-lo
 import type { UsageCheckResult } from "../../../packages/collection/src/usage-check";
 import { readMufgCardDetail, readMufgCardOverview } from "../../../packages/domain/src/mufg-card";
 import type { Connection } from "./connections";
+import { refusedParts } from "./refusal";
 
 export type Failure =
   | LoginReadCode
@@ -61,6 +62,15 @@ export type MonthPage =
       otherMethods: UsageCheckResult;
     };
 
+/** Why a page was not understood, in closed words. */
+export interface Detail {
+  code: Failure;
+  /** The part of the page a page function did not find as expected. */
+  part?: string;
+  /** The parts of a view its reader refuses. */
+  refused?: Record<string, number>;
+}
+
 export interface MemberSession {
   signIn(): Promise<void>;
   overview(): Promise<OverviewPage>;
@@ -70,7 +80,7 @@ export interface MemberSession {
   unconfirmed(month: string): Promise<UsageCheckResult>;
   /** Logs the structure of the page that is open, after its content was read
    * and then refused. Never throws. */
-  describe(at: string): Promise<void>;
+  describe(at: string, detail: Detail): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -166,7 +176,11 @@ async function readCard(
   const body = await attempt("inquiry-unsupported", async () =>
     captureOverview(card, overview.value.view),
   );
-  if ("error" in body) await session.describe("overview-refused");
+  if ("error" in body)
+    await session.describe("overview-refused", {
+      code: body.error,
+      refused: refusedParts(overview.value.view),
+    });
   result.overview = "error" in body ? { error: body.error } : { body: body.value };
 
   const list = await attempt("navigation-failed", () => session.months());
@@ -193,7 +207,11 @@ async function readCard(
     const captured = await attempt("inquiry-unsupported", async () =>
       captureMonth(card, month, value.view, value.total),
     );
-    if ("error" in captured) await session.describe("month-refused");
+    if ("error" in captured)
+      await session.describe("month-refused", {
+        code: captured.error,
+        refused: refusedParts(value.view),
+      });
     result.months.push({
       month,
       result: "error" in captured ? { error: captured.error } : { body: captured.value },

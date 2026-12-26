@@ -79,6 +79,8 @@ async function execute(
                 source: "mufg-card",
                 runId,
                 kind: "structure",
+                // In the order of the vault, without the alias.
+                login: connections.indexOf(connection) + 1,
                 ...line,
               }),
             ),

@@ -40,6 +40,8 @@ interface Post {
 type Reply = string | { path: string } | { status: number; body?: string };
 /** A request that gets no answer. */
 const NEVER = "never";
+/** An answer that comes after the wait has ended. */
+const LATE = "late";
 let posts: Post[] = [];
 let refused = 0;
 let closed = 0;
@@ -77,7 +79,7 @@ await mock.module("@cloudflare/puppeteer", () => ({
           const page = await context.newPage();
           // Fetch pauses each redirect hop again. A Playwright route does not.
           const cdp = await context.newCDPSession(page);
-          cdp.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
+          cdp.on("Fetch.requestPaused", async ({ requestId, request, resourceType }) => {
             const url = new URL(request.url);
             const isPost = request.method !== "GET";
             const post = isPost
@@ -90,8 +92,15 @@ await mock.module("@cloudflare/puppeteer", () => ({
             if (post && url.href === ACTION) posts.push(post);
             const reply = answer(url, post);
             if (reply === NEVER) return;
+            if (reply === LATE) await Bun.sleep(WAIT + 400);
             const html =
-              typeof reply === "string" ? reply : "status" in reply ? (reply.body ?? "") : "";
+              reply === LATE
+                ? "errAAMsgberrAAMsga"
+                : typeof reply === "string"
+                  ? reply
+                  : "status" in reply
+                    ? (reply.body ?? "")
+                    : "";
             void cdp
               .send("Fetch.fulfillRequest", {
                 requestId,
@@ -305,6 +314,10 @@ describe("a sign-in ends with its reason and is not repeated", () => {
       expect(await code(session.signIn())).toBe("login-unconfirmed");
       expect(posts).toHaveLength(count);
       expect(posts.some((post) => post.signsIn)).toBe(false);
+      // A page that still waits for its answer can't be described.
+      expect(structures).toMatchObject([
+        { code: "login-unconfirmed", found: reply === NEVER ? "no-answer" : { frames: [] } },
+      ]);
       await session.close();
     },
   );
@@ -330,6 +343,16 @@ describe("a sign-in ends with its reason and is not repeated", () => {
       await session.close();
     },
   );
+
+  test("an answer that comes after the sign-in has failed lets no form post through", async () => {
+    check = (body) => (body.get("webAddAuthVFlg") === "2" ? LATE : checked(body));
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    await Bun.sleep(300);
+    expect(refused).toBe(1);
+    expect(posts.map((post) => post.signsIn)).toEqual([false, false]);
+    await session.close();
+  });
 
   test("a page that reloads itself after the post does not send the password again", async () => {
     pages[ACTION] = "<script>location.reload()</script>";
@@ -580,35 +603,35 @@ test("a browser without a tab is closed again", async () => {
 });
 
 describe("a page that is not understood", () => {
-  test("after the sign-in is described without what was typed or a name", async () => {
-    pages[ACTION] = `<h1><img alt="架空のお知らせ 2096"></h1><p>架空 会員様 1,200円</p>
-      <div class="err-box"><p>syntheticuser を確認してください</p></div>
+  test("after the sign-in is described in known words only", async () => {
+    pages[ACTION] =
+      `<title>山田 太郎 様 1985</title><h1 class="title2"><img alt="山田 太郎 様への重要なお知らせ"></h1>
+      <p>会員番号 1234-5678 の会員情報をご確認ください</p><p>syntheticuser1985</p>
+      <a href="/newsplus/change12345.html?id=syntheticuser">syntheticuser1985 の変更</a>
+      <iframe src="https://frame.invalid/a?b=synthetic"></iframe>
       <form id="next" method="post" action="/newsplus/next.html?sid=synthetic">
-        <input name="later" type="checkbox"><input name="webId" value="syntheticuser">
-        <input type="submit" name="go" value="次へ進む"><button>あとで</button></form>`;
+        <input name="action" type="checkbox" value="山田"><input name="webId" value="syntheticuser">
+        <input type="image" alt="次へ進む"><button name="later">あとで</button></form>`;
     const session = await open();
     expect(await code(session.signIn())).toBe("login-unconfirmed");
     await session.close();
     expect(structures).toEqual([
       {
         at: "member-fact",
+        code: "login-unconfirmed",
         page: "www2.cr.mufg.jp/newsplus/loginaction.html",
         found: {
-          headings: ["架空のお知らせ ####"],
-          notices: ["<secret> を確認してください"],
-          links: ["あとで"],
-          forms: [
-            {
-              name: "next",
-              action: "www2.cr.mufg.jp/newsplus/next.html",
-              method: "post",
-              shown: true,
-              fields: [
-                ["later", "checkbox", "shown"],
-                ["webId", "text", "shown"],
-                ["go", "submit", "shown", "次へ進む"],
-              ],
-            },
+          title: "x #",
+          headings: ["h1.title2: x重要xお知らせ"],
+          text: ["会員番号 #-# x会員情報xご確認ください", "x# x変更", "あとで"],
+          links: [["x# x変更", "www2.cr.mufg.jp/newsplus/change#.html"]],
+          frames: ["frame.invalid/a"],
+          forms: [["next", "post", "www2.cr.mufg.jp/newsplus/next.html"]],
+          controls: [
+            [0, "action", "checkbox", "shown", ""],
+            [0, "webId", "text", "shown", ""],
+            [0, "", "image", "shown", "次へ進む"],
+            [0, "later", "submit", "shown", "あとで"],
           ],
           tables: [],
         },
@@ -616,55 +639,60 @@ describe("a page that is not understood", () => {
     ]);
   });
 
-  test("in a month tells the form of each line, not its values", async () => {
+  test("in a month names the refused parts and the form of each line", async () => {
     const [line] = monthView().rows as [string[]];
     const [day, , count, installment] = line;
     months["209602"] = detailPage("209602", {
       rows:
         HOLDER +
         usageRow([day!, "架空店 ２", count!, installment!, "-1,200", "年会費（１２月分）"]) +
-        usageRow([day!, "架空の店", count!, installment!, "300", "架空"]),
+        usageRow(["2097/01/01", '<a href="#">架空の店</a>', "３", installment!, "300", "架空"]),
     });
     const run = await collect(new Date().toISOString(), [connection], () => open(), false);
     expect(run.cards[0]!.months[0]).toEqual({
       month: "2096-02",
       result: { error: "inquiry-unsupported" },
     });
-    expect(structures.map(({ at }) => at)).toEqual(["month-refused"]);
-    const { tables } = structures[0]!["found"] as { tables: { rows: string[][] }[] };
-    const usage = tables.find(({ rows }) => rows[0]?.[2]?.startsWith("label:ご利用日"))!;
+    expect(structures).toHaveLength(1);
+    expect(structures[0]).toMatchObject({
+      at: "month-refused",
+      code: "inquiry-unsupported",
+      refused: { count: 1, amount: 1, note: 2, "day-after-payment": 1 },
+    });
+    const { tables } = structures[0]!["found"] as { tables: { rows: unknown[][] }[] };
+    const usage = tables.find(({ rows }) => JSON.stringify(rows[0]).includes("th:ご利用日"))!;
     expect(usage.rows.slice(2)).toEqual([
-      ["x1", "shown", "", "x x", "+", "", "", "~ colspan 3"],
-      [
-        "x1",
-        "shown",
-        "NNNN/NN/NN",
-        "x Ｎ",
-        "Ｎ +",
-        "",
-        "-amount",
-        "年会費（ＮＮ月分） ~ colspan 3",
-      ],
-      ["x1", "shown", "NNNN/NN/NN", "x", "Ｎ +", "", "amount", "x ~ colspan 3"],
+      [1, "shown", "td:", "td:x", "td:|", "td:", "td:", ["td:", 3, 1]],
+      [1, "shown", "td:#/#/#", "td:x ＃", "td:＃|", "td:", "td:-#", ["td:年会費（＃月分）", 3, 1]],
+      [1, "shown", "td:#/#/#", ["td:x", 1, 1, "a"], "td:＃|", "td:", "td:#", ["td:x", 3, 1]],
     ]);
-    expect(JSON.stringify(structures)).not.toMatch(/架空|1,200|2096|209602|99XX/u);
+    expect(JSON.stringify(structures)).not.toMatch(/架空|1,200|2096|2097|99XX/u);
   });
 
   test("as an overview keeps the labels and drops the card", async () => {
     pages[INQUIRY + "index.html"] = overviewPage(
       undefined,
       undefined,
-      "<tr><th>カード番号</th><td>9999-99XX-XXXX-99XX</td></tr>",
+      "<tr><td>カード番号</td><td><select><option>架空カード 9999</option></select></td></tr>",
     );
     const session = await member();
     expect(await code(session.overview())).toBe("inquiry-unsupported");
     await session.close();
-    expect(structures.map(({ at }) => at)).toEqual(["read-overview"]);
+    expect(structures).toHaveLength(1);
+    expect(structures[0]).toMatchObject({
+      at: "read-overview",
+      code: "inquiry-unsupported",
+      part: "card",
+    });
     const text = JSON.stringify(structures);
-    // The months a list offers are not read.
-    expect(text).toContain('"label:確定分（過去）","~ select"');
-    for (const name of ["請求額一覧", "カード番号", "交換可能ポイント", "amountポイント"])
+    for (const name of [
+      "h2.h2: 請求額一覧",
+      "th:カード番号",
+      "td:カード番号",
+      "th:交換可能ポイント",
+      "td:#ポイント",
+    ])
       expect(text).toContain(name);
-    expect(text).not.toMatch(/架空|99|13ポイント|2096/u);
+    expect(text).not.toMatch(/架空|99|13|2096/u);
   });
 });

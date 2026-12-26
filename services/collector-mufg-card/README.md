@@ -125,18 +125,25 @@ the unconfirmed month asks for still ends the run: the other logins are
 When a step fails, or the content of an overview or a month is refused, the run
 also writes a `collector-trace` line with `kind: "structure"`
 ([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)).
-`at` names the step, `overview-refused` or `month-refused`. `found` lists the
-visible headings, notices, links and buttons, the forms with their field names
-and types, and the tables:
+It holds no value of the page.
 
-- `label:` starts a heading cell, or the first of two cells. Its digits are `#`.
-- Any other cell shows its form only: `amount円`, `NNNN/NN/NN`, `x` for letters.
-  A few words that name a kind of line, such as `年会費`, stay.
-- `x3` counts equal rows. After `~` stand the spans and the controls in a cell.
+- `login` counts the logins in the order of the vault. `at` names the step,
+  `overview-refused` or `month-refused`, and `code` the failure.
+- `part` is what a page function did not find as expected, such as `card`.
+  `refused` counts the parts the reader refuses, such as `note` or
+  `day-after-payment`. It is empty when only the parts together are refused, for
+  example a payment day in another month than the one asked for.
+- `found` has the title, headings, lines, links, frames, forms, controls and
+  tables. A text shows only the words of the fixed list in
+  [`page.ts`](src/page.ts). Everything else is `x`, and a number of any length
+  is `#`, or `＃` in full-width digits.
+- A table row starts with how often it occurs and whether it is shown. A cell
+  starts with `th:` or `td:`. Its column and row span and its controls follow,
+  when it has any.
+- `found` is `no-answer` when the page did not answer within a second, and
+  `failed` when it could not be read, for example during a navigation.
 
-Nothing typed and no option of a list is read. A page that has not answered
-within a second is not described. A `login-rejected` writes no such line,
-because the page stated its reason.
+A `login-rejected` writes no such line, because the page stated its reason.
 
 A `login-rejected` is not tried again within a run, but the next scheduled run
 tries it. Disable the schedule until the owner has corrected the vault item,

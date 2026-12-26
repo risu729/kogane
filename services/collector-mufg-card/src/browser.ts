@@ -4,6 +4,7 @@ import { redactText, redactUrl } from "../../../packages/collector-diagnostics/s
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   MufgCardFailure,
+  type Detail,
   type Failure,
   type MemberSession,
   type MonthPage,
@@ -34,7 +35,7 @@ const NAV = { waitUntil: "domcontentloaded" as const, timeout: 20_000 };
 type Trace = ReturnType<typeof createTrace>;
 
 /** Writes one line about the structure of the page a step ended on. */
-type Describe = (at: string) => Promise<void>;
+type Describe = MemberSession["describe"];
 
 /** Page and browser exceptions can carry provider text. Replace them with a
  * closed code before they reach the trace. */
@@ -51,17 +52,22 @@ function step<T>(
     } catch (error) {
       const failure = error instanceof MufgCardFailure ? error : new MufgCardFailure(code);
       // A refusal the page states is understood.
-      if (failure.code !== "login-rejected") await describe?.(name);
+      if (failure.code !== "login-rejected") {
+        const part = /mufg-card-unsupported-([a-z]+)/u.exec(String(error))?.[1];
+        await describe?.(name, { code: failure.code, ...(part ? { part } : {}) });
+      }
       throw failure;
     }
   });
 }
 
-/** Every string of the outline as a log line may carry it (ADR 0135). */
+/** The outline as a log line may carry it (ADR 0135). Its texts hold no value
+ * already; this is for names and addresses from the markup. */
 function redacted(value: unknown, secrets: readonly string[]): unknown {
   if (typeof value === "string") {
     const url = /^https?:/u.test(value) ? redactUrl(value, undefined, secrets) : undefined;
-    return url ? url.host + url.path : (redactText(value, secrets) ?? "");
+    const text = url ? url.host + url.path : (redactText(value, secrets) ?? "");
+    return text.replace(/[0-9]{2,}/gu, "#");
   }
   if (Array.isArray(value)) return value.map((item) => redacted(item, secrets));
   if (typeof value === "object" && value !== null)
@@ -78,20 +84,30 @@ function describer(
   secrets: readonly string[],
   structure: (line: Record<string, unknown>) => void,
 ): Describe {
-  return async (at) => {
+  return async (at: string, detail: Detail) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let found: unknown;
     try {
-      const found = await Promise.race([
+      found = await Promise.race([
         page.evaluate(outline),
-        new Promise<null>((resolve) => {
-          timer = setTimeout(() => resolve(null), 1_000);
+        new Promise<string>((resolve) => {
+          timer = setTimeout(() => resolve("no-answer"), 1_000);
         }),
       ]);
-      structure({ at, page: redacted(page.url(), secrets), found: redacted(found, secrets) });
     } catch {
-      /* Logging is best effort. */
+      found = "failed";
     } finally {
       clearTimeout(timer);
+    }
+    try {
+      structure({
+        at,
+        ...detail,
+        page: redacted(page.url(), secrets),
+        found: redacted(found, secrets),
+      });
+    } catch {
+      /* Logging is best effort. */
     }
   };
 }
@@ -180,6 +196,11 @@ async function guardLogin(page: Page) {
      * object to; after the last one the form post is allowed too. */
     expectCheck(noError: string, isLast: boolean) {
       [checks, marker, passed, last] = [1, noError, false, isLast];
+    },
+    /** Lets nothing more through, once the sign-in has failed: an answer that
+     * arrives late would still make the page post its form. */
+    stop() {
+      refused = true;
     },
   };
 }
@@ -329,31 +350,27 @@ export async function openSession(
     };
     return {
       async signIn() {
-        await step(
-          trace,
-          "login-page",
-          "login-form-unsupported",
-          async () => {
-            const response = await page.goto(ENTRY, NAV);
-            if (!response?.ok()) throw new MufgCardFailure("login-form-unsupported");
-            await onLogin(page, "empty");
-          },
-          describe,
+        const attempt = (name: string, code: Failure, task: () => Promise<void>) =>
+          step(
+            trace,
+            name,
+            code,
+            () =>
+              task().catch((error: unknown) => {
+                guard.stop();
+                throw error;
+              }),
+            describe,
+          );
+        await attempt("login-page", "login-form-unsupported", async () => {
+          const response = await page.goto(ENTRY, NAV);
+          if (!response?.ok()) throw new MufgCardFailure("login-form-unsupported");
+          await onLogin(page, "empty");
+        });
+        await attempt("member-password", "login-unconfirmed", () =>
+          sendPassword(page, connection, guard, beforeLogin),
         );
-        await step(
-          trace,
-          "member-password",
-          "login-unconfirmed",
-          () => sendPassword(page, connection, guard, beforeLogin),
-          describe,
-        );
-        await step(
-          trace,
-          "member-fact",
-          "login-unconfirmed",
-          () => sendFact(page, connection, guard),
-          describe,
-        );
+        await attempt("member-fact", "login-unconfirmed", () => sendFact(page, connection, guard));
       },
       async overview() {
         await read("open-inquiry", "navigation-failed", () => openOverview(page));

@@ -208,9 +208,9 @@ that Kogane may keep. They are therefore written once and left alone.
 
 **Context.** The
 [first collection](../sources/mufg-card.md#2026-12-26-utc--first-collection)
-signed in without a code but left one overview, nine months and one page after
-the sign-in unread. The closed codes say that a page differs, not how. Only one
-of the three logins was ever looked at in a browser.
+left one overview, nine months and the page after one sign-in unread. The closed
+codes say that a page differs, not how. Only one of the three logins was ever
+looked at in a browser.
 
 **Options considered.**
 
@@ -223,14 +223,22 @@ of the three logins was ever looked at in a browser.
 
 **Decision.** The last option, for good and not only for this question, because
 the provider will change its pages again. A failed step and a refused overview
-or month write one `structure` line. It goes further than St.George's: headings,
-notices, labels, links and buttons are kept as text, since they are what a
-reader is written from. Their digits are masked, and they pass the redaction of
-ADR 0135, which also removes the login's own values and names before `様` and
-`さん`. Every other table cell is reduced to its form inside the page, so an
-amount, a date, a place or a card never leaves it.
+or month write one `structure` line:
 
-**Consequences.** A page that writes a name into a heading, a label or a link
-without an honorific would show it in the log, which Cloudflare keeps for seven
-days. The pages seen so far do not. As with every trace line, the text is not
-copied into the repository, issues or PRs; a doc names provider labels only.
+- Its texts are made in the page from a fixed list of the provider's words.
+  Every other letter becomes `x` and every number `#`. The first draft kept
+  headings, labels and links as text and relied on the redaction of ADR 0135.
+  The review showed that a name before `様`, a card name, a linked place and a
+  login ID with digits still got through, so nothing is kept by default.
+- Names and addresses from the markup (fields, forms, links) do pass that
+  redaction, with the login's own values, and lose their numbers.
+- It names the parts of a view that the reader refuses, found by putting each
+  part alone into a view the reader accepts. The reader itself is unchanged, so
+  the parsers keep their version.
+- When a sign-in step fails, the guard on the page's requests closes before the
+  page is described. An answer that comes late could otherwise still make the
+  page send its form.
+
+**Consequences.** A word the list lacks shows as `x`, so a new page can need a
+longer list before it can be read. A field name or an address that holds a
+person's name would be logged. The pages seen so far have none.

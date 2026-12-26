@@ -11,15 +11,16 @@ below supersede its unverified sign-in and statement display assumptions.
 
 ## 2026-12-26 UTC — first collection
 
-One requested run at 10:48 UTC read the three logins from the vault and signed
-in to each from Browser Run. No code and no CAPTCHA was recognised. What it got:
+One requested run at 10:48 UTC read the three logins from the vault. Two signed
+in from Browser Run, and the third is unconfirmed. No code and no CAPTCHA was
+recognised. What it got:
 
 - One login: the overview and the two newest bills were stored. The nine older
   bills opened, but the reader refused their content. Why is not known.
 - One login: signed in, but its overview has another layout.
-- One login: the sign-in form post was answered with a page (200) instead of the
-  redirect (302) of the other two, and that page is neither the member page nor
-  a stated refusal.
+- One login: the digits were accepted, but the form post was answered with a
+  page (200) instead of the redirect (302) of the other two, and that page is
+  neither the member page nor a stated refusal.
 
 The collector now logs the structure of such pages
 ([README](../../services/collector-mufg-card/README.md#the-structure-of-a-page-that-was-not-understood)).
