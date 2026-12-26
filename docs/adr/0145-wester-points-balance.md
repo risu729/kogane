@@ -63,7 +63,8 @@ inquiry. No transaction or reward claim is promoted.
 
 ## Amendment 2026-12-24 UTC — collection
 
-- Status: proposed
+- Status: accepted (merged 2026-12-24 in
+  [#2203](https://github.com/risu729/kogane/pull/2203))
 - Scope: [WESTER Points](https://github.com/risu729/kogane/issues/498), after
   the owner asked at about 14:00 UTC to move the open issues forward.
 
@@ -128,7 +129,8 @@ collector.
 
 ## Amendment 2026-12-25 UTC — through-days in the expiry list
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2364](https://github.com/risu729/kogane/pull/2364))
 - Scope: showing the dated basic rows in the reward expiry list. The history
   stays out.
 

@@ -674,8 +674,9 @@ for current behavior.
   date shown on the same page and leave renewal unverified. A proposed amendment
   adds the collector, one submit per run, and the reward holding.
 - [ADR 0145 – Keep the WESTER Points split with its displayed total](0145-wester-points-balance.md)
-  — proposed until the PR merges. Reconcile the two through-day rows
-  with the basic subtotal and both subtotals with the member total.
+  — accepted. Reconcile the two through-day rows
+  with the basic subtotal and both subtotals with the member total. Amendments
+  add the collector and list each dated row in the expiry list.
 - [ADR 0146 – Reconcile the two PontaWeb displays as one balance](0146-ponta-balance.md)
   — accepted. Require both Ponta blocks to agree
   and exclude the other programs shown on the same host. Amendment 2026-12-25
