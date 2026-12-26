@@ -93,6 +93,7 @@ describe("a run over several logins", () => {
     ["login-rejected", "success"],
     ["login-unconfirmed", "not-attempted"],
     ["verification-required", "not-attempted"],
+    ["access-refused", "not-attempted"],
     ["login-form-unsupported", "not-attempted"],
   ] as const)("%s of the first login leaves the second %s", async (reason, next) => {
     let logins = 0;

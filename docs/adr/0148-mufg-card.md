@@ -288,7 +288,8 @@ needed
 
 ## Amendment 2026-12-26: lines that lower the bill
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2401](https://github.com/risu729/kogane/pull/2401))
 - Scope: version 1.0.3 of both parsers and the collector's month reader. An
   agent's design.
 

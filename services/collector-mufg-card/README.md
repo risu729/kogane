@@ -115,6 +115,7 @@ the unconfirmed month asks for still ends the run: the other logins are
 | `login-rejected`                             | The page showed the provider's reason for refusing the ID, password or phone digits, and asked for no code         | Continue     |
 | `login-unconfirmed`                          | A check had no usable answer, or the page shows neither a member page nor a reason          | Not tried    |
 | `verification-required`                      | A CAPTCHA, or a page or a refusal that speaks of a code or an identity check                | Not tried    |
+| `access-refused`                             | The provider's page says that it detected something improper and cut the connection. The run does nothing about it | Not tried    |
 | `navigation-failed`                          | A page after the sign-in did not open, or shows another month                               | Continue     |
 | `inquiry-unsupported`                        | A page has another layout or a value the reader refuses, for example a foreign purchase     | Continue     |
 | `total-mismatch`                             | The lines of a month do not add up to its bill                                              | Continue     |
