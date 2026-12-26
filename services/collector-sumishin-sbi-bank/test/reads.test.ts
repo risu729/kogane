@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { afterSignIn, API, BALANCE, POINTS, STATEMENT } from "../src/reads";
+import { afterSignature, API, BALANCE, POINTS, SIGNATURE, STATEMENT } from "../src/reads";
 
 const SITE = "https://www.netbk.co.jp";
-const all = (requests: [method: string, address: string][], document = false) =>
-  requests.map(([method, address]) => afterSignIn(method, address, document));
+const all = (requests: [method: string, address: string][], document = false, signingIn = false) =>
+  requests.map(([method, address]) => afterSignature(method, address, document, signingIn));
 
 test("the pages' own reads leave", () => {
   const reads: [string, string][] = [
@@ -88,4 +88,46 @@ test("the older gateway gets nothing, files and the visitor check do", () => {
     ["GET", SITE + "/auth/a"],
   ];
   expect(all(others)).toEqual(others.map(() => "stop"));
+});
+
+test("the rest of the sign-in leaves only until the home page is seen", () => {
+  const authn = "https://authn.www.netbk.co.jp/auth/";
+  const steps: [string, string][] = [
+    ["POST", SIGNATURE],
+    ["GET", "https://authz.netbk.co.jp/api/connect/v1/authz?client_id=x"],
+    ["GET", authn + "v1/request/authentication?x=1"],
+    ["POST", authn + "v2/notify/authenticationResult"],
+    ["GET", "https://authz.netbk.co.jp/api/cn10_web/v1/callback?code=x"],
+    ["GET", "https://api.www.netbk.co.jp/wg/v1/auth/login/authcode/callback"],
+    ["POST", API + "login/v1/doTelCertification"],
+    ["GET", API + "auth/callback"],
+  ];
+  const asked = steps.map(([, address]): [string, string] => ["OPTIONS", address]);
+  expect(all([...steps, ...asked], false, true)).toEqual([...steps, ...asked].map(() => "send"));
+  expect(all([...steps, ...asked])).toEqual([...steps, ...asked].map(() => "stop"));
+  // None of them opens as a page, and the home page only now.
+  expect(all(steps, true, true)).toEqual(steps.map(() => "stop"));
+  const home: [string, string][] = [
+    ["GET", SITE + "/contents/pages/wpl010002/i010002CT/DI01000200?CallerScreen=1"],
+  ];
+  expect([all(home, true, true), all(home, true)]).toEqual([["send"], ["stop"]]);
+});
+
+test("nothing else of the bank leaves during the sign-in", () => {
+  const others: [string, string][] = [
+    ["POST", API + "wpl020201/v2/doDecideMemoEdit"],
+    ["GET", API + "login/v1/doTelCertification"],
+    ["POST", API + "login/v1/doPasskeyLogin"],
+    ["POST", "https://api.www.netbk.co.jp/auth/v1/notify/authenticationResult"],
+    ["POST", "https://authn.www.netbk.co.jp/auth/v1/request/authentication"],
+    ["POST", "https://authz.netbk.co.jp/api/connect/v1/authz"],
+    ["POST", SITE + "/contents/a"],
+  ];
+  expect(all(others, false, true)).toEqual(others.map(() => "stop"));
+  expect(all([["POST", SITE + "/wpl/NBGate/i900302CT/"]], false, true)).toEqual(["answer"]);
+  const pages: [string, string][] = [
+    ["GET", SITE + "/contents/pages/wpl040101/i040101CT/DI04010100"],
+    ["GET", SITE + "/contents/pages/wpl010101E/i010101CT/DI01010240"],
+  ];
+  expect(all(pages, true, true)).toEqual(["stop", "stop"]);
 });

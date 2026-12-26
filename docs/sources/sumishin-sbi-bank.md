@@ -424,8 +424,8 @@ seconds. Nothing was read.
 - On 2026-12-26 at 10:15 UTC a third run met the check again and recorded its
   kind: `call`, the dialog `電話着信認証`. It pressed nothing, so the bank made
   no call, and no SMS came.
-- Whether the check comes again the next day, once a browser that passed it
-  keeps its cookies, is not known. Seconds later it did not (the result below).
+- A browser that has the cookies of one that passed the check did not meet it
+  again, seconds later and eight hours later (the results below).
 
 The Worker does not answer the check. The owner decided on 2026-12-26 at 08:52
 UTC to try the daily run: the check is answered once, the browser's cookies are
@@ -451,6 +451,29 @@ them nine seconds later and reached the home page without a check
 (`again: home`). So the cookies are now kept encrypted between the runs
 ([ADR 0164](../adr/0164-encrypted-browser-cookies.md)), and the second sign-in
 is gone.
+
+**First daily run, 2026-12-26 22:40 UTC: no check.** The owner passed the call
+once more at 14:50 UTC, and that run stored its cookies. The daily run eight
+hours later signed in with them, went from `authcode/callback` straight to the
+home page and read the three pages. How long the bank keeps trusting the browser
+is still open. A run that meets the check ends as `verification-required`.
+
+The six sign-ins recorded on 2026-12-25 and 26 used the same addresses after the
+signature. Four of them reached the home page, and two ended at the check:
+
+| Address | Method |
+| --- | --- |
+| `api.www.netbk.co.jp/wg/v1/auth/login/fido2/start` | POST |
+| `authz.netbk.co.jp/api/connect/v1/authz` | GET |
+| `authn.www.netbk.co.jp/auth/v1/request/authentication` | GET |
+| `authn.www.netbk.co.jp/auth/v2/notify/authenticationResult` | POST |
+| `authz.netbk.co.jp/api/cn10_web/v1/callback` | GET |
+| `api.www.netbk.co.jp/wg/v1/auth/login/authcode/callback` | GET |
+| Only with the check: `api.www.netbk.co.jp/web/login/v1/doTelCertification` | POST |
+| Only with the check: `api.www.netbk.co.jp/web/auth/callback` | GET |
+
+With the check, the round over `authz` and `authn` runs a second time after
+`doTelCertification`, and ends at `web/auth/callback`.
 
 ### What each sign-in may do
 

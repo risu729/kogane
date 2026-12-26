@@ -86,15 +86,15 @@ coverage are separate claims. Historical acceptance records are linked from the
   [Sumishin SBI Net Bank Worker](../services/collector-sumishin-sbi-bank/README.md)
   has a daily schedule, enabled on 2026-12-26 UTC.
   [Recludat](adr/0160-collector-logins-from-recludat.md) signs its passkey
-  request, and after the sign-in only the reads of three pages leave the
-  browser. The bank asks a new browser for
+  request, and from the signature on only the rest of the sign-in and the reads
+  of three pages leave the browser. The bank asks a new browser for
   [a phone call](sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
-  On 2026-12-26 the owner passed it once, the first captures were stored and
-  published (the statement is not complete yet), and a second browser with the
-  first one's cookies was not asked. The Worker now keeps those cookies
-  [encrypted](adr/0164-encrypted-browser-cookies.md) for the daily run, after
-  one more check by the owner on the same day. The points are stored without a
-  reader ([issue 456](https://github.com/risu729/kogane/issues/456)).
+  The owner passed it on 2026-12-26, and the Worker keeps that browser's cookies
+  [encrypted](adr/0164-encrypted-browser-cookies.md). The first daily run, eight
+  hours later, was not asked. The balance and the 13 months the page offers are
+  published. How long the bank trusts the browser is open. The points are stored
+  without a reader
+  ([issue 456](https://github.com/risu729/kogane/issues/456)).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point
   balance, its through-days and the monthly point history. It is part of the
