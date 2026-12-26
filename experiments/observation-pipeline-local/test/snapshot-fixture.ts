@@ -71,7 +71,7 @@ export const REPLACING_EMPTY_COVERAGE: ReadonlyMap<string, string> = new Map([
   ["sony-bank-realised-gains", "1.0.0"],
   ["sbi-income-payments", "0.1.2"],
   ["sbi-realised-gains", "0.1.2"],
-  ["vpass-benefit-progress", "1.0.0"],
+  ["vpass-benefit-progress", "1.0.1"],
 ]);
 
 const cleanup: (() => void)[] = [];

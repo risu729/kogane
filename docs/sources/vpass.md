@@ -245,8 +245,8 @@ POST `/memapi/jaxrs/myset/v1` with `content{}` answers for the selected card,
 with the header of the other member calls and an empty `transitTo`.
 `MysetInfoDisplayServiceBean.useMeterInfoAreaDisplayFlag` is `1` on three of the
 seven cards, with `useMeterInfoAreaDataStatus` `00` and 18 string fields in
-`UseMeterAreaDisplayVo`. On the other four the flag is `0`, the status is empty
-and the object has no field.
+`UseMeterAreaDisplayVo`. On the other four the flag is `0`, the object has
+no field and the status field is absent (stored captures, 2026-12-26).
 
 | Field                            | Meaning                                                           |
 | -------------------------------- | ----------------------------------------------------------------- |
