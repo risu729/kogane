@@ -14,6 +14,7 @@ import {
   RECONSTRUCTED_STATE_STATUS_REASONS,
   RECONSTRUCTED_STATE_STATUSES,
 } from "../../../packages/application/src/query/reconstructed-state.ts";
+import { LISTED_ROWS_REASONS } from "../../../packages/domain/src/listed-rows.ts";
 import { RECONSTRUCTED_STATE_REFUSAL_CODES } from "../../../packages/application/src/query/reconstructed-state-read.ts";
 import {
   reconstructedStateOutcome,
@@ -47,6 +48,7 @@ import {
 } from "../../../packages/observation-shared/src/reconstructed-state-contract.ts";
 import { clientFeatures } from "../src/capabilities.ts";
 import {
+  LISTED_ROWS_REASON_LABELS,
   RECONSTRUCTION_REASON_LABELS,
   RECONSTRUCTION_REFUSAL_MESSAGES,
 } from "../src/pages/ReconstructedState.tsx";
@@ -311,6 +313,76 @@ describe("reconstructed state HTTP contract", () => {
     expect(validReconstructedState({ ...bank, reconstruction: null })).toBe(false);
   });
 
+  test("a change split by the bank's list adds up, and there is one per balance", async () => {
+    const body = await answer(WORLD_BANK);
+    expect(body.listedRows![0]!.split!.rows).toHaveLength(2);
+    const mutate = (change: (copy: Record<string, any>) => void): boolean => {
+      // As the wire has it: structuredClone would keep one quantity shared by two places.
+      const copy = JSON.parse(JSON.stringify(body)) as Record<string, any>;
+      change(copy);
+      return validReconstructedState(copy);
+    };
+    const coefficient = (quantity: Record<string, any>, text: string) =>
+      (quantity["value"]["value"]["coefficient"] = text);
+    expect(mutate(() => undefined)).toBe(true);
+    for (const change of [
+      (copy: Record<string, any>) => delete copy["listedRows"],
+      (copy: Record<string, any>) => (copy["listedRows"] = null),
+      (copy: Record<string, any>) => (copy["listedRows"] = []),
+      (copy: Record<string, any>) => copy["listedRows"].push(copy["listedRows"][0]),
+      (copy: Record<string, any>) => (copy["listedRows"][0]["accountId"] = WORLD_CARD),
+      (copy: Record<string, any>) => (copy["listedRows"][0]["reason"] = "row_gone"),
+      (copy: Record<string, any>) => (copy["listedRows"][0]["split"] = null),
+      (copy: Record<string, any>) => (copy["listedRows"][0]["start"] = null),
+      (copy: Record<string, any>) => (copy["listedRows"][0]["split"]["recorded"]["count"] = 2),
+      // A row moved to the other side, dropped, or a total that is not its rows'.
+      (copy: Record<string, any>) => (copy["listedRows"][0]["split"]["rows"][0]["events"] = ["x"]),
+      (copy: Record<string, any>) => copy["listedRows"][0]["split"]["rows"].pop(),
+      (copy: Record<string, any>) =>
+        coefficient(copy["listedRows"][0]["split"]["unrecorded"]["total"], "-501"),
+      (copy: Record<string, any>) => coefficient(copy["listedRows"][0]["split"]["change"], "-1501"),
+      (copy: Record<string, any>) => coefficient(copy["listedRows"][0]["split"]["remainder"], "1"),
+      // A balance the fold's own snapshot states otherwise, the figures adjusted to it.
+      (copy: Record<string, any>) => {
+        const [entry] = copy["listedRows"];
+        coefficient(entry["start"]["amount"], "20000");
+        coefficient(entry["split"]["change"], "-11500");
+        coefficient(entry["split"]["remainder"], "-10000");
+      },
+      (copy: Record<string, any>) => (copy["manifest"]["listedRows"] = []),
+      (copy: Record<string, any>) =>
+        copy["manifest"]["listedRows"].push([WORLD_CARD, "JPY", [1], [2]]),
+      (copy: Record<string, any>) => delete copy["manifest"]["listedRows"],
+      (copy: Record<string, any>) => delete copy["manifest"]["listedRowsRelease"],
+    ])
+      expect(mutate(change)).toBe(false);
+    expect(
+      mutate((copy) => {
+        copy["listedRows"][0]["split"] = null;
+        copy["listedRows"][0]["reason"] = "unheard_of";
+      }),
+    ).toBe(false);
+    // A balance said to be missing beside the balance itself.
+    expect(
+      mutate((copy) => {
+        copy["listedRows"][0]["split"] = null;
+        copy["listedRows"][0]["reason"] = "start_balance_missing";
+      }),
+    ).toBe(false);
+    // A long description is the bank's own text.
+    expect(
+      mutate((copy) => {
+        copy["listedRows"][0]["split"]["rows"][0]["description"] = "x".repeat(5_000);
+      }),
+    ).toBe(true);
+    expect(
+      mutate((copy) => {
+        copy["listedRows"][0]["split"] = null;
+        copy["listedRows"][0]["reason"] = "row_gone";
+      }),
+    ).toBe(true);
+  });
+
   test("the contract's code lists are the query's own, and the page has words for each", () => {
     expect(WIRE_SCHEMA).toBe(RECONSTRUCTED_STATE_QUERY_SCHEMA);
     expect([...RECONSTRUCTED_STATE_WIRE_STATUSES]).toEqual([...RECONSTRUCTED_STATE_STATUSES]);
@@ -320,6 +392,7 @@ describe("reconstructed state HTTP contract", () => {
     expect([...RECONSTRUCTED_STATE_LATE_UNAVAILABLE]).toEqual([...LATE_UNAVAILABLE_REASONS]);
     for (const code of RECONSTRUCTED_STATE_REASONS)
       expect([code, Object.hasOwn(RECONSTRUCTION_REASON_LABELS, code)]).toEqual([code, true]);
+    expect(Object.keys(LISTED_ROWS_REASON_LABELS).sort()).toEqual([...LISTED_ROWS_REASONS].sort());
     expect(Object.keys(RECONSTRUCTION_REFUSAL_MESSAGES).sort()).toEqual(
       [...RECONSTRUCTED_STATE_REFUSAL_CODES].sort(),
     );

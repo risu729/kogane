@@ -16,6 +16,7 @@ import type {
   PasskeyRequest,
   SignPasskey,
 } from "../../../packages/collection/src/passkey";
+import { furtherCheck } from "../src/page";
 import { SIGNATURE } from "../src/reads";
 import {
   apiHost,
@@ -468,16 +469,71 @@ test("the signature leaves only for the address that takes it", async () => {
   await session.close();
 }, 20_000);
 
-test("a further check that the bank asks for ends the sign-in", async () => {
+const dialog = (title: string, rest = "") =>
+  `<div class="password-pane-class"><p class="onetime_title"> ${title}
+</p>${rest}</div>`;
+for (const [kind, shown] of [
+  ["sms-code", dialog("認証コードの入力", "<div>*******0000にメッセージを送信しました。</div>")],
+  ["code", dialog("認証コードの入力", '<input type="password">')],
+  ["call", dialog("電話着信認証", "<a>この番号で着信する</a>")],
+  ["password", dialog("", '<input type="password"><button>SMS認証</button>')],
+  ["other", '<div class="password-pane-class">確認</div>'],
+] as const)
+  test(`a further check ends the sign-in and is named in the trace: ${kind}`, async () => {
+    pages[LOGIN] = LOGIN_PAGE.replace(
+      "location.href = (await response.json()).next;",
+      `document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(shown)});`,
+    );
+    const session = await open();
+    expect(await code(session.signIn())).toBe("verification-required");
+    expect(submitted).toHaveLength(1);
+    expect(counted(`check-${kind}`)).toEqual([1]);
+    expect(traceText(lines)).not.toMatch(/0000|メッセージ|認証|番号|確認/u);
+    await session.close();
+  }, 20_000);
+
+test("a signature that comes after a further check was seen is not used", async () => {
+  // The field shows while the signature is still being made.
+  pages[LOGIN] = LOGIN_PAGE.replace(
+    "const credential = await get();",
+    `const wanted = get();
+    document.body.insertAdjacentHTML("beforeend", '<input autocomplete="one-time-code">');
+    const credential = await wanted;`,
+  );
+  let recorded = 0;
+  const late: SignPasskey = async (request) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return signs(request);
+  };
+  const session = await open(late, async () => void recorded++);
+  expect(await code(session.signIn())).toBe("verification-required");
+  expect([asked.length, recorded, submitted.length]).toEqual([1, 0, 0]);
+  await session.close();
+}, 20_000);
+
+test("a page that does not answer is named so and holds the run only shortly", async () => {
   pages[LOGIN] = LOGIN_PAGE.replace(
     "location.href = (await response.json()).next;",
-    `document.body.insertAdjacentHTML("beforeend", '<div class="password-pane-class">確認</div>');`,
+    `document.body.insertAdjacentHTML("beforeend", '<div class="password-pane-class">確認</div>');
+    setTimeout(() => { const end = Date.now() + 6000; while (Date.now() < end); }, 400);`,
   );
   const session = await open();
   expect(await code(session.signIn())).toBe("verification-required");
-  expect(submitted).toHaveLength(1);
+  expect(counted("check-unseen")).toEqual([1]);
   await session.close();
 }, 20_000);
+
+test("a page without a dialog says whether a number for SMS is missing", async () => {
+  const context = await chrome.newContext({ offline: true });
+  const page = await context.newPage();
+  await page.setContent("<p>SMS認証が可能な携帯電話番号の登録をお願いします。</p>");
+  expect(await page.evaluate(furtherCheck)).toBe("no-number");
+  await page.setContent("<p>ログイン</p><input hidden autocomplete='one-time-code'>");
+  expect(await page.evaluate(furtherCheck)).toBe("none");
+  await page.setContent("<input autocomplete='one-time-code'>");
+  expect(await page.evaluate(furtherCheck)).toBe("other");
+  await context.close();
+});
 
 test("a signature that comes after the end is not used or recorded", async () => {
   let recorded = 0;

@@ -4,7 +4,7 @@
 // stated is null and never a zero.
 import { hasExactKeys, isOneOf, isRecord } from "../../domain/src/guards.ts";
 import { validInstantText, validLocalDateText } from "../../domain/src/time.ts";
-import { decimalFromString } from "../../domain/src/values.ts";
+import { addDecimals, decimalEquals, decimalFromString } from "../../domain/src/values.ts";
 import { validPagedFields, type PagedFields } from "./paging-contract.ts";
 
 export const HOLDING_GAINS_PATH = "/api/v2/holding-gains";
@@ -43,6 +43,12 @@ export interface HoldingGain extends HoldingAmounts {
   quantity: string | null;
   /** The same in the currency the stock is quoted in; null for a Japanese stock. */
   own: (HoldingAmounts & { currency: string }) | null;
+  /**
+   * `gain` of a stock quoted in another currency, split in whole yen:
+   * `price` + `exchange` = `gain`. Null for a Japanese stock, and when an
+   * amount the split needs is not stated.
+   */
+  gainParts: { price: string; exchange: string } | null;
 }
 export type HoldingGainsPage = {
   apiVersion: 2;
@@ -61,6 +67,20 @@ const text = (value: unknown): boolean =>
   value === null || (typeof value === "string" && value !== "");
 const instant = (value: unknown): boolean => value === null || validInstantText(value);
 
+/** Two stated parts that add up to the stated gain. */
+function validParts(parts: unknown, gain: unknown): boolean {
+  if (!isRecord(parts) || !hasExactKeys(parts, ["price", "exchange"])) return false;
+  const [price, exchange, sum] = [parts["price"], parts["exchange"], gain].map((value) =>
+    typeof value === "string" ? decimalFromString(value) : null,
+  );
+  return (
+    price?.ok === true &&
+    exchange?.ok === true &&
+    sum?.ok === true &&
+    decimalEquals(addDecimals(price.value, exchange.value), sum.value)
+  );
+}
+
 function validItem(value: unknown, view: unknown, code: unknown): boolean {
   if (
     !isRecord(value) ||
@@ -77,10 +97,11 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
       "quantity",
       ...AMOUNTS,
       "own",
+      "gainParts",
     ])
   )
     return false;
-  const own = value["own"];
+  const { own, gainParts: parts } = value;
   return (
     validLocalDateText(value["date"]) &&
     validInstantText(value["capturedAt"]) &&
@@ -99,7 +120,8 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
       (isRecord(own) &&
         hasExactKeys(own, ["currency", ...AMOUNTS]) &&
         /^[A-Z]{3}$/u.test(String(own["currency"])) &&
-        AMOUNTS.every((key) => amount(own[key]))))
+        AMOUNTS.every((key) => amount(own[key])))) &&
+    (parts === null || (own !== null && validParts(parts, value["gain"])))
   );
 }
 

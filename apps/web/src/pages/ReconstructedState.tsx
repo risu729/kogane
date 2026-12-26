@@ -6,7 +6,8 @@
 // added across accounts.
 // The page computes nothing: every figure, status and reason is the server's
 // (`GET /api/v2/reconstructed-state`), shown as exact decimals with closed
-// codes. A difference is shown as a difference, never as an adjustment and
+// codes. Beside the fold, it shows what each balance's change is made of by the
+// bank's own list of transactions. A difference is shown as a difference, never as an adjustment and
 // never as zero; a missing value is shown with its reason. Nothing here
 // adopts, approves or writes anything.
 import { useState, type ReactNode } from "react";
@@ -14,7 +15,7 @@ import { ApiError, useFeatures } from "../api.ts";
 import { validLocalDateText } from "../../../../packages/domain/src/time.ts";
 import { displayLabel, ownEntry } from "../labels.ts";
 import { accountsOf, formProblem } from "../reconstruction-form.ts";
-import type { Quantity } from "../../../../packages/domain/src/values.ts";
+import { isZeroDecimal, type Quantity } from "../../../../packages/domain/src/values.ts";
 import { formatDecimal } from "../money.ts";
 import { SettlementQuantity } from "../reconciliation-display.tsx";
 import {
@@ -39,6 +40,7 @@ import {
   Sha,
   type Tone,
 } from "../ui.tsx";
+import { Link } from "../router.tsx";
 import { useViewState } from "../view-state.tsx";
 
 const BASES: Record<ReconstructedStateResult["basis"], string> = {
@@ -140,6 +142,28 @@ const COVERAGE: Record<string, string> = {
   logged: "すべてコミット記録に載っています",
   partial: "一部がコミット記録に載っていません",
   indeterminate: "コミット記録から判定できません",
+};
+/** Why a balance's change is not split by the bank's list, in words. */
+export const LISTED_ROWS_REASON_LABELS: Record<string, string> = {
+  bank_not_supported:
+    "この口座には対応していません（対応しているのは SBI新生銀行と三井住友銀行です）",
+  start_balance_missing: "開始日の残高がありません",
+  end_balance_missing: "終了日の残高がありません",
+  balance_unusable: "残高を1つの正確な数値に決められません",
+  same_capture_as_start: "開始日と終了日の残高が同じ回の取得なので、比べられません",
+  start_list_missing: "開始日の残高と同じ回に取得した明細がありません",
+  end_list_missing: "終了日の残高と同じ回に取得した明細がありません",
+  list_unreadable:
+    "明細に、番号・日付・金額・期間のどれかを読めない行があるか、抜けている月があります",
+  list_too_long: "明細の行数が、1回に読める上限を超えています",
+  start_balance_beyond_list: "開始日の残高が、最後の明細の後の残高と合いません",
+  end_balance_beyond_list: "終了日の残高が、最後の明細の後の残高と合いません",
+  end_list_too_short: "終了日の明細が、開始日の明細の期間まで届いていません",
+  row_before_start_list: "開始日の明細の期間より古い明細が、後から見つかりました",
+  row_gone: "開始日にあった明細が、終了日の明細にありません",
+  row_changed: "開始日と終了日で、金額の違う明細があります",
+  row_claim_unplaced:
+    "明細を使っている取引の記録に、この時点で有効だったか分からないものがあります",
 };
 /** The route's closed refusal codes, each with a fixed message. */
 export const RECONSTRUCTION_REFUSAL_MESSAGES: Record<string, string> = {
@@ -437,6 +461,124 @@ function DispositionTable({
   );
 }
 
+type ListedChange = NonNullable<ReconstructedStateResult["listedRows"]>[number];
+type ListedSplit = NonNullable<ListedChange["split"]>;
+
+function ListedRows({ rows, label }: { rows: ListedSplit["rows"]; label: string }): ReactNode {
+  if (rows.length === 0) return null;
+  return (
+    <details className="inline-disclosure">
+      <summary>{label}</summary>
+      <ul className="plain-list" aria-label={label}>
+        {rows.map((row) => (
+          <li key={row.ref}>
+            <Link to={`/observations/transaction/${row.ref.slice("transaction:".length)}`}>
+              {row.date} {row.description ?? "（摘要なし）"}
+            </Link>{" "}
+            <SettlementQuantity value={row.amount} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** What each balance's change is made of by the bank's own list, beside the fold. */
+function ListedChanges({
+  changes,
+  several,
+}: {
+  changes: ListedChange[];
+  several: boolean;
+}): ReactNode {
+  return (
+    <Panel
+      id="reconstructed-listed"
+      title="銀行の明細で見た残高の変化"
+      note="開始日の明細になく、終了日の明細にある行を足して、残高の変化と比べます。上の再構成値は計上日で分け、こちらは明細に載ったかどうかで分けるので、件数が違うことがあります。"
+    >
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label="銀行の明細で見た残高の変化の一覧"
+        tabIndex={0}
+      >
+        <table className="reconstructed-state-table">
+          <caption className="visually-hidden">銀行の明細で見た残高の変化の一覧</caption>
+          <thead>
+            <tr>
+              {several ? <th scope="col">口座</th> : null}
+              <th scope="col">単位</th>
+              <th scope="col" className="num">
+                残高の変化
+              </th>
+              <th scope="col">記録済みの取引</th>
+              <th scope="col">取引として記録していない明細</th>
+              <th scope="col">明細の合計と合わない額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map(({ accountId, unitRef, reason: why, start, end, split }) => (
+              <tr key={`${accountId}/${unitRef}`}>
+                {several ? (
+                  <td>
+                    <code>{accountId}</code>
+                  </td>
+                ) : null}
+                <th scope="row">{unitRef}</th>
+                {split === null ? (
+                  <td colSpan={4}>
+                    合計を出せません: {displayLabel(LISTED_ROWS_REASON_LABELS, why ?? "")}{" "}
+                    <code className="dim">{why}</code>
+                  </td>
+                ) : (
+                  <>
+                    <td className="num">
+                      <SettlementQuantity value={split.change} />
+                      {[start, end].map((balance, index) =>
+                        balance === null ? null : (
+                          <div className="dim" key={balance.ref}>
+                            {index === 0 ? "開始の取得" : "終了の取得"}{" "}
+                            <time dateTime={balance.capturedAt}>{balance.capturedAt}</time>
+                          </div>
+                        ),
+                      )}
+                    </td>
+                    <td>
+                      {split.recorded.count} 件 <SettlementQuantity value={split.recorded.total} />
+                      <ListedRows
+                        rows={split.rows.filter((row) => row.events.length > 0)}
+                        label="記録済みの明細"
+                      />
+                    </td>
+                    <td>
+                      {split.unrecorded.count} 件{" "}
+                      <SettlementQuantity value={split.unrecorded.total} />
+                      <ListedRows
+                        rows={split.rows.filter((row) => row.events.length === 0)}
+                        label="記録していない明細"
+                      />
+                    </td>
+                    <td>
+                      <SettlementQuantity value={split.remainder} />{" "}
+                      {split.remainder.value.status === "exact" &&
+                      isZeroDecimal(split.remainder.value.value) ? (
+                        <Badge tone="ok">合計は一致</Badge>
+                      ) : (
+                        <Badge tone="bad">合計が合わない</Badge>
+                      )}
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
 const FAMILY_COVERAGE: Record<string, string> = {
   evented: "すべての種類がイベントになっています",
   "not-evented": "イベントになっていない種類があります",
@@ -710,6 +852,9 @@ function Answer({
               />
             )}
           </Panel>
+          {answer.listedRows === null || answer.listedRows.length === 0 ? null : (
+            <ListedChanges changes={answer.listedRows} several={several} />
+          )}
           {several ? <AccountTable accounts={answer.reconstruction.accounts} /> : null}
           {answer.reported !== null && answer.reported.positionsNotFolded > 0 ? (
             <Notice tone="warn" role="note">

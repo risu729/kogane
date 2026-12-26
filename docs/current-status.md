@@ -89,8 +89,9 @@ coverage are separate claims. Historical acceptance records are linked from the
   browser. A synthetic run covers registration and publication. On 2026-12-25
   the bank took the signature, then started
   [a further check](sources/sumishin-sbi-bank.md#further-check-after-the-passkey)
-  and showed no home page. No run is requested until the owner has decided how
-  to go on. The points are stored without a reader
+  and showed no home page. The owner chose to try answering that check once,
+  which is not built yet.
+  The points are stored without a reader
   ([issue 456](https://github.com/risu729/kogane/issues/456)).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point
@@ -122,7 +123,8 @@ coverage are separate claims. Historical acceptance records are linked from the
   requested on 2026-11-09, was published on 2026-11-12 after the missing ingest
   route was applied ([#1270](https://github.com/risu729/kogane/issues/1270);
   [ops API](ops-api.md#enabling-collector-execution-adr-0048)). Its daily 06:30
-  JST job was enabled on 2026-12-10 UTC.
+  JST job was enabled on 2026-12-10 UTC. It reads its login from
+  [Recludat](adr/0160-collector-logins-from-recludat.md).
   Savings activity (180 days) and the statement PDFs (every month since the
   accounts opened) are parsed as movements, one shown row per movement.
   See [ADR 0042](adr/0042-prestia-bank-worker.md), the
@@ -253,10 +255,10 @@ expense was done for the representative cases on 2026-11-08 (roadmap Phase 2).
 Phase 3's done-when (coverage, collection requests and telling resolved from
 unresolved accounts and instruments) held on 2026-11-09; no account is resolved
 across sources yet. The next product milestone is non-card events and dated
-state (Phase 4); then valuation and lots/P&L. Rewards can progress in
-parallel. See the [roadmap](roadmap.md) for delivery order and acceptance
-criteria. The official maintenance pages are re-read by an agent on the 1st and
-the 15th of each month
+state (Phase 4); valuation and gains over time (Phases 5 and 6) are done.
+Rewards can progress in parallel. See the [roadmap](roadmap.md) for delivery
+order and acceptance criteria. The official maintenance pages are re-read by an
+agent on the 1st and the 15th of each month
 ([schedules](schedules.md#re-reading-the-official-pages)); the Processor lane
 that was to read them was removed on 2026-12-24
 ([ADR 0050](adr/0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24)).

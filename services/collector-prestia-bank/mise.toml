@@ -2,7 +2,7 @@
 
 [tasks.types]
 description = "Generate PRESTIA bank Worker binding types."
-run = "./node_modules/.bin/wrangler types worker-configuration.d.ts --env-file .dev.vars.example --strict-vars false"
+run = "./node_modules/.bin/wrangler types worker-configuration.d.ts --strict-vars false"
 
 [tasks.typecheck]
 description = "Type-check the read-only PRESTIA bank collector."

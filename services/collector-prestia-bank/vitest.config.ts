@@ -1,5 +1,31 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { parseJsonc } from "../../scripts/jsonc.ts";
+
+const { services } = parseJsonc(
+  readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"),
+  "wrangler.jsonc",
+) as {
+  services: { service: string; entrypoint: string; props: Record<string, string> }[];
+};
+const recludat = services[0]!;
+
+/** Answers only the token of the test and the properties a real vault would accept. */
+const VAULT = `
+import { WorkerEntrypoint } from "cloudflare:workers";
+export class KoganeLogin extends WorkerEntrypoint {
+  async login(token) {
+    const { consumer, url } = this.ctx.props;
+    if (token !== "synthetic-token" || consumer !== "kogane") return { status: "refused" };
+    if (url !== "https://mlogin.smbctb.co.jp/ib/portal/POSNIN1prestiatop.prst?LOCALE=ja_JP")
+      return { status: "none" };
+    return { status: "ok", logins: this.env.LOGINS };
+  }
+}
+export default {};
+`;
+
 export default defineConfig({
   plugins: [
     cloudflareTest({
@@ -9,11 +35,34 @@ export default defineConfig({
         r2Buckets: ["DATA"],
         bindings: {
           RELEASE_SHA: "0000000000000000000000000000000000000000",
-          PRESTIA_BANK_USER_ID: "syntheticuser12",
-          PRESTIA_BANK_PASSWORD: "syntheticpassword",
           PRESTIA_BANK_USER_AGENT: "Synthetic WebView",
           COLLECTOR_SCHEMA_VERSION: "prestia-bank-collector-v1",
         },
+        // The binding of wrangler.jsonc, answered by a synthetic vault over real RPC.
+        serviceBindings: {
+          LOGIN: {
+            name: recludat.service,
+            entrypoint: recludat.entrypoint,
+            props: recludat.props,
+          },
+        },
+        workers: [
+          {
+            name: recludat.service,
+            compatibilityDate: "2026-09-07",
+            modules: true,
+            script: VAULT,
+            bindings: {
+              LOGINS: [
+                {
+                  username: "syntheticuser12",
+                  password: "syntheticpassword",
+                  fields: {},
+                },
+              ],
+            },
+          },
+        ],
       },
     }),
   ],

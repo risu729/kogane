@@ -32,12 +32,28 @@ export interface BalanceSpec {
   /** Stored beside the balance (`extra_json`); empty by default. */
   extra?: Record<string, unknown>;
 }
+/** A row of a bank's transaction list, as its parser stores it. */
+export interface TransactionSpec {
+  account: string;
+  /** The bank's own id; stored as the external id and in the field its alias rule reads. */
+  id: string;
+  /** `YYYY-MM-DD`, stored as the Tokyo midnight the parsers write. */
+  date: string;
+  /** Signed yen; `null` records an amount the parser could not read. */
+  amount: number | null;
+  description?: string;
+  balanceAfter?: number;
+  /** The days the list covers, where the row states them (SBI Shinsei). */
+  period?: { from: string; to: string };
+  identityOrigin?: string;
+}
 export interface Capture {
   artifact: number;
   parse: number;
   run: number;
   positions: number[];
   balances: number[];
+  transactions: number[];
 }
 
 /** The provider's text for `minor` units: yen have no minor unit, the others two. */
@@ -96,6 +112,7 @@ export class DatedStore {
     fetchedAt: string;
     positions?: readonly PositionSpec[];
     balances?: readonly BalanceSpec[];
+    transactions?: readonly TransactionSpec[];
     outcome?: "success" | "failure";
     claim?: "complete" | "partial";
     artifactKey?: string;
@@ -193,6 +210,39 @@ export class DatedStore {
       );
       balances.push(id);
     }
+    const transactions = (input.transactions ?? []).map((row, index) =>
+      Number(
+        this.db.run(
+          `INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,description,counterparty,as_of,observed_at,raw_locator,extra_json)
+           VALUES(?,?,?,'posted',?,?,0,'JPY',?,NULL,?,NULL,?,?)`,
+          [
+            parse,
+            row.account,
+            row.id,
+            row.amount,
+            row.amount === null ? "unreadable" : String(row.amount),
+            row.description ?? "Synthetic row",
+            `${row.date}T00:00:00+09:00`,
+            `$.transactions[${index}]`,
+            JSON.stringify({
+              [input.source === "sbi-shinsei-bank" ? "txnReferenceNo" : "id"]: row.id,
+              ...(row.balanceAfter === undefined ? {} : { balanceAfter: row.balanceAfter }),
+              _kogane: {
+                identityOrigin: row.identityOrigin ?? "provider-id",
+                ...(row.period === undefined
+                  ? {}
+                  : {
+                      providerContext: {
+                        fromDate: row.period.from.replaceAll("-", ""),
+                        toDate: row.period.to.replaceAll("-", ""),
+                      },
+                    }),
+              },
+            }),
+          ],
+        ).lastInsertRowid,
+      ),
+    );
     if (input.claim !== undefined) {
       const count = positions.length + balances.length;
       const complete = input.claim === "complete";
@@ -210,7 +260,7 @@ export class DatedStore {
         ],
       );
     }
-    return { artifact, parse, run, positions, balances };
+    return { artifact, parse, run, positions, balances, transactions };
   }
 
   /**
