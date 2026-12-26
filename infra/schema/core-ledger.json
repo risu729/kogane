@@ -2201,6 +2201,53 @@
         }
       ],
       "sha256": "7d38c7859089ecc6690933d488b4ea3ed2f275a269aa2f53982f1ecf78e2bb5d"
+    },
+    {
+      "file": "0189_maintenance_references.sql",
+      "statementCount": 10,
+      "insertStatements": [
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        },
+        {
+          "table": "provider_maintenance_references",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "3efe745db2f2b60dc4d49dea6a7eb388ea139b1ea8ac4d4b2337edf94fd32d1b"
     }
   ],
   "tables": [
@@ -26425,7 +26472,8 @@
       "0184_sumishin_sbi_bank.sql",
       "0185_securities_trades.sql",
       "0186_sumishin_sbi_bank_schedule.sql",
-      "0188_publish_candidate_parses.sql"
+      "0188_publish_candidate_parses.sql",
+      "0189_maintenance_references.sql"
     ],
     "schemaSha256": "f8a7af57aa807d11a3a3784d9c603f365fc1731327af189106d79a9ccc1ab914"
   }

@@ -479,7 +479,9 @@ was used.
   ([ADR 0140](../adr/0140-login-notice-correlation.md)) is not built.
 
 Unverified: a sign-in from Browser Run, a verification step for a new browser,
-the session's lifetime, and the provider's maintenance windows.
+and the session's lifetime. The provider's
+[maintenance page](https://www.jr-odekake.net/mainte.html) lists dated nights
+([schedules](../schedules.md)).
 
 The [collector](../../services/collector-wester-points/README.md) uses this
 route
