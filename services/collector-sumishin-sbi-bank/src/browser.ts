@@ -43,8 +43,9 @@ export type Cookies = {
 export interface Visit {
   /** The cookies of an earlier browser. */
   cookies?: Cookies;
-  /** Called on closing if the home page was reached, with what the bank left. */
-  keep(cookies: Cookies | "unread"): void;
+  /** Called with what the bank left: on closing if the home page was reached,
+   * and before that as soon as the owner passed the check. */
+  keep(cookies: Cookies | "unread"): Promise<void>;
   /** The owner is there and passes the further check in this browser, until
    * this signal ends the wait. */
   owner?: AbortSignal;
@@ -234,12 +235,17 @@ export async function openSession(
     // Browser Run ends an idle one after 60 seconds.
     puppeteer.launch(binding as unknown as BrowserWorker, { keep_alive: 120_000 }),
   );
-  let readCookies: (() => Promise<Cookies>) | undefined;
+  // The tab, once it reached the home page.
+  let member: CDPSession | undefined;
+  const keepCookies = async () => {
+    if (!member) return;
+    const cookies = await lastingCookies(member).catch(() => "unread" as const);
+    if (cookies !== "unread") trace.count("cookies-kept", cookies.length);
+    await visit.keep(cookies);
+  };
   const close = () =>
     step(trace, "browser-close", "browser-unavailable", async () => {
-      const cookies = await readCookies?.().catch(() => "unread" as const);
-      if (cookies && cookies !== "unread") trace.count("cookies-kept", cookies.length);
-      if (cookies) visit.keep(cookies);
+      await keepCookies();
       await browser.close();
     });
   // Why no signature was given. The page only sees that none came.
@@ -329,11 +335,10 @@ export async function openSession(
               .catch(() => false);
             const reached = await Promise.race([settled, refused]);
             waiting = false;
-            const home = (checked: number) => {
-              readCookies = () => lastingCookies(tab);
-              return checked;
-            };
-            if (reached === "home") return home(0);
+            if (reached === "home") {
+              member = tab;
+              return 0;
+            }
             // The owner's check needs addresses that are not recorded yet.
             if (!visit.owner || reached !== "challenge") onlyReads();
             // Which check it is decides whether it can be answered at all.
@@ -351,7 +356,11 @@ export async function openSession(
               const since = Date.now();
               const passed = await ownerPasses(page, visit.owner);
               trace.count("owner-passed", passed ? 1 : 0);
-              if (passed) return home(Date.now() - since);
+              if (passed) {
+                member = tab;
+                await keepCookies();
+                return Date.now() - since;
+              }
             }
             throw new SbiBankFailure(
               reached === "challenge" ? "verification-required" : "login-unconfirmed",

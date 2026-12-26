@@ -195,6 +195,7 @@ const signs = async (request: PasskeyRequest) => {
 };
 
 let kept: Cookies | "unread" | undefined;
+const left = () => kept as Cookies;
 const open = (
   sign: SignPasskey = signs,
   beforeLogin = async () => {},
@@ -207,7 +208,7 @@ const open = (
     createTrace("sumishin-sbi-bank", "synthetic", {
       sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
     }),
-    { keep: (cookies) => void (kept = cookies), ...visit },
+    { keep: async (cookies) => void (kept = cookies), ...visit },
   );
 /** The values the trace has under this name. */
 const counted = (wanted: string) =>
@@ -528,6 +529,9 @@ test("the owner passes the check, and a new browser with the cookies meets none"
   expect(await first.signIn()).toBeGreaterThan(0);
   expect(arrived).toContain(`POST ${apiHost}login/v1/doTelCertification`);
   expect(["check-call", "owner-passed"].map(counted)).toEqual([[1], [1]]);
+  // Stored at once: the owner's call is not lost when the run ends early.
+  expect(kept).toHaveLength(2);
+  kept = undefined;
   // Only the reads are left once the owner is through.
   arrived = [];
   lines.length = 0;
@@ -536,14 +540,17 @@ test("the owner passes the check, and a new browser with the cookies meets none"
   expect(traceText(lines)).toContain("doDecideMemoEdit");
   captureBalance(await first.balance());
   await first.close();
-  const names = () => (kept as Cookies).map(({ name, domain }) => [name, domain]).sort();
+  const names = () =>
+    left()
+      .map(({ name, domain }) => [name, domain])
+      .sort();
   const lasting = [
     ["device", ".netbk.co.jp"],
     ["own", "www.netbk.co.jp"],
   ];
   expect(names()).toEqual(lasting);
   expect(counted("cookies-kept")).toEqual([2]);
-  const cookies = kept as Cookies;
+  const cookies = left();
   kept = undefined;
   const second = await open(signs, undefined, { cookies });
   expect(await second.signIn()).toBe(0);
@@ -575,6 +582,8 @@ test("the run does not wait for a check with a password, or for an owner whose r
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(arrived).toEqual([]);
     await session.close();
+    // The cookies of a browser the bank did not let in replace none.
+    expect(kept).toBeUndefined();
   }
 }, 20_000);
 

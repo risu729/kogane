@@ -47,7 +47,11 @@ async function execute(
       signal,
     };
     const stored = await loadCookies(env);
-    let left: Cookies | "unread" | undefined;
+    let saved = false;
+    const keep = async (cookies: Cookies | "unread") => {
+      if (cookies === "unread" || !cookies.length || signal.aborted) return;
+      saved = (await saveCookies(env, cookies)) || saved;
+    };
     const data = await collect(
       startedAt,
       requestedMonths(startedAt, requested),
@@ -69,7 +73,7 @@ async function execute(
           trace,
           {
             ...(typeof stored !== "string" && { cookies: stored }),
-            keep: (cookies) => void (left = cookies),
+            keep,
             ...(requested && { owner: signal }),
           },
         );
@@ -78,7 +82,6 @@ async function execute(
       signal,
     );
     signal.throwIfAborted();
-    const saved = Array.isArray(left) && left.length > 0 && (await saveCookies(env, left));
     const results = [data.balance, ...data.activity, data.points];
     const errors = results.flatMap((result) => ("error" in result ? [result.error] : []));
     const activityErrors = data.activity.filter((result) => "error" in result).length;

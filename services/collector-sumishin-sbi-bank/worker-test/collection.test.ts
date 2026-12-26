@@ -154,17 +154,21 @@ test("nothing is signed once the lease is lost", () =>
         run: (signal: AbortSignal) => Promise<unknown>,
       ) => run(controller.signal)) as never);
     try {
-      const launch = vi.fn(async (...[, sign]: Parameters<typeof openSession>) => ({
+      const launch = vi.fn(async (...[, sign, , , visit]: Parameters<typeof openSession>) => ({
         ...(await launched()),
+        close: async () => visit.keep(COOKIES),
         signIn: async () => {
           controller.abort(new Error("lease-lost"));
           await sign(asked);
           return 0;
         },
       }));
+      const stored = await sealed();
       await alarmCollection({ ...env, IDENTITY: { getToken } }, false, { launch });
       expect(launch).toHaveBeenCalledOnce();
       expect(getToken).not.toHaveBeenCalled();
+      // Another run can hold the lease by now, so its cookies stay.
+      expect(await sealed()).toBe(stored);
     } finally {
       spy.mockRestore();
     }
@@ -204,10 +208,22 @@ const leaving = (left: typeof COOKIES | "unread" | undefined) => {
   const visits: Visit[] = [];
   const launch = async (...[, , , , visit]: Parameters<typeof openSession>) => {
     visits.push(visit);
-    return { ...(await launched()), close: async () => void (left && visit.keep(left)) };
+    return { ...(await launched()), close: async () => void (left && (await visit.keep(left))) };
   };
   return { launch, visits };
 };
+const store = (value: string) =>
+  env.SCHEDULE_DB.prepare("UPDATE collector_browser_cookies SET sealed=?").bind(value).run();
+/** The cookies under the right key, but bound to another source. */
+async function sealedElsewhere() {
+  const raw = Buffer.from(env.COOKIE_KEY, "base64");
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+  const iv = new Uint8Array(12);
+  const additionalData = new TextEncoder().encode("kogane-browser-cookies-v1:another-bank");
+  const text = new TextEncoder().encode(JSON.stringify(COOKIES));
+  const body = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData }, key, text);
+  return Buffer.concat([iv, new Uint8Array(body)]).toString("base64");
+}
 const sealed = () =>
   env.SCHEDULE_DB.prepare("SELECT sealed FROM collector_browser_cookies").first<string>("sealed");
 
@@ -243,14 +259,8 @@ test("a scheduled run without usable cookies signs nothing, and the owner's run 
       [() => alarmCollection(env, true, leaving([{ ...COOKIES[0]!, expires: 1 }])), {}, "missing"],
       [() => alarmCollection(env, true, leaving(COOKIES)), { COOKIE_KEY: other }, "unreadable"],
       [() => {}, { COOKIE_KEY: "c2hvcnQ=" }, "unreadable"],
-      [
-        async () =>
-          env.SCHEDULE_DB.prepare("UPDATE collector_browser_cookies SET sealed=?")
-            .bind(swapped((await sealed())!))
-            .run(),
-        {},
-        "unreadable",
-      ],
+      [async () => store(swapped((await sealed())!)), {}, "unreadable"],
+      [async () => store(await sealedElsewhere()), {}, "unreadable"],
     ] as const) {
       await prepare();
       const run = leaving(undefined);

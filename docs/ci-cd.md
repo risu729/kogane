@@ -321,9 +321,9 @@ of `kogane-sumishin-sbi-bank-collector`, which encrypts
 workflow that ran once (owner, 2026-12-26 12:10 UTC) and was then removed. It
 made 32 random bytes, gave them to that Worker with the release's Cloudflare
 token, printed nothing and kept no copy; it changed nothing when the Worker
-already had the secret. If the key is lost, restore
-`.github/workflows/sumishin-sbi-bank-key.yml` from the commit that removed it,
-run it, and let the owner pass the bank's check once more.
+already had the secret. If the key is lost, pipe `openssl rand -base64 32` into
+`wrangler secret put COOKIE_KEY --name kogane-sumishin-sbi-bank-collector`, and
+let the owner pass the bank's check once more.
 
 ### A Worker last edited in the dashboard
 

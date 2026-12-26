@@ -37,7 +37,9 @@ the cookies with AES-256-GCM under its secret `COOKIE_KEY`, with a new IV each
 time and the source bound in, so that a row of another source is refused.
 
 - A run loads the cookies before the login page opens. A run that reached the
-  home page replaces them on closing, because the bank can renew them. Only
+  home page replaces them on closing, because the bank can renew them. They are
+  also stored right after the owner passed the check, so that a run that ends
+  early does not cost the owner another call. Only
   cookies of `netbk.co.jp` that last more than 25 hours are kept, not those of
   the visit.
 - A scheduled run without usable cookies ends as `cookies-missing` or
@@ -54,7 +56,8 @@ time and the source bound in, so that a row of another source is refused.
 
 - Whoever holds the row and the key could pass as the known browser, and would
   still need the passkey or the password. D1 keeps earlier states of the row in
-  its history for up to 30 days, encrypted as well.
+  its history for up to 30 days, and a database export keeps the row for as long
+  as the file exists. Both hold it encrypted.
 - A rollback of the Worker to a release before this one leaves the row unused;
   the next new release reads it again, if the cookies have not expired.
 - Another collector that needs this adds a row under its own source and a key of

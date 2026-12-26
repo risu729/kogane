@@ -200,7 +200,10 @@ Kogane-owned publisher/sync step.
   or rotating CSRF token may be planned into it, and every collector moved to
   it in U09 has a test asserting the bucket's contents carry none (unified
   plan 12 §1). Session generation state stays in the source's own Durable
-  Object; nothing exposes it through the original-read path.
+  Object, or, for the cookies by which a provider knows a browser, encrypted in
+  `collector_browser_cookies` in CORE
+  ([ADR 0164](adr/0164-encrypted-browser-cookies.md)); nothing exposes it
+  through the original-read path.
 
 ## References
 
