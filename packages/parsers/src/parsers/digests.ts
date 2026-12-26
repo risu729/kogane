@@ -105,9 +105,9 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/merpay.ts":
       "05281e3f458836a933559d2714ff12050ce11be2da60642f1ed875eb4544973d",
     "poc/observation-pipeline/src/parsers/mizuho-html.ts":
-      "cb3da7215fe2b22c0bb3168f14c0c482f89a0d8bcd861c1b5f0cd919f27e6e51",
+      "5f5397e9f8cc438d9baadf607d7d420f3720fdadffb428c8239a7dce87cb35bc",
     "poc/observation-pipeline/src/parsers/mizuho.ts":
-      "c3e5fef79ca0eb074a49822c258c964e7ca9583fd472734282931ac59926b3e7",
+      "e3146222061bf0b154917804c2030983166b0120bca2dfe3e3002667100976bc",
     "poc/observation-pipeline/src/parsers/mobile-suica-sf-history.ts":
       "0f7aeb447cb33840f77b2171be25f70f08b6299f18216d7adb23e7f2ca7bb728",
     "poc/observation-pipeline/src/parsers/mobile-suica-walk.ts":
@@ -242,6 +242,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       "5cca9f126be4da0422bfe1dab6407f450ca73920dee19adfd2ce94fa81db6c0d",
     "poc/observation-pipeline/src/parsers/v-point.ts":
       "67e8b851360f2da7046967231407dfe2e0c01ee87e58a670d7a1f355efe2bb7d",
+    "poc/observation-pipeline/src/parsers/vpass-benefit.ts":
+      "d32edb34ced760db780b60fc2c8d28cb733b5fe249d5e81bcb639ea94e51a045",
     "poc/observation-pipeline/src/parsers/vpass-credit.ts":
       "2c2fa509b9df39c75c854adca077284ef02b34c834cfc7caf5a524eb407b62d7",
     "poc/observation-pipeline/src/parsers/vpass.ts":
@@ -484,8 +486,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mizuho-account-list": {
-      version: "1.0.3",
-      codeDigest: "b62b31a7393fb849344de57673fda760b5eae159d19d9983727ef37923806ac6",
+      version: "1.1.0",
+      codeDigest: "64eccb911772b2086f7fa802e4d5bed3fcb6cb9a449e5a4c62360a888375a9b3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -499,8 +501,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mizuho-ordinary-history": {
-      version: "1.2.0",
-      codeDigest: "b62b31a7393fb849344de57673fda760b5eae159d19d9983727ef37923806ac6",
+      version: "1.2.1",
+      codeDigest: "64eccb911772b2086f7fa802e4d5bed3fcb6cb9a449e5a4c62360a888375a9b3",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1588,6 +1590,20 @@ export const PARSER_DIGESTS: ParserDigests = {
         "poc/observation-pipeline/src/parsers/sbi-strict.ts",
         "poc/observation-pipeline/src/parsers/util.ts",
         "poc/observation-pipeline/src/parsers/v-point.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "vpass-benefit-progress": {
+      version: "1.0.1",
+      codeDigest: "883fa26e2f59f82c86568a5cd5a2437f22302b41bc7ac92f7034cdb8898411ea",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/parsers/vpass-benefit.ts",
         "poc/observation-pipeline/src/types.ts",
       ],
     },

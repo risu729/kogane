@@ -42,7 +42,7 @@ private ScheduledCollection RPC
   -> Worker orchestration
   -> Container Playwright Google Chrome Stable
   -> Container-local HTTP CONNECT proxy
-  -> authenticated WebSocket relay on the Worker
+  -> internal WebSocket relay on the Worker (relay.internal)
   -> specify TAMIA Tunnel directly by tunnel_id
   -> tamia cloudflared
   -> www.debit.vpass.ne.jp:443
@@ -56,9 +56,9 @@ The Worker relays encrypted TCP without terminating TLS, so Chromium itself
 performs the GLOBAL PASS TLS handshake. Inside the Container, a standard Node.js
 HTTP server handles Chrome CONNECT requests through its `connect` event and
 connects them to a backpressured `ws.createWebSocketStream()`. Both Worker-side
-VPC relay and Container permit only port 443 on these 3 production hosts (plus
-the Worker host used for egress diagnostics), without expanding to arbitrary
-request-specified hosts or a generic TCP proxy.
+VPC relay and Container permit only port 443 on these 3 production hosts,
+without expanding to arbitrary request-specified hosts or a generic TCP proxy.
+(The earlier public relay also permits the Worker's own host.)
 
 - `www.debit.vpass.ne.jp`
 - `challenges.cloudflare.com`
@@ -275,12 +275,13 @@ displays no values.
 
 - Worker: `kogane-globalpass-collector-poc`
 - URL: `https://kogane-globalpass-collector-poc.takuanimal.workers.dev`
-- Container app: `kogane-globalpass-collector-poc-globalpasscollectorcontainer`
+- Earlier Container app, to be removed:
+  `kogane-globalpass-collector-poc-globalpasscollectorcontainer`
 - Container app ID: `a03ac341-52a7-4e81-9a7c-279a90cc4b0c`
-- Container limit: 2 (1 fixed ID for normal collection, 1 slot to set aside an
-  old instance during image rollout)
-- Durable Object-managed app: `kogane-globalpass-collector` (class
-  `GlobalPassCollector`), not collecting yet; see
+- Container limit of that app: 2 (1 fixed ID, 1 slot to set aside an old
+  instance during image rollout)
+- Collecting Container app, managed by its Durable Object:
+  `kogane-globalpass-collector` (class `GlobalPassCollector`); see
   [The managed container](#the-managed-container)
 - R2 binding: `DATA` → `kogane-raw-evidence` (shared by all collectors; the old
   dedicated source bucket was deleted on 2026-09-13)
@@ -322,17 +323,15 @@ All runs use one fixed Container instance, which belongs to one run at a time
 ([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-container-belongs-to-one-run)):
 a run destroys what an interrupted run left before it starts its own container,
 and ends only its own. A run that loses its lease ends its container at once.
-On `SIGTERM` the server answers the request under way and exits, so an instance
-no run ends stops when idle. That does not keep the browser alive in an image
-rollout; a grace period of 300 seconds makes the rollout wait for the run
-([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-rollout-waits-for-a-running-collection)).
+A container no run ends stops 60 seconds after its last request; if its Durable
+Object restarted meanwhile, the 15-minute alarm stops it.
 
 Daily/backfill destroys its Container instance last,
 regardless of success/failure including DATA storage. Destroy-request failures
-stay separate from collection results and enter structured logs. The `30s` idle
-timeout remains, but live verification showed an instance still `running` after
-relay use even with `stop()` RPC outcome `ok`; `destroy()` therefore ensures
-billing stops.
+stay separate from collection results and enter structured logs. An idle timeout
+alone is not enough: with the earlier container, live verification showed an
+instance still `running` after relay use even with `stop()` RPC outcome `ok`;
+`destroy()` therefore ensures billing stops.
 
 Post-deploy daily run `8d498b19-dda5-4dfb-84b6-1239c4d9e765` on 2026-08-30 took
 about 52 seconds, with status `success`, 2 HTML artifacts for the current and
@@ -622,28 +621,23 @@ Access-protected App operation path and read every offered month.
 
 ## The managed container
 
-Cloudflare deprecated the scheduling policy of the container that collects. Its
-replacement, `GlobalPassCollector` in `src/managed.ts`, is deployed beside it
-([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application))
-and does not collect yet. It runs the same image without Internet access: the
-internal host `relay.internal` leads to the `GlobalPassRelay` entrypoint, which
-opens the same tunnel to TAMIA as the public `/tcp` route but needs no token,
-because only this container is given it. For now that entrypoint admits one
-host, this Worker's own, so the container cannot reach the provider.
+`GlobalPassCollector` in `src/managed.ts` runs every collection. Its Durable
+Object starts the container itself, without the `@cloudflare/containers` SDK
+([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)).
+The container has no Internet access. The internal host `relay.internal` leads
+to the `GlobalPassRelay` entrypoint, which opens the tunnel to TAMIA for the
+three hosts of a collection. It needs no token, because only this container is
+given it.
 
-After each run that was stored the Worker asks for a check, which the Durable
-Object runs from its alarm: it starts the container, lets the collection's own
-browser open this Worker's `/health` through the relay (`POST /relay-check` in
-the container) and stops it. One `globalpass-managed-check` line gives the
-`outcome` (`ok`, or `failed` with the `stage`), the start, browser, page and
-stop times, the platform's location codes, the image digest, and the Worker's
-and the Durable Object's versions, which can differ for some minutes after a
-deployment. `globalpass-managed-container` lines record each start, exit and
-forced stop.
-
-A collection first makes the managed container stand aside and fails without a
-login if that is not possible. A stored alarm stops a managed container that has
+`globalpass-managed-container` lines record each start (time, location codes and
+image digest), exit and forced stop. A stored alarm stops a container that has
 run for 15 minutes, also when its Durable Object restarted in between.
+
+The container that collected before is still deployed, so that this release can
+be reverted. A run first makes it stand aside and fails without a login if that
+is not possible. Its removal takes the public `/tcp` route, `RELAY_PUBLIC_URL`
+and `RELAY_TOKEN` with it, and `POST /relay-check` in the container, which only
+the release before this one used.
 
 ## Operational diagnostics
 

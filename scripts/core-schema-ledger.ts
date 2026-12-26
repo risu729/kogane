@@ -110,25 +110,6 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
     classification: "operational-mutable",
     planRow: "login notice owner receipts",
   },
-  // The official-site maintenance re-survey (0069, ADR 0050): what was
-  // fetched, what it would change and the operator's decision are append-only
-  // evidence; the per-page cursor is the lane's bookkeeping.
-  maintenance_survey_fetches: {
-    classification: "core-keep",
-    planRow: "append-only maintenance survey fetch provenance",
-  },
-  maintenance_survey_proposals: {
-    classification: "core-keep",
-    planRow: "append-only maintenance survey proposals",
-  },
-  maintenance_survey_decisions: {
-    classification: "core-keep",
-    planRow: "append-only operator decisions on maintenance survey proposals",
-  },
-  maintenance_survey_cursors: {
-    classification: "operational-mutable",
-    planRow: "maintenance survey lane position and freshness",
-  },
   // acquisition_sessions, fetch_runs/units/reports/ranges/page groups → CORE
   acquisition_sessions: { classification: "core-keep", planRow: "acquisition and fetch history" },
   artifact_ranges: { classification: "core-keep", planRow: "acquisition and fetch history" },
@@ -185,18 +166,8 @@ export const CLASSIFICATION: Readonly<Record<string, ClassificationEntry>> = {
   metadata_projection_inputs: { classification: "core-keep", planRow: "metadata projections" },
   metadata_projections: { classification: "core-keep", planRow: "metadata projections" },
   parse_input_references: { classification: "core-keep", planRow: "metadata projections" },
-  // parser_releases, parse_run_candidates, comparisons, activations → CORE
-  active_releases: { classification: "core-keep", planRow: "parser releases and activations" },
-  parse_run_candidates: {
-    classification: "core-keep",
-    planRow: "parser releases and activations",
-  },
+  // parser_releases → CORE (candidates, comparisons and activations: dropped by 0191)
   parser_releases: { classification: "core-keep", planRow: "parser releases and activations" },
-  release_activation_events: {
-    classification: "core-keep",
-    planRow: "parser releases and activations",
-  },
-  release_comparisons: { classification: "core-keep", planRow: "parser releases and activations" },
   // published_parse_runs, publication_events → CORE
   publication_events: { classification: "core-keep", planRow: "publication pointer and history" },
   published_parse_runs: {

@@ -6,6 +6,7 @@
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { collectorOperationResult } from "../../../packages/collection/src/operation-rpc";
 import { MAX_RUN_IDS, RUN_IDS_OVER_LIMIT } from "../../../packages/collection/src/schedule-result";
+import { mysetAnswer } from "../../../packages/parsers/test/fixtures/vpass-credit";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { alarmCollection } from "../src/worker";
 import * as mobileAuth from "../src/mobile-auth";
@@ -24,12 +25,18 @@ const cardRun = (n: number) => `${SESSION_RUN}-card-${String(n).padStart(3, "0")
 /**
  * An alarm over `cards` synthetic cards. A card with a month collects it and
  * persists a successful run; a card without one fails and persists a failed run.
- * With `creditRefused`, each card's first credit snapshot read is refused, so
- * the card persists a failed credit run beside its statement run.
+ * With `credit` refused, each card's first credit snapshot read is refused, so
+ * the card persists a failed credit run beside its statement run; with
+ * `benefit` refused, only the yearly benefit read is. With `forbidden`, that
+ * read answers HTTP 403.
  */
-async function alarmOver(cards: number, withMonths: boolean, creditRefused = false) {
+async function alarmOver(
+  cards: number,
+  withMonths: boolean,
+  refused: "nothing" | "credit" | "benefit" | "forbidden" = "nothing",
+) {
   const records: Array<Record<string, unknown>> = [];
-  for (const method of ["log", "error"] as const) {
+  for (const method of ["log", "warn", "error"] as const) {
     const spy = spyOn(console, method).mockImplementation((value) => {
       records.push(JSON.parse(String(value)) as Record<string, unknown>);
     });
@@ -43,6 +50,7 @@ async function alarmOver(cards: number, withMonths: boolean, creditRefused = fal
   restores.push(() => authSpies.forEach((spy) => spy.mockRestore()));
   const member = (content: Record<string, unknown>) =>
     Response.json({ header: { resultCode: 0 }, body: { content } });
+  const refusal = () => Response.json({ header: { resultCode: 9 }, body: { content: {} } });
   const responses: Array<() => Response> = [
     () =>
       Response.json(
@@ -74,11 +82,18 @@ async function alarmOver(cards: number, withMonths: boolean, creditRefused = fal
         },
       }),
     );
-    if (creditRefused)
-      responses.push(() => Response.json({ header: { resultCode: 9 }, body: { content: {} } }));
-    else
-      for (let snapshotRead = 0; snapshotRead < 4; snapshotRead += 1)
+    if (refused === "credit") responses.push(refusal);
+    else {
+      for (let snapshotRead = 0; snapshotRead < 5; snapshotRead += 1)
         responses.push(() => member({}));
+      responses.push(
+        refused === "benefit"
+          ? refusal
+          : refused === "forbidden"
+            ? () => new Response("", { status: 403 })
+            : () => member(mysetAnswer(null).body.content),
+      );
+    }
     if (withMonths)
       responses.push(() =>
         member({
@@ -163,13 +178,14 @@ test("a failed collection of more than 100 cards keeps its code and lists the fi
 // result), the daily summary counts the objects its runs' terminals list: a
 // successful card's credit and statement artifacts, none for a failed run.
 test.each([
-  ["successful", true, false],
-  ["failed", false, false],
-  ["credit-refused", true, true],
-])(
+  ["successful", true, "nothing"],
+  ["failed", false, "nothing"],
+  ["credit-refused", true, "credit"],
+  ["benefit-refused", true, "benefit"],
+] as const)(
   "the daily summary counts the objects the %s cards' runs stored",
-  async (_label, withMonths, creditRefused) => {
-    const { records, terminals, listedObjects } = await alarmOver(3, withMonths, creditRefused);
+  async (_label, withMonths, refused) => {
+    const { records, terminals, listedObjects } = await alarmOver(3, withMonths, refused);
     expect(terminals).toHaveLength(6);
     const summary = records.filter((record) => record.event === "vpass-daily-collection-complete");
     expect(summary).toHaveLength(1);
@@ -178,7 +194,7 @@ test.each([
 );
 
 test("a refused credit snapshot persists its failed run in the card's acquisition session", async () => {
-  const { result, terminals, terminal } = await alarmOver(1, true, true);
+  const { result, terminals, terminal } = await alarmOver(1, true, "credit");
   expect(result).toEqual({
     status: "failed",
     runIds: [creditRun(1), cardRun(1)],
@@ -192,3 +208,23 @@ test("a refused credit snapshot persists its failed run in the card's acquisitio
   expect([failed.acquisitionSessionRef, failed.attemptId]).toEqual([SESSION_RUN, SESSION_RUN]);
   expect(terminal(cardRun(1)).acquisitionSessionRef).toBe(SESSION_RUN);
 });
+
+test.each(["benefit", "forbidden"] as const)(
+  "a benefit read answered with %s fails the card and keeps its credit and statement runs",
+  async (refused) => {
+    const { result, terminal, records } = await alarmOver(1, true, refused);
+    expect(result).toEqual({
+      status: "failed",
+      runIds: [creditRun(1), cardRun(1)],
+      failureCode: "collection_failed",
+    });
+    const keys = (terminal(creditRun(1)).artifacts as { artifactKey: string }[]).map(
+      (artifact) => artifact.artifactKey,
+    );
+    expect(keys).toContain("credit/authori.json");
+    expect(keys).not.toContain("credit/benefit.json");
+    for (const run of [creditRun(1), cardRun(1)])
+      expect(terminal(run).providerOutcome).toBe("success");
+    expect(JSON.stringify(records)).toContain("yearly benefit not_read");
+  },
+);

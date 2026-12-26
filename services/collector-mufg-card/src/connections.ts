@@ -1,3 +1,5 @@
+import type { RecludatLogin } from "../../../packages/collection/src/recludat-login";
+
 /** One login ID, which is one card. The alias names it in keys and data. */
 export interface Connection {
   card: string;
@@ -6,41 +8,29 @@ export interface Connection {
   phoneLast4: string;
 }
 
-const KEYS = ["card", "password", "phoneLast4", "userId"];
 const MAX_CONNECTIONS = 8;
 
-/** The secret's connections, or null when any entry is not usable. Which one
- * and why is not said, because the reason could quote a credential. */
-export function parseConnections(secret: string): Connection[] | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(secret);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CONNECTIONS) return null;
+/** The vault's logins with their two custom fields, `card` and `phoneLast4`, or
+ * null when any of them is not usable. Which one and why is not said, because
+ * the reason could quote a credential. */
+export function toConnections(logins: readonly RecludatLogin[]): Connection[] | null {
+  if (logins.length === 0 || logins.length > MAX_CONNECTIONS) return null;
   const connections: Connection[] = [];
-  for (const item of value) {
+  for (const { username, password, fields } of logins) {
+    const { card, phoneLast4 } = fields;
     if (
-      typeof item !== "object" ||
-      item === null ||
-      Object.keys(item).sort().join() !== KEYS.join()
-    )
-      return null;
-    const { card, userId, password, phoneLast4 } = item as Record<string, unknown>;
-    if (
-      typeof card !== "string" ||
+      !card ||
       !/^card-[a-z]{16}$/u.test(card) ||
-      typeof userId !== "string" ||
-      !/^\S{4,30}$/u.test(userId) ||
-      typeof password !== "string" ||
+      !username ||
+      !/^\S{4,30}$/u.test(username) ||
+      !password ||
       !/^\S{4,30}$/u.test(password) ||
-      typeof phoneLast4 !== "string" ||
+      !phoneLast4 ||
       !/^\d{4}$/u.test(phoneLast4) ||
-      connections.some((other) => other.card === card || other.userId === userId)
+      connections.some((other) => other.card === card || other.userId === username)
     )
       return null;
-    connections.push({ card, userId, password, phoneLast4 });
+    connections.push({ card, userId: username, password, phoneLast4 });
   }
   return connections;
 }

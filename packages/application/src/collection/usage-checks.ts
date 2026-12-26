@@ -79,6 +79,20 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
     { check: "revolving-plan", type: "card_statement", issue: 458 },
     { check: "unconfirmed-usage", type: "card_usage", issue: 458 },
   ],
+  // An account of another kind on the registered account list.
+  "mizuho-bank": [{ check: "other-accounts", type: "term_deposit", issue: 1241 }],
+  // Rows on a card's ボーナス払い page.
+  myjcb: [{ check: "bonus-payment", type: "card_statement", issue: 444 }],
+  // Any product row of the overall balance but the ordinary deposits: time,
+  // installment and structured deposits, funds, FX and loans.
+  "sony-bank": [{ check: "other-products", type: "term_deposit", issue: 1243 }],
+  // Per card. Installment debt is stated in steps of 1,000 JPY only; cashback is
+  // the balance carried over to the next bills.
+  vpass: [
+    { check: "cashback-balance", type: "balance", issue: 445 },
+    { check: "cashing-balance", type: "balance", issue: 1256 },
+    { check: "installment-balance", type: "balance", issue: 1256 },
+  ],
 };
 
 /**
@@ -103,11 +117,12 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_expiry: "to_build",
   },
   "mizuho-bank": {
-    term_deposit: "to_build",
-    document: "to_build",
-    reward_balance: "to_build",
-    reward_activity: "to_build",
-    reward_expiry: "to_build",
+    // The statement files are kept but not parsed (owner, ADR 0136).
+    document: "in_use",
+    // みずほポイント is shown in the app only (docs/sources/mizuho-bank.md).
+    reward_balance: "no_page",
+    reward_activity: "no_page",
+    reward_expiry: "no_page",
   },
   "moneyforward-me": {
     balance: "in_use",
@@ -123,8 +138,10 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     reward_expiry: "in_use",
   },
   myjcb: {
-    card_usage: "to_build",
-    card_statement: "to_build",
+    // A row, status or file of an unread shape already leaves its unit
+    // partial, which the status view shows; the issues hold what is left.
+    card_usage: "in_use",
+    card_statement: "in_use",
   },
   ponta: {
     reward_activity: "in_use",
@@ -160,9 +177,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     cash_movement: "no_page",
     term_deposit: "no_page",
   },
-  "sony-bank": {
-    term_deposit: "to_build",
-  },
   "sumishin-sbi-bank": {
     card_usage: "to_build",
     reward_balance: "to_build",
@@ -172,9 +186,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
   "v-point-pay": {
     balance: "in_use",
     cash_movement: "in_use",
-  },
-  vpass: {
-    balance: "to_build",
   },
   // Uncollected parts: top-up-only points and the dates of limited points, of
   // which no page was ever seen (either fails the run), and the history.

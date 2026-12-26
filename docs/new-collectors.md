@@ -243,19 +243,22 @@ fail until a step is done.
   `scripts/service-binding-chain.test.ts` counts the bindings).
 - The schedule: an entry in `config/alarm-jobs.json` (`enabled: false`) and a
   disabled `collection_schedules` row in a migration. Guard:
-  `scripts/alarm-config.test.ts`, which pins the job counts and applies
-  migrations `0065`, `0066`, `0134`, `0169`, `0170`, `0172`, `0173`, `0174`,
-  `0178` and `0186`, so extend it to apply the new migration.
-- Maintenance windows: `config/maintenance-research.json` is the 2026-10-04
-  snapshot that migration `0065` seeded, and it has no PRESTIA bank entry.
-  Record what the
-  route check found about maintenance in `docs/sources/<source>.md`. A window
-  becomes a rule only through a maintenance edit (the schedule settings or
+  `scripts/alarm-config.test.ts`, which pins the job counts, applies the
+  migrations that seed schedules or references, and requires a
+  `provider_maintenance_references` row for every scheduled source, so extend it
+  to apply the new migration.
+- Maintenance windows: record what the route check found about maintenance in
+  `docs/sources/<source>.md`, and add the source's
+  `provider_maintenance_references` row in the migration that seeds its
+  schedule: status, the official notice page and when it was read. Use
+  `not-found` with the official news or help page when no regular window is
+  published; it means unknown, not "never". A window becomes a rule only through
+  a maintenance edit (the schedule settings or
   `kogane.schedules.maintenance.update`,
   [schedules](schedules.md#agent-maintenance-tools)), which accepts a reference
-  only on the source's registered host, the source's
-  `provider_maintenance_references` row; a migration adds that row when the
-  official notice page is known. `not-found` means unknown, not "never".
+  only on the registered row's host, so a source without a row cannot take any
+  window. `config/maintenance-research.json` is only the 2026-10-04 snapshot
+  that migration `0065` seeded.
 - Request dispatch: the Processor dispatches a requested collection to every
   connection that has a `SCHEDULE_<WORKSPACE>` service binding; there is no
   per-connection list (owner, 2026-12-11). Once the collector is deployed and

@@ -44,9 +44,9 @@ export const BALANCE_GROUPS = [
   },
   {
     id: "period-totals",
-    title: "期間中の獲得実績",
+    title: "期間中の実績",
     kinds: ["period_total"],
-    note: "一定期間に獲得した量です。現在の保有残高ではなく、残高にも個々の獲得履歴にも加算しません。",
+    note: "一定期間に獲得したポイントや、特典の対象になった利用額です。現在の保有残高ではなく、残高にも個々の履歴にも加算しません。",
   },
   {
     id: "reference",

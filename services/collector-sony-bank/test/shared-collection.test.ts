@@ -612,3 +612,73 @@ describe("G1-15 shared mode writes once", () => {
     }
   });
 });
+
+describe("a product Kogane does not collect is noticed (ADR 0152)", () => {
+  const usage = async (body: unknown, overrides: Partial<SharedRunInput> = {}) => {
+    const artifacts = input().artifacts.map((artifact) =>
+      artifact.dataset === "gross-balance"
+        ? { ...artifact, body: typeof body === "string" ? body : JSON.stringify(body) }
+        : artifact,
+    );
+    const plan = await sonyBankRunPlan(input({ core: true, artifacts, ...overrides }));
+    return plan.run.reports.find((report) => report.reportRef === "usage-check.other-products")
+      ?.outcome;
+  };
+  /** The overall balance with two ordinary deposits, one of them shown; `row` changes one product. */
+  const gross = (type?: string, row: Record<string, string> = {}) => ({
+    errors: [] as unknown[],
+    assetBalAcTypTyp: Array.from({ length: 11 }, (_, index) => {
+      const key = String(index + 1).padStart(3, "0");
+      return {
+        assetGrsBalanceAccountType: key,
+        assetItmDispFlg: key === "001" || key === "003" ? "1" : "0",
+        assetAcqRsltFlg: key === "008" || key === "010" ? "0" : "1",
+        assetBalance: key === "001" ? "1000" : "0",
+        ...(key === type ? row : {}),
+      };
+    }),
+    loanBalAcTypTyp: ["012", "013", "014", "015"].map((key) => ({
+      loanGrsBalanceAccountType: key,
+      loanItmDispFlg: "0",
+      loanAcqRsltFlg: "1",
+      loanBalance: "0",
+      ...(key === type ? row : {}),
+    })),
+  });
+
+  test("only ordinary deposits shown reads unused; any other shown row reads in use", async () => {
+    expect(await usage(gross())).toBe("success");
+    expect(await usage(gross("002", { assetItmDispFlg: "1" }))).toBe("partial");
+    // Shown, though the bank could not read its balance.
+    expect(await usage(gross("008", { assetItmDispFlg: "1" }))).toBe("partial");
+    expect(await usage(gross("013", { loanItmDispFlg: "1", loanBalance: "5" }))).toBe("partial");
+  });
+
+  test("a hidden row with a balance, another shape or no balance page is unreadable", async () => {
+    expect(await usage(gross("005", { assetBalance: "5" }))).toBe("failed");
+    expect(await usage(gross("005", { assetItmDispFlg: "2" }))).toBe("failed");
+    // Hidden, but only because its balance may not have been read.
+    expect(await usage(gross("002", { assetAcqRsltFlg: "0" }))).toBe("failed");
+    for (const body of ['{"synthetic":"balance"}', "null"])
+      expect(await usage(body)).toBe("failed");
+    expect(await usage(gross(), { status: "failed", artifacts: [] })).toBe("failed");
+  });
+
+  test("a list that is not whole is unreadable, and never fails the run", async () => {
+    const whole = gross();
+    const assets = whole.assetBalAcTypTyp;
+    for (const body of [
+      { ...whole, assetBalAcTypTyp: assets.slice(0, 1) },
+      { ...whole, assetBalAcTypTyp: [...assets.slice(0, 10), assets[0]] },
+      { ...whole, assetBalAcTypTyp: [...assets.slice(0, 10), null] },
+      { ...whole, loanBalAcTypTyp: [null] },
+      { ...whole, loanBalAcTypTyp: whole.loanBalAcTypTyp.map(() => ({})) },
+      { ...whole, errors: [{ code: "synthetic" }] },
+    ])
+      expect(await usage(body)).toBe("failed");
+  });
+
+  test("a supplement's run does not answer", async () => {
+    expect(await usage(gross(), { core: false })).toBeUndefined();
+  });
+});

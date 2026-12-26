@@ -36,7 +36,7 @@ const policy = (
 const UNPINNED_AT = 1798156800000;
 
 // The closed default opt-ins of migrations 0080, 0088, 0090, 0092, 0094, 0095, 0096,
-// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163, 0166, 0175, 0179 and 0184, plus Sony 0089 and the SBI income
+// 0097, 0098, 0099, 0100, 0101, 0102, 0121, 0133, 0146, 0163, 0166, 0175, 0179, 0184 and 0190, plus Sony 0089 and the SBI income
 // parser pin moved by 0104; 0187 removed every pin but that of the foreign positions.
 // This expected catalogue is independent of the SQL read under test: an extra
 // source, page, parser, scope, snapshot membership or policy still fails.
@@ -156,6 +156,11 @@ export const EXPECTED_UNIT_POLICIES: readonly Policy[] = [
     policy_id: "coverage-v1",
     replaces_previous_on_complete_empty: 0,
     updated_at_ms: UNPINNED_AT,
+  }),
+  policy("vpass", "benefit-progress", "vpass-benefit-progress", {
+    policy_id: "coverage-v1",
+    replaces_previous_on_complete_empty: 1,
+    updated_at_ms: 1798070400000,
   }),
   policy("myjcb", "debit-detail", "myjcb-debit-ledger", {
     snapshot_selection: 0,

@@ -1,9 +1,14 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
+import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { MufgCardFailure, type MemberSession, type MonthPage } from "../src/collection";
 import worker, { alarmCollection } from "../src/worker";
 import { monthView, overviewView } from "../test/markup";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 
 const launched = async (): Promise<MemberSession> => ({
   signIn: async () => {},
@@ -55,7 +60,7 @@ test.each([
     expect(manifest.artifacts).toHaveLength(n);
     await verifyReferencedObjects(env.DATA, manifest);
     // The run id is random hexadecimal, so it can hold any short amount by chance.
-    const log = JSON.stringify(logs.mock.calls).replaceAll(manifest.runId, "");
+    const log = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
     expect(log).toContain("in_use");
     expect(log).not.toMatch(/card-synthetic|syntheticuser|syntheticpass|7391|2400|2096/u);
   } finally {
@@ -91,14 +96,25 @@ test("each login gets a session of its own, and a rejected one leaves the other"
   );
 });
 
-test("a missing or unusable secret starts no browser", async () => {
+/** A vault that answers with these logins. */
+const vault = (logins: unknown) =>
+  ({ login: async () => ({ status: "ok", logins }) }) as unknown as Env["LOGIN"];
+
+test("a login that is not given or not usable starts no browser", async () => {
   const launch = vi.fn(launched);
-  for (const [secret, reason] of [
-    ["", "not-configured"],
-    ["[{}]", "configuration-invalid"],
+  const usable = {
+    username: "syntheticuserone",
+    password: "syntheticpassone",
+    fields: { card: "card-syntheticfixture", phoneLast4: "7391" },
+  };
+  for (const [changed, reason] of [
+    [{ IDENTITY: identity("another-token") }, "login-refused"],
+    [
+      { LOGIN: vault([usable, { ...usable, username: "other", fields: {} }]) },
+      "configuration-invalid",
+    ],
   ] as const) {
-    const changed = { ...env, MUFG_CARD_CONNECTIONS_JSON: secret };
-    const result = await alarmCollection(changed, "", 0, false, { launch });
+    const result = await alarmCollection({ ...env, ...changed }, "", 0, false, { launch });
     expect(result.status).toBe("failed");
     const manifest = await terminalOf(result);
     expect(manifest.units).toEqual([
@@ -106,6 +122,28 @@ test("a missing or unusable secret starts no browser", async () => {
     ]);
   }
   expect(launch).not.toHaveBeenCalled();
+});
+
+test("the wait for the vault counts towards the time limit of the run", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const slow: OidcTokenBinding = {
+      getToken: async () => {
+        vi.setSystemTime(Date.now() + 9 * 60_000);
+        return "synthetic-token";
+      },
+    };
+    const launch = vi.fn(launched);
+    const result = await alarmCollection({ ...env, IDENTITY: slow }, "", 0, false, { launch });
+    expect(launch).not.toHaveBeenCalled();
+    const manifest = await terminalOf(result);
+    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual([
+      "run-deadline",
+      "not-attempted",
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a write failure yields no reference to an unwritten terminal", async () => {

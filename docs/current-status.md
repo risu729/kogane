@@ -82,12 +82,15 @@ coverage are separate claims. Historical acceptance records are linked from the
   [no reader](https://github.com/risu729/kogane/issues/508).
 - The
   [Sumishin SBI Net Bank Worker](../services/collector-sumishin-sbi-bank/README.md)
-  is part of the release, with a disabled schedule until its first production
-  check. [Recludat](adr/0160-collector-logins-from-recludat.md) signs its
-  passkey request, and after the sign-in only the reads of three pages leave the
-  browser. A synthetic run covers registration and publication. Whether the bank
-  accepts the passkey from Browser Run is unknown. The points are stored without
-  a reader ([issue 456](https://github.com/risu729/kogane/issues/456)).
+  is part of the release, with a disabled schedule.
+  [Recludat](adr/0160-collector-logins-from-recludat.md) signs its passkey
+  request, and after the sign-in only the reads of three pages leave the
+  browser. A synthetic run covers registration and publication. On 2026-12-25
+  the bank took the signature, then started
+  [a further check](sources/sumishin-sbi-bank.md#further-check-after-the-passkey)
+  and showed no home page. No run is requested until the owner has decided how
+  to go on. The points are stored without a reader
+  ([issue 456](https://github.com/risu729/kogane/issues/456)).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the
   usage history (purchases, cancellations and refund fees), the EX point
   balance, its through-days and the monthly point history. It is part of the
@@ -98,10 +101,12 @@ coverage are separate claims. Historical acceptance records are linked from the
   Receipts are not collected
   ([issue 460](https://github.com/risu729/kogane/issues/460)).
 - The [My Digital Connect Worker](../services/collector-mufg-card/README.md) is
-  part of the release, with a disabled schedule and no secret until its first
-  production check. A synthetic run covers registration and publication of the
-  bills, the points and the usage lines. Whether a sign-in from Browser Run
-  works is unknown, and two of the three cards were never looked at.
+  part of the release, with a disabled schedule until its first production
+  check. It reads its logins from
+  [Recludat](adr/0160-collector-logins-from-recludat.md). A synthetic run covers
+  registration and publication of the bills, the points and the usage lines.
+  Whether a sign-in from Browser Run works is unknown, and two of the three
+  cards were never looked at.
   [The outstanding scope](https://github.com/risu729/kogane/issues/458) includes
   unconfirmed usage, other payment methods and point expiry.
 - The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers

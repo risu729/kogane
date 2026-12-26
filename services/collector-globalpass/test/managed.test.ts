@@ -1,10 +1,11 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { CONTAINER_RUN_HEADER } from "../../../packages/collection/src/container-run";
 import { FakeContainer } from "../../../packages/collection/test/fake-container";
 
 mock.module("@cloudflare/containers", () => ({
   Container: FakeContainer,
   getContainer: () => {
-    throw new Error("the provider's container must stay untouched");
+    throw new Error("the container that collected before must stay untouched");
   },
 }));
 class Base {
@@ -14,7 +15,7 @@ class Base {
   ) {}
 }
 mock.module("cloudflare:workers", () => ({ DurableObject: Base, WorkerEntrypoint: Base }));
-const { checkRelayAfter, GlobalPassCollector, GlobalPassRelay } = await import("../src/managed");
+const { GlobalPassCollector, GlobalPassRelay } = await import("../src/managed");
 
 const spies: ReturnType<typeof spyOn>[] = [];
 afterEach(() => {
@@ -75,67 +76,49 @@ function collector(answer: (path: string) => Response) {
     ctx as never,
     { CF_VERSION_METADATA: { id: "object-version" } } as never,
   );
-  return { object, requests, relayProps, running: () => running };
+  return { object, requests, relayProps, stored, running: () => running };
 }
-const checked = async (setup: ReturnType<typeof collector>) => {
-  const logs = capture();
-  expect(await setup.object.requestCheck("worker-version")).toBe(true);
-  await setup.object.alarm();
-  return logs.filter((entry) => entry["event"] === "globalpass-managed-check");
-};
-const healthy = (path: string) =>
-  path === "/health"
-    ? Response.json({ location: "nrt01" })
-    : Response.json({ ok: true, httpStatus: 200, browserMs: 5, pageMs: 7 });
-
-test("a check starts the container, opens only this Worker's page and stops it", async () => {
-  const setup = collector(healthy);
-  const [entry, ...others] = await checked(setup);
-  expect(others).toEqual([]);
-  expect(entry).toMatchObject({
-    level: "log",
-    outcome: "ok",
-    workerVersion: "worker-version",
-    durableObjectVersion: "object-version",
-    location: "nrt01",
-    httpStatus: 200,
-    destroyed: true,
+const start = { runId: "run-1", startedAt: "2026-01-01T00:00:01.000Z" };
+const collectRequest = (runId: string) =>
+  new Request("http://container/collect", {
+    method: "POST",
+    headers: { "content-type": "application/json", [CONTAINER_RUN_HEADER]: runId },
+    body: JSON.stringify({ mode: "daily" }),
   });
-  expect(setup.running()).toBe(false);
-  // Neither a token nor a provider host is within its reach.
-  expect(setup.requests).toEqual([
+
+test("the run that began reaches the container, through a relay to the provider's hosts", async () => {
+  capture();
+  const setup = collector((path) =>
+    path === "/health" ? Response.json({}) : new Response('{"type":"metadata"}\n'),
+  );
+  await setup.object.beginRun(start);
+  expect(setup.relayProps).toEqual([
     {
-      path: "/relay-check",
-      body: { relayUrl: `ws://relay.internal/tcp?runId=${entry!["runId"]}` },
+      hosts: [
+        "www.debit.vpass.ne.jp",
+        "challenges.cloudflare.com",
+        "brunhild.challenges.cloudflare.com",
+      ],
     },
   ]);
-  expect(setup.relayProps).toEqual([
-    { hosts: ["kogane-globalpass-collector-poc.takuanimal.workers.dev"] },
-  ]);
+  expect((await setup.object.fetch(collectRequest("run-2"))).status).toBe(409);
+  expect((await setup.object.fetch(new Request("http://container/collect"))).status).toBe(409);
+  const answer = await setup.object.fetch(collectRequest("run-1"));
+  expect(await answer.text()).toBe('{"type":"metadata"}\n');
+  expect(setup.requests).toEqual([{ path: "/collect", body: { mode: "daily" } }]);
+  expect(await setup.object.endRun("run-1")).toEqual({ destroyed: true });
+  expect(setup.running()).toBe(false);
 });
 
-test("only a collection that ran asks for a check, outside its own answer", async () => {
-  const asked: string[] = [];
-  const env = {
-    COLLECTOR: {
-      getByName: () => ({
-        requestCheck: async (version: string) => {
-          asked.push(version);
-          return true;
-        },
-      }),
-    },
-    CF_VERSION_METADATA: { id: "worker-version" },
-  } as never;
-  const waiting: Promise<unknown>[] = [];
-  const ctx = { waitUntil: (task: Promise<unknown>) => void waiting.push(task) };
-  checkRelayAfter({ status: "failed", runIds: [], failureCode: "collection_busy" }, env, ctx);
-  expect(waiting).toHaveLength(0);
-  checkRelayAfter({ status: "failed", runIds: ["r"], failureCode: "collection_failed" }, env, ctx);
-  checkRelayAfter({ status: "completed", runIds: ["r"], failureCode: null }, env, ctx);
-  expect(waiting).toHaveLength(2);
-  await Promise.all(waiting);
-  expect(asked).toEqual(["worker-version", "worker-version"]);
+test("the alarm stops a container past its limit, also after a check the release before left", async () => {
+  capture();
+  const setup = collector(() => Response.json({}));
+  setup.stored.set("managed-check", "worker-version");
+  await setup.object.beginRun(start);
+  expect(setup.running()).toBe(true);
+  await setup.object.alarm();
+  expect(setup.requests).toEqual([]);
+  expect(setup.running()).toBe(false);
 });
 
 test("the internal relay opens nothing but the hosts it was given", async () => {

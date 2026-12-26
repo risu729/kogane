@@ -202,16 +202,17 @@ test("a stored value wins over the manifest, and a parse records the inputs it r
 }, 60000);
 
 test("0027 and 0028 apply to a store that already has metadata and parses, and backfill exactly", async () => {
-  // 0105 guards `parse_input_references`, which 0027 creates, and 0188 reads
-  // `parse_run_candidates`, which 0028 creates, so both are held back with the
-  // two and applied after them, in migration order.
+  // 0105 guards `parse_input_references`, which 0027 creates, and 0188 and 0191
+  // read or drop `parse_run_candidates`, which 0028 creates, so all three are
+  // held back with the two and applied after them, in migration order.
   const upgrade = await startPipeline(
     layerBMigrations().filter(
       (name) =>
         !name.startsWith("0027_") &&
         !name.startsWith("0028_") &&
         !name.startsWith("0105_") &&
-        !name.startsWith("0188_"),
+        !name.startsWith("0188_") &&
+        !name.startsWith("0191_"),
     ),
   );
   try {
@@ -251,6 +252,7 @@ test("0027 and 0028 apply to a store that already has metadata and parses, and b
     await applyMigration(db, "0028_parse_releases.sql");
     await applyMigration(db, "0105_observation_no_replace.sql");
     await applyMigration(db, "0188_publish_candidate_parses.sql");
+    await applyMigration(db, "0191_drop_release_candidates.sql");
 
     // The legacy table is untouched, and every row became a projection of the
     // compatibility extractor with an honest 'unknown' digest.
@@ -311,14 +313,7 @@ test("0027 and 0028 apply to a store that already has metadata and parses, and b
       await db.prepare("SELECT count(*) AS n FROM metadata_projections").first<number>("n"),
     ).toBe(3);
     // The new tables are empty and the gaps view agrees with the old one.
-    for (const table of [
-      "parser_releases",
-      "parse_run_candidates",
-      "release_comparisons",
-      "active_releases",
-      "release_activation_events",
-      "parse_input_references",
-    ])
+    for (const table of ["parser_releases", "parse_input_references"])
       expect(await db.prepare(`SELECT count(*) AS n FROM ${table}`).first<number>("n"), table).toBe(
         0,
       );

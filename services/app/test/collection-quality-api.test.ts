@@ -346,9 +346,11 @@ describe("collection quality", () => {
       await env.DB.prepare("SELECT id FROM collection_schedules ORDER BY id").all<{ id: string }>()
     ).results.map((job) => job.id);
     expect(body.sources.map((line) => line.job)).toEqual(jobs);
+    // Its run publishes everything, but none has answered its usage check yet (ADR 0152).
     expect(body.sources.find((line) => line.job === "sony-bank")).toMatchObject({
-      state: "ok",
+      state: "degraded",
       notPublishing: [],
+      uncollectedUse: [{ check: "other-products", state: "overdue" }],
     });
     // The summary is the default: the same jobs, paged, urgent states first.
     const lines: { job: string; state: string }[] = [];

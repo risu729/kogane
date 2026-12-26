@@ -126,3 +126,38 @@ normal Authori module and empty Revo responses without changing its assertions
 or deadline. Migration tests verify exact default advancement, idempotence and
 preservation of every operator-selected field. Production reprocessing and
 daily publication verification are separate from this compatibility change.
+
+## Amendment 2026-12-24: Yearly benefit progress in the credit run
+
+The card settings page states how much spending counts toward a card's yearly
+benefit ([observation](../sources/vpass.md#yearly-benefit-progress-2026-12-24)).
+[#445](https://github.com/risu729/kogane/issues/445) asks for it, and no
+statement or credit answer holds it.
+
+- The daily credit run reads it after the revolving answer and stores
+  `credit/benefit.json`. `vpass-benefit-projection` v1 keeps only named fields,
+  because the answer also holds a contract number and the card's settings.
+- A failed read, an answer without the meter object, a hidden meter that still
+  has fields or, where the card binding is derived, an answer for another card
+  leaves that artifact out. The credit and
+  statement runs are stored, then the card counts as failed and the trace names
+  `not_read`, `answer_invalid` or `card_mismatch`. That includes HTTP 401 and
+  403: if the session itself is over, the next statement read ends the card.
+- `vpass-benefit-progress` publishes `reported_benefit_spending_yen`, a
+  period total with its period and points date. It is non-additive and outside
+  assets, liabilities and the cash reconstruction. Its date is the one the page
+  prints.
+- A card without the benefit has the display flag `0`, no status and an empty
+  meter. It is a complete, empty container, and migration 0190 lets it replace
+  the card's earlier progress.
+- The balance lists show it among the period measures (`/summaries`), not among
+  balances.
+- Terminals stored before this have no such artifact, so the registration
+  version stays: no stored run changes its meaning. A run stored by the new
+  collector and registered by an older Processor keeps no dataset for this
+  artifact and is not parsed later; the next day's run is.
+
+Not chosen: a run of its own per card, which would store the card list, the
+selection and the binding seven more times a day; and publishing the amount left
+to the goal, because the goal is not in the answer. The source notes name where
+the page reads it.

@@ -456,7 +456,7 @@ owner chose A.
    `kogane.decisions.pending`; the writer's `surveyProposal` option; and the
    `chrono-node` dependency.
 4. The tables of CORE 0069 (`maintenance_survey_fetches`, `_proposals`,
-   `_decisions`, `_cursors`) are dropped by a later migration, not here:
+   `_decisions`, `_cursors`) are dropped by a later migration (0192), not here:
    migrations are applied before the Workers deploy, so the Processor still
    running would fail on missing tables. The lane's rows in
    `processor_lane_ticks` go with them.

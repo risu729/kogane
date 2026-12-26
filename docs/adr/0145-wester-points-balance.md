@@ -49,7 +49,9 @@ such an inquiry is refused and the last accepted snapshot stays current with its
 older capture time. No expiry calculation, reward promotion, history, collector
 or scheduled account access follows from this registration. The
 [amendment of 2026-12-24](#amendment-2026-12-24-utc--collection) adds the
-collector.
+collector, and the
+[amendment of 2026-12-25](#amendment-2026-12-25-utc--through-days-in-the-expiry-list)
+the reward promotion.
 
 ## Verification
 
@@ -113,11 +115,56 @@ The history is in use already, and issue 498 is the work.
 the reader learns that layout; the last accepted balance stays, with its older
 capture time. The same holds, under `inquiry-unsupported`, for the consequences
 listed above, such as a different number of dated basic rows after 31 March. No
-reward claim is promoted, so the through-days stay on the basic observation. The
-sign-in from a new browser remains unproven until the first production run.
+reward claim is promoted, so the through-days stay on the basic observation; the
+[amendment of 2026-12-25](#amendment-2026-12-25-utc--through-days-in-the-expiry-list)
+changes that. The sign-in from a new browser remains unproven until the first
+production run.
 
 **Verification.** Offline Chromium tests drive the real browser module through
 the three hosts, the form guards, a rejected sign-in, a verification request and
 the layouts listed in the test as unread. Worker tests check the terminal, its
 codes and the log. A Processor test registers and publishes a run of this
 collector.
+
+## Amendment 2026-12-25 UTC — through-days in the expiry list
+
+- Status: proposed
+- Scope: showing the dated basic rows in the reward expiry list. The history
+  stays out.
+
+**Context.** The collector publishes the balance since 2026-12-25. The two
+through-days are stored only in the metadata of the basic observation, so the
+expiry list and `kogane.rewards.read` do not show them.
+
+**Options considered.**
+
+- One claim for the basic subtotal. It has no single through-day, so the list
+  would show no date or a wrong one for a part.
+- A balance observation for each dated row. This needs a new parser version, new
+  metrics and a new snapshot policy for facts that are already stored.
+- One claim for each dated row, taken from the stored metadata.
+
+**Decision.** The third option. The reward promotion writes the two rows as
+`regular` buckets of the holding `program:wester:member`, each with its quantity
+and its through-day as the observed expiry. The rows are named by their place on
+the page, `row-1` and `row-2`, so the next capture replaces both, whatever days
+it shows. Both claims of one observation are written in one batch, because an
+observation with a claim is not read again. A through-day the job cannot read,
+such as one after 2099, keeps its quantity with an unknown expiry. Without two
+rows with a quantity nothing is promoted, the lane counts the observation, and
+the reward list of every programme waits for it; the parser refuses such an
+inquiry first. The total and the
+limited subtotal are not promoted. `rule:wester:validity` stays unsupported, so
+no deadline is computed. The promotion release is unchanged, because no earlier
+WESTER claim exists.
+
+**Consequences.** A place on the page is not an award: the same place can hold
+another day in the next capture. A reader that later accepts fewer rows must
+write an explicit zero for the place that is gone, or the list keeps its old
+amount. While an inquiry is refused, the list keeps the last accepted rows with
+their older capture time, like the balance.
+
+**Verification.** A sealed-run test checks the two claims, that a refused
+inquiry adds none, and that the next capture replaces both places in the input
+of the list, also with a day the job cannot read. A read-model test checks that
+the list shows both days and computes none.

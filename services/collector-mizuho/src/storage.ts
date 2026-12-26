@@ -1,4 +1,5 @@
 import {
+  usageCheckReport,
   persistRun,
   sha256Hex,
   type PersistRunPlan,
@@ -26,6 +27,11 @@ export interface MizuhoRun {
   /** Incomplete coverage; actual acquisition failures are separately listed. */
   partial: boolean;
   failed: boolean;
+  /**
+   * Cards of a kind Kogane does not collect on the account list; absent when
+   * no list was read.
+   */
+  otherAccountCount?: number;
 }
 
 const CLOSED_CODES = new Set<string>([
@@ -159,6 +165,16 @@ export async function mizuhoRunPlan(input: MizuhoRun): Promise<PersistRunPlan> {
       ranges: [],
       reports: [
         { reportRef: "terminal", reportKind: "terminal", scope: "run", outcome: providerOutcome },
+        // The account list shows every registered account, so one with only
+        // ordinary deposits says no other product is held (ADR 0152).
+        usageCheckReport(
+          "other-accounts",
+          input.otherAccountCount === undefined
+            ? "unreadable"
+            : input.otherAccountCount === 0
+              ? "unused"
+              : "in_use",
+        ),
       ],
       transformations: artifacts
         .filter((a) => sanitized.has(a.artifactKey))

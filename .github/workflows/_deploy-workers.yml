@@ -127,13 +127,14 @@ jobs:
       - name: Confirm the target meets the production compatibility floor
         # This gate belongs to the current trusted workflow, before target code
         # is checked out or run. An old target cannot enforce a newer
-        # retirement. #207 includes both #206's CORE/ingestion retirement and
-        # the public-demo retirement. Apply the floor to releases and all
+        # retirement. #2335 is the first commit that neither reads nor writes
+        # the release-candidate tables CORE 0191 drops; it includes the older
+        # retirements of #206 and #207. Apply the floor to releases and all
         # rollback subsets.
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.sha }}
-          COMPATIBILITY_FLOOR_SHA: 87da571c7aa35dd76f9b00737a886ac41e6d3491
+          COMPATIBILITY_FLOOR_SHA: eeef1c87ead2ca9f1de8df261353d34427c49a84
         run: |-
           compare="repos/${GITHUB_REPOSITORY}/compare"
           status=$(gh api \
@@ -270,7 +271,7 @@ jobs:
         # its mise configuration and the scripts below are reviewed code.
         uses: jdx/mise-action@v5.7.0
         with:
-          version: 2026.12.16
+          version: 2026.12.17
           # No tool cache anywhere in this job: its cache scope is shared with
           # pull request CI, which runs pull request code, so a restored archive
           # is not a trusted source of the interpreter that decides whether this
@@ -285,12 +286,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node "${RELEASE_RESUME}" discover
-      # Older compatible rollback commits predate the automation tasks. Select
-      # their legacy entrypoint by layout only; a failed task never falls back
-      # or gets retried. The tasks are in mise-tasks/automation, or in
+      # The entrypoint is selected by layout only; a failed task never falls
+      # back or gets retried. The tasks are in mise-tasks/automation, or in
       # tasks/automation before that move; both run the same `mise run` task
-      # name from the target's own mise.toml. Both paths execute the same exact
-      # commit confirmed above, never main's tip.
+      # name from the target's own mise.toml. The node branch served commits
+      # from before the tasks; all are below the compatibility floor now, so no
+      # target reaches it. Every path executes the exact commit confirmed
+      # above, never main's tip.
       - name: Read the release ledger
         if: ${{ steps.resume.outputs.resume != 'true' }}
         id: ledger
@@ -345,7 +347,7 @@ jobs:
         if: ${{ steps.decide.outputs.proceed == 'true' }}
         uses: jdx/mise-action@v5.7.0
         with:
-          version: 2026.12.16
+          version: 2026.12.17
           cache: false
       - name: Install the locked dependencies
         if: ${{ steps.decide.outputs.proceed == 'true' }}

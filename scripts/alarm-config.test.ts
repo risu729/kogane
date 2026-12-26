@@ -110,6 +110,9 @@ describe("alarm activation configuration", () => {
       readFileSync("packages/storage-d1/migrations/core/0178_mufg_card_schedule.sql", "utf8"),
     );
     db.exec(
+      readFileSync("packages/storage-d1/migrations/core/0189_maintenance_references.sql", "utf8"),
+    );
+    db.exec(
       readFileSync(
         "packages/storage-d1/migrations/core/0186_sumishin_sbi_bank_schedule.sql",
         "utf8",
@@ -142,6 +145,14 @@ describe("alarm activation configuration", () => {
       expect(validMaintenance(JSON.parse(r.pattern_json))).toBe(true);
       expect(r.reference_url).toBe(research.rules.find((s) => s.id === r.id)?.referenceUrl);
     }
+    // A source without a row cannot take any maintenance edit (`invalid_reference`).
+    const references = db
+      .query("SELECT source,reference_url FROM provider_maintenance_references")
+      .all() as { source: string; reference_url: string }[];
+    expect(references.map((r) => r.source).sort()).toEqual(
+      [...new Set(jobs.flatMap((j) => (j.source ? [j.source] : [])))].sort(),
+    );
+    for (const r of references) expect(new URL(r.reference_url).protocol).toBe("https:");
     db.close();
   });
   test("research distinguishes unrelated maintenance and absent public rules", () => {

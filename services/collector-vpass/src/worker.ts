@@ -20,6 +20,7 @@ import {
   sharedBucket,
   sharedRunDiagnostic,
   sharedRunPersisted,
+  type VpassBenefitFailure,
   type VpassMonthCapture,
 } from "./shared-collection";
 import { collectMonth } from "./statement-walk";
@@ -331,6 +332,7 @@ async function captureCard(
   const diagnostic = createDiagnostics("vpass", runId);
   let stage = "card-selection";
   let creditFailed = false;
+  let benefitFailure: VpassBenefitFailure | null = null;
   try {
     const selectedCard = cards[selectedCardZeroBased];
     if (!selectedCard) {
@@ -351,7 +353,22 @@ async function captureCard(
         await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai_cvv2_input/v1", {});
         const authori = await memberPost(cookies, "/memapi/jaxrs/authori/authori_shokai/v1", {});
         const revo = await memberPost(cookies, "/memapi/jaxrs/revo/xt_revo_shokai/v1", {});
-        const persisted = await persistCreditRun(
+        // Answers a usage check only (ADR 0152), so its failure keeps the snapshot.
+        const cashback = await memberPost(
+          cookies,
+          "/memapi/jaxrs/vmvalue/vmvalue_shokai/v1",
+          {},
+        ).then(
+          (response) => response.rawText,
+          () => undefined,
+        );
+        // The yearly benefit progress. A failure keeps the credit snapshot and
+        // fails the card after its statements are stored.
+        const benefit = await memberPost(cookies, "/memapi/jaxrs/myset/v1", {}).then(
+          (response) => response.rawText,
+          () => undefined,
+        );
+        const { result: persisted, ...stored } = await persistCreditRun(
           sharedBucket(env.DATA),
           {
             sessionRunId: runId,
@@ -363,8 +380,9 @@ async function captureCard(
             webMeisaiTopRawJson: top.rawText,
             months: {},
           },
-          { authori: authori.rawText, revo: revo.rawText },
+          { authori: authori.rawText, revo: revo.rawText, cashback, benefit },
         );
+        benefitFailure = stored.benefitFailure;
         if (persisted.outcome !== "persisted" && persisted.outcome !== "already_persisted")
           throw new Error("credit_persist_incomplete");
         onPersisted?.(`${runId}-credit-${cardLabel}`, persisted.objects.length);
@@ -442,6 +460,7 @@ async function captureCard(
         outcome.result.outcome === "conflict" ? 0 : outcome.result.objects.length,
       );
       if (creditFailed) throw new Error("credit_snapshot_failed");
+      if (benefitFailure !== null) throw new Error(`yearly benefit ${benefitFailure}`);
       return summary;
     }
   } catch (error) {

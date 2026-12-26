@@ -1021,7 +1021,8 @@ the balance page for products no parser reads.
 
 ### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
 
-The [Worker](../services/collector-mufg-card/README.md) signs in once per login
+The [Worker](../services/collector-mufg-card/README.md) reads its logins from
+[Recludat](adr/0160-collector-logins-from-recludat.md), signs in once per login
 ID, each with a fresh Browser Run session, and reads the
 [member inquiry](sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months).
 One login ID is one card. CORE 0178 seeds a disabled daily job at 08:15 JST. A
@@ -1052,7 +1053,7 @@ was fixed name `<session>-credit` there, a session no other run of the
 collection carries, and stay as stored. The new credit sanitizer explicitly
 keeps observed Authori financial keys while removing authentication/card
 references; statement sanitizer v1 output remains unchanged. Registration v8
-maps only these two new JSON keys to `credit-snapshot`; versions v1-v7 keep
+maps these two JSON keys to `credit-snapshot`; versions v1-v7 keep
 their old meaning.
 
 The `vpass-credit-snapshot` 1.0.2 reader accepts only the observed normal
@@ -1074,6 +1075,13 @@ not discard a successful card snapshot. Exact installment precision remains
 unobserved, so the existing `balance` catalogue entry stays partial under
 [#1256](https://github.com/risu729/kogane/issues/1256).
 See the [dated source observation](sources/vpass.md).
+
+The credit run also stores `credit/benefit.json`, the card settings answer
+reduced to its yearly benefit meter, as dataset `benefit-progress`.
+`vpass-benefit-progress` publishes the spending counted so far as a period
+total, never a balance
+([ADR 0105 amendment](adr/0105-vpass-reported-credit-snapshots.md#amendment-2026-12-24-yearly-benefit-progress-in-the-credit-run)).
+
 The table below describes statement runs.
 
 | Artifact key                             | Role                         | Unit                  |

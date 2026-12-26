@@ -1,9 +1,10 @@
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import type { UsageCheckResult } from "../../../packages/collection/src/usage-check";
 import { readMufgCardDetail, readMufgCardOverview } from "../../../packages/domain/src/mufg-card";
 import type { Connection } from "./connections";
 
 export type Failure =
-  | "not-configured"
+  | LoginReadCode
   | "configuration-invalid"
   | "browser-unavailable"
   | "login-form-unsupported"

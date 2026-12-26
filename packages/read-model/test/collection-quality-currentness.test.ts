@@ -128,11 +128,18 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   const historySummary =
     " OR (source_id = 'myjcb' AND parser LIKE 'myjcb-jpoint-history@%' AND metric IN ('jpoint_acquisition_earned','jpoint_acquisition_used','jpoint_acquisition_expired'))";
   expect(summaries.split(historySummary)).toHaveLength(2);
+  // ADR 0105's amendment of 2026-12-24 adds the yearly benefit progress.
+  const benefitSummary =
+    " OR (source_id = 'vpass' AND parser LIKE 'vpass-benefit-progress@%' AND metric = 'reported_benefit_spending_yen')";
+  expect(summaries.split(benefitSummary)).toHaveLength(2);
   expect(summaries.split(sonyHistoryOrder)).toHaveLength(2);
   expect(
     hash(
       withoutSbiLegacySnapshotPartition(
-        summaries.replace(historySummary, "").replace(sonyHistoryOrder, ""),
+        summaries
+          .replace(historySummary, "")
+          .replace(benefitSummary, "")
+          .replace(sonyHistoryOrder, ""),
       ),
     ),
   ).toBe("023d01804a87ae85f6bad1550b18e675f33015d02c5ea9534d8a672e3fb6811a");

@@ -131,6 +131,10 @@ parses, `account_connection_reviews.connection_key`), drops and recreates
 their append-only guards with their exact text, and keeps every id, raw
 object and other column.
 
+Migration 0192 dropped the four tables of the maintenance re-survey, three of
+them append-only, with their guards. They had never held a row in production
+([ADR 0050's amendment](adr/0050-maintenance-survey-proposals.md#amendment-an-agent-re-reads-the-pages-twice-a-month-the-lane-is-removed-2026-12-24)).
+
 No other migration may rewrite evidence without a new ADR.
 
 One raw-object exception lives in the collection writer
@@ -166,7 +170,7 @@ stored row. What the guards cover today:
 Open limits, pinned by
 `packages/storage-d1/test/no-replace-rowid-migration.test.ts`:
 
-- Thirty-six tables refuse `DELETE` by trigger but have no replacement guard,
+- Thirty tables refuse `DELETE` by trigger but have no replacement guard,
   among them `card_debit_account_statement`,
   `card_settlement_debit_account_evidence`, `fetch_run_annotations`,
   `parse_runs`, `published_parse_runs`, `metadata_projections`,

@@ -59,17 +59,20 @@ version ([ADR 0042](0042-prestia-bank-worker.md)).
   place ([parser coverage](../parser-coverage.md)).
 - A MyJCB statement state or period that was stored wrongly needs a new
   metadata extractor release in code. None is known.
-- CORE migrations run before the Workers are deployed, and an older Worker may
-  be rolled back to. It finds every candidate settled. A replay requested in
-  that time would again be stored unpublished, and the ordinary lanes would skip
-  the capture, until the migration of point 3. A count of `parse_run_candidates`
-  that are not `adopted` after the release shows whether that happened.
+- CORE migrations run before the Workers are deployed, so an older Worker runs
+  for some minutes against a store where every candidate is settled. A replay
+  requested in that time would again be stored unpublished, and the ordinary
+  lanes would skip the capture, until the migration of point 3.
+- After that migration no Worker can be rolled back to a commit before
+  [#2335](https://github.com/risu729/kogane/pull/2335).
 
 ## Verification
 
 Synthetic tests:
 `packages/storage-d1/test/publish-candidate-parses-migration.test.ts` (the
 highest version wins whatever was stored first, a second run changes nothing),
+`packages/storage-d1/test/drop-release-candidates-migration.test.ts` (a leftover
+is settled by the same rule before the tables go),
 `services/processor/test/replay-promotion.test.ts` (an MCP replay publishes) and
 `services/processor/test/operation-dispatch.test.ts` (a release that is not
 deployed is refused). The production figures above are counts read on

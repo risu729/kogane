@@ -1345,16 +1345,18 @@ No provider was contacted for this change.
 ## 2026-12-01: gross asset rows with acquisition flag "0"
 
 Each `gross-balance/acq` asset row carries `assetAcqRsltFlg` (`"0"` or `"1"`)
-beside `assetBalance` and `assetItmDispFlg`. In the shape the synthetic fixture
-mirrors, the nine rows with flag `"0"` (account types 003 to 011) have balance
-`"0"` and display flag `"0"`. What flag `"0"` means, an account type not held or
-a balance whose acquisition failed, has not been observed, so
-`sony-bank-gross-balance` 1.1.0 publishes such a row with no amount and the
-closed reason `sony_gross_asset_acquisition_flag_unconfirmed` (owner decision
-2026-11-22, [issue 1601](https://github.com/risu729/kogane/issues/1601)).
-Revisit when a stored artifact shows the meaning, for example a flag-`"0"` row
-with a non-zero balance or a flag change on an account type the owner holds. The
-totals `assetTtl` and `loanTtl` are published as before. See
+beside `assetBalance` and `assetItmDispFlg`
+([read from the page's script since](#which-products-the-overall-balance-shows-2026-12-24)).
+In the shape the synthetic fixture mirrors, the nine rows with flag `"0"`
+(account types 003 to 011) have balance `"0"` and display flag `"0"`. What flag
+`"0"` means, an account type not held or a balance whose acquisition failed, has
+not been observed, so `sony-bank-gross-balance` 1.1.0 publishes such a row with
+no amount and the closed reason `sony_gross_asset_acquisition_flag_unconfirmed`
+(owner decision 2026-11-22,
+[issue 1601](https://github.com/risu729/kogane/issues/1601)). Revisit when a
+stored artifact shows the meaning, for example a flag-`"0"` row with a non-zero
+balance or a flag change on an account type the owner holds. The totals
+`assetTtl` and `loanTtl` are published as before. See
 [observations](../observations.md#unobserved-provider-shapes-no-longer-publish-as-facts-sony-gross-balance-110-sbi-vc-position-summary-030-cashflows-023-executions-023).
 No provider was contacted and production was not read for this change.
 
@@ -1388,3 +1390,30 @@ Read in the owner's signed-in Chrome, read routes only, for
   account).
 
 `優遇プログラム Club S` is a service rank, not money, and is not collected.
+
+## Which products the overall balance shows (2026-12-24)
+
+Read from the public script of the signed-in top page (`/pages/da/daya010a/`),
+which draws the `gross-balance/acq` answer. No sign-in was needed.
+
+- A row whose display flag (`assetItmDispFlg`, `loanItmDispFlg`) is `"0"` is
+  not drawn at all.
+- A drawn row whose acquisition flag is `"0"` shows the message that the
+  balance could not be obtained (`EDA30164`) in place of an amount. The flag is
+  about reading the balance, not about holding the product.
+- The row's detail link gives its family: 001 and 002 yen deposits, 003 and 004
+  foreign deposits, 005 to 007 the time-deposit area, 008 funds, 009 and 010
+  other investments, 011 no link, 012 to 015 loans.
+
+In the stored answer of 2026-12-23 only 001 and 003 are drawn, which are the
+yen and foreign ordinary deposits the page listed on 2026-12-09. Every other row
+is hidden with balance zero, 008 and 010 with acquisition flag `"0"`.
+
+The scheduled run therefore answers the usage check `other-products`
+([ADR 0152](../adr/0152-usage-checks.md)) from this answer, with no further
+request: `in_use` when any other row is drawn, `unused` when all are hidden with
+balance zero, otherwise `unreadable`. A hidden row whose balance was not
+obtained is `unreadable` too, except 008 and 010, which always read so while no
+such account is open. This says that the bank shows no other product; it is not
+the contract list that collecting one would need. `sony-bank-gross-balance`
+still publishes an unacquired row without an amount.

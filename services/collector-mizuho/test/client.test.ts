@@ -10,6 +10,7 @@ import {
 import { readFileSync } from "node:fs";
 import { MizuhoParseError } from "../../../packages/parsers/src/parsers/mizuho-html";
 import { MIZUHO_HTML_ERROR_CODES } from "../src/client";
+import { mizuhoRunPlan } from "../src/storage";
 
 // Synthetic values and markup only. These tests never contact a bank.
 
@@ -105,6 +106,24 @@ function queued(responses: Response[]) {
   };
 }
 
+/** The outcome the terminal reports for the account list's usage check (ADR 0152). */
+async function usageOf(
+  input: Omit<
+    Parameters<typeof mizuhoRunPlan>[0],
+    "runId" | "startedAt" | "completedAt" | "version"
+  >,
+): Promise<string | undefined> {
+  const plan = await mizuhoRunPlan({
+    runId: "synthetic-run",
+    startedAt: "2026-11-10T00:00:00.000Z",
+    completedAt: "2026-11-10T00:01:00.000Z",
+    version: "synthetic-v1",
+    ...input,
+  });
+  return plan.run.reports.find((report) => report.reportRef === "usage-check.other-accounts")
+    ?.outcome;
+}
+
 describe("direct Mizuho read transport", () => {
   test("reads accounts and history with fresh forms, observed redirects and cookie rotation", async () => {
     const q = queued([
@@ -142,6 +161,24 @@ describe("direct Mizuho read transport", () => {
     expect(JSON.stringify(result.artifacts)).not.toContain("private-cookie");
     expect(result.session.form.fields._TOKEN).toBe("history-token");
     expect(initial.form.fields._TOKEN).toBe("private-token");
+  });
+  test("an account of another kind is counted, reported in use and does not stop the run", async () => {
+    const other = `<button class="btn-account" type="button" onclick="doTransaction('/OTHER','1',false,null,this.form,null,null)">${span("txtAccType_001", "定期預金")}</button>`;
+    const usage = async (cards: string) => {
+      const q = queued([html(accountHtml(cards)), html(historyHtml())]);
+      const { artifacts, failedUnits, partial, otherAccountCount } = await collectMizuho({
+        session: session(),
+        fetcher: q.fetcher,
+      });
+      expect(partial).toBe(false);
+      return usageOf({ artifacts, failedUnits, partial, otherAccountCount, failed: false });
+    };
+    expect(await usage(card())).toBe("success");
+    expect(await usage(card() + other)).toBe("partial");
+    // No account list was read.
+    expect(
+      await usageOf({ artifacts: [], failedUnits: ["account-list"], partial: false, failed: true }),
+    ).toBe("failed");
   });
   test("selects the whole retained period with fresh state and clears narrower filters", async () => {
     const q = queued([
