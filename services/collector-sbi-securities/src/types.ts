@@ -1,31 +1,7 @@
 import type { Transport } from "./transport";
-export interface SbiCredential {
-  rpId: string;
-  origin: string;
-  credentialId: string;
-  keyValue: string;
-  userHandle?: string;
-  counter: number;
-}
-
 export interface SbiHandshakeKey {
   publicKeyParam: string;
   privateKeyPem: string;
-}
-
-export interface WebAuthnRequest {
-  challenge: string;
-  rpId: string;
-  csrfToken?: string;
-}
-
-export interface WebAuthnAssertion {
-  id: string;
-  rawId: string;
-  clientDataJSON: string;
-  authenticatorData: string;
-  signature: string;
-  userHandle: string;
 }
 
 export interface SbiEndpoints {

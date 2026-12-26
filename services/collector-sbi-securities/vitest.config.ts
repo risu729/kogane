@@ -12,6 +12,17 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
+        // Only so that the LOGIN binding of wrangler.jsonc finds its Worker.
+        workers: [
+          {
+            name: "recludat-vault",
+            compatibilityDate: "2026-08-26",
+            modules: true,
+            script: `import { WorkerEntrypoint } from "cloudflare:workers";
+              export class KoganeLogin extends WorkerEntrypoint {}
+              export default {};`,
+          },
+        ],
         serviceBindings: {
           RAW_EVIDENCE_IMPORTER: () =>
             Response.json({ error: "not_used_in_runtime_tests" }, { status: 503 }),

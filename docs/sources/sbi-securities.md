@@ -71,14 +71,15 @@ domestic MTS, foreign-equity REST/GraphQL, and main-site SSO read-only
 components were ported. Public destinations are hardcoded on the Kogane side;
 Mnie's repo rule of making base URLs runtime variables was not carried over.
 
-This PoC stores only the six minimum fields for an SBI-specific passkey and the
-fixed RSA transport key for token decryption in Cloudflare secrets. It does not
-store the login ID/password, trading password, or entire Bitwarden item. Access
-tokens, SIDs, Cookies, MTS session headers, and account numbers are not saved to
-R2 or normal logs; only data artifacts and redacted manifests go to private R2.
-D1 is not used. On actual Cloudflare infrastructure, foreign scope succeeded in
-about 7 seconds and domestic scope in about 15 seconds, but running both in the
-same invocation produced Error 1102.
+Recludat signs the passkey challenge
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md)), so the Worker holds
+only the fixed RSA transport key for token decryption in a Cloudflare secret. It
+does not store the login ID/password, trading password, or entire Bitwarden
+item. Access tokens, SIDs, Cookies, MTS session headers, and account numbers are
+not saved to R2 or normal logs; only data artifacts and redacted manifests go to
+private R2. D1 is not used. On actual Cloudflare infrastructure, foreign scope
+succeeded in about 7 seconds and domestic scope in about 15 seconds, but running
+both in the same invocation produced Error 1102.
 
 Queue splitting was also measured, but authentication and collection exceeded
 the CPU limits applied to Free-plan consumers and service-binding targets. Even
@@ -1070,10 +1071,9 @@ satisfy the following.
    with no credential IDs, user handles, challenges, assertions, cookies, or
    financial data.
 
-This alternative passes neither assertions nor session cookies to the cloud. For
-operational simplicity, the current Worker PoC stores only minimum SBI-specific
-passkey secrets in Cloudflare secrets, without the Bitwarden vault/master
-password/derived key.
+This alternative passes neither assertions nor session cookies to the cloud. The
+Worker holds no passkey secret: Recludat signs
+([ADR 0160](../adr/0160-collector-logins-from-recludat.md)).
 
 ## WAF, anti-bot, and delivery infrastructure
 
@@ -1290,15 +1290,16 @@ are required.
 Recent Workers runtimes have improving Node.js API compatibility, but
 `node:child_process` is a nonfunctional stub. Thus, instead of using Mnie as-is,
 the necessary parts, including RSA mixed OAEP, were implemented independently
-using only `node:crypto`. The entire vault is not placed in the cloud; only
-minimum SBI-specific passkey fields go into encrypted secrets. After moving to
+using only `node:crypto`. Recludat signs the passkey challenges. After moving to
 Workers Paid, daily invocation through R2 storage completes within Cloudflare
 Cron. GitHub Actions, Queue, and dispatcher used in Free testing are not
 adopted.
 
 ## Recommended architecture
 
-1. **Minimize into an SBI-specific secret**: synchronize only RP ID, origin,
+1. **Minimize into an SBI-specific secret** (replaced by a signature from
+   Recludat, [ADR 0160](../adr/0160-collector-logins-from-recludat.md)):
+   synchronize only RP ID, origin,
    credential ID, private key, user handle, and counter from the
    Bitwarden-stored passkey to Cloudflare secrets. No vault, master password,
    derived key, login/trading password; recreate sessions each run without

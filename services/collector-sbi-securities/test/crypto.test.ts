@@ -1,60 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
-import { constants, createHash, generateKeyPairSync, publicEncrypt, verify } from "node:crypto";
-import {
-  base64Url,
-  base64UrlBuffer,
-  createBitwardenAssertion,
-  decryptPasskeyToken,
-  parseBitwardenCredentialId,
-} from "../src/crypto";
-
-describe("Bitwarden passkey conversion", () => {
-  test("accepts both Bitwarden credential ID encodings", () => {
-    expect(parseBitwardenCredentialId("00112233-4455-6677-8899-aabbccddeeff")).toEqual(
-      Buffer.from("00112233445566778899aabbccddeeff", "hex"),
-    );
-    expect(parseBitwardenCredentialId("b64.AAECA_8")).toEqual(Buffer.from([0, 1, 2, 3, 255]));
-  });
-
-  test("creates a verifiable WebAuthn assertion", () => {
-    const { publicKey, privateKey } = generateKeyPairSync("ec", {
-      namedCurve: "prime256v1",
-    });
-    const keyValue = base64Url(privateKey.export({ format: "der", type: "pkcs8" }));
-    const assertion = createBitwardenAssertion(
-      {
-        rpId: "example.com",
-        origin: "https://login.example.com",
-        credentialId: "b64.AAECA_8",
-        keyValue,
-        counter: 3,
-      },
-      {
-        challenge: base64Url("server challenge"),
-        rpId: "example.com",
-      },
-    );
-
-    const clientData = base64UrlBuffer(assertion.clientDataJSON);
-    expect(JSON.parse(clientData.toString("utf8"))).toEqual({
-      type: "webauthn.get",
-      challenge: base64Url("server challenge"),
-      origin: "https://login.example.com",
-    });
-    const authenticatorData = base64UrlBuffer(assertion.authenticatorData);
-    expect(authenticatorData.subarray(0, 32)).toEqual(
-      createHash("sha256").update("example.com").digest(),
-    );
-    expect(authenticatorData[32]).toBe(0x1d);
-    expect(authenticatorData.readUInt32BE(33)).toBe(4);
-    const signed = Buffer.concat([
-      authenticatorData,
-      createHash("sha256").update(clientData).digest(),
-    ]);
-    expect(verify("sha256", signed, publicKey, base64UrlBuffer(assertion.signature))).toBe(true);
-  });
-});
+import { constants, createHash, generateKeyPairSync, publicEncrypt } from "node:crypto";
+import { base64Url, decryptPasskeyToken } from "../src/crypto";
 
 test("decrypts SBI mixed OAEP (SHA-256 label, MGF1-SHA1)", () => {
   const { publicKey, privateKey } = generateKeyPairSync("rsa", {

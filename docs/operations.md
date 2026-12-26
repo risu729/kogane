@@ -517,19 +517,20 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   so the stage names the read. Keepalive is not traced, and of a
   re-authentication only the vault's signature is (`recludat-assertion`, with
   the `runId` of the `sbi_vc_reauth` line);
-- SBI Securities: every request (app passkey login, MTS, foreign stock REST
-  and GraphQL, main site, mailbox) through one transport
-  (`src/transport.ts`), under its diagnostic stage, with `passkey-login`,
-  `mts-login`, `foreign-login`, `mts-<code>` (`mts-f2631`) and
-  `graphql-<operation>` (`graphql-get-securities-balance-list`) operations,
-  because MTS and GraphQL calls all post to one path, and `assets-current`,
-  `asset-history`, `income-history-<kind>`, `cash-history-<kind>`,
-  `domestic-trade-window` (one per 90-day window) and `mailbox` operations
-  on the main site. The mailbox runs after the core run is stored, so its
-  lines carry the stage `terminal-write`. Cookie values, the main-site link
-  parameter, tokens, session ids and the account number are registered as
-  secrets as they arrive. A normal run writes about 400 lines plus two per
-  mailbox document, so this collector raises its cap to 1,500;
+- SBI Securities: every request (app passkey login, MTS, foreign stock REST and
+  GraphQL, main site, mailbox) through one transport (`src/transport.ts`), under
+  its diagnostic stage, with `passkey-login` (and in it the vault's signature as
+  `recludat-assertion`), `mts-login`, `foreign-login`, `mts-<code>`
+  (`mts-f2631`) and `graphql-<operation>`
+  (`graphql-get-securities-balance-list`) operations, because MTS and GraphQL
+  calls all post to one path, and `assets-current`, `asset-history`,
+  `income-history-<kind>`, `cash-history-<kind>`, `domestic-trade-window` (one
+  per 90-day window) and `mailbox` operations on the main site. The mailbox runs
+  after the core run is stored, so its lines carry the stage `terminal-write`.
+  Cookie values, the main-site link parameter, tokens, session ids and the
+  account number are registered as secrets as they arrive. A normal run writes
+  about 400 lines plus two per mailbox document, so this collector raises its
+  cap to 1,500;
 - Vpass: the read of the login as `recludat-login` (a failure is also logged as
   `vpass-login-read-failed` with its code), then every request of the Worker
   (`Config`, `Fauth`, member API) through the session's cookie jar, which sends

@@ -1,4 +1,7 @@
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
   scheduledResult,
@@ -10,13 +13,18 @@ import {
   safeErrorDetails,
 } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import {
+  LoginReadFailure,
+  readAssertion,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 import {
   oldestRecentMonth,
   readRange,
   type ReadRange,
 } from "../../../packages/collection/src/read-range";
-import { parseCredential } from "./auth";
 import type { Transport } from "./transport";
 import { parseHandshakeKey } from "./crypto";
 import { collectMainSiteArtifacts } from "./main-site";
@@ -111,20 +119,21 @@ async function runCollection(
     };
     try {
       const endpoints = SBI_ENDPOINTS;
-      const credential = await diagnostic.step("configuration", () =>
-        parseCredential(requiredSecret(env.SBI_CREDENTIAL_JSON, "SBI_CREDENTIAL_JSON")),
-      );
       const handshakeKey = await diagnostic.step("configuration", () =>
         parseHandshakeKey(requiredSecret(env.SBI_HANDSHAKE_KEY_JSON, "SBI_HANDSHAKE_KEY_JSON")),
       );
-      for (const value of [
-        credential.credentialId,
-        credential.keyValue,
-        credential.userHandle,
-        handshakeKey.publicKeyParam,
-        handshakeKey.privateKeyPem,
-      ])
+      for (const value of [handshakeKey.publicKeyParam, handshakeKey.privateKeyPem])
         trace.secret(value);
+      // Each app login has its own signature. Two of them fit into the Worker
+      // invocations of a run, so neither is asked for again (ADR 0160).
+      const vault = {
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: env.LOGIN as unknown as RecludatVault,
+        identity: env.IDENTITY,
+        trace,
+        signal: leaseSignal,
+      };
+      const sign: SignPasskey = ({ request }) => readAssertion(vault, request);
       const recordLogin = (channel: "kabu-app" | "foreign-kabu-app") =>
         recordProviderLogin(env.SCHEDULE_DB, "sbi-securities", channel);
       const artifacts: Artifact[] = [];
@@ -139,6 +148,8 @@ async function runCollection(
         persistedRunId: null as string | null,
       };
       let everyForeignCurrency: unknown;
+      /** Why the vault did not sign the first login: then the second is not tried. */
+      let unsigned: LoginReadFailure | undefined;
       let pendingMailbox: (() => Promise<void>) | undefined;
       let mailboxNextIdentity: string | null | undefined;
       const historyFailure = (scope: "domestic" | "foreign", error: SbiHistoryError) => {
@@ -150,7 +161,7 @@ async function runCollection(
           const domestic = await diagnostic.step("domestic-collection", () =>
             collectDomesticArtifacts({
               endpoints,
-              credential,
+              sign,
               handshakeKey,
               transport,
               recordLogin,
@@ -244,17 +255,21 @@ async function runCollection(
             }
           }
         } catch (error) {
+          // The lease ended while the vault signed. The site got no signature.
+          if (error instanceof CollectionLeaseAbort) throw error;
+          if (error instanceof LoginReadFailure) unsigned = error;
           failures.push(failure("domestic", "passkey-mts", error));
           safeFailures.push({ scope: "domestic", code: safeFailureCode(error) });
         }
       }
       if (scope === "all" || scope === "foreign") {
         try {
+          if (unsigned) throw unsigned;
           artifacts.push(
             ...(await diagnostic.step("foreign-collection", () =>
               collectForeignArtifacts({
                 endpoints,
-                credential,
+                sign,
                 handshakeKey,
                 transport,
                 recordLogin,
@@ -264,6 +279,7 @@ async function runCollection(
             )),
           );
         } catch (error) {
+          if (error instanceof CollectionLeaseAbort) throw error;
           failures.push(failure("foreign", "passkey-graphql", error));
           safeFailures.push({ scope: "foreign", code: safeFailureCode(error) });
         }

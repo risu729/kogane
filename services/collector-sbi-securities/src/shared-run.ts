@@ -8,8 +8,8 @@
 // same `JSON.stringify(artifact.body)` the legacy path stores and the importer
 // forwards centrally today.
 //
-// The passkey credential, the handshake key and the session ids stay in the
-// secrets and in `src/sbi.ts`; none of them is an artifact, and a failure
+// The vault's signatures, the handshake key and the session ids stay in the
+// secret and in `src/sbi.ts`; none of them is an artifact, and a failure
 // becomes a machine code here rather than the redacted provider message the
 // legacy manifest keeps (12 §6).
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
@@ -27,6 +27,7 @@ import {
   type TerminalTransformation,
   type TerminalUnit,
 } from "../../../packages/collection/src/index";
+import { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
 import type { ReadRange } from "../../../packages/collection/src/read-range";
 import type { Artifact, CollectionScope } from "./types";
 import { sbiArtifactKey, SbiHistoryError } from "./history-windows";
@@ -140,6 +141,8 @@ export function safeFailureCode(error: unknown): string {
   if (error instanceof CashHistoryError) return error.code;
   if (isAssetHistoryError(error)) return error.code;
   if (error instanceof SbiHistoryError) return error.code;
+  // Why the vault did not sign (ADR 0160).
+  if (error instanceof LoginReadFailure) return error.code;
   const details = safeErrorDetails(error);
   if (details.code !== undefined && SAFE_CODE.test(details.code)) return details.code;
   switch (details.category) {

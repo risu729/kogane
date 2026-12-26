@@ -2,18 +2,18 @@
 
 # `SBI証券` (SBI Securities) read-only Worker PoC
 
-This independent Worker creates a fresh session from a stored `SBI証券` passkey
-on every run, captures domestic/US stock balances and history through official
-Web/app communications, and saves them to shared DATA (`kogane-raw-evidence`).
-It uses `mnie` as neither a runtime dependency, submodule nor configuration
-source. Only the necessary authentication, decryption and read-only
-communications were ported into this directory.
+This independent Worker creates a fresh session on every run with passkey
+signatures from Recludat, captures domestic/US stock balances and history
+through official Web/app communications, and saves them to shared DATA
+(`kogane-raw-evidence`). It uses `mnie` as neither a runtime dependency,
+submodule nor configuration source. Only the necessary authentication,
+decryption and read-only communications were ported into this directory.
 
 ## Runtime profile
 
 - **Browser: none.** No Cloudflare Browser Run, Container Chrome/Chromium or
   external browser session.
-- WebAuthn challenges/assertions, SSO callbacks and
+- Recludat signs the WebAuthn challenges. SSO callbacks and
   MTS/foreign-securities/main-site sessions are handled directly with Worker
   cryptography and `fetch`.
 - HTML endpoints are also captured/parsed as read-only HTTP responses, without
@@ -166,39 +166,34 @@ The following public endpoints used by official clients are fixed in source.
 - Foreign securities: `https://fstockapp.sbisec.co.jp`
 - Main site: `https://www.sbisec.co.jp`
 
-There are only 2 Worker secrets.
+The Worker has one secret, `SBI_HANDSHAKE_KEY_JSON`: an RSA-4096 transport key
+that decrypts the temporary tokens returned by SBI. It is neither an
+account-authentication key nor a session key, so it is generated once and
+reused:
 
-- `SBI_CREDENTIAL_JSON`: JSON containing only `rpId`, `origin`, `credentialId`,
-  `keyValue`, optional `userHandle` and `counter`.
-- `SBI_HANDSHAKE_KEY_JSON`: an RSA-4096 transport key decrypting temporary
-  tokens returned by SBI. It is not an account-authentication key and is
-  generated locally once.
+```sh
+umask 077
+bun scripts/generate-handshake-key.ts > sbi-worker-handshake-key.json   # outside Git
+bunx wrangler secret put SBI_HANDSHAKE_KEY_JSON < sbi-worker-handshake-key.json
+```
+
+[Recludat](../../docs/adr/0160-collector-logins-from-recludat.md) signs the
+site's passkey challenge, matched by the address of the passkey page above. The
+Worker holds no private key.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+passkey` in its text field `kogane`. `SBI_CREDENTIAL_JSON` is left
+from the time before Recludat; nothing reads it.
+
+A run signs in twice, once for each app channel, and asks for each signature
+once. A login without a signature is not submitted. The run then tries no other
+one, and each scope that is left without data fails with the vault's `login-*`
+code.
 
 Neither the central raw-evidence bearer nor a storage-fingerprint key is placed
 in the collector. The old dedicated source bucket, Service Binding to
 `kogane-collector-r2-importer` and `scripts/backfill-raw-evidence.sh` were
 retired on 2026-09-13 ([legacy-retirement.md](../../docs/legacy-retirement.md)).
-
-The whole Bitwarden item, login ID/password, trading password, master password
-and vault export stay outside the Worker. This PoC copies the SBI passkey
-private key into a Cloudflare secret, so it is treated as stronger than an
-ordinary password. The transport key is neither an account-authentication nor
-session key: generate it once and reuse it across runs. Sessions and passkey
-assertions are recreated on every run.
-
-Sync only required fields from an already-created local SBI-specific Bitwarden
-item JSON to Cloudflare. The `SBI_HANDSHAKE_KEY_JSON` transport key is generated
-only on first use, as `sbi-worker-handshake-key.json` in the same Git-excluded
-secret directory (`scripts/generate-handshake-key.ts`).
-
-```sh
-scripts/sync-local-secrets.sh \
-  ~/.local/share/kogane/secrets/sbi-securities.json
-```
-
-This script prints no secret values to stdout. Changing the SBI password needs
-no resync if the passkey is unchanged; rerun it only after
-re-registering/deleting the passkey.
 
 <a id="実行と保存形式"></a>
 

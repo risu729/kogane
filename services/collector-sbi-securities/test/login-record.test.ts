@@ -2,49 +2,47 @@
 // so the Processor's login-notice owner finds the row when the notice arrives.
 import { describe, expect, it } from "bun:test";
 import { collectDomesticArtifacts, collectForeignArtifacts } from "../src/sbi";
-import type { Transport } from "../src/transport";
-import type { SbiCredential, SbiEndpoints, SbiHandshakeKey } from "../src/types";
+import { ASSERTION } from "../../../packages/collection/test/login-fixture";
+import { transportOf } from "../src/transport";
+import type { SbiEndpoints, SbiHandshakeKey } from "../src/types";
+import { passkeySite } from "./passkey-fixture";
 
 const endpoints: SbiEndpoints = {
-  authEntryUrl: "https://login.example.test/login/entry",
+  authEntryUrl: "https://login.sbisec.co.jp/login/entry",
   mtsBaseUrl: "https://mts.example.test",
   foreignStockBaseUrl: "https://foreign.example.test",
   mainSiteBaseUrl: "https://main.example.test",
 };
 
-function recordingTransport(calls: string[]): Transport {
-  return {
-    fetch: async () => {
-      throw new Error("no network in this test");
-    },
-    op: async (name) => {
-      calls.push(`op:${name}`);
-      throw new Error("stop after the first operation");
-    },
-    secret: () => {},
-  };
-}
-
 const options = (calls: string[]) => ({
   endpoints,
-  credential: {} as SbiCredential,
-  handshakeKey: {} as SbiHandshakeKey,
-  transport: recordingTransport(calls),
+  sign: async () => {
+    calls.push("sign");
+    return ASSERTION;
+  },
+  handshakeKey: { publicKeyParam: "synthetic" } as SbiHandshakeKey,
+  transport: {
+    ...transportOf({}),
+    fetch: passkeySite((_body, url) => {
+      calls.push(`submit:${url.searchParams.get("cccid")}`);
+      return new Response(null, { status: 403 });
+    }),
+  },
   recordLogin: async (channel: "kabu-app" | "foreign-kabu-app") => {
     calls.push(`record:${channel}`);
   },
 });
 
 describe("login records", () => {
-  it("records the domestic app login before the passkey login is submitted", async () => {
+  it("records the domestic app login after the signature and before it is submitted", async () => {
     const calls: string[] = [];
-    await expect(collectDomesticArtifacts(options(calls))).rejects.toThrow();
-    expect(calls).toEqual(["record:kabu-app", "op:passkey-login"]);
+    await expect(collectDomesticArtifacts(options(calls))).rejects.toThrow("HTTP 403");
+    expect(calls).toEqual(["sign", "record:kabu-app", "submit:kabu-app"]);
   });
 
-  it("records the foreign app login before the passkey login is submitted", async () => {
+  it("records the foreign app login after the signature and before it is submitted", async () => {
     const calls: string[] = [];
-    await expect(collectForeignArtifacts(options(calls))).rejects.toThrow();
-    expect(calls).toEqual(["record:foreign-kabu-app", "op:passkey-login"]);
+    await expect(collectForeignArtifacts(options(calls))).rejects.toThrow("HTTP 403");
+    expect(calls).toEqual(["sign", "record:foreign-kabu-app", "submit:foreign-kabu-app"]);
   });
 });
