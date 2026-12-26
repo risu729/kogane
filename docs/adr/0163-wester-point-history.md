@@ -1,7 +1,8 @@
 # ADR 0163 – Read the WESTER point history by month
 
-- Status: proposed until the PR merges (owner, 2026-12-26 08:59 UTC: collect the
-  13 months once and then add to them daily)
+- Status: accepted (merged 2026-12-26 in
+  [#2386](https://github.com/risu729/kogane/pull/2386); owner, 2026-12-26 08:59
+  UTC: collect the 13 months once and then add to them daily)
 - Date: 2026-12-26 UTC
 - Scope: the monthly search of
   [WESTER Points](https://github.com/risu729/kogane/issues/498). The breakdown
