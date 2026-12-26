@@ -1,8 +1,10 @@
 import puppeteer, { type BrowserWorker, type Page, type CDPEvents } from "@cloudflare/puppeteer";
 import type { UsageCheckResult } from "../../../packages/collection/src/usage-check";
+import { redactText, redactUrl } from "../../../packages/collector-diagnostics/src/redact";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   MufgCardFailure,
+  type Detail,
   type Failure,
   type MemberSession,
   type MonthPage,
@@ -17,6 +19,7 @@ import {
   loginForm,
   monthForm,
   openConfirmedBill,
+  outline,
   readMonth,
   readOverview,
   signInState,
@@ -31,16 +34,86 @@ const HOSTS = new Set(["www2.cr.mufg.jp", "www2.mufgcard.com"]);
 const NAV = { waitUntil: "domcontentloaded" as const, timeout: 20_000 };
 type Trace = ReturnType<typeof createTrace>;
 
+/** Writes one line about the structure of the page a step ended on. */
+type Describe = MemberSession["describe"];
+
 /** Page and browser exceptions can carry provider text. Replace them with a
  * closed code before they reach the trace. */
-function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<T>) {
+function step<T>(
+  trace: Trace,
+  name: string,
+  code: Failure,
+  task: () => Promise<T>,
+  describe?: Describe,
+) {
   return trace.op(name, async () => {
     try {
       return await task();
     } catch (error) {
-      throw error instanceof MufgCardFailure ? error : new MufgCardFailure(code);
+      const failure = error instanceof MufgCardFailure ? error : new MufgCardFailure(code);
+      // A refusal the page states is understood.
+      if (failure.code !== "login-rejected") {
+        const part = /mufg-card-unsupported-([a-z]+)/u.exec(String(error))?.[1];
+        await describe?.(name, { code: failure.code, ...(part ? { part } : {}) });
+      }
+      throw failure;
     }
   });
+}
+
+/** The outline as a log line may carry it (ADR 0135). Its texts hold no value
+ * already; this is for names and addresses from the markup. */
+function redacted(value: unknown, secrets: readonly string[]): unknown {
+  if (typeof value === "string") {
+    const url = /^https?:/u.test(value) ? redactUrl(value, undefined, secrets) : undefined;
+    // Only the provider's own paths say which page a link leads to.
+    if (url && !HOSTS.has(url.host)) return "other-host";
+    const text = url
+      ? url.path.replace(/[^/]+/gu, (part) => (/^[\w.-]+$/u.test(part) ? part : "*"))
+      : (redactText(value, secrets) ?? "");
+    return (url?.host ?? "") + text.replace(/[0-9０-９]+/gu, "#");
+  }
+  if (Array.isArray(value)) return value.map((item) => redacted(item, secrets));
+  if (typeof value === "object" && value !== null)
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, redacted(item, secrets)]),
+    );
+  return value;
+}
+
+/** Describing a page never changes the result of the step that failed, and a
+ * page that no longer answers does not hold up the run. */
+function describer(
+  page: Page,
+  secrets: readonly string[],
+  structure: (line: Record<string, unknown>) => void,
+): Describe {
+  return async (at: string, detail: Detail) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let found: unknown;
+    try {
+      found = await Promise.race([
+        page.evaluate(outline),
+        new Promise<string>((resolve) => {
+          timer = setTimeout(() => resolve("no-answer"), 1_000);
+        }),
+      ]);
+    } catch {
+      found = "failed";
+    } finally {
+      clearTimeout(timer);
+    }
+    try {
+      structure({
+        at,
+        ...detail,
+        page: redacted(page.url(), secrets),
+        found: redacted(found, secrets),
+      });
+    } catch {
+      /* Logging is best effort. */
+    }
+  };
 }
 
 /** A step of the signed-in pages. A page that is not the expected one may ask
@@ -51,16 +124,23 @@ function memberStep<T>(
   name: string,
   code: Failure,
   task: () => Promise<T>,
+  describe: Describe,
 ) {
-  return step(trace, name, code, async () => {
-    try {
-      return await task();
-    } catch (error) {
-      if (await page.evaluate(asksForCode).catch(() => false))
-        throw new MufgCardFailure("verification-required");
-      throw error;
-    }
-  });
+  return step(
+    trace,
+    name,
+    code,
+    async () => {
+      try {
+        return await task();
+      } catch (error) {
+        if (await page.evaluate(asksForCode).catch(() => false))
+          throw new MufgCardFailure("verification-required");
+        throw error;
+      }
+    },
+    describe,
+  );
 }
 
 /** Lets the page send exactly what one sign-in needs: two background checks and
@@ -120,6 +200,11 @@ async function guardLogin(page: Page) {
      * object to; after the last one the form post is allowed too. */
     expectCheck(noError: string, isLast: boolean) {
       [checks, marker, passed, last] = [1, noError, false, isLast];
+    },
+    /** Lets nothing more through, once the sign-in has failed: an answer that
+     * arrives late would still make the page post its form. */
+    stop() {
+      refused = true;
     },
   };
 }
@@ -220,9 +305,10 @@ export async function openSession(
   connection: Connection,
   trace: Trace,
   beforeLogin: () => Promise<void>,
+  structure: (line: Record<string, unknown>) => void,
 ): Promise<MemberSession> {
-  for (const secret of [connection.userId, connection.password, connection.phoneLast4])
-    trace.secret(secret);
+  const secrets = [connection.userId, connection.password, connection.phoneLast4];
+  for (const secret of secrets) trace.secret(secret);
   const browser = await step(trace, "browser-launch", "browser-unavailable", () =>
     puppeteer.launch(binding as unknown as BrowserWorker),
   );
@@ -257,6 +343,10 @@ export async function openSession(
           status: response.status(),
         });
     });
+    const describe = describer(page, secrets, structure);
+    /** A step of the signed-in pages, as `memberStep` above. */
+    const read = <T>(name: string, code: Failure, task: () => Promise<T>) =>
+      memberStep(trace, page, name, code, task, describe);
     const toMonth = async (month: string) => {
       const form = await page.evaluate(monthForm, null);
       if (form?.selected === month) return;
@@ -264,32 +354,38 @@ export async function openSession(
     };
     return {
       async signIn() {
-        await step(trace, "login-page", "login-form-unsupported", async () => {
+        const attempt = (name: string, code: Failure, task: () => Promise<void>) =>
+          step(
+            trace,
+            name,
+            code,
+            () =>
+              task().catch((error: unknown) => {
+                guard.stop();
+                throw error;
+              }),
+            describe,
+          );
+        await attempt("login-page", "login-form-unsupported", async () => {
           const response = await page.goto(ENTRY, NAV);
           if (!response?.ok()) throw new MufgCardFailure("login-form-unsupported");
           await onLogin(page, "empty");
         });
-        await step(trace, "member-password", "login-unconfirmed", () =>
+        await attempt("member-password", "login-unconfirmed", () =>
           sendPassword(page, connection, guard, beforeLogin),
         );
-        await step(trace, "member-fact", "login-unconfirmed", () =>
-          sendFact(page, connection, guard),
-        );
+        await attempt("member-fact", "login-unconfirmed", () => sendFact(page, connection, guard));
       },
       async overview() {
-        await memberStep(trace, page, "open-inquiry", "navigation-failed", () =>
-          openOverview(page),
-        );
-        return memberStep(
-          trace,
-          page,
+        await read("open-inquiry", "navigation-failed", () => openOverview(page));
+        return read(
           "read-overview",
           "inquiry-unsupported",
           async () => (await page.evaluate(readOverview)) as OverviewPage,
         );
       },
       months: () =>
-        memberStep(trace, page, "open-confirmed", "navigation-failed", async () => {
+        read("open-confirmed", "navigation-failed", async () => {
           const { months, selected } = await openMonth(
             page,
             () => page.evaluate(openConfirmedBill),
@@ -299,23 +395,20 @@ export async function openSession(
           return { unconfirmed: months.slice(0, newest), confirmed: months.slice(newest) };
         }),
       async confirmed(month) {
-        await memberStep(trace, page, "open-month", "navigation-failed", () => toMonth(month));
-        return memberStep(
-          trace,
-          page,
+        await read("open-month", "navigation-failed", () => toMonth(month));
+        return read(
           "read-month",
           "inquiry-unsupported",
           async () => (await page.evaluate(readMonth, month)) as MonthPage,
         );
       },
       async unconfirmed(month): Promise<UsageCheckResult> {
-        await memberStep(trace, page, "open-unconfirmed", "navigation-failed", () =>
-          toMonth(month),
-        );
-        return memberStep(trace, page, "read-unconfirmed", "inquiry-unsupported", () =>
+        await read("open-unconfirmed", "navigation-failed", () => toMonth(month));
+        return read("read-unconfirmed", "inquiry-unsupported", () =>
           page.evaluate(unconfirmedUse, month),
         );
       },
+      describe,
       close,
     };
   } catch {

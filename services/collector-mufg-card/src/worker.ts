@@ -62,11 +62,29 @@ async function execute(
       startedAt,
       connections,
       (connection) =>
-        launch(env.BROWSER, connection, trace, async () => {
-          signal.throwIfAborted();
-          await recordProviderLogin(env.SCHEDULE_DB, "mufg-card", "my-digital-connect");
-          signal.throwIfAborted();
-        }),
+        launch(
+          env.BROWSER,
+          connection,
+          trace,
+          async () => {
+            signal.throwIfAborted();
+            await recordProviderLogin(env.SCHEDULE_DB, "mufg-card", "my-digital-connect");
+            signal.throwIfAborted();
+          },
+          // Beside the shared emitter, whose containers would be rebuilt for a new kind.
+          (line) =>
+            console.log(
+              JSON.stringify({
+                event: "collector-trace",
+                source: "mufg-card",
+                runId,
+                kind: "structure",
+                // In the order of the vault, without the alias.
+                login: connections.indexOf(connection) + 1,
+                ...line,
+              }),
+            ),
+        ),
       everyMonth,
       Date.now,
       signal,

@@ -34,6 +34,7 @@ const session: MemberSession = {
   }),
   confirmed: async (month) => (month === "2095-11" ? { state: "empty" } : bill(month)),
   unconfirmed: async () => "unused",
+  async describe() {},
   async close() {},
 };
 const fails = (code: Failure) => async () => {
