@@ -1,5 +1,6 @@
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { readTerminal } from "../../../packages/collection/src/index";
+import { ASSERTION, passkeyBindings } from "../../../packages/collection/test/login-fixture";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { CookieJar } from "../src/cookies";
 import {
@@ -8,8 +9,6 @@ import {
   extractAccountDetailPaths,
   recentMonths,
 } from "../src/moneyforward";
-import type { MoneyForwardCredential } from "../src/types";
-import { parseCredentialId } from "../src/webauthn";
 import { alarmCollection, runSharedCollection } from "../src/worker";
 
 const accountHosts = new Set(["account.moneyforward.com", "api.account.moneyforward.com"]);
@@ -83,7 +82,7 @@ describe("the month window is one per run", () => {
       },
     });
     const result = await collectMoneyForward({
-      credential: flow.credential,
+      sign: flow.sign,
       fetcher: flow.fetcher,
     });
     expect(result.accountDetailCount).toBe(2);
@@ -96,7 +95,7 @@ describe("the month window is one per run", () => {
     setSystemTime(AFTER_BOUNDARY);
     const flow = await syntheticProvider();
     await collectMoneyForward({
-      credential: flow.credential,
+      sign: flow.sign,
       fetcher: flow.fetcher,
       startedAt: BEFORE_BOUNDARY,
     });
@@ -116,7 +115,7 @@ describe("the month window is one per run", () => {
     const data = new FakeR2Bucket();
     const result = await alarmCollection(
       Object.assign({} as Env, {
-        MONEYFORWARD_CREDENTIAL_JSON: JSON.stringify(flow.credential),
+        ...passkeyBindings(),
         COLLECTOR_SCHEMA_VERSION: "test",
         DATA: data,
       }),
@@ -180,7 +179,7 @@ describe("an account without a transaction ledger", () => {
           : undefined,
     });
     const result = await collectMoneyForward({
-      credential: flow.credential,
+      sign: flow.sign,
       fetcher: flow.fetcher,
     });
     expect(result.accountDetailCount).toBe(2);
@@ -198,7 +197,7 @@ describe("an account without a transaction ledger", () => {
     test(`${name} still stops the run`, async () => {
       const flow = await syntheticProvider({ detailBody: () => body });
       await expect(
-        collectMoneyForward({ credential: flow.credential, fetcher: flow.fetcher }),
+        collectMoneyForward({ sign: flow.sign, fetcher: flow.fetcher }),
       ).rejects.toMatchObject({ reasonCode: "missing-account-context" });
     });
   }
@@ -291,7 +290,7 @@ describe("login record", () => {
     const flow = await syntheticProvider();
     const steps: string[] = [];
     await collectMoneyForward({
-      credential: flow.credential,
+      sign: flow.sign,
       fetcher: async (input, init) => {
         const url = new URL(input instanceof Request ? input.url : String(input));
         if (url.pathname.startsWith("/webauthn/")) steps.push(url.pathname);
@@ -363,7 +362,7 @@ describe("list of every link", () => {
     const flow = await syntheticProvider();
     const steps: string[] = [];
     const collection = await collectMoneyForward({
-      credential: flow.credential,
+      sign: flow.sign,
       fetcher: async (input, init) => {
         const url = new URL(input instanceof Request ? input.url : String(input));
         const cookie = new Headers(init?.headers).get("cookie") ?? "";
@@ -440,7 +439,7 @@ describe("list of every link", () => {
       }) as typeof fetch);
       const result = await runSharedCollection(
         Object.assign({} as Env, {
-          MONEYFORWARD_CREDENTIAL_JSON: JSON.stringify(flow.credential),
+          ...passkeyBindings(),
           COLLECTOR_SCHEMA_VERSION: "test",
           DATA: new FakeR2Bucket(),
         }),
@@ -460,7 +459,7 @@ describe("list of every link", () => {
 });
 
 /**
- * A synthetic Money Forward that signs in with a generated passkey and lists
+ * A synthetic Money Forward that takes any signature and lists
  * two accounts; it records the `from` month of every monthly request by
  * account. No value here is from a provider.
  */
@@ -498,19 +497,6 @@ async function syntheticProvider(
     session?: string;
   } = {},
 ) {
-  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
-    "sign",
-    "verify",
-  ]);
-  const credential: MoneyForwardCredential = {
-    rpId: "id.moneyforward.com",
-    origin: "https://id.moneyforward.com",
-    credentialId: "00112233-4455-6677-8899-aabbccddeeff",
-    counter: 0,
-    keyValue: Buffer.from(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).toString(
-      "base64url",
-    ),
-  };
   const accounts = ["hash-a", "hash-b"];
   const monthsByAccount = new Map<string, string[]>();
   const csrf = '<meta name="csrf-token" content="synthetic-csrf">';
@@ -559,7 +545,7 @@ async function syntheticProvider(
     }
     return new Response("unexpected", { status: 404 });
   };
-  return { credential, fetcher, monthsByAccount };
+  return { sign: async () => ASSERTION, fetcher, monthsByAccount };
 }
 
 describe("CookieJar", () => {
@@ -578,10 +564,74 @@ describe("CookieJar", () => {
   });
 });
 
-describe("parseCredentialId", () => {
-  test("converts Bitwarden UUID credential IDs to the raw 16 bytes", () => {
-    expect(
-      Buffer.from(parseCredentialId("00112233-4455-6677-8899-aabbccddeeff")).toString("hex"),
-    ).toBe("00112233445566778899aabbccddeeff");
+describe("the passkey request (ADR 0160)", () => {
+  /** What was asked of the vault and sent to the site, for the site's options. */
+  async function signIn(options: object) {
+    const flow = await syntheticProvider();
+    const asked: unknown[] = [];
+    let sent: unknown;
+    await collectMoneyForward({
+      sign: async (input) => {
+        asked.push(input);
+        return ASSERTION;
+      },
+      fetcher: async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/webauthn/assertion/options") return Response.json(options);
+        if (path === "/webauthn/assertion") sent = JSON.parse(String(init?.body));
+        return flow.fetcher(input, init);
+      },
+      range: "recent",
+    });
+    return { asked, sent };
+  }
+
+  test("the vault signs what the site asks for, and the site gets a browser's answer", async () => {
+    const allowCredentials = [{ type: "public-key", id: "c3ludGhldGlj", transports: ["internal"] }];
+    const { asked, sent } = await signIn({
+      challenge: "synthetic-challenge",
+      rpId: "id.moneyforward.com",
+      allowCredentials,
+      userVerification: "preferred",
+      timeout: 1,
+      extensions: {},
+    });
+    expect(asked).toEqual([
+      {
+        origin: "https://id.moneyforward.com",
+        request: {
+          challenge: "synthetic-challenge",
+          rpId: "id.moneyforward.com",
+          allowCredentials: [{ type: "public-key", id: "c3ludGhldGlj" }],
+          userVerification: "preferred",
+        },
+      },
+    ]);
+    const { credentialId, ...response } = ASSERTION;
+    expect(sent).toEqual({
+      authenticatorResponse: {
+        id: credentialId,
+        rawId: credentialId,
+        response,
+        type: "public-key",
+        clientExtensionResults: {},
+        authenticatorAttachment: "platform",
+      },
+      authenticationContext: "sign_in",
+      returnUrl: "",
+    });
+  });
+
+  test("options with a challenge only ask for the site's own passkeys", async () => {
+    const { asked } = await signIn({ challenge: "synthetic-challenge" });
+    expect(asked).toMatchObject([
+      {
+        request: {
+          challenge: "synthetic-challenge",
+          rpId: "id.moneyforward.com",
+          allowCredentials: [],
+        },
+      },
+    ]);
   });
 });

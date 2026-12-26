@@ -1,3 +1,4 @@
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import type { ReadRange } from "../../../packages/collection/src/read-range";
 import {
   logEvent,
@@ -8,8 +9,7 @@ import {
 import { isLedgerlessDetail } from "./account-identity";
 import { CookieJar } from "./cookies";
 import { readLinkList, type LinkList } from "./link-list";
-import type { MoneyForwardCredential, RawArtifact } from "./types";
-import { createAssertion } from "./webauthn";
+import type { RawArtifact } from "./types";
 
 const ID_ORIGIN = "https://id.moneyforward.com";
 const ME_ORIGIN = "https://moneyforward.com";
@@ -50,7 +50,8 @@ const MONTH_WINDOW: Record<ReadRange, number> = { all: 12, recent: 3 };
 const ASSET_HISTORY_TIMEOUT_MS = 30_000;
 
 export async function collectMoneyForward(options: {
-  credential: MoneyForwardCredential;
+  /** Signs the site's one passkey request; the private key stays in the vault (ADR 0160). */
+  sign: SignPasskey;
   fetcher?: Fetcher;
   onStage?: (stage: Stage) => void;
   /**
@@ -118,11 +119,25 @@ export async function collectMoneyForward(options: {
     "Money Forward passkey options",
   );
   const challenge = requiredString(requestOptions["challenge"], "passkey challenge");
-  const rpId = optionalString(requestOptions["rpId"]);
+  const allowCredentials = requestOptions["allowCredentials"] ?? [];
+  if (!Array.isArray(allowCredentials)) throw new MoneyForwardProtocolError("invalid-response");
+  const userVerification = optionalString(requestOptions["userVerification"]);
   onStage("passkey-sign");
-  const assertion = await createAssertion(options.credential, {
-    challenge,
-    ...(rpId ? { rpId } : {}),
+  const { credentialId, ...response } = await options.sign({
+    origin: ID_ORIGIN,
+    request: {
+      challenge,
+      // Without one, a browser takes the page's own host.
+      rpId: optionalString(requestOptions["rpId"]) ?? new URL(ID_ORIGIN).hostname,
+      allowCredentials: allowCredentials.map((allowed: unknown) => {
+        const { type, id } = objectValue(allowed, "passkey allow list entry");
+        return {
+          type: requiredString(type, "allowed passkey type"),
+          id: requiredString(id, "allowed passkey id"),
+        };
+      }),
+      ...(userVerification ? { userVerification } : {}),
+    },
   });
   onStage("passkey-assert");
   await options.beforeLogin?.();
@@ -139,7 +154,14 @@ export async function collectMoneyForward(options: {
         "x-csrf-token": csrf,
       },
       body: JSON.stringify({
-        authenticatorResponse: assertion,
+        authenticatorResponse: {
+          id: credentialId,
+          rawId: credentialId,
+          response,
+          type: "public-key",
+          clientExtensionResults: {},
+          authenticatorAttachment: "platform",
+        },
         authenticationContext: "sign_in",
         returnUrl: "",
       }),
@@ -184,6 +206,8 @@ export async function collectMoneyForward(options: {
   if (looksSignedOut(accountsHtml))
     throw new MoneyForwardProtocolError("session-not-authenticated");
   const detailPaths = extractAccountDetailPaths(accountsHtml);
+  // Another Money Forward ID signs in just as well and has no linked account.
+  if (detailPaths.length === 0) throw new MoneyForwardProtocolError("no-linked-account");
   const artifacts: RawArtifact[] = [
     {
       dataset: "accounts-index",

@@ -382,6 +382,10 @@ describe("ADR 0029 the Worker needs no identity secret", () => {
   async function trigger(extra: Record<string, unknown>): Promise<Record<string, unknown>[]> {
     const records: Record<string, unknown>[] = [];
     const spies = [
+      // The run fails at its first page.
+      spyOn(globalThis, "fetch").mockImplementation((async () => {
+        throw new Error("synthetic");
+      }) as unknown as typeof fetch),
       spyOn(console, "log").mockImplementation((value) =>
         records.push(JSON.parse(String(value)) as Record<string, unknown>),
       ),
@@ -390,7 +394,6 @@ describe("ADR 0029 the Worker needs no identity secret", () => {
       ),
     ];
     try {
-      // Missing credential deliberately fails before any provider request.
       await runSharedCollection({
         COLLECTOR_SCHEMA_VERSION: schemaVersion,
         DATA: new FakeR2Bucket(),

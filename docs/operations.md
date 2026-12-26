@@ -508,8 +508,9 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   supplements);
 - PRESTIA bank: the read of the login as `recludat-login`, then every request
   inside one `collect` operation;
-- Money Forward: every request, under its stage, inside one `collect`
-  operation, and `account-details`, `monthly-fragments`, `asset-histories` and
+- Money Forward: every request, under its stage, and the vault's signature
+  between them as `recludat-assertion`, inside one `collect` operation, and
+  `account-details`, `monthly-fragments`, `asset-histories` and
   `links` counts;
 - SBI VC Trade: every gateway request of a collection run, under its
   diagnostic stage (`gateway-cash-balances`, …); all go to one gateway path,

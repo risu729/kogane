@@ -19,6 +19,13 @@ export default defineConfig({
     },
     env: {
       COLLECTOR_SCHEMA_VERSION: bindings.text("moneyforward-worker-poc-v1"),
+      // The vault finds the passkey by the sign-in site's address (ADR 0160).
+      LOGIN: bindings.worker({
+        worker: "recludat-vault",
+        exportName: "KoganeLogin",
+        props: { consumer: "kogane", url: "https://id.moneyforward.com/" },
+      }),
+      IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",
         id: "b335a887-250d-45c9-bd72-af83f35fdc60",

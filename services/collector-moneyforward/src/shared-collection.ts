@@ -136,8 +136,11 @@ function coverage(status: CollectionManifest["status"]): CoverageStatus {
   return status === "partial" ? "partial" : "unknown";
 }
 
-function safeErrorCode(status: CollectionManifest["status"]): string | undefined {
+function safeErrorCode({ status, failures }: SharedRunInput): string | undefined {
   if (status === "success") return undefined;
+  // Why the vault did not sign (ADR 0160): nothing was collected then.
+  const unread = failures.find(({ errorType }) => errorType === "LoginReadFailure");
+  if (unread) return unread.failureCode;
   return status === "partial" ? "collector_partial" : "collector_failed";
 }
 
@@ -195,7 +198,7 @@ async function moneyForwardRunPlanWithIdentity(
 ): Promise<{ plan: PersistRunPlan; identity: MoneyForwardIdentityState }> {
   const outcome: ProviderOutcome = input.status;
   const coverageStatus = coverage(input.status);
-  const errorCode = safeErrorCode(input.status);
+  const errorCode = safeErrorCode(input);
   // A failed run keeps no artifact: there is nothing whose persistence could
   // be claimed, and the terminal states the failure on its own (G1-09).
   const sources = outcome === "failed" ? [] : input.artifacts;

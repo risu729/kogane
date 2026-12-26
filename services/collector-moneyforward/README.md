@@ -13,8 +13,8 @@ in Tokyo and every requested run read all 12
 - **Browser: none.** No Cloudflare Browser Run, Container Chrome/Chromium or
   external browser session is used; `wrangler.jsonc` declares no browser,
   container or Durable Object binding.
-- The Money Forward ID passkey assertion is signed with Workers Web Crypto
-  (`src/webauthn.ts`), and Worker `fetch` reads the account list, account
+- Recludat signs the Money Forward ID passkey assertion (`readAssertion` in
+  `packages/collection`), and Worker `fetch` reads the account list, account
   details and monthly detail fragments as HTML responses
   (`src/moneyforward.ts`). The browser-like request headers it sends are not a
   runtime browser.
@@ -60,33 +60,19 @@ other path is 404, `src/worker.ts`). The R2 bucket is not public either.
 
 ## Authentication
 
-The Worker holds only 1 passkey stored for the correct Money Forward ID. It
-holds no Bitwarden master password, `BW_SESSION` or Money Forward cookie.
+[Recludat](../../docs/adr/0160-collector-logins-from-recludat.md) signs the
+site's passkey request, matched by the address `https://id.moneyforward.com/`.
+The Worker holds no private key, and it takes the rest of the assertion from the
+vault's answer. Exactly one vault item for this address may release
+`<Worker ID>+passkey` in its text field `kogane`: the one whose Money Forward ID
+opens the ME account.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker.
 
-If multiple passkeys share an rpId, neither the item name nor first array
-element selects one. `scripts/select-bitwarden-passkey.ts` sequentially verifies
-Bitwarden candidates for `id.moneyforward.com` without displaying values,
-recording only the 1 candidate that actually reached ME account details in local
-metadata. Rerun this after passkey addition/deletion/storage-location changes,
-not password changes.
-
-```bash
-export BW_SESSION="$(bw unlock --raw)"
-bun scripts/select-bitwarden-passkey.ts
-./scripts/sync-local-secrets.sh
-unset BW_SESSION
-```
-
-`moneyforward-bitwarden-match.json` holds only item id and credential index,
-with no authentication secret. `sync-local-secrets.sh` follows that selection to
-extract the Bitwarden passkey and pipe it directly into
-`MONEYFORWARD_CREDENTIAL_JSON`. No intermediate secret JSON is created.
-
-Local connectivity checks also pass the same Bitwarden passkey through stdin.
-
-```bash
-./scripts/credential-from-bitwarden.sh | bun scripts/live-smoke.ts
-```
+A signature is asked for once per run. When the vault does not sign, the run
+fails at `passkey-sign` with its `login-*` code, and nothing is sent to the site
+in its place. A sign-in that shows no linked account fails the run with the
+reason `no-linked-account`.
 
 ## Cloudflare
 
@@ -94,7 +80,6 @@ Local connectivity checks also pass the same Bitwarden passkey through stdin.
 mise run install                                   # from the repository root
 mise run //services/collector-moneyforward:test
 mise run //services/collector-moneyforward:ci
-./scripts/sync-local-secrets.sh
 ```
 
 Production deployment is the release workflow's, in the order of
@@ -148,8 +133,7 @@ dedicated source bucket were retired on 2026-09-13
 During diagnosis, a Kogane-specific passkey was temporarily registered for the
 correct MFID, then removed after identifying the correct existing Bitwarden
 passkey. The count was confirmed to return from 2 to 1 and the credential ID to
-disappear. Windows/WSL copies of the dedicated private key were also deleted;
-the Worker secret now uses the Bitwarden passkey.
+disappear. Windows/WSL copies of the dedicated private key were also deleted.
 
 <a id="money-forwardから取得できないまたは意味が弱くなるデータ"></a>
 
@@ -206,16 +190,15 @@ past 1 year, refresh frequency and bulk refresh.
 When retiring the PoC, remove these together:
 
 - Worker: `kogane-moneyforward-collector-poc`
-- Worker secrets: `MONEYFORWARD_CREDENTIAL_JSON` (account-unit identity is
-  derived without a secret:
+- Worker secrets: none is read. `MONEYFORWARD_CREDENTIAL_JSON` stays until a run
+  through Recludat has succeeded and the owner approves its deletion
+  (account-unit identity is derived without a secret:
   [ADR 0029](../../docs/adr/0029-data-classification-and-unkeyed-identity.md).
   Previously configured `MONEYFORWARD_ACCOUNT_IDENTITY_KEY` is unread and can be
   deleted with
   `wrangler secret delete MONEYFORWARD_ACCOUNT_IDENTITY_KEY --name kogane-moneyforward-collector-poc`.)
 - Schedule: Processor alarm job `moneyforward-me` (`config/alarm-jobs.json`,
   `15 21 * * *` UTC); no Cron Trigger
-- Local matching metadata:
-  `/home/risu/.local/state/kogane/moneyforward-bitwarden-match.json`
 
 Keep shared DATA (`kogane-raw-evidence`) because other collectors and the
 Processor also use it. The old dedicated source bucket
@@ -224,13 +207,13 @@ Processor also use it. The old dedicated source bucket
 ## Safe operational diagnostics
 
 Each run logs `collector-stage-started` and `collector-stage-failed` with the
-same `runId`. Stages distinguish credential parsing, login entry, passkey
-options, local signing, assertion, redirects, account selection, account pages,
-asset histories, monthly fragments, artifact storage, and manifest storage.
-Failure records retain only allowlisted error categories, HTTP status and fixed
-protocol reasons. Partial R2 failures are logged individually; manifest-write
-failures remain traceable even when no manifest can be saved. Logging is best
-effort and cannot stop collection.
+same `runId`. Stages distinguish login entry, passkey options, the vault's
+signature, assertion, redirects, account selection, account pages, asset
+histories, monthly fragments, artifact storage, and manifest storage. Failure
+records retain only allowlisted error categories, HTTP status and fixed protocol
+reasons. Partial R2 failures are logged individually; manifest-write failures
+remain traceable even when no manifest can be saved. Logging is best effort and
+cannot stop collection.
 
 Exception messages/stacks, provider response bodies, redirect URLs, cookie names
 or values, CSRF/challenge values, account identifiers and passkey material are

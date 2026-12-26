@@ -299,8 +299,8 @@ describe("G1-08/G1-09 the outcome of the run survives persistence", () => {
         {
           operation: "collect",
           errorType: "Error",
-          message: "credential_configuration_required",
-          failureCode: "credential_configuration_required",
+          message: "operation_failed",
+          failureCode: "operation_failed",
         },
       ],
     });
@@ -352,6 +352,10 @@ describe("G1-15 shared mode writes once", () => {
     let imports = 0;
     const records: Record<string, unknown>[] = [];
     const spies = [
+      // The run fails at its first page.
+      spyOn(globalThis, "fetch").mockImplementation((async () => {
+        throw new Error("synthetic");
+      }) as unknown as typeof fetch),
       spyOn(console, "log").mockImplementation((value) =>
         records.push(JSON.parse(String(value)) as Record<string, unknown>),
       ),
@@ -363,7 +367,6 @@ describe("G1-15 shared mode writes once", () => {
       const response = await runSharedCollection({
         COLLECTOR_SCHEMA_VERSION: schemaVersion,
         COLLECTION_TARGET: "shared",
-        // Missing credential deliberately fails before any provider request.
         DATA: data,
         SNAPSHOTS: {
           put: async () => {
@@ -385,7 +388,6 @@ describe("G1-15 shared mode writes once", () => {
       expect(legacyWrites).toBe(0);
       expect(imports).toBe(0);
       expect([...data.entries.keys()].filter((key) => key.startsWith("runs/"))).toHaveLength(1);
-      expect(JSON.stringify(records)).not.toContain("MONEYFORWARD_CREDENTIAL_JSON");
       expect(records.some((record) => record.event === "moneyforward-shared-collection")).toBe(
         true,
       );
