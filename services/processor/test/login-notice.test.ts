@@ -703,14 +703,14 @@ describe("EPOS Net and MoneyForward's planned updates", () => {
     service_name: "エポスカード",
     status_code: 0,
     is_suspended: false,
-    last_succeeded_at: "2026-12-05T07:28:47+09:00",
-    last_aggregated_at: "2026-12-05T07:28:47+09:00",
+    last_succeeded_at: "2026-12-05T12:00:00+09:00",
+    last_aggregated_at: "2026-12-05T12:00:00+09:00",
     next_aggregated_at: next,
     ...other,
   });
   let files = 0;
   /** One sealed MoneyForward run whose list holds `links`, or no list at all. */
-  function run(links: readonly unknown[] | string | null, at = "2026-12-10T07:20:53.000Z") {
+  function run(links: readonly unknown[] | string | null, at = "2026-12-10T08:00:00.000Z") {
     files += 1;
     const sha = files.toString(16).padStart(64, "0");
     const key = `objects/list-${files}`;
@@ -733,12 +733,13 @@ describe("EPOS Net and MoneyForward's planned updates", () => {
   const claims = () =>
     store.db.query("SELECT source, channel, attempted_at FROM provider_logins").all();
 
-  test("only the exact channel in the stated minute at or before receipt is eligible", async () => {
-    await login("epos", "epos-net", "2026-12-10T20:59:59.999Z");
+  test("only the exact channel within two minutes before the stated one and by receipt is eligible", async () => {
+    await login("epos", "epos-net", "2026-12-10T20:57:59.999Z");
     await login("epos", "epos-net", "2026-12-10T21:00:54.000Z");
     await login("epos", "other", "2026-12-10T21:00:51.000Z");
     expect((await loginNoticeOffer(db, await offer(epos), clock)).result).toBe("not_applicable");
-    const id = await login("epos", "epos-net", "2026-12-10T21:00:12.000Z");
+    // Submitted just before the minute in which EPOS counted it.
+    const id = await login("epos", "epos-net", "2026-12-10T20:59:58.000Z");
     const request = await offer(epos);
     expect((await loginNoticeOffer(db, request, clock)).result).toBe("handled");
     expect(
@@ -748,7 +749,7 @@ describe("EPOS Net and MoneyForward's planned updates", () => {
   });
 
   test("a planned update explains one notice, with no collector running", async () => {
-    run([link("2026-12-20T07:03:00+09:00"), link()]);
+    run([link("2026-12-20T12:00:00+09:00"), link()]);
     const request = await offer(epos);
     const response = await loginNoticeOffer(db, request, clock);
     expect(response.result).toBe("handled");
@@ -799,7 +800,7 @@ describe("EPOS Net and MoneyForward's planned updates", () => {
     ["another institution", { service_name: "MUFGカード" }],
     ["a link in error", { status_code: 2 }],
     ["a suspended link", { is_suspended: true }],
-    ["a link whose last update failed", { last_succeeded_at: "2026-11-05T07:28:47+09:00" }],
+    ["a link whose last update failed", { last_succeeded_at: "2026-11-05T12:00:00+09:00" }],
     ["a link never updated", { last_succeeded_at: null, last_aggregated_at: null }],
   ] as const)
     test(`the plan of ${name} explains nothing`, async () => {
@@ -813,13 +814,13 @@ describe("EPOS Net and MoneyForward's planned updates", () => {
     // A run without a list keeps the older one in force.
     run(null, "2026-12-10T07:20:00.000Z");
     // This list was read after the update, which had replaced the plan.
-    run([link("2026-12-20T07:03:00+09:00")], "2026-12-10T20:58:01.000Z");
+    run([link("2026-12-20T12:00:00+09:00")], "2026-12-10T20:58:01.000Z");
     expect(await decideEpos()).toBe("handled");
   });
 
   test("a newer list that dropped the plan is believed", async () => {
     run([link()], "2026-12-09T07:20:00.000Z");
-    run([link("2026-12-20T07:03:00+09:00")], "2026-12-10T20:58:00.000Z");
+    run([link("2026-12-20T12:00:00+09:00")], "2026-12-10T20:58:00.000Z");
     expect(await decideEpos()).toBe("not_applicable");
   });
 

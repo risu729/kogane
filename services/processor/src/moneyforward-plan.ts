@@ -2,7 +2,7 @@
 // of every link that its collector stores in each run (ADR 0140, amendment
 // 2026-12-26; docs/sources/moneyforward.md, "Every link listed ...").
 
-/** The newest sealed list of a run that ended by ?1 (epoch ms). */
+/** The list of the latest registered, sealed run that ended by ?1 (epoch ms). */
 const NEWEST_LIST = `SELECT o.blob_key AS blobKey
    FROM fetch_runs r
    JOIN fetch_run_seals s ON s.fetch_run_id=r.id
@@ -14,8 +14,8 @@ const NEWEST_LIST = `SELECT o.blob_key AS blobKey
 /**
  * The planned updates (epoch ms, earliest first) of the healthy links whose name
  * starts with `institution`, as the newest list stored by `before` states them.
- * A failing link gets a new plan about once a day without ever logging in, so
- * its plan says nothing. Throws when the store can't be read or lacks the list
+ * The plans of failing links were seen to pass without an update, so they say
+ * nothing. Throws when the store can't be read or lacks the list
  * it names; a list that can't be understood holds no plan.
  */
 export async function plannedUpdates(

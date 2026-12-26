@@ -351,8 +351,8 @@ export function judgeNotice(offer: FumiOffer): NoticeVerdict {
     return { kind: "reported", source, loginAt: reading.at };
   }
   if (source === "epos") {
-    // No app or service is identified in this template. Never borrow the
-    // neighbouring minutes or claim a submission made after receipt.
+    // No app or service is identified in this template, so an old notice is
+    // refused and a submission made after receipt is never claimed.
     if (reading.at === undefined || reading.at > received || received - reading.at > 5 * MINUTE)
       return { kind: "decline", source, reason: "report_outside_window" };
     const latest = Math.min(received, reading.at + MINUTE - 1);
@@ -361,7 +361,7 @@ export function judgeNotice(offer: FumiOffer): NoticeVerdict {
       source,
       channel: "epos-net",
       loginAt: reading.at,
-      from: reading.at,
+      from: reading.at - 2 * MINUTE,
       to: latest,
       latest,
     };

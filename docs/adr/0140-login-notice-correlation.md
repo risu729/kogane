@@ -387,7 +387,7 @@ the amendment of 2026-12-21 already handles.
 
 ## Amendment 2026-12-26 · MoneyForward's planned update explains an EPOS notice
 
-- Status: accepted
+- Status: accepted (in [#2395](https://github.com/risu729/kogane/pull/2395))
 - Decided by: the owner chose it on 2026-12-26 11:57 UTC over leaving these
   notices to Fumi, knowing the risk stated below. The details are an agent's
   design.
@@ -401,21 +401,23 @@ ahead. On 2026-12-26 three healthy links were updated on plan: two finished 5
 and 7 seconds after their planned times, and the EPOS notice stated the planned
 minute.
 
-1. The rule applies to an EPOS notice of the 2026-12-21 amendment whose stated
-   minute has no unclaimed `epos-net` record. A recorded login is taken first.
-2. Take the newest `link-list.json` of a sealed MoneyForward run that was stored
-   at least two minutes before the stated minute. An update replaces the plan it
-   followed, so a later list no longer shows it.
+1. A recorded login is taken first: an unclaimed `epos-net` record in the stated
+   minute or the two before it, and not after receipt. Until now only the stated
+   minute counted, which misses a login submitted just before the minute turned.
+   The rule below applies to a notice without such a record.
+2. Take the `link-list.json` of the latest registered, sealed MoneyForward run
+   that ended at least two minutes before the stated minute. An update replaces
+   the plan it followed, so a later list no longer shows it.
 3. A link counts when its name starts with `エポス`, its `status_code` is 0, it
-   is not suspended, and its last update succeeded. A failing link gets a new
-   plan about once a day, but no update follows.
+   is not suspended, and its last update succeeded. The plans of two
+   failing links passed without an update, so such a plan says nothing.
 4. The notice is `handled` when such a link's plan lies in the stated minute or
    the two minutes before it, and not after receipt. The earliest unused plan is
    taken.
 5. The claim is one already claimed `provider_logins` row with channel
    `moneyforward-planned`, keyed by provider and planned time. One plan explains
    one notice. A second notice needs a second plan, which the card and the
-   prepaid card can give.
+   prepaid card can give. Two plans for the same second count as one.
 6. A list that is lost or can't be read gives `retryable_error` with nothing
    written. No list, or one of another shape, holds no plan.
 
@@ -426,6 +428,10 @@ they vary and come days apart, and each explains one notice.
 The remaining risk: when somebody else signs in within those minutes and
 MoneyForward's own login sends no notice, that sign-in is not reported.
 
+These EPOS notices still reach the owner: one of an update that somebody starts
+with 更新, one of a retry after an update that failed, and one of two that are
+decided at the same moment and choose the same plan.
+
 EPOS is the only provider here. When 28 links were pressed on 2026-12-24, only
 EPOS and SBI Securities sent login notices, and SBI Securities names the
 service. A further provider needs one entry in `MONEYFORWARD_LINKS`, after a
@@ -433,7 +439,7 @@ notice of it was seen at an update by MoneyForward.
 
 ## Amendment 2026-12-26 · WESTER, リクルートID and ドコモSMTBネット銀行
 
-- Status: accepted
+- Status: accepted (in [#2395](https://github.com/risu729/kogane/pull/2395))
 - Decided by: the owner asked on 2026-12-26 11:58 UTC that every login by
   MoneyForward or a collector be matched here, so that Fumi sends no notice of
   it. The rules are an agent's design.
@@ -458,7 +464,8 @@ or environment, which a collector's browser always is:
    puts the time in its subject, so that one is matched by its beginning. Fumi
    pins the version by itself, as in the 2026-12-12 amendment.
 
-The other collectors' logins on those days (JAL, MUFG Card, Smart EX, Yodobashi
-and the daily runs of the banks and cards) were followed by no login notice. A
+No login notice followed the other collectors' runs on those days: Vpass, MyJCB,
+Mizuho, Sony Bank, SBI Shinsei, St.George, GLOBAL PASS, JAL, MUFG Card, Smart EX
+and Yodobashi. SMBC Direct did not run, so it could not be judged. A
 collector whose provider sends one adds it here as part of
 [its own work](../new-collectors.md#1-order-of-work).
