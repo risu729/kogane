@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
 import { fullCoreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import { rewardProviderEvidence } from "../../../packages/storage-d1/src/read/reward-provider-expiry.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
 import { capture, type Failure } from "../../collector-recruit/src/collection.ts";
 import type { Source } from "../../collector-recruit/src/inquiry.ts";
@@ -14,6 +15,7 @@ import { persistRecruitRun } from "../../collector-recruit/src/storage.ts";
 import { sample } from "../../collector-recruit/test/markup.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
+import { runRewardReadProjection } from "../src/reward-read-projection.ts";
 import { sweep } from "../src/worker.ts";
 
 let env: Env;
@@ -79,7 +81,33 @@ test("each connection's run publishes its own source only", async () => {
   ]);
   expect(await latest("recruit-point")).toHaveLength(6);
   expect(await latest("ponta")).toHaveLength(1);
-  expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 6, skipped: 0 });
+  expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 7, skipped: 0 });
+  const built = await runRewardReadProjection(
+    { ...env, REWARD_READ_PROJECTION_ENABLED: "true" } as unknown as Env,
+    env.DATA,
+    { now: () => "2024-01-02T00:00:00.000Z" },
+  );
+  expect(built).toMatchObject({ status: "complete", active: true });
+  // Ponta's day dates its whole balance.
+  expect(
+    read.sqlite
+      .query(
+        "SELECT holding_ref,expires_on FROM reward_expiry_estimates_v2 WHERE program_id='program:ponta'",
+      )
+      .all(),
+  ).toEqual([{ holding_ref: "program:ponta:member", expires_on: "2096-04-30" }]);
+  // A Recruit site's day dates a part of an unknown size.
+  const { sections } = await rewardProviderEvidence(env.READ, built.snapshotId!);
+  expect(
+    sections.flatMap((section) =>
+      section.displays.map((display) => [display.expires, display.quantity.value.status]),
+    ),
+  ).toEqual(
+    ["2099-08-31", "2099-08-24", "2099-10-01"].map((value) => [
+      { kind: "local-date", value, zone: "Asia/Tokyo", basis: "provider" },
+      "missing",
+    ]),
+  );
 });
 
 test("a failed run adds nothing and leaves the last balances in place", async () => {

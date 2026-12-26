@@ -26,7 +26,7 @@ afterAll(() => {
   read.sqlite.close();
 });
 
-test("one Ponta member balance survives a later mismatch between the two copies", async () => {
+test("one Ponta member balance and its expiry survive a later mismatch between the two copies", async () => {
   const source = "ponta";
   const sample = pontaFixture();
   const seed = (id: number, payload: typeof sample) =>
@@ -74,5 +74,29 @@ test("one Ponta member balance survives a later mismatch between the two copies"
   ).toEqual([{ fetch_artifact_id: 820, parser_name: "ponta-balance" }]);
   expect(await latest()).toEqual(first);
   expect(await reader.listTransactions({ source, offset: 0 })).toHaveLength(0);
+  // The day covers the whole displayed amount, so it is the holding's own expiry.
+  expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 1, skipped: 0 });
   expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 0 });
+  expect(
+    db
+      .query(
+        `SELECT program_id,holding_ref,unit_ref,bucket_kind,quantity_coefficient,observed_expiry_json
+         FROM reward_bucket_claims_v2`,
+      )
+      .all(),
+  ).toEqual([
+    {
+      program_id: "program:ponta",
+      holding_ref: "program:ponta:member",
+      unit_ref: "points:ponta",
+      bucket_kind: "unclassified",
+      quantity_coefficient: "1200",
+      observed_expiry_json: JSON.stringify({
+        kind: "local-date",
+        value: "2096-04-30",
+        zone: "Asia/Tokyo",
+        basis: "provider",
+      }),
+    },
+  ]);
 });

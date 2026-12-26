@@ -731,6 +731,29 @@ test("unsupported Recruit slots and units cannot block the first eligible claim"
   });
 });
 
+test("unsupported Ponta accounts, measures and units cannot block the eligible claim", async () => {
+  const parse = await seedParse(972, "ponta", "ponta-balance", "balance");
+  const metric = "displayed_ponta_points";
+  const account = "ponta:member:points";
+  await seedBalance(parse, account, metric, 1, "JPY", {});
+  await seedBalance(parse, account, "displayed_recruit_points", 2, "PONTA_POINT", {});
+  await seedBalance(parse, account + ":other", metric, 3, "PONTA_POINT", {});
+  const eligible = await seedBalance(parse, account, metric, 5, "PONTA_POINT", {
+    _kogane: { validThrough: "2099-12-31" },
+  });
+  await publishParse(env.DB, parse);
+  expect(await promoteRewardClaims(env.DB, { limit: 1 })).toMatchObject({
+    scanned: 1,
+    promoted: 1,
+    skipped: 0,
+    cursor: eligible,
+  });
+  expect(await rewardPromotionPending(env.DB)).toBe(false);
+  const rows = await claims("program:ponta");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ bucket_kind: "unclassified", quantity_coefficient: "5" });
+});
+
 test("a J-POINT account of another letter case neither stalls promotion nor holds the READ capture", async () => {
   const parse = await seedParse(954, "myjcb", "myjcb-jpoint-balance", "jpoint-balance");
   // The rule's account shape is lowercase (`matches`). A case variant of its

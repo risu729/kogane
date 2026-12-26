@@ -275,7 +275,9 @@ claim promotion is enabled.
 `points:ponta`. [Membership and linkage](sources/ponta.md#expiry-and-history)
 can change which activity renews a balance. The displayed day alone
 establishes no terms or qualifying history. Keep `rule:ponta:validity`
-unsupported with `needs-rule-verification`. No claim promotion is enabled.
+unsupported with `needs-rule-verification`. The passbook's one amount in
+`PONTA_POINT` becomes one `unclassified` claim with the displayed through-day as
+its observed expiry. No deadline is computed.
 
 [CORE 0153](adr/0145-wester-points-balance.md) registers
 `program:wester` in `points:wester`. The
@@ -505,9 +507,9 @@ off, the lane itself is skipped, leaving existing `observation_sweep` /
     recognizes only the six exact account and measure pairs in
     `RECRUIT_POINT`. Each has a separate holding. The common row is
     `unclassified` and retains its displayed expiry. Each site row is
-    `restricted` and names its site. The earliest date is available on the
-    original balance observation, with no quantity or deadline inferred for
-    any expiring lot. The seeded rule is unsupported pending verification.
+    `restricted` and names its site, without an expiry. The earliest date is a
+    [provider display](#provider-expiry-subsets-adr-0068) without a quantity.
+    The seeded rule is unsupported pending verification.
   - V Point `available_point_bucket`: prefix `v-point:store-limited:` is
     `restricted`; the common bucket is `regular` when its `point_type` is 0 and
     `unclassified` otherwise. Kind is not inferred from a displayed expiry,
@@ -1174,8 +1176,9 @@ unverified.
 
 J-POINT's observed total is one unclassified holding in points:j-point. Its
 provider-expiring portion is a non-additive display section attached to the
-exact total source fact, carried inside the same fixed READ snapshot. A section
-belongs only to a selected total: `captureProviderExpirySections`
+exact total source fact, carried inside the same fixed READ snapshot. For
+J-POINT a section belongs only to a selected total:
+`captureProviderExpirySections`
 (`packages/read-model/src/reward-provider-expiry.ts`) attaches one to a J-POINT
 balance claim whose own fact is a `displayed_jpoint_total`, or whose fact cannot
 be read (its coverage is then `unknown`). When the reader selects a connection's
@@ -1184,12 +1187,18 @@ complete acquisition history instead of its total
 carry their own observed expiry months and get no section, so no lot is listed
 as an unconfirmed provider expiry or counted as `provider_expiry_unavailable` by
 the summary; the total they replace is not selected, so that capture has no
-J-POINT section for the connection. The same observed months appear in
-the holdings read on each bucket and as independent rows in the expiry
-read and summary (§2.1). J-POINT has no expiry rule. The portion is not
-another bucket and does not enter by-kind/consumable totals, conversion or a
-computed expiry rule. The total's expiry stays unattached; no remainder is
-computed.
+J-POINT section for the connection. The same observed months appear in the
+holdings read on each bucket and as independent rows in the expiry read and
+summary (§2.1). J-POINT has no expiry rule. The portion is not another bucket
+and does not enter by-kind/consumable totals, conversion or a computed expiry
+rule. The total's expiry stays unattached; no remainder is computed.
+
+A site-limited Recruit balance above zero also gets a section
+([ADR 0142](adr/0142-recruit-point-balances.md#amendment-2026-12-25-utc--earliest-days-in-the-expiry-list)).
+Its page shows the earliest day on which part of the balance expires, but not
+how much. The one display has that day and a `missing` quantity with the reason
+`expiring_quantity_not_displayed`. It never takes the site's whole balance. A
+day that cannot be read makes the coverage `unknown`.
 
 Not-displayed and unknown sections are stored even with zero display rows, and
 the UI calls the expiry unconfirmed. They never become zero or no expiry. READ

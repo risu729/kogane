@@ -44,7 +44,9 @@ remain unknown. Neither block creates an activity row.
 An unverified zero layout, a grouped amount such as `1,200ポイント`, a
 missing date, conflicting copies or another passbook leave the last
 snapshot in place. Collector registration and
-automated sign-in require additional evidence. No claim promotion occurs.
+automated sign-in require additional evidence. No claim promotion occurs; the
+[amendment of 2026-12-25](#amendment-2026-12-25-utc--through-day-in-the-expiry-list)
+changes that.
 
 ## Verification
 
@@ -63,3 +65,31 @@ The passbook is collected as the connection `ponta` of the Recruit ID Worker
 ([ADR 0142, amendment 2026-12-24](0142-recruit-point-balances.md#amendment-2026-12-24-utc--one-worker-for-both-recruit-id-pages)).
 The page reader joins each count to its unit by removing white space inside a
 block, and the closed projection above stays the only stored form.
+
+## Amendment 2026-12-25 UTC — through-day in the expiry list
+
+- Status: proposed
+
+**Context.** The through-day is stored only in the metadata of the balance
+observation, so the reward holdings and the expiry list do not show Ponta.
+
+**Options considered.**
+
+- A provider display section without a quantity, as for the site-limited
+  [Recruit balances](0142-recruit-point-balances.md#amendment-2026-12-25-utc--earliest-days-in-the-expiry-list).
+  The passbook shows the day for its one amount, so nothing is missing.
+- One reward claim for the balance with that day as its observed expiry, as for
+  [Yodobashi](0144-yodobashi-gold-point.md).
+
+**Decision.** The second option. The amount becomes one `unclassified` bucket of
+the holding `program:ponta:member`, because the passbook does not name regular
+or limited points. The day is the civil date on which both blocks agree.
+`rule:ponta:validity` stays unsupported, so no renewal or deadline is computed.
+The promotion release is unchanged, because no earlier Ponta claim exists.
+
+**Consequences.** An activity or a changed linkage can move the day; the list
+follows the next capture. While an inquiry is refused, the list keeps the last
+accepted balance with its older capture time.
+
+**Verification.** The sealed-run test checks the claim, its day and that an
+inconsistent later inquiry adds none.

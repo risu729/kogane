@@ -11,6 +11,7 @@ import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
 import { identitySweep } from "../src/identity-store.ts";
 import { promoteRewardClaims, rewardPromotionPending } from "../src/reward-claims-job.ts";
+import { captureRewardInput } from "../src/reward-read-projection.ts";
 import { sweep } from "../src/worker.ts";
 import { seedUnitRun } from "./harness.ts";
 
@@ -102,6 +103,35 @@ test("one inquiry publishes six holdings and the earliest site date never become
   expect(detail?.extra).toEqual({
     _kogane: { site: "jalan", earliestExpiry: "2099-08-24", expiringPoints: null },
   });
+});
+
+test("the expiry list gets each held site's earliest day without a quantity", async () => {
+  const captured = await captureRewardInput(env.DB, { now: () => "2099-08-01T00:00:00.000Z" });
+  if (!captured.ok) throw new Error(captured.code);
+  const sections = captured.captured.input.content.providerSections!;
+  const display = (value: string, index: number) => [
+    {
+      displayRef: "earliest",
+      scope: "holding-subset",
+      quantity: {
+        unitRef: "points:recruit-point",
+        value: { status: "missing", reasonCode: "expiring_quantity_not_displayed" },
+      },
+      expires: { kind: "local-date", value, zone: "Asia/Tokyo", basis: "provider" },
+      rawLocator: `json:$.sites[${index}].earliestExpiry`,
+    },
+  ];
+  // The two sites with zero points hold nothing that could expire.
+  expect(
+    Object.fromEntries(
+      sections.map((section) => [section.holdingRef.split(":").at(-1), section.displays]),
+    ) as unknown,
+  ).toEqual({
+    jalan: display("2099-08-24", 0),
+    "hot-pepper-gourmet": display("2099-08-31", 1),
+    oisix: display("2099-10-01", 3),
+  });
+  expect(sections.every((section) => section.coverage === "observed")).toBe(true);
 });
 
 test("a missing zero or partial run does not clear or replace the last published balances", async () => {

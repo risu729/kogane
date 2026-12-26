@@ -407,6 +407,33 @@ test("provider subset sections render separately, including not-displayed and un
   expect(html).toContain("合計残高へは加算しません");
   expect(html).toContain("J-POINT");
   expect(html).not.toContain("1200");
+  // A provider can date the first part to expire without saying how much it is.
+  const undisclosed = {
+    ...displayPage,
+    providerDisplaySections: [
+      {
+        ...section,
+        programId: "program:recruit-point",
+        displays: [
+          {
+            ...section.displays[0]!,
+            quantity: {
+              unitRef: "points:j-point",
+              value: {
+                status: "missing" as const,
+                reasonCode: "expiring_quantity_not_displayed",
+              },
+            },
+          },
+        ],
+      },
+    ],
+  };
+  expect(validApiResponse("/api/v2/rewards/expiry", undisclosed)).toBe(true);
+  const undisclosedHtml = renderToStaticMarkup(<RewardExpiryResults data={undisclosed} />);
+  expect(undisclosedHtml).toContain("リクルートポイント（サイト限定）");
+  expect(undisclosedHtml).toContain("2099-12-31");
+  expect(undisclosedHtml).toContain("この日に失効する量は取得元に表示がありません");
   for (const coverage of ["not-displayed", "unknown"] as const) {
     const response = {
       ...displayPage,
