@@ -1,5 +1,9 @@
 import { readRange, type ReadRange } from "../../../packages/collection/src/read-range";
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
+import { readAssertion, type RecludatVault } from "../../../packages/collection/src/recludat-login";
 import {
   scheduledFailure,
   scheduledResult,
@@ -9,7 +13,6 @@ import { logEvent, logFailure, logStage, safeFailure, type Stage } from "./diagn
 import { collectMoneyForward, type MoneyForwardCollection } from "./moneyforward";
 import { persistSharedRun, sharedBucket, sharedRunDiagnostic } from "./shared-collection";
 import type { CollectionFailure, CollectionManifest, RawArtifact } from "./types";
-import { parseCredential } from "./webauthn";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { recordProviderLogin } from "../../../packages/collection/src/provider-login";
 export default {
@@ -57,7 +60,7 @@ export async function runSharedCollection(
   env: Env,
   range: ReadRange = readRange(new Date(), false),
 ): Promise<SharedResult> {
-  return withCollectionLease(env, "moneyforward-me", async () => {
+  return withCollectionLease(env, "moneyforward-me", async (signal) => {
     // One clock read: the terminal's startedAt and the month window agree.
     const started = new Date();
     const startedAt = started.toISOString();
@@ -67,7 +70,7 @@ export async function runSharedCollection(
     // Unknown until the collection returns: a run that stops earlier reports
     // no counts rather than zeros (INV05).
     let counts: CollectionCounts | undefined;
-    let stage: Stage = "credential-load";
+    let stage: Stage = "login-entry";
     // Every provider request writes a `collector-trace` line (ADR 0135).
     const trace = createTrace("moneyforward-me", runId);
     const onStage = (next: Stage) => {
@@ -75,20 +78,20 @@ export async function runSharedCollection(
       trace.setStage(stage);
       logStage(runId, stage);
     };
-    onStage(stage);
     try {
-      const credential = parseCredential(
-        requiredSecret(env.MONEYFORWARD_CREDENTIAL_JSON, "MONEYFORWARD_CREDENTIAL_JSON"),
-      );
-      trace.secret(credential.credentialId);
-      trace.secret(credential.keyValue);
-      trace.secret(credential.userHandle);
+      const vault = {
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: env.LOGIN as unknown as RecludatVault,
+        identity: env.IDENTITY,
+        trace,
+        signal,
+      };
       const collection = await trace.op("collect", () =>
         collectMoneyForward({
           onStage,
           startedAt: started,
           range,
-          credential,
+          sign: ({ request }) => readAssertion(vault, request),
           fetcher: trace.fetch((input, init) => fetch(input, init)),
           beforeLogin: () => recordProviderLogin(env.SCHEDULE_DB, "moneyforward-me", "passkey"),
           onLinkListFailure: (error) =>
@@ -110,6 +113,8 @@ export async function runSharedCollection(
       };
       artifacts = collection.artifacts;
     } catch (error) {
+      // The lease ended while the vault signed. The site got no signature.
+      if (error instanceof CollectionLeaseAbort) throw error;
       failures.push(failure("collect", error, runId, stage));
     }
     const completedAt = new Date().toISOString();
@@ -140,10 +145,6 @@ export async function runSharedCollection(
   });
 }
 type CollectionCounts = Pick<MoneyForwardCollection, "accountDetailCount" | "monthlyFragmentCount">;
-function requiredSecret(value: string | undefined, name: string): string {
-  if (!value) throw new Error(`Missing Worker secret: ${name}`);
-  return value;
-}
 function failure(
   operation: string,
   error: unknown,

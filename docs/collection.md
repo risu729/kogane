@@ -668,10 +668,10 @@ service
 Run result: `runSharedCollection` returns the run's id, status, artifact and
 failure counts, persistence outcome and terminal key. `accountDetailCount` and
 `monthlyFragmentCount` are in that result and in the collector's `manifest.json`
-only when the collection finished; a finished run with no account reports a
-known 0 for both. A run that stopped earlier (no credential, a refused sign-in,
-a refused account or month page) never learned them, so they are absent, not 0
-(INV05); its failure code is the reason. Such a run is `failed` and keeps no
+only when the collection finished. A run that stopped earlier (no signature from
+Recludat, a refused sign-in, an account list without accounts, a refused account
+or month page) never learned them, so they are absent, not 0 (INV05); its
+failure code is the reason. Such a run is `failed` and keeps no
 artifact, so it writes no `manifest.json` at all. A `success` input that carries
 no `accountDetailCount` cannot be checked against its identities, so its units
 stay positional (`identity_incomplete`;

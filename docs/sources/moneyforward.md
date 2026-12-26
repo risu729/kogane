@@ -87,7 +87,7 @@ Pin accepted saved-manifest failure contracts to collector generation sites.
 
 | Operation      | failureCode                         | Allowed stages                                                                                                                                                | Required detail                                                      |
 | -------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `collect`      | `credential_configuration_required` | `credential-load`                                                                                                                                             | `errorType: Error`, no HTTP/reason                                   |
+| `collect` | `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | `passkey-sign` | `errorType: LoginReadFailure`, no HTTP/reason |
 | `collect`      | `operation_failed`                  | `login-entry`, `passkey-options`, `passkey-sign`, `passkey-assert`, `auth-redirect`, `accounts-index`, `account-selector`, `account-detail`, `monthly-detail` | Allowlisted generic `errorType`, no HTTP/reason                      |
 | `collect`      | `provider_http_failed`              | `passkey-options`, `passkey-assert`, `account-detail`, `monthly-detail`                                                                                       | Required `MoneyForwardHttpError` and `httpStatus`, no reason         |
 | `collect`      | `provider_protocol_failed`          | `login-entry`, `passkey-options`, `passkey-assert`, `auth-redirect`, `accounts-index`, `account-selector`, `account-detail`                                   | Required `MoneyForwardProtocolError` and stage-specific `reasonCode` |
@@ -104,6 +104,7 @@ Likewise constrain protocol reasons to generation sites.
 | `missing-csrf`              | `login-entry`, `account-detail`                                      | Prohibited                                                                                            |
 | `missing-account-context`   | `account-detail`                                                     | Prohibited                                                                                            |
 | `session-not-authenticated` | `accounts-index`                                                     | Prohibited                                                                                            |
+| `no-linked-account` | `accounts-index` | Prohibited |
 
 `manifest-store` failures cannot save the manifest itself, so are not accepted
 as failures within manifests.

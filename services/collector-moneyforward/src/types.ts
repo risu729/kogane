@@ -1,12 +1,3 @@
-export interface MoneyForwardCredential {
-  rpId: "id.moneyforward.com";
-  origin: "https://id.moneyforward.com";
-  credentialId: string;
-  keyValue: string;
-  userHandle?: string;
-  counter: number;
-}
-
 export interface RawArtifact {
   dataset: string;
   filename: string;

@@ -1,5 +1,6 @@
+import { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
+
 export type Stage =
-  | "credential-load"
   | "login-entry"
   | "passkey-options"
   | "passkey-sign"
@@ -20,7 +21,8 @@ export type Reason =
   | "invalid-response"
   | "missing-csrf"
   | "missing-account-context"
-  | "session-not-authenticated";
+  | "session-not-authenticated"
+  | "no-linked-account";
 
 export class MoneyForwardHttpError extends Error {
   constructor(readonly status: number) {
@@ -69,9 +71,14 @@ export function safeFailure(error: unknown): SafeFailure {
           "missing-csrf",
           "missing-account-context",
           "session-not-authenticated",
+          "no-linked-account",
         ]).has(reason)
       )
         result.reasonCode = reason;
+    } else if (error instanceof LoginReadFailure) {
+      // Its closed code says why the vault did not sign (ADR 0160).
+      result.errorType = "LoginReadFailure";
+      result.failureCode = error.code;
     } else if (error instanceof Error) {
       const name = error.name;
       if (
@@ -89,7 +96,6 @@ export function safeFailure(error: unknown): SafeFailure {
 }
 export function logFailure(runId: string, stage: Stage, error: unknown): SafeFailure {
   const result = safeFailure(error);
-  if (stage === "credential-load") result.failureCode = "credential_configuration_required";
   emit("error", {
     event: "collector-stage-failed",
     source: "moneyforward-me",

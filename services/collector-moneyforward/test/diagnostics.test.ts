@@ -1,4 +1,6 @@
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import { ASSERTION, passkeyBindings } from "../../../packages/collection/test/login-fixture";
+import * as lease from "../../../packages/collection/src/schedule-lease";
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import {
   logFailure,
@@ -9,17 +11,12 @@ import {
 import { collectMoneyForward } from "../src/moneyforward";
 import { persistSharedRun } from "../src/shared-collection";
 import { runSharedCollection } from "../src/worker";
-import type { MoneyForwardCredential } from "../src/types";
 
 afterEach(() => mock.restore());
 const PRIVATE = "private-body-token-cookie-email-account-id";
-const credential: MoneyForwardCredential = {
-  rpId: "id.moneyforward.com",
-  origin: "https://id.moneyforward.com",
-  credentialId: "00112233-4455-6677-8899-aabbccddeeff",
-  keyValue: "test-only",
-  counter: 0,
-};
+const sign = async () => ASSERTION;
+/** A vault that refuses to sign (ADR 0160). */
+const REFUSED = passkeyBindings(() => ({ status: "refused" }));
 function captureLogs() {
   const lines: string[] = [];
   spyOn(console, "log").mockImplementation((line) => {
@@ -30,9 +27,38 @@ function captureLogs() {
   });
   return lines;
 }
-function fixture(secret: string, data: FakeR2Bucket) {
+/** A synthetic Money Forward; nothing leaves the test. */
+function syntheticProvider(accounts: readonly string[], failingRoute?: string) {
+  const csrf = '<meta name="csrf-token" content="synthetic-csrf">';
+  return spyOn(globalThis, "fetch").mockImplementation((async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const route = `${url.hostname}${url.pathname}`;
+    if (failingRoute !== undefined && route.startsWith(failingRoute))
+      return new Response(PRIVATE, { status: 503 });
+    if (route === "id.moneyforward.com/sign_in") return new Response(csrf);
+    if (route === "id.moneyforward.com/webauthn/assertion/options")
+      return Response.json({ challenge: "synthetic-challenge" });
+    if (route === "id.moneyforward.com/webauthn/assertion")
+      return Response.json({ redirectPath: "/me" });
+    if (route === "id.moneyforward.com/me") return new Response("<html></html>");
+    if (route === "moneyforward.com/accounts")
+      return new Response(
+        `<a href="/sign_out">out</a>${accounts.map((hash) => `<a href="/accounts/show/${hash}">x</a>`).join("")}`,
+      );
+    if (route.startsWith("moneyforward.com/accounts/show/")) {
+      const hash = url.pathname.slice("/accounts/show/".length);
+      return new Response(
+        `${csrf}<input name="account[id_hash]" value="${hash}"><input name="service[id]" value="1">`,
+      );
+    }
+    if (route === "moneyforward.com/cf/fetch") return new Response("<table></table>");
+    return new Response("unexpected", { status: 404 });
+  }) as typeof fetch);
+}
+
+function fixture(data: FakeR2Bucket, bindings: object = passkeyBindings()) {
   return Object.assign({} as Env, {
-    MONEYFORWARD_CREDENTIAL_JSON: secret,
+    ...bindings,
     COLLECTOR_SCHEMA_VERSION: "test",
     DATA: data,
   });
@@ -65,7 +91,7 @@ describe("Money Forward safe stage diagnostics", () => {
     const stages: string[] = [];
     try {
       await collectMoneyForward({
-        credential,
+        sign,
         onStage: (stage) => {
           stages.push(stage);
         },
@@ -89,7 +115,7 @@ describe("Money Forward safe stage diagnostics", () => {
   test("redirect limit failure omits response-controlled paths and cookie names", async () => {
     try {
       await collectMoneyForward({
-        credential,
+        sign,
         fetcher: async () =>
           new Response(null, {
             status: 302,
@@ -113,7 +139,7 @@ describe("Money Forward safe stage diagnostics", () => {
     let calls = 0;
     await expect(
       collectMoneyForward({
-        credential,
+        sign,
         onStage: () => {
           throw new Error("logger failed");
         },
@@ -126,7 +152,7 @@ describe("Money Forward safe stage diagnostics", () => {
     expect(calls).toBe(1);
   });
 
-  test("configuration failure still records a failed shared terminal when logging fails", async () => {
+  test("a refused signature still records a failed shared terminal when logging fails", async () => {
     const data = new FakeR2Bucket();
     spyOn(console, "log").mockImplementation(() => {
       throw new Error(PRIVATE);
@@ -134,7 +160,8 @@ describe("Money Forward safe stage diagnostics", () => {
     spyOn(console, "error").mockImplementation(() => {
       throw new Error(PRIVATE);
     });
-    const response = await runSharedCollection(fixture(PRIVATE, data));
+    syntheticProvider(["hash-a"]);
+    const response = await runSharedCollection(fixture(data, REFUSED));
     expect(response.status).not.toBe("success");
     const result = response as { terminalKey: string; persistence: string };
     expect(result.persistence).toBe("persisted");
@@ -143,7 +170,7 @@ describe("Money Forward safe stage diagnostics", () => {
     const contents = [...data.entries.values()]
       .map((e) => new TextDecoder().decode(e.bytes))
       .join("\n");
-    expect(contents).toContain("collector_failed");
+    expect(contents).toContain("login-refused");
     expect(contents).not.toContain(PRIVATE);
   });
 
@@ -155,36 +182,31 @@ describe("Money Forward safe stage diagnostics", () => {
     spyOn(console, "log").mockImplementation(capture);
     spyOn(console, "warn").mockImplementation(capture);
     spyOn(console, "error").mockImplementation(capture);
-    const secret = {
-      ...credential,
-      keyValue: "SyntheticKeyValue123",
-      userHandle: "SyntheticUserHandle456",
-    };
     let calls = 0;
     spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL) => {
       calls += 1;
       if (String(input).endsWith("/sign_in"))
         return new Response(`<meta name="csrf-token" content="${PRIVATE}">`);
-      // A transport error quoting passkey material: registration must remove it.
-      if (calls === 2) throw new Error(`refused ${secret.keyValue} ${secret.userHandle}`);
-      return new Response(PRIVATE, { status: 503 });
+      if (calls === 2) return Response.json({ challenge: "synthetic-challenge" });
+      // A transport error quoting the signature: registration must remove it.
+      throw new Error(`refused ${ASSERTION.signature} ${ASSERTION.userHandle}`);
     }) as typeof fetch);
-    const response = await runSharedCollection(fixture(JSON.stringify(secret), new FakeR2Bucket()));
+    const response = await runSharedCollection(fixture(new FakeR2Bucket()));
     expect(response.status).toBe("failed");
     const trace = lines.filter((line) => line.event === "collector-trace");
     expect(trace).toContainEqual(
       expect.objectContaining({
         source: "moneyforward-me",
-        stage: "passkey-options",
+        stage: "passkey-assert",
         op: "collect",
         kind: "http",
         host: "id.moneyforward.com",
-        path: "/webauthn/assertion/options",
+        path: "/webauthn/assertion",
         message: "refused <secret> <secret>",
       }),
     );
     expect(trace.at(-1)).toMatchObject({ op: "collect", kind: "op", outcome: "failed" });
-    for (const forbidden of [PRIVATE, secret.keyValue, secret.userHandle, secret.credentialId])
+    for (const forbidden of [PRIVATE, ...Object.values(ASSERTION)])
       expect(JSON.stringify(trace)).not.toContain(forbidden);
   });
 
@@ -195,7 +217,8 @@ describe("Money Forward safe stage diagnostics", () => {
         throw new Error(PRIVATE);
       },
     });
-    const response = await runSharedCollection(fixture(PRIVATE, data));
+    syntheticProvider(["hash-a"]);
+    const response = await runSharedCollection(fixture(data, REFUSED));
     expect(response.status).not.toBe("success");
     const result = response as { persistence: string };
     expect(result.persistence).toBe("incomplete");
@@ -235,49 +258,10 @@ describe("diagnostics snapshot error properties once", () => {
 // INV05: a run that did not finish its collection never learned how many
 // account details and monthly fragments there were, so its result and its
 // stored manifest leave both counts out instead of reporting 0. A finished
-// run reports what it read, including a known 0 for an empty account list.
+// run reports what it read; an empty account list is a failed run.
 // The provider is a synthetic `fetch`; nothing leaves the test.
 describe("Money Forward run counts are reported only when the collection finished", () => {
   const COUNT_FIELDS = ["accountDetailCount", "monthlyFragmentCount"] as const;
-
-  async function syntheticProvider(accounts: readonly string[], failingRoute?: string) {
-    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
-      "sign",
-      "verify",
-    ]);
-    const passkey: MoneyForwardCredential = {
-      ...credential,
-      keyValue: Buffer.from(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).toString(
-        "base64url",
-      ),
-    };
-    const csrf = '<meta name="csrf-token" content="synthetic-csrf">';
-    spyOn(globalThis, "fetch").mockImplementation((async (input: string | URL | Request) => {
-      const url = new URL(input instanceof Request ? input.url : String(input));
-      const route = `${url.hostname}${url.pathname}`;
-      if (failingRoute !== undefined && route.startsWith(failingRoute))
-        return new Response(PRIVATE, { status: 503 });
-      if (route === "id.moneyforward.com/sign_in") return new Response(csrf);
-      if (route === "id.moneyforward.com/webauthn/assertion/options")
-        return Response.json({ challenge: "synthetic-challenge" });
-      if (route === "id.moneyforward.com/webauthn/assertion")
-        return Response.json({ redirectPath: "/me" });
-      if (route === "id.moneyforward.com/me") return new Response("<html></html>");
-      if (route === "moneyforward.com/accounts")
-        return new Response(
-          `<a href="/sign_out">out</a>${accounts.map((hash) => `<a href="/accounts/show/${hash}">x</a>`).join("")}`,
-        );
-      if (route.startsWith("moneyforward.com/accounts/show/")) {
-        const hash = url.pathname.slice("/accounts/show/".length);
-        return new Response(
-          `${csrf}<input name="account[id_hash]" value="${hash}"><input name="service[id]" value="1">`,
-        );
-      }
-      if (route === "moneyforward.com/cf/fetch") return new Response("<table></table>");
-      return new Response("unexpected", { status: 404 });
-    }) as typeof fetch);
-    return JSON.stringify(passkey);
-  }
 
   async function storedManifest(data: FakeR2Bucket, terminalKey: string) {
     const terminal = JSON.parse(new TextDecoder().decode(data.entries.get(terminalKey)!.bytes)) as {
@@ -290,16 +274,13 @@ describe("Money Forward run counts are reported only when the collection finishe
 
   for (const [label, accounts, counts] of [
     ["two accounts", ["hash-a", "hash-b"], { accountDetailCount: 2, monthlyFragmentCount: 24 }],
-    ["no account", [], { accountDetailCount: 0, monthlyFragmentCount: 0 }],
   ] as const) {
     test(`a finished run reports its counts (${label})`, async () => {
       captureLogs();
       const data = new FakeR2Bucket();
+      syntheticProvider(accounts);
       // Requested, so that the day the test runs does not change the month count.
-      const result = await runSharedCollection(
-        fixture(await syntheticProvider(accounts), data),
-        "all",
-      );
+      const result = await runSharedCollection(fixture(data), "all");
       expect(result.status).toBe("success");
       expect(result).toMatchObject(counts);
       expect(await storedManifest(data, result.terminalKey)).toMatchObject(counts);
@@ -314,8 +295,8 @@ describe("Money Forward run counts are reported only when the collection finishe
     test(`a run stopped at ${label} leaves both counts out`, async () => {
       const logs = captureLogs();
       const data = new FakeR2Bucket();
-      const secret = await syntheticProvider(["hash-a", "hash-b"], failingRoute);
-      const result = await runSharedCollection(fixture(secret, data));
+      syntheticProvider(["hash-a", "hash-b"], failingRoute);
+      const result = await runSharedCollection(fixture(data));
       expect(result.status).toBe("failed");
       expect(result.failureCount).toBe(1);
       expect(result.persistence).toBe("persisted");
@@ -326,17 +307,59 @@ describe("Money Forward run counts are reported only when the collection finishe
     });
   }
 
-  test("a run with no credential leaves both counts out", async () => {
-    captureLogs();
-    const fetch = spyOn(globalThis, "fetch").mockImplementation((async () => {
-      throw new Error("unexpected fetch");
-    }) as unknown as typeof globalThis.fetch);
-    const result = await runSharedCollection(
-      Object.assign({} as Env, { COLLECTOR_SCHEMA_VERSION: "test", DATA: new FakeR2Bucket() }),
-    );
-    expect(fetch).not.toHaveBeenCalled();
+  test("a list without accounts fails the run, because this login must show some", async () => {
+    const logs = captureLogs();
+    const data = new FakeR2Bucket();
+    syntheticProvider([]);
+    const result = await runSharedCollection(fixture(data));
     expect(result.status).toBe("failed");
+    expect(logs.join("\n")).toContain("no-linked-account");
     for (const field of COUNT_FIELDS) expect(Object.hasOwn(result, field)).toBe(false);
+  });
+
+  test("a run without a signature sends none, records no login and leaves both counts out", async () => {
+    captureLogs();
+    const data = new FakeR2Bucket();
+    const fetch = syntheticProvider(["hash-a"]);
+    const log = spyOn(console, "warn").mockImplementation(() => {});
+    const result = await runSharedCollection(fixture(data, REFUSED));
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://id.moneyforward.com/sign_in",
+      "https://id.moneyforward.com/webauthn/assertion/options",
+    ]);
+    expect(result.status).toBe("failed");
+    const terminal = JSON.parse(
+      new TextDecoder().decode(data.entries.get(result.terminalKey)!.bytes),
+    );
+    expect(terminal).toMatchObject({ providerOutcome: "failed", safeErrorCode: "login-refused" });
+    expect([...data.entries.keys()]).toEqual([result.terminalKey]);
+    // A login record names a missing database here, so silence means none was tried.
+    expect(log.mock.calls.join()).not.toContain("provider-login-unrecorded");
+    for (const field of COUNT_FIELDS) expect(Object.hasOwn(result, field)).toBe(false);
+  });
+
+  test("a lease that ends during the signature stores nothing", async () => {
+    captureLogs();
+    const reason = new lease.CollectionLeaseAbort("collection_deadline_exceeded");
+    spyOn(lease, "withCollectionLease").mockImplementation((async (
+      _env: unknown,
+      _source: string,
+      run: (signal: AbortSignal) => Promise<unknown>,
+    ) => {
+      const controller = new AbortController();
+      vaultAsked = () => controller.abort(reason);
+      return run(controller.signal);
+    }) as unknown as typeof lease.withCollectionLease);
+    let vaultAsked = () => {};
+    const data = new FakeR2Bucket();
+    const fetch = syntheticProvider(["hash-a"]);
+    const vault = passkeyBindings(() => {
+      vaultAsked();
+      return new Promise(() => {});
+    });
+    await expect(runSharedCollection(fixture(data, vault))).rejects.toBe(reason);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect([...data.entries.keys()]).toEqual([]);
   });
 
   test("a successful input without its account count derives no identity", async () => {
