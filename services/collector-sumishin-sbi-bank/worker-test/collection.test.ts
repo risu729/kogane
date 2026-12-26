@@ -1,18 +1,22 @@
-import { env as bindings } from "cloudflare:test";
-import { expect, test, vi } from "vitest";
+import { applyD1Migrations, env as testEnv, type D1Migration } from "cloudflare:test";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { readTerminal, verifyReferencedObjects } from "../../../packages/collection/src/index";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { SbiBankFailure, type MemberSession } from "../src/collection";
 import * as providerLogin from "../../../packages/collection/src/provider-login";
 import * as lease from "../../../packages/collection/src/schedule-lease";
 import type { openSession, Visit } from "../src/browser";
-import { persistSumishinSbiBankRun } from "../src/storage";
+import { saveCookies } from "../src/cookies";
 import worker, { alarmCollection } from "../src/worker";
 import { balanceAnswer, monthAnswer, pointsAnswer } from "../test/bank";
 
 /** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
 const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const bindings = testEnv as Env & { MIGRATIONS: D1Migration[] };
 const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
+beforeAll(() => applyD1Migrations(env.SCHEDULE_DB, bindings.MIGRATIONS));
+/** The bank knows the browser, except where a test says otherwise. */
+beforeEach(async () => expect(await saveCookies(env, COOKIES)).toBe(true));
 const asked = {
   origin: "https://www.netbk.co.jp",
   request: { challenge: "c3ludGhldGlj", rpId: "netbk.co.jp", allowCredentials: [] },
@@ -150,17 +154,21 @@ test("nothing is signed once the lease is lost", () =>
         run: (signal: AbortSignal) => Promise<unknown>,
       ) => run(controller.signal)) as never);
     try {
-      const launch = vi.fn(async (...[, sign]: Parameters<typeof openSession>) => ({
+      const launch = vi.fn(async (...[, sign, , , visit]: Parameters<typeof openSession>) => ({
         ...(await launched()),
+        close: async () => visit.keep(COOKIES),
         signIn: async () => {
           controller.abort(new Error("lease-lost"));
           await sign(asked);
           return 0;
         },
       }));
+      const stored = await sealed();
       await alarmCollection({ ...env, IDENTITY: { getToken } }, false, { launch });
       expect(launch).toHaveBeenCalledOnce();
       expect(getToken).not.toHaveBeenCalled();
+      // Another run can hold the lease by now, so its cookies stay.
+      expect(await sealed()).toBe(stored);
     } finally {
       spy.mockRestore();
     }
@@ -195,77 +203,75 @@ const COOKIES = [
     expires: 4_000_000_000,
   },
 ];
-/** The owner passes the check of the first browser, and `next` is the second one's sign-in. */
-const afterOwner = (
-  next: () => Promise<number>,
-  { took = 0, cookies = COOKIES as typeof COOKIES | "unread" } = {},
-) => {
+/** Every visit, and a browser that leaves these cookies. */
+const leaving = (left: typeof COOKIES | "unread" | undefined) => {
   const visits: Visit[] = [];
-  const launch = async (...[, , , , visit = {}]: Parameters<typeof openSession>) => {
+  const launch = async (...[, , , , visit]: Parameters<typeof openSession>) => {
     visits.push(visit);
-    const member = await launched();
-    if (visit.cookies) return { ...member, signIn: next, balance: vi.fn() };
-    const close = async () => visit.owner?.keep(cookies);
-    const signIn = async () => {
-      vi.setSystemTime(Date.now() + took);
-      return took;
-    };
-    return { ...member, signIn, close };
+    return { ...(await launched()), close: async () => void (left && (await visit.keep(left))) };
   };
   return { launch, visits };
 };
+const store = (value: string) =>
+  env.SCHEDULE_DB.prepare("UPDATE collector_browser_cookies SET sealed=?").bind(value).run();
+/** The cookies under the right key, but bound to another source. */
+async function sealedElsewhere() {
+  const raw = Buffer.from(env.COOKIE_KEY, "base64");
+  const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+  const iv = new Uint8Array(12);
+  const additionalData = new TextEncoder().encode("kogane-browser-cookies-v1:another-bank");
+  const text = new TextEncoder().encode(JSON.stringify(COOKIES));
+  const body = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData }, key, text);
+  return Buffer.concat([iv, new Uint8Array(body)]).toString("base64");
+}
+const sealed = () =>
+  env.SCHEDULE_DB.prepare("SELECT sealed FROM collector_browser_cookies").first<string>("sealed");
 
-test("after the owner's check a new browser with its cookies signs in once", () =>
+test("the cookies the owner's run leaves open the next scheduled run", () =>
   quietly(async (logged) => {
-    for (const [end, again] of [
-      [async () => 0, "home"],
-      [() => Promise.reject(new SbiBankFailure("verification-required")), "verification-required"],
-    ] as const) {
-      const order: string[] = [];
-      const { launch, visits } = afterOwner(() => {
-        order.push("again");
-        return end();
-      });
-      const persist: typeof persistSumishinSbiBankRun = async (...run) => {
-        const saved = await persistSumishinSbiBankRun(...run);
-        order.push("stored");
-        return saved;
-      };
-      const result = await alarmCollection(env, true, { launch, persist });
-      expect(order).toEqual(["stored", "again"]);
-      // The stored run does not depend on the second sign-in.
-      expect(result.status).toBe("completed");
-      expect((await terminalOf(result)).artifacts).toHaveLength(15);
-      expect(visits).toEqual([
-        { owner: { signal: expect.any(AbortSignal), keep: expect.any(Function) } },
-        { cookies: COOKIES },
-      ]);
-      expect(logged()).toContain(`\\"again\\":\\"${again}\\"`);
+    await env.SCHEDULE_DB.exec("DELETE FROM collector_browser_cookies");
+    const first = leaving(COOKIES);
+    expect((await alarmCollection(env, true, first)).status).toBe("completed");
+    expect(first.visits).toEqual([{ keep: expect.any(Function), owner: expect.any(AbortSignal) }]);
+    const before = await sealed();
+    const next = leaving([{ ...COOKIES[0]!, value: "synthetic-renewed" }]);
+    expect((await alarmCollection(env, false, next)).status).toBe("completed");
+    expect(next.visits).toEqual([{ keep: expect.any(Function), cookies: COOKIES }]);
+    expect(await sealed()).not.toBe(before);
+    for (const text of [before, atob(before!), logged()])
+      expect(text).not.toMatch(/synthetic|device|netbk\.co/u);
+    // What is not read, or not there, does not replace what is stored.
+    for (const left of ["unread" as const, [], undefined]) {
+      const run = leaving(left);
+      await alarmCollection(env, false, run);
+      expect(run.visits[0]!.cookies![0]!.value).toBe("synthetic-renewed");
     }
-    expect(logged()).not.toContain("synthetic-cookie");
+    expect(logged()).toContain('\\"cookiesLoaded\\":\\"loaded\\",\\"cookiesSaved\\":false');
   }));
 
-test("no second sign-in without the owner's check, on a schedule, late or without cookies", () =>
-  quietly(async (logged) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      const next = vi.fn(async () => 0);
-      const scheduled = afterOwner(next);
-      await alarmCollection(env, false, scheduled);
-      expect(scheduled.visits).toEqual([{}]);
-      for (const [how, reason] of [
-        [{ took: 570_000 }, "skipped-late"],
-        [{ cookies: [] }, "no-cookies"],
-        [{ cookies: "unread" as const }, "cookies-unread"],
-      ] as const) {
-        const { launch, visits } = afterOwner(next, how as Parameters<typeof afterOwner>[1]);
-        await alarmCollection(env, true, { launch });
-        expect(visits).toHaveLength(1);
-        expect(logged()).toContain(`\\"again\\":\\"${reason}\\"`);
-      }
-      expect(next).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
+test("a scheduled run without usable cookies signs nothing, and the owner's run goes on", () =>
+  quietly(async () => {
+    const other = Buffer.alloc(32, 8).toString("base64");
+    const swapped = (value: string) =>
+      value.slice(0, -4) + (value.endsWith("AAAA") ? "BBBB" : "AAAA");
+    for (const [prepare, changes, code] of [
+      [() => env.SCHEDULE_DB.exec("DELETE FROM collector_browser_cookies"), {}, "missing"],
+      [() => alarmCollection(env, true, leaving([{ ...COOKIES[0]!, expires: 1 }])), {}, "missing"],
+      [() => alarmCollection(env, true, leaving(COOKIES)), { COOKIE_KEY: other }, "unreadable"],
+      [() => {}, { COOKIE_KEY: "c2hvcnQ=" }, "unreadable"],
+      [async () => store(swapped((await sealed())!)), {}, "unreadable"],
+      [async () => store(await sealedElsewhere()), {}, "unreadable"],
+    ] as const) {
+      await prepare();
+      const run = leaving(undefined);
+      const result = await alarmCollection({ ...env, ...changes }, false, run);
+      expect(run.visits).toEqual([]);
+      expect(await terminalOf(result)).toMatchObject({
+        providerOutcome: "failed",
+        safeErrorCode: `cookies-${code}`,
+      });
+      expect((await alarmCollection({ ...env, ...changes }, true, run)).status).toBe("completed");
+      expect(run.visits[0]).not.toHaveProperty("cookies");
     }
   }));
 

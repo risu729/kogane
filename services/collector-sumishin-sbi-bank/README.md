@@ -8,11 +8,11 @@
 
 The `kogane-sumishin-sbi-bank-collector` Worker opens a fresh desktop browser
 with the `BROWSER` binding for the whole collection: one passkey sign-in and
-three pages (a second sign-in follows only
-[the owner's check](#the-owners-check-trial)). There is no Container, Durable
-Object, saved login or stored browser state.
+three pages. There is no Container, Durable Object or saved login. The cookies
+by which [the bank knows the browser](#the-browser-the-bank-knows) are the only
+state kept.
 
-The passkey stays in Recludat's vault, and the Worker has no secret. When the
+The passkey stays in Recludat's vault, and the Worker holds no login. When the
 bank's page asks for the passkey, the Worker passes the request on with its
 `LOGIN` binding and a token of its own, and gets one signature back
 ([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)). The vault
@@ -73,7 +73,7 @@ stops it at any other address.
 
 A CAPTCHA, a one-time code or any page other than the home page ends the run, a
 notice of the bank included. Nothing is retried, and no notice is accepted. One
-case differs, for the trial below.
+case differs: [the owner's check](#the-owners-check) of a requested run.
 
 After the sign-in the run opens the balance, statement and point pages. It keeps
 the JSON the pages themselves receive and calls no API on its own. On the
@@ -84,10 +84,25 @@ The Processor owns the schedule. CORE 0186 seeds a **disabled** daily job at
 07:40 JST (`40 22 * * *` in UTC). Requests use the same `ScheduledCollection`
 entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page has
 30 seconds and the sign-in, signature included, 90. After 240 seconds no
-signature is given and no further page is opened, except in the trial below.
+signature is given and no further page is opened.
 Logs contain closed codes and a redacted trace without query strings.
 
-### The owner's check (trial)
+### The browser the bank knows
+
+The bank asks a browser it does not know for a phone call. So a run that reached
+the home page keeps the browser's cookies for the next one, encrypted in
+`collector_browser_cookies` in CORE
+([ADR 0164](../../docs/adr/0164-encrypted-browser-cookies.md)). Only cookies of
+`netbk.co.jp` that last more than 25 hours are kept. What a page keeps in
+`localStorage` is not, and the bank did not need it. The key is the Worker's
+only secret, `COOKIE_KEY`
+([how it was made](../../docs/ci-cd.md#worker-secrets)).
+
+A scheduled run without usable cookies ends before the browser opens. When the
+bank asks although it got the cookies, the run ends as `verification-required`
+and the cookies stay stored.
+
+### The owner's check
 
 A **requested** run that meets the call dialog or the code dialog waits up to
 six minutes with the browser open. Request one only when the owner is ready. The
@@ -99,24 +114,8 @@ the check needs addresses that are not recorded yet; from then on the limit
 above holds. A check with a password field ends the run at once, as every check
 does in a scheduled run. The wait does not count toward the run's 240 seconds.
 
-After the collection is stored, the run opens a second browser with the first
-one's cookies of `netbk.co.jp`, signs in with the passkey once more, reads
-nothing and closes it. This shows whether the bank asks a browser again that
-passed its check. Only cookies that last more than 25 hours are taken over, as
-the next day's run would have no others; they are only in the memory of this
-run. What a page keeps in `localStorage` is not taken over.
-
-The log's `again` says how the second sign-in ended:
-
-- `home`: the bank did not ask. It may still ask the next day, if it trusts a
-  passed check only for some hours.
-- `verification-required`: the bank asked again.
-- `no-cookies`, `cookies-unread`: nothing to take over, or it could not be read.
-- `skipped-late`: the run was already 9.5 minutes old, and its lease ends
-  after 13.
-- Any other code of the table below: this shows nothing about the check.
-
-Remove the wait and the second sign-in when the trial ends.
+The log's `cookiesLoaded` is `loaded`, `missing` or `unreadable`, and
+`cookiesSaved` says whether the run replaced them.
 
 ## What gets stored
 
@@ -151,6 +150,7 @@ first of them. A run is `partial` when only some units failed:
 | `login-form-unsupported` | The login page did not open or did not become ready, or the bank did not answer the press of its passkey link; no signature was asked for |
 | `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no signature; nothing was sent. [Recludat's table](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane) says what each status means. It is not asked again in the run |
 | `passkey-unavailable` | The passkey was not signed with for another reason; nothing was sent |
+| `cookies-missing`, `cookies-unreadable` | A scheduled run found no stored cookies that are still valid, or could not open them; it did not sign in. Request a run with the owner ready for the check |
 | `verification-required` | The bank asked for a further check, such as a one-time code or a phone call, or showed a CAPTCHA |
 | `login-unconfirmed` | The home page did not open; a signature may have been sent |
 | `balance-unavailable`, `activity-unavailable`, `points-unavailable` | The page did not open or its answer did not come |
@@ -165,7 +165,7 @@ first of them. A run is `partial` when only some units failed:
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
    and request one `collect` for `sumishin-sbi-bank`, with the owner ready for
-   [the check](#the-owners-check-trial). If the bank asks for more
+   [the check](#the-owners-check). If the bank asks for more
    verification, stop and keep the schedule disabled. It did on 2026-12-25 at
    20:17 UTC, see
    [the source page](../../docs/sources/sumishin-sbi-bank.md#further-check-after-the-passkey).

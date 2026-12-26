@@ -1562,7 +1562,9 @@
             "COLLECTOR_SCHEMA_VERSION",
             "RELEASE_SHA"
           ],
-          "requiredSecretNames": [],
+          "requiredSecretNames": [
+            "COOKIE_KEY"
+          ],
           "unextractedKeys": []
         }
       ]

@@ -315,16 +315,15 @@ replacing one makes the stored sessions unreadable. `RELEASE_SECRETS` in
 `mise-tasks/_lib/deploy-order.ts` is the list, and a test refuses any other
 `secrets-json` (G5-17).
 
-A key that nobody needs to know can be made where nobody sees it. The manual
-workflow `sumishin-sbi-bank-key.yml` does this once for `COOKIE_KEY` of
-`kogane-sumishin-sbi-bank-collector` (owner, 2026-12-26 12:10 UTC): 32 random
-bytes that will encrypt the cookies of
-[the bank's passed check](sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
-It uses the release's Cloudflare token, never prints the value, keeps no copy in
-GitHub, and changes nothing when the Worker already has the secret. Dispatch it
-from `main` while no release runs. A key that is lost is made anew, and the
-owner then passes the bank's check once more. The workflow is removed once the
-Worker has its key.
+A key that nobody needs to know can be made where nobody sees it. `COOKIE_KEY`
+of `kogane-sumishin-sbi-bank-collector`, which encrypts
+[a browser's cookies](adr/0164-encrypted-browser-cookies.md), came from a manual
+workflow that ran once (owner, 2026-12-26 12:10 UTC) and was then removed. It
+made 32 random bytes, gave them to that Worker with the release's Cloudflare
+token, printed nothing and kept no copy; it changed nothing when the Worker
+already had the secret. If the key is lost, pipe `openssl rand -base64 32` into
+`wrangler secret put COOKIE_KEY --name kogane-sumishin-sbi-bank-collector`, and
+let the owner pass the bank's check once more.
 
 ### A Worker last edited in the dashboard
 
@@ -354,8 +353,8 @@ remove that Worker's `.cloudflare/output` first
 Until the Action can pass `--force`, set a secret that is not one of the three
 [Worker secrets](#worker-secrets) with
 `wrangler secret put NAME --name WORKER`. Versions it uploads carry the source
-`wrangler`, not `dash` (read from the versions API on 2026-12-24). What it
-leaves in the field below has not been read yet.
+`wrangler`, not `dash` (read from the versions API on 2026-12-24). It leaves the
+field below at `cf_cli` (read after setting `COOKIE_KEY` on 2026-12-26).
 
 `cf deploy` 1.4.0 decides from the Worker's `last_deployed_from`, not from the
 source of its newest version. For `dash` it compares the configurations as

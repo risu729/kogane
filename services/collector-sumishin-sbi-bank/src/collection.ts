@@ -12,6 +12,8 @@ import {
 export type Failure =
   | LoginReadCode
   | "browser-unavailable"
+  | "cookies-missing"
+  | "cookies-unreadable"
   | "login-form-unsupported"
   | "login-unconfirmed"
   | "passkey-unavailable"

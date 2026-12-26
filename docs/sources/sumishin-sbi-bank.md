@@ -434,9 +434,9 @@ time. A code that comes by SMS is to be read automatically, an exception the
 owner made here to the rule that the owner enters such codes. The bank asks for
 a call, so that exception has no use here.
 
-The trial comes before any storage: in one requested run
-[the owner passes the check by hand](../../services/collector-sumishin-sbi-bank/README.md#the-owners-check-trial),
-and the same run then signs in from a second browser with the first one's
+The trial came before any storage: in one requested run
+[the owner passed the check by hand](../../services/collector-sumishin-sbi-bank/README.md#the-owners-check),
+and the same run then signed in from a second browser with the first one's
 cookies. Browser Run gave each of four sessions, 12 seconds apart, another IP
 address on 2026-12-26, so the second browser comes from another address, as the
 next day's would. If the bank asks again, the attempt ends and nothing is
@@ -448,7 +448,9 @@ the bank also trusts the browser the next day.
 the call dialog in the first browser. The run read the three pages and closed it
 with cookies that last more than 25 hours. The second browser signed in with
 them nine seconds later and reached the home page without a check
-(`again: home`). The encrypted store is next.
+(`again: home`). So the cookies are now kept encrypted between the runs
+([ADR 0164](../adr/0164-encrypted-browser-cookies.md)), and the second sign-in
+is gone.
 
 ### What each sign-in may do
 

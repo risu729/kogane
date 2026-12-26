@@ -21,6 +21,7 @@ export default defineConfig({
       RELEASE_SHA: bindings.text(legacyConfig.vars.RELEASE_SHA),
       COLLECTOR_SCHEMA_VERSION: bindings.text("sumishin-sbi-bank-collector-v1"),
       BROWSER: bindings.browser({}),
+      COOKIE_KEY: bindings.secret(),
       // The vault finds the owner's passkey by the sign-in page's address (ADR 0160).
       LOGIN: bindings.worker({
         worker: "recludat-vault",

@@ -2291,6 +2291,12 @@
         }
       ],
       "sha256": "087dbf9bbdd218d7dc3fea2f8278a733cc04ca64d9c3f6e586f5851d6b276684"
+    },
+    {
+      "file": "0194_collector_browser_cookies.sql",
+      "statementCount": 1,
+      "insertStatements": [],
+      "sha256": "4129f33ae96484860e420d063eb56fcf2422c3a8ea34587a1406e7d7571b77eb"
     }
   ],
   "tables": [
@@ -7310,6 +7316,46 @@
       "noDeleteTriggers": [],
       "appendOnly": false,
       "sqlSha256": "65610f31e857db2e"
+    },
+    {
+      "name": "collector_browser_cookies",
+      "classification": "operational-mutable",
+      "planRow": "encrypted cookies of a collector's browser",
+      "strict": true,
+      "withoutRowid": true,
+      "columns": [
+        {
+          "name": "source",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "name": "sealed",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "name": "saved_at",
+          "type": "TEXT",
+          "notNull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "primaryKey": [
+        "source"
+      ],
+      "foreignKeys": [],
+      "indexes": [],
+      "triggers": [],
+      "noUpdateTriggers": [],
+      "noDeleteTriggers": [],
+      "appendOnly": false,
+      "sqlSha256": "3f5c2acc2b7ef0a3"
     },
     {
       "name": "conversion_offers",
@@ -25153,7 +25199,7 @@
     }
   ],
   "summary": {
-    "tableCount": 159,
+    "tableCount": 160,
     "viewCount": 48,
     "triggerCount": 641,
     "explicitIndexCount": 158,
@@ -25292,6 +25338,7 @@
         "collection_scan_state",
         "collection_schedule_occurrences",
         "collection_schedules",
+        "collector_browser_cookies",
         "core_snapshot_input_revision",
         "login_notice_offers",
         "observation_lane_state",
@@ -25343,6 +25390,7 @@
       "collection_scan_state",
       "collection_schedule_occurrences",
       "collection_schedules",
+      "collector_browser_cookies",
       "core_snapshot_input_revision",
       "core_source_revision",
       "dataset_snapshot_policies",
@@ -25397,6 +25445,7 @@
       "artifact_transform_steps",
       "balance_coverage_scopes",
       "balance_history_slots",
+      "collector_browser_cookies",
       "fetch_run_annotations",
       "ingest_client_producers",
       "ingest_client_routes",
@@ -25519,6 +25568,6 @@
       "0191_drop_release_candidates.sql",
       "0193_wester_points_history.sql"
     ],
-    "schemaSha256": "a4eb112a403651b96dd8d211a720aa323f5a561d0b1cc6c8face4a6146f23def"
+    "schemaSha256": "20c1e82ce62114bdbf042a1446158da91c37c8aa890fe915393ad8bf6ed3eba9"
   }
 }

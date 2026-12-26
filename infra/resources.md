@@ -668,7 +668,7 @@ No wrangler config.
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELEASE_SHA
-- Required secrets (names only): —
+- Required secrets (names only): COOKIE_KEY
 
 ### `services/collector-vpass`
 

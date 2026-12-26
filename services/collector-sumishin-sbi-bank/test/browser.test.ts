@@ -160,6 +160,7 @@ beforeEach(() => {
   asked = [];
   arrived = [];
   closed = 0;
+  kept = undefined;
   tabFails = false;
   lines.length = 0;
   pages = {
@@ -193,7 +194,13 @@ const signs = async (request: PasskeyRequest) => {
   return signature;
 };
 
-const open = (sign: SignPasskey = signs, beforeLogin = async () => {}, visit: Visit = {}) =>
+let kept: Cookies | "unread" | undefined;
+const left = () => kept as Cookies;
+const open = (
+  sign: SignPasskey = signs,
+  beforeLogin = async () => {},
+  visit: Partial<Visit> = {},
+) =>
   openSession(
     {} as BrowserRun,
     sign,
@@ -201,7 +208,7 @@ const open = (sign: SignPasskey = signs, beforeLogin = async () => {}, visit: Vi
     createTrace("sumishin-sbi-bank", "synthetic", {
       sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
     }),
-    visit,
+    { keep: async (cookies) => void (kept = cookies), ...visit },
   );
 /** The values the trace has under this name. */
 const counted = (wanted: string) =>
@@ -518,15 +525,13 @@ test("the owner passes the check, and a new browser with the cookies meets none"
     }, 1500);`,
   );
   api["login/v1/doTelCertification"] = () => ({});
-  let kept: Cookies = [];
-  const owner = {
-    signal: new AbortController().signal,
-    keep: (cookies: Cookies | "unread") => void (kept = cookies === "unread" ? [] : cookies),
-  };
-  const first = await open(signs, undefined, { owner });
+  const first = await open(signs, undefined, { owner: new AbortController().signal });
   expect(await first.signIn()).toBeGreaterThan(0);
   expect(arrived).toContain(`POST ${apiHost}login/v1/doTelCertification`);
   expect(["check-call", "owner-passed"].map(counted)).toEqual([[1], [1]]);
+  // Stored at once: the owner's call is not lost when the run ends early.
+  expect(kept).toHaveLength(2);
+  kept = undefined;
   // Only the reads are left once the owner is through.
   arrived = [];
   lines.length = 0;
@@ -535,15 +540,24 @@ test("the owner passes the check, and a new browser with the cookies meets none"
   expect(traceText(lines)).toContain("doDecideMemoEdit");
   captureBalance(await first.balance());
   await first.close();
-  expect(kept.map(({ name, domain }) => [name, domain]).sort()).toEqual([
+  const names = () =>
+    left()
+      .map(({ name, domain }) => [name, domain])
+      .sort();
+  const lasting = [
     ["device", ".netbk.co.jp"],
     ["own", "www.netbk.co.jp"],
-  ]);
+  ];
+  expect(names()).toEqual(lasting);
   expect(counted("cookies-kept")).toEqual([2]);
-  const second = await open(signs, undefined, { cookies: kept });
+  const cookies = left();
+  kept = undefined;
+  const second = await open(signs, undefined, { cookies });
   expect(await second.signIn()).toBe(0);
   expect(counted("check-call")).toEqual([]);
   await second.close();
+  // The next run gets them from this browser.
+  expect(names()).toEqual(lasting);
   expect(closed).toBe(2);
   expect(traceText(lines)).not.toMatch(/synthetic-|device/u);
 }, 30_000);
@@ -561,15 +575,15 @@ test("the run does not wait for a check with a password, or for an owner whose r
       `document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(shown)});
       setInterval(() => fetch("${MEMO}", { method: "POST" }).catch(() => {}), 50);`,
     );
-    const session = await open(signs, undefined, {
-      owner: { signal, keep: () => expect.unreachable() },
-    });
+    const session = await open(signs, undefined, { owner: signal });
     expect(await code(session.signIn())).toBe("verification-required");
     expect(counted("owner-passed")).toEqual([...passed]);
     arrived = [];
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(arrived).toEqual([]);
     await session.close();
+    // The cookies of a browser the bank did not let in replace none.
+    expect(kept).toBeUndefined();
   }
 }, 20_000);
 
