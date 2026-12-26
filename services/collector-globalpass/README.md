@@ -238,36 +238,34 @@ daily runs whose durations are recorded here (one page per month) fit the
 `backfill` could hold up to 75 pages (15 months × 5). In the daily runs of
 2026-12-18 to 2026-12-23 one month (one page) took 1.7 to 2.5 seconds and
 everything else, the challenge included, was observed to take at most 151
-seconds, so 75 pages at 2.5 seconds would end after about 6 minutes, inside the
+seconds, so 75 pages at 2.5 seconds would end after about 6 minutes, or 9 with
+the longest read of the login, inside the
 13-minute execution deadline (`packages/collection/src/schedule-lease.ts`). The
 15-month backfill of 2026-08-30 predates page walking and a multi-page backfill
 has not been measured. Queue splitting would repeat browser login and Turnstile
 each month and complicate completeness boundaries. Reconsider only after
 measuring a time-limit overrun.
 
-## Secret
+## Login and secret
 
-- `GLOBALPASS_ID`
-- `GLOBALPASS_PASSWORD`
-- `RELAY_TOKEN`: WebSocket relay only. GitHub is its source
-  ([Worker secrets](../../docs/ci-cd.md#worker-secrets)): once it is set there,
-  a release overwrites what the script below writes.
+The Worker reads the login from Recludat at the start of each run, matched by
+the address of the sign-in page
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)).
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+username+password` in its text field `kogane`. A temporary failure
+is asked again once after 60 seconds, so the read can take up to 3 minutes. When
+the login cannot be read, no container starts, and the run's failure has the
+operation `login-read` and a `login-*` code.
+
+The one secret that the Worker reads is `RELAY_TOKEN`, for the WebSocket relay
+only. GitHub is
+its source ([Worker secrets](../../docs/ci-cd.md#worker-secrets)).
 
 Session cookies, Turnstile tokens and Nablarch hidden state are neither stored
-nor reused; each run obtains them in a fresh browser context. Keep credential
-JSON, secrets and real data out of Git. Remote secrets appear in neither
-`wrangler.jsonc` nor generated types, so `env.d.ts` augments only the 3 secret
-names above.
-
-Example synchronizing only necessary local fields:
-
-```sh
-scripts/sync-local-secrets.sh \
-  ~/.local/share/kogane/secrets/globalpass.json
-```
-
-Input JSON contains only `{"username":"...","password":"..."}`; the script
-displays no values.
+nor reused; each run obtains them in a fresh browser context. Keep secrets and
+real data out of Git. The secret appears in neither `wrangler.jsonc` nor
+generated types, so `env.d.ts` adds its name.
 
 <a id="デプロイ済みリソース"></a>
 

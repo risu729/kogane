@@ -34,6 +34,19 @@
   "browser": {
     "binding": "BROWSER",
   },
+  // The vault finds the login by the sign-in page's address (ADR 0160).
+  "services": [
+    {
+      "binding": "LOGIN",
+      "service": "recludat-vault",
+      "entrypoint": "KoganeLogin",
+      "props": {
+        "consumer": "kogane",
+        "url": "https://www.debit.vpass.ne.jp/p/login/RW1312010001?cc=01006",
+      },
+    },
+  ],
+  "oidc_tokens": [{ "binding": "IDENTITY", "audience": "recludat-vault/kogane-login-v1" }],
   "vpc_networks": [
     {
       "binding": "MESH",

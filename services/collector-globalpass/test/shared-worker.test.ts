@@ -9,6 +9,7 @@ import { describe, expect, mock, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { objectKey, readTerminal, terminalKey } from "../../../packages/collection/src/index";
 import { artifactFilename, GLOBALPASS_SCHEMA_VERSION } from "../src/model";
+import { LOGIN_BINDINGS } from "./login-fixture";
 
 let container: {
   beginRun(): Promise<void>;
@@ -70,8 +71,7 @@ async function trigger(target: string | undefined) {
   ];
   try {
     const env = {
-      GLOBALPASS_ID: "private-user",
-      GLOBALPASS_PASSWORD: "private-password",
+      ...LOGIN_BINDINGS,
       RELAY_TOKEN: "private-relay-token",
       RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
       COLLECTOR_SCHEMA_VERSION: GLOBALPASS_SCHEMA_VERSION,

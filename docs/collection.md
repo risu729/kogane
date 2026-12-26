@@ -1865,34 +1865,37 @@ Processor maps it to the CORE source `global-pass`), producer
   the month or any text. A page the sanitizer refuses still counts in its
   month's decision.
 - Failure entries have the keys `operation`, `errorType`, `errorCode`,
-  `artifactKey`, and on a sanitizer refusal also `expectationCode`.
-  `errorType` is a closed code, never a thrown `name` as such: a name is
-  whatever its thrower chose, a page script's included. The Worker keeps a
-  name only when it is in the shared set of `closedErrorType`
-  (`packages/collector-diagnostics`) or is its own `CollectionContractError`
-  or `PaginationError`; the container sends `Error`, `TypeError`,
-  `SyntaxError`, `TimeoutError` or `AbortError` (`closedErrorType` in
+  `artifactKey`, and on a sanitizer refusal also `expectationCode`. `errorType`
+  is a closed code, never a thrown `name` as such: a name is whatever its
+  thrower chose, a page script's included. The Worker keeps a name only when it
+  is in the shared set of `closedErrorType` (`packages/collector-diagnostics`)
+  or is its own `CollectionContractError`, `PaginationError` or
+  `LoginReadFailure`; the container sends `Error`, `TypeError`, `SyntaxError`,
+  `TimeoutError` or `AbortError` (`closedErrorType` in
   `container/diagnostics.mjs`), and the Worker checks a received name against
-  the same shared set. Any other name, a thrown value that is not an `Error`
-  and a `name` getter that throws are `UnknownError` (until 2026-11-22 any
+  the same shared set. Any other name, a thrown value that is not an `Error` and
+  a `name` getter that throws are `UnknownError` (until 2026-11-22 any
   identifier-shaped name was kept; `test/worker-collection.test.ts`,
-  `test/container-collection.test.mjs`). A page
-  the sanitizer refuses is `sanitization` / `GlobalPassSanitizerError` with
-  the check's closed code: `globalpass_html_contract_invalid`,
-  `globalpass_html_redaction_failed`, `globalpass_html_shape_unreviewed` or
-  `globalpass_html_utf8_invalid`, and `expectationCode` names which
-  expectation failed (one of `GLOBALPASS_SANITIZER_EXPECTATIONS` in
-  `src/sanitize.ts`). The same code is the `artifact-write` diagnostic line's
-  `code`, and the first failure's code is the terminal's and the unit's
-  `safeErrorCode`. That line also carries a `shape` object: the expectation,
-  phase, element and attribute class as closed codes, and counts and
-  booleans describing the refused page's markup, never its text
+  `test/container-collection.test.mjs`). A page the sanitizer refuses is
+  `sanitization` / `GlobalPassSanitizerError` with the check's closed code:
+  `globalpass_html_contract_invalid`, `globalpass_html_redaction_failed`,
+  `globalpass_html_shape_unreviewed` or `globalpass_html_utf8_invalid`, and
+  `expectationCode` names which expectation failed (one of
+  `GLOBALPASS_SANITIZER_EXPECTATIONS` in `src/sanitize.ts`). The same code is
+  the `artifact-write` diagnostic line's `code`, and the first failure's code is
+  the terminal's and the unit's `safeErrorCode`. That line also carries a
+  `shape` object: the expectation, phase, element and attribute class as closed
+  codes, and counts and booleans describing the refused page's markup, never its
+  text
   ([ADR 0026 amendment](adr/0026-collector-unit-coverage.md#amendment-2026-09-28-global-pass-sanitizer-refusals-log-a-counts-only-shape)).
 - `transformations`: one `redacted` step per page
   (`globalpass-activity-sanitizer`); the unredacted page is never retained, so
   it has no artifact key.
 - `acquisitionSessionRef`: none. The container logs in once per run and keeps no
   session across runs (12 §4).
+- A login that cannot be read from Recludat is `login-read` with a `login-*`
+  code (`packages/collection/src/recludat-login.ts`). No container has started
+  then. The Worker logs the code as `globalpass-login-read-failed`.
 - Container failures carry a closed code (`container/failure.mjs`; the Worker
   admits only `GLOBALPASS_CONTAINER_FAILURE_CODES` in `src/model.ts`), so a
   failed run's `safeErrorCode` names the step: `globalpass_relay_start_failed`,

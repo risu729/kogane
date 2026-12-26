@@ -1,3 +1,4 @@
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import type { ActivityPaginationCode } from "./pagination";
 import type { GlobalPassSanitizerCode, GlobalPassSanitizerExpectation } from "./sanitize";
 
@@ -95,9 +96,17 @@ export const GLOBALPASS_CONTAINER_STAGES = [
 type GlobalPassContainerStage = (typeof GLOBALPASS_CONTAINER_STAGES)[number];
 
 export interface CollectionFailure {
-  operation: "browser-collection" | "contract" | "sanitization" | "pagination" | "r2";
+  operation:
+    | "login-read"
+    | "browser-collection"
+    | "contract"
+    | "sanitization"
+    | "pagination"
+    | "r2";
   errorType: string;
   errorCode:
+    /** The login could not be read, so no browser started (ADR 0160). */
+    | LoginReadCode
     | GlobalPassContainerFailureCode
     | "container_contract_invalid"
     /** A sanitizer refusal that carried no closed code (none is thrown today). */

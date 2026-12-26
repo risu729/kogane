@@ -11,6 +11,7 @@ import {
   fakeContainerState,
   leaseLostBy,
 } from "../../../packages/collection/test/fake-container";
+import { LOGIN_BINDINGS } from "./login-fixture";
 
 let container: {
   beginRun(run?: ContainerRun): Promise<void>;
@@ -105,8 +106,7 @@ async function run(
     },
   };
   const env = {
-    GLOBALPASS_ID: "private-user",
-    GLOBALPASS_PASSWORD: "private-password",
+    ...LOGIN_BINDINGS,
     RELAY_TOKEN: "private-relay-token",
     RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
     COLLECTOR_CONTAINER: {},
@@ -156,8 +156,7 @@ test("the scheduled day or a request decides which months the container walks", 
     };
     const data = new FakeR2Bucket();
     const env = {
-      GLOBALPASS_ID: "private-user",
-      GLOBALPASS_PASSWORD: "private-password",
+      ...LOGIN_BINDINGS,
       RELAY_TOKEN: "private-relay-token",
       RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
       COLLECTOR_CONTAINER: {},
@@ -1067,6 +1066,39 @@ describe("the container that collected before never has a browser beside this on
     const object = ["prestia-globalpass", { locationHint: "apac-ne" }];
     expect(named).toEqual([object, object]);
   });
+  test("a login that cannot be read starts no container and is stored with its code", async () => {
+    const calls: string[] = [];
+    container = {
+      beginRun: async () => void calls.push("begin"),
+      fetch: async () => {
+        calls.push("fetch");
+        return new Response(null, { status: 503 });
+      },
+      endRun: async () => ({ destroyed: false }),
+    };
+    previous = { standAside: async () => void calls.push("stand-aside") };
+    const saved = { username: "private-user", password: "private-password", fields: {} };
+    const vault = (logins: unknown) => ({ login: async () => ({ status: "ok", logins }) });
+    for (const [changed, errorCode] of [
+      [{ IDENTITY: { getToken: async () => "another-token" } }, "login-refused"],
+      [{ LOGIN: vault([saved, { ...saved, username: "private-other" }]) }, "login-several"],
+      [{ LOGIN: vault([{ ...saved, password: null }]) }, "login-missing"],
+    ] as const) {
+      const logs: string[] = [];
+      const result = await collect(changed, logs);
+      expect(result.status).toBe("failed");
+      expect(result.failures).toEqual([
+        { operation: "login-read", errorType: "LoginReadFailure", errorCode },
+      ]);
+      expect(logs.map((line) => JSON.parse(line))).toContainEqual({
+        event: "globalpass-login-read-failed",
+        runId: result.runId,
+        errorCode,
+      });
+      expect(logs.join("\n")).not.toMatch(/private/u);
+    }
+    expect(calls).toEqual([]);
+  });
   test("a container that cannot be stopped fails the run before any login", async () => {
     let started = 0;
     let requested = 0;
@@ -1089,13 +1121,12 @@ describe("the container that collected before never has a browser beside this on
   });
 });
 
-async function collect(extra: object) {
+async function collect(extra: object, logs: string[] = []) {
   for (const level of ["log", "warn", "error"] as const)
-    spies.push(spyOn(console, level).mockImplementation(() => undefined));
+    spies.push(spyOn(console, level).mockImplementation((line) => void logs.push(String(line))));
   return runCollection(
     {
-      GLOBALPASS_ID: "private-user",
-      GLOBALPASS_PASSWORD: "private-password",
+      ...LOGIN_BINDINGS,
       RELAY_TOKEN: "private-relay-token",
       RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
       COLLECTOR_CONTAINER: {},

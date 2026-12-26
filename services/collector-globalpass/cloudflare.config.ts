@@ -74,6 +74,16 @@ export default defineConfig({
       }),
       CF_VERSION_METADATA: bindings.versionMetadata(),
       BROWSER: bindings.browser({}),
+      // The vault finds the login by the sign-in page's address (ADR 0160).
+      LOGIN: bindings.worker({
+        worker: "recludat-vault",
+        exportName: "KoganeLogin",
+        props: {
+          consumer: "kogane",
+          url: "https://www.debit.vpass.ne.jp/p/login/RW1312010001?cc=01006",
+        },
+      }),
+      IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
     },
 
     exports: {
