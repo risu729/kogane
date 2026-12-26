@@ -30,6 +30,7 @@ import {
   monthAnswer,
   pointsAnswer,
   STATEMENT_PAGE,
+  SUBMIT,
 } from "./bank";
 
 const PAGES = "https://www.netbk.co.jp/contents/pages/";
@@ -81,12 +82,17 @@ function site({ method, url: sent, postData }: Sent) {
   });
   if (method === "OPTIONS") return reply(204);
   if (address === MOVED) return reply(307, "", { location: MEMO });
-  if (!address.startsWith(apiHost) && address !== SIGNATURE) {
+  if (address === SUBMIT) submitted.push(JSON.parse(postData!));
+  if (!address.startsWith(apiHost) && address !== SIGNATURE && address !== SUBMIT) {
     const html = pages[address];
     return reply(html === undefined ? 404 : 200, "<!doctype html>" + (html ?? ""));
   }
-  const path = address === SIGNATURE ? "signature" : address.slice(apiHost.length);
-  if (path === "login") submitted.push(JSON.parse(postData!));
+  const path =
+    address === SIGNATURE
+      ? "signature"
+      : address === SUBMIT
+        ? "login"
+        : address.slice(apiHost.length);
   const json = api[path]?.(url);
   return reply(json === undefined ? 403 : 200, JSON.stringify(json ?? {}), {
     "content-type": "application/json",
@@ -387,12 +393,9 @@ test("a failed signature submits nothing and keeps its own reason", async () => 
 }, 20_000);
 
 test("a page that asks again gets no second signature", async () => {
-  api["login"] = () => ({ next: "/contents/pages/wpl010101E/i010101CT/DI01010240?again" });
   pages[LOGIN] = LOGIN_PAGE.replace(
-    "</script>",
-    'if (location.search) { signIn(); setTimeout(() => { location.href = "' +
-      homePath +
-      '"; }, 500); }</script>',
+    "location.href = (await response.json()).next;",
+    `get().catch(() => {}); setTimeout(() => { location.href = "${homePath}"; }, 500);`,
   );
   const session = await open();
   await session.signIn();
@@ -509,12 +512,14 @@ test("the owner passes the check, and a new browser with the cookies meets none"
     setInterval(() => fetch("${MEMO}", { method: "POST" }).catch(() => {}), 50);
   </script>`;
   api["wpl020201/v2/doDecideMemoEdit"] = () => ({});
-  // What the owner does sends a request no list has, and the bank then marks the browser.
+  // What the owner does sends a request of the sign-in, and the bank then marks
+  // the browser. A change the page asks for meanwhile must not leave.
   pages[LOGIN] = LOGIN_PAGE.replace(
     "location.href = (await response.json()).next;",
     `const { next } = await response.json();
     if (/(^|; )device=synthetic-device/.test(document.cookie)) { location.href = next; return; }
     document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(shown)});
+    fetch("${MEMO}", { method: "POST" }).catch(() => {});
     setTimeout(async () => {
       await fetch("${apiHost}login/v1/doTelCertification", { method: "POST" });
       document.cookie = "device=synthetic-device; domain=netbk.co.jp; path=/; max-age=999999; secure";
@@ -528,6 +533,7 @@ test("the owner passes the check, and a new browser with the cookies meets none"
   const first = await open(signs, undefined, { owner: new AbortController().signal });
   expect(await first.signIn()).toBeGreaterThan(0);
   expect(arrived).toContain(`POST ${apiHost}login/v1/doTelCertification`);
+  expect(arrived.filter((request) => request.endsWith(MEMO))).toEqual([]);
   expect(["check-call", "owner-passed"].map(counted)).toEqual([[1], [1]]);
   // Stored at once: the owner's call is not lost when the run ends early.
   expect(kept).toHaveLength(2);

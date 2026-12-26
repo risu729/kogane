@@ -1015,8 +1015,8 @@ statement and point pages and keeps the JSON
 [the pages themselves receive](sources/sumishin-sbi-bank.md#pages-and-their-data),
 without the customer number. The bank knows the browser by cookies that the
 Worker keeps encrypted ([ADR 0164](adr/0164-encrypted-browser-cookies.md)); a
-scheduled run without them does not sign in. CORE 0186 seeds a disabled daily
-job at 07:40 JST.
+scheduled run without them does not sign in. The daily job at 07:40 JST has been
+on since 2026-12-26 UTC.
 
 Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
 `balance` (`balance.json`), one unit per month, `activity:JPY:YYYY-MM`

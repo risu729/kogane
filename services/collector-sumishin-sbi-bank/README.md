@@ -22,8 +22,8 @@ asks for nothing else.
 **The sign-in can do more than read.** At this bank a passkey session also makes
 transactions without a further check. The owner chose it knowing that
 ([what each sign-in may do](../../docs/sources/sumishin-sbi-bank.md#what-each-sign-in-may-do)).
-So the Worker limits itself. Once the home page is seen, or the sign-in has
-failed, `src/reads.ts` decides about every request before it leaves the browser:
+So the Worker limits itself. From the moment it has the passkey's signature,
+`src/reads.ts` decides about every request before it leaves the browser:
 
 - To the bank's data host go the five requests by which the three pages load
   their data, each with its one method, and the browser's question before them
@@ -35,6 +35,11 @@ failed, `src/reads.ts` decides about every request before it leaves the browser:
   reported again, so they get an empty answer (204) made in the browser.
 - Files of the bank's site, the script it checks visitors with and requests to
   other sites pass.
+- Until the home page is seen or the sign-in has failed, the rest of the sign-in
+  passes too: eight addresses on the bank's three sign-in hosts, each with its
+  one method, and the home page. They are the ones
+  [every recorded sign-in used](../../docs/sources/sumishin-sbi-bank.md#further-check-after-the-passkey),
+  the owner's check by phone included.
 
 This holds for popups, frames and workers too. A request that did not leave is
 in the trace with its method, address and status 0; a line with 204 for a
@@ -42,10 +47,8 @@ in the trace with its method, address and status 0; a line with 204 for a
 another address, its read fails and those lines show which one; the trace can
 mask digits in it. Add an address only after checking that it reads.
 
-Three things are not covered:
+Two things are not covered:
 
-- Until the home page is seen every address is open, because the addresses the
-  sign-in needs are recorded only up to the bank's further check.
 - A WebSocket is not seen.
 - Neither is a page that Chromium loads ahead because the bank's page asks for
   it (speculation rules). In a test only GET requests left that way.
@@ -80,12 +83,12 @@ the JSON the pages themselves receive and calls no API on its own. On the
 statement page it presses `前の月` ("previous month") and `次の月` ("next
 month"), one month after another. It opens no transfer, order or settings page.
 
-The Processor owns the schedule. CORE 0186 seeds a **disabled** daily job at
-07:40 JST (`40 22 * * *` in UTC). Requests use the same `ScheduledCollection`
-entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is public. Each page has
-30 seconds and the sign-in, signature included, 90. After 240 seconds no
-signature is given and no further page is opened.
-Logs contain closed codes and a redacted trace without query strings.
+The Processor owns the schedule: a daily job at 07:40 JST (`40 22 * * *` in
+UTC). CORE 0186 seeds it disabled; it has been on since 2026-12-26 UTC. Requests
+use the same `ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only
+`GET /health` is public. Each page has 30 seconds and the sign-in, signature
+included, 90. After 240 seconds no signature is given and no further page is
+opened. Logs contain closed codes and a redacted trace without query strings.
 
 ### The browser the bank knows
 
@@ -109,10 +112,11 @@ six minutes with the browser open. Request one only when the owner is ready. The
 owner opens that browser in the Cloudflare dashboard (Browser Run, Live
 Sessions), presses the bank's button, takes the call and enters the code there.
 The Worker looks only at which page is open. No link to the browser is made,
-logged or sent. Until the home page is seen every address stays open, because
-the check needs addresses that are not recorded yet; from then on the limit
-above holds. A check with a password field ends the run at once, as every check
-does in a scheduled run. The wait does not count toward the run's 240 seconds.
+logged or sent. The limit above holds meanwhile. Only the check by phone is
+recorded, so a check by SMS could need an address that is stopped; the trace
+then names it. A check with a password field ends the run at once, as every
+check does in a scheduled run. The wait does not count toward the run's 240
+seconds.
 
 The log's `cookiesLoaded` is `loaded`, `missing` or `unreadable`, and
 `cookiesSaved` says whether the run replaced them.
@@ -172,9 +176,7 @@ first of them. A run is `partial` when only some units failed:
    A run that does not reach the home page after the link was pressed records
    what the page shows, as a count named `check-` and the kind (`furtherCheck`
    in `src/page.ts`; `unseen` when the page did not answer).
-3. Record from the trace which requests follow the signature until the home
-   page, and let the limit to reading begin with the signature.
-4. Check registration, publication, the balance and the 13 months in READ. Then
+3. Check registration, publication, the balance and the 13 months in READ. Then
    enable the schedule. Report only counts, stages and closed codes.
 
 ## Local verification

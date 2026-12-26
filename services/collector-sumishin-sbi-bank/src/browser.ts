@@ -11,7 +11,7 @@ import { signatureFinder } from "../../../packages/collection/src/single-submit"
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { SbiBankFailure, type Answer, type Failure, type MemberSession } from "./collection";
 import { arrival, control, furtherCheck } from "./page";
-import { afterSignIn, API, BALANCE, POINTS, SIGNATURE, STATEMENT } from "./reads";
+import { afterSignature, API, BALANCE, POINTS, SIGNATURE, STATEMENT } from "./reads";
 
 const ORIGIN = "https://www.netbk.co.jp";
 const LOGIN = ORIGIN + "/contents/pages/wpl010101E/i010101CT/DI01010240";
@@ -68,26 +68,27 @@ function step<T>(trace: Trace, name: string, code: Failure, task: () => Promise<
  * not seen. The session is the browser's own: one of the tab does not see a
  * popup, a shared worker or a frame that runs in a process of its own.
  *
- * `onSignature`: one request with the signature may leave, to the address the
- * bank takes it at. A page that loads itself again makes Chromium repeat a form
- * POST, and a script can loop.
+ * `onSignature`: from then on `afterSignature` decides about each request. One
+ * request with the signature may leave, to the address the bank takes it at. A
+ * page that loads itself again makes Chromium repeat a form POST, and a script
+ * can loop.
  *
- * `onlyReads`: from then on `afterSignIn` decides about each request.
+ * `onlyReads`: the requests of the sign-in may not leave any more either.
  */
 async function limitRequests(browser: Browser, page: Page, trace: Trace) {
   const client = await browser.target().createCDPSession();
   let holds = (_text: string) => false;
   let sent = false;
-  let reading = false;
+  let phase: "open" | "signing-in" | "reading" = "open";
   client.on("Fetch.requestPaused", ({ requestId, request, resourceType }) => {
     const { method, url } = request;
     const carries = holds(url) || holds(request.postData ?? "");
     const next =
       carries && (sent || method !== "POST" || url.split(/[?#]/u)[0] !== SIGNATURE)
         ? "stop"
-        : reading
-          ? afterSignIn(method, url, resourceType === "Document")
-          : "send";
+        : phase === "open"
+          ? "send"
+          : afterSignature(method, url, resourceType === "Document", phase === "signing-in");
     if (carries && next === "send") trace.count("signature-sent", 1);
     sent ||= carries && next === "send";
     if (next !== "send") trace.response({ url: url.split(/[?#]/u)[0], method, status: 0 });
@@ -110,9 +111,10 @@ async function limitRequests(browser: Browser, page: Page, trace: Trace) {
     tab,
     onSignature: (signature: string) => {
       holds = signatureFinder(signature);
+      if (phase === "open") phase = "signing-in";
     },
     onlyReads: () => {
-      reading = true;
+      phase = "reading";
     },
   };
 }
@@ -339,8 +341,6 @@ export async function openSession(
               member = tab;
               return 0;
             }
-            // The owner's check needs addresses that are not recorded yet.
-            if (!visit.owner || reached !== "challenge") onlyReads();
             // Which check it is decides whether it can be answered at all.
             const drawn = () => pause(DRAWN_MS);
             await drawn();

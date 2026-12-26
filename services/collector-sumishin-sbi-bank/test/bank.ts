@@ -7,6 +7,8 @@ import {
 
 export const CUSTOMER_NUMBER = "9900000001";
 const API = "https://api.www.netbk.co.jp/web/";
+/** Where the synthetic login page sends what it got from the passkey. */
+export const SUBMIT = "https://authn.www.netbk.co.jp/auth/v2/notify/authenticationResult";
 const HOME = "/contents/pages/wpl010002/i010002CT/DI01000200?CallerScreen=1";
 
 const call = (name: string) => `fetch("${API}login/v1/${name}", { method: "POST", body: "{}" })`;
@@ -41,7 +43,7 @@ async function signIn(event) {
     const text = new TextDecoder();
     const sent = [credential.id, credential.type, ...["clientDataJSON", "authenticatorData", "signature", "userHandle"]
       .map((name) => text.decode(credential.response[name]))];
-    const response = await fetch("${API}login", { method: "POST", body: JSON.stringify(sent) });
+    const response = await fetch("${SUBMIT}", { method: "POST", body: JSON.stringify(sent) });
     location.href = (await response.json()).next;
   } catch { document.body.append("ログインできません"); }
 }
