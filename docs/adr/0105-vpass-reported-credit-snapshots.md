@@ -143,12 +143,13 @@ statement or credit answer holds it.
   statement runs are stored, then the card counts as failed and the trace names
   `not_read`, `answer_invalid` or `card_mismatch`. That includes HTTP 401 and
   403: if the session itself is over, the next statement read ends the card.
-- `vpass-benefit-progress` 1.0.0 publishes `reported_benefit_spending_yen`, a
+- `vpass-benefit-progress` publishes `reported_benefit_spending_yen`, a
   period total with its period and points date. It is non-additive and outside
   assets, liabilities and the cash reconstruction. Its date is the one the page
   prints.
-- A card without the benefit is a complete, empty container, and migration 0190
-  lets it replace the card's earlier progress.
+- A card without the benefit has the display flag `0`, no status and an empty
+  meter. It is a complete, empty container, and migration 0190 lets it replace
+  the card's earlier progress.
 - The balance lists show it among the period measures (`/summaries`), not among
   balances.
 - Terminals stored before this have no such artifact, so the registration

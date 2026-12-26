@@ -92,11 +92,13 @@ test("an unknown programme, amount, date, status or session is refused", () => {
     expect(() => parse(capture)).toThrow(/vpass_benefit_(?:status|flag)_unknown/u);
   }
   // Hidden, yet with a status or with values: neither shape that was observed.
-  const hiddenStatus = benefitCapture(null);
-  Object.assign(hiddenStatus.body.content.MysetInfoDisplayServiceBean, {
-    useMeterInfoAreaDataStatus: "00",
-  });
-  expect(() => parse(hiddenStatus)).toThrow("vpass_benefit_bean_invalid");
+  for (const useMeterInfoAreaDataStatus of ["00", "", null]) {
+    const hiddenStatus = benefitCapture(null);
+    Object.assign(hiddenStatus.body.content.MysetInfoDisplayServiceBean, {
+      useMeterInfoAreaDataStatus,
+    });
+    expect(() => parse(hiddenStatus)).toThrow("vpass_benefit_bean_invalid");
+  }
   const hiddenValues = benefitCapture(null);
   meterOf(hiddenValues)["usageAmount"] = "1";
   expect(() => parse(hiddenValues)).toThrow("vpass_benefit_flag_unknown");

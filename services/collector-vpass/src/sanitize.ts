@@ -253,6 +253,10 @@ export function projectedBenefitEnvelopeBytes(rawJson: string): Uint8Array {
   // replaces the card's earlier progress.
   if (bean["useMeterInfoAreaDisplayFlag"] !== "1" && Object.keys(meter).length > 0)
     throw new VpassSanitizeError("benefit_json_invalid");
+  // `pick` drops a nested value, and an absent status means a card without the benefit.
+  const status = bean["useMeterInfoAreaDataStatus"];
+  if (status !== undefined && typeof status !== "string")
+    throw new VpassSanitizeError("benefit_json_invalid");
   return encodeCanonical({
     header: pick(header, ["resultCode", "transitTo", "loginFlg"]),
     body: {
