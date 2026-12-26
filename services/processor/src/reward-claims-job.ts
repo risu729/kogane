@@ -1,7 +1,8 @@
 // Promotion of published balance observations into typed reward bucket claims
 // (A11, migration 0033). This job does not parse anything and never touches a
 // parser: it reads rows that are already published through the publication
-// gate and writes one append-only claim per (source fact, promotion release).
+// gate and writes one append-only claim per (source fact, promotion release),
+// or one per dated part where the provider splits the whole row by day.
 //
 // Three rules shape the whole file.
 //   * A provider-displayed expiry is carried across exactly as observed, or as
@@ -11,11 +12,11 @@
 //     `qualification` bucket so it stays visible and stays out of every
 //     consumable subtotal (docs/balance-presentation.md, addendum 08 §2).
 //   * The job is idempotent: `claim_digest` is a digest of the source fact
-//     reference and the promotion release, and the insert skips a conflict on
-//     that column only (`ON CONFLICT(claim_digest) DO NOTHING`). Re-running it,
-//     or running it while another sweep runs, adds nothing new. Any other
-//     refusal of the schema raises instead of being skipped, and `promoted`
-//     counts the rows the inserts actually wrote.
+//     reference, its part and the promotion release, and the insert skips a
+//     conflict on that column only (`ON CONFLICT(claim_digest) DO NOTHING`).
+//     Re-running it, or running it while another sweep runs, adds nothing new.
+//     Any other refusal of the schema raises instead of being skipped, and
+//     `promoted` counts the rows the inserts actually wrote.
 import { RECRUIT_LIMITED_SITES } from "../../../packages/domain/src/recruit-point.ts";
 import { unitScopedEligibilitySql } from "../../../packages/parsers/src/snapshot-query.ts";
 import {
@@ -97,6 +98,19 @@ export const PROMOTION_RULES: readonly PromotionRule[] = [
     unitRef: "points:yodobashi",
     // The page shows one total without a split into regular and limited points.
     bucketKind: "unclassified",
+    restrictionRefs: [],
+  },
+  {
+    // Basic points only: the total repeats them, and the reader accepts the
+    // limited subtotal only as an explicit zero. `claimParts` splits the row.
+    sourceId: "wester",
+    parserName: "wester-points-balance",
+    metric: "displayed_wester_basic",
+    sourceAccountEquals: "wester:member:points:basic",
+    programId: "program:wester",
+    holdingRef: "program:wester:member",
+    unitRef: "points:wester",
+    bucketKind: "regular",
     restrictionRefs: [],
   },
   {
@@ -263,6 +277,7 @@ const candidateScope = PROMOTION_RULES.map((rule) => {
   if (rule.sourceId === "recruit-point") clauses.push(`b.instrument=${parameter("RECRUIT_POINT")}`);
   if (rule.sourceId === "yodobashi")
     clauses.push(`b.instrument=${parameter("YODOBASHI_GOLD_POINT")}`);
+  if (rule.sourceId === "wester") clauses.push(`b.instrument=${parameter("WESTER_POINT")}`);
   if (rule.unitRef === "JPY") clauses.push(`b.instrument=${parameter("JPY")}`);
   if (rule.programId === "program:epos") clauses.push(`b.instrument=${parameter("EPOS_POINT")}`);
   if (rule.programId === "program:j-point") {
@@ -372,6 +387,7 @@ function matches(rule: PromotionRule, row: CandidateRow): boolean {
   if (rule.sourceId !== row.source_id || rule.metric !== row.metric) return false;
   if (rule.sourceId === "recruit-point" && row.instrument !== "RECRUIT_POINT") return false;
   if (rule.sourceId === "yodobashi" && row.instrument !== "YODOBASHI_GOLD_POINT") return false;
+  if (rule.sourceId === "wester" && row.instrument !== "WESTER_POINT") return false;
   if (rule.parserName !== row.parser_name) return false;
   if (rule.programId === "program:epos" && row.instrument !== "EPOS_POINT") return false;
   if (rule.sourceAccountPrefix && !row.source_account.startsWith(rule.sourceAccountPrefix))
@@ -457,6 +473,58 @@ function bucketExpiry(rule: PromotionRule, row: CandidateRow): TemporalValue | n
   return null;
 }
 
+interface ClaimPart {
+  /** Appended to the bucket reference of the row, and to its claim's digest. */
+  suffix: string;
+  status: NonNullable<CandidateRow["decimal_status"]>;
+  coefficient: string | null;
+  scale: number | null;
+  expiry: TemporalValue | null;
+}
+
+/**
+ * The claims one balance row becomes: one, except for the WESTER basic
+ * subtotal, whose dated rows are a complete split of it (ADR 0145). Each is a
+ * bucket named by its place on the page, so the next capture's row replaces it
+ * whatever day it shows. The reader accepts exactly two dated rows, so no place
+ * is left behind with an old amount.
+ *
+ * A day this job cannot read is kept as `unknown`, like any other displayed
+ * expiry. `null` when the two rows or a quantity are missing: the parser writes
+ * both or refuses the capture, and half a split must not be published.
+ */
+function claimParts(rule: PromotionRule, row: CandidateRow): ClaimPart[] | null {
+  if (rule.sourceId === "wester") {
+    const dated = koganeField(row.extra_json, "validThroughRows");
+    if (!Array.isArray(dated) || dated.length !== 2) return null;
+    const parts: ClaimPart[] = [];
+    for (const entry of dated as ({ quantity?: unknown; validThrough?: unknown } | null)[]) {
+      const quantity = entry?.quantity;
+      if (typeof quantity !== "string" || !/^[1-9]\d*$/u.test(quantity)) return null;
+      parts.push({
+        suffix: `:row-${parts.length + 1}`,
+        status: "exact",
+        coefficient: quantity,
+        scale: 0,
+        expiry: observedExpiry(entry?.validThrough, "Asia/Tokyo") ?? {
+          kind: "unknown",
+          reasonCode: "provider_expiry_unparsed",
+        },
+      });
+    }
+    return parts;
+  }
+  return [
+    {
+      suffix: "",
+      status: row.decimal_status ?? "unparsed",
+      coefficient: row.coefficient,
+      scale: row.scale,
+      expiry: bucketExpiry(rule, row),
+    },
+  ];
+}
+
 async function digest(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
@@ -489,7 +557,8 @@ export interface RewardPromotionResult {
   skipped: number;
   /**
    * Candidates whose decimal row says `exact` without a coefficient and scale,
-   * which the claim table's quantity CHECK refuses. Nothing is written for
+   * which the claim table's quantity CHECK refuses, and WESTER subtotals
+   * without two dated rows that have a quantity. Nothing is written for
    * them, so they stay candidates and are counted again on every sweep.
    */
   quantity_incomplete: number;
@@ -518,7 +587,7 @@ export async function promoteRewardClaims(
     .prepare(query.sql)
     .bind(...query.bindings)
     .all<CandidateRow>();
-  const statements: D1PreparedStatement[] = [];
+  const batches: D1PreparedStatement[][] = [];
   let cursor = from;
   let skipped = 0;
   let quantityIncomplete = 0;
@@ -535,46 +604,58 @@ export async function promoteRewardClaims(
       skipped += 1;
       continue;
     }
-    const expiry = bucketExpiry(rule, row);
-    const bucketKind: BucketKind = rule.bucketKind;
-    const status = row.decimal_status ?? "unparsed";
+    const parts = claimParts(rule, row);
     // The claim's quantity CHECK, decided before the write: a candidate the
     // schema would refuse is counted by name and passed, so it can neither
     // abort the batch of every other candidate nor vanish uncounted. CORE's
     // decimal CHECK forbids such a row, so a migrated store never yields one.
-    if (status === "exact" && (row.coefficient === null || row.scale === null)) {
+    // An unreadable split of a dated subtotal is counted the same way.
+    if (
+      parts === null ||
+      parts.some(
+        (part) => part.status === "exact" && (part.coefficient === null || part.scale === null),
+      )
+    ) {
       quantityIncomplete += 1;
       continue;
     }
-    const claimDigest = await digest(
-      `balance:${row.id}:${rule.programId}:${row.source_account}:${release}`,
-    );
-    statements.push(
-      db.prepare(REWARD_CLAIM_INSERT_SQL).bind(
-        claimDigest,
-        row.parse_run_id,
-        row.id,
-        rule.programId,
-        typeof rule.holdingRef === "function"
-          ? rule.holdingRef(row.source_account)
-          : rule.holdingRef,
-        // The provider's own display slot. A V Point array index is not a
-        // durable account id (docs/sources/v-point.md §4.1), so a reader
-        // takes the newest claim per slot rather than treating each claim as
-        // a separate bucket.
-        `${rule.programId}:${row.source_account}`,
-        bucketKind,
-        JSON.stringify(rule.restrictionRefs),
-        rule.unitRef,
-        status === "exact" ? row.coefficient : null,
-        status === "exact" ? row.scale : null,
-        status,
-        expiry === null ? null : JSON.stringify(expiry),
-        row.observed_at ?? row.as_of ?? now,
-        release,
-        now,
-      ),
-    );
+    const claims: D1PreparedStatement[] = [];
+    for (const part of parts) {
+      const claimDigest = await digest(
+        `balance:${row.id}:${rule.programId}:${row.source_account}${part.suffix}:${release}`,
+      );
+      claims.push(
+        db.prepare(REWARD_CLAIM_INSERT_SQL).bind(
+          claimDigest,
+          row.parse_run_id,
+          row.id,
+          rule.programId,
+          typeof rule.holdingRef === "function"
+            ? rule.holdingRef(row.source_account)
+            : rule.holdingRef,
+          // The provider's own display slot. A V Point array index is not a
+          // durable account id (docs/sources/v-point.md §4.1), so a reader
+          // takes the newest claim per slot rather than treating each claim as
+          // a separate bucket.
+          `${rule.programId}:${row.source_account}${part.suffix}`,
+          rule.bucketKind,
+          JSON.stringify(rule.restrictionRefs),
+          rule.unitRef,
+          part.status === "exact" ? part.coefficient : null,
+          part.status === "exact" ? part.scale : null,
+          part.status,
+          part.expiry === null ? null : JSON.stringify(part.expiry),
+          row.observed_at ?? row.as_of ?? now,
+          release,
+          now,
+        ),
+      );
+    }
+    // One row's claims share a batch: a claimed row is never a candidate again,
+    // so a claim lost between two batches would stay missing.
+    const open = batches.at(-1);
+    if (open && open.length + claims.length <= 50) open.push(...claims);
+    else batches.push(claims);
   }
   // D1 batches are bounded by the scan limit above; a `claim_digest` conflict
   // is skipped, so a retry after a partial failure re-inserts nothing. Each
@@ -582,10 +663,10 @@ export async function promoteRewardClaims(
   // `changes` a trigger adds. A refused batch rolls back as a whole and fails
   // the tick under a closed code; the batches before it stay written.
   let promoted = 0;
-  for (let index = 0; index < statements.length; index += 50) {
+  for (const batch of batches) {
     let results: D1Result[];
     try {
-      results = await db.batch(statements.slice(index, index + 50));
+      results = await db.batch(batch);
     } catch (error) {
       if (error instanceof Error && CONSTRAINT_FAILURE.test(error.message))
         throw new RewardClaimWriteRefused("reward_claim_write_refused");
@@ -597,7 +678,7 @@ export async function promoteRewardClaims(
     enabled: true,
     scanned: rows.results.length,
     promoted,
-    known: statements.length - promoted,
+    known: batches.reduce((count, batch) => count + batch.length, 0) - promoted,
     skipped,
     quantity_incomplete: quantityIncomplete,
     cursor,
