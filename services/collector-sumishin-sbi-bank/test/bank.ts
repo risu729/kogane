@@ -72,7 +72,13 @@ const answer = (params: object) => ({ params: { customerNumber: CUSTOMER_NUMBER,
 
 export const balanceAnswer = () => answer(sumishinSbiBalance().params);
 export const pointsAnswer = () =>
-  answer({ totalPoint: "77", detail: [{ customerNumber: CUSTOMER_NUMBER, kept: "1" }] });
+  answer({
+    totalPoint: "77",
+    usuallyPointBalance: "77",
+    limitPointBalance: "0",
+    expirationBalanceInfo: [],
+    pointDetailInfo: [{ customerNumber: CUSTOMER_NUMBER, kept: "1" }],
+  });
 
 /** The fixture's rows moved to the month asked for. */
 export const monthAnswer = (month: string) => {

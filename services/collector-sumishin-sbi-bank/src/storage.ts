@@ -6,7 +6,7 @@ import {
   usageCheckReport,
   type UsageCheckResult,
 } from "../../../packages/collection/src/index";
-import type { Collection } from "./collection";
+import type { Collection, Result } from "./collection";
 
 export interface SumishinSbiBankRun extends Collection {
   runId: string;
@@ -20,13 +20,47 @@ export const SUMISHIN_SBI_BANK_PRODUCER = "collector-sumishin-sbi-bank";
 
 const isTerm = (place: string) => /^(?:yen|other)(?:Term|Structure)DepositBalData$/u.test(place);
 
-/** Whether the balance page lists a product that no parser reads. */
-function usageChecks({ unread }: Collection) {
-  const answer = (term: boolean): UsageCheckResult =>
+const paramsOf = (result: Result): Record<string, unknown> =>
+  "body" in result ? JSON.parse(result.body).params : {};
+
+/** One total above zero is enough; `unused` needs every one of them to be zero. */
+function amounts(values: unknown[]): UsageCheckResult {
+  const numbers = values.filter(
+    (value): value is string => typeof value === "string" && /^\d[\d,]*$/u.test(value),
+  );
+  if (numbers.some((value) => /[1-9]/u.test(value))) return "in_use";
+  return numbers.length === values.length ? "unused" : "unreadable";
+}
+
+const list = (value: unknown): UsageCheckResult =>
+  !Array.isArray(value) ? "unreadable" : value.length > 0 ? "in_use" : "unused";
+
+/** A purchase is a row `デビット` and six digits; the wording is known from the
+ * bank's help pages only. A month is stored only with rows its reader accepts. */
+function debitCard(activity: Collection["activity"]): UsageCheckResult {
+  const used = activity.some((month) => {
+    const rows = (paramsOf(month).sbji020201Tr01 ?? []) as { sumry: string }[];
+    return rows.some(({ sumry }) => /^\s*デビット/u.test(sumry.normalize("NFKC")));
+  });
+  if (used) return "in_use";
+  return activity.every((month) => "body" in month) ? "unused" : "unreadable";
+}
+
+/** Whether the pages show something that no parser reads. */
+function usageChecks({ unread, activity, points }: Collection) {
+  const product = (term: boolean): UsageCheckResult =>
     !unread ? "unreadable" : unread.some((place) => isTerm(place) === term) ? "in_use" : "unused";
+  const point = paramsOf(points);
   return [
-    usageCheckReport("other-balance", answer(false)),
-    usageCheckReport("term-deposit", answer(true)),
+    usageCheckReport("debit-card", debitCard(activity)),
+    usageCheckReport("other-balance", product(false)),
+    usageCheckReport(
+      "point-balance",
+      amounts([point.totalPoint, point.usuallyPointBalance, point.limitPointBalance]),
+    ),
+    usageCheckReport("point-expiry", list(point.expirationBalanceInfo)),
+    usageCheckReport("point-history", list(point.pointDetailInfo)),
+    usageCheckReport("term-deposit", product(true)),
   ];
 }
 

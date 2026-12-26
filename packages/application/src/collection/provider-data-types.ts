@@ -309,8 +309,9 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
   ],
   // ドコモSMTBネット銀行: the yen ordinary deposit of the main account and the 13
   // months its statement page offers (ADR 0161). Other deposits and loans are
-  // not read; usage checks watch the balance page for them. The points are
-  // stored without a parser (docs/sources/sumishin-sbi-bank.md).
+  // not read, and the points are stored without a parser. Usage checks watch
+  // the pages for all of them and for debit card rows
+  // (docs/sources/sumishin-sbi-bank.md).
   "sumishin-sbi-bank": [
     partial("balance", ["sumishin-sbi-bank-balance"], 456),
     collected("cash_movement", ["sumishin-sbi-bank-activity"]),

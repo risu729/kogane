@@ -74,7 +74,14 @@ test("a whole run has the balance, each month and the points, and no customer nu
     "points",
   ]);
   expect(JSON.stringify(data)).not.toMatch(/customerNumber|9900000001|procMethod/u);
-  expect(checks(terminal)).toEqual({ "other-balance": "unused", "term-deposit": "unused" });
+  expect(checks(terminal)).toEqual({
+    "debit-card": "unused",
+    "other-balance": "unused",
+    "point-balance": "in_use",
+    "point-expiry": "unused",
+    "point-history": "in_use",
+    "term-deposit": "unused",
+  });
 });
 
 test("a product no parser reads is reported beside the balance", async () => {
@@ -88,7 +95,7 @@ test("a product no parser reads is reported beside the balance", async () => {
     const data = await run({ balance: async () => ({ query: {}, body }) });
     const terminal = await plan(data);
     expect(terminal.providerOutcome).toBe("success");
-    expect(checks(terminal)).toEqual(expected);
+    expect(checks(terminal)).toMatchObject(expected);
     expect(JSON.stringify(data)).not.toContain("9900000001");
   }
 });
@@ -118,7 +125,53 @@ test("each page fails alone and under its own reason", async () => {
     safeErrorCode: "balance-unavailable",
   });
   expect(terminal.reports.map((row) => row.safeErrorCode)).toContain("browser-close-failed");
-  expect(checks(terminal)).toEqual({ "other-balance": "unreadable", "term-deposit": "unreadable" });
+  expect(new Set(Object.values(checks(terminal)))).toEqual(new Set(["unreadable"]));
+});
+
+test("points and debit card rows are noticed, and an unknown shape is not taken for none", async () => {
+  const none = {
+    totalPoint: "0",
+    usuallyPointBalance: "0",
+    limitPointBalance: "0",
+    expirationBalanceInfo: [],
+    pointDetailInfo: [],
+  };
+  const { limitPointBalance: _, ...noLimit } = none;
+  for (const [params, balance, expiry, history] of [
+    [none, "unused", "unused", "unused"],
+    [{ ...none, limitPointBalance: "1,200" }, "in_use", "unused", "unused"],
+    [{ ...none, expirationBalanceInfo: [{}] }, "unused", "in_use", "unused"],
+    [{ ...none, pointDetailInfo: [{}] }, "unused", "unused", "in_use"],
+    [{ ...none, pointDetailInfo: null }, "unused", "unused", "unreadable"],
+    [noLimit, "unreadable", "unused", "unused"],
+    [{ ...none, totalPoint: "-" }, "unreadable", "unused", "unused"],
+    [{ ...noLimit, totalPoint: "5" }, "in_use", "unused", "unused"],
+  ] as const) {
+    const data = await run({ points: async () => ({ query: {}, body: { params } }) });
+    expect(checks(await plan(data))).toMatchObject({
+      "point-balance": balance,
+      "point-expiry": expiry,
+      "point-history": history,
+    });
+  }
+  // The second month has the row, and the third one is missing.
+  for (const [text, expected] of [
+    ["デビット　000000", "in_use"],
+    ["ﾃﾞﾋﾞｯﾄ 000000", "in_use"],
+    ["架空デビット", "unreadable"],
+  ] as const) {
+    const data = await run({
+      async *months(wanted) {
+        for (const value of wanted.slice(0, 2)) {
+          const { query, body } = month(value);
+          const { params } = body as { params: { sbji020201Tr01: { sumry: string }[] } };
+          if (value !== wanted[0]) params.sbji020201Tr01[0]!.sumry = text;
+          yield { month: value, answer: { query, body } };
+        }
+      },
+    });
+    expect(checks(await plan(data))["debit-card"]).toBe(expected);
+  }
 });
 
 test("one unreadable month leaves the others", async () => {
