@@ -4329,9 +4329,11 @@ refuses 2
 
 [ADR 0148](adr/0148-mufg-card.md) binds both projections to an opaque
 card alias. The billing overview records two labelled amounts, each
-with a due day, and one exchangeable point display. The confirmed
+with a due day, and one exchangeable point display. A card whose page names no
+points has none (since 1.0.2). The confirmed
 detail is scoped to a payment month and preserves separate usage days.
 Neither dataset states full account history or an actual bank withdrawal.
 An empty or unrecognized shape cannot retire a prior snapshot. Since 1.0.1 a
 usage line counts the full-width `１` payment and has a month note such as
-`１月分`, which is kept as shown and not interpreted.
+`１月分`, which is not interpreted. Since 1.0.2 a day or a note's month is read
+with or without its leading zero, and the note is given without it.

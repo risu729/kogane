@@ -220,7 +220,7 @@ export function inquiryState(): "overview" | "detail" | "empty" | "challenge" | 
 export function readOverview(): unknown {
   // Method syntax keeps the serialized function independent of the bundler's
   // Worker-only helper for retaining local function names.
-  const { unsupported, text, cell, tableWith } = {
+  const { unsupported, text, cell, tablesWith, points } = {
     unsupported(part: string): never {
       throw new Error("mufg-card-unsupported-" + part);
     },
@@ -235,12 +235,32 @@ export function readOverview(): unknown {
       if (values.length > 1) unsupported("cell");
       return text(values[0] ?? element);
     },
-    tableWith(...labels: string[]): HTMLTableElement {
-      const found = Array.from(document.querySelectorAll("table")).filter((table) => {
+    tablesWith(...labels: string[]): HTMLTableElement[] {
+      return Array.from(document.querySelectorAll("table")).filter((table) => {
         const heads = Array.from(table.querySelectorAll("th")).map((head) => text(head));
         return labels.every((label) => heads.includes(label));
       });
-      return found.length === 1 ? found[0]! : unsupported("table");
+    },
+    /** The page of a card without this provider's points names neither the
+     * balance nor the point pages. One that names either has them elsewhere. */
+    points(): string[] | null {
+      const tables = tablesWith("交換可能ポイント");
+      const shown = [
+        text(document.querySelector("body")),
+        ...Array.from(document.querySelectorAll("img"))
+          .filter((image) => image.getClientRects().length)
+          .map((image) => image.alt),
+      ].map((said) => said.replace(/\s+/gu, ""));
+      if (
+        !tables.length &&
+        !shown.some((said) => said.includes("交換可能ポイント") || said.includes("ポイント照会"))
+      )
+        return null;
+      const rows = tables.flatMap((table) =>
+        Array.from(table.rows).filter((row) => row.getClientRects().length),
+      );
+      if (tables.length !== 1 || rows.length !== 1) return unsupported("points");
+      return [text(rows[0]!.cells[0]), cell(rows[0]!.cells[1])];
     },
   };
   // One login has one card. A selector or a second card would need a binding.
@@ -254,13 +274,11 @@ export function readOverview(): unknown {
     cards[0]!.querySelector("select, input, button")
   )
     unsupported("card");
-  const bills = tableWith("お支払日", "お支払合計額", "お支払方法");
+  const [bills, another] = tablesWith("お支払日", "お支払合計額", "お支払方法");
+  if (!bills || another) return unsupported("bills");
   const [head, ...rows] = Array.from(bills.rows);
   if (!head || rows.length !== 2 || rows.some((row) => row.cells.length !== 5))
     unsupported("bills");
-  const points = tableWith("交換可能ポイント");
-  const pointRows = Array.from(points.rows).filter((row) => row.getClientRects().length);
-  if (pointRows.length !== 1) unsupported("points");
   const sections = Array.from(document.querySelectorAll("h2")).filter(
     (title) => title.compareDocumentPosition(bills) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
@@ -276,7 +294,7 @@ export function readOverview(): unknown {
       section: text(sections.at(-1)),
       headers: Array.from(head!.cells).map((label) => text(label)),
       bills: rows.map((row) => [text(row.cells[0]), cell(row.cells[1]), cell(row.cells[2])]),
-      points: [text(pointRows[0]!.cells[0]), cell(pointRows[0]!.cells[1])],
+      points: points(),
     },
     revolving:
       plan === "未登録"
@@ -373,7 +391,7 @@ export function unconfirmedUse(month: string): "unused" | "in_use" | "unreadable
     (table) =>
       table.querySelector("th")?.innerText.trim() === "ご利用日" &&
       Array.from(table.querySelectorAll("td")).some((value) =>
-        /^\d{4}\/\d{2}\/\d{2}$/u.test(value.innerText.trim()),
+        /^\d{4}\/\d{1,2}\/\d{1,2}$/u.test(value.innerText.trim()),
       ),
   )
     ? "in_use"

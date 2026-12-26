@@ -501,6 +501,30 @@ test("an overview of another card layout or number of bills is refused", async (
   }
 }, 60_000);
 
+test("an overview has no points only when the page does not name them anywhere", async () => {
+  const table = /<table><tr><th>交換可能ポイント<[\s\S]*?<\/table>/u;
+  const without = overviewPage().replace(table, "");
+  pages[INQUIRY + "index.html"] = without + '<a href="#" style="display:none">ポイント照会</a>';
+  const session = await member();
+  expect((await session.overview()).view).toEqual({ ...overviewView(), points: null });
+  await session.close();
+  const table1 = "<table><tr><th>交換可能ポイント</th><td>1ポイント</td></tr></table>";
+  for (const rest of [
+    '<a href="#">ポイント照会・交換</a>',
+    "<button>ポイント<br>照会</button>",
+    '<a href="#"><img alt="ポイント照会" width="9" height="9"></a>',
+    "<dl><dt>交換可能ポイント（※）</dt><dd>1ポイント</dd></dl>",
+    table1 + table1,
+    "<table><tr><th>交換可能ポイント</th><td>1ポイント</td></tr><tr><td>架空</td></tr></table>",
+  ]) {
+    pages[INQUIRY + "index.html"] = without + rest;
+    const refused = await member();
+    expect(await code(refused.overview())).toBe("inquiry-unsupported");
+    await refused.close();
+    expect(structures.at(-1)).toMatchObject({ at: "read-overview", part: "points" });
+  }
+}, 60_000);
+
 test("the revolving plan is unused only when the page says it is not registered", async () => {
   for (const [plan, answer] of [
     ["登録済", "in_use"],
@@ -557,6 +581,17 @@ describe("a confirmed month", () => {
     await session.close();
   });
 
+  test("is stored as shown when its day and month note have other zeros", async () => {
+    const [, place, count, installment, amount] = line;
+    const row = usageRow(["2096/1/4", place!, count!, installment!, amount!, "０１月分"]);
+    months["209602"] = detailPage("209602", one(row));
+    const run = await collect(new Date().toISOString(), [connection], () => open(), false);
+    const { result } = run.cards[0]!.months[0]!;
+    expect("body" in result && JSON.parse(result.body).rows).toEqual([
+      ["2096/1/4", place, count, installment, amount, "０１月分", "", "", "", ""],
+    ]);
+  });
+
   test("the page of another month than the one asked for is not read", async () => {
     months["209601"] = detailPage("209602");
     const session = await member();
@@ -585,6 +620,7 @@ describe("a confirmed month", () => {
 test("the unconfirmed month is in use once it lists a dated line", async () => {
   for (const [html, answer] of [
     [detailPage("209603", { state: "未確定分" }), "in_use"],
+    [detailPage("209603", { state: "未確定分" }).replaceAll("2096/03/04", "2096/3/4"), "in_use"],
     [detailPage("209603", { state: "未確定分", rows: "" }), "unreadable"],
   ] as const) {
     months["209603"] = html;

@@ -17,7 +17,7 @@ function memberParser(
     a.sourceId === "mufg-card" && a.dataset === dataset && a.mime === "application/json";
   return {
     name: "mufg-card-" + dataset,
-    version: "1.0.1",
+    version: "1.0.2",
     accepts,
     parse(bytes, artifact) {
       requireMatch(
@@ -90,17 +90,18 @@ export const mufgCardOverview = memberParser(
         },
       };
     });
-    observations.push({
-      kind: "balance",
-      sourceAccount: "mufg-card:" + data.card + ":exchangeable",
-      metric: "displayed_exchangeable_points",
-      amountScale: 0,
-      amountText: data.points,
-      instrument: "MDC_EXCHANGEABLE_POINT",
-      observedAt: artifact.fetchedAt,
-      rawLocator: "json:$.points[1]",
-      extra: { _kogane: { amountBasis: "displayed-exchangeable" } },
-    });
+    if (data.points !== null)
+      observations.push({
+        kind: "balance",
+        sourceAccount: "mufg-card:" + data.card + ":exchangeable",
+        metric: "displayed_exchangeable_points",
+        amountScale: 0,
+        amountText: data.points,
+        instrument: "MDC_EXCHANGEABLE_POINT",
+        observedAt: artifact.fetchedAt,
+        rawLocator: "json:$.points[1]",
+        extra: { _kogane: { amountBasis: "displayed-exchangeable" } },
+      });
     return observations;
   },
 );
@@ -140,7 +141,7 @@ export const mufgCardConfirmedUsage = memberParser(
             scheduledOn,
             amountBasis: "displayed-usage",
             paymentCount: 1,
-            // The month label is kept as shown; what it dates is not stated.
+            // The month label without its leading zero; what it dates is not stated.
             note: row.note,
             identityOrigin: "provider-fields-and-occurrence",
             duplicateOccurrenceScope: "capture",
