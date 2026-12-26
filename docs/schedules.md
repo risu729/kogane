@@ -119,9 +119,12 @@ The initial public snapshot is in `config/maintenance-research.json`
 (2026-10-04). It includes Mizuho Saturday night, Sony login/debit windows, the
 GLOBAL PASS debit member site, Vpass's partial Monday outage, Mobile Suica PC
 site availability, SBI's currently published windows and MyJCB payment/point
-notices. SBI Shinsei's transfer/ATM-only notices do not block balance/history
-reads. Money Forward ME is not assigned Money Forward Cloud's maintenance hours.
-SBI VC's trading-system window conservatively defers session maintenance and
+notices. It gave SBI Shinsei no window, because its transfer and ATM notices do
+not block balance/history reads; the bank's monthly full stops were added on
+2026-12-26
+([SBI Shinsei](sources/sbi-shinsei-bank.md#regular-maintenance-2026-12-26)).
+Money Forward ME is not assigned Money Forward Cloud's maintenance hours. SBI
+VC's trading-system window conservatively defers session maintenance and
 collection. SMBC Direct and VPoint Pay remain unsupported for automatic login.
 Migration `0189` registered the pages of the sources scheduled after that
 snapshot. All were read on 2026-12-24 or 2026-12-25 (UTC); times are JST. The
@@ -559,7 +562,9 @@ them. The run follows this procedure:
    reason. A rule whose newest revision has the reason `owner-instructed` may be
    longer than the page on purpose (Mizuho's ends 15 minutes later,
    [collection](collection.md)): a shorter time on the page is reported, not
-   written.
+   written. SBI Shinsei's rules are longer too, although their reason is
+   `official-notice-added`; keep their extra hour
+   ([why](sources/sbi-shinsei-bank.md#regular-maintenance-2026-12-26)).
 4. **What to write.** Each difference that matters, through
    `kogane.schedules.maintenance.update` and its limits
    ([below](#agent-maintenance-tools)), without asking the owner for each one: a

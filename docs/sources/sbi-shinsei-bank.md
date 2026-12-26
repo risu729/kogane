@@ -1543,3 +1543,29 @@ halfwidth kana, and no account number:
 | `REB`           | credit | `振込・振替:`          | 18           |
 | `RCE`           | credit | `ことら` and one space | 4            |
 | `RAH`           | debit  | `ことら` and one space | 3            |
+
+## Regular maintenance (2026-12-26)
+
+The bank's maintenance page
+([Japanese](https://www.sbishinseibank.co.jp/news/news22.html),
+[English](https://www.sbishinseibank.co.jp/news/news48.html)) lists a stop of
+every PowerDirect service, and so of the sign-in, on the second and the last
+Sunday of each month from 00:30 to 06:00 JST. The Japanese page says that start
+and end can move by up to about an hour. The English one adds "the next day" to
+the times; the early morning of the Sunday itself is meant, as a run showed. The
+other regular windows end by 05:00 or stop only transfers or ATMs, so they do
+not reach the daily run at 06:00 JST.
+
+Only stored copies of the two pages could be read, the English one from
+2026-10-23, because the site answers a direct request from a cloud host with
+HTTP 403. The live page still has to confirm the times. A run requested inside
+the window of the last Sunday of December could not open the login page, which
+agrees with them. Most daily runs at 06:00 JST on such a Sunday succeeded, but
+not all.
+
+Three maintenance rules follow from this, each from 00:30 to 07:00 JST: second,
+fourth and fifth Sunday. The hour after 06:00 is the shift that the bank
+allows for. A rule cannot say "last Sunday", so the fourth Sunday also waits in
+a month that has five. On these days the daily run starts at 07:00 instead of
+06:00 JST. A page that states 06:00 as the end is no reason to take the extra
+hour away; if the bank moves its window, the rules move with it.
