@@ -328,10 +328,10 @@ activity page covers 180 days.
   records the code and reads the next year, and logs the message codes the page
   prints, never its text. A year whose only message is `ACESLST01` has no
   statement: a requested run of 2026-12-24 got it for every year before the
-  first statement, and such a year counts as read. The page keeps the menu's
-  list of recent months under the message (seen on 2026-12-26, when refusing
-  every page that links a statement left a requested run `partial`), so its rows
-  are not the year's. The message is refused when that list can't be read or
+  first statement, and such a year counts as read. The page
+  still links statements (seen on 2026-12-26, when refusing every such page left
+  a requested run `partial`); by its size they are the menu's recent months, not
+  the year's. The message is refused when that list can't be read or
   holds a month of the year, and for a year the newest list shows one in.
 
 Options considered: a PDF library (rejected: megabytes in the Processor bundle

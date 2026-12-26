@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { PrestiaStatementError, readStatementRows } from "../src/statements.ts";
 
-// Synthetic pages with the observed shape and no provider value.
+// Synthetic pages without provider values. The menu's list was observed; that an
+// empty year keeps it is inferred from the page sizes (docs/sources/prestia.md).
 const EMPTY_YEAR = "合成メッセージ (ACESLST01)";
 const RECENT = Array.from({ length: 12 }, (_, i) =>
   i < 3 ? `2040/0${3 - i}` : `2039/${String(15 - i).padStart(2, "0")}`,
@@ -29,7 +30,7 @@ function refusal(read: () => unknown): [string, readonly string[]] | undefined {
 }
 
 describe("a year search with the code for a year without statements", () => {
-  test("is an empty year although the page keeps the menu's list of recent months", () => {
+  test("is an empty year when the page keeps the menu's list of recent months", () => {
     expect(readStatementRows(page(RECENT))).toHaveLength(12);
     expect(readStatementRows(page(RECENT, EMPTY_YEAR), 2034)).toEqual([]);
     expect(readStatementRows(page([], EMPTY_YEAR), 2034)).toEqual([]);
@@ -40,6 +41,8 @@ describe("a year search with the code for a year without statements", () => {
       [page(RECENT, EMPTY_YEAR), 2039],
       [page(RECENT, EMPTY_YEAR), 2040],
       [page(["2039/12", "2034/01"], EMPTY_YEAR), 2034],
+      // Another link text does not hide the year's row.
+      [page(["2034/01"], EMPTY_YEAR).replace("閲覧する", "合成"), 2034],
       // A linked row without a readable month could be the year's.
       [page(["2039/12", "合成"], EMPTY_YEAR), 2034],
       [page(["2039/12"], EMPTY_YEAR) + page(["2039/11"]), 2034],
