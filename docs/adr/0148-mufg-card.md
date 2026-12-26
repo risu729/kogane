@@ -266,11 +266,12 @@ form.
 
 - `points` is `null` for a card without the point table. The parser then reports
   the two payment amounts and no point balance, not a zero. The page function
-  returns `null` only when the shown page names neither `交換可能ポイント` nor
-  `ポイント照会`, the start of the menu's link to the point pages. A page that
-  names either without the expected table has moved it, and the overview is
-  refused. A page that renames both, or drops them together, is read as a card
-  without points; the balance then ends without a failure.
+  returns `null` only when neither the shown text nor the text of a shown image
+  names `交換可能ポイント` or `ポイント照会`, the start of the menu's link to
+  the point pages. A page that names either without the expected table has moved
+  it, and the overview is refused. A page that renames both, drops them together
+  or shows them in another way is read as a card without points; the balance
+  then ends without a failure.
 - The month and the day of a usage day may have one digit, and the month of the
   note may have a leading `０`. Both have one meaning in either form. The parser
   gives the padded day and the note without its zero, so that a line keeps its

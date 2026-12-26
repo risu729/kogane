@@ -28,9 +28,10 @@ and a second requested run at 12:53 UTC showed the causes:
 
 - All three logins signed in. The unknown page did not come back, and what it
   was is not known.
-- Two of the overviews have no `交換可能ポイント` table and do not name points
-  anywhere. Their menu is the one of the first card's detail page without its
-  link that starts with `ポイント照会`. The rest is as on the first card.
+- Two of the overviews have no `交換可能ポイント` table, and the logged
+  structure names points nowhere. Their menu is the one of the first card's
+  detail page without its link that starts with `ポイント照会`. The rest is as
+  on the first card.
 - In the nine refused bills only two cells differ. The note is a full-width
   month that is neither `１月分` to `９月分` nor `１０月分` to `１２月分`, so it
   has a leading zero (like `０１月分`). In eight of them the usage day has three

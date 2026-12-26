@@ -65,8 +65,7 @@ function exchangeable(value: unknown) {
   return quantity(points!, "ポイント");
 }
 
-// `points` is null for a card whose page has no point balance, as cards with
-// another company's reward program have.
+// `points` is null for a card whose page names no point balance.
 export function readMufgCardOverview(value: unknown) {
   const data = exact(value, ["card", "heading", "section", "headers", "bills", "points"]);
   check(data.heading === "請求額・利用明細照会" && data.section === "請求額一覧");
@@ -86,10 +85,9 @@ export function readMufgCardOverview(value: unknown) {
 function usage(value: unknown, scheduledOn: string) {
   // The ten cells follow the two header rows. A cell the row does not show is
   // projected as "". Every ordinary line seen counts "１" payment and notes a
-  // month, both in full-width digits. Months were
-  // refused for a day like "2096/1/4" and a note like "０１月分", as far as the
-  // log of their form tells, so both are read with and without leading zeros.
-  // Any other note, and any overseas cell, was never seen filled, so a refund, a
+  // month, both in full-width digits. As far as the log of their form tells,
+  // months were refused for a day like "2096/1/4" and a note like "０１月分", so
+  // both are read with and without leading zeros. Any other note, and any overseas cell, was never seen filled, so a refund, a
   // foreign purchase or a changed payment is refused, not misread.
   const [day, place, count, installment, amount, note, ...overseas] = cells(value, 10);
   const parts = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/u.exec(day!);
