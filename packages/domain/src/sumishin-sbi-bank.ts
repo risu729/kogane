@@ -113,7 +113,7 @@ function activityRow(value: unknown, month: string) {
   const raw = value as Record<string, string>;
   const id = raw.irideDetailNo!;
   const day = /^(\d{4})(\d{2})(\d{2})$/u.exec(raw.dpstWthdrwlDate!);
-  requireShape(/^\d{20}$/u.test(id) && day);
+  requireShape(/^\d{24}$/u.test(id) && day);
   const date = day.slice(1).join("-");
   requireShape(parseLocalDate(date) && date.startsWith(month + "-"));
   const deposit = yen(raw.depositAmount);

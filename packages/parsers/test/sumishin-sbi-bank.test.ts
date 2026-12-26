@@ -160,7 +160,7 @@ test("a statement row keeps the bank's id and takes its sign from its column", (
   ]);
   expect(observations[0]).toMatchObject({
     sourceAccount: ACCOUNT,
-    externalId: "00000000000000000007",
+    externalId: "000000000000000000000007",
     amountText: "-200",
     currency: "JPY",
     asOf: "2096-02-10",
@@ -215,6 +215,7 @@ test("a month refuses lost, repeated, reordered and foreign rows, and a further 
       { dpstWthdrwlDate: "20960230" },
       { dpstWthdrwlDate: "2096-02-10" },
       { irideDetailNo: "7" },
+      { irideDetailNo: "7".padStart(20, "0") },
       { depositAmount: "200" },
       { withdrawalAmount: "0" },
       { withdrawalAmount: "-200" },

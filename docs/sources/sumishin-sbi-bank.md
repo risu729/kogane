@@ -326,7 +326,7 @@ values as text. Every answer seen has the customer number in
   `kabushiki…`, `toushi…`) belong to SBI Securities.
 - **Statement.** The page opens with the current month; `前の月` ("previous
   month") goes back twelve more, 13 months in all. Each row of `sbji020201Tr01`
-  has a 20-digit `irideDetailNo`, `dpstWthdrwlDate` (`YYYYMMDD`), `sumry` (the
+  has a 24-digit `irideDetailNo`, `dpstWthdrwlDate` (`YYYYMMDD`), `sumry` (the
   text), `depositAmount`, `withdrawalAmount`, `balance` after the row,
   `sumryCode`, `ediData`, `memoOutput`, `invoiceFlg`, `accountBalance` and
   `billTypeAbbreviated`. Beside the rows the answer has `accountBalance`,
@@ -338,7 +338,10 @@ values as text. Every answer seen has the customer number in
   `ttlNumOfTransDtl` is the number of rows and `scStartKey` looks like the key
   of a further page; paging is unverified. Two months asked for at the same
   moment made the page report a client error, so months have to be read one
-  after another.
+  after another. On 2026-12-25 the number was noted as 20 digits. On 2026-12-26
+  every row had 24, and the numbers stayed the same after a new sign-in. The
+  reader takes only 24: a number of another length would list a known row a
+  second time, so compare the numbers before accepting one.
 - **Statement search.** Periods are the last 100 rows, this or last month, this
   or last year, or two dates. The rows have the same fields, grouped by month
   in `sbji020201Tr02ByMon`. The same page offers CSV and PDF. The seven years
@@ -421,8 +424,8 @@ seconds. Nothing was read.
 - On 2026-12-26 at 10:15 UTC a third run met the check again and recorded its
   kind: `call`, the dialog `電話着信認証`. It pressed nothing, so the bank made
   no call, and no SMS came.
-- Whether the check comes again once a browser that passed it keeps its cookies
-  is not known.
+- Whether the check comes again the next day, once a browser that passed it
+  keeps its cookies, is not known. Seconds later it did not (the result below).
 
 The Worker does not answer the check. The owner decided on 2026-12-26 at 08:52
 UTC to try the daily run: the check is answered once, the browser's cookies are
@@ -440,6 +443,12 @@ next day's would. If the bank asks again, the attempt ends and nothing is
 stored. If it does not, the cookies get an encrypted store, which needs a key
 and one more check by the owner. Only the daily runs after that can show whether
 the bank also trusts the browser the next day.
+
+**Result, 2026-12-26 12:00 UTC: the bank did not ask again.** The owner passed
+the call dialog in the first browser. The run read the three pages and closed it
+with cookies that last more than 25 hours. The second browser signed in with
+them nine seconds later and reached the home page without a check
+(`again: home`). The encrypted store is next.
 
 ### What each sign-in may do
 
