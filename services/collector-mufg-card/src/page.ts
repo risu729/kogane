@@ -1,8 +1,8 @@
 // Functions executed in the provider's pages. Each is self contained: no
 // import or Worker closure may be referenced, even after bundling. The two
 // readers return the labelled cells of the projection, and `outline` returns
-// known words and addresses. Nothing else returns page text, and no function returns a card name, a card number, the
-// cardholder's name or the bank.
+// known words and addresses. Nothing else returns page text, and no function
+// returns a card name, a card number, the cardholder's name or the bank.
 
 type Phase = "ready" | "challenge" | "unsupported";
 
