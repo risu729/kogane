@@ -6,7 +6,15 @@ import {
   type ContainerRun,
 } from "../../../packages/collection/src/container-run";
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
+import {
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import {
   scheduledFailure,
   scheduledResult,
@@ -15,6 +23,7 @@ import {
 import { Container, getContainer, type StopParams } from "@cloudflare/containers";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { collectSbiShinsei, type CollectorOutput } from "./collector";
+import { loginCredentialJson } from "./credential";
 import {
   containerLifecycleDetails,
   ContainerResponseError,
@@ -152,12 +161,23 @@ export async function runCollection(
     try {
       stage = "report-inventory";
       const knownReports = await diagnostic.step(stage, () => storedReportPeriods(env.SCHEDULE_DB));
+      // Read before a container starts and anything contacts the bank (ADR 0160).
+      stage = "login-read";
+      const login = await diagnostic.step(stage, () =>
+        readPasswordLogin({
+          // The generated type knows the binding, not the other repository's entrypoint.
+          vault: env.LOGIN as unknown as RecludatVault,
+          identity: env.IDENTITY,
+          trace: createTrace("sbi-shinsei", runId),
+          signal,
+        }),
+      );
       stage = "credential-validation";
       const output = await diagnostic.step(
         "collection",
         () =>
           collectSbiShinsei({
-            credentialJson: env.SBI_SHINSEI_CREDENTIAL_JSON,
+            credentialJson: loginCredentialJson(login),
             storedReportPeriods: knownReports,
             collectHandoff: async (credentialJson) => {
               stage = "container-start";
@@ -248,6 +268,8 @@ export async function runCollection(
         }
       }
     } catch (error) {
+      // The lease ended while the vault was read. Nothing was asked of the bank.
+      if (stage === "login-read" && error instanceof CollectionLeaseAbort) throw error;
       failures.push(failure("collect", error, stage));
     } finally {
       // Emit before teardown and before central import so a later failure cannot hide the cause.

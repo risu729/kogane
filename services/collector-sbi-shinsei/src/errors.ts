@@ -1,3 +1,5 @@
+export { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
+
 export class UnsafeReadRequestError extends Error {
   override name = "UnsafeReadRequestError";
 }

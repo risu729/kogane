@@ -275,20 +275,29 @@ implemented capability, not verified production retention. No post-deploy
 collection has been requested in this change. See
 [ADR 0097](../../docs/adr/0097-sbi-shinsei-monthly-report-evidence.md).
 
-## Secret bindings
+## Login and secret
 
-Configure these as Cloudflare secrets. Keep values out of the repository,
-`.dev.vars`, logs and PRs.
+The login is read from Recludat at the start of each run, matched by the address
+of the sign-in page
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)). The
+username is the ten digits of the branch (three) and the account number (seven),
+and the password is the PowerDirect password.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+username+password` in its text field `kogane`. A temporary failure
+is asked again once after 60 seconds, so the read can take up to 3 minutes. When
+the login cannot be read, the run ends with its `login-*` code before a
+container starts.
 
-- `SBI_SHINSEI_CREDENTIAL_JSON`
-  - `{ "branchNumber": "...", "accountNumber": "...", "powerDirectPassword": "..." }`
-- `RELAY_TOKEN`: its source is GitHub
-  ([Worker secrets](../../docs/ci-cd.md#worker-secrets))
+The Worker's one secret is `RELAY_TOKEN`; its source is GitHub
+([Worker secrets](../../docs/ci-cd.md#worker-secrets)). Keep its value out of
+the repository, `.dev.vars`, logs and PRs.
 
 The public admin entrypoint and dedicated token-synchronization script are
-retired. `RELAY_TOKEN` and bank credentials are unchanged.
+retired.
 
-The local CLI reads credentials in this order.
+The local CLI reads credentials in this order, as
+`{ "branchNumber": "...", "accountNumber": "...", "powerDirectPassword": "..." }`.
 
 1. Standard input with `--credential-stdin` (for verification handoff from
    capture without disk).
@@ -359,8 +368,8 @@ active to retain live-verification results.
 
 - deployed Worker (its schedule is the Processor's `sbi-shinsei` alarm job; the
   Worker has no Cron Trigger);
-- the two Cloudflare secrets `SBI_SHINSEI_CREDENTIAL_JSON` and `RELAY_TOKEN`
-  (the admin trigger secret is no longer read);
+- the Cloudflare secret `RELAY_TOKEN` (the admin trigger secret is no longer
+  read);
 - (the old dedicated source R2 bucket was deleted on 2026-09-13; keep shared
   DATA because other collectors and the Processor also use it);
 - Container application and image revisions;

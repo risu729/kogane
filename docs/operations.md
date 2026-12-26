@@ -560,7 +560,8 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   registered before the first line; browser cookies once the login ends;
   every cookie a response sets before its request's line. A run of several
   connections shares one emitter, capped at 1,500 lines;
-- SBI Shinsei: in the container (the `containers` dataset), through its
+- SBI Shinsei: in the Worker the read of the login as `recludat-login`; then in
+  the container (the `containers` dataset), through its
   bundled copy of the emitter, from when Playwright attaches to the bank page
   (its first load, during the start-up wait, is not seen): every document,
   XHR and fetch response (the in-page authenticated reads included), every
