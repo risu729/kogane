@@ -651,12 +651,11 @@ for current behavior.
   verified DKIM and a matching login. The 2026-12-12 amendment covers PRESTIA's
   app sign-on (manifest 1.1.0). The 2026-12-21 amendment (proposed) also
   recognizes MoneyForward when SBI Securities explicitly names it. A second
-  2026-12-21 amendment (proposed) adds EPOS Net (manifest 1.2.0), explained by
-  Kogane's own login or by one MoneyForward refresh of EPOS in the stated
-  minute. The 2026-12-24 amendment explains an EPOS notice by the press of
-  MoneyForward's 更新 that Kogane recorded up to four minutes earlier; it has no
-  effect since 2026-12-25, because the presses stopped. All other notices go to
-  Fumi's rules.
+  2026-12-21 amendment adds EPOS Net (manifest 1.2.0), explained by Kogane's own
+  login. The 2026-12-26 amendments explain an EPOS notice by the update that
+  MoneyForward had planned for those minutes, which replaces the earlier rules
+  for MoneyForward's refreshes, and add WESTER, リクルートID and
+  ドコモSMTBネット銀行 (manifest 1.3.0). All other notices go to Fumi's rules.
 - [ADR 0141 – Separate EPOS Net inquiries from economic events](0141-epos-inquiry-observations.md)
   — proposed until the PR merges. Keep usage months, scheduled amounts,
   reported payments, points and prepaid balances distinct. A proposed amendment

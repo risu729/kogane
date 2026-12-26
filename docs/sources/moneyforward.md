@@ -398,7 +398,16 @@ recorded, in the owner's signed-in Chrome.
 A run stores the event's JSON unchanged as `link-list.json` (dataset
 `link-list`). The runs of 2026-12-25 before that name have it as
 `link-list-before.json`. No parser reads it, so it has no Processor dataset.
-Compare it with the run before to see what MoneyForward updated by itself.
+Compare it with the run before to see what MoneyForward updated by itself. The
+Processor's login notice owner reads the planned times from it
+([ADR 0140](../adr/0140-login-notice-correlation.md#amendment-2026-12-26--moneyforwards-planned-update-explains-an-epos-notice)).
+
+**Automatic updates keep to the plan** (lists of 2026-12-25 and 2026-12-26). Two
+healthy links finished 5 and 7 seconds after their planned times, and an EPOS
+login notice stated the planned minute of its link. Two links whose last update
+had failed only got a new planned time about a day later: neither
+`last_aggregated_at` nor `last_succeeded_at` moved, unlike after a press that
+ended with a temporary error.
 
 ### Presses from the collector are refused (2026-12-25)
 

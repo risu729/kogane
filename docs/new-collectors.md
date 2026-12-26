@@ -338,5 +338,10 @@ These hold in addition to the issue's own criteria.
       (the issue names the overlaps).
 - [ ] No amount, name, account, card or member number, cookie or token is in
       the repository, an issue, a PR or a log.
+- [ ] The login is recorded with `recordProviderLogin` before it is submitted.
+      When the provider mailed a login notice for the requested collection (look
+      in Fumi), `services/processor/src/login-notice.ts` matches it
+      ([ADR 0140](adr/0140-login-notice-correlation.md)), so that Fumi does not
+      report Kogane's own logins.
 - [ ] The schedule is enabled only after the check above, and the issue is
       closed with a comment linking the PRs and the read results.

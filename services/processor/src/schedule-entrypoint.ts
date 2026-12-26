@@ -28,7 +28,7 @@ export class FumiLoginNotice extends WorkerEntrypoint<Env> {
     };
   }
   async offer(request: unknown): Promise<OwnerReceipt> {
-    return loginNoticeOffer(this.env.DB, request);
+    return loginNoticeOffer(this.env.DB, this.env.EVIDENCE, request);
   }
   async receipt(request: unknown): Promise<OwnerReceipt> {
     return loginNoticeReceipt(this.env.DB, request);

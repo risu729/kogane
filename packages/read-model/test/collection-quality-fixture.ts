@@ -20,6 +20,8 @@ export interface ArtifactSpec {
   role?: string;
   /** Its own capture time (ISO) when not the run's; null when the provider gave none. */
   at?: string | null;
+  /** Its own stored object, already in raw_objects, instead of the shared one. */
+  sha?: string;
 }
 
 interface UnitSpec {
@@ -138,7 +140,7 @@ export class QualityStore {
         [unitId, CLIENT, unit.outcome, unit.code ?? null, at],
       );
     }
-    const stored: { key: string; id: number }[] = [];
+    const stored: { key: string; id: number; sha: string }[] = [];
     for (const artifact of spec.artifacts) {
       const artifactId = this.id();
       const unit = artifact.unit === undefined ? null : units.get(artifact.unit);
@@ -167,7 +169,7 @@ export class QualityStore {
           artifact.dataset,
           fetchedAt,
           fetchedAt === null ? null : "response",
-          SHA,
+          artifact.sha ?? SHA,
           artifactId.toString(16).padStart(64, "0"),
           at,
         ],
@@ -177,7 +179,7 @@ export class QualityStore {
           "INSERT INTO observation_artifact_metadata(fetch_artifact_id,statement_state,period) VALUES(?,?,?)",
           [artifactId, artifact.state ?? null, artifact.period ?? null],
         );
-      stored.push({ key: artifact.key, id: artifactId });
+      stored.push({ key: artifact.key, id: artifactId, sha: artifact.sha ?? SHA });
     }
     const inventory = this.id();
     this.exec(
@@ -185,10 +187,10 @@ export class QualityStore {
        VALUES(?,?,?,?,'operator',?,?)`,
       [inventory, run, inventory.toString(16).padStart(64, "0"), stored.length, at, CLIENT],
     );
-    for (const { key, id } of stored)
+    for (const { key, id, sha } of stored)
       this.exec(
         "INSERT INTO run_inventory_items(inventory_id,fetch_run_id,artifact_key,sha256,descriptor_sha256) VALUES(?,?,?,?,?)",
-        [inventory, run, key, SHA, id.toString(16).padStart(64, "0")],
+        [inventory, run, key, sha, id.toString(16).padStart(64, "0")],
       );
     this.exec(
       `INSERT INTO fetch_run_reports(fetch_run_id,report_key,report_kind,recorded_by_client_id,normalized_outcome,
