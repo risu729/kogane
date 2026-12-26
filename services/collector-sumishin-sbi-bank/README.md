@@ -44,7 +44,7 @@ mask digits in it. Add an address only after checking that it reads.
 Three things are not covered:
 
 - Until the home page is seen every address is open, because the addresses the
-  sign-in needs are not recorded.
+  sign-in needs are recorded only up to the bank's further check.
 - A WebSocket is not seen.
 - Neither is a page that Chromium loads ahead because the bank's page asks for
   it (speculation rules). In a test only GET requests left that way.
@@ -64,9 +64,11 @@ name and password form is never used.
 
 One request that carries the signature may leave the browser. A second one is
 stopped, also when a redirect (307 or 308) asks for it; the run then ends as
-`login-unconfirmed`. The address the bank takes it at is not recorded, so the
-Worker looks for the signature in every request, in the forms that
-[`signatureFinder`](../../packages/collection/src/single-submit.ts) knows.
+`login-unconfirmed`. It may only go to `POST wg/v1/auth/login/fido2/start` on
+the bank's API host, where the bank took it on 2026-12-25. The Worker looks for
+the signature in every request, in the forms that
+[`signatureFinder`](../../packages/collection/src/single-submit.ts) knows, and
+stops it at any other address.
 
 A CAPTCHA, a one-time code or any page other than the home page ends the run, a
 notice of the bank included. Nothing is retried, and no notice is accepted.
@@ -116,7 +118,7 @@ first of them. A run is `partial` when only some units failed:
 | `login-form-unsupported` | The login page did not open or did not become ready, or the bank did not answer the press of its passkey link; no signature was asked for |
 | `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no signature; nothing was sent. [Recludat's table](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane) says what each status means. It is not asked again in the run |
 | `passkey-unavailable` | The passkey was not signed with for another reason; nothing was sent |
-| `verification-required` | The bank asked for a one-time code or showed a CAPTCHA |
+| `verification-required` | The bank asked for a further check, such as a one-time code or a phone call, or showed a CAPTCHA |
 | `login-unconfirmed` | The home page did not open; a signature may have been sent |
 | `balance-unavailable`, `activity-unavailable`, `points-unavailable` | The page did not open or its answer did not come |
 | `balance-unsupported`, `activity-unsupported`, `points-unsupported` | The answer is not in the observed form |
@@ -129,12 +131,13 @@ first of them. A run is `partial` when only some units failed:
    passkey to it: `<Worker ID>+passkey` in the item's `kogane` field.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `sumishin-sbi-bank`. Whether the bank accepts
-   the passkey from Browser Run is unknown until then. If the bank asks for more
-   verification, stop and keep the schedule disabled.
-3. Record from the trace which address takes the signature and which requests
-   follow until the home page. Limit the signature to that address and let the
-   limit to reading begin with it.
+   and request one `collect` for `sumishin-sbi-bank`. If the bank asks for more
+   verification, stop and keep the schedule disabled. It did on 2026-12-25 at
+   20:17 UTC, see
+   [the source page](../../docs/sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
+   Do not request another run until the owner has decided how to go on.
+3. Record from the trace which requests follow the signature until the home
+   page, and let the limit to reading begin with the signature.
 4. Check registration, publication, the balance and the 13 months in READ. Then
    enable the schedule. Report only counts, stages and closed codes.
 

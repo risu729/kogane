@@ -1,7 +1,8 @@
 // Functions executed in the bank's pages. Each is self contained: no import or
 // Worker closure may be referenced, even after bundling. None returns page text.
 
-/** Where the sign-in has led, or `false` while it is still going on. */
+/** Where the sign-in has led, or `false` while it is still going on. The bank's
+ * script gives the dialog of a further check the class `password-pane-class`. */
 export function arrival(): "home" | "challenge" | false {
   const visible = (selector: string) =>
     Array.from(document.querySelectorAll(selector)).some(
@@ -9,7 +10,7 @@ export function arrival(): "home" | "challenge" | false {
     );
   if (
     visible(
-      'iframe[title*="captcha" i], iframe[src*="captcha" i], iframe[src*="challenges.cloudflare.com"], input[autocomplete="one-time-code"]',
+      'iframe[title*="captcha" i], iframe[src*="captcha" i], iframe[src*="challenges.cloudflare.com"], input[autocomplete="one-time-code"], .password-pane-class',
     )
   )
     return "challenge";
