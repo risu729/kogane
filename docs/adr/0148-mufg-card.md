@@ -422,7 +422,10 @@ kept for seven days, and some personal data can still get into it:
 - a name, a shop or a card in running text that nothing names, neither there nor
   elsewhere on the page, such as a card's name in a heading;
 - a name or a shop of one or two characters outside its own place;
-- a name in mixed Latin letters without a label.
+- a name in mixed Latin letters without a label;
+- a value after a note in the same line, such as
+  `お名前 ※全角で入力してください 架空`, and one that ends like a label itself,
+  such as `普通口座`.
 
 The rules err on the side of removing: a sentence can lose the words before a
 name, and a short menu item the three lines after a label. They stay in this

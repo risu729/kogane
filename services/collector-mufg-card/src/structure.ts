@@ -48,7 +48,7 @@ export const HOSTS: ReadonlySet<string> = new Set(["www2.cr.mufg.jp", "www2.mufg
 const NAMES =
   "氏名|名前|名義人?|会員名|店名|店舗名|[先者社]名|カード名称?|銀行名|支店名|フリガナ|ふりがな|カナ";
 const PLACES =
-  "住所[0-9０-９]?|住まい|電話|携帯|TEL|メール|メールアドレス|e-?mail|address|生年月日|誕生日|勤務先|勤め先|職業|年収|国籍|続柄|番号|口座|金融機関|会社|支店|店舗|利用カード|利用先|届け?先|連絡先|送付先|引落先|振替先|支払先|支払方法|加盟店|利用店|利用者|使用者|契約者|姓|ID|ＩＤ|パスワード|password|暗証|合言葉|(?:認証|確認|セキュリティ)コード|name|holder|shop|merchant";
+  "金融機関名|勤務先名称?|建物名|ユーザー名|(?<![ァ-ヶー])(?:セイ|メイ)|秘密の質問(?:の(?:答え|回答))?|住所[0-9０-９]?|住まい|電話|携帯|TEL|メール|メールアドレス|e-?mail|address|生年月日|誕生日|勤務先|勤め先|職業|年収|国籍|続柄|番号|口座|金融機関|会社|支店|店舗|利用カード|利用先|届け?先|連絡先|送付先|引落先|振替先|支払先|支払方法|加盟店|利用店|利用者|使用者|契約者|姓|ID|ＩＤ|パスワード|password|暗証|合言葉|(?:認証|確認|セキュリティ)コード|name|holder|shop|merchant";
 /** Labels whose value says who, where or which card. */
 const PERSONAL = new RegExp(
   `${NAMES}|${PLACES}|名|氏|在留|銀行|客様情報|客さま情報|会員|本人|家族|店|先|都市|カード`,
@@ -64,13 +64,15 @@ const PLAIN_LABEL =
   /^[^0-9０-９]{1,20}(?:日|額|合計|残高|区分|回数|ポイント|期限|期間|状況|状態|種別|月|締切|コード|内容)(?: ?[（(][^()（）]{0,20}[)）])?$/u;
 /** Labels that a value can end with as well, such as a branch. */
 const AMBIGUOUS = /(?:会社|支店|店舗|カナ|姓)$/u;
-const ALONE = /^[ごお]?(?:利用|発行|カード発行|取扱|勤務|氏名|名前)? ?(?:会社|支店|店舗|カナ|姓)$/u;
+const ALONE =
+  /^[ごお]?(?:利用|発行|カード|カード発行|取扱|取引|引落|振替|登録|購入|勤務|氏名|名前)? ?(?:会社|支店|店舗|カナ|姓)$/u;
 /** A label without the marks of a form's field. */
 const bare = (text: string) => text.replace(/[*＊※【】［］[\]]|必須|任意/gu, "").trim();
 /** Whether a whole text is a label with a personal value. */
 const isPersonalLabel = (text: string, labels = LABEL) =>
   labels.test(bare(text)) && (!AMBIGUOUS.test(bare(text)) || ALONE.test(bare(text)));
-// Every repeat is bounded, so the time stays linear in the length of the text.
+// Every repeat is bounded and `outline` cuts each text at 300 characters, which
+// bounds the time.
 /** A label in running text: before a colon that is not one of a clock time, or
  * a word that is a label before a space or in brackets. */
 const INLINE = new RegExp(

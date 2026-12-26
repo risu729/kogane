@@ -279,6 +279,10 @@ test("a value that ends like a label or has a note is one", () => {
     ["td:お名前", "td:未登録です。"],
   ]);
   expect(said("お支払口座", "架空銀行 架空支店")).toEqual(["お支払口座", "<text>"]);
+  expect(said("お取引支店", "架空本町")).toEqual(["お取引支店", "<text>"]);
+  expect(said("金融機関名", "架空銀行")).toEqual(["金融機関名", "<text>"]);
+  expect(said("セイ", "カクウ")).toEqual(["セイ", "<text>"]);
+  expect(said("秘密の質問の答え：架空")).toEqual(["秘密の質問の答え：<text>"]);
   expect(said("お名前", "ヤマダ カナ")).toEqual(["お名前", "<text>"]);
   expect(said("パスワード", "エラーコード", "E0012")).toEqual([
     "パスワード",
