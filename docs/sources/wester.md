@@ -553,7 +553,7 @@ own button, then all 13 months with the same request. No row value was kept.
 - `サービス箇所` names the company. `内容` can say `利用` for an award as well
   as for a use, so only the sign tells them apart. `備考` was empty, a shop or a
   booking.
-- Only one row that added points offered `開く` under `内訳`. Its breakdown
+- Only rows that added points offered `開く` under `内訳`. The breakdown
   comes by another request when it is opened and was not part of the page. It
   was not looked at again.
 
