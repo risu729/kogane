@@ -7,11 +7,11 @@
 ## Runtime profile
 
 The `kogane-mufg-card-collector` Worker reads the MUFG card member pages with
-the `BROWSER` binding. Each login ID is one card and gets a browser session of
-its own, one after the other. There is no Container, Durable Object, saved login
-or stored browser state.
+the `BROWSER` binding. Each login ID is one card. A run signs in to one of them
+([ADR 0165](../../docs/adr/0165-one-account-per-run.md)). There is no Container,
+Durable Object, saved login or stored browser state.
 
-For each login the Worker opens the sign-in page, checks the form, records the
+The Worker opens the sign-in page, checks the form, records the
 `my-digital-connect` sign-in attempt, presses the button once, answers the
 dialog with the last four digits of the registered phone number, and presses its
 button once. The page itself then sends the password twice: in the background
@@ -38,14 +38,15 @@ link and month form. No payment, instalment, point or setting control is used.
 Nothing at the provider
 is retried.
 
-The Processor owns the schedule. The daily job runs at 08:15 JST
-(`15 23 * * *` in UTC); CORE 0178 seeded it disabled, and it was enabled on
-2026-12-26 UTC. A scheduled run reads the two newest confirmed
-months; a requested run (`runOperation`) reads every month offered. Both use the
-`SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait and each
-background check is limited to 20 seconds, and nothing new starts 9 minutes into
-a run. The wait for the vault, up to three minutes with its one repeat, counts.
-Logs contain counts, closed codes and a redacted trace.
+The Processor owns the schedule, with one daily job for each login:
+`mufg-card-3` at 06:45 JST, `mufg-card-2` at 07:30 and `mufg-card` at 08:15. The
+trigger value of the job says which card to read (`CARDS` in
+[`connections.ts`](src/connections.ts)). A scheduled run reads the two newest
+confirmed months; a requested run (`runOperation`) reads every month offered.
+Both use the `SCHEDULE_DB` lease. Only `GET /health` is public. Each page wait
+and each background check is limited to 20 seconds, and nothing new starts 9
+minutes into a run. The wait for the vault, up to three minutes with its one
+repeat, counts. Logs contain counts, closed codes and a redacted trace.
 
 ## The logins
 
@@ -67,15 +68,13 @@ of what it releases:
 The alias is `card-` and sixteen lowercase letters, chosen at random once and
 **never changed or given to another card**. It is not derived from the login ID,
 which the owner can change. When the vault gives no login, or any login is not
-usable, no browser starts: a card left out silently would look collected.
+usable, no browser starts: a card left out silently would look collected. The
+same holds for a login whose card no job reads. To add a login, first add its
+job and the SHA-256 of its alias to `CARDS`.
 
 The vault does not mention an item that is not released to this Worker or whose
-address does not match. Such a card is missing without a failed unit, so the
-number of cards is compared once, in the first production check.
-
-`HELD_CARD` in [`wrangler.jsonc`](wrangler.jsonc) is the SHA-256 of the alias of
-a card that no run signs in to, or empty
-([why](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold)).
+address does not match. The job of such a card fails as `configuration-invalid`;
+the other jobs go on.
 
 ## What gets stored
 
@@ -106,26 +105,25 @@ the alias as scope:
 | `unconfirmed-usage`    | The unconfirmed month says `ご請求はございません。`                                 | It lists a dated line                |
 
 Anything else is `unreadable`. A check never fails a unit. A verification that
-the unconfirmed month asks for, or a cut connection there, still ends the run:
-the other logins are `not-attempted`, and the trace has the code.
+the unconfirmed month asks for, or a cut connection there, is only in the trace.
 
 ## What a failed unit says
 
-| Code                                         | Meaning                                                                                     | Other logins |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------ |
-| `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no login ([what each means](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)) (unit `connections`) | None starts |
-| `configuration-invalid` | A login has no usable alias, ID, password or phone digits, two share one, there are more than eight, or `HELD_CARD` fits none (unit `connections`) | None starts |
-| `browser-unavailable`                        | No Browser Run session                                                                      | Not tried    |
-| `login-form-unsupported`                     | The form or the dialog is not the observed one; nothing further was sent                    | Not tried    |
-| `login-rejected`                             | The page showed the provider's reason for refusing the ID, password or phone digits, and asked for no code         | Continue     |
-| `login-unconfirmed`                          | A check had no usable answer, or the page shows neither a member page nor a reason          | Not tried    |
-| `verification-required`                      | A CAPTCHA, or a page or a refusal that speaks of a code or an identity check                | Not tried    |
-| `access-refused`                             | The provider's page says that it detected something improper and cut the connection. The run does nothing about it | Not tried    |
-| `on-hold` | The card is `HELD_CARD`, so the run did not sign in to it | Continue |
-| `navigation-failed`                          | A page after the sign-in did not open, or shows another month                               | Continue     |
-| `inquiry-unsupported`                        | A page has another layout or a value the reader refuses, for example a foreign purchase     | Continue     |
-| `total-mismatch`                             | The lines of a month do not add up to its bill                                              | Continue     |
-| `run-deadline`, `not-attempted`              | Out of time, or an earlier failure stopped the run or this card's months                    | Not tried    |
+| Code                                         | Meaning                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `login-none`, `login-missing`, `login-unsupported`, `login-refused`, `login-disconnected`, `login-unavailable` | The vault gave no login ([what each means](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)) (unit `connections`) |
+| `configuration-invalid` | A login has no usable alias, ID, password or phone digits, two share one, there are more than eight, or the login of this job is missing (unit `connections`) |
+| `login-unassigned` | No job reads one of the logins (unit `connections`) |
+| `browser-unavailable`                        | No Browser Run session                                                                      |
+| `login-form-unsupported`                     | The form or the dialog is not the observed one; nothing further was sent                    |
+| `login-rejected`                             | The page showed the provider's reason for refusing the ID, password or phone digits, and asked for no code         |
+| `login-unconfirmed`                          | A check had no usable answer, or the page shows neither a member page nor a reason          |
+| `verification-required`                      | A CAPTCHA, or a page or a refusal that speaks of a code or an identity check                |
+| `access-refused`                             | The provider's page says that it detected something improper and cut the connection. The run does nothing about it |
+| `navigation-failed`                          | A page after the sign-in did not open, or shows another month                               |
+| `inquiry-unsupported`                        | A page has another layout or a value the reader refuses, for example a foreign purchase     |
+| `total-mismatch`                             | The lines of a month do not add up to its bill                                              |
+| `run-deadline`, `not-attempted`              | Out of time, or an earlier failure stopped this card's months                    |
 
 ### The structure of a page that was not understood
 
@@ -135,8 +133,8 @@ also writes a `collector-trace` line with `kind: "structure"`
 It keeps the page's own words. [`structure.ts`](src/structure.ts) removes
 personal data and every number from them first.
 
-- `login` counts the logins in the order of the vault. `at` names the step,
-  `overview-refused` or `month-refused`, and `code` the failure.
+- `at` names the step, `overview-refused` or `month-refused`, and `code` the
+  failure.
 - `part` is what a page function did not find as expected, such as `card`.
   `refused` counts the parts the reader refuses, such as `note` or
   `day-after-payment`. It is empty when only the parts together are refused, for
@@ -173,7 +171,7 @@ personal data and every number from them first.
 A `login-rejected` writes no such line, because the page stated its reason.
 
 A `login-rejected` is not tried again within a run, but the next scheduled run
-tries it. Disable the schedule until the owner has corrected the vault item,
+tries it. Disable the job until the owner has corrected the vault item,
 because repeated wrong passwords can lock the login.
 
 ## First production check
@@ -188,15 +186,16 @@ because repeated wrong passwords can lock the login.
    new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `mufg-card`. The first one, on 2026-12-26,
-   showed that a sign-in from Browser Run is accepted, but did not read every
-   card
+   and request one collection for `mufg-card` and each `job`, one at a time and
+   well apart. The first one, on
+   2026-12-26, showed that a sign-in from Browser Run is accepted, but did not
+   read every card
    ([what it found](../../docs/sources/mufg-card.md#2026-12-26-utc--first-collection)).
-   If the provider asks for a verification, stop and keep the schedule disabled.
-3. Check that the run has one `overview:` unit for each of the owner's cards.
-   Check registration, publication and the balances and usage in READ, and that
-   each alias has the bills of the card it was given to. Then enable the
-   schedule. Report only counts, stages and closed codes.
+   If the provider asks for a verification, stop and keep the job disabled.
+3. Check that the runs together have one `overview:` unit for each of the
+   owner's cards. Check registration, publication and the balances and usage in
+   READ, and that each alias has the bills of the card it was given to. Then
+   enable the jobs. Report only counts, stages and closed codes.
 
 ## Local verification
 

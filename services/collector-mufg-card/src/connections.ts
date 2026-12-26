@@ -7,25 +7,31 @@ export interface Connection {
   userId: string;
   password: string;
   phoneLast4: string;
-  /** No run signs in to a card on hold; it only names the card. */
-  held?: true;
 }
 
-/** Marks the card whose alias has this SHA-256. A hold that fits no login is null,
- * because the card it was meant for would be signed in to. */
-export async function withHold(
+/** The card each job of config/alarm-jobs.json reads (ADR 0165): the job's
+ * trigger, and the SHA-256 of the card's alias. */
+export const CARDS: Readonly<Record<string, string>> = {
+  "15 23 * * *": "5e949167821921638eddd2655517ce2af72badab913de98210cf40c2d57a3b37",
+  "30 22 * * *": "e117ee3d9f86b578a6ed107df44848086f38c0b462b520b82ead75f28d4437a9",
+  "45 21 * * *": "ed9201f04e3f903d9fdb89a97f8a78368ae15b9c2fbff25c2d2ff43bb6e4c5cc",
+};
+
+/** The login of the job with this trigger. A login that no job reads stops every
+ * job: its card would otherwise stay uncollected without a sign of it. */
+export async function connectionOf(
   connections: readonly Connection[],
-  heldCard: string,
-): Promise<Connection[] | null> {
-  if (heldCard === "") return [...connections];
-  const marked = await Promise.all(
-    connections.map(async (connection): Promise<Connection> =>
-      (await sha256Hex(new TextEncoder().encode(connection.card))) === heldCard
-        ? { ...connection, held: true }
-        : connection,
-    ),
+  cards: Readonly<Record<string, string>>,
+  cron: string,
+): Promise<Connection | "login-unassigned" | "configuration-invalid"> {
+  const assigned = await Promise.all(
+    connections.map(async (connection) => {
+      const alias = await sha256Hex(new TextEncoder().encode(connection.card));
+      return { connection, crons: Object.keys(cards).filter((key) => cards[key] === alias) };
+    }),
   );
-  return marked.some((connection) => connection.held) ? marked : null;
+  if (assigned.some(({ crons }) => crons.length === 0)) return "login-unassigned";
+  return assigned.find(({ crons }) => crons.includes(cron))?.connection ?? "configuration-invalid";
 }
 
 const MAX_CONNECTIONS = 8;

@@ -315,6 +315,13 @@ fail until a step is done.
   migrations that seed schedules or references, and requires a
   `provider_maintenance_references` row for every scheduled source, so extend it
   to apply the new migration.
+- One run signs in to one account
+  ([ADR 0165](adr/0165-one-account-per-run.md); owner, 2026-12-26 21:05 UTC). A
+  source with several logins gets one job for each in `config/alarm-jobs.json`,
+  with its own time and `cron`, and a collection request names the job. The run
+  finds its login by a value that is safe in a public repository, never by the
+  vault's order. A login that no job reads fails visibly. A login that shows
+  several cards stays one job.
 - Maintenance windows: record what the route check found about maintenance in
   `docs/sources/<source>.md`, and add the source's
   `provider_maintenance_references` row in the migration that seeds its
@@ -401,6 +408,7 @@ These hold in addition to the issue's own criteria.
       (the issue names the overlaps).
 - [ ] No amount, name, account, card or member number, cookie or token is in
       the repository, an issue, a PR or a log.
+- [ ] A run signs in to one login, and each login of the source has its own job.
 - [ ] The login is recorded with `recordProviderLogin` before it is submitted.
       When the provider mailed a login notice for the requested collection (look
       in Fumi), `services/processor/src/login-notice.ts` matches it

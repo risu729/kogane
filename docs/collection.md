@@ -366,7 +366,10 @@ unpaged; the fields below are its. The rules, as the code applies them:
   about 20 seconds later, is such a receipt: its code stays under `lastRun`
   and the job reads `ok`, also before that run's parses publish on a later
   Processor tick. A re-authentication request stores nothing and fails, so it
-  does not recover it; a failed or partial run does not either.
+  does not recover it; a failed or partial run does not either. Neither does
+  any run when the source has a job for each of several accounts
+  ([ADR 0165](adr/0165-one-account-per-run.md)), because a run does not say
+  which job it belongs to.
 - `failuresSinceSuccess` counts the receipts after the newest one that
   completed or was recovered, from the newest 101 (a running newest receipt
   is skipped, so the edge receipt can still end an exact count), and says
@@ -385,7 +388,8 @@ unpaged; the fields below are its. The rules, as the code applies them:
   `run_not_successful`, `not_parse_eligible`, `parse_pending`, ...). A
   published parse with no observation (#450) is published and not listed.
 - `uncollectedUse`, on a job whose source has
-  [usage checks](#usage-checks-adr-0152), lists those that do not read unused:
+  [usage checks](#usage-checks-adr-0152), lists those that do not read unused,
+  for a source with several jobs those of all its accounts on each of them:
   `in_use` (until a run reads it as unused), `unreadable` (the newest run could
   not tell), or `overdue` (none could tell for more than 35 Asia/Tokyo days, or
   ever), with `checkedAt` and the issue to take up. The summary names the checks
@@ -1030,15 +1034,16 @@ the balance page for products no parser reads.
 ### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
 
 The [Worker](../services/collector-mufg-card/README.md) reads its logins from
-[Recludat](adr/0160-collector-logins-from-recludat.md), signs in once per login
-ID, each with a fresh Browser Run session, and reads the
+[Recludat](adr/0160-collector-logins-from-recludat.md), signs in to one of them
+with a fresh Browser Run session, and reads the
 [member inquiry](sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months).
-One login ID is one card. The daily job runs at 08:15 JST; CORE 0178 seeded it
-disabled, and it was enabled on 2026-12-26 UTC. A
-challenge, an unclear sign-in or a page that says the provider cut the
-connection stops the run before the next login.
+One login ID is one card and has one daily job
+([ADR 0165](adr/0165-one-account-per-run.md)): `mufg-card-3` at 06:45,
+`mufg-card-2` at 07:30 and `mufg-card` at 08:15 JST. CORE 0178 and 0195 seeded
+them disabled.
 
-Source `mufg-card` and producer `collector-mufg-card` publish, per card alias,
+Source `mufg-card` and producer `collector-mufg-card` publish, for the alias of
+the run's card,
 `overview/{alias}.json` (`billing-overview`) and one
 `confirmed/{alias}/YYYY-MM.json` (`confirmed-usage`) per month with a bill. A
 scheduled run reads the two newest confirmed months, a requested run every month

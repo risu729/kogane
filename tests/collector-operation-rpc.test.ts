@@ -15,12 +15,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreSourceId } from "../packages/application/src/collection/descriptors.ts";
+import { connectionFor } from "../packages/application/src/index.ts";
 import { OPERATION_CONNECTIONS } from "../packages/collection/src/operation-rpc.ts";
 import { readDeployOrder } from "../mise-tasks/_lib/deploy-order.ts";
 import { REPO_ROOT } from "../scripts/config-bootstrap.ts";
 import { parseJsonc } from "../scripts/jsonc.ts";
 import { collectorBindingName } from "../services/processor/src/collector-binding.ts";
-import { connectionFor } from "../services/processor/src/operations/dispatch.ts";
 import * as globalpass from "../services/collector-globalpass/src/shared-collection.ts";
 import * as mizuho from "../services/collector-mizuho/src/storage.ts";
 import * as mobileSuica from "../services/collector-mobile-suica/src/shared-run.ts";
@@ -28,6 +28,7 @@ import * as moneyforward from "../services/collector-moneyforward/src/shared-col
 import * as myjcb from "../services/collector-myjcb/src/shared-collection.ts";
 import * as prestiaBank from "../services/collector-prestia-bank/src/storage.ts";
 import * as epos from "../services/collector-epos/src/storage.ts";
+import { CARDS } from "../services/collector-mufg-card/src/connections.ts";
 import * as mufgCard from "../services/collector-mufg-card/src/storage.ts";
 import * as recruit from "../services/collector-recruit/src/inquiry.ts";
 import * as yodobashi from "../services/collector-yodobashi/src/storage.ts";
@@ -106,12 +107,33 @@ describe("operation connections", () => {
     ).toEqual(connections.map((entry) => [entry.connectionId, entry.terminalSource]));
   });
 
-  test("each CORE source has at most one connection per action, and every connection is reachable", () => {
+  test("the My Digital Connect Worker has one card for each trigger", () => {
+    const crons = OPERATION_CONNECTIONS.filter(
+      (entry) => entry.workspace === "collector-mufg-card",
+    ).map((entry) => entry.cron);
+    expect(Object.keys(CARDS).sort()).toEqual([...new Set(crons)].sort());
+    const cards = Object.values(CARDS);
+    expect(new Set(cards).size).toBe(crons.length);
+    for (const card of cards) expect(card).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  test("every connection is reached by its source, action and job; a source with several needs the job", () => {
     for (const connection of OPERATION_CONNECTIONS) {
       const core = coreSourceId(connection.terminalSource);
       expect(core).not.toBeNull();
-      expect(connectionFor(OPERATION_CONNECTIONS, core, connection.action)).toBe(connection);
+      expect(
+        connectionFor(OPERATION_CONNECTIONS, core, connection.action, connection.connectionId),
+      ).toBe(connection);
+      const alone =
+        OPERATION_CONNECTIONS.filter(
+          (entry) =>
+            entry.action === connection.action && coreSourceId(entry.terminalSource) === core,
+        ).length === 1;
+      expect(connectionFor(OPERATION_CONNECTIONS, core, connection.action)).toBe(
+        alone ? connection : null,
+      );
     }
+    expect(connectionFor(OPERATION_CONNECTIONS, "sony-bank", "collect", "myjcb")).toBeNull();
     // Sources with no unattended collector are not guessed onto one.
     expect(connectionFor(OPERATION_CONNECTIONS, "smbc-bank", "collect")).toBeNull();
     expect(connectionFor(OPERATION_CONNECTIONS, "v-point-pay", "collect")).toBeNull();

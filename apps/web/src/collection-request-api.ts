@@ -56,12 +56,12 @@ export function collectionRequestKey(): string {
 }
 
 /**
- * Stores a collection request for a CORE source. The window is today's date:
- * the collector runs its connection's daily scope and the window is stored,
- * not applied (ADR 0048).
+ * Stores a collection request for one schedule job of a CORE source. The window
+ * is today's date: the collector runs its connection's daily scope and the
+ * window is stored, not applied (ADR 0048).
  */
 export async function postCollectionRequest(
-  source: string,
+  target: { source: string; job: string },
   idempotencyKey: string,
   now: Date = new Date(),
 ): Promise<AcceptedCollection> {
@@ -72,7 +72,12 @@ export async function postCollectionRequest(
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ source, requestedScope: { from: today, to: today }, idempotencyKey }),
+      body: JSON.stringify({
+        source: target.source,
+        job: target.job,
+        requestedScope: { from: today, to: today },
+        idempotencyKey,
+      }),
     });
   } catch {
     throw new CollectionRequestError(0, null);

@@ -1955,35 +1955,35 @@ is `413 raw_too_large` before it is read
 ([ADR 0081, amendment of 2026-11-07](adr/0081-ui-parity-through-mcp.md#amendment-2026-11-07-raw-evidence-bytes-over-mcp)).
 
 `kogane.schedules.read` takes `{ detail? }`. With `detail: "summary"` (the
-default; ADR 0123) it answers one line per job (id, source, kind, enabled,
-supported, next run, reservation, `dispatch` — its `collectionRequest`'s, null
-when no collector serves one, absent when the snapshot does not say —, and its
-newest occurrence's nominal time, status and failure code), each source's
-maintenance reference status with its count of rules, and the held leases,
-shaped by `scheduleSnapshotSummary`
+default; ADR 0123) it answers one line per job (id, source where it is not the
+id, kind, enabled, supported, next run, reservation, `dispatch` — its
+`collectionRequest`'s, null when no collector serves one, absent when the
+snapshot does not say —, and its newest occurrence's nominal time, status and
+failure code), each source's maintenance reference status with its count of
+rules, and the held leases, shaped by `scheduleSnapshotSummary`
 (`packages/collection/src/schedule-model.ts`), which `GET /api/ops/v1/schedules`
 applies to the same snapshot. With `detail: "full"` it answers the schedules
 page (each job's `collectionRequest` included: the CORE source a
 `kogane.ops.collection.request` names for it and whether the Processor would
 dispatch it, [schedules](schedules.md#収集を依頼-collection-request)): the
 Processor's snapshot that `GET /api/ops/v1/schedules` relays, read with no
-operator or agent header. The page is the
-operator's. Its jobs and maintenance windows are schedule settings, so the tool
-needs `schedules.read`, the capability of `kogane.schedules.maintenance.read`,
-with `scopes.scheduleSources` `"*"`. Its occurrences (each job's `latest` among
-them) also carry the collection run ids (`runIds`) and the evidence browser's
-run ids (`runLinks[].evidenceId`, `r_<n>`) of every source, and it lists the
-held execution leases (`leaseRef`, `startedAt`): what `schedules.read` alone
-never reaches ([ADR 0046](adr/0046-agent-maintenance-windows.md), "no run or
-evidence ids", no lease state). So the tool also needs `evidence.read` with
-`sources` and `accounts` `"*"`, the evidence pages' authority. A missing
-capability is `403 unauthorized` (`capability:schedules.read`,
-`capability:evidence.read`); a narrower scope `403 evidence_restricted`
-(`scope:scheduleSource`, `scope:source`, `scope:account`). A `leaseRef` read
-here releases nothing: the release stays the operator's. A refusal from the
-Processor is its status and code, as the route relays it; an unreachable
-Processor is `503 scheduling_unavailable`. While `SCHEDULES_ENABLED` is off the
-tool is neither listed nor callable.
+operator or agent header. The page is the operator's. Its jobs and maintenance
+windows are schedule settings, so the tool needs `schedules.read`, the
+capability of `kogane.schedules.maintenance.read`, with `scopes.scheduleSources`
+`"*"`. Its occurrences (each job's `latest` among them) also carry the
+collection run ids (`runIds`) and the evidence browser's run ids
+(`runLinks[].evidenceId`, `r_<n>`) of every source, and it lists the held
+execution leases (`leaseRef`, `startedAt`): what `schedules.read` alone never
+reaches ([ADR 0046](adr/0046-agent-maintenance-windows.md), "no run or evidence
+ids", no lease state). So the tool also needs `evidence.read` with `sources` and
+`accounts` `"*"`, the evidence pages' authority. A missing capability is
+`403 unauthorized` (`capability:schedules.read`, `capability:evidence.read`); a
+narrower scope `403 evidence_restricted` (`scope:scheduleSource`,
+`scope:source`, `scope:account`). A `leaseRef` read here releases nothing: the
+release stays the operator's. A refusal from the Processor is its status and
+code, as the route relays it; an unreachable Processor is
+`503 scheduling_unavailable`. While `SCHEDULES_ENABLED` is off the tool is
+neither listed nor callable.
 
 Every MCP client holds the whole-store grant
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)), so each of

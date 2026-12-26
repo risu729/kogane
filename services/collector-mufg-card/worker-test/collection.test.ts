@@ -13,6 +13,14 @@ import { monthView, overviewView } from "../test/markup";
 /** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
 const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
 const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
+/** Two jobs, one for each login of the vault in vitest.config.ts. */
+const FIRST = "0 1 * * *";
+const SECOND = "0 2 * * *";
+const hash = (alias: string) => sha256Hex(new TextEncoder().encode(alias));
+const cards = {
+  [FIRST]: await hash("card-syntheticfixture"),
+  [SECOND]: await hash("card-syntheticseconds"),
+};
 
 const launched = async (): Promise<MemberSession> => ({
   signIn: async () => {},
@@ -49,12 +57,12 @@ test("the health response carries no binding or credential", async () => {
 });
 
 test.each([
-  [false, 6],
-  [true, 8],
+  [false, 3],
+  [true, 4],
 ])("with every month %s it stores %d verifiable captures and logs no value", async (every, n) => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
-    const result = await alarmCollection(env, "", 0, every, { launch: launched });
+    const result = await alarmCollection(env, FIRST, 0, every, { cards, launch: launched });
     expect(result).toMatchObject({ status: "completed", failureCode: null });
     const manifest = await terminalOf(result);
     expect(manifest).toMatchObject({
@@ -73,30 +81,34 @@ test.each([
   }
 });
 
-test("each login gets a session of its own, and a rejected one leaves the other", async () => {
+test.each([
+  [FIRST, "syntheticuserone", "card-syntheticfixture"],
+  [SECOND, "syntheticusertwo", "card-syntheticseconds"],
+])("the job %s signs in to one login only", async (cron, userId, card) => {
   const seen: string[] = [];
-  const result = await alarmCollection(env, "", 0, false, {
-    launch: async (_browser, connection) => {
-      seen.push(connection.userId);
-      return {
-        ...(await launched()),
-        signIn: async () => {
-          if (seen.length === 1) throw new MufgCardFailure("login-rejected");
-        },
-      };
-    },
-  });
-  expect(seen).toEqual(["syntheticuserone", "syntheticusertwo"]);
-  expect(result.status).toBe("completed");
-  const manifest = await terminalOf(result);
-  expect(manifest.providerOutcome).toBe("partial");
-  expect(
-    manifest.units.flatMap((unit) =>
-      unit.safeErrorCode ? [[unit.unitKey, unit.safeErrorCode]] : [],
-    ),
-  ).toEqual([["overview:card-syntheticfixture", "login-rejected"]]);
+  const signIn = vi.fn(async () => {});
+  const run = async () =>
+    alarmCollection(env, cron, 0, false, {
+      cards,
+      launch: async (_browser, connection) => {
+        seen.push(connection.userId);
+        return { ...(await launched()), signIn };
+      },
+    });
+  const manifest = await terminalOf(await run());
+  expect(manifest.providerOutcome).toBe("success");
+  expect(manifest.units.map((unit) => unit.unitKey.split(":")[1])).toEqual([card, card, card]);
+  // A refused sign-in fails this job and tries no other login.
+  signIn.mockRejectedValueOnce(new MufgCardFailure("login-rejected"));
+  const refused = await run();
+  expect(refused).toMatchObject({ status: "failed", failureCode: "collection_failed" });
+  expect(seen).toEqual([userId, userId]);
+  const failed = await terminalOf(refused);
+  expect(failed.units).toEqual([
+    expect.objectContaining({ unitKey: "overview:" + card, safeErrorCode: "login-rejected" }),
+  ]);
   // The run id is random hexadecimal, so it can hold any short number by chance.
-  expect(JSON.stringify(manifest).replaceAll(manifest.runId, "")).not.toMatch(
+  expect(JSON.stringify(failed).replaceAll(failed.runId, "")).not.toMatch(
     /syntheticuser|syntheticpass|7391/u,
   );
 });
@@ -118,8 +130,32 @@ test("a login that is not given or not usable starts no browser", async () => {
       { LOGIN: vault([usable, { ...usable, username: "other", fields: {} }]) },
       "configuration-invalid",
     ],
+    // The job's own login is gone.
+    [
+      {
+        LOGIN: vault([{ ...usable, fields: { ...usable.fields, card: "card-syntheticseconds" } }]),
+      },
+      "configuration-invalid",
+    ],
+    // No job reads the second login.
+    [
+      {
+        LOGIN: vault([
+          usable,
+          {
+            ...usable,
+            username: "other",
+            fields: { card: "card-syntheticunknown", phoneLast4: "7391" },
+          },
+        ]),
+      },
+      "login-unassigned",
+    ],
   ] as const) {
-    const result = await alarmCollection({ ...env, ...changed }, "", 0, false, { launch });
+    const result = await alarmCollection({ ...env, ...changed }, FIRST, 0, false, {
+      cards,
+      launch,
+    });
     expect(result.status).toBe("failed");
     const manifest = await terminalOf(result);
     expect(manifest.units).toEqual([
@@ -127,41 +163,6 @@ test("a login that is not given or not usable starts no browser", async () => {
     ]);
   }
   expect(launch).not.toHaveBeenCalled();
-});
-
-test.each([
-  ["card-syntheticfixture", "syntheticusertwo"],
-  ["card-syntheticseconds", "syntheticuserone"],
-])("no run signs in to the card on hold, %s", async (card, read) => {
-  const HELD_CARD = await sha256Hex(new TextEncoder().encode(card));
-  for (const everyMonth of [false, true]) {
-    const seen: string[] = [];
-    const result = await alarmCollection({ ...env, HELD_CARD }, "", 0, everyMonth, {
-      launch: async (_browser, connection) => {
-        seen.push(connection.userId);
-        return launched();
-      },
-    });
-    expect(seen).toEqual([read]);
-    expect(result.status).toBe("completed");
-    const manifest = await terminalOf(result);
-    expect(manifest.providerOutcome).toBe("partial");
-    expect(manifest.units.filter((unit) => unit.safeErrorCode)).toEqual([
-      expect.objectContaining({ unitKey: "overview:" + card, safeErrorCode: "on-hold" }),
-    ]);
-  }
-});
-
-test("a hold that fits no login starts no browser", async () => {
-  const launch = vi.fn(launched);
-  const HELD_CARD = await sha256Hex(new TextEncoder().encode("card-syntheticunknown"));
-  const manifest = await terminalOf(
-    await alarmCollection({ ...env, HELD_CARD }, "", 0, false, { launch }),
-  );
-  expect(launch).not.toHaveBeenCalled();
-  expect(manifest.units).toEqual([
-    expect.objectContaining({ unitKey: "connections", safeErrorCode: "configuration-invalid" }),
-  ]);
 });
 
 test("the wait for the vault counts towards the time limit of the run", async () => {
@@ -174,20 +175,21 @@ test("the wait for the vault counts towards the time limit of the run", async ()
       },
     };
     const launch = vi.fn(launched);
-    const result = await alarmCollection({ ...env, IDENTITY: slow }, "", 0, false, { launch });
+    const result = await alarmCollection({ ...env, IDENTITY: slow }, FIRST, 0, false, {
+      cards,
+      launch,
+    });
     expect(launch).not.toHaveBeenCalled();
     const manifest = await terminalOf(result);
-    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual([
-      "run-deadline",
-      "not-attempted",
-    ]);
+    expect(manifest.units.map((unit) => unit.safeErrorCode)).toEqual(["run-deadline"]);
   } finally {
     vi.useRealTimers();
   }
 });
 
 test("a write failure yields no reference to an unwritten terminal", async () => {
-  const result = await alarmCollection(env, "", 0, false, {
+  const result = await alarmCollection(env, FIRST, 0, false, {
+    cards,
     launch: launched,
     persist: async () => {
       throw new Error("private");

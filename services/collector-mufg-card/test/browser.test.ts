@@ -200,7 +200,7 @@ test("one sign-in with the phone digits reads the overview, the bills and the op
   const startedAt = new Date().toISOString();
   const run = await collect(
     startedAt,
-    [connection],
+    connection,
     () =>
       open(async () => {
         expect(posts).toEqual([]);
@@ -226,19 +226,17 @@ test("one sign-in with the phone digits reads the overview, the bills and the op
   const { card } = connection;
   expect(run).toEqual({
     closeFailed: false,
-    cards: [
-      {
-        card,
-        overview: { body: JSON.stringify({ card, ...overviewView() }) },
-        months: ["2096-02", "2096-01"].map((month) => ({
-          month,
-          result: { body: expect.any(String) },
-        })),
-        checks: { otherMethods: "unused", revolving: "unused", unconfirmed: "unused" },
-      },
-    ],
+    card: {
+      card,
+      overview: { body: JSON.stringify({ card, ...overviewView() }) },
+      months: ["2096-02", "2096-01"].map((month) => ({
+        month,
+        result: { body: expect.any(String) },
+      })),
+      checks: { otherMethods: "unused", revolving: "unused", unconfirmed: "unused" },
+    },
   });
-  const [first] = run.cards[0]!.months;
+  const [first] = run.card.months;
   expect(JSON.parse((first!.result as { body: string }).body)).toEqual({ card, ...monthView() });
   expect(structures).toEqual([]);
   const log = traceText(lines);
@@ -433,7 +431,7 @@ test("an inquiry page that does not open is not read", async () => {
   }
 }, 60_000);
 
-test("a code asked for in words stops the other logins too", async () => {
+test("a code asked for in words is reported as a check", async () => {
   const text = "<p>本人確認</p><p>認証コードを入力してください</p>";
   const kept = pages;
   for (const change of [
@@ -491,7 +489,7 @@ test("the provider's notice of a cut connection is told apart from an unknown pa
   await other.close();
 }, 60_000);
 
-test("a CAPTCHA that a press puts into the page stops the other logins too", async () => {
+test("a CAPTCHA that a press puts into the page is reported as a check", async () => {
   pages[INQUIRY + "index.html"] =
     overviewPage() +
     `<script>
@@ -603,8 +601,8 @@ describe("a confirmed month", () => {
     const [, place, count, installment, amount] = line;
     const row = usageRow(["2096/1/4", place!, count!, installment!, amount!, "０１月分"]);
     months["209602"] = detailPage("209602", one(row));
-    const run = await collect(new Date().toISOString(), [connection], () => open(), false);
-    const { result } = run.cards[0]!.months[0]!;
+    const run = await collect(new Date().toISOString(), connection, () => open(), false);
+    const { result } = run.card.months[0]!;
     expect("body" in result && JSON.parse(result.body).rows).toEqual([
       ["2096/1/4", place, count, installment, amount, "０１月分", "", "", "", ""],
     ]);
@@ -619,8 +617,8 @@ describe("a confirmed month", () => {
       ["1,200円", false],
     ] as const) {
       months["209602"] = detailPage("209602", { rows, total });
-      const run = await collect(new Date().toISOString(), [connection], () => open(), false);
-      const { result } = run.cards[0]!.months[0]!;
+      const run = await collect(new Date().toISOString(), connection, () => open(), false);
+      const { result } = run.card.months[0]!;
       if (!stored) expect(result).toEqual({ error: "total-mismatch" });
       else
         expect("body" in result && JSON.parse(result.body).rows).toEqual([
@@ -759,8 +757,8 @@ describe("a page that is not understood", () => {
           '<td class="bare"',
         ),
     });
-    const run = await collect(new Date().toISOString(), [connection], () => open(), false);
-    expect(run.cards[0]!.months[0]).toEqual({
+    const run = await collect(new Date().toISOString(), connection, () => open(), false);
+    expect(run.card.months[0]).toEqual({
       month: "2096-02",
       result: { error: "inquiry-unsupported" },
     });

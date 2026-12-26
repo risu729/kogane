@@ -17,7 +17,7 @@ export type Failure =
   | "inquiry-unsupported"
   | "total-mismatch"
   | "run-deadline"
-  | "on-hold"
+  | "login-unassigned"
   | "not-attempted";
 
 export type Captured = { body: string } | { error: Failure };
@@ -27,17 +27,6 @@ export class MufgCardFailure extends Error {
     super(code);
   }
 }
-
-/** Codes after which no other login is tried. The others say something about
- * one login only: the provider refused it, or one of its pages is new. */
-const STOP: ReadonlySet<Failure> = new Set([
-  "browser-unavailable",
-  "login-form-unsupported",
-  "login-unconfirmed",
-  "verification-required",
-  "access-refused",
-  "run-deadline",
-]);
 
 /** How many confirmed months a scheduled run reads. A month does not change
  * once its bill is confirmed; the second one covers a day that failed. */
@@ -99,13 +88,10 @@ export interface CardResult {
   months: { month: string; result: Captured }[];
   /** Why the month list could not be read, when the overview could. */
   listError?: Failure;
-  /** Why the unconfirmed month could not be read. No unit fails for it, but a
-   * challenge or a cut connection there still ends the run. */
-  checkError?: Failure;
   checks: CardChecks;
 }
 export interface Collection {
-  cards: CardResult[];
+  card: CardResult;
   closeFailed: boolean;
 }
 
@@ -156,9 +142,7 @@ async function readCard(
     unconfirmed: "unreadable",
   };
   const result: CardResult = { card, overview: { error: "not-attempted" }, months: [], checks };
-  /** Keeps what was read when a later page fails. A challenge, a
-   * cut connection or the deadline still ends the whole run, but only after this
-   * card is recorded. */
+  /** Keeps what was read when a later page fails. */
   const attempt = async <T>(
     fallback: Failure,
     task: () => Promise<T>,
@@ -233,7 +217,7 @@ async function readCard(
       : answers.length > 0 && answers.every((answer) => answer === "unused")
         ? "unused"
         : "unreadable";
-  } else result.checkError = unconfirmed.error;
+  }
   return result;
 }
 
@@ -246,17 +230,10 @@ function failedCard(card: string, error: Failure): CardResult {
   };
 }
 
-function stops(result: CardResult): boolean {
-  return [result.overview, ...result.months.map((entry) => entry.result)]
-    .flatMap((entry) => ("error" in entry ? [entry.error] : []))
-    .concat(result.listError ?? [], result.checkError ?? [])
-    .some((error) => STOP.has(error));
-}
-
-/** One sign-in per login, one login after the other, nothing retried. */
+/** One sign-in, nothing retried. */
 export async function collect(
   startedAt: string,
-  connections: readonly Connection[],
+  connection: Connection,
   launch: (connection: Connection) => Promise<MemberSession>,
   everyMonth: boolean,
   now: () => number = Date.now,
@@ -267,35 +244,25 @@ export async function collect(
     signal?.throwIfAborted();
     if (now() >= deadline) throw new MufgCardFailure("run-deadline");
   };
-  const cards: CardResult[] = [];
   let closeFailed = false;
-  let stopped = false;
-  for (const connection of connections) {
-    if (connection.held || stopped) {
-      cards.push(failedCard(connection.card, connection.held ? "on-hold" : "not-attempted"));
-      continue;
-    }
-    let session: MemberSession | undefined;
-    let result: CardResult;
-    try {
-      proceed();
-      session = await launch(connection);
-      result = await readCard(connection, session, everyMonth, proceed);
-    } catch (error) {
-      signal?.throwIfAborted();
-      result = failedCard(connection.card, code(error, "login-unconfirmed"));
-    } finally {
-      if (session) {
-        try {
-          await session.close();
-        } catch {
-          closeFailed = true;
-        }
+  let session: MemberSession | undefined;
+  let card: CardResult;
+  try {
+    proceed();
+    session = await launch(connection);
+    card = await readCard(connection, session, everyMonth, proceed);
+  } catch (error) {
+    signal?.throwIfAborted();
+    card = failedCard(connection.card, code(error, "login-unconfirmed"));
+  } finally {
+    if (session) {
+      try {
+        await session.close();
+      } catch {
+        closeFailed = true;
       }
     }
-    signal?.throwIfAborted();
-    cards.push(result);
-    stopped = stops(result);
   }
-  return { cards, closeFailed };
+  signal?.throwIfAborted();
+  return { card, closeFailed };
 }

@@ -841,7 +841,6 @@
           ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
-            "HELD_CARD",
             "RELEASE_SHA"
           ],
           "requiredSecretNames": [],

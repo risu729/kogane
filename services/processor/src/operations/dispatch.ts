@@ -18,6 +18,7 @@ import {
   abandonStartedCollectorDispatches,
   claimCollectorStart,
   collectorActionForKind,
+  connectionFor,
   type CollectorBinding,
   collectedDispatchesDue,
   expiresAtFor,
@@ -42,7 +43,7 @@ import {
   type OperationConnection,
 } from "../../../../packages/collection/src/operation-rpc.ts";
 import { PARSERS } from "../../../../packages/parsers/src/parsers/registry.ts";
-import { connectionFor, opsDispatchEnabled } from "./collection-targets.ts";
+import { opsDispatchEnabled } from "./collection-targets.ts";
 import { CollectionKeyError, terminalKey } from "../../../../packages/collection/src/keys.ts";
 import { afterMaintenance } from "../../../../packages/collection/src/schedule-model.ts";
 import { isLeaseAbortCode } from "../../../../packages/collection/src/schedule-result.ts";
@@ -51,7 +52,7 @@ import type { D1Like } from "../../../../packages/storage-d1/src/d1.ts";
 import { registerCollectionRun, safeFailureCode, type CollectionEnv } from "../collection/index.ts";
 import { maintenanceForSchedule } from "../schedule-store.ts";
 
-export { connectionFor, opsDispatchEnabled };
+export { opsDispatchEnabled };
 
 /** Requests taken per tick. */
 const DEFAULT_DISPATCH_LIMIT = 5;
@@ -513,7 +514,13 @@ async function dispatchCollector(
     return declined ? "declined" : "none";
   }
 
-  const connection = connectionFor(collectors.connections, receipt.source, action);
+  const job = (await operationRequestPayload(store, receipt.operationId))?.job;
+  const connection = connectionFor(
+    collectors.connections,
+    receipt.source,
+    action,
+    typeof job === "string" ? job : null,
+  );
   if (connection === null) {
     await recordCollectorDeclined({
       ...context,

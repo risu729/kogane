@@ -15,13 +15,13 @@ import {
   type Failure,
 } from "./collection";
 
-export interface MufgCardRun extends Collection {
+export interface MufgCardRun {
   runId: string;
   startedAt: string;
   completedAt: string;
   version: string;
-  /** Set when no login could be tried at all, so there is no card to name. */
-  configurationError?: Failure;
+  /** The card's result, or why no login could be tried: then there is no card to name. */
+  outcome: Collection | { error: Failure };
 }
 
 export const MUFG_CARD_SOURCE = "mufg-card";
@@ -67,16 +67,12 @@ function entries(card: CardResult): Entry[] {
 }
 
 export async function mufgCardRunPlan(input: MufgCardRun): Promise<PersistRunPlan> {
-  const all: Entry[] = input.configurationError
-    ? [
-        {
-          unitKey: "connections",
-          artifactKey: "",
-          result: { error: input.configurationError },
-          check() {},
-        },
-      ]
-    : input.cards.flatMap(entries);
+  const { outcome } = input;
+  const read = "card" in outcome ? outcome : null;
+  const all: Entry[] =
+    "card" in outcome
+      ? entries(outcome.card)
+      : [{ unitKey: "connections", artifactKey: "", result: outcome, check() {} }];
   const units: TerminalUnit[] = [];
   const artifacts = [];
   for (const { unitKey, artifactKey, result, check } of all) {
@@ -134,12 +130,12 @@ export async function mufgCardRunPlan(input: MufgCardRun): Promise<PersistRunPla
           outcome: unit.artifactCount ? ("success" as const) : ("failed" as const),
           ...(unit.safeErrorCode ? { safeErrorCode: unit.safeErrorCode } : {}),
         })),
-        ...input.cards.flatMap(({ card, checks }) => [
+        ...(read ? [read.card] : []).flatMap(({ card, checks }) => [
           usageCheckReport("other-payment-method", checks.otherMethods, card),
           usageCheckReport("revolving-plan", checks.revolving, card),
           usageCheckReport("unconfirmed-usage", checks.unconfirmed, card),
         ]),
-        ...(input.closeFailed
+        ...(read?.closeFailed
           ? [
               {
                 reportRef: "browser-close",

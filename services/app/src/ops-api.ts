@@ -145,6 +145,8 @@ const PARSER_RELEASE = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$/u)
 
 export const collectionSchema = z.strictObject({
   source: SOURCE,
+  /** The schedule job of one account; a source with several refuses a request without it. */
+  job: SOURCE.optional(),
   requestedScope: z.strictObject({ from: DATE, to: DATE }),
   idempotencyKey: IDEMPOTENCY_KEY,
 });

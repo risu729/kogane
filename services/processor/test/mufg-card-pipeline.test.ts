@@ -22,7 +22,11 @@ import {
   sqliteD1,
 } from "../../../packages/storage-d1/test/sqlite.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
-import { captureMonth, captureOverview } from "../../collector-mufg-card/src/collection.ts";
+import {
+  captureMonth,
+  captureOverview,
+  type CardResult,
+} from "../../collector-mufg-card/src/collection.ts";
 import { mufgCardRunPlan } from "../../collector-mufg-card/src/storage.ts";
 import { registerCollectionRun } from "../src/collection/index.ts";
 import { identitySweep } from "../src/identity-store.ts";
@@ -173,7 +177,7 @@ test("MDC publishes a bound card's payment and point displays and only the confi
   expect((await tx()).map((row) => row.amount_minor).sort()).toEqual(["1200", "1300"]);
 });
 
-test("a collector run of two cards publishes the read one and names the rejected one", async () => {
+test("a later run of another card leaves the first card's values", async () => {
   const db = fullCoreDatabase();
   const read = createSqliteReadDatabase();
   try {
@@ -189,47 +193,53 @@ test("a collector run of two cards publishes the read one and names the rejected
       SHARED_R2_INGEST_ENABLED: "true",
       COLLECTION_INGEST_CLIENT: "processor-shared-r2",
     } as unknown as Env;
+    const run = (runId: string, minute: string, card: CardResult) =>
+      mufgCardRunPlan({
+        runId,
+        version: "mufg-card-collector-v1",
+        startedAt: `2023-12-31T15:${minute}:00.000Z`,
+        completedAt: `2023-12-31T15:${minute}:40.000Z`,
+        outcome: { card, closeFailed: false },
+      });
     const unread = {
       otherMethods: "unreadable",
       revolving: "unreadable",
       unconfirmed: "unreadable",
     } as const;
-    const plan = await mufgCardRunPlan({
-      runId: "mufg-first",
-      version: "mufg-card-collector-v1",
-      startedAt: "2023-12-31T15:00:00.000Z",
-      completedAt: "2023-12-31T15:00:40.000Z",
-      closeFailed: false,
-      cards: [
-        {
-          card: testCard,
-          overview: { body: captureOverview(testCard, cardOverview()) },
-          months: [
-            {
-              month: "2096-02",
-              result: { body: captureMonth(testCard, "2096-02", confirmedUsage(), "2400") },
-            },
-            { month: "2096-01", result: { error: "total-mismatch" } },
-          ],
-          checks: { otherMethods: "unused", revolving: "unused", unconfirmed: "in_use" },
-        },
-        {
-          card: "card-syntheticseconds",
-          overview: { error: "login-rejected" },
-          months: [],
-          checks: unread,
-        },
-      ],
-    });
-    expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
+    const plans = [
+      await run("mufg-first", "00", {
+        card: testCard,
+        overview: { body: captureOverview(testCard, cardOverview()) },
+        months: [
+          {
+            month: "2096-02",
+            result: { body: captureMonth(testCard, "2096-02", confirmedUsage(), "2400") },
+          },
+          { month: "2096-01", result: { error: "total-mismatch" } },
+        ],
+        checks: { otherMethods: "unused", revolving: "unused", unconfirmed: "in_use" },
+      }),
+      await run("mufg-second", "45", {
+        card: "card-syntheticseconds",
+        overview: { body: captureOverview("card-syntheticseconds", cardOverview()) },
+        months: [],
+        checks: unread,
+      }),
+    ];
+    for (const plan of plans)
+      expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
     expect(
       await registerCollectionRun(env, { source: "mufg-card", runId: "mufg-first" }),
     ).toMatchObject({ outcome: "registered", artifacts: 2 });
     expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+    expect(
+      await registerCollectionRun(env, { source: "mufg-card", runId: "mufg-second" }),
+    ).toMatchObject({ outcome: "registered", artifacts: 1 });
+    expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
     const reader = createD1ObservationReader(env.DB);
     expect(
       await reader.listLatestBalances({ source: "mufg-card", offset: 0, limit: PAGE_LIMIT }),
-    ).toHaveLength(3);
+    ).toHaveLength(6);
     expect(await reader.listTransactions({ source: "mufg-card", offset: 0 })).toHaveLength(2);
     expect(
       db

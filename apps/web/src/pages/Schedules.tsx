@@ -57,7 +57,12 @@ const NAMES: Record<string, string> = {
   "processor-tick": "保存・解析処理",
   "smbc-direct": "SMBCダイレクト",
   "vpoint-pay": "VポイントPay",
+  // One job for each login (ADR 0165).
+  "mufg-card": "My Digital Connect 1",
+  "mufg-card-2": "My Digital Connect 2",
+  "mufg-card-3": "My Digital Connect 3",
 };
+const EVERY_BILL = "確定した請求の明細は、サイトで選べるすべての月を取得します。";
 /** What a requested run reads beyond the daily range (ADR 0158). */
 const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
   "prestia-bank": "取引明細書の PDF は、銀行にある全期間分を取得します。",
@@ -70,7 +75,9 @@ const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
   "sumishin-sbi-bank": "入出金明細は、サイトで選べるすべての月を取得します。",
   "jal-mileage-bank": "マイルの履歴は、サイトで選べるすべての月を取得します。",
   "wester-points": "ポイントの履歴は、サイトで選べるすべての月を取得します。",
-  "mufg-card": "確定した請求の明細は、サイトで選べるすべての月を取得します。",
+  "mufg-card": EVERY_BILL,
+  "mufg-card-2": EVERY_BILL,
+  "mufg-card-3": EVERY_BILL,
 };
 // One label per status the occurrence table's CHECK allows (CORE 0085); a
 // label for any other status is a type error.
@@ -261,7 +268,11 @@ function CollectionRequest({
     const at = pending.at ?? new Date();
     update({ pending: { key: pending.key, at }, busy: true, message: "" });
     try {
-      const accepted = await postCollectionRequest(target.source, pending.key, at);
+      const accepted = await postCollectionRequest(
+        { source: target.source, job: value.id },
+        pending.key,
+        at,
+      );
       update({
         pending: null,
         unresolved: null,

@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { runCollectorOperation } from "../../../packages/collection/src/operation-rpc";
 import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
+import { CARDS } from "./connections";
 import worker, { alarmCollection } from "./worker";
 
 export class ScheduledCollection extends WorkerEntrypoint<Env> {
@@ -8,7 +9,7 @@ export class ScheduledCollection extends WorkerEntrypoint<Env> {
     return this.#run(cron, scheduledTime, false);
   }
   async #run(cron: string, scheduledTime: number, everyMonth: boolean): Promise<ScheduledResult> {
-    if (cron !== "15 23 * * *" || !Number.isSafeInteger(scheduledTime) || scheduledTime < 0)
+    if (!Object.hasOwn(CARDS, cron) || !Number.isSafeInteger(scheduledTime) || scheduledTime < 0)
       return { status: "failed", runIds: [], failureCode: "invalid_schedule" };
     return alarmCollection(this.env, cron, scheduledTime, everyMonth);
   }

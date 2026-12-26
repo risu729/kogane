@@ -12,103 +12,115 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
-import { collect, type Failure } from "./collection";
-import { toConnections, withHold, type Connection } from "./connections";
+import { collect, type Captured, type Failure } from "./collection";
+import { CARDS, connectionOf, toConnections, type Connection } from "./connections";
 import { persistMufgCardRun } from "./storage";
 
 interface Dependencies {
   launch: typeof openSession;
   persist: typeof persistMufgCardRun;
+  cards: typeof CARDS;
 }
 
-/** Reads every login before anything contacts the provider (ADR 0160). One that
- * is not usable stops all of them: a card would otherwise stay uncollected
- * without a sign of it. */
-async function readConnections(
+/** Reads the logins before anything contacts the provider (ADR 0160) and
+ * returns the one of this job, or why there is none. */
+async function readConnection(
   env: Env,
+  cards: typeof CARDS,
+  cron: string,
   trace: ReturnType<typeof createTrace>,
   signal: AbortSignal,
-): Promise<{ connections: Connection[]; error?: Failure }> {
+): Promise<Connection | Failure> {
   try {
-    const logins = await readLogins({
-      // The generated type knows the binding, not the other repository's entrypoint.
-      vault: env.LOGIN as unknown as RecludatVault,
-      identity: env.IDENTITY,
-      trace,
-      signal,
-    });
-    const usable = toConnections(logins);
-    const connections = usable && (await withHold(usable, env.HELD_CARD));
-    return connections ? { connections } : { connections: [], error: "configuration-invalid" };
+    const connections = toConnections(
+      await readLogins({
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: env.LOGIN as unknown as RecludatVault,
+        identity: env.IDENTITY,
+        trace,
+        signal,
+      }),
+    );
+    return connections ? await connectionOf(connections, cards, cron) : "configuration-invalid";
   } catch (error) {
     if (!(error instanceof LoginReadFailure)) throw error;
-    return { connections: [], error: error.code };
+    return error.code;
   }
 }
 
 async function execute(
   env: Env,
+  cron: string,
   everyMonth: boolean,
   overrides: Partial<Dependencies>,
 ): Promise<ScheduledResult> {
-  const { launch, persist } = { launch: openSession, persist: persistMufgCardRun, ...overrides };
+  const { launch, persist, cards } = {
+    launch: openSession,
+    persist: persistMufgCardRun,
+    cards: CARDS,
+    ...overrides,
+  };
   const body = await withCollectionLease(env, "mufg-card", async (signal) => {
     const runId = crypto.randomUUID();
     const trace = createTrace("mufg-card", runId);
     const startedAt = new Date().toISOString();
-    const { connections, error: configurationError } = await readConnections(env, trace, signal);
+    const connection = await readConnection(env, cards, cron, trace, signal);
     // The time limit counts from the start of the run: with the wait for the
     // vault on top of it, the lease could end first.
-    const data = await collect(
-      startedAt,
-      connections,
-      (connection) =>
-        launch(
-          env.BROWSER,
-          connection,
-          trace,
-          async () => {
-            signal.throwIfAborted();
-            await recordProviderLogin(env.SCHEDULE_DB, "mufg-card", "my-digital-connect");
-            signal.throwIfAborted();
-          },
-          // Beside the shared emitter, whose containers would be rebuilt for a new kind.
-          (line) =>
-            console.log(
-              JSON.stringify({
-                event: "collector-trace",
-                source: "mufg-card",
-                runId,
-                kind: "structure",
-                // In the order of the vault, without the alias.
-                login: connections.indexOf(connection) + 1,
-                ...line,
-              }),
-            ),
-        ),
-      everyMonth,
-      Date.now,
-      signal,
-    );
+    const outcome =
+      typeof connection === "string"
+        ? { error: connection }
+        : await collect(
+            startedAt,
+            connection,
+            () =>
+              launch(
+                env.BROWSER,
+                connection,
+                trace,
+                async () => {
+                  signal.throwIfAborted();
+                  await recordProviderLogin(env.SCHEDULE_DB, "mufg-card", "my-digital-connect");
+                  signal.throwIfAborted();
+                },
+                // Beside the shared emitter, whose containers would be rebuilt for a new kind.
+                (line) =>
+                  console.log(
+                    JSON.stringify({
+                      event: "collector-trace",
+                      source: "mufg-card",
+                      runId,
+                      kind: "structure",
+                      ...line,
+                    }),
+                  ),
+              ),
+            everyMonth,
+            Date.now,
+            signal,
+          );
     signal.throwIfAborted();
-    const results = data.cards.flatMap((card) => [
-      card.overview,
-      ...(card.listError ? [{ error: card.listError }] : []),
-      ...card.months.map((month) => month.result),
-    ]);
+    const read = "card" in outcome ? outcome : null;
+    const results: Captured[] =
+      "card" in outcome
+        ? [
+            outcome.card.overview,
+            ...(outcome.card.listError ? [{ error: outcome.card.listError }] : []),
+            ...outcome.card.months.map((month) => month.result),
+          ]
+        : [outcome];
     const errors = results.flatMap((result) => ("error" in result ? [result.error] : []));
-    if (configurationError) errors.push(configurationError);
     const artifactCount = results.filter((result) => "body" in result).length;
-    const outcome = {
+    const summary = {
       runId,
+      // Which job it was, without the alias.
+      cron,
       status: artifactCount === 0 ? "failed" : errors.length ? "partial" : "success",
       everyMonth,
-      cardCount: data.cards.length,
       artifactCount,
       errors,
-      // In the order of the vault, without the alias.
-      checks: data.cards.map((card) => card.checks),
-      closeFailed: data.closeFailed,
+      checks: read?.card.checks ?? null,
+      closeFailed: read?.closeFailed ?? false,
     };
     try {
       const saved = await persist(env.DATA, {
@@ -116,28 +128,27 @@ async function execute(
         startedAt,
         completedAt: new Date().toISOString(),
         version: env.COLLECTOR_SCHEMA_VERSION,
-        ...(configurationError ? { configurationError } : {}),
-        ...data,
+        outcome,
       });
-      return { ...outcome, persistence: saved.outcome };
+      return { ...summary, persistence: saved.outcome };
     } catch {
-      return { ...outcome, persistence: "failed" };
+      return { ...summary, persistence: "failed" };
     }
   });
   console.log(JSON.stringify({ event: "mufg-card-scheduled-collection", ...body }));
   return scheduledResult(body);
 }
 
-/** With `everyMonth` the run reads every confirmed month the provider offers. */
+/** Reads the one card of the job with this trigger. With `everyMonth` the run reads every confirmed month the provider offers. */
 export async function alarmCollection(
   env: Env,
-  _cron: string,
+  cron: string,
   _scheduledTime: number,
   everyMonth = false,
   overrides: Partial<Dependencies> = {},
 ): Promise<ScheduledResult> {
   try {
-    return await execute(env, everyMonth, overrides);
+    return await execute(env, cron, everyMonth, overrides);
   } catch (error) {
     return scheduledFailure(error);
   }
