@@ -21,6 +21,7 @@ import { mufgCardOverview, mufgCardConfirmedUsage } from "./mufg-card.ts";
 import { moppyBalance } from "./moppy.ts";
 import { pontaBalance } from "./ponta.ts";
 import { westerPointsBalance } from "./wester.ts";
+import { westerPointsHistory } from "./wester-history.ts";
 import { cardUseNotice } from "./card-use-notice.ts";
 import { yodobashiBalance } from "./yodobashi.ts";
 import { paypayCsv } from "./paypay-csv.ts";
@@ -177,6 +178,7 @@ export const PARSERS: readonly Parser[] = [
   mufgCardConfirmedUsage,
   pontaBalance,
   westerPointsBalance,
+  westerPointsHistory,
   yodobashiBalance,
   cardUseNotice,
   paypayCsv,

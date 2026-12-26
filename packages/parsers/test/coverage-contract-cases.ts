@@ -87,7 +87,8 @@ import { moppyFixture } from "./moppy-fixture.ts";
 import { pontaBalance } from "../src/parsers/ponta.ts";
 import { pontaFixture } from "./ponta-fixture.ts";
 import { westerPointsBalance } from "../src/parsers/wester.ts";
-import { westerFixture } from "./wester-fixture.ts";
+import { westerPointsHistory } from "../src/parsers/wester-history.ts";
+import { westerFixture, westerHistoryMonth } from "./wester-fixture.ts";
 import { yodobashiBalance } from "../src/parsers/yodobashi.ts";
 import { yodobashiFixture } from "./yodobashi-fixture.ts";
 import { stGeorgeBalances } from "../src/parsers/st-george.ts";
@@ -655,6 +656,21 @@ export const CONTRACT_PARSERS: ContractParser[] = [
       "missing-limited": json({
         ...westerFixture(),
         sections: westerFixture().sections.slice(0, 2),
+      }),
+    },
+  ),
+  cases(
+    westerPointsHistory,
+    meta("wester", "points-history", {
+      artifactKey: "points-history/2096-02.json",
+      fetchUnitKey: "points-history:2096-02",
+    }),
+    {
+      "window-rows": json(westerHistoryMonth()),
+      "explicit-empty": json({ ...westerHistoryMonth(), rows: [] }),
+      "short-row": json({
+        ...westerHistoryMonth(),
+        rows: [westerHistoryMonth().rows[0]!.slice(1)],
       }),
     },
   ),

@@ -128,7 +128,7 @@ test("the migration chain names every explicit policy and preserves other run-sc
     source_id: "wester",
     dataset: "points-balance",
     policy_id: "coverage-v1",
-    unit_scope: "run",
+    unit_scope: "unit",
     snapshot_selection: 1,
   });
   expect(policies.find((row) => row.parser_name === "ponta-balance")).toMatchObject({

@@ -7,7 +7,14 @@ import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { traceText } from "../../../packages/collector-diagnostics/test/trace-text";
 import { WesterFailure } from "../src/collection";
-import { ERROR_PAGE, LOGIN_PAGE, inquiryPage, westerFixture } from "./markup";
+import {
+  ERROR_PAGE,
+  LOGIN_PAGE,
+  historyPage,
+  inquiryPage,
+  westerFixture,
+  westerHistoryMonth,
+} from "./markup";
 
 const ENTRY = "https://clubj.jr-odekake.net/shared/pc/login1.do";
 const AUTHORIZE = "https://auth.westjr.co.jp/oauth2/v1/authorization";
@@ -15,6 +22,7 @@ const LOGIN = "https://auth.westjr.co.jp/web/v1/login";
 const LOGIN_POST = LOGIN + "/do_login_passkey";
 const ACCEPT = "https://clubj.jr-odekake.net/shared/pc/authacceptance.do";
 const INQUIRY = "https://icoca.jr-odekake.net/pc/pointref.do";
+const SEARCH = "https://icoca.jr-odekake.net/pc/pointref_search.do";
 /** The portal's own hop: the page's script opens the next address on load. */
 const hop = (to: string) =>
   `<form name="f"><input type="hidden" name="u" value="${to}"></form>
@@ -39,8 +47,8 @@ let tabFails = false;
 let interceptable = true;
 let tab: Page;
 const lines: string[] = [];
-/** Each test replaces the answers it needs. */
-let answers: Record<string, Reply> = {};
+/** Each test replaces the answers it needs. A search answers by its month. */
+let answers: Record<string, Reply | ((body: URLSearchParams) => Reply)> = {};
 
 await mock.module("@cloudflare/puppeteer", () => ({
   default: {
@@ -63,7 +71,12 @@ await mock.module("@cloudflare/puppeteer", () => ({
               const url = request.url.split("?")[0]!;
               if (request.method !== "GET")
                 posts.push({ url, body: new URLSearchParams(request.postData ?? "") });
-              const { path, html = "", status = 200 } = answers[url] ?? { status: 404 };
+              const answer = answers[url] ?? { status: 404 };
+              const {
+                path,
+                html = "",
+                status = 200,
+              } = typeof answer === "function" ? answer(posts.at(-1)!.body) : answer;
               await cdp
                 .send("Fetch.fulfillRequest", {
                   requestId,
@@ -423,6 +436,79 @@ describe("what this collector does not read yet has a reason of its own", () => 
     await session.signIn();
     expect(await code(session.read())).toBe(reason);
     await session.close();
+  });
+});
+
+describe("the history", () => {
+  const { rows } = westerHistoryMonth();
+  const signedIn = async () => {
+    const session = await open();
+    await session.signIn();
+    return session;
+  };
+
+  test("is searched month by month with the page's own form", async () => {
+    answers[SEARCH] = (body) => {
+      const month = body.get("ymref")!;
+      return { html: historyPage(month, month === "209602" ? rows : []) };
+    };
+    const session = await signedIn();
+    expect(await session.read()).toEqual(westerFixture());
+    // The first search starts from the inquiry, the next ones from a result.
+    expect(await session.readMonth("2096-03")).toEqual([]);
+    expect(await session.readMonth("2096-02")).toEqual(rows);
+    expect(await session.readMonth("2096-03")).toEqual([]);
+    expect(await code(session.readMonth("2095-01"))).toBe("history-unavailable");
+    await session.close();
+    expect(posts.slice(1).map(({ url, body }) => [url, body.get("ymref")])).toEqual([
+      [SEARCH, "209603"],
+      [SEARCH, "209602"],
+      [SEARCH, "209603"],
+    ]);
+    expect(traceText(lines)).not.toMatch(/架空|300 P/u);
+  });
+
+  const page = historyPage("209602", rows);
+  test.each([
+    [{ html: ERROR_PAGE }, "history-unsupported"],
+    [{ html: page, status: 503 }, "history-unavailable"],
+    // Another month than the one asked for.
+    [{ html: historyPage("209603", rows) }, "history-unsupported"],
+    // Neither rows nor the sentence that denies them.
+    [{ html: inquiryPage().replace('"209602"', '"209602" selected') }, "history-unsupported"],
+    [
+      { html: page.replace('<div class="content">', '$&<div class="noData">架空のお知らせ</div>') },
+      "history-unsupported",
+    ],
+    [
+      { html: historyPage("209602", []).replace("検索されませんでした", "表示できません") },
+      "history-unsupported",
+    ],
+    [{ html: page.replace("<th>備考</th>", "<th>架空</th>") }, "history-unsupported"],
+    [{ html: page.replace("<td>架空の店</td>", "") }, "history-unsupported"],
+    [{ html: page.replace('class="typeE tableFixed"', 'class="typeX"') }, "history-unsupported"],
+    [{ html: page.replaceAll(/<ul class="prevNext">.*?<\/ul>/gu, "") }, "history-unsupported"],
+    [{ html: page.replaceAll("次へ&gt;", '<a href="#">次へ&gt;</a>') }, "history-paged"],
+    [{ html: page.replaceAll("<li>次へ", "<li>2</li>$&") }, "history-paged"],
+  ] as [Reply, string][])("refuses another answer %#", async (answer, reason) => {
+    answers[SEARCH] = answer;
+    const session = await signedIn();
+    expect(await code(session.readMonth("2096-02"))).toBe(reason);
+    await session.close();
+  });
+
+  test("a page without the observed search posts nothing", async () => {
+    for (const html of [
+      inquiryPage().replace('name="Select"', 'name="Update"'),
+      inquiryPage().replace('type="image"', 'type="button"'),
+    ]) {
+      answers[INQUIRY] = { html };
+      posts = [];
+      const session = await signedIn();
+      expect(await code(session.readMonth("2096-02"))).toBe("history-unsupported");
+      await session.close();
+      expect(posts.map((post) => post.url)).toEqual([LOGIN_POST]);
+    }
   });
 });
 

@@ -252,7 +252,15 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
   ],
   "recruit-point": jsonByName(["balances"], "sanitized_provider_capture"),
   ponta: jsonByName(["balance"], "sanitized_provider_capture"),
-  "wester-points": jsonByName(["points-balance"], "sanitized_provider_capture"),
+  "wester-points": [
+    ...jsonByName(["points-balance"], "sanitized_provider_capture"),
+    {
+      key: /^points-history\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "points-history",
+    },
+  ],
   yodobashi: jsonByName(["balance"], "sanitized_provider_capture"),
   "smart-ex": [
     ...jsonByName(["points-balance", "usage-history"], "sanitized_provider_capture"),

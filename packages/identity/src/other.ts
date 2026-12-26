@@ -331,8 +331,12 @@ export function otherIdentity(input: IdentityInput): IdentityPlan {
       break;
     case "wester":
       if (
-        input.instrument === "WESTER_POINT" &&
-        /^wester:member:points:(?:total|basic|limited)$/u.test(a)
+        (input.instrument === "WESTER_POINT" &&
+          /^wester:member:points:(?:total|basic|limited)$/u.test(a)) ||
+        // The history names no kind of point, so its rows are the member's.
+        (input.kind === "transaction" &&
+          input.currency === "WESTER_POINT" &&
+          a === "wester:member:points")
       ) {
         account("reward-account", "provider-member-wester-points");
         plan.account.key = ["wester:member:points"];

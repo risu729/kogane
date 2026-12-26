@@ -3,7 +3,7 @@ import { answerOfferedPasskey } from "../../../packages/collection/src/offered-p
 import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { FAILURES, WesterFailure, type Failure, type MemberSession } from "./collection";
-import { arrival, loginForm, readInquiry } from "./page";
+import { arrival, loginForm, readHistory, readInquiry, searchMonth } from "./page";
 
 /** The `ポイント履歴` link of My Page. Opened directly it leads through one
  * sign-in to the inquiry; opened from the portal it asks for a second one. */
@@ -76,6 +76,20 @@ async function reachInquiry(page: Page, limitMs: number) {
   }
 }
 
+/** Searches for one month (`YYYYMM`) and waits for the page with its result. */
+async function openMonth(page: Page, month: string) {
+  const [response] = await Promise.all([
+    page.waitForNavigation(NAV),
+    page.evaluate(searchMonth, month).then((state) => {
+      if (state !== "searched")
+        throw new WesterFailure(
+          state === "not-offered" ? "history-unavailable" : "history-unsupported",
+        );
+    }),
+  ]);
+  if (!response?.ok()) throw new WesterFailure("history-unavailable");
+}
+
 export async function openSession(
   binding: BrowserRun,
   credentials: Credentials,
@@ -137,6 +151,15 @@ export async function openSession(
           if (typeof value !== "string") return value;
           throw new WesterFailure(FAILURES.find((code) => code === value) ?? "inquiry-unsupported");
         }),
+      async readMonth(month) {
+        const value = month.replace("-", "");
+        await step(trace, "search-month", "history-unavailable", () => openMonth(page, value));
+        return step(trace, "read-month", "history-unsupported", async () => {
+          const rows = await page.evaluate(readHistory, value);
+          if (typeof rows === "string") throw new WesterFailure(rows);
+          return rows;
+        });
+      },
       close: () => {
         // From here on, a sign-in that is still going cannot send anything.
         passkey.stop();

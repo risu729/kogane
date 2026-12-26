@@ -69,5 +69,85 @@
     "missing-limited": {
       "error": true
     }
+  },
+  "wester-points-history": {
+    "window-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "wester:member:points",
+          "status": "reported-decrease",
+          "currency": "WESTER_POINT",
+          "amountText": "-300",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-20",
+          "description": "架空のポイント利用 架空の店",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "displayed-date",
+              "place": "架空鉄道",
+              "content": "架空のポイント利用",
+              "note": "架空の店",
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "wester:member:points",
+          "status": "reported-increase",
+          "currency": "WESTER_POINT",
+          "amountText": "120",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-10",
+          "description": "架空サービス利用",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "displayed-date",
+              "place": "架空鉄道",
+              "content": "架空サービス利用",
+              "note": null,
+              "providerStableId": "unavailable"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "wester:member:points",
+          "status": "reported-increase",
+          "currency": "WESTER_POINT",
+          "amountText": "120",
+          "amountScale": 0,
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "asOf": "2096-02-10",
+          "description": "架空サービス利用",
+          "rawLocator": "json:$.rows[2]",
+          "extra": {
+            "_kogane": {
+              "amountBasis": "signed-points",
+              "dateBasis": "displayed-date",
+              "place": "架空鉄道",
+              "content": "架空サービス利用",
+              "note": null,
+              "providerStableId": "unavailable"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "explicit-empty": {
+      "observations": [],
+      "warnings": []
+    },
+    "short-row": {
+      "error": true
+    }
   }
 }

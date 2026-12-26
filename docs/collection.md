@@ -960,10 +960,13 @@ The daily job runs at 07:50 JST, enabled on 2026-12-25 UTC after a requested
 run; CORE 0169 seeded it disabled. A verification request stops the run.
 
 Terminal source `wester-points` registers under CORE source `wester`. Producer
-`collector-wester-points` publishes one unit, `points-balance`, with one
-sanitized JSON projection, `points-balance.json`. When the page shows
-something the collector does not know, the run fails with `limited-points` or
-`unknown-section`, so a scheduled run reports it
+`collector-wester-points` publishes `points-balance` (`points-balance.json`) and
+one unit per month of the history, `points-history:YYYY-MM`
+(`points-history/YYYY-MM.json`, [ADR 0163](adr/0163-wester-point-history.md)). A
+scheduled run searches three months and a requested run the 13 the page offers.
+The balance and the months do not depend on each other. When the page shows
+something the collector does not know, the balance fails with `limited-points`
+or `unknown-section`, and with it the job, so a scheduled run reports it
 ([ADR 0145](adr/0145-wester-points-balance.md#amendment-2026-12-24-utc--collection)).
 Each run also answers the [usage check](adr/0152-usage-checks.md)
 `limited-points`.

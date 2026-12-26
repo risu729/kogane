@@ -799,6 +799,15 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
       unsupported("fx-exchange", "identity_fingerprint_only", "semantics_unobserved"),
     ],
   },
+  {
+    sourceId: "wester",
+    parserName: "wester-points-history",
+    observationKinds: ["transaction"],
+    identity: identity("none"),
+    statuses: { kind: "closed", values: ["reported-increase", "reported-decrease"] },
+    providerLinks: NO_LINK,
+    families: [unsupported("reward-exchange", "identity_absent", "semantics_unobserved")],
+  },
 ];
 
 /**

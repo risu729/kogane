@@ -57,7 +57,7 @@ function fileOf(parser: string, name: string): string {
     return "mufg-card-expected.json";
   if (parser === "moppy-balance") return "moppy-expected.json";
   if (parser === "ponta-balance") return "ponta-expected.json";
-  if (parser === "wester-points-balance") return "wester-expected.json";
+  if (parser.startsWith("wester-points-")) return "wester-expected.json";
   if (parser === "yodobashi-balance") return "yodobashi-expected.json";
   if (parser === "st-george-balances") return "st-george-expected.json";
   if (parser === "sbi-shinsei-exchange-rate") return "sbi-shinsei-exchange-rate-expected.json";

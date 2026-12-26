@@ -207,7 +207,12 @@ test("refuse missing categories, unverified positive limited amounts, duplicate 
     expect(() => parse(candidate)).toThrow("wester_points_unsupported");
 });
 
-test("the single inquiry requires the exact successful run and sealed projection", () => {
+test("the single inquiry requires its own complete unit and sealed projection", () => {
+  // A month of the history can fail beside it.
+  const partial = { runStatus: "partial", runFailureCount: 1 } as const;
+  expect(
+    parse(westerFixture(), { ...partial, unitScopeEligibility: "unit-independent-v1" }),
+  ).toEqual(parse(westerFixture()));
   for (const change of [
     { sourceId: "other" },
     { dataset: "history" },
@@ -220,7 +225,8 @@ test("the single inquiry requires the exact successful run and sealed projection
     { statementState: "confirmed" },
     { runFailureCount: 1 },
     { runStatus: "failed" },
-    { runStatus: "partial", runFailureCount: 1, unitScopeEligibility: "unit-independent-v1" },
+    { runStatus: "partial", runFailureCount: 1 },
+    { runStatus: "failed", runFailureCount: 1, unitScopeEligibility: "unit-independent-v1" },
   ] as const)
     expect(() => parse(westerFixture(), change)).toThrow("wester_unit_ineligible");
   for (const bytes of [new Uint8Array([0xff]), new Uint8Array([123])])

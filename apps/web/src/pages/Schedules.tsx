@@ -69,6 +69,7 @@ const READ_WHOLE_ON_REQUEST: Readonly<Record<string, string>> = {
   "smart-ex": "ポイントの履歴は、サイトで選べるすべての月を取得します。",
   "sumishin-sbi-bank": "入出金明細は、サイトで選べるすべての月を取得します。",
   "jal-mileage-bank": "マイルの履歴は、サイトで選べるすべての月を取得します。",
+  "wester-points": "ポイントの履歴は、サイトで選べるすべての月を取得します。",
   "mufg-card": "確定した請求の明細は、サイトで選べるすべての月を取得します。",
 };
 // One label per status the occurrence table's CHECK allows (CORE 0085); a

@@ -83,6 +83,14 @@ export function classifyActivity(input: {
     if (input.status === "reported-unchanged") result.statusLabel = "増減なしの記録";
     result.reason =
       "減少が利用・失効・取消のどれかは内容の文だけで分かります。現在の残高は別に取得しています。";
+  } else if (key === "wester/wester-points-history") {
+    result.label = "WESTERポイント 履歴";
+    result.amountLabel = "ポイント数";
+    result.dateLabel = "表示日付";
+    if (input.status === "reported-increase") result.statusLabel = "増加の記録";
+    if (input.status === "reported-decrease") result.statusLabel = "減少の記録";
+    result.reason =
+      "減少が利用・失効・取消のどれかは内容の文だけで分かります。現在の残高は別に取得しています。";
   } else if (key === "smart-ex/smart-ex-points-history") {
     result.label = "EXポイント 履歴";
     result.amountLabel = "ポイント数";

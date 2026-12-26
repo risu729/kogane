@@ -391,6 +391,18 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
     sourceAuthority: "provider-reported",
     legacyActivity: { kind: "unknown" },
   }),
+  entry([transaction("wester", "wester-points-history")], {
+    metricId: "wester.points-activity",
+    measurementKind: "flow",
+    subjectKind: "program",
+    unitDimension: "reward",
+    signMeaning: "provider-sign",
+    timeBasis: "event-reported",
+    aggregationRule: "non-additive",
+    overlapGroup: "wester:member:points",
+    sourceAuthority: "provider-reported",
+    legacyActivity: { kind: "unknown" },
+  }),
   entry([transaction("smart-ex", "smart-ex-points-history")], {
     metricId: "smart-ex.points-activity",
     measurementKind: "flow",

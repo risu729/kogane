@@ -236,6 +236,16 @@ describe("non-SBI account identification", () => {
         { scope: "wester", kind: "reward", namespace: "reward-program", value: "WESTER_POINT" },
       ]);
     }
+    // The history names no kind of point, so its rows are the member's.
+    const row = { kind: "transaction", currency: "WESTER_POINT", instrument: null } as const;
+    expect(otherIdentity(input("wester", member, row)).account).toMatchObject({
+      key: [member],
+      status: "provider-local",
+      role: "reward-account",
+    });
+    expect(otherIdentity(input("wester", member + ":basic", row)).account.status).toBe(
+      "unresolved",
+    );
     for (const other of [
       member,
       "wester:member:points:charge",

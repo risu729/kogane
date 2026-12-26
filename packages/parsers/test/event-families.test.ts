@@ -318,6 +318,7 @@ const CASES: Case[] = [
     "jal-mileage-bank-miles-activity",
     "smart-ex-points-history",
     "smart-ex-usage-history",
+    "wester-points-history",
     "sumishin-sbi-bank-activity",
     "mercari-sales-history",
     "epos-monthly-usage",

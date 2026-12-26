@@ -110,7 +110,9 @@ that name, and `unreadable` after any other failure. A usage check alone does
 not fail a run; here the run fails because no balance with a limited part can be
 stored yet. Top-up-only points and the dates of limited points have no check,
 because no page with them was ever seen; their first appearance fails the run.
-The history is in use already, and issue 498 is the work.
+The history is in use already, and issue 498 is the work; it is read since
+[ADR 0163](0163-wester-point-history.md), which also lets the balance come from
+a partial run.
 
 **Consequences.** The first campaign point stops the balance from updating until
 the reader learns that layout; the last accepted balance stays, with its older

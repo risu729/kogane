@@ -3,12 +3,14 @@
 [WESTER Points scope](https://github.com/risu729/kogane/issues/498) ·
 [Member observations](../../docs/sources/wester.md) ·
 [ADR 0145](../../docs/adr/0145-wester-points-balance.md) ·
-[ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)
+[ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md) ·
+[ADR 0163](../../docs/adr/0163-wester-point-history.md)
 
 ## Runtime profile
 
 The `kogane-wester-collector` Worker opens a fresh desktop browser with the
-`BROWSER` binding for the whole collection: one sign-in and one read-only page.
+`BROWSER` binding for the whole collection: one sign-in, one read-only page and
+one search for each month of the history.
 There is no Container, Durable Object, saved login or stored browser state.
 
 The run signs in with the owner's passkey. The sign-in form asks for one by
@@ -31,7 +33,13 @@ attempt. The Worker checks the form again, records the `wester-web` sign-in
 attempt and hands the signature to the page. It waits up to 30 seconds for the
 points page. A verification request, a rejected sign-in or any other page ends
 the run. Nothing at the provider is retried, the run never falls back to the
-password, and no control on any page is pressed.
+password, and no control is pressed up to the balance.
+
+Then the run chooses one month after the other in the page's history search and
+presses `検索`, which opens the result as a new page
+([observed form](../../docs/sources/wester.md#16-2026-12-26-utc--history-search)).
+A scheduled run searches the current month and the two before it, a requested
+run all 13 that the page offers. No other control is pressed.
 
 One request with the signature may leave the browser, and none once the run has
 ended. Every later one is stopped
@@ -43,31 +51,39 @@ The Processor owns the schedule: daily at 07:50 JST (`50 22 * * *` in UTC),
 enabled on 2026-12-25 UTC. CORE 0169 seeded it disabled. Requests use the same
 `ScheduledCollection` entrypoint and `SCHEDULE_DB` lease. Only `GET /health` is
 public. Each page wait is limited to 20 seconds. Later than 240 seconds after
-the run began, neither the sign-in nor the reading starts. Logs contain closed
-codes and a redacted trace; the member's name never leaves the page.
+the run began, neither the sign-in, the reading nor a search starts. Logs
+contain counts, closed codes and a redacted trace; the member's name never
+leaves the page.
 
 ## What gets stored
 
-One UTF-8 JSON document, `points-balance.json`, in unit `points-balance` with
-role `sanitized_provider_capture`: the total, the basic subtotal with its two
-rows by through-day, and the zero limited subtotal, in the
+UTF-8 JSON documents with role `sanitized_provider_capture`.
+`points-balance.json`, in unit `points-balance`, has the total, the basic
+subtotal with its two rows by through-day, and the zero limited subtotal, in the
 [projection](../../docs/sources/wester.md#member-inquiry-projection) that
-`wester-points-balance` reads. The terminal is written last, under
-`runs/wester-points/`, by producer `collector-wester-points` for CORE source
-`wester`. The 13 months of point history are not collected.
+`wester-points-balance` reads. `points-history/YYYY-MM.json`, in unit
+`points-history:YYYY-MM`, has the rows of one month as displayed, without the
+breakdown behind `内訳`, for `wester-points-history`. A month without rows is
+stored as such. The terminal is written last, under `runs/wester-points/`, by
+producer `collector-wester-points` for CORE source `wester`.
 
 ## What a failed run says
 
-The run, its unit and its report carry the same `safeErrorCode`. The first two
-mean that the page shows something this collector does not know, such as a kind
-of point that was never used before, so a scheduled run reports the change
-instead of storing a partial balance:
+Each unit and its report carry their own `safeErrorCode`, and the run the first
+one. The balance and the months do not depend on each other: a run that stored
+some of them is `partial`. Without the balance the job counts as failed. The
+first two codes mean that the page shows something this collector does not know,
+such as a kind of point that was never used before, so a scheduled run reports
+the change instead of storing a partial balance:
 
 | Code                                                    | Meaning                                                                                                                                                                                            |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `limited-points`                                        | `期間・用途限定ポイント` shows an amount above zero                                                                                                                                                |
 | `unknown-section`                                       | The main content has a heading, a table or a text other than the known ones, for example `チャージ専用`, `30P` or a new notice                                                                     |
 | `inquiry-unsupported`                                   | The known sections changed: for example a limited section that is not the one zero row, one or three dated basic rows, or a grouped amount such as `1,200ポイント`; none of these was observed yet |
+| `history-unsupported` | The search or its result is not the observed one: another month, table, column or row form, or neither rows nor the sentence that there are none |
+| `history-paged` | The result has a further page or another pager; none was ever seen |
+| `history-unavailable` | The page does not offer the month, or its result did not open |
 | `verification-required`                                 | The provider asked for a code or showed a CAPTCHA                                                                                                                                                  |
 | `login-form-unsupported`                                | The form did not open, is not the observed one or did not ask for a passkey; nothing was sent                                                                                                                                 |
 | `login-unconfirmed`                                     | The page got the signature and the browser is still on the sign-in host                                                                                                                        |
