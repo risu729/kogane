@@ -592,6 +592,26 @@ describe("a confirmed month", () => {
     ]);
   });
 
+  test("adds lines that lower the bill, also to a total below zero", async () => {
+    const [day, place, count, installment] = line;
+    const row = (amount: string) => usageRow([day!, place!, count!, installment!, amount, ""]);
+    const rows = HOLDER + row("300") + row("-1,500");
+    for (const [total, stored] of [
+      ["-1,200円", true],
+      ["1,200円", false],
+    ] as const) {
+      months["209602"] = detailPage("209602", { rows, total });
+      const run = await collect(new Date().toISOString(), [connection], () => open(), false);
+      const { result } = run.cards[0]!.months[0]!;
+      if (!stored) expect(result).toEqual({ error: "total-mismatch" });
+      else
+        expect("body" in result && JSON.parse(result.body).rows).toEqual([
+          [day, place, count, installment, "300", "", "", "", "", ""],
+          [day, place, count, installment, "-1,500", "", "", "", "", ""],
+        ]);
+    }
+  });
+
   test("the page of another month than the one asked for is not read", async () => {
     months["209601"] = detailPage("209602");
     const session = await member();
@@ -691,11 +711,11 @@ describe("a page that is not understood", () => {
     months["209602"] = detailPage("209602", {
       rows:
         HOLDER +
-        usageRow([day!, "架空店 ２", count!, installment!, "-1,200", "年会費（１２月分）"]) +
+        usageRow([day!, "架空店 ２", count!, installment!, "－1,200", "年会費（１２月分）"]) +
         usageRow([
           "2097/01/01",
           '<a href="javascript:show(&quot;SYNTHSTORE&quot;,&quot;4,980&quot;)">架空の店</a>',
-          "３",
+          "ﾘﾎﾞ",
           installment!,
           "300",
           "架空",
@@ -716,8 +736,8 @@ describe("a page that is not understood", () => {
     const usage = tables.find(({ rows }) => JSON.stringify(rows[0]).includes("th:ご利用日"))!;
     expect(usage.rows.slice(2)).toEqual([
       [1, "shown", "td:", "td:x", "td:|", "td:", "td:", ["td:", 3, 1]],
-      [1, "shown", "td:#/#/#", "td:x ＃", "td:＃|", "td:", "td:-#", ["td:年会費（＃月分）", 3, 1]],
-      [1, "shown", "td:#/#/#", ["td:x", 1, 1, "a"], "td:＃|", "td:", "td:#", ["td:x", 3, 1]],
+      [1, "shown", "td:#/#/#", "td:x ＃", "td:＃|", "td:", "td:－#", ["td:年会費（＃月分）", 3, 1]],
+      [1, "shown", "td:#/#/#", ["td:x", 1, 1, "a"], "td:ﾘﾎﾞ|", "td:", "td:#", ["td:x", 3, 1]],
     ]);
     expect(JSON.stringify(structures)).not.toMatch(/架空|SYNTH|980|1,200|2096|2097|99XX/u);
   });

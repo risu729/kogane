@@ -110,10 +110,10 @@ coverage are separate claims. Historical acceptance records are linked from the
   [Recludat](adr/0160-collector-logins-from-recludat.md). A synthetic run covers
   registration and publication of the bills, the points and the usage lines.
   [The first collections](sources/mufg-card.md#2026-12-26-utc--first-collection)
-  signed in to all three logins and stored one card's overview and two bills.
-  The reader has since learned the other overviews and the older bills, which no
-  run has confirmed yet. The collector logs the structure of a page it can't
-  read.
+  read one card completely and the overview of a second one. The reader has
+  since learned the second card's bills, which no run has confirmed yet. The
+  third login ends on an error page in some runs. The collector logs the
+  structure of a page it can't read.
   [The outstanding scope](https://github.com/risu729/kogane/issues/458) includes
   unconfirmed usage, other payment methods and point expiry.
 - The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers

@@ -456,7 +456,9 @@ export function readMonth(month: string): unknown {
     (row) => text(row.cells[0]) === "当月ご請求額",
   );
   const total =
-    totals.length === 1 ? /^(\d{1,3}(?:,\d{3})*|\d+)円$/u.exec(text(totals[0]!.cells[1])) : null;
+    totals.length === 1
+      ? /^(-?(?:\d{1,3}(?:,\d{3})*|\d+))円$/u.exec(text(totals[0]!.cells[1]))
+      : null;
   if (!total) return unsupported("total");
 
   const usage = first("ご利用日");
@@ -553,6 +555,8 @@ export function outline(): unknown {
     |エラー|通信|発生|システム|メンテナンス|時間|混雑|しばらく|もう一度|やり直し|最初|不正|異常|無効|該当|存在|見つかりません
     |ございません|ありません|できません|してください|ください|いたします|しました|しております|されています|について|および|または
     |次へ進む|次へ|進む|戻る|後で|あとで|今すぐ|スキップ|閉じる|詳細|こちら|トップページ|トップ|ページ|画面|メニュー|はい|いいえ
+    |アクセス|操作|処理|リクエスト|検知|検出|遮断|切断|中断|拒否|失敗|疑い|可能性|判断|恐れ|再度|改めて|お手数|申し訳
+    |環境|ブラウザ|セッション|タイムアウト|二重|ボタン|リンク|クリック|管理者|連絡
     |表示しない|表示|もっと見る|続きを見る|パソコン|スマートフォン|アプリ|よくあるご質問|問い合わせ|キャンペーン|未読|既読`
     .split("|")
     .map((word) => word.trim())
@@ -567,6 +571,9 @@ export function outline(): unknown {
         "gu",
       ),
   ) as [RegExp, RegExp];
+  // What a payment count other than a number may be. A cell that is exactly one
+  // of these is shown: the one count seen that is no number held none of `kinds`.
+  const counts = new Set("ﾘﾎﾞ|ﾎﾞｰﾅｽ|ﾌﾞﾝｶﾂ|リ|ﾘ|Ｒ|R|分|ボ|ﾎﾞ|Ｂ|B|残|定|他|ー|－|＊".split("|"));
   // Method syntax for the reason given in `readOverview`.
   const { say, value, level, shown, every, spoken, address } = {
     say(text: string, known: RegExp): string {
@@ -583,6 +590,7 @@ export function outline(): unknown {
     },
     /** A cell that is no label can hold a place, a name or a card. */
     value(text: string): string {
+      if (counts.has(text.trim())) return text.trim();
       const all = say(text, wide);
       return all.includes("x") ? say(text, narrow) : all;
     },
