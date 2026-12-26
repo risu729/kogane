@@ -12,8 +12,9 @@
 
 The [route check](../sources/sumishin-sbi-bank.md#route-check-2026-12-25-utc)
 found that the balance page and the statement page load their data as JSON. The
-statement comes one month at a time. Each row has a 20-digit `irideDetailNo` and
-the balance after it. Every answer also has the customer number.
+statement comes one month at a time. Each row has a 24-digit `irideDetailNo`
+(noted as 20 digits until 2026-12-26) and the balance after it. Every answer
+also has the customer number.
 
 The balance answer has a list for each kind of product. The fields that their
 rows need, the codes of other currencies and the paging of a statement are not
@@ -85,5 +86,6 @@ amount, an empty month and refusals of lost, repeated, reordered and foreign
 rows. A sealed run through the Processor reads a growing month twice and lists
 each row once beside one deposit balance. The rules were also checked on the
 live pages in the owner's browser, with yes or no answers only. There no
-`irideDetailNo` stood in two months. The parsers have not read a stored capture
-yet, because nothing stores one.
+`irideDetailNo` stood in two months. The first
+stored captures were read on 2026-12-26. That run refused rows whose
+`irideDetailNo` has 24 digits, so the reader now requires 24.

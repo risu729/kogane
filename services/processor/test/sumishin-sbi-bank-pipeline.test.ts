@@ -106,9 +106,9 @@ test("a month read again as it grows lists each row once, beside one deposit bal
   const rows = await reader.listTransactions({ source, offset: 0 });
   // The two rows of 02-03 have the same day, text and amount, and two ids.
   expect(rows.map((row) => [row.as_of, row.amount_text, row.external_id]).sort()).toEqual([
-    ["2096-02-03", "1500", "00000000000000000003"],
-    ["2096-02-03", "1500", "00000000000000000009"],
-    ["2096-02-10", "-200", "00000000000000000007"],
+    ["2096-02-03", "1500", "000000000000000000000003"],
+    ["2096-02-03", "1500", "000000000000000000000009"],
+    ["2096-02-10", "-200", "000000000000000000000007"],
   ]);
   const latest = await reader.listLatestBalances({ source, offset: 0, limit: PAGE_LIMIT });
   expect(latest.map((row) => [row.metric, row.amount_text])).toEqual([

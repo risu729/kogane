@@ -86,11 +86,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   is part of the release, with a disabled schedule.
   [Recludat](adr/0160-collector-logins-from-recludat.md) signs its passkey
   request, and after the sign-in only the reads of three pages leave the
-  browser. A synthetic run covers registration and publication. On 2026-12-25
-  the bank took the signature, then started
-  [a further check](sources/sumishin-sbi-bank.md#further-check-after-the-passkey)
-  and showed no home page. The owner chose to try answering that check once,
-  which is not built yet.
+  browser. The bank asks a new browser for
+  [a phone call](sources/sumishin-sbi-bank.md#further-check-after-the-passkey).
+  On 2026-12-26 the owner passed it once, the first captures were stored and
+  published, and a second browser with the first one's cookies was not asked.
+  Keeping those cookies for the daily run is not built yet.
   The points are stored without a reader
   ([issue 456](https://github.com/risu729/kogane/issues/456)).
 - The [Smart EX Worker](../services/collector-smart-ex/README.md) reads the

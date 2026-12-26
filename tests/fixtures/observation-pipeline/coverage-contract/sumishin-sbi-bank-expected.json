@@ -42,7 +42,7 @@
         {
           "kind": "transaction",
           "sourceAccount": "sumishin-sbi-bank:main:ordinary:JPY",
-          "externalId": "00000000000000000007",
+          "externalId": "000000000000000000000007",
           "amountMinor": -200,
           "amountText": "-200",
           "amountScale": 0,
@@ -52,7 +52,7 @@
           "observedAt": "2026-09-07T00:00:00.000Z",
           "rawLocator": "json:$.params.sbji020201Tr01[0]",
           "extra": {
-            "irideDetailNo": "00000000000000000007",
+            "irideDetailNo": "000000000000000000000007",
             "accountBalance": "12300",
             "billTypeAbbreviated": "00",
             "dpstWthdrwlDate": "20960210",
@@ -73,7 +73,7 @@
         {
           "kind": "transaction",
           "sourceAccount": "sumishin-sbi-bank:main:ordinary:JPY",
-          "externalId": "00000000000000000009",
+          "externalId": "000000000000000000000009",
           "amountMinor": 1500,
           "amountText": "1500",
           "amountScale": 0,
@@ -83,7 +83,7 @@
           "observedAt": "2026-09-07T00:00:00.000Z",
           "rawLocator": "json:$.params.sbji020201Tr01[1]",
           "extra": {
-            "irideDetailNo": "00000000000000000009",
+            "irideDetailNo": "000000000000000000000009",
             "accountBalance": "12300",
             "billTypeAbbreviated": "00",
             "dpstWthdrwlDate": "20960203",
@@ -104,7 +104,7 @@
         {
           "kind": "transaction",
           "sourceAccount": "sumishin-sbi-bank:main:ordinary:JPY",
-          "externalId": "00000000000000000003",
+          "externalId": "000000000000000000000003",
           "amountMinor": 1500,
           "amountText": "1500",
           "amountScale": 0,
@@ -114,7 +114,7 @@
           "observedAt": "2026-09-07T00:00:00.000Z",
           "rawLocator": "json:$.params.sbji020201Tr01[2]",
           "extra": {
-            "irideDetailNo": "00000000000000000003",
+            "irideDetailNo": "000000000000000000000003",
             "accountBalance": "12300",
             "billTypeAbbreviated": "00",
             "dpstWthdrwlDate": "20960203",

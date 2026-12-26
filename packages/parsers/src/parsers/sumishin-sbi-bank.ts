@@ -37,7 +37,7 @@ function read(bytes: Uint8Array, a: ArtifactMeta, month: string | null): unknown
 
 export const sumishinSbiBankBalance: Parser = {
   name: "sumishin-sbi-bank-balance",
-  version: "1.0.0",
+  version: "1.0.1",
   accepts: (a) => accepts(a, "balance"),
   parse(bytes, a) {
     const { index, row, balance, unread } = readSumishinSbiBalance(read(bytes, a, null));
@@ -82,7 +82,7 @@ export const sumishinSbiBankBalance: Parser = {
 
 export const sumishinSbiBankActivity: Parser = {
   name: "sumishin-sbi-bank-activity",
-  version: "1.0.0",
+  version: "1.0.1",
   accepts: (a) => accepts(a, "activity"),
   parse(bytes, a) {
     const month = /^activity:JPY:(\d{4}-(?:0[1-9]|1[0-2]))$/u.exec(a.fetchUnitKey ?? "")?.[1];

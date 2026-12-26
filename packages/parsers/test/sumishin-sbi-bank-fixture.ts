@@ -35,7 +35,7 @@ export const sumishinSbiBalance = () => ({
 });
 
 const row = (id: string, day: string, deposit: string, withdrawal: string, balance: string) => ({
-  irideDetailNo: id.padStart(20, "0"),
+  irideDetailNo: id.padStart(24, "0"),
   accountBalance: "12300",
   billTypeAbbreviated: "00",
   dpstWthdrwlDate: "209602" + day,

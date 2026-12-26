@@ -67,7 +67,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/smbc-foreign-account-context.ts":
       "8d019a732f665d770c376118e5c4a429e976f5a144bb475d3e8a7d6c0c429364",
     "packages/domain/src/sumishin-sbi-bank.ts":
-      "adc335dd44896b7f0224363ac3c929b457e5311ef9f6cf9ba53f0b832998c955",
+      "66925f05f9ccd7656b21dc5f5c807a140ab1b16464968351e73fb14562848784",
     "packages/domain/src/time.ts":
       "1bde32f526bd4bf2e4036cdcee83ce87b64cffb79aa4cd343f965817e91d2795",
     "packages/domain/src/values.ts":
@@ -237,7 +237,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/st-george.ts":
       "0d59360ff19ae3c1f76f9f5f1f032cba37b35a312c131b778bfdca4f5d0b5cd1",
     "poc/observation-pipeline/src/parsers/sumishin-sbi-bank.ts":
-      "6b598e7f632ab5456fa76d7d8369f7d7fc2e4aa12e5947788055204133de8685",
+      "39e835efa832255bc8c122c14b69a51bb4b2818d70262f2a032b988387699eb5",
     "poc/observation-pipeline/src/parsers/util.ts":
       "15ecd270250b82e4009b0b0b05469f5030849a555a9b671f7062941c90cf49dd",
     "poc/observation-pipeline/src/parsers/v-point-pay.ts":
@@ -1515,8 +1515,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sumishin-sbi-bank-activity": {
-      version: "1.0.0",
-      codeDigest: "0e030f9edf2ec6c5fd505642c1d0bb2cfb17ef6cb40abc008e0858a05b6205f9",
+      version: "1.0.1",
+      codeDigest: "215c7bb1b613f77c02ddf6a066aae8bf168c05e5673d85d35a1657ae5e887663",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -1531,8 +1531,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "sumishin-sbi-bank-balance": {
-      version: "1.0.0",
-      codeDigest: "0e030f9edf2ec6c5fd505642c1d0bb2cfb17ef6cb40abc008e0858a05b6205f9",
+      version: "1.0.1",
+      codeDigest: "215c7bb1b613f77c02ddf6a066aae8bf168c05e5673d85d35a1657ae5e887663",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
