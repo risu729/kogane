@@ -10,7 +10,8 @@
 import { ContainerRunOwner, type ContainerRun } from "./container-run";
 
 const ALARM_KEY = "managed-check";
-const READY_LIMIT_MS = 60_000;
+/** The first starts, on 2026-12-25 and 12-26, took 12, 31 and 43 s. */
+const READY_LIMIT_MS = 120_000;
 const READY_POLL_MS = 200;
 /** How long the platform keeps the container after its Durable Object goes idle. */
 const INACTIVITY_MS = 60_000;
