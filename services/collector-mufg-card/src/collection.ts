@@ -99,7 +99,7 @@ export interface CardResult {
   /** Why the month list could not be read, when the overview could. */
   listError?: Failure;
   /** Why the unconfirmed month could not be read. No unit fails for it, but a
-   * challenge there still ends the run. */
+   * challenge or a cut connection there still ends the run. */
   checkError?: Failure;
   checks: CardChecks;
 }
@@ -155,8 +155,9 @@ async function readCard(
     unconfirmed: "unreadable",
   };
   const result: CardResult = { card, overview: { error: "not-attempted" }, months: [], checks };
-  /** Keeps what was read when a later page fails. A challenge or the deadline
-   * still ends the whole run, but only after this card is recorded. */
+  /** Keeps what was read when a later page fails. A challenge, a
+   * cut connection or the deadline still ends the whole run, but only after this
+   * card is recorded. */
   const attempt = async <T>(
     fallback: Failure,
     task: () => Promise<T>,

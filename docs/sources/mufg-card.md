@@ -62,8 +62,9 @@ what it says: something `不正` was detected (`検知`), the connection was cut
 (`通信…遮断しました`), and one is asked to access again (`再度アクセス`). So it
 is a protection of the provider, not a page the collector fails to read. What
 sets it off is not known. It came in three runs of four, only for this login,
-which is also always the last of the three. The run does nothing about it and
-reports `access-refused`.
+which is also always the last of the three. The run does nothing about it. That
+run reported `login-unconfirmed`; since then such a page has its own code,
+`access-refused`.
 
 The schedule stays disabled until all three cards are read.
 

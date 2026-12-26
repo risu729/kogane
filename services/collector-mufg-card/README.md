@@ -101,8 +101,8 @@ the alias as scope:
 | `unconfirmed-usage`    | The unconfirmed month says `ご請求はございません。`                                 | It lists a dated line                |
 
 Anything else is `unreadable`. A check never fails a unit. A verification that
-the unconfirmed month asks for still ends the run: the other logins are
-`not-attempted`, and the trace has the code.
+the unconfirmed month asks for, or a cut connection there, still ends the run:
+the other logins are `not-attempted`, and the trace has the code.
 
 ## What a failed unit says
 

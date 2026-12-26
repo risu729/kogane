@@ -326,3 +326,25 @@ short words, such as `ﾘﾎﾞ`, is shown as it is.
 
 **Consequences.** A refund is not linked to the purchase it belongs to. Results
 of 1.0.2 stay in use, for the reason given in the amendment above.
+
+## Amendment 2026-12-26: a cut connection ends the run
+
+- Status: proposed
+- Scope: the collector. No parser change. An agent's design.
+
+**Context.** After a password and digits it accepts, the provider answers one of
+the three logins in most runs with
+[a page](../sources/mufg-card.md#2026-12-26-utc--first-collection) that says it
+detected something improper and cut the connection. The decision above says that
+a refusal the page states concerns that login only.
+
+**Options considered.** Go on with the next login, as after a refused password;
+sign in again; stop.
+
+**Decision.** Stop, with the code `access-refused`, on any page and before the
+next login. The notice speaks of the connection and not of the login, and what
+sets it off is not known, so another sign-in could make it worse. The run
+neither repeats the sign-in nor changes how it connects.
+
+**Consequences.** A login that comes before another in the list can keep the
+later ones from being read. What was read before stays.

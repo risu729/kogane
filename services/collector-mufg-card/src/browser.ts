@@ -122,14 +122,16 @@ function describer(
   };
 }
 
-/** What the page itself says about a failed step comes first. */
+/** The provider's notice of a cut connection comes before any other reason for a
+ * failed step. */
 async function stated(page: Page, error: unknown): Promise<unknown> {
   const cut = await answered(page.evaluate(cutsConnection));
   return cut === true ? new MufgCardFailure("access-refused") : error;
 }
 
 /** A step of the signed-in pages. A page that is not the expected one may ask
- * for a verification, which ends the run and not only this login. */
+ * for a verification or say that the connection was cut, which ends the run and
+ * not only this login. */
 function memberStep<T>(
   trace: Trace,
   page: Page,
@@ -146,9 +148,10 @@ function memberStep<T>(
       try {
         return await task();
       } catch (error) {
-        if (await page.evaluate(asksForCode).catch(() => false))
+        const failure = await stated(page, error);
+        if (failure === error && (await page.evaluate(asksForCode).catch(() => false)))
           throw new MufgCardFailure("verification-required");
-        throw await stated(page, error);
+        throw failure;
       }
     },
     describe,

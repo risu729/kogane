@@ -1034,7 +1034,8 @@ The [Worker](../services/collector-mufg-card/README.md) reads its logins from
 ID, each with a fresh Browser Run session, and reads the
 [member inquiry](sources/mufg-card.md#2026-12-24-utc--sign-in-form-and-16-months).
 One login ID is one card. CORE 0178 seeds a disabled daily job at 08:15 JST. A
-challenge or an unclear sign-in stops the run before the next login.
+challenge, an unclear sign-in or a page that says the provider cut the
+connection stops the run before the next login.
 
 Source `mufg-card` and producer `collector-mufg-card` publish, per card alias,
 `overview/{alias}.json` (`billing-overview`) and one
