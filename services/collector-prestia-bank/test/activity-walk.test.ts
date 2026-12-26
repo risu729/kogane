@@ -53,7 +53,13 @@ describe("the walk of a period under the row cap", () => {
   test("a single day at the cap is never accepted", async () => {
     const { outcome, reads } = await walked(4, (day) => (day === 2 ? 150 : 0));
     expect(outcome).toBe("activity-cap-reached");
-    expect(reads.at(-1)).toEqual([2, 2]);
+    // Halves of whole days, the older one first.
+    expect(reads).toEqual([
+      [0, 3],
+      [0, 1],
+      [2, 3],
+      [2, 2],
+    ]);
   });
 
   test("splitting stops once the capture would exceed its query bound", async () => {
@@ -61,6 +67,7 @@ describe("the walk of a period under the row cap", () => {
     const { outcome, reads, accepted } = await walked(180, () => 75);
     expect(outcome).toBe("activity-cap-reached");
     // The accepted queries and the splits above them; never the 359 a full split takes.
+    expect(PRESTIA_ACTIVITY_MAX_QUERIES).toBe(64);
     expect(accepted).toBe(PRESTIA_ACTIVITY_MAX_QUERIES);
     expect(reads.length).toBeLessThan(140);
     // As many days as the bound still fit.
