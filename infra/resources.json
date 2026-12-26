@@ -1080,7 +1080,18 @@
           "durableObjectMigrations": [],
           "containers": [],
           "vpcNetworks": [],
-          "serviceBindings": [],
+          "serviceBindings": [
+            {
+              "binding": "LOGIN",
+              "service": "recludat-vault"
+            }
+          ],
+          "identityTokens": [
+            {
+              "binding": "IDENTITY",
+              "audience": "recludat-vault/kogane-login-v1"
+            }
+          ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION"
           ],

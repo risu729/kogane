@@ -117,11 +117,13 @@ because they are what stops a vault export from turning into a cloud secret:
   `0700` and the file `0600`, deleted the temporary file in a `finally`, ran
   `bw lock` on exit, and printed stage and status without any secret value.
 
-The deployed collector needs a narrower thing: a local
+Since [ADR 0160](../adr/0160-collector-logins-from-recludat.md) the deployed
+collector needs neither: Recludat signs its passkey challenge. Until then it
+needed a narrower thing: a local
 `~/.local/share/kogane/secrets/sbi-securities.json` whose shape its README
-documents, from which its own `sync-local-secrets.sh` copies only `rpId`,
+documented, from which its own `sync-local-secrets.sh` copied only `rpId`,
 `origin`, `credentialId`, `keyValue`, the optional `userHandle` and `counter`
-into Cloudflare secrets. That file can be produced by hand from `bw get item`
+into Cloudflare secrets. That file could be produced by hand from `bw get item`
 under the rules above. No operational CLI is added to the collector to replace
 the overlay, and plaintext local storage of a passkey stays a local-only
 convenience: never a repository, container image, CI or artifact.

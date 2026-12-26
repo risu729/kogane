@@ -1,14 +1,12 @@
 import {
   constants,
   createHash,
-  createPrivateKey,
   generateKeyPairSync,
   privateDecrypt,
-  sign,
   timingSafeEqual,
 } from "node:crypto";
 import { Buffer } from "node:buffer";
-import type { SbiCredential, SbiHandshakeKey, WebAuthnAssertion, WebAuthnRequest } from "./types";
+import type { SbiHandshakeKey } from "./types";
 
 export function parseHandshakeKey(value: string): SbiHandshakeKey {
   let parsed: unknown;
@@ -43,55 +41,6 @@ export function base64Url(value: Buffer | Uint8Array | string, keepPadding = fal
 export function base64UrlBuffer(value: string): Buffer {
   const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
   return Buffer.from(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="), "base64");
-}
-
-export function parseBitwardenCredentialId(value: string): Buffer {
-  if (value.startsWith("b64.")) return base64UrlBuffer(value.slice(4));
-  const hex = value.replaceAll("-", "");
-  if (!/^[0-9a-fA-F]{32}$/u.test(hex)) {
-    throw new Error("SBI passkey credential ID is invalid");
-  }
-  return Buffer.from(hex, "hex");
-}
-
-export function createBitwardenAssertion(
-  credential: SbiCredential,
-  request: WebAuthnRequest,
-): WebAuthnAssertion {
-  if (request.rpId !== credential.rpId) {
-    throw new Error("SBI passkey RP ID does not match the challenge");
-  }
-  const clientDataJSON = Buffer.from(
-    JSON.stringify({
-      type: "webauthn.get",
-      challenge: request.challenge,
-      origin: credential.origin,
-    }),
-  );
-  const rawCredentialId = parseBitwardenCredentialId(credential.credentialId);
-  const authenticatorData = Buffer.concat([
-    createHash("sha256").update(request.rpId).digest(),
-    Buffer.from([0x1d]),
-    uint32be(credential.counter > 0 ? credential.counter + 1 : 0),
-  ]);
-  const signatureBase = Buffer.concat([
-    authenticatorData,
-    createHash("sha256").update(clientDataJSON).digest(),
-  ]);
-  const privateKey = createPrivateKey({
-    key: base64UrlBuffer(credential.keyValue),
-    format: "der",
-    type: "pkcs8",
-  });
-
-  return {
-    id: base64Url(rawCredentialId),
-    rawId: base64Url(rawCredentialId),
-    clientDataJSON: base64Url(clientDataJSON),
-    authenticatorData: base64Url(authenticatorData),
-    signature: base64Url(sign("sha256", signatureBase, privateKey)),
-    userHandle: credential.userHandle ? base64Url(base64UrlBuffer(credential.userHandle)) : "",
-  };
 }
 
 export function generateHandshakeKey(): {

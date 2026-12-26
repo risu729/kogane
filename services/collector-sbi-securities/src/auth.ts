@@ -1,6 +1,10 @@
 import { transportOf, type Transport } from "./transport";
-import { createBitwardenAssertion, decryptPasskeyToken } from "./crypto";
-import type { SbiCredential, SbiHandshakeKey, WebAuthnRequest } from "./types";
+import type { PasskeyRequest, SignPasskey } from "../../../packages/collection/src/passkey";
+import { base64Url, base64UrlBuffer, decryptPasskeyToken } from "./crypto";
+import type { SbiHandshakeKey } from "./types";
+
+/** The site's challenge often leaves its own name out. */
+const RP_ID = "sbisec.co.jp";
 
 const BROWSER_HEADERS = {
   "accept-language": "ja,en-US;q=0.9,en;q=0.8",
@@ -10,35 +14,18 @@ const BROWSER_HEADERS = {
     "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36",
 } as const;
 
-export function parseCredential(value: string): SbiCredential {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    throw new Error("SBI_CREDENTIAL_JSON is not valid JSON");
-  }
-  const object = objectValue(parsed, "SBI credential");
-  const userHandle = optionalString(object["userHandle"]);
-  return {
-    rpId: requiredString(object["rpId"], "SBI credential rpId"),
-    origin: requiredHttpsOrigin(object["origin"], "SBI credential origin"),
-    credentialId: requiredString(object["credentialId"], "SBI credential credentialId"),
-    keyValue: requiredString(object["keyValue"], "SBI credential keyValue"),
-    ...(userHandle ? { userHandle } : {}),
-    counter: nonNegativeInteger(object["counter"], "SBI credential counter"),
-  };
-}
-
 export async function requestPasskeyAccessToken(options: {
   authEntryUrl: string;
-  credential: SbiCredential;
+  sign: SignPasskey;
   handshakeKey: SbiHandshakeKey;
   channel: "kabu-app" | "foreign-kabu-app";
   transport?: Transport;
+  /** Records the login just before the assertion is submitted (ADR 0140); never throws. */
+  beforeLogin?: () => Promise<void>;
 }): Promise<string> {
   const transport = transportOf(options);
   const entryUrl = requiredHttpsUrl(options.authEntryUrl, "SBI auth entry URL");
-  if (!hostnameMatchesRpId(entryUrl.hostname, options.credential.rpId)) {
+  if (!hostnameMatchesRpId(entryUrl.hostname, RP_ID)) {
     throw new Error("SBI auth entry host does not match the passkey RP ID");
   }
   const handshake = options.handshakeKey;
@@ -91,16 +78,17 @@ export async function requestPasskeyAccessToken(options: {
       { httpStatus: challengeResponse.status },
     );
   }
-  const request = normalizeCredentialRequest(
-    await challengeResponse.json(),
-    options.credential.rpId,
-  );
-  const assertion = createBitwardenAssertion(options.credential, request);
-  const csrfToken = request.csrfToken ?? pageCsrfToken;
+  const { request, ...challenge } = normalizeCredentialRequest(await challengeResponse.json());
+  if (request.rpId !== RP_ID) {
+    throw new Error("SBI passkey RP ID does not match the challenge");
+  }
+  const csrfToken = challenge.csrfToken ?? pageCsrfToken;
   if (!csrfToken) throw new Error("SBI passkey challenge did not return a CSRF token");
+  const assertion = await options.sign({ origin: entryUrl.origin, request });
 
   const assertionUrl = new URL("/fido2/auth", entryUrl);
   assertionUrl.searchParams.set("cccid", options.channel);
+  await options.beforeLogin?.();
   const assertionResponse = await fetchWithCookies(
     assertionUrl,
     {
@@ -116,12 +104,12 @@ export async function requestPasskeyAccessToken(options: {
       },
       body: new URLSearchParams({
         _csrf: csrfToken,
-        id: assertion.id,
-        rawId: assertion.rawId,
+        id: assertion.credentialId,
+        rawId: assertion.credentialId,
         clientDataJSON: assertion.clientDataJSON,
         authenticatorData: assertion.authenticatorData,
         signature: assertion.signature,
-        userHandle: assertion.userHandle,
+        userHandle: assertion.userHandle ?? "",
         type: "public-key",
       }),
     },
@@ -210,7 +198,10 @@ async function fetchWithCookies(
   return response;
 }
 
-function normalizeCredentialRequest(value: unknown, defaultRpId: string): WebAuthnRequest {
+function normalizeCredentialRequest(value: unknown): {
+  request: PasskeyRequest["request"];
+  csrfToken?: string;
+} {
   const root = objectValue(value, "SBI passkey challenge");
   const data =
     optionalObject(root["data"]) ??
@@ -230,9 +221,22 @@ function normalizeCredentialRequest(value: unknown, defaultRpId: string): WebAut
     optionalString(data["_csrf"]) ??
     optionalString(publicKey["csrfToken"]) ??
     optionalString(publicKey["_csrf"]);
+  const userVerification = optionalString(publicKey["userVerification"]);
+  const allowed = Array.isArray(publicKey["allowCredentials"]) ? publicKey["allowCredentials"] : [];
   return {
-    challenge,
-    rpId: optionalString(publicKey["rpId"]) ?? defaultRpId,
+    request: {
+      // As a browser writes it into the signed text: no padding, URL-safe letters.
+      challenge: base64Url(base64UrlBuffer(challenge)),
+      rpId: optionalString(publicKey["rpId"]) ?? RP_ID,
+      allowCredentials: allowed.map((entry: unknown) => {
+        const { type, id } = objectValue(entry, "SBI passkey challenge credential");
+        return {
+          type: requiredString(type, "SBI passkey challenge credential type"),
+          id: base64Url(base64UrlBuffer(requiredString(id, "SBI passkey challenge credential ID"))),
+        };
+      }),
+      ...(userVerification ? { userVerification } : {}),
+    },
     ...(csrfToken ? { csrfToken } : {}),
   };
 }
@@ -283,11 +287,6 @@ function requiredHttpsUrl(value: string, label: string): URL {
   return url;
 }
 
-function requiredHttpsOrigin(value: unknown, label: string): string {
-  const url = requiredHttpsUrl(requiredString(value, label), label);
-  return url.origin;
-}
-
 function objectValue(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${label} must be an object`);
@@ -310,12 +309,4 @@ function requiredString(value: unknown, label: string): string {
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
-}
-
-function nonNegativeInteger(value: unknown, label: string): number {
-  const parsed = typeof value === "number" ? value : Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 0) {
-    throw new Error(`${label} must be a non-negative integer`);
-  }
-  return parsed;
 }

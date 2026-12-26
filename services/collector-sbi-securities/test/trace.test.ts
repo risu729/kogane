@@ -3,6 +3,9 @@
 // host and path, with the configured passkey material removed.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
+import * as lease from "../../../packages/collection/src/schedule-lease";
+import { ASSERTION, passkeyBindings } from "../../../packages/collection/test/login-fixture";
+import { passkeySite } from "./passkey-fixture";
 import { kebab } from "../src/transport";
 import { readFileSync, readdirSync } from "node:fs";
 import { callMts } from "../src/sbi";
@@ -12,20 +15,13 @@ import { alarmCollection } from "../src/worker";
 
 afterEach(() => mock.restore());
 
-const credential = {
-  rpId: "sbisec.co.jp",
-  origin: "https://login.sbisec.co.jp",
-  credentialId: "b64.SyntheticCredentialId01",
-  keyValue: "SyntheticKeyValue0123",
-  userHandle: "b64.SyntheticUserHandle02",
-  counter: 0,
-};
 const handshake = {
   publicKeyParam: "SyntheticPublicParam03",
   privateKeyPem: "-----BEGIN PRIVATE KEY-----\nSyntheticPem04\n-----END PRIVATE KEY-----",
 };
 
-test("a failed passkey entry is traced without the passkey or handshake material", async () => {
+/** One run against `site`, with its trace lines. */
+async function run(site: typeof fetch, vault: object = passkeyBindings()) {
   const lines: Array<Record<string, unknown>> = [];
   const capture = (line: unknown) => {
     try {
@@ -37,24 +33,31 @@ test("a failed passkey entry is traced without the passkey or handshake material
   spyOn(console, "log").mockImplementation(capture);
   spyOn(console, "warn").mockImplementation(capture);
   spyOn(console, "error").mockImplementation(capture);
-  // A transport error quoting configured material must lose it.
-  spyOn(globalThis, "fetch").mockImplementation((async () => {
-    throw new Error(
-      `refused ${credential.keyValue} ${handshake.publicKeyParam} ${credential.credentialId} ${credential.userHandle} ${handshake.privateKeyPem}`,
-    );
-  }) as unknown as typeof fetch);
+  spyOn(globalThis, "fetch").mockImplementation(site);
+  const data = new FakeR2Bucket();
   const result = await alarmCollection(
     {
       COLLECTOR_SCHEMA_VERSION: "test",
-      SBI_CREDENTIAL_JSON: JSON.stringify(credential),
       SBI_HANDSHAKE_KEY_JSON: JSON.stringify(handshake),
-      DATA: new FakeR2Bucket(),
+      DATA: data,
+      ...vault,
     } as unknown as Env,
     "0 21 * * *",
     0,
   );
+  return { data, lines, result, trace: lines.filter((line) => line.event === "collector-trace") };
+}
+
+test("a failed passkey login is traced without the signature or handshake material", async () => {
+  // A transport error quoting secret material must lose it.
+  const { result, trace } = await run(
+    passkeySite(() => {
+      throw new Error(
+        `refused ${ASSERTION.signature} ${handshake.publicKeyParam} ${ASSERTION.credentialId} ${ASSERTION.userHandle} ${handshake.privateKeyPem}`,
+      );
+    }),
+  );
   expect(result.status).not.toBe("success");
-  const trace = lines.filter((line) => line.event === "collector-trace");
   expect(trace).toContainEqual(
     expect.objectContaining({
       source: "sbi-securities",
@@ -62,8 +65,8 @@ test("a failed passkey entry is traced without the passkey or handshake material
       op: "passkey-login",
       kind: "http",
       host: "login.sbisec.co.jp",
-      path: "/login/entry",
-      queryKeys: ["channel", "pk", "ap"],
+      path: "/fido2/auth",
+      queryKeys: ["cccid"],
       message: "refused <secret> <secret> <secret> <secret> <secret>",
     }),
   );
@@ -72,13 +75,57 @@ test("a failed passkey entry is traced without the passkey or handshake material
   );
   const text = JSON.stringify(trace);
   for (const secret of [
-    credential.credentialId,
-    credential.keyValue,
-    credential.userHandle,
+    ...Object.values(ASSERTION as unknown as Record<string, string>),
     handshake.publicKeyParam,
     "SyntheticPem04",
   ])
     expect(text).not.toContain(secret);
+});
+
+test("a run that the vault refuses submits nothing and stores the vault's code", async () => {
+  let submitted = 0;
+  let asked = 0;
+  const { data, lines, result } = await run(
+    passkeySite(() => {
+      submitted += 1;
+      return new Response(null, { status: 403 });
+    }),
+    // A second login of this run would get a signature.
+    passkeyBindings(() =>
+      asked++ === 0 ? { status: "refused" } : { status: "ok", assertion: ASSERTION },
+    ),
+  );
+  expect(result.status).toBe("failed");
+  expect(submitted).toBe(0);
+  expect(asked).toBe(1);
+  expect(lines.map((line) => line.event)).not.toContain("provider-login-unrecorded");
+  const terminal = [...data.entries].find(([key]) => key.endsWith("/terminal.json"))![1];
+  expect(JSON.parse(new TextDecoder().decode(terminal.bytes))).toMatchObject({
+    providerOutcome: "failed",
+    safeErrorCode: "login-refused",
+  });
+});
+
+test("a lease that ends during the signature stores nothing and asks for no second one", async () => {
+  const reason = new lease.CollectionLeaseAbort("collection_deadline_exceeded");
+  const controller = new AbortController();
+  spyOn(lease, "withCollectionLease").mockImplementation((async (
+    _env: unknown,
+    _source: unknown,
+    work: (signal: AbortSignal) => Promise<unknown>,
+  ) => work(controller.signal)) as never);
+  let asked = 0;
+  const { data, result } = await run(
+    passkeySite(() => new Response(null, { status: 403 })),
+    passkeyBindings(() => {
+      asked += 1;
+      controller.abort(reason);
+      return new Promise(() => {});
+    }),
+  );
+  expect(result).toMatchObject({ failureCode: "collection_deadline_exceeded" });
+  expect(asked).toBe(1);
+  expect(data.entries.size).toBe(0);
 });
 
 test("MTS codes and GraphQL operations become kebab-case operation names", () => {

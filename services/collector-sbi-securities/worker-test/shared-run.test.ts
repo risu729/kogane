@@ -350,7 +350,7 @@ describe("G1-08/G1-09 a per-scope failure stays visible in the terminal", () => 
     expect(safeFailureCode(Object.assign(new Error(secret), { httpStatus: 503 }))).toBe(
       "provider_http_failed",
     );
-    expect(safeFailureCode(new Error("Missing Worker secret: SBI_CREDENTIAL_JSON"))).toBe(
+    expect(safeFailureCode(new Error("Missing Worker secret: SBI_HANDSHAKE_KEY_JSON"))).toBe(
       "credential_configuration_required",
     );
     expect(JSON.stringify(safeFailureCode(new Error(secret)))).not.toContain(secret);

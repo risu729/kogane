@@ -1591,12 +1591,13 @@ bundled into one object), and none of those responses is stored, so it
 registers as `source_bytes_not_available`. Before ADR 0021 the terminal stated
 no step and the Processor refused every run (`artifact_lineage_unstated`).
 
-Sanitizer: the passkey credential, the handshake key and the MTS/GraphQL
-session ids stay in the secrets and in `src/sbi.ts`; none of them is an
+Sanitizer: the vault's signatures, the handshake key and the MTS/GraphQL
+session ids stay in the secret and in `src/sbi.ts`; none of them is an
 artifact. A failure reaches the terminal only as a machine code
 (`provider_http_failed`, `provider_timeout`, `provider_network_failed`,
 `credential_configuration_required`, `authentication_required`,
-`provider_response_invalid`, `operation_failed`) derived through
+`provider_response_invalid`, `operation_failed`, or a `login-*` code when
+Recludat did not sign) derived through
 `safeErrorDetails`, never as the redacted provider message the legacy manifest
 kept (12 §6).
 

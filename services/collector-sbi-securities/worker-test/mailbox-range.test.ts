@@ -17,7 +17,6 @@ vi.mock("../../../packages/collection/src/schedule-lease", () => ({
   withCollectionLease: (_env: unknown, _source: string, run: (signal: AbortSignal) => unknown) =>
     run(new AbortController().signal),
 }));
-vi.mock("../src/auth", () => ({ parseCredential: () => ({}) }));
 vi.mock("../src/crypto", () => ({ parseHandshakeKey: () => ({}) }));
 vi.mock("../src/sbi", () => ({
   collectDomesticArtifacts: async () => ({ artifacts: [], session: {} }),
@@ -62,7 +61,6 @@ async function collect(due: string, requested: boolean, cursor: string | null = 
   const entrypoint = new ScheduledCollection(createExecutionContext(), {
     ...env,
     SCHEDULE_DB: db,
-    SBI_CREDENTIAL_JSON: "synthetic",
     SBI_HANDSHAKE_KEY_JSON: "synthetic",
   } as unknown as Env);
   const result = requested

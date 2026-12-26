@@ -1,6 +1,7 @@
 import { kebab, transportOf, type Transport } from "./transport";
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import { requestPasskeyAccessToken } from "./auth";
 import {
   addDays,
@@ -14,7 +15,6 @@ import type {
   Artifact,
   DomesticSession,
   ForeignSession,
-  SbiCredential,
   SbiEndpoints,
   SbiHandshakeKey,
 } from "./types";
@@ -24,21 +24,21 @@ const FOREIGN_USER_AGENT = "SBIFStockAndroid/1.6.10(kogane/0)";
 
 export async function collectDomesticArtifacts(options: {
   endpoints: SbiEndpoints;
-  credential: SbiCredential;
+  sign: SignPasskey;
   handshakeKey: SbiHandshakeKey;
   transport?: Transport;
   /** Records the login before it is submitted (ADR 0140); never throws. */
   recordLogin?: (channel: "kabu-app" | "foreign-kabu-app") => Promise<void>;
 }): Promise<{ session: DomesticSession; artifacts: Artifact[] }> {
   const transport = transportOf(options);
-  await options.recordLogin?.("kabu-app");
   const accessToken = await transport.op("passkey-login", () =>
     requestPasskeyAccessToken({
       authEntryUrl: options.endpoints.authEntryUrl,
-      credential: options.credential,
+      sign: options.sign,
       handshakeKey: options.handshakeKey,
       channel: "kabu-app",
       transport,
+      beforeLogin: async () => options.recordLogin?.("kabu-app"),
     }),
   );
   transport.secret(accessToken);
@@ -74,7 +74,7 @@ export async function collectDomesticArtifacts(options: {
 
 export async function collectForeignArtifacts(options: {
   endpoints: SbiEndpoints;
-  credential: SbiCredential;
+  sign: SignPasskey;
   handshakeKey: SbiHandshakeKey;
   from?: string;
   to?: string;
@@ -84,14 +84,14 @@ export async function collectForeignArtifacts(options: {
   recordLogin?: (channel: "kabu-app" | "foreign-kabu-app") => Promise<void>;
 }): Promise<Artifact[]> {
   const transport = transportOf(options);
-  await options.recordLogin?.("foreign-kabu-app");
   const accessToken = await transport.op("passkey-login", () =>
     requestPasskeyAccessToken({
       authEntryUrl: options.endpoints.authEntryUrl,
-      credential: options.credential,
+      sign: options.sign,
       handshakeKey: options.handshakeKey,
       channel: "foreign-kabu-app",
       transport,
+      beforeLogin: async () => options.recordLogin?.("foreign-kabu-app"),
     }),
   );
   transport.secret(accessToken);
