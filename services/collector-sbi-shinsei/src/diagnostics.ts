@@ -1,3 +1,4 @@
+import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
 import * as errors from "./errors";
 import type { CollectionFailure } from "./types";
 
@@ -360,6 +361,8 @@ export function stageDiagnostics(runId: string) {
           stage: safeStage,
           outcome: "failed",
           durationMs: Math.max(0, Date.now() - start),
+          // Closed values, such as the code of a container that did not start.
+          ...safeErrorDetails(error),
           errorType: safeErrorType(error),
         });
         throw error;

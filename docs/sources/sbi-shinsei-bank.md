@@ -696,10 +696,10 @@ explicitly ran `validateToken` and the four allowlisted core reads. All four
 reads succeeded. A subsequent Cloudflare deployment reproduced the complete run
 through the scoped TAMIA/VPC relay path described below.
 
-The deployed route is Container-local HTTP CONNECT to an authenticated Worker
-WebSocket `/tcp`, then a Worker VPC binding configured with TAMIA's explicit
-`tunnel_id`. It is independent of the user's personal WARP hostname routes. The
-relay accepts only TCP 443 for `bk.web.sbishinseibank.co.jp`,
+The deployed route is Container-local HTTP CONNECT to an internal Worker
+WebSocket (`relay.internal`), then a Worker VPC binding configured with TAMIA's
+explicit `tunnel_id`. It is independent of the user's personal WARP hostname
+routes. The relay accepts only TCP 443 for `bk.web.sbishinseibank.co.jp`,
 `www.sbishinseibank.co.jp`, `distribute.cafisbrain.com`,
 `diproxy.cafisbrain.com` and `platform-websdk.transmitsecurity.io`. The APAC
 Container using direct egress and no TAMIA path returned login HTTP 403 after
