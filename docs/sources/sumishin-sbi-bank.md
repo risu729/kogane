@@ -424,8 +424,8 @@ seconds. Nothing was read.
 - On 2026-12-26 at 10:15 UTC a third run met the check again and recorded its
   kind: `call`, the dialog `電話着信認証`. It pressed nothing, so the bank made
   no call, and no SMS came.
-- Whether the check comes again once a browser that passed it keeps its cookies
-  is not known.
+- Whether the check comes again the next day, once a browser that passed it
+  keeps its cookies, is not known. Seconds later it did not (the result below).
 
 The Worker does not answer the check. The owner decided on 2026-12-26 at 08:52
 UTC to try the daily run: the check is answered once, the browser's cookies are
@@ -446,7 +446,7 @@ the bank also trusts the browser the next day.
 
 **Result, 2026-12-26 12:00 UTC: the bank did not ask again.** The owner passed
 the call dialog in the first browser. The run read the three pages and closed it
-with 17 cookies that last more than 25 hours. The second browser signed in with
+with cookies that last more than 25 hours. The second browser signed in with
 them nine seconds later and reached the home page without a check
 (`again: home`). The encrypted store is next.
 

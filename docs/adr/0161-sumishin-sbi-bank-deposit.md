@@ -32,8 +32,8 @@ recorded yet, so they are left to later changes.
 
 CORE 0184 registers the datasets `balance` and `activity` of the existing source
 `sumishin-sbi-bank`, which enters `source-authority-v15` as a direct witness.
-Both parsers have version 1.0.0 and accept an independently successful unit of a
-partial run.
+Both parsers started at version 1.0.0 and accept an independently successful
+unit of a partial run.
 
 - A capture is `{ schema, params }`, or `{ schema, request, params }` for a
   statement month. `params` is what the page received, without `customerNumber`.
@@ -87,5 +87,8 @@ rows. A sealed run through the Processor reads a growing month twice and lists
 each row once beside one deposit balance. The rules were also checked on the
 live pages in the owner's browser, with yes or no answers only. There no
 `irideDetailNo` stood in two months. The first
-stored captures were read on 2026-12-26. That run refused rows whose
-`irideDetailNo` has 24 digits, so the reader now requires 24.
+stored captures were read on 2026-12-26. The reader then required 20
+digits for `irideDetailNo`. The numbers have 24, so version 1.0.1 requires 24.
+The collector uses the same reader and does not store a month it refuses, so
+such a month has to be collected again; reading the stored captures again does
+not bring it back.
