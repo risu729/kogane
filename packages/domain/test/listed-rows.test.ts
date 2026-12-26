@@ -31,6 +31,7 @@ const row = (id: string, date: string, amount: string, fields: Partial<ListedRow
   events: [],
   ...fields,
 });
+const START = [{ from: "2026-02-01", to: "2026-03-01" }];
 const side = (
   amount: string,
   rows: ListedRow[],
@@ -38,7 +39,7 @@ const side = (
 ): ListedSide => ({
   balance: {
     ref: "balance:1",
-    snapshotRef: "artifact:1",
+    snapshotRef: `artifact:${periods === START ? 1 : 2}`,
     capturedAt: "2026-03-31T03:00:00Z",
     amount: yen(amount),
   },
@@ -46,7 +47,6 @@ const side = (
   rows,
 });
 const OLD = row("old", "2026-02-10", "300");
-const START = [{ from: "2026-02-01", to: "2026-03-01" }];
 const split = (fields: Partial<ListedRowsInput>) =>
   splitByListedRows({
     start: side("1000", [OLD], START),
@@ -107,14 +107,19 @@ describe("the change of a balance by newly listed rows", () => {
     const cases: [ListedRowsReason, Partial<ListedRowsInput>][] = [
       [
         "balance_unusable",
-        { start: { ...side("1", [OLD]), balance: { ...side("1", []).balance, amount: MISSING } } },
+        {
+          start: {
+            ...side("1", [OLD], START),
+            balance: { ...side("1", [], START).balance, amount: MISSING },
+          },
+        },
       ],
       [
         "balance_unusable",
         {
           start: {
             ...side("1", [OLD]),
-            balance: { ...side("1", []).balance, amount: yen("1", "USD") },
+            balance: { ...side("1", [], START).balance, amount: yen("1", "USD") },
           },
         },
       ],
@@ -145,19 +150,16 @@ describe("the change of a balance by newly listed rows", () => {
     expect(reasonOf({ start: side("1000", [OLD, old], START), end })).toBeNull();
   });
 
-  test("monthly pages count only as far back as they follow without a gap", () => {
+  test("monthly pages follow each other, or the list is not known whole", () => {
     const months = [
       { from: "2026-03-01", to: "2026-03-31" },
       { from: "2026-02-01", to: "2026-02-28" },
     ];
     expect(reasonOf({ end: side("1000", [OLD], months) })).toBeNull();
-    // February is missing, so the row of February cannot be called gone or new.
+    // February's page is missing: a row of January could be gone unseen.
     const gapped = [months[0]!, { from: "2026-01-01", to: "2026-01-31" }];
     const march = row("march", "2026-03-05", "0");
-    expect(reasonOf({ end: side("1000", [march], gapped) })).toBeNull();
-    expect(
-      reasonOf({ end: side("1000", [march], gapped), start: side("1000", [OLD], [months[1]!]) }),
-    ).toBe("end_list_too_short");
+    expect(reasonOf({ end: side("1000", [march], gapped) })).toBe("list_unreadable");
   });
 
   test("where the bank states the balance after a row, the newest must be the reported one", () => {
@@ -171,6 +173,17 @@ describe("the change of a balance by newly listed rows", () => {
     expect(reasonOf(both(after("999"), after("1000")))).toBe("start_balance_beyond_list");
     expect(reasonOf(both(after("1000"), after("999")))).toBe("end_balance_beyond_list");
     expect(reasonOf(both(after("1000"), OLD))).toBe("list_unreadable");
+  });
+
+  test("one capture on both dates compares nothing", () => {
+    expect(reasonOf({ end: side("1000", [OLD], START) })).toBe("same_capture_as_start");
+  });
+
+  test("a new row only an event of unknown standing claims is on neither side", () => {
+    const held = row("held", "2026-03-10", "-5", { events: null });
+    expect(reasonOf({ end: side("995", [held, OLD]) })).toBe("row_claim_unplaced");
+    // One the start list already had does not matter.
+    expect(reasonOf({ end: side("1000", [{ ...OLD, events: null }]) })).toBeNull();
   });
 
   test("the reasons are distinct codes", () => {

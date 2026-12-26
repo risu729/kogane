@@ -230,7 +230,10 @@ describe.if(runnable)("reconstructed state", () => {
     await answered(page);
     const region = page.getByRole("region", { name: "銀行の明細で見た残高の変化の一覧" });
     const cells = await region.locator("tbody td").allInnerTexts();
-    expect(cells[0]).toBe("-1,500 JPY");
+    // The change, and which two captures it lies between.
+    expect(cells[0]).toStartWith("-1,500 JPY");
+    expect(cells[0]).toContain("開始の取得 2026-03-01T03:00:00.000Z");
+    expect(cells[0]).toContain("終了の取得 2026-03-31T03:00:00.000Z");
     expect(cells[1]).toContain("1 件 -1,000 JPY");
     expect(cells[2]).toContain("1 件 -500 JPY");
     expect(cells[3]).toContain("0 JPY");

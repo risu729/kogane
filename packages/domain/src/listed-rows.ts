@@ -29,11 +29,15 @@ export const LISTED_ROWS_REASONS = [
   "end_balance_missing",
   /** Two balances of the account and unit, or one without an exact value. */
   "balance_unusable",
+  /** Both dates show one capture, so nothing was compared. */
+  "same_capture_as_start",
   /** The run that read the balance stored no row of the account's list. */
   "start_list_missing",
   "end_list_missing",
-  /** A row without an id, a date or an exact amount, or a list without its period. */
+  /** A row without an id, a date or an exact amount, or a list whose days are not stated or have a gap. */
   "list_unreadable",
+  /** The lists together pass the bound of one read. */
+  "list_too_long",
   /** The balance is not the one the newest listed row states: something moved after the list. */
   "start_balance_beyond_list",
   "end_balance_beyond_list",
@@ -44,6 +48,8 @@ export const LISTED_ROWS_REASONS = [
   /** A row of the earlier list is missing from the later one's own period. */
   "row_gone",
   "row_changed",
+  /** An event claims a new row, but the log does not say whether it did at the cut. */
+  "row_claim_unplaced",
 ] as const;
 export type ListedRowsReason = (typeof LISTED_ROWS_REASONS)[number];
 
@@ -59,8 +65,11 @@ export interface ListedRow {
   description: string | null;
   /** The balance the bank states after the row, where it states one. */
   balanceAfter: ExactDecimal | null;
-  /** The events in force at the cut that claim the row. */
-  events: string[];
+  /**
+   * The events in force at the cut that claim the row; null when only events
+   * whose standing at the cut is unknown do, so neither side is right.
+   */
+  events: string[] | null;
 }
 
 export interface ListedBalance {
@@ -99,7 +108,7 @@ export interface ListedRowsSplit {
   /** `change` minus both totals: zero when the rows add up to the change. */
   remainder: Quantity;
   /** The new rows, newest first. */
-  rows: Pick<ListedRow, "ref" | "date" | "amount" | "description" | "events">[];
+  rows: (Pick<ListedRow, "ref" | "date" | "amount" | "description"> & { events: string[] })[];
 }
 export type ListedRowsResult =
   | { ok: true; split: ListedRowsSplit }
@@ -110,19 +119,19 @@ const dayNumber = (date: string): number | null => {
   return parsed === null ? null : daysFromCivil(parsed);
 };
 
-/** The newest stretch of days the periods cover without a gap, as day numbers. */
-function newestStretch(
+/** The days the periods cover, as day numbers; null when one is no period or days between them are missing. */
+function coveredDays(
   periods: readonly { from: string; to: string }[],
 ): { from: number; to: number } | null {
   const days = periods.map(({ from, to }) => ({ from: dayNumber(from), to: dayNumber(to) }));
-  let stretch: { from: number; to: number } | null = null;
+  let covered: { from: number; to: number } | null = null;
   for (const { from, to } of days.sort((a, b) => (b.to ?? 0) - (a.to ?? 0))) {
     if (from === null || to === null || from > to) return null;
-    if (stretch === null) stretch = { from, to };
-    else if (to >= stretch.from - 1) stretch.from = Math.min(stretch.from, from);
-    else break;
+    if (covered === null) covered = { from, to };
+    else if (to >= covered.from - 1) covered.from = Math.min(covered.from, from);
+    else return null;
   }
-  return stretch;
+  return covered;
 }
 
 interface ReadRow extends ListedRow {
@@ -135,7 +144,7 @@ interface ReadSide {
 }
 
 function readSide(side: ListedSide, balanceAfterRow: boolean): ReadSide | "unreadable" | "beyond" {
-  const covered = side.periods === null ? null : newestStretch(side.periods);
+  const covered = side.periods === null ? null : coveredDays(side.periods);
   if (covered === null || side.rows === null) return "unreadable";
   const rows = new Map<string, ReadRow>();
   for (const row of side.rows) {
@@ -156,11 +165,7 @@ function readSide(side: ListedSide, balanceAfterRow: boolean): ReadSide | "unrea
   const reported = side.balance.amount.value;
   if (newest === undefined || newest.balanceAfter === null || reported.status !== "exact")
     return "unreadable";
-  // Older than the covered days, it may not be the newest row there is.
-  return rows.get(newest.id)!.day >= covered.from &&
-    compareDecimals(newest.balanceAfter, reported.value) === 0
-    ? { covered, rows }
-    : "beyond";
+  return compareDecimals(newest.balanceAfter, reported.value) === 0 ? { covered, rows } : "beyond";
 }
 
 const exact = (result: ReturnType<typeof sumQuantities>): Quantity => {
@@ -174,6 +179,7 @@ export function splitByListedRows(input: ListedRowsInput): ListedRowsResult {
   const refuse = (reason: ListedRowsReason): ListedRowsResult => ({ ok: false, reason });
   const { start, end } = input;
   const unitRef = end.balance.amount.unitRef;
+  if (start.balance.snapshotRef === end.balance.snapshotRef) return refuse("same_capture_as_start");
   if (
     start.balance.amount.unitRef !== unitRef ||
     start.balance.amount.value.status !== "exact" ||
@@ -194,10 +200,17 @@ export function splitByListedRows(input: ListedRowsInput): ListedRowsResult {
       if (row.day >= after.covered.from) return refuse("row_gone");
     } else if (compareDecimals(later.value, row.value) !== 0) return refuse("row_changed");
   }
-  const added = [...after.rows.values()].filter((row) => !before.rows.has(row.id));
-  if (added.some((row) => row.day < before.covered.from)) return refuse("row_before_start_list");
+  const added: (ReadRow & { events: string[] })[] = [];
+  let unplaced = false;
+  for (const row of after.rows.values()) {
+    if (before.rows.has(row.id)) continue;
+    if (row.day < before.covered.from) return refuse("row_before_start_list");
+    if (row.events === null) unplaced = true;
+    else added.push({ ...row, events: row.events });
+  }
+  if (unplaced) return refuse("row_claim_unplaced");
   added.sort((a, b) => b.day - a.day);
-  const total = (rows: readonly ListedRow[]): ListedTotal => ({
+  const total = (rows: readonly ReadRow[]): ListedTotal => ({
     count: rows.length,
     total: exact(
       sumQuantities(

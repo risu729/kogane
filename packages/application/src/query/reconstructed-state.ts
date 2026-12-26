@@ -78,12 +78,7 @@ import {
 } from "../../../read-model/src/economic-selector.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { queryDatedState } from "./dated-state.ts";
-import {
-  ListedRowsBudgetError,
-  type ListedRowsChange,
-  type ListedRowsPin,
-  readListedRows,
-} from "./listed-rows.ts";
+import { type ListedRowsChange, type ListedRowsPin, readListedRows } from "./listed-rows.ts";
 import { LOT_INSTRUMENT_MAPPINGS_SQL } from "./lots-on-selection.ts";
 
 export const RECONSTRUCTED_STATE_QUERY_SCHEMA = "reconstructed-state-query-v5";
@@ -640,11 +635,8 @@ export async function queryReconstructedState(
         : [],
     start: startState,
     end: endState,
+    sources,
     revisions: now.selection.revisions,
-  }).catch((error: unknown) => {
-    if (error instanceof ListedRowsBudgetError)
-      throw new ReconstructedStateRefusedError(error.message, []);
-    throw error;
   });
 
   // Every reason is the scope's: one account's reason is the answer's

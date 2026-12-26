@@ -648,7 +648,10 @@ function validListedChange(value: unknown): boolean {
     (value.reason === null || member(LISTED_ROWS_REASONS)(value.reason)) &&
     (value.start === null || listedBalance(value.start)) &&
     (value.end === null || listedBalance(value.end)) &&
-    (value.reason === null) === (value.split !== null)
+    (value.reason === null) === (value.split !== null) &&
+    (value.reason !== "bank_not_supported" || (value.start === null && value.end === null)) &&
+    (value.reason !== "start_balance_missing" || value.start === null) &&
+    (value.reason !== "end_balance_missing" || value.end === null)
   ))
     return false;
   const { split, start, end, unitRef } = value;
@@ -670,7 +673,7 @@ function validListedChange(value: unknown): boolean {
         text(row.ref) &&
         date(row.date) &&
         validQuantity(row.amount) &&
-        nullableText(row.description) &&
+        (row.description === null || typeof row.description === "string") &&
         list(row.events, text),
     )
   ))
@@ -706,22 +709,65 @@ function validListedChange(value: unknown): boolean {
   );
 }
 
-/** One entry per cell with a unit on the cash basis, in the cells' order; none by trade date. */
+interface ListedCell {
+  accountId: string;
+  unitRef: string | null;
+  start: { snapshotRef: string; reported: Quantity } | null;
+  explanation: { reported: { snapshotRef: string; reported: Quantity } | null };
+}
+interface ListedEntry {
+  accountId: string;
+  unitRef: string;
+  start: { snapshotRef: string; amount: Quantity } | null;
+  end: { snapshotRef: string; amount: Quantity } | null;
+  split: unknown;
+}
+
+/** One snapshot states one balance: where the fold used the same one, the figures are equal. */
+const sameReported = (
+  listed: ListedEntry["start"],
+  folded: { snapshotRef: string; reported: Quantity } | null,
+): boolean =>
+  listed === null ||
+  folded === null ||
+  listed.snapshotRef !== folded.snapshotRef ||
+  sameQuantity({ ok: true, quantity: listed.amount }, folded.reported);
+
+/**
+ * One entry per cell with a unit on the cash basis, in the cells' order; none
+ * by trade date. Every split names the list parses it was read from.
+ */
 function listedChangesOfCells(value: Record<string, unknown>): boolean {
-  const cells = (value.reconstruction as { cells: { accountId: string; unitRef: string | null }[] })
-    .cells;
+  const cells = (value.reconstruction as { cells: ListedCell[] }).cells;
+  const pins = (value.manifest as { listedRows: [string, string, number[], number[]][] })
+    .listedRows;
+  const key = (accountId: string, unitRef: string) => JSON.stringify([accountId, unitRef]);
+  const pinned = new Set(pins.map(([accountId, unitRef]) => key(accountId, unitRef)));
+  const cellOf = new Map(
+    cells.flatMap((cell) =>
+      cell.unitRef === null ? [] : [[key(cell.accountId, cell.unitRef), cell] as const],
+    ),
+  );
   const wanted =
     value.basis === "cash"
-      ? cells.flatMap((cell) =>
-          cell.unitRef === null ? [] : [JSON.stringify([cell.accountId, cell.unitRef])],
-        )
+      ? cells.flatMap((cell) => (cell.unitRef === null ? [] : [key(cell.accountId, cell.unitRef)]))
       : [];
   return (
-    list<{ accountId: string; unitRef: string }>(value.listedRows, validListedChange) &&
+    list<ListedEntry>(value.listedRows, validListedChange) &&
     sameScope(
-      value.listedRows.map((entry) => JSON.stringify([entry.accountId, entry.unitRef])),
+      value.listedRows.map((entry) => key(entry.accountId, entry.unitRef)),
       wanted,
-    )
+    ) &&
+    pinned.size === pins.length &&
+    [...pinned].every((pin) => wanted.includes(pin)) &&
+    value.listedRows.every((entry) => {
+      const cell = cellOf.get(key(entry.accountId, entry.unitRef))!;
+      return (
+        (entry.split === null || pinned.has(key(entry.accountId, entry.unitRef))) &&
+        sameReported(entry.start, cell.start) &&
+        sameReported(entry.end, cell.explanation.reported)
+      );
+    })
   );
 }
 
@@ -798,8 +844,8 @@ export function validReconstructedState(value: unknown): boolean {
     (value.lateUnavailable === null ||
       member(RECONSTRUCTED_STATE_LATE_UNAVAILABLE)(value.lateUnavailable)) &&
     (value.late === null) !== (value.lateUnavailable === null) &&
-    listedChangesOfCells(value) &&
     validManifest(value.manifest) &&
+    listedChangesOfCells(value) &&
     digest(value.contextId) &&
     // The fold, the manifest and the answer name the same scope, every account listed.
     sameScope(

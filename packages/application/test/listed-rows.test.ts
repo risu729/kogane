@@ -17,7 +17,6 @@ import {
   EconomicHistory,
   storeExecutor,
 } from "../../read-model/test/economic-history-fixture.ts";
-import { reconstructedStateRefusalOf } from "../src/query/reconstructed-state-read.ts";
 import {
   queryReconstructedState,
   type ReconstructedStateInput,
@@ -126,6 +125,7 @@ const reasonOf = async (h: EconomicHistory) => (await answer(h)).listedRows!.map
 function adoptRow(
   h: EconomicHistory,
   claim: { observationId: number; alias?: ReturnType<typeof declaredAliasClass> },
+  logged = true,
 ): void {
   h.adopt({
     eventId: "ev-row",
@@ -134,6 +134,7 @@ function adoptRow(
     times: [["posting", day("2026-03-15")]],
     claims: [{ book: "cash-movement", ...claim }],
     knownAt: "2026-04-02T00:00:00.000Z",
+    logged,
   });
 }
 
@@ -226,6 +227,31 @@ describe("the change of a balance by the bank's list", () => {
     expect(await reasonOf(savings([OLD], [made, OLD]).h)).toEqual(["list_unreadable"]);
   });
 
+  test("one capture answering both dates compares nothing", async () => {
+    const { h } = savings([OLD], [OLD]);
+    const result = await answer(h, { from: "2026-03-05", to: "2026-03-25" });
+    const [entry] = result.listedRows!;
+    expect([entry!.reason, entry!.split]).toEqual(["same_capture_as_start", null]);
+    expect(entry!.start).toEqual(entry!.end);
+    expect(validReconstructedState({ apiVersion: 2, ...result })).toBe(true);
+  });
+
+  test("a row claimed by an event the log does not place is not called unrecorded", async () => {
+    const { h, rows } = savings([OLD], [["r-card", "2026-03-15", -200], OLD], [1_000, 800]);
+    adoptRow(h, { observationId: rows[1]![0]! }, false);
+    const result = await answer(h);
+    expect(result.reasons).toContain("knowledge_unlogged");
+    expect(result.listedRows!.map((e) => e.reason)).toEqual(["row_claim_unplaced"]);
+  });
+
+  test("a supported bank before its first capture misses its balance, not its support", async () => {
+    const { h, rows } = savings([OLD], [["r-card", "2026-03-15", -200], OLD]);
+    adoptRow(h, { observationId: rows[1]![0]! });
+    const result = await answer(h, { from: "2026-01-05", to: "2026-01-25" });
+    expect(result.listedRows!.map((e) => e.reason)).toEqual(["start_balance_missing"]);
+    expect(validReconstructedState({ apiVersion: 2, ...result })).toBe(true);
+  });
+
   test("a list only another run read is not this balance's", async () => {
     const { h } = savings([OLD], [OLD], [1_000, 1_000], [], true);
     expect(await reasonOf(h)).toEqual(["start_list_missing"]);
@@ -257,7 +283,7 @@ describe("the change of a balance by the bank's list", () => {
     for (const entry of card.listedRows!) expect(entry.reason).toBe("bank_not_supported");
   });
 
-  test("one statement for the scope, none when nothing is asked, and past the bound no answer", async () => {
+  test("one statement for the scope, none when nothing is asked, and past the bound a reason", async () => {
     const worlds = reconstructedStateWorlds();
     const runs = async (h: EconomicHistory, fields: Partial<ReconstructedStateInput>) => {
       const inner = storeExecutor(h.db);
@@ -287,9 +313,11 @@ describe("the change of a balance by the bank's list", () => {
           : rows;
       },
     };
-    const error = await queryReconstructedState(flooded, input()).catch(
-      (thrown: unknown) => thrown,
-    );
-    expect(reconstructedStateRefusalOf(error)?.refusal).toBe("result_limit_exceeded");
+    // The fold is answered all the same.
+    const past = await queryReconstructedState(flooded, input());
+    expect(past.listedRows!.map((e) => [e.reason, e.split])).toEqual([["list_too_long", null]]);
+    expect(past.manifest!.listedRows).toEqual([]);
+    expect(past.reconstruction).toEqual((await answer(savings([OLD], [OLD]).h)).reconstruction);
+    expect(validReconstructedState({ apiVersion: 2, ...past })).toBe(true);
   });
 });

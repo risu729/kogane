@@ -991,7 +991,7 @@ the plan of every statement the route runs, and on workerd over a local D1 by
 [the change by the bank's list](reconstructed-state.md#the-change-by-the-banks-list))
 reads, for each asked balance, the published list pages of its fetch run and the
 account's rows on them: every step by key, with a list of asks bound as JSON,
-refused past 20,000 rows. The same scale test checks its plan.
+and past 20,000 rows no change is split. The same scale test checks its plan.
 
 `LOT_INSTRUMENT_IDENTIFIERS_SQL`
 (`packages/application/src/query/lots-on-selection.ts`, ADR 0059) is, like

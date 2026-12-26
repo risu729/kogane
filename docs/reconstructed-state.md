@@ -195,20 +195,23 @@ read from another list).
 Where the lists may not show every row between the two runs, the entry has a
 `reason` and no figures:
 
-| Reason                                                 | Means                                                                              |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `bank_not_supported`                                   | The account's sources are not in the table above                                   |
-| `start_balance_missing`, `end_balance_missing`         | No balance of the table's metric and this unit on that side                        |
-| `balance_unusable`                                     | Two such balances, or one without an exact value                                   |
-| `start_list_missing`, `end_list_missing`               | The run that read the balance stored no row of the account's list                  |
-| `list_unreadable`                                      | A row without a provider id, date or exact amount, an id twice, or a page without its period |
-| `start_balance_beyond_list`, `end_balance_beyond_list` | The newest listed row states another balance: something moved after the list       |
-| `end_list_too_short`                                   | The end list does not reach back to the start list                                 |
-| `row_before_start_list`                                | A new row is dated before the days the start list covers                           |
-| `row_gone`, `row_changed`                              | A row of the start list is missing from the end list's days, or its amount changed |
+| Reason | Means |
+| --- | --- |
+| `bank_not_supported` | None of the account's mapped sources is in the table above |
+| `start_balance_missing`, `end_balance_missing` | No balance of the table's metric and this unit on that side |
+| `balance_unusable` | Two such balances, or one without an exact value |
+| `same_capture_as_start` | Both dates show one capture, so nothing was compared |
+| `start_list_missing`, `end_list_missing` | The run that read the balance stored no row of the account's list |
+| `list_unreadable` | A row without a provider id, date or exact amount, an id twice, a page without its period, or days missing between two pages |
+| `list_too_long` | The lists of the scope together pass 20,000 rows (`LISTED_ROWS_BOUND`); the fold is answered as usual |
+| `start_balance_beyond_list`, `end_balance_beyond_list` | The newest listed row states another balance: something moved after the list |
+| `end_list_too_short` | The end list does not reach back to the start list |
+| `row_before_start_list` | A new row is dated before the days the start list covers |
+| `row_gone`, `row_changed` | A row of the start list is missing from the end list's days, or its amount changed |
+| `row_claim_unplaced` | Only an event whose standing at the cut is unknown (`knowledge_unlogged`, `chain_inconsistent`) claims a new row |
 
 A row whose date alone changed is the same row. All lists of a scope are read by
-one statement, bounded at `LISTED_ROWS_BOUND` (20,000) rows and refused past it.
+one statement.
 SBI Shinsei comparisons start on 2026-11-12 (JST), when the two-year list was
 first collected with every run. An SMBC comparison ends at the last run that
 read the list, and an SMBC run needs the owner's approval on the phone. Another

@@ -482,7 +482,9 @@ the count and total of those none claims, and the remainder. The rules are:
   replaces the figures. SMBC's balance must equal the one its newest row states;
   the end list must reach back to the start list; no new row may be older than
   the start list's days; no row may have disappeared from the end list's days or
-  changed its amount.
+  changed its amount; no page may be missing between two others; the two
+  balances must come from two captures; and a new row that only an event of
+  unknown standing at the cut claims is not called unrecorded.
 - A bank is supported only after the same comparison in production.
 
 The answer's schema becomes `reconstructed-state-query-v5`, whose manifest pins
@@ -501,7 +503,8 @@ once.
 - A row that SBI Shinsei dates after its list's period is stored by a later run
   only ([SBI Shinsei](../sources/sbi-shinsei-bank.md)); if the balance already
   includes it, it is a remainder until then.
-- One more statement per cash answer, by key, bounded at 20,000 rows.
+- One more statement per cash answer, by key. Past 20,000 rows the split gives a
+  reason and the fold is answered as before.
 
 ### Verification
 

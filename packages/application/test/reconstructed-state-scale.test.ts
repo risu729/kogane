@@ -20,6 +20,7 @@ import {
   KEY_HOLDERS_SQL,
   SELECTOR_EPOCHS_SQL,
 } from "../../read-model/src/economic-selector.ts";
+import { LISTED_ROWS_SQL } from "../../read-model/src/listed-rows.ts";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import { explain } from "../../read-model/test/card-usage-plan.ts";
 import { SETTLEMENT_SQL } from "../src/query/card-purchases.ts";
@@ -146,6 +147,10 @@ describe("one read at the route's bounds", () => {
     async () => {
       const statements = new Map<string, readonly unknown[]>();
       const answer = await read({}, statements);
+      // The year's start has no SMBC capture; the last days have a balance and a list each.
+      const recent = new Date(Date.parse(`${TODAY}T00:00:00Z`) - 2 * 86_400_000);
+      await read({ from: recent.toISOString().slice(0, 10) }, statements);
+      expect(statements.has(LISTED_ROWS_SQL)).toBe(true);
       expect(answer.status).not.toBe("unavailable");
       // The in-force revision of each settlement, beside what the store's own lanes wrote.
       expect(answer.knowledge!.revisions).toBeGreaterThanOrEqual(EVENTS);

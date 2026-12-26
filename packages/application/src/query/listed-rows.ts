@@ -45,13 +45,6 @@ export interface ListedRowsAnswer {
   pins: ListedRowsPin[];
 }
 
-/** Past `LISTED_ROWS_BOUND`; the caller refuses the whole answer. */
-export class ListedRowsBudgetError extends Error {
-  constructor() {
-    super("listed_rows_budget_exceeded");
-  }
-}
-
 interface Found {
   rule: ListedRowsRule;
   sourceAccount: string;
@@ -60,18 +53,12 @@ interface Found {
 }
 
 /** The balance of one account and unit a rule reads in one dated state, each once. */
-function balancesOf(
-  state: UncountedReportedState,
-  accountId: string,
-  unitRef: string,
-): { supported: boolean; found: Found[] } {
+function balancesOf(state: UncountedReportedState, accountId: string, unitRef: string): Found[] {
   const found: Found[] = [];
-  let supported = false;
   for (const entry of state.accounts) {
     if (entry.accountId !== accountId) continue;
     const rule = LISTED_ROWS_RULES.find((candidate) => candidate.sourceId === entry.sourceId);
     if (rule === undefined) continue;
-    supported = true;
     for (const balance of entry.balances) {
       const snapshot = entry.snapshots.find((candidate) => candidate.ref === balance.snapshotRef);
       if (
@@ -93,7 +80,7 @@ function balancesOf(
       });
     }
   }
-  return { supported, found };
+  return found;
 }
 
 const day = (text: string | null): string | null => {
@@ -113,7 +100,7 @@ function periodOf(row: ListedRowsRow): { from: string; to: string } | null {
 const placeOf = (row: ListedRowsRow): number =>
   Number(/\[(\d+)\]$/u.exec(row.raw_locator ?? "")?.[1] ?? Number.NaN);
 
-type HoldersOf = (row: ListedRowsRow, found: Found) => string[];
+type HoldersOf = (row: ListedRowsRow, found: Found) => ListedRow["events"];
 
 function sideOf(found: Found, rows: readonly ListedRowsRow[], holders: HoldersOf): ListedSide {
   const pages = new Map(rows.map((row) => [row.parse_run_id, periodOf(row)]));
@@ -151,21 +138,24 @@ function sideOf(found: Found, rows: readonly ListedRowsRow[], holders: HoldersOf
   };
 }
 
-/** The events in force at the cut that claim a row, by its key or by the bank's own id. */
+/**
+ * The events in force at the cut that claim a row, by its key or by the bank's
+ * own id; null when only an event the log does not place at the cut does.
+ */
 function holdersAt(
   revisions: readonly SelectedAdoptedRevision[],
 ): (accountId: string) => HoldersOf {
   const held = new Map<string, Set<string>>();
-  const hold = (ref: string, eventId: string): void => {
-    held.set(ref, (held.get(ref) ?? new Set()).add(eventId));
-  };
-  for (const revision of revisions)
-    if (revision.status === "active")
-      for (const claim of revision.claims) {
-        if (claim.book !== "cash-movement") continue;
-        hold(`key ${claim.key}`, revision.eventId);
-        if (claim.aliasClass !== null) hold(`alias ${claim.aliasClass}`, revision.eventId);
-      }
+  const unplaced = new Set<string>();
+  for (const { status, eventId, claims } of revisions)
+    for (const claim of claims) {
+      if (claim.book !== "cash-movement") continue;
+      const refs = [`key ${claim.key}`];
+      if (claim.aliasClass !== null) refs.push(`alias ${claim.aliasClass}`);
+      for (const ref of refs)
+        if (status === "active") held.set(ref, (held.get(ref) ?? new Set()).add(eventId));
+        else unplaced.add(ref);
+    }
   return (accountId) => (row, found) => {
     const alias = declaredAliasClass({
       sourceId: found.rule.sourceId,
@@ -174,12 +164,10 @@ function holdersAt(
       extra: { id: row.meisai_id, txnReferenceNo: row.reference_no },
       accountId,
     });
-    return [
-      ...new Set([
-        ...(held.get(`key ${row.consumption_key ?? ""}`) ?? []),
-        ...(alias === null ? [] : (held.get(`alias ${aliasClassText(alias)}`) ?? [])),
-      ]),
-    ].sort();
+    const refs = [`key ${row.consumption_key ?? ""}`];
+    if (alias !== null) refs.push(`alias ${aliasClassText(alias)}`);
+    const events = [...new Set(refs.flatMap((ref) => [...(held.get(ref) ?? [])]))].sort();
+    return events.length === 0 && refs.some((ref) => unplaced.has(ref)) ? null : events;
   };
 }
 
@@ -195,6 +183,8 @@ export async function readListedRows(
     cells: readonly { accountId: string; unitRef: string }[];
     start: UncountedReportedState;
     end: UncountedReportedState;
+    /** Each account's mapped sources: whether its bank is one the rules name. */
+    sources: readonly { account_id: string; source_id: string }[];
     /** The revisions of the scope at the answer's cut. */
     revisions: readonly SelectedAdoptedRevision[];
   },
@@ -211,18 +201,23 @@ export async function readListedRows(
   const planned = input.cells.map(({ accountId, unitRef }) => {
     const start = balancesOf(input.start, accountId, unitRef);
     const end = balancesOf(input.end, accountId, unitRef);
-    const [from] = start.found;
-    const [to] = end.found;
+    const [from] = start;
+    const [to] = end;
+    const supported = input.sources.some(
+      (row) =>
+        row.account_id === accountId &&
+        LISTED_ROWS_RULES.some((rule) => rule.sourceId === row.source_id),
+    );
     const base = {
       accountId,
       unitRef,
-      start: start.found.length === 1 ? from!.balance : null,
-      end: end.found.length === 1 ? to!.balance : null,
+      start: start.length === 1 ? from!.balance : null,
+      end: end.length === 1 ? to!.balance : null,
     };
     const reason: ListedRowsReason | null =
-      !start.supported && !end.supported
+      !supported && start.length + end.length === 0
         ? "bank_not_supported"
-        : start.found.length > 1 || end.found.length > 1
+        : start.length > 1 || end.length > 1
           ? "balance_unusable"
           : from === undefined
             ? "start_balance_missing"
@@ -230,14 +225,17 @@ export async function readListedRows(
               ? "end_balance_missing"
               : from.rule !== to.rule || from.sourceAccount !== to.sourceAccount
                 ? "balance_unusable"
-                : null;
+                : from.artifact === to.artifact
+                  ? "same_capture_as_start"
+                  : null;
     return reason === null
       ? { ...base, reason, from: from!, to: to!, asked: [ask(from!), ask(to!)] as const }
       : { ...base, reason };
   });
   const rows =
     asks.length === 0 ? [] : await sql.all<ListedRowsRow>(LISTED_ROWS_SQL, [JSON.stringify(asks)]);
-  if (rows.length > LISTED_ROWS_BOUND) throw new ListedRowsBudgetError();
+  // Past the bound no list is known whole: each asked change says so, the fold is answered.
+  const tooLong = rows.length > LISTED_ROWS_BOUND;
   const byAsk = new Map<number, ListedRowsRow[]>();
   for (const row of rows) {
     if (foreign(row)) continue;
@@ -251,6 +249,7 @@ export async function readListedRows(
     const { accountId, unitRef, start, end } = plan;
     const none = { accountId, unitRef, start, end, split: null };
     if (plan.reason !== null) return { ...none, reason: plan.reason };
+    if (tooLong) return { ...none, reason: "list_too_long" };
     const [before, after] = plan.asked.map((index) => byAsk.get(index) ?? []) as [
       ListedRowsRow[],
       ListedRowsRow[],

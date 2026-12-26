@@ -41,7 +41,7 @@ export const LISTED_ROWS_RULES: readonly ListedRowsRule[] = [
   },
 ];
 
-/** More list rows than this in one read is refused, never cut. */
+/** Past this many list rows in one read, no change is split; nothing is cut. */
 export const LISTED_ROWS_BOUND = 20_000;
 
 /** One asked list, bound as `?1`: a JSON array of these. */

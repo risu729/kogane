@@ -150,15 +150,20 @@ export const LISTED_ROWS_REASON_LABELS: Record<string, string> = {
   start_balance_missing: "開始日の残高がありません",
   end_balance_missing: "終了日の残高がありません",
   balance_unusable: "残高を1つの正確な数値に決められません",
+  same_capture_as_start: "開始日と終了日の残高が同じ回の取得なので、比べられません",
   start_list_missing: "開始日の残高と同じ回に取得した明細がありません",
   end_list_missing: "終了日の残高と同じ回に取得した明細がありません",
-  list_unreadable: "明細に、番号・日付・金額・期間のどれかを読めない行があります",
+  list_unreadable:
+    "明細に、番号・日付・金額・期間のどれかを読めない行があるか、抜けている月があります",
+  list_too_long: "明細の行数が、1回に読める上限を超えています",
   start_balance_beyond_list: "開始日の残高が、最後の明細の後の残高と合いません",
   end_balance_beyond_list: "終了日の残高が、最後の明細の後の残高と合いません",
   end_list_too_short: "終了日の明細が、開始日の明細の期間まで届いていません",
   row_before_start_list: "開始日の明細の期間より古い明細が、後から見つかりました",
   row_gone: "開始日にあった明細が、終了日の明細にありません",
   row_changed: "開始日と終了日で、金額の違う明細があります",
+  row_claim_unplaced:
+    "明細を使っている取引の記録に、この時点で有効だったか分からないものがあります",
 };
 /** The route's closed refusal codes, each with a fixed message. */
 export const RECONSTRUCTION_REFUSAL_MESSAGES: Record<string, string> = {
@@ -513,7 +518,7 @@ function ListedChanges({
             </tr>
           </thead>
           <tbody>
-            {changes.map(({ accountId, unitRef, reason: why, split }) => (
+            {changes.map(({ accountId, unitRef, reason: why, start, end, split }) => (
               <tr key={`${accountId}/${unitRef}`}>
                 {several ? (
                   <td>
@@ -530,6 +535,14 @@ function ListedChanges({
                   <>
                     <td className="num">
                       <SettlementQuantity value={split.change} />
+                      {[start, end].map((balance, index) =>
+                        balance === null ? null : (
+                          <div className="dim" key={balance.ref}>
+                            {index === 0 ? "開始の取得" : "終了の取得"}{" "}
+                            <time dateTime={balance.capturedAt}>{balance.capturedAt}</time>
+                          </div>
+                        ),
+                      )}
                     </td>
                     <td>
                       {split.recorded.count} 件 <SettlementQuantity value={split.recorded.total} />

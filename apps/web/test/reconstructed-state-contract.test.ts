@@ -317,7 +317,8 @@ describe("reconstructed state HTTP contract", () => {
     const body = await answer(WORLD_BANK);
     expect(body.listedRows![0]!.split!.rows).toHaveLength(2);
     const mutate = (change: (copy: Record<string, any>) => void): boolean => {
-      const copy = structuredClone(body) as Record<string, any>;
+      // As the wire has it: structuredClone would keep one quantity shared by two places.
+      const copy = JSON.parse(JSON.stringify(body)) as Record<string, any>;
       change(copy);
       return validReconstructedState(copy);
     };
@@ -341,6 +342,16 @@ describe("reconstructed state HTTP contract", () => {
         coefficient(copy["listedRows"][0]["split"]["unrecorded"]["total"], "-501"),
       (copy: Record<string, any>) => coefficient(copy["listedRows"][0]["split"]["change"], "-1501"),
       (copy: Record<string, any>) => coefficient(copy["listedRows"][0]["split"]["remainder"], "1"),
+      // A balance the fold's own snapshot states otherwise, the figures adjusted to it.
+      (copy: Record<string, any>) => {
+        const [entry] = copy["listedRows"];
+        coefficient(entry["start"]["amount"], "20000");
+        coefficient(entry["split"]["change"], "-11500");
+        coefficient(entry["split"]["remainder"], "-10000");
+      },
+      (copy: Record<string, any>) => (copy["manifest"]["listedRows"] = []),
+      (copy: Record<string, any>) =>
+        copy["manifest"]["listedRows"].push([WORLD_CARD, "JPY", [1], [2]]),
       (copy: Record<string, any>) => delete copy["manifest"]["listedRows"],
       (copy: Record<string, any>) => delete copy["manifest"]["listedRowsRelease"],
     ])
@@ -351,6 +362,19 @@ describe("reconstructed state HTTP contract", () => {
         copy["listedRows"][0]["reason"] = "unheard_of";
       }),
     ).toBe(false);
+    // A balance said to be missing beside the balance itself.
+    expect(
+      mutate((copy) => {
+        copy["listedRows"][0]["split"] = null;
+        copy["listedRows"][0]["reason"] = "start_balance_missing";
+      }),
+    ).toBe(false);
+    // A long description is the bank's own text.
+    expect(
+      mutate((copy) => {
+        copy["listedRows"][0]["split"]["rows"][0]["description"] = "x".repeat(5_000);
+      }),
+    ).toBe(true);
     expect(
       mutate((copy) => {
         copy["listedRows"][0]["split"] = null;
