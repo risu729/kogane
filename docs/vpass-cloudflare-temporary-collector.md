@@ -23,8 +23,10 @@ All disposable resources use the same prefix:
 - Schedule: the Processor alarm job `vpass` (`config/alarm-jobs.json`,
   `0 21 * * *` UTC / 06:00 JST); the Worker has no Cron Trigger
   (`triggers.crons` is empty in `wrangler.jsonc`)
-- Worker secrets: `VPASS_ID`, `VPASS_PASSWORD`, `VPASS_DEVICE_ID`,
-  `VPASS_AUTH_PUBLIC_KEY_B64`, and `VPASS_CONFIG_PUBLIC_KEY_B64`
+- Login ID and password: read from Recludat at the start of each run
+  ([ADR 0160](adr/0160-collector-logins-from-recludat.md))
+- Worker secrets: `VPASS_DEVICE_ID`, `VPASS_AUTH_PUBLIC_KEY_B64`, and
+  `VPASS_CONFIG_PUBLIC_KEY_B64`
 
 The bucket is private. Worker logs contain only counts and timestamps. Vpass
 responses, which include sensitive financial data, are stored only in R2.

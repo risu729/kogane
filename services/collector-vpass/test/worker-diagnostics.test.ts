@@ -2,7 +2,9 @@ import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { mysetAnswer } from "../../../packages/parsers/test/fixtures/vpass-credit";
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { alarmCollection } from "../src/worker";
+import * as lease from "../../../packages/collection/src/schedule-lease";
 import * as mobileAuth from "../src/mobile-auth";
+import { loginBindings, vaultBindings } from "./login-fixture";
 const restores: Array<() => void> = [];
 afterEach(() => {
   for (const restore of restores.splice(0)) restore();
@@ -81,8 +83,7 @@ test.each(["vpass-shared-collection", "vpass-daily-collection-complete", "all"])
       VPASS_AUTH_PUBLIC_KEY_B64: "c3ludGhldGlj",
       VPASS_CONFIG_PUBLIC_KEY_B64: "c3ludGhldGlj",
       VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
-      VPASS_ID: "synthetic-user",
-      VPASS_PASSWORD: "synthetic-password",
+      ...loginBindings(),
     } as unknown as Parameters<typeof alarmCollection>[0];
     const result = await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
     expect(result, JSON.stringify({ requests: fetcher.mock.calls.length, records })).toEqual({
@@ -113,6 +114,7 @@ test("scheduled login failure produces a correlated terminal record and safe R2 
   const data = new FakeR2Bucket();
   const env = {
     DATA: data,
+    ...loginBindings(),
   } as unknown as Parameters<typeof alarmCollection>[0];
   expect(
     (await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"))).status,
@@ -135,6 +137,71 @@ test("scheduled login failure produces a correlated terminal record and safe R2 
   const terminal = [...data.entries].find(([key]) => key.endsWith("/terminal.json"));
   expect(terminal).toBeDefined();
   expect(JSON.parse(new TextDecoder().decode(terminal![1].bytes)).providerOutcome).toBe("failed");
+});
+
+test("a login that cannot be read ends the run with its code before Vpass is asked", async () => {
+  const records: Array<Record<string, unknown>> = [];
+  for (const method of ["log", "warn", "error"] as const) {
+    const spy = spyOn(console, method).mockImplementation((value) => {
+      records.push(JSON.parse(String(value)) as Record<string, unknown>);
+    });
+    restores.push(() => spy.mockRestore());
+  }
+  const fetcher = spyOn(globalThis, "fetch");
+  restores.push(() => fetcher.mockRestore());
+  const data = new FakeR2Bucket();
+  const env = {
+    DATA: data,
+    ...vaultBindings({ status: "none" }),
+  } as unknown as Parameters<typeof alarmCollection>[0];
+  const result = await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
+  expect(result).toMatchObject({ status: "failed", runIds: ["2026-09-05T00-00-00-000Z-run"] });
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(records).toContainEqual({
+    event: "vpass-login-read-failed",
+    runId: "2026-09-05T00-00-00-000Z",
+    errorCode: "login-none",
+  });
+  const terminal = [...data.entries].find(([key]) => key.endsWith("/terminal.json"));
+  expect(JSON.parse(new TextDecoder().decode(terminal![1].bytes))).toMatchObject({
+    providerOutcome: "failed",
+    safeErrorCode: "login-none",
+    units: [{ unitKey: "run", safeErrorCode: "login-none" }],
+  });
+});
+
+test("a lease that ends during the login read contacts Vpass and stores a run no more", async () => {
+  for (const method of ["log", "warn", "error"] as const) {
+    const spy = spyOn(console, method).mockImplementation(() => {});
+    restores.push(() => spy.mockRestore());
+  }
+  const lost = new AbortController();
+  const leased = spyOn(lease, "withCollectionLease").mockImplementation(((
+    _env: unknown,
+    _source: string,
+    run: (signal: AbortSignal) => unknown,
+  ) => run(lost.signal)) as typeof lease.withCollectionLease);
+  restores.push(() => leased.mockRestore());
+  const fetcher = spyOn(globalThis, "fetch");
+  restores.push(() => fetcher.mockRestore());
+  const data = new FakeR2Bucket();
+  const env = {
+    DATA: data,
+    ...loginBindings(),
+    IDENTITY: {
+      getToken: async () => {
+        lost.abort(new lease.CollectionLeaseAbort("collection_lease_lost"));
+        return "synthetic-token";
+      },
+    },
+  } as unknown as Parameters<typeof alarmCollection>[0];
+  expect(await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"))).toEqual({
+    status: "failed",
+    runIds: [],
+    failureCode: "collection_lease_lost",
+  });
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(data.putKeys).toEqual([]);
 });
 
 test("each Vpass request is traced under its stage and operation without credentials or cookies", async () => {
@@ -186,11 +253,15 @@ test("each Vpass request is traced under its stage and operation without credent
     VPASS_AUTH_PUBLIC_KEY_B64: "c3ludGhldGlj",
     VPASS_CONFIG_PUBLIC_KEY_B64: "c3ludGhldGlj",
     VPASS_DEVICE_ID: secrets.deviceId,
-    VPASS_ID: secrets.id,
-    VPASS_PASSWORD: secrets.password,
+    ...loginBindings(secrets.id, secrets.password),
   } as unknown as Parameters<typeof alarmCollection>[0];
   const result = await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
   expect(result.status).not.toBe("completed");
+  // The third spy stands in for `buildFirstLoginAuth`.
+  expect(authSpies[2]!.mock.calls[0]![0]).toMatchObject({
+    loginId: secrets.id,
+    password: secrets.password,
+  });
   const trace = lines.filter((line) => line.event === "collector-trace");
   expect(trace).toContainEqual(
     expect.objectContaining({
@@ -267,8 +338,7 @@ test("the login token and card keys Vpass returns are registered before the next
     VPASS_AUTH_PUBLIC_KEY_B64: "c3ludGhldGlj",
     VPASS_CONFIG_PUBLIC_KEY_B64: "c3ludGhldGlj",
     VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
-    VPASS_ID: "synthetic-user",
-    VPASS_PASSWORD: "synthetic-password",
+    ...loginBindings(),
   } as unknown as Parameters<typeof alarmCollection>[0];
   await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
   const trace = lines.filter((line) => line.event === "collector-trace");

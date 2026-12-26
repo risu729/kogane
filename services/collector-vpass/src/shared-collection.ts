@@ -60,6 +60,7 @@ import {
   type VpassBindingUnavailable,
   type VpassCardBinding,
 } from "./card-binding";
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import { providerCount } from "./provider-count";
 import { logStatementCountDiagnostic } from "./statement-count-diagnostic";
 import { isFinalizedHeaderRow } from "./statement-rows";
@@ -117,6 +118,8 @@ export interface VpassFailedRun {
   readonly runKind?: "statement" | "credit";
   readonly startedAt: string;
   readonly failedAt: string;
+  /** The login could not be read, so nothing was asked of Vpass (ADR 0160). */
+  readonly loginError?: LoginReadCode;
   readonly operationId?: string;
   readonly attemptId?: string;
 }
@@ -522,6 +525,7 @@ async function planFor(run: VpassCardRun, binding: VpassCardBinding): Promise<Pe
  * message.
  */
 function vpassFailedRunPlan(run: VpassFailedRun): PersistRunPlan {
+  const safeErrorCode = run.loginError ?? "collector_failed";
   const operationId = identifier(run.operationId, "shared_operation_id_invalid");
   const runPrefix = run.runKind === "credit" ? `${run.sessionRunId}-credit` : run.sessionRunId;
   return {
@@ -544,14 +548,14 @@ function vpassFailedRunPlan(run: VpassFailedRun): PersistRunPlan {
       providerOutcome: "failed",
       coverageStatus: "unknown",
       persistenceComplete: true,
-      safeErrorCode: "collector_failed",
+      safeErrorCode,
       units: [
         {
           unitKey: run.unitKey,
           unitKind: run.unitKey === "run" ? "session" : "card",
           artifactCount: 0,
           coverageStatus: "unknown",
-          safeErrorCode: "collector_failed",
+          safeErrorCode,
         },
       ],
       ranges: [],
@@ -561,7 +565,7 @@ function vpassFailedRunPlan(run: VpassFailedRun): PersistRunPlan {
           reportKind: "terminal",
           scope: "run",
           outcome: "failed",
-          safeErrorCode: "collector_failed",
+          safeErrorCode,
         },
         // The card's credit answer was not read; its scope still answers.
         ...(run.runKind === "credit"

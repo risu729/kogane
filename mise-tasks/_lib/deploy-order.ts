@@ -442,8 +442,18 @@ export function automationViolations(
   return errors;
 }
 
-/** Secrets the Vpass collector reads (`services/collector-vpass/src/worker.ts`) without declaring them. */
-const UNDECLARED_COLLECTOR_SECRETS = ["VPASS_ID", "VPASS_PASSWORD"];
+/**
+ * Secrets of the Vpass collector's Worker that no config declares. Its login
+ * comes from Recludat (ADR 0160): `VPASS_ID` and `VPASS_PASSWORD` are no longer
+ * read, and stay listed until they are deleted from the Worker.
+ */
+const UNDECLARED_COLLECTOR_SECRETS = [
+  "VPASS_AUTH_PUBLIC_KEY_B64",
+  "VPASS_CONFIG_PUBLIC_KEY_B64",
+  "VPASS_DEVICE_ID",
+  "VPASS_ID",
+  "VPASS_PASSWORD",
+];
 
 /** Every distinct secret name the resource ledger records for any Worker, and the ones above. */
 export function collectorSecretNames(resources: unknown): string[] {
