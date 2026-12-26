@@ -7,14 +7,24 @@
   "compatibility_flags": ["nodejs_compat"],
   "account_id": "59ea63cc00914b30ca410b062ae2bb7f",
   "preview_urls": false,
-  "secrets": {
-    "required": ["MIZUHO_CUSTOMER_NUMBER", "MIZUHO_LOGIN_PASSWORD"],
-  },
   // No Cron Trigger: the Processor's `mizuho-bank` alarm job (config/alarm-jobs.json)
   // calls ScheduledCollection.runScheduled daily at 06:25 JST.
   "triggers": { "crons": [] },
   "observability": { "enabled": true, "issues": { "enabled": true } },
   "r2_buckets": [{ "binding": "DATA", "bucket_name": "kogane-raw-evidence" }],
+  // The vault finds the login by the sign-in page's address (ADR 0160).
+  "services": [
+    {
+      "binding": "LOGIN",
+      "service": "recludat-vault",
+      "entrypoint": "KoganeLogin",
+      "props": {
+        "consumer": "kogane",
+        "url": "https://web.ib.mizuhobank.co.jp/servlet/LOGBNK0000000B.do",
+      },
+    },
+  ],
+  "oidc_tokens": [{ "binding": "IDENTITY", "audience": "recludat-vault/kogane-login-v1" }],
   "vars": { "COLLECTOR_SCHEMA_VERSION": "mizuho-collector-v1" },
   "d1_databases": [
     {

@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test";
+import { env as bindings } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import iconv from "iconv-lite";
 import {
@@ -6,6 +6,7 @@ import {
   listTerminals,
   verifyReferencedObjects,
 } from "../../../packages/collection/src/index";
+import * as lease from "../../../packages/collection/src/schedule-lease";
 import {
   mizuhoAccountHtml,
   mizuhoHistoryHtml,
@@ -24,6 +25,10 @@ import {
   type MizuhoCollection,
   type MizuhoSession,
 } from "../src/client";
+
+/** The token binding has no local form here; the vault of vitest.config.ts accepts this one. */
+const identity = (token: string): OidcTokenBinding => ({ getToken: async () => token });
+const env: Env = { ...bindings, IDENTITY: identity("synthetic-token") };
 
 const session: MizuhoSession = {
   origin: "https://web1.ib.mizuhobank.co.jp",
@@ -146,11 +151,7 @@ describe("Mizuho Worker and shared DATA integration", () => {
               new Response(pages.shift(), { headers: { "content-type": "text/html" } }),
           }),
       });
-      await execute({
-        ...env,
-        MIZUHO_CUSTOMER_NUMBER: "12345678",
-        MIZUHO_LOGIN_PASSWORD: "SyntheticPassword123",
-      });
+      await execute(env);
       const record = log.mock.calls
         .map(([value]) => JSON.parse(String(value)))
         .find((value) => value.event === "mizuho-collection-result");
@@ -187,13 +188,13 @@ describe("Mizuho Worker and shared DATA integration", () => {
           throw new MizuhoClientError("login-http-error");
         },
       });
-      await execute({
-        ...env,
-        MIZUHO_CUSTOMER_NUMBER: "12345678",
-        MIZUHO_LOGIN_PASSWORD: "SyntheticPassword123",
-      });
+      await execute(env);
       const trace = lines.filter((line) => line.event === "collector-trace");
-      expect(trace).toEqual([
+      expect(trace.map((line) => [line.op, line.outcome])).toContainEqual([
+        "recludat-login",
+        "success",
+      ]);
+      expect(trace.filter((line) => line.op === "login")).toEqual([
         expect.objectContaining({ stage: "login", op: "login", kind: "op", outcome: "started" }),
         expect.objectContaining({
           stage: "login",
@@ -211,7 +212,7 @@ describe("Mizuho Worker and shared DATA integration", () => {
           outcome: "failed",
         }),
       ]);
-      for (const forbidden of ["SyntheticPassword", "12345678"])
+      for (const forbidden of ["SyntheticPassword", "12345678", "synthetic-token"])
         expect(JSON.stringify(trace)).not.toContain(forbidden);
     } finally {
       log.mockRestore();
@@ -238,11 +239,7 @@ describe("Mizuho Worker and shared DATA integration", () => {
           throw new MizuhoClientError("login-http-error");
         },
       });
-      await execute({
-        ...env,
-        MIZUHO_CUSTOMER_NUMBER: "12345678",
-        MIZUHO_LOGIN_PASSWORD: "SyntheticPassword123",
-      });
+      await execute(env);
       const pages = lines.filter(
         (line) => line.event === "collector-trace" && line.kind === "page",
       );
@@ -492,15 +489,15 @@ describe("Mizuho Worker and shared DATA integration", () => {
     expect(login).not.toHaveBeenCalled();
     expect(called).toBe(false);
   });
-  it("the internal executor logs in once with configured credentials and retains no authentication data", async () => {
+  it("the internal executor logs in once with the login of the vault and retains no authentication data", async () => {
     const login = vi.fn(async () => session);
     const collect = vi.fn(async () => collection());
     const handler = createCollection({ login, collect, persist: persistMizuhoRun });
     const response = await handler(env);
     expect(response.httpStatus).toBe(200);
     expect(login).toHaveBeenCalledExactlyOnceWith({
-      customerNumber: "0000000000",
-      password: "syntheticpassword",
+      customerNumber: "12345678",
+      password: "SyntheticPassword123",
       fetcher: expect.any(Function),
       onRefusedPage: expect.any(Function),
     });
@@ -515,8 +512,8 @@ describe("Mizuho Worker and shared DATA integration", () => {
     for (const item of manifest.artifacts)
       persisted.push(await (await env.DATA.get(item.storageRef.key))!.text());
     for (const secret of [
-      "0000000000",
-      "syntheticpassword",
+      "12345678",
+      "SyntheticPassword123",
       "synthetic-private-cookie",
       "synthetic-private-token",
     ])
@@ -531,32 +528,58 @@ describe("Mizuho Worker and shared DATA integration", () => {
       collect: async () => collection(),
       persist: persistMizuhoRun,
     });
-    const response = await handler.fetch(request(), {
-      ...env,
-      MIZUHO_CUSTOMER_NUMBER: "",
-      MIZUHO_LOGIN_PASSWORD: "",
-    });
+    const response = await handler.fetch(request(), env);
     expect(response.status).toBe(404);
     expect(login).not.toHaveBeenCalled();
   });
-  it.each(["MIZUHO_CUSTOMER_NUMBER", "MIZUHO_LOGIN_PASSWORD"] as const)(
-    "fails closed before login when %s is missing",
-    async (secret) => {
-      const login = vi.fn(async () => session);
-      const collect = vi.fn(async () => collection());
-      const handler = createCollection({ login, collect, persist: persistMizuhoRun });
-      const response = await handler({ ...env, [secret]: "" });
+  it("ends the run before the bank when the login cannot be read", async () => {
+    const login = vi.fn(async () => session);
+    const saved = { username: "12345678", password: "SyntheticPassword123", fields: {} };
+    const vault = (logins: unknown) =>
+      ({ login: async () => ({ status: "ok", logins }) }) as unknown as Env["LOGIN"];
+    for (const [changed, error] of [
+      [{ IDENTITY: identity("another-token") }, "login-refused"],
+      [{ LOGIN: vault([saved, { ...saved, username: "87654321" }]) }, "login-several"],
+      [{ LOGIN: vault([{ ...saved, password: null }]) }, "login-missing"],
+    ] as const) {
+      const response = await createCollection({ login })({ ...env, ...changed });
       expect(response.httpStatus).toBe(502);
-      expect(response.body).toMatchObject({
-        status: "failed",
-        error: "mizuho-credentials-missing",
-        artifactCount: 0,
+      expect(response.body).toMatchObject({ status: "failed", error, artifactCount: 0 });
+      expect(await manifestFor(response)).toMatchObject({
+        providerOutcome: "failed",
+        safeErrorCode: error,
+        units: [{ unitKey: "account-list", safeErrorCode: error }],
       });
-      expect(login).not.toHaveBeenCalled();
-      expect(collect).not.toHaveBeenCalled();
-      expect((await manifestFor(response)).providerOutcome).toBe("failed");
-    },
-  );
+    }
+    expect(login).not.toHaveBeenCalled();
+  });
+  it("neither signs in nor stores a run when the lease ends during the read", async () => {
+    const login = vi.fn(async () => session);
+    const persist = vi.fn(persistMizuhoRun);
+    const lost = new AbortController();
+    const spy = vi
+      .spyOn(lease, "withCollectionLease")
+      .mockImplementation((async (
+        _env: unknown,
+        _source: string,
+        run: (signal: AbortSignal) => unknown,
+      ) => run(lost.signal)) as typeof lease.withCollectionLease);
+    const ending: OidcTokenBinding = {
+      getToken: async () => {
+        lost.abort(new lease.CollectionLeaseAbort("collection_lease_lost"));
+        return "synthetic-token";
+      },
+    };
+    try {
+      await expect(
+        createCollection({ login, persist })({ ...env, IDENTITY: ending }),
+      ).rejects.toThrow("collection_lease_lost");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(login).not.toHaveBeenCalled();
+    expect(persist).not.toHaveBeenCalled();
+  });
   it("records an authentication challenge as a failed run without credential retries", async () => {
     const login = vi.fn(async () => {
       throw new MizuhoClientError("login-challenge-required");

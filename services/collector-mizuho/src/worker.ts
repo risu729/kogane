@@ -1,15 +1,19 @@
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import {
+  LoginReadFailure,
+  type LoginReadCode,
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
   scheduledResult,
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
-import {
-  collectMizuho,
-  safeMizuhoErrorCode,
-  MizuhoClientError,
-  type MizuhoCollection,
-} from "./client";
+import { collectMizuho, safeMizuhoErrorCode, type MizuhoCollection } from "./client";
 import { loginMizuho } from "./login";
 import {
   logMizuhoPhase,
@@ -38,11 +42,12 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
     ...overrides,
   };
   async function execute(env: Env) {
-    return withCollectionLease(env, "mizuho-bank", async () => {
+    return withCollectionLease(env, "mizuho-bank", async (signal) => {
       const runId = crypto.randomUUID(),
         startedAt = new Date().toISOString();
       let collection: MizuhoCollection | undefined;
       let errorCode: string | undefined;
+      let loginError: LoginReadCode | undefined;
       let phase: MizuhoPhase = "configuration";
       let failurePhase: MizuhoPhase | undefined;
       let loginDiagnostic: ReturnType<typeof mizuhoLoginDiagnostic> = {};
@@ -57,8 +62,6 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       // Every provider request and the login write `collector-trace` lines
       // (ADR 0135); the phase names their stage.
       const trace = createTrace("mizuho", runId);
-      trace.secret(env.MIZUHO_CUSTOMER_NUMBER);
-      trace.secret(env.MIZUHO_LOGIN_PASSWORD);
       const fetcher = trace.fetch((input, init) => fetch(input, init));
       const finishPhase = () => {
         const now = deps.monotonicNow();
@@ -81,13 +84,19 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
       trace.setStage(phase);
       logMizuhoPhase(runId, phase);
       try {
-        if (!env.MIZUHO_CUSTOMER_NUMBER || !env.MIZUHO_LOGIN_PASSWORD)
-          throw new MizuhoClientError("mizuho-credentials-missing");
+        // Read before anything contacts the bank (ADR 0160).
+        const { username, password } = await readPasswordLogin({
+          // The generated type knows the binding, not the other repository's entrypoint.
+          vault: env.LOGIN as unknown as RecludatVault,
+          identity: env.IDENTITY,
+          trace,
+          signal,
+        });
         beginPhase("login");
         const session = await trace.op("login", () =>
           deps.login({
-            customerNumber: env.MIZUHO_CUSTOMER_NUMBER,
-            password: env.MIZUHO_LOGIN_PASSWORD,
+            customerNumber: username,
+            password,
             fetcher,
             // A refused login page's title and heading, redacted (ADR 0135).
             onRefusedPage: (page) => trace.page(page),
@@ -100,7 +109,10 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
         trace.count("accounts", collection.accounts.length);
         trace.count("histories", collection.histories.length);
       } catch (error) {
-        errorCode = safeMizuhoErrorCode(error);
+        // The lease ended while the vault was read. Nothing was asked of the bank.
+        if (error instanceof CollectionLeaseAbort) throw error;
+        if (error instanceof LoginReadFailure) loginError = error.code;
+        errorCode = loginError ?? safeMizuhoErrorCode(error);
         failurePhase = phase;
         loginDiagnostic = mizuhoLoginDiagnostic(error);
       }
@@ -127,6 +139,7 @@ export function createCollection(overrides: Partial<Dependencies> = {}) {
           failedUnits: collection?.failedUnits ?? ["account-list"],
           failedUnitCodes: collection?.failedUnitCodes ?? {},
           ...(errorCode ? { failureCode: errorCode } : {}),
+          ...(loginError ? { loginError } : {}),
           failed: collection === undefined,
           partial: collection?.partial ?? false,
           ...(collection === undefined ? {} : { otherAccountCount: collection.otherAccountCount }),

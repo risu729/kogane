@@ -1628,8 +1628,8 @@ read, the old 90-day request remains partial evidence, with
 | `ordinary/<branch>-<account>/statement/<from>-<to>.csv` | `provider_export` (`text/csv`)        | `ordinary:<branch>:<account>:statement-csv:<from>:<to>` (kind `document`) |
 | `ordinary/<branch>-<account>/statement/<from>-<to>.pdf` | `provider_export` (`application/pdf`) | `ordinary:<branch>:<account>:statement-pdf:<from>:<to>` (kind `document`) |
 
-One daily cron (`25 21 * * *` UTC, 06:25 JST) signs in once with the Worker
-secrets and reads the account list, then the history page of each ordinary JPY
+One daily cron (`25 21 * * *` UTC, 06:25 JST) signs in once with the login from
+Recludat and reads the account list, then the history page of each ordinary JPY
 account, at most ten accounts, and after each parsed history page that page's
 statement CSV and PDF. A history that does not fit on one page is then read as
 shorter periods (`<start>` and `<end>` as `YYYYMMDD`, `<page>` as in the rows
@@ -1638,13 +1638,12 @@ files are the bank's bytes, unchanged and not parsed
 ([ADR 0136](adr/0136-mizuho-statement-files-as-originals.md)); `<from>` and
 `<to>` are the requested period as `YYYYMMDD`. A download that yields no file
 writes no unit and never makes the run partial: its closed code goes to the
-result record's `statementIssueCodes`.
-The client verifies the bank query day's full current-and-two-prior- month
-period, both directions and an empty keyword; a narrower initial page is
-replaced by the observed period-selection read. Invalid or clipped echoed
-controls fail the account as `invalid-history-period`. The shorter periods
-replace the first page only when their rows add up to its total; otherwise it
-stays `partial` with `history-pagination-unverified`
+result record's `statementIssueCodes`. The client verifies the bank query day's
+full current-and-two-prior- month period, both directions and an empty keyword;
+a narrower initial page is replaced by the observed period-selection read.
+Invalid or clipped echoed controls fail the account as `invalid-history-period`.
+The shorter periods replace the first page only when their rows add up to its
+total; otherwise it stays `partial` with `history-pagination-unverified`
 ([docs/sources/mizuho-bank.md](sources/mizuho-bank.md#a-shorter-period-is-answered-as-asked-2026-12-24)).
 Accounts past
 the limit, and accounts whose read failed, are units with no artifact,
@@ -1692,7 +1691,7 @@ Sanitizer: `sanitizeMizuhoPage` (`packages/parsers/src/parsers/mizuho-html.ts`)
 reduces each page to its account/history DOM before anything is planned, and
 `mizuhoRunPlan` refuses an artifact that is not already its own sanitizer's
 output (`unsafe-collection-artifact`). The password, cookies and form tokens
-stay in Worker secrets or invocation memory; none of them is an artifact.
+stay in invocation memory; none of them is an artifact.
 Each artifact is recorded as a `redacted` transformation by
 `collector-mizuho-bank` with no retained input.
 

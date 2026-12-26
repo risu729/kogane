@@ -122,22 +122,24 @@ The historical research below predates this follow-up.
   synthetic data, including real local Workers/R2 semantics.
 
 `services/collector-mizuho` integrates password login, the direct read client,
-sanitized evidence persistence, shared parsers, and existing projections.
-It runs daily at 06:25 JST: the Worker has no Cron trigger, and the
-Processor's alarm job `mizuho-bank` (`25 21 * * *` UTC in
-`config/alarm-jobs.json`) calls its private `ScheduledCollection` entrypoint.
-Its `runOperation` method runs the same path under the same lease for an
-operations-API request ([current status](../current-status.md)).
-Public HTTP offers only `GET /health`: `POST /trigger` and the explicit
-browser-session request were retired with the collector admin routes and answer
-404 ([ADR 0069](../adr/0069-collector-admin-retirement.md)). Customer number and
-login password are provisioned as Worker secrets out of band; neither enters
-CI/CD, evidence or response logs. Each invocation attempts login once and stops
-on additional authentication; scheduled retries are disabled. The normal
-production release includes the Worker and health postcheck. A successful health
-check alone does not establish authenticated bank access; that is established by
-the daily scheduled runs, which have registered in production since 2026-09-24.
-Pagination still requires its own observed-transition validation.
+sanitized evidence persistence, shared parsers, and existing projections. It
+runs daily at 06:25 JST: the Worker has no Cron trigger, and the Processor's
+alarm job `mizuho-bank` (`25 21 * * *` UTC in `config/alarm-jobs.json`) calls
+its private `ScheduledCollection` entrypoint. Its `runOperation` method runs the
+same path under the same lease for an operations-API request
+([current status](../current-status.md)). Public HTTP offers only `GET /health`:
+`POST /trigger` and the explicit browser-session request were retired with the
+collector admin routes and answer 404
+([ADR 0069](../adr/0069-collector-admin-retirement.md)). Customer number and
+login password are read from
+[Recludat](../adr/0160-collector-logins-from-recludat.md) at the start of each
+run; neither enters CI/CD, evidence or response logs. Each invocation attempts
+login once and stops on additional authentication; scheduled retries are
+disabled. The normal production release includes the Worker and health
+postcheck. A successful health check alone does not establish authenticated bank
+access; that is established by the daily scheduled runs, which have registered
+in production since 2026-09-24. Pagination still requires its own
+observed-transition validation.
 
 The bank app was renamed to みずほ銀行アプリ (Mizuho Bank app) on 2026-09-03;
 historical app names below describe the original research. The

@@ -499,8 +499,9 @@ next to its coarse `collector-diagnostic` stage lines. Today:
 - SMBC Direct: every request through its `TAMIA` transport, the
   `login-start`, `login-finish` and `transactions-month` operations, and a
   `transactions` count per month;
-- Mizuho: every request, under its phase as `stage`, inside the `login` and
-  `collect` operations, and `accounts` and `histories` counts;
+- Mizuho: the read of the login as `recludat-login`, then every request, under
+  its phase as `stage`, inside the `login` and `collect` operations, and
+  `accounts` and `histories` counts;
 - Sony Bank: every request, under its diagnostic stage (`realised-gains` and
   `documents` for the supplements);
 - PRESTIA bank: the read of the login as `recludat-login`, then every request
