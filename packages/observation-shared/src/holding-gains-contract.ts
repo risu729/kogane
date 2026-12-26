@@ -43,6 +43,12 @@ export interface HoldingGain extends HoldingAmounts {
   quantity: string | null;
   /** The same in the currency the stock is quoted in; null for a Japanese stock. */
   own: (HoldingAmounts & { currency: string }) | null;
+  /**
+   * `gain` of a stock quoted in another currency, split in whole yen:
+   * `price` + `exchange` = `gain`. Null for a Japanese stock, and when an
+   * amount the split needs is not stated.
+   */
+  gainParts: { price: string; exchange: string } | null;
 }
 export type HoldingGainsPage = {
   apiVersion: 2;
@@ -77,10 +83,11 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
       "quantity",
       ...AMOUNTS,
       "own",
+      "gainParts",
     ])
   )
     return false;
-  const own = value["own"];
+  const { own, gainParts: parts } = value;
   return (
     validLocalDateText(value["date"]) &&
     validInstantText(value["capturedAt"]) &&
@@ -99,7 +106,12 @@ function validItem(value: unknown, view: unknown, code: unknown): boolean {
       (isRecord(own) &&
         hasExactKeys(own, ["currency", ...AMOUNTS]) &&
         /^[A-Z]{3}$/u.test(String(own["currency"])) &&
-        AMOUNTS.every((key) => amount(own[key]))))
+        AMOUNTS.every((key) => amount(own[key])))) &&
+    (parts === null ||
+      (isRecord(parts) &&
+        own !== null &&
+        hasExactKeys(parts, ["price", "exchange"]) &&
+        [parts["price"], parts["exchange"]].every((part) => part !== null && amount(part))))
   );
 }
 

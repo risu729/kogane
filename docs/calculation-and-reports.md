@@ -97,8 +97,15 @@ one chosen stock by day (`GET /api/v2/holding-gains`,
 - the cost is the value minus the gain. In every stored row (checked on
   2026-12-25) that equals quantity × acquisition price, and for Japanese stocks
   the provider's own purchase amount (`kaitsuke_price`);
-- a US stock has the amounts in yen and in dollars as stated. Its gain in yen
-  includes the change of the exchange rate since the purchase.
+- a US stock has the amounts in yen and in dollars as stated;
+- its gain in yen is split in two (`gainParts`), the owner's choice of
+  2026-12-26. `price` is the stated gain in dollars at the rate of the capture,
+  which is the stated yen value over the stated dollar value, rounded to the
+  yen. `exchange` is the rest, so the two always add up to the stated gain. It
+  is the change of the exchange rate since the purchase on the dollars paid, and
+  holds any currency cost that SBI Securities put into its yen acquisition
+  price. No other source's rate is used. There is no split when one of the four
+  amounts is not stated or the value is zero.
 
 For the BTC at SBI VC Trade Kogane computes the gain itself, because the
 exchange states none

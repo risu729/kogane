@@ -116,6 +116,7 @@ const holding = (
   account: string,
   [value, gain]: [string, string | null],
   own: object | null = null,
+  gainParts: object | null = null,
 ) => ({
   date,
   capturedAt: `${date}T12:00:00Z`,
@@ -132,17 +133,20 @@ const holding = (
   value,
   gain,
   own,
+  gainParts,
 });
 const HOLDINGS = [
   holding(31, "2099-12-30", "9001", "growth-investment", ["120000", "20000"]),
   holding(32, "2099-12-30", "9001", "specific", ["90000", "-10000"]),
-  holding(33, "2099-12-30", "ZZZ", "NORMAL", ["150000", "50000"], {
-    currency: "USD",
-    unitCost: "10",
-    cost: "1000",
-    value: "1020.5",
-    gain: "20.5",
-  }),
+  holding(
+    33,
+    "2099-12-30",
+    "ZZZ",
+    "NORMAL",
+    ["150000", "50000"],
+    { currency: "USD", unitCost: "10", cost: "1000", value: "1020.5", gain: "20.5" },
+    { price: "3013", exchange: "46987" },
+  ),
 ];
 /** Two deposit types, then two markets, that share a code and an account class. */
 const twin = (id: number, date: string, deposit: string, market: string, gain: string | null) => ({
@@ -450,6 +454,7 @@ describe.if(runnable)("gains over time", () => {
     const first = await list.getByRole("row").nth(1).innerText();
     expect(first).toContain("ZZZ 合成銘柄 ZZZ");
     expect(first).toContain("50,000 円");
+    expect(first).toMatch(/うち株価 3,013 円\s*うち為替 46,987 円/u);
     expect(first).toContain("20.5 USD");
     // The largest is drawn until another is chosen.
     await page.getByRole("slider", { name: /^ZZZ 合成銘柄 ZZZ の含み損益/u }).waitFor();
