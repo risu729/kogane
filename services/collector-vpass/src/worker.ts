@@ -1,5 +1,15 @@
 import { persistCreditRun } from "./shared-collection";
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
+import {
+  LoginReadFailure,
+  type LoginReadCode,
+  readPasswordLogin,
+  type RecludatVault,
+  type WorkerIdentity,
+} from "../../../packages/collection/src/recludat-login";
 import {
   scheduledCompletion,
   scheduledFailure,
@@ -39,8 +49,9 @@ const MOBILE_UA =
 export interface Env {
   /** The central bucket; written only when COLLECTION_TARGET is `shared`. */
   DATA: R2Bucket;
-  VPASS_ID: string;
-  VPASS_PASSWORD: string;
+  /** The vault finds the login by the binding's address (ADR 0160). */
+  LOGIN: RecludatVault;
+  IDENTITY: WorkerIdentity;
   VPASS_DEVICE_ID: string;
   VPASS_AUTH_PUBLIC_KEY_B64: string;
   VPASS_CONFIG_PUBLIC_KEY_B64: string;
@@ -214,7 +225,11 @@ async function jsonResponse(response: Response, label: string): Promise<RawJsonR
   if (!isObject(parsed)) throw new Error(`${label} returned non-object JSON`);
   return { rawText, json: parsed };
 }
-async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
+async function authenticate(
+  env: Env,
+  cookies: CookieBag,
+  login: { username: string; password: string },
+): Promise<void> {
   const authKey = Buffer.from(
     requireSecret(env.VPASS_AUTH_PUBLIC_KEY_B64, "VPASS_AUTH_PUBLIC_KEY_B64"),
     "base64",
@@ -234,7 +249,7 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
     "x-app-version": APP_VERSION,
     "x-os-version": "15",
   };
-  for (const value of [deviceId, env.VPASS_ID, env.VPASS_PASSWORD]) cookies.secret(value);
+  cookies.secret(deviceId);
   const configResponse = await cookies.send(CONFIG_URL, {
     method: "POST",
     redirect: "manual",
@@ -254,8 +269,6 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
   if (configStatus !== 200 || !sessionTime) {
     throw new Error(`Config rejected the session (application status ${String(configStatus)})`);
   }
-  const loginId = requireSecret(env.VPASS_ID, "VPASS_ID");
-  const password = requireSecret(env.VPASS_PASSWORD, "VPASS_PASSWORD");
   const authResponse = await cookies.send(AUTH_URL, {
     method: "POST",
     redirect: "manual",
@@ -265,7 +278,10 @@ async function authenticate(env: Env, cookies: CookieBag): Promise<void> {
       "x-vappsessiontime": sessionTime,
     },
     body: JSON.stringify({
-      auth: buildFirstLoginAuth({ loginId, password, deviceId, deviceToken: "" }, authKey),
+      auth: buildFirstLoginAuth(
+        { loginId: login.username, password: login.password, deviceId, deviceToken: "" },
+        authKey,
+      ),
       is_first_login: 1,
       push: 0,
       auto_login: 0,
@@ -306,9 +322,16 @@ async function memberPost(
   }
   return result;
 }
-async function openSession(env: Env, trace: Trace): Promise<VpassSession> {
+async function openSession(env: Env, trace: Trace, signal: AbortSignal): Promise<VpassSession> {
+  // Read before anything contacts Vpass (ADR 0160).
+  const login = await readPasswordLogin({
+    vault: env.LOGIN,
+    identity: env.IDENTITY,
+    trace,
+    signal,
+  });
   const cookies = new CookieBag(trace);
-  await trace.op("login", () => authenticate(env, cookies));
+  await trace.op("login", () => authenticate(env, cookies, login));
   const cardList = await memberPost(cookies, CARD_LIST_PATH, {
     displayDropdownList: "enable",
   });
@@ -488,6 +511,7 @@ async function persistFailedCard(
   unitKey: string,
   started: Date,
   runKind: "statement" | "credit" = "statement",
+  loginError?: LoginReadCode,
 ): Promise<boolean> {
   const outcome = await persistFailedRun(sharedBucket(env.DATA), {
     sessionRunId: runId,
@@ -495,6 +519,7 @@ async function persistFailedCard(
     runKind,
     startedAt: started.toISOString(),
     failedAt: new Date().toISOString(),
+    ...(loginError ? { loginError } : {}),
   });
   logVpassDiagnostic(
     sharedRunDiagnostic(runKind === "credit" ? `${runId}-credit` : runId, unitKey, outcome),
@@ -522,11 +547,23 @@ async function collectAllCards(
     const diagnostic = createDiagnostics("vpass", runId, { onStage: trace.setStage });
     let session: VpassSession;
     try {
-      session = await diagnostic.step("session-open", () => openSession(env, trace));
+      session = await diagnostic.step("session-open", () => openSession(env, trace, signal));
     } catch (error) {
       diagnostic.finish("failed");
+      // The lease ended while the vault was read. Nothing was asked of Vpass.
+      if (error instanceof CollectionLeaseAbort) throw error;
+      const loginCode = error instanceof LoginReadFailure ? error.code : undefined;
+      if (loginCode)
+        logVpassDiagnostic({ event: "vpass-login-read-failed", runId, errorCode: loginCode });
       {
-        const persisted = await persistFailedCard(env, runId, "run", started).catch(() => false);
+        const persisted = await persistFailedCard(
+          env,
+          runId,
+          "run",
+          started,
+          "statement",
+          loginCode,
+        ).catch(() => false);
         if (persisted) onPersisted?.(`${runId}-run`);
         throw error;
       }

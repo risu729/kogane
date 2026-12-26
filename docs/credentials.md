@@ -4,8 +4,8 @@
 decision for collector logins: a collector reads its login from Recludat when it
 signs in. Yodobashi was the first to do so in production, and WESTER Points,
 Recruit ID, Smart EX, JAL Mileage Bank, Sumishin SBI Net Bank, My Digital
-Connect, PRESTIA bank and GLOBAL PASS follow. WESTER Points, Recruit ID, JAL
-Mileage Bank and Sumishin SBI Net Bank sign in with a passkey signature; the
+Connect, PRESTIA bank, GLOBAL PASS and Vpass follow. WESTER Points, Recruit ID,
+JAL Mileage Bank and Sumishin SBI Net Bank sign in with a passkey signature; the
 other collectors keep their logins in Worker secrets until each one moves. The
 rest of this page is the earlier Vpass design with a separate browser issuer,
 which the Vpass collector does not use. Still in force are its rules that no

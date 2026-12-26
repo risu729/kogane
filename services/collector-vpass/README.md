@@ -86,6 +86,18 @@ Processor registers each terminal in process
 [collection.md](../../docs/collection.md#vpass-servicescollector-vpass-kogane-vpass-collector-poc)
 for the artifact keys and terminal fields.
 
+The hosted Worker reads the Vpass ID and password from Recludat at the start of
+each run, before it contacts Vpass
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)).
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+username+password` in its text field `kogane`. A temporary failure
+is asked again once after 60 seconds, so the read can take up to 3 minutes. A
+login that can't be read ends the run with its `login-*` code. `VPASS_ID` and
+`VPASS_PASSWORD` set as Worker secrets earlier are no longer read. The secrets
+in use are `VPASS_DEVICE_ID`, `VPASS_AUTH_PUBLIC_KEY_B64` and
+`VPASS_CONFIG_PUBLIC_KEY_B64`.
+
 Card binding (ADR 0023, ADR 0029): before sanitizing, the Worker derives each
 card's durable binding token from the selection and discovery responses
 (`src/card-binding.ts`, the retired importer's checks) as the unkeyed

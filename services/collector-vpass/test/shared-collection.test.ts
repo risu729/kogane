@@ -29,6 +29,7 @@ import {
   type VpassCardRun,
 } from "../src/shared-collection";
 import { alarmCollection } from "../src/worker";
+import { loginBindings } from "./login-fixture";
 import { vpassStatementPage } from "../../../packages/parsers/src/parsers/vpass";
 
 const sessionRunId = "2026-09-11T21-00-00-000Z";
@@ -1062,6 +1063,7 @@ describe("G1-15 shared mode writes once", () => {
       const env = {
         COLLECTION_TARGET: "shared",
         DATA: data,
+        ...loginBindings(),
         // Missing secrets deliberately fail the session before any provider
         // request, which is the failed-run path.
         SNAPSHOTS: {

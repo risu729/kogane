@@ -10,6 +10,7 @@ import { mysetAnswer } from "../../../packages/parsers/test/fixtures/vpass-credi
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { alarmCollection } from "../src/worker";
 import * as mobileAuth from "../src/mobile-auth";
+import { loginBindings } from "./login-fixture";
 
 const restores: Array<() => void> = [];
 afterEach(() => {
@@ -121,8 +122,7 @@ async function alarmOver(
     VPASS_AUTH_PUBLIC_KEY_B64: "c3ludGhldGlj",
     VPASS_CONFIG_PUBLIC_KEY_B64: "c3ludGhldGlj",
     VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
-    VPASS_ID: "synthetic-user",
-    VPASS_PASSWORD: "synthetic-password",
+    ...loginBindings(),
   } as unknown as Parameters<typeof alarmCollection>[0];
   const result = await alarmCollection(env, "0 21 * * *", Date.parse("2026-09-05T00:00:00Z"));
   expect(responses).toHaveLength(0);

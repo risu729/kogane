@@ -8,6 +8,7 @@ import { Miniflare } from "miniflare";
 import { applyTestSql } from "./migration-setup.ts";
 import { alarmCollection } from "../../collector-vpass/src/worker.ts";
 import * as mobileAuth from "../../collector-vpass/src/mobile-auth.ts";
+import { loginBindings } from "../../collector-vpass/test/login-fixture.ts";
 import {
   authori,
   envelope,
@@ -138,8 +139,7 @@ async function collect(day: number) {
         VPASS_AUTH_PUBLIC_KEY_B64: "c3ludGhldGlj",
         VPASS_CONFIG_PUBLIC_KEY_B64: "c3ludGhldGlj",
         VPASS_DEVICE_ID: "00000000-0000-4000-8000-000000000000",
-        VPASS_ID: "synthetic",
-        VPASS_PASSWORD: "synthetic",
+        ...loginBindings(),
       } as unknown as Parameters<typeof alarmCollection>[0],
       "",
       Date.parse(`2026-09-0${day}T00:00:00Z`),
