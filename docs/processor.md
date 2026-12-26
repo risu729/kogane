@@ -1226,21 +1226,20 @@ authenticated SBI Securities report explicitly naming MoneyForward, it instead
 inserts one already claimed `moneyforward-reported` row per provider minute by
 primary key.
 
-Manifest `1.2.0` also matches the exact EPOS Net login notice. It first
-looks for a recorded `epos-net` attempt in the stated minute through
-receipt, then an unclaimed press of MoneyForward's 更新 that its collector
-recorded from four minutes before that minute
-([ADR 0140](adr/0140-login-notice-correlation.md#amendment-2026-12-24--a-recorded-press-explains-the-notice)).
-No collector records such a press since 2026-12-25, because MoneyForward refuses
-them. With neither it checks the latest MoneyForward run and
-the published account index in the claim transaction. A single fresh
-successful institution minute must agree with the notice and a verified
-v2 provider on the same run's detail. Missing, late, contradictory and
-ambiguous evidence stays with Fumi. A prior collector attempt in that minute
-prevents an additional `moneyforward-refresh` claim. No external service
-runs during an offer. Use the channel on the claimed row to distinguish
-this case from an explicit service report. Neither case requires a direct
-collector to be running.
+An EPOS Net login notice first looks for a recorded `epos-net` attempt in the
+stated minute through receipt. Without one, `src/moneyforward-plan.ts` reads the
+newest list of MoneyForward's links stored before that time (`link-list.json`,
+one R2 read of about 16 KB), and an update that the list had planned for the
+stated minute or the two before it explains the notice
+([ADR 0140](adr/0140-login-notice-correlation.md#amendment-2026-12-26--moneyforwards-planned-update-explains-an-epos-notice)).
+It inserts one already claimed `moneyforward-planned` row per planned update. No
+external service runs during an offer. The channel on the claimed row tells this
+case from an explicit service report. Neither case requires a direct collector
+to be running.
+
+Manifest `1.3.0` adds the notices of WESTER, リクルートID (the notice names the
+service, which tells `recruit-point` from `ponta`) and ドコモSMTBネット銀行
+([ADR 0140](adr/0140-login-notice-correlation.md#amendment-2026-12-26--wester-リクルートid-and-ドコモsmtbネット銀行)).
 
 A decision writes one row (a decline) or one batch (the claim and
 its receipt). It writes one `login-notice-offer` log line with the provider, the

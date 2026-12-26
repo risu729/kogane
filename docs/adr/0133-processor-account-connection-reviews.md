@@ -442,6 +442,6 @@ prepaid heading or business-card heading cannot establish this provider.
 
 The public directory establishes the name. An EPOS detail in an actual
 MoneyForward Web capture remains unverified. The synthetic case exercises
-the accepted shape and the refusal paths. The separate notice rule
-([ADR 0140](0140-login-notice-correlation.md)) requires a fresh institution
-minute and other checks beyond this provider label.
+the accepted shape and the refusal paths. Login notices no longer use this
+review
+([ADR 0140](0140-login-notice-correlation.md#amendment-2026-12-26--moneyforwards-planned-update-explains-an-epos-notice)).

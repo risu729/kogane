@@ -475,8 +475,8 @@ was used.
 - JR West sends a `WESTERログイン通知` email. One arrived at the time of the
   2026-12-21 sign-in and none for the two of this check, so it may depend on the
   browser being new. The collector records its sign-in under the channel
-  `wester-web`; matching the notice to it
-  ([ADR 0140](../adr/0140-login-notice-correlation.md)) is not built.
+  `wester-web`, and since 2026-12-26 the notice is matched to it
+  ([ADR 0140](../adr/0140-login-notice-correlation.md#amendment-2026-12-26--wester-リクルートid-and-ドコモsmtbネット銀行)).
 
 Unverified: a sign-in from Browser Run, a verification step for a new browser,
 and the session's lifetime. The provider's

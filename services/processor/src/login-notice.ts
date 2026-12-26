@@ -1,9 +1,9 @@
 // Fumi's exclusive owner for provider login notices (ADR 0140).
 //
 // A notice is `handled` only when Fumi verified the provider's DKIM domain
-// and either a collector login, an explicit service report or a matching
-// reviewed MoneyForward refresh explains the notice. In other cases Fumi's
-// own rules decide how the owner hears of it. The owner reads the mail text in memory
+// and either a collector login, an explicit service report or an update that
+// MoneyForward had planned explains the notice. In other cases Fumi's own rules
+// decide how the owner hears of it. The owner reads the mail text in memory
 // only: what it stores and logs is the provider, closed codes, digests and
 // instants.
 
@@ -17,9 +17,10 @@ import {
   type OwnerResult,
   type ReceiptRequest,
 } from "./fumi-offer";
+import { plannedUpdates } from "./moneyforward-plan";
 
 export const LOGIN_NOTICE_PLUGIN_ID = "kogane-login-notice";
-export const LOGIN_NOTICE_MANIFEST_VERSION = "1.2.0";
+export const LOGIN_NOTICE_MANIFEST_VERSION = "1.3.0";
 
 type Precision = "seconds" | "minute" | "none";
 interface Reading {
@@ -28,6 +29,8 @@ interface Reading {
   precision: Precision;
   /** The collector channel the notice names, when it names one. */
   channel?: string;
+  /** The source the notice names, when its sender serves several. */
+  source?: string;
   /** Set only for the exact, provider-stated combination of service and channel. */
   reportedService?: "moneyforward";
 }
@@ -88,10 +91,21 @@ function after(all: readonly string[], heading: string): string | undefined {
   return all[found[0]! + 1];
 }
 
+/** The rest of the line starting with `label`, if exactly one such line exists. */
+function value(text: string, label: string): string | undefined {
+  const found = lines(text).filter((line) => line.startsWith(label));
+  return found.length === 1 ? found[0]!.slice(label.length).trim() : undefined;
+}
+
 /** SBI証券's notice channel → the collector channel that causes it (only the observed one). */
 const SBI_CHANNELS: Readonly<Record<string, string>> = { 米国株アプリ: "foreign-kabu-app" };
 /** PRESTIA's sign-on channel → the collector channel that causes it (only the observed one). */
 const PRESTIA_CHANNELS: Readonly<Record<string, string>> = { スマホアプリ: "mobile-app" };
+/** The service a リクルートID notice names → the source whose collector signs in to it. */
+const RECRUIT_SERVICES: Readonly<Record<string, string>> = {
+  リクルートID: "recruit-point",
+  PontaWeb: "ponta",
+};
 const PRESTIA_SIGN_ON =
   /(\d{1,2})月(\d{1,2})日(\d{1,2})時(\d{1,2})分(\d{1,2})秒頃（日本標準時）、([^\n、]+?)へのサインオンがございました/gu;
 
@@ -200,6 +214,65 @@ export const LOGIN_NOTICE_PROVIDERS: readonly Provider[] = [
       return at === null ? null : { at, precision: "seconds" };
     },
   },
+  {
+    source: "wester",
+    from: "admin@mail.auth.westjr.co.jp",
+    subject: { equals: "【JR西日本 WESTERサービス】WESTERログイン通知" },
+    domain: "mail.auth.westjr.co.jp",
+    read(_subject, text) {
+      if (text === undefined) return null;
+      // The collector's sign-in reads this service; the member's own page, WESTERポータル.
+      if (value(text, "ご利用サービス名：") !== "WESTER会員サポート") return null;
+      const when = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})$/u.exec(
+        value(text, "日時：") ?? "",
+      );
+      if (!when) return null;
+      const at = jst(when[1]!, when[2]!, when[3]!, when[4]!, when[5]!, when[6]!);
+      return at === null ? null : { at, precision: "seconds", channel: "wester-web" };
+    },
+  },
+  {
+    source: "recruit-point",
+    from: "member@point.recruit.co.jp",
+    subject: { prefix: "【リクルートID】ログイン通知(" },
+    domain: "point.recruit.co.jp",
+    read(_subject, text) {
+      if (text === undefined) return null;
+      const service = value(text, "・サービス名：");
+      if (service === undefined || !Object.hasOwn(RECRUIT_SERVICES, service)) return null;
+      const when = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}) JST$/u.exec(
+        value(text, "・ログイン日時：") ?? "",
+      );
+      if (!when) return null;
+      const at = jst(when[1]!, when[2]!, when[3]!, when[4]!, when[5]!);
+      if (at === null) return null;
+      return {
+        at,
+        precision: "minute",
+        channel: "recruit-id",
+        source: RECRUIT_SERVICES[service]!,
+      };
+    },
+  },
+  {
+    source: "sumishin-sbi-bank",
+    from: "post_master@netbk.co.jp",
+    subject: { equals: "【重要】普段と異なる環境からのログイン検知" },
+    domain: "netbk.co.jp",
+    read(_subject, text) {
+      if (text === undefined) return null;
+      const stated = lines(text).filter((line) => line.includes("のログインが、"));
+      if (stated.length !== 1) return null;
+      const when =
+        /^(\d{4})年(\d{1,2})月(\d{1,2})日(午前|午後)(\d{1,2})時(\d{1,2})分のログインが、普段と異なる環境からのアクセスと判定されました。$/u.exec(
+          stated[0]!,
+        );
+      if (!when || Number(when[5]) > 12) return null;
+      const hour = (Number(when[5]) % 12) + (when[4] === "午後" ? 12 : 0);
+      const at = jst(when[1]!, when[2]!, when[3]!, String(hour), when[6]!);
+      return at === null ? null : { at, precision: "minute", channel: "netbk-web" };
+    },
+  },
 ];
 
 function subjectClause(provider: Provider): string {
@@ -245,8 +318,10 @@ export type NoticeVerdict =
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
-/** How long before the stated minute the press that caused the login may be recorded. */
-const REFRESH_LEAD = 4 * MINUTE;
+/** How many minutes after the minute MoneyForward planned its login may fall in. */
+const PLAN_DELAY = 2 * MINUTE;
+/** How MoneyForward names the links of a source whose notice names no service. */
+const MONEYFORWARD_LINKS: Readonly<Record<string, string>> = { epos: "エポス" };
 
 export function judgeNotice(offer: FumiOffer): NoticeVerdict {
   const from = offer.input.from?.trim().toLowerCase();
@@ -261,12 +336,13 @@ export function judgeNotice(offer: FumiOffer): NoticeVerdict {
   );
   if (!provider || subject === undefined)
     return { kind: "decline", source: null, reason: "unknown_notice" };
-  const source = provider.source;
+  let source = provider.source;
   if (offer.input.authenticatedDomain?.toLowerCase() !== provider.domain)
     return { kind: "decline", source, reason: "domain_unverified" };
   const received = Date.parse(offer.source.receivedAt);
   const reading = provider.read(subject, offer.input.text, received);
   if (!reading) return { kind: "decline", source, reason: "body_unsupported" };
+  source = reading.source ?? source;
   if (reading.reportedService === "moneyforward") {
     // A reported minute must be current at receipt. Do not retrospectively
     // explain old mail, future instants or a service inferred from timing.
@@ -344,6 +420,31 @@ function previous(stored: StoredOffer, request: ReceiptRequest): OwnerReceipt {
     : receiptOf(request, "rejected");
 }
 
+function planId(source: string, planned: number): string {
+  return `mf-plan:${source}:${planned}`;
+}
+
+/**
+ * The earliest unused update MoneyForward had planned in the stated minute or
+ * the two before it. The list must have been stored before those minutes,
+ * because an update replaces the plan it followed.
+ */
+async function findPlan(
+  db: D1Database,
+  evidence: Pick<R2Bucket, "get">,
+  verdict: Extract<NoticeVerdict, { kind: "match" }>,
+): Promise<number | null> {
+  const institution = MONEYFORWARD_LINKS[verdict.source];
+  if (institution === undefined) return null;
+  const from = verdict.loginAt - PLAN_DELAY;
+  for (const planned of await plannedUpdates(db, evidence, institution, from)) {
+    if (planned < from || planned > verdict.latest) continue;
+    if (!(await db.prepare(READ_LOGIN).bind(planId(verdict.source, planned)).first()))
+      return planned;
+  }
+  return null;
+}
+
 const READ_OFFER =
   "SELECT request_sha256, result, reason_code FROM login_notice_offers WHERE operation_id = ?";
 // The latest unclaimed record not after the latest instant the notice's login
@@ -364,67 +465,12 @@ const CLAIM_LOGIN = "UPDATE provider_logins SET claimed_by = ? WHERE id = ? AND 
 const CLAIM_REPORT = `INSERT INTO provider_logins (id, source, channel, attempted_at, claimed_by)
   SELECT ?1, ?2, 'moneyforward-reported', ?3, ?4
   WHERE NOT EXISTS (SELECT 1 FROM provider_logins WHERE id = ?1)`;
-// The newest registered MF run is authoritative here. Unlike the status
-// screen, a failed run or a pending parse must never fall back to older
-// evidence. Match only a fresh, published institution minute. The security
-// notice itself is never evidence of a refresh.
-//
-// ?1 id, ?2 institution, ?3 UTC start of the reported minute, ?4 operation,
-// ?5 decision instant, ?6 receipt, ?7 end of the reported minute, ?8 the
-// earliest recorded press that could have caused this minute's login. That press
-// explains its own notice above, so the index must not explain a second one.
-const CLAIM_MF_REFRESH = `INSERT INTO provider_logins(id, source, channel, attempted_at, claimed_by)
-WITH latest AS (
-  SELECT id FROM fetch_runs WHERE source_id='moneyforward-me' ORDER BY id DESC LIMIT 1
-), confirmed_index AS MATERIALIZED (
-  SELECT a.fetch_run_id, pub.parse_run_id
-    FROM latest
-    JOIN observation_fetch_runs r ON r.id=latest.id
-    JOIN observation_fetch_artifacts a ON a.fetch_run_id=r.id
-    JOIN published_parse_runs pub ON pub.fetch_artifact_id=a.id
-     AND pub.parser_name='moneyforward-link-status'
-   WHERE r.status='success' AND r.failure_count=0
-     AND a.dataset='accounts-index' AND a.artifact_key='accounts.html'
-     AND strftime('%Y-%m-%dT%H:%M:%fZ',a.fetched_at) BETWEEN ?3 AND ?5
-     AND ?5 <= strftime('%Y-%m-%dT%H:%M:%fZ',?3,'+5 minutes')
-), matching AS MATERIALIZED (
-  -- A correlated lookup by run and key. Joining the artifact view here would
-  -- materialize every stored run.
-  SELECT l.link_state, l.reason, l.provider_failed_at,
-         (SELECT CASE WHEN count(*)=1 THEN max(d.fetch_unit_key) END
-            FROM observation_fetch_artifacts d
-           WHERE d.fetch_run_id=i.fetch_run_id
-             AND d.artifact_key=printf('account-detail-%02d.html',l.ordinal)
-             AND d.dataset='account-detail') AS connection_key
-    FROM confirmed_index i
-    CROSS JOIN aggregator_link_status_observations l ON l.parse_run_id=i.parse_run_id
-   WHERE l.provider_last_fetched_at=?3
-), attributable AS (
-  SELECT m.connection_key
-    FROM matching m
-    CROSS JOIN current_account_connection_reviews c ON c.connection_key=m.connection_key
-    LEFT JOIN account_connection_reviews_v2 proof ON proof.id=-c.id AND c.id<0
-   WHERE m.link_state='ok' AND m.reason IS NULL AND m.provider_failed_at IS NULL
-     AND length(m.connection_key)=88 AND substr(m.connection_key,1,24)='moneyforward-account-v2-'
-     AND substr(m.connection_key,25) NOT GLOB '*[^a-f0-9]*'
-   GROUP BY m.connection_key
-  HAVING MIN(CASE WHEN c.evidence_eligible=1 AND c.related_source_id=?2
-                   AND c.verifier_version='mf-connection-proof-v2'
-                   AND (c.status='confirmed' OR
-                     (c.status='unresolved' AND proof.reason_code IN ('no-direct-source','no-direct-number')))
-                  THEN 1 ELSE 0 END)=1
-)
-SELECT ?1, ?2, 'moneyforward-refresh', ?3, ?4
- WHERE ?3 <= ?6 AND ?6 <= ?5
-   AND (SELECT count(*) FROM confirmed_index)=1
-   AND (SELECT count(*) FROM matching)=1
-   AND EXISTS (SELECT 1 FROM attributable)
-   AND NOT EXISTS (SELECT 1 FROM provider_logins WHERE id=?1)
-   AND NOT EXISTS (SELECT 1 FROM provider_logins
-                    WHERE source=?2 AND attempted_at BETWEEN ?3 AND ?7)
-   AND NOT EXISTS (SELECT 1 FROM provider_logins
-                    WHERE source=?2 AND channel='moneyforward-refresh'
-                      AND attempted_at BETWEEN ?8 AND ?7)`;
+// MoneyForward's planned login, stored already claimed like a report: one plan
+// explains one notice.
+const CLAIM_PLAN = `INSERT INTO provider_logins (id, source, channel, attempted_at, claimed_by)
+  SELECT ?1, ?2, 'moneyforward-planned', ?3, ?4
+  WHERE NOT EXISTS (SELECT 1 FROM provider_logins WHERE id = ?1)`;
+const READ_LOGIN = "SELECT 1 AS found FROM provider_logins WHERE id = ?";
 // Handled only when the claim above took the row for this operation.
 const RECORD_CLAIM = `INSERT INTO login_notice_offers
   (operation_id, request_sha256, source, result, login_at, login_id, reason_code, decided_at)
@@ -450,12 +496,13 @@ export async function loginNoticeReceipt(db: D1Database, value: unknown): Promis
 }
 
 /**
- * Decides one offer. A D1 error before the claim batch is `retryable_error`
+ * Decides one offer. A read error before the claim batch is `retryable_error`
  * (nothing was written); an error from the batch itself is thrown, which Fumi
  * treats as uncertain and settles through `receipt()`.
  */
 export async function loginNoticeOffer(
   db: D1Database,
+  evidence: Pick<R2Bucket, "get">,
   value: unknown,
   now: () => number = Date.now,
 ): Promise<OwnerReceipt> {
@@ -479,6 +526,7 @@ export async function loginNoticeOffer(
   }
   const verdict = judgeNotice(offer);
   let loginId: string | null = null;
+  let planned: number | null = null;
   if (verdict.kind === "reported") {
     loginId = `mf-report:${verdict.source}:${verdict.loginAt}`;
   } else if (verdict.kind === "match") {
@@ -494,20 +542,9 @@ export async function loginNoticeOffer(
         )
         .first<{ id: string }>();
       loginId = found?.id ?? null;
-      // A press of MoneyForward's 更新 is recorded before it is sent, and
-      // MoneyForward logs in a little later (ADR 0140, amendment 2026-12-24).
-      if (loginId === null && verdict.source === "epos") {
-        const pressed = await db
-          .prepare(FIND_LOGIN)
-          .bind(
-            verdict.source,
-            iso(verdict.from - REFRESH_LEAD),
-            iso(verdict.to),
-            "moneyforward-refresh",
-            iso(verdict.latest),
-          )
-          .first<{ id: string }>();
-        loginId = pressed?.id ?? null;
+      if (loginId === null) {
+        planned = await findPlan(db, evidence, verdict);
+        if (planned !== null) loginId = planId(verdict.source, planned);
       }
     } catch {
       log(verdict.source, "retryable_error", "store_unavailable");
@@ -519,8 +556,6 @@ export async function loginNoticeOffer(
     return receiptOf(offer, "retryable_error");
   }
   const decidedAt = iso(now());
-  const refresh = verdict.kind === "match" && verdict.source === "epos" && loginId === null;
-  if (refresh) loginId = `mf-refresh:${verdict.source}:${verdict.loginAt}`;
   if (verdict.kind === "decline" || loginId === null) {
     const reason = verdict.kind === "decline" ? verdict.reason : "no_recorded_login";
     const loginAt = verdict.kind === "match" ? iso(verdict.loginAt) : null;
@@ -531,23 +566,10 @@ export async function loginNoticeOffer(
     log(verdict.source, "not_applicable", reason);
     return receiptOf(offer, "not_applicable");
   }
-  // The proof, one-use claim and decision share one transaction. In
-  // particular a previously claimed direct attempt still blocks a second
-  // notice from being explained as an MF refresh in the same minute.
+  // The one-use claim and the decision share one transaction.
   await db.batch([
-    refresh
-      ? db
-          .prepare(CLAIM_MF_REFRESH)
-          .bind(
-            loginId,
-            verdict.source,
-            iso(verdict.loginAt),
-            offer.operationId,
-            decidedAt,
-            iso(Date.parse(offer.source.receivedAt)),
-            iso(verdict.loginAt + MINUTE - 1),
-            iso(verdict.loginAt - REFRESH_LEAD),
-          )
+    planned !== null
+      ? db.prepare(CLAIM_PLAN).bind(loginId, verdict.source, iso(planned), offer.operationId)
       : verdict.kind === "reported"
         ? db
             .prepare(CLAIM_REPORT)

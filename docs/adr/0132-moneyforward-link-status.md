@@ -245,8 +245,9 @@ browser either. So:
   collection.
 - The saved pages hold whatever MoneyForward last fetched, as before 2026-12-24.
 
-Login notices are to be explained by comparing each one with the link's last
-update instead. How is not decided here.
+Since 2026-12-26 a login notice is compared with the update that the stored list
+had planned
+([ADR 0140](0140-login-notice-correlation.md#amendment-2026-12-26--moneyforwards-planned-update-explains-an-epos-notice)).
 
 ## Consequences
 

@@ -284,7 +284,9 @@ an unclaimed row.
 
 ## Amendment 2026-12-21 · EPOS Net and MoneyForward institution minutes
 
-- Status: proposed
+- Status: the manifest entry and point 1 are in force; points 2 to 4 were
+  replaced on 2026-12-26 by
+  [MoneyForward's planned update](#amendment-2026-12-26--moneyforwards-planned-update-explains-an-epos-notice)
 - [Notice correlation](https://github.com/risu729/kogane/issues/2006)
 - [EPOS Net inquiries](https://github.com/risu729/kogane/issues/480)
 
@@ -342,11 +344,12 @@ receipt or logs.
 
 ## Amendment 2026-12-24 · A recorded press explains the notice
 
-- Status: without effect since 2026-12-25, because MoneyForward refuses the
-  presses and the collector no longer sends or records one
+- Status: replaced on 2026-12-26 by
+  [MoneyForward's planned update](#amendment-2026-12-26--moneyforwards-planned-update-explains-an-epos-notice).
+  MoneyForward refuses the presses, and the collector has sent and recorded none
+  since 2026-12-25
   ([ADR 0132](0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)).
-  The matching below stays in the Processor until its replacement (merged
-  2026-12-24 in [#2198](https://github.com/risu729/kogane/pull/2198))
+  Merged 2026-12-24 in [#2198](https://github.com/risu729/kogane/pull/2198)
 - Decided by: the owner asked for it on 2026-12-24 13:40 UTC. The window below
   is an agent's design.
 
@@ -381,3 +384,81 @@ EPOS is the only provider added, because it is the only one whose notice a press
 caused without naming MoneyForward: of 28 links pressed on 2026-12-24, EPOS and
 SBI Securities sent login notices, and SBI Securities names the service, which
 the amendment of 2026-12-21 already handles.
+
+## Amendment 2026-12-26 · MoneyForward's planned update explains an EPOS notice
+
+- Status: accepted
+- Decided by: the owner chose it on 2026-12-26 11:57 UTC over leaving these
+  notices to Fumi, knowing the risk stated below. The details are an agent's
+  design.
+
+The two earlier rules for EPOS never explained a notice in production. The
+stored index comes hours after the notice, and MoneyForward refuses the presses.
+But each collector run stores the list of every link
+([ADR 0132](0132-moneyforward-link-status.md#only-the-list-of-every-link-is-read-2026-12-25-utc)),
+which states when MoneyForward will next update each one, to the second, days
+ahead. On 2026-12-26 three healthy links were updated on plan: two finished 5
+and 7 seconds after their planned times, and the EPOS notice stated the planned
+minute.
+
+1. The rule applies to an EPOS notice of the 2026-12-21 amendment whose stated
+   minute has no unclaimed `epos-net` record. A recorded login is taken first.
+2. Take the newest `link-list.json` of a sealed MoneyForward run that was stored
+   at least two minutes before the stated minute. An update replaces the plan it
+   followed, so a later list no longer shows it.
+3. A link counts when its name starts with `エポス`, its `status_code` is 0, it
+   is not suspended, and its last update succeeded. A failing link gets a new
+   plan about once a day, but no update follows.
+4. The notice is `handled` when such a link's plan lies in the stated minute or
+   the two minutes before it, and not after receipt. The earliest unused plan is
+   taken.
+5. The claim is one already claimed `provider_logins` row with channel
+   `moneyforward-planned`, keyed by provider and planned time. One plan explains
+   one notice. A second notice needs a second plan, which the card and the
+   prepaid card can give.
+6. A list that is lost or can't be read gives `retryable_error` with nothing
+   written. No list, or one of another shape, holds no plan.
+
+This is a prediction, not a record of a login, and the options above rejected
+claiming a notice by a run window. The differences that make it acceptable: the
+window is three minutes instead of an hour, the planned times are not public,
+they vary and come days apart, and each explains one notice.
+The remaining risk: when somebody else signs in within those minutes and
+MoneyForward's own login sends no notice, that sign-in is not reported.
+
+EPOS is the only provider here. When 28 links were pressed on 2026-12-24, only
+EPOS and SBI Securities sent login notices, and SBI Securities names the
+service. A further provider needs one entry in `MONEYFORWARD_LINKS`, after a
+notice of it was seen at an update by MoneyForward.
+
+## Amendment 2026-12-26 · WESTER, リクルートID and ドコモSMTBネット銀行
+
+- Status: accepted
+- Decided by: the owner asked on 2026-12-26 11:58 UTC that every login by
+  MoneyForward or a collector be matched here, so that Fumi sends no notice of
+  it. The rules are an agent's design.
+
+The mail that Fumi received around the recorded logins of 2026-12-24 to
+2026-12-26 was compared with them. Three providers of the new collectors send a
+notice that this owner did not match. All three write only about a new browser
+or environment, which a collector's browser always is:
+
+| Provider             | Sender and DKIM domain                                   | Stated time (JST)                            | What names the collector                                               |
+| -------------------- | -------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------- |
+| WESTER               | `admin@mail.auth.westjr.co.jp`, `mail.auth.westjr.co.jp` | `日時：` with seconds                        | service `WESTER会員サポート`; the member's own page is `WESTERポータル` |
+| リクルートID         | `member@point.recruit.co.jp`, `point.recruit.co.jp`      | `・ログイン日時：` with minutes              | service `リクルートID` for `recruit-point`, `PontaWeb` for `ponta`     |
+| ドコモSMTBネット銀行 | `post_master@netbk.co.jp`, `netbk.co.jp`                 | in a sentence, `午前` or `午後` with minutes | nothing                                                                |
+
+1. The collectors already record these sign-ins (`wester-web`, `recruit-id`,
+   `netbk-web`), so no collector changes. The windows are those of decision 4
+   for a time in seconds or in minutes.
+2. Another service, a repeated or missing field and an impossible time are
+   `body_unsupported`.
+3. Manifest `1.3.0` adds the three senders with their subjects. リクルートID
+   puts the time in its subject, so that one is matched by its beginning. Fumi
+   pins the version by itself, as in the 2026-12-12 amendment.
+
+The other collectors' logins on those days (JAL, MUFG Card, Smart EX, Yodobashi
+and the daily runs of the banks and cards) were followed by no login notice. A
+collector whose provider sends one adds it here as part of
+[its own work](../new-collectors.md#1-order-of-work).
