@@ -52,8 +52,9 @@ The Worker reads its logins from
 [Recludat](../../docs/adr/0160-collector-logins-from-recludat.md) at the start
 of each run, before anything contacts the provider, and keeps no copy. The
 binding `LOGIN` names the sign-in page, and the vault answers with every login
-of that page that is released to this Worker. Each login needs four values, two
-of them custom fields of its vault item:
+of that page that is released to this Worker. Each login needs four values. The
+last two stand in the vault item's text field `kogane` itself, behind the names
+of what it releases:
 
 | Value        | What it is                                                                |
 | ------------ | ------------------------------------------------------------------------- |
@@ -119,6 +120,24 @@ the unconfirmed month asks for still ends the run: the other logins are
 | `total-mismatch`                             | The lines of a month do not add up to its bill                                              | Continue     |
 | `run-deadline`, `not-attempted`              | Out of time, or an earlier failure stopped the run or this card's months                    | Not tried    |
 
+### The structure of a page that was not understood
+
+When a step fails, or the content of an overview or a month is refused, the run
+also writes a `collector-trace` line with `kind: "structure"`
+([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)).
+`at` names the step, `overview-refused` or `month-refused`. `found` lists the
+visible headings, notices, links and buttons, the forms with their field names
+and types, and the tables:
+
+- `label:` starts a heading cell, or the first of two cells. Its digits are `#`.
+- Any other cell shows its form only: `amount円`, `NNNN/NN/NN`, `x` for letters.
+  A few words that name a kind of line, such as `年会費`, stay.
+- `x3` counts equal rows. After `~` stand the spans and the controls in a cell.
+
+Nothing typed and no option of a list is read. A page that has not answered
+within a second is not described. A `login-rejected` writes no such line,
+because the page stated its reason.
+
 A `login-rejected` is not tried again within a run, but the next scheduled run
 tries it. Disable the schedule until the owner has corrected the vault item,
 because repeated wrong passwords can lock the login.
@@ -130,14 +149,16 @@ because repeated wrong passwords can lock the login.
    [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
    has to list the ID of this Worker, and each vault item needs the address of
    the sign-in page and has to release its login to it:
-   `<Worker ID>+username+password+card+phoneLast4` in the visible text field
-   `kogane`. `phoneLast4` can be a hidden field. A Worker that is deleted and
-   created again has a new ID and needs both again.
+   `<Worker ID>+username+password+card=<alias>+phoneLast4=<four digits>` in the
+   visible text field `kogane`. A Worker that is deleted and created again has a
+   new ID and needs both again.
 2. Follow the
    [operations preflight](../../docs/ops-api.md#requesting-a-collection-as-an-agent)
-   and request one `collect` for `mufg-card`. Whether a sign-in from Browser Run
-   works is unknown until then. If the provider asks for a verification, stop
-   and keep the schedule disabled.
+   and request one `collect` for `mufg-card`. The first one, on 2026-12-26,
+   showed that a sign-in from Browser Run is accepted, but did not read every
+   card
+   ([what it found](../../docs/sources/mufg-card.md#2026-12-26-utc--first-collection)).
+   If the provider asks for a verification, stop and keep the schedule disabled.
 3. Check that the run has one `overview:` unit for each of the owner's cards.
    Check registration, publication and the balances and usage in READ, and that
    each alias has the bills of the card it was given to. Then enable the

@@ -5,7 +5,8 @@
 - Date: 2026-12-21 UTC
 - Amended: 2026-12-24 UTC,
   [the observed usage lines](#amendment-2026-12-24-the-observed-usage-lines)
-  and [collection](#amendment-2026-12-24-collection)
+  and [collection](#amendment-2026-12-24-collection); 2026-12-26 UTC,
+  [the structure of a page](#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -179,11 +180,13 @@ the log. A Processor test registers and publishes a run of this collector.
 
 **Decision.** The secret with the list of logins is gone. It was never set. The
 Worker reads every login of the sign-in page that is released to it, and signs
-in to each. The alias and the phone digits are two custom fields of the vault
-item, `card` and `phoneLast4`. If one login is not usable, none is tried,
-because a card that is left out would not be noticed. An item that is not
-released to the Worker at all stays invisible, so the first production check
-compares the number of cards.
+in to each. The alias and the phone digits are two further values of the vault
+item, `card` and `phoneLast4`. Since 2026-12-26 they stand inside its text field
+`kogane`, as `+card=<alias>` and `+phoneLast4=<four digits>` (the owner's choice
+of that day), and not in custom fields of their own. If one login is not usable,
+none is tried, because a card that is left out would not be noticed. An item
+that is not released to the Worker at all stays invisible, so the first
+production check compares the number of cards.
 
 **Options considered** for the alias, which has to stay the same for good:
 
@@ -193,7 +196,41 @@ compares the number of cards.
   login, which ADR 0160 ends.
 - Keep it on the vault item, next to the login that it names. Chosen.
 
-**Consequences.** A new value in the field `card` starts a new history for
+**Consequences.** A new value of `card` starts a new history for
 that card, and two swapped values file each card's bills under the other one.
 The Worker cannot notice either, because the pages show no name for the card
-that Kogane may keep. The fields are therefore written once and left alone.
+that Kogane may keep. They are therefore written once and left alone.
+
+## Amendment 2026-12-26: the structure of a page that was not understood
+
+- Status: proposed
+- Scope: what the collector logs when it can't read a page. An agent's design.
+
+**Context.** The
+[first collection](../sources/mufg-card.md#2026-12-26-utc--first-collection)
+signed in without a code but left one overview, nine months and one page after
+the sign-in unread. The closed codes say that a page differs, not how. Only one
+of the three logins was ever looked at in a browser.
+
+**Options considered.**
+
+- Look at the pages in the owner's Chrome. It fills in one login, and it can't
+  show what the collector's own browser got.
+- Store the refused page. [ADR 0026](0026-collector-unit-coverage.md) and the
+  decision above keep such pages out of the store, because they name the holder.
+- Log the structure, as
+  [St.George does](0135-collector-trace-logs.md#amendment-2026-12-24-stgeorge-names-the-structure-of-its-pages).
+
+**Decision.** The last option, for good and not only for this question, because
+the provider will change its pages again. A failed step and a refused overview
+or month write one `structure` line. It goes further than St.George's: headings,
+notices, labels, links and buttons are kept as text, since they are what a
+reader is written from. Their digits are masked, and they pass the redaction of
+ADR 0135, which also removes the login's own values and names before `様` and
+`さん`. Every other table cell is reduced to its form inside the page, so an
+amount, a date, a place or a card never leaves it.
+
+**Consequences.** A page that writes a name into a heading, a label or a link
+without an honorific would show it in the log, which Cloudflare keeps for seven
+days. The pages seen so far do not. As with every trace line, the text is not
+copied into the repository, issues or PRs; a doc names provider labels only.

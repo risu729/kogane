@@ -47,6 +47,7 @@ let tabFails = false;
 let bypassed = false;
 let tabs = () => 0;
 const lines: string[] = [];
+let structures: Record<string, unknown>[] = [];
 /** Each test replaces the answers it needs. */
 let check: (body: URLSearchParams) => Reply;
 let pages: Record<string, Reply>;
@@ -149,6 +150,7 @@ beforeEach(() => {
   tabFails = false;
   bypassed = false;
   lines.length = 0;
+  structures = [];
   check = checked;
   pages = {
     [HOST + "?cardBrand=0011"]: LOGIN,
@@ -169,7 +171,9 @@ function open(beforeLogin = async () => {}) {
   const trace = createTrace("mufg-card", "synthetic", {
     sink: { log: (line) => void lines.push(line), warn: (line) => void lines.push(line) },
   });
-  return openSession({} as BrowserRun, connection, trace, beforeLogin);
+  return openSession({} as BrowserRun, connection, trace, beforeLogin, (line) => {
+    structures.push(line);
+  });
 }
 async function member() {
   const session = await open();
@@ -227,6 +231,7 @@ test("one sign-in with the phone digits reads the overview, the bills and the op
   });
   const [first] = run.cards[0]!.months;
   expect(JSON.parse((first!.result as { body: string }).body)).toEqual({ card, ...monthView() });
+  expect(structures).toEqual([]);
   const log = traceText(lines);
   expect(log).toContain("detail.html");
   expect(log).not.toMatch(/syntheticuser|syntheticpass|7391|架空|2,400|9999|2096/u);
@@ -572,4 +577,94 @@ test("a browser without a tab is closed again", async () => {
   tabFails = true;
   expect(await code(open())).toBe("browser-unavailable");
   expect(closed).toBe(1);
+});
+
+describe("a page that is not understood", () => {
+  test("after the sign-in is described without what was typed or a name", async () => {
+    pages[ACTION] = `<h1><img alt="架空のお知らせ 2096"></h1><p>架空 会員様 1,200円</p>
+      <div class="err-box"><p>syntheticuser を確認してください</p></div>
+      <form id="next" method="post" action="/newsplus/next.html?sid=synthetic">
+        <input name="later" type="checkbox"><input name="webId" value="syntheticuser">
+        <input type="submit" name="go" value="次へ進む"><button>あとで</button></form>`;
+    const session = await open();
+    expect(await code(session.signIn())).toBe("login-unconfirmed");
+    await session.close();
+    expect(structures).toEqual([
+      {
+        at: "member-fact",
+        page: "www2.cr.mufg.jp/newsplus/loginaction.html",
+        found: {
+          headings: ["架空のお知らせ ####"],
+          notices: ["<secret> を確認してください"],
+          links: ["あとで"],
+          forms: [
+            {
+              name: "next",
+              action: "www2.cr.mufg.jp/newsplus/next.html",
+              method: "post",
+              shown: true,
+              fields: [
+                ["later", "checkbox", "shown"],
+                ["webId", "text", "shown"],
+                ["go", "submit", "shown", "次へ進む"],
+              ],
+            },
+          ],
+          tables: [],
+        },
+      },
+    ]);
+  });
+
+  test("in a month tells the form of each line, not its values", async () => {
+    const [line] = monthView().rows as [string[]];
+    const [day, , count, installment] = line;
+    months["209602"] = detailPage("209602", {
+      rows:
+        HOLDER +
+        usageRow([day!, "架空店 ２", count!, installment!, "-1,200", "年会費（１２月分）"]) +
+        usageRow([day!, "架空の店", count!, installment!, "300", "架空"]),
+    });
+    const run = await collect(new Date().toISOString(), [connection], () => open(), false);
+    expect(run.cards[0]!.months[0]).toEqual({
+      month: "2096-02",
+      result: { error: "inquiry-unsupported" },
+    });
+    expect(structures.map(({ at }) => at)).toEqual(["month-refused"]);
+    const { tables } = structures[0]!["found"] as { tables: { rows: string[][] }[] };
+    const usage = tables.find(({ rows }) => rows[0]?.[2]?.startsWith("label:ご利用日"))!;
+    expect(usage.rows.slice(2)).toEqual([
+      ["x1", "shown", "", "x x", "+", "", "", "~ colspan 3"],
+      [
+        "x1",
+        "shown",
+        "NNNN/NN/NN",
+        "x Ｎ",
+        "Ｎ +",
+        "",
+        "-amount",
+        "年会費（ＮＮ月分） ~ colspan 3",
+      ],
+      ["x1", "shown", "NNNN/NN/NN", "x", "Ｎ +", "", "amount", "x ~ colspan 3"],
+    ]);
+    expect(JSON.stringify(structures)).not.toMatch(/架空|1,200|2096|209602|99XX/u);
+  });
+
+  test("as an overview keeps the labels and drops the card", async () => {
+    pages[INQUIRY + "index.html"] = overviewPage(
+      undefined,
+      undefined,
+      "<tr><th>カード番号</th><td>9999-99XX-XXXX-99XX</td></tr>",
+    );
+    const session = await member();
+    expect(await code(session.overview())).toBe("inquiry-unsupported");
+    await session.close();
+    expect(structures.map(({ at }) => at)).toEqual(["read-overview"]);
+    const text = JSON.stringify(structures);
+    // The months a list offers are not read.
+    expect(text).toContain('"label:確定分（過去）","~ select"');
+    for (const name of ["請求額一覧", "カード番号", "交換可能ポイント", "amountポイント"])
+      expect(text).toContain(name);
+    expect(text).not.toMatch(/架空|99|13ポイント|2096/u);
+  });
 });

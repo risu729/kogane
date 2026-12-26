@@ -52,6 +52,13 @@ or description is written.
 From 2026-12-25 a run also collects the history search it described before, and
 no longer names the keys of its answer.
 
+## Amendment 2026-12-26: My Digital Connect names the structure of an unread page
+
+The collector writes the same kind of line when it could not read a page, with
+the page's headings, notices, labels, links and buttons as redacted text. The
+decision and its limits are in
+[ADR 0148](0148-mufg-card.md#amendment-2026-12-26-the-structure-of-a-page-that-was-not-understood).
+
 ## Context
 
 A failed collector run says which coarse stage failed and little else. A

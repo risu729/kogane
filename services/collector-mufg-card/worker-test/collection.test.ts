@@ -24,6 +24,7 @@ const launched = async (): Promise<MemberSession> => ({
     otherMethods: "unused",
   }),
   unconfirmed: async () => "in_use",
+  describe: async () => {},
   close: async () => {},
 });
 async function terminalOf(result: { runIds: string[] }) {

@@ -511,3 +511,130 @@ export function readMonth(month: string): unknown {
     },
   };
 }
+
+/** What a page that was not understood is made of (ADR 0148, amendment
+ * 2026-12-26). Headings, labels, button and link texts are kept with their
+ * digits masked. Of any other table cell only its form is told: letters become
+ * `x`, digits `N`, an amount `amount`, and a few words that name a kind of line
+ * stay. No typed value and no option of a list is read. */
+export function outline(): unknown {
+  const { label, form, shown, texts } = {
+    label(value: string): string {
+      return value
+        .replace(/\s+/gu, " ")
+        .trim()
+        .replace(/[0-9０-９]/gu, "#")
+        .slice(0, 60);
+    },
+    form(value: string): string {
+      const text = value.replace(/\s+/gu, " ").trim();
+      if (!text) return "";
+      const amount = /^([-−－▲△+]?) ?[\d,]+(?:\.\d+)? ?(円|ポイント)?$/u.exec(text);
+      if (amount) return `${amount[1]}amount${amount[2] ?? ""}`;
+      return text
+        .replace(
+          /(月分|回払い|分割|リボ|ボーナス|一括|年会費|手数料|返品|返金|取消|訂正|調整|海外|現地|換算|キャッシング|[年月日円回])|[0-9]|[０-９]|[ /／,，.．:：()（）+\-−－▲△※*＊]|[\x00-\x1f\x7f]|[^]/gu,
+          (part, word) =>
+            word ||
+            (/[0-9]/u.test(part)
+              ? "N"
+              : /[０-９]/u.test(part)
+                ? "Ｎ"
+                : /[\x00-\x1f\x7f]/u.test(part)
+                  ? "^"
+                  : /[ /／,，.．:：()（）+\-−－▲△※*＊]/u.test(part)
+                    ? part
+                    : "x"),
+        )
+        .replace(/x+/gu, "x")
+        .slice(0, 60);
+    },
+    shown(element: { getClientRects(): { length: number } }): boolean {
+      return element.getClientRects().length > 0;
+    },
+    texts(selector: string, limit: number): string[] {
+      const found = Array.from(document.querySelectorAll<HTMLElement>(selector))
+        .filter((element) => shown(element))
+        .map((element) => label(element.innerText || element.querySelector("img")?.alt || ""));
+      return [...new Set(found)].filter(Boolean).slice(0, limit);
+    },
+  };
+  return {
+    headings: texts("h1, h2, h3, h4, legend, caption", 30),
+    // Only the innermost element, so that a page wrapped in one is not repeated.
+    notices: texts(
+      ["err", "alert", "attention", "caution"]
+        .flatMap((name) => [`[id*="${name}" i]`, `[class*="${name}" i]`])
+        .map((part) => `${part}:not(:has(table, form, h1, h2, h3, ${part}))`)
+        .join(", "),
+      5,
+    ),
+    links: texts("a, button", 40),
+    forms: Array.from(document.forms, (element) => ({
+      name: element.id || element.getAttribute("name") || "",
+      action: element.action,
+      method: element.method,
+      shown: shown(element),
+      fields: Array.from(element.elements)
+        .slice(0, 30)
+        .flatMap((field) =>
+          field instanceof HTMLInputElement ||
+          field instanceof HTMLSelectElement ||
+          field instanceof HTMLTextAreaElement
+            ? [
+                [
+                  field.name || field.id,
+                  field.type,
+                  shown(field) ? "shown" : "hidden",
+                  ...(field.type === "submit" || field.type === "button"
+                    ? [label(field.value)]
+                    : []),
+                ],
+              ]
+            : [],
+        ),
+    })).slice(0, 15),
+    tables: Array.from(document.querySelectorAll("table"))
+      .slice(0, 30)
+      .map((table) => {
+        const rows = new Map<string, number>();
+        for (const row of table.rows) {
+          const cells = Array.from(row.cells, (cell, column) => {
+            const values = Array.from(cell.querySelectorAll("dd"));
+            // The first of two cells says what the second one is.
+            const names = cell.tagName === "TH" || (column === 0 && row.cells.length === 2);
+            const said = names
+              ? "label:" + label(cell.innerText)
+              : cell.querySelector("select")
+                ? ""
+                : (values.length ? values : [cell])
+                    .map((value) => form(value.innerText))
+                    .join(" + ");
+            const controls = [
+              ...new Set(
+                Array.from(cell.querySelectorAll("a, input, select, button, img"), (element) =>
+                  element.tagName.toLowerCase(),
+                ),
+              ),
+            ];
+            return [
+              said,
+              ...(cell.colSpan > 1 ? [`colspan ${cell.colSpan}`] : []),
+              ...(cell.rowSpan > 1 ? [`rowspan ${cell.rowSpan}`] : []),
+              ...controls,
+            ].join(" ~ ");
+          });
+          const key = JSON.stringify([shown(row) ? "shown" : "hidden", ...cells]);
+          rows.set(key, (rows.get(key) ?? 0) + 1);
+        }
+        return {
+          head: table.tHead?.rows.length ?? 0,
+          bodies: table.tBodies.length,
+          rows: Array.from(rows)
+            .slice(0, 20)
+            .map(([key, count]) => [`x${count}`, ...(JSON.parse(key) as string[])]),
+          moreRows: Math.max(0, rows.size - 20),
+        };
+      }),
+  };
+}

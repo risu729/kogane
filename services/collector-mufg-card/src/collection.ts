@@ -68,6 +68,9 @@ export interface MemberSession {
   months(): Promise<MonthList>;
   confirmed(month: string): Promise<MonthPage>;
   unconfirmed(month: string): Promise<UsageCheckResult>;
+  /** Logs the structure of the page that is open, after its content was read
+   * and then refused. Never throws. */
+  describe(at: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -163,6 +166,7 @@ async function readCard(
   const body = await attempt("inquiry-unsupported", async () =>
     captureOverview(card, overview.value.view),
   );
+  if ("error" in body) await session.describe("overview-refused");
   result.overview = "error" in body ? { error: body.error } : { body: body.value };
 
   const list = await attempt("navigation-failed", () => session.months());
@@ -189,6 +193,7 @@ async function readCard(
     const captured = await attempt("inquiry-unsupported", async () =>
       captureMonth(card, month, value.view, value.total),
     );
+    if ("error" in captured) await session.describe("month-refused");
     result.months.push({
       month,
       result: "error" in captured ? { error: captured.error } : { body: captured.value },

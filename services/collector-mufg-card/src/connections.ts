@@ -10,8 +10,8 @@ export interface Connection {
 
 const MAX_CONNECTIONS = 8;
 
-/** The vault's logins with their two custom fields, `card` and `phoneLast4`, or
- * null when any of them is not usable. Which one and why is not said, because
+/** The vault's logins with the two further values their `kogane` field holds,
+ * `card` and `phoneLast4`, or null when any of them is not usable. Which one and why is not said, because
  * the reason could quote a credential. */
 export function toConnections(logins: readonly RecludatLogin[]): Connection[] | null {
   if (logins.length === 0 || logins.length > MAX_CONNECTIONS) return null;
