@@ -13,7 +13,7 @@ config_roots = ["apps/*", "experiments/*", "packages/*", "services/*"]
 lockfile = true
 
 [tools]
-bun = "1.4.4"
+bun = "1.5.0"
 node = "26.15.1"
 hk = "2.18.0"
 oxlint = "1.99.0"
