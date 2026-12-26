@@ -75,14 +75,85 @@ automated access; or the product turns out not to be held.
 
 The research files rate each source from A (a documented API) to E (manual
 capture is the safe default) ([source research levels](source-research.md)).
-Kogane runs three kinds of route today:
+Kogane runs these kinds of route today:
 
 | Route                                                        | What exists today                                                                                                                                                           | Examples                                                               |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Worker `fetch` (HTTP replay of the web or app protocol)      | Supported                                                                                                                                                                   | `collector-vpass`, `collector-sony-bank`, `collector-vpoint`           |
 | Browser Run binding for login only, then `fetch`             | Supported                                                                                                                                                                   | `collector-myjcb`, `collector-mobile-suica`                            |
+| Browser Run binding for the whole collection | Supported | `collector-jal-mileage-bank`, `collector-recruit`, `collector-wester-points` |
 | Container Chrome for the whole collection                    | Supported; needs a Docker daemon for local checks ([ADR 0043](adr/0043-cf-container-deployment.md))                                                                         | `collector-globalpass`, `collector-sbi-shinsei`, `collector-st-george` |
 | A file the owner downloads by hand (CSV, PDF) or a local run | **Not supported.** No route writes a file from the owner's PC to the shared `DATA` bucket; `kogane.ops.import.request` only registers a run whose terminal is already there | —                                                                      |
+
+A source whose only workable route is the last row stops at step 2. The owner
+put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
+UTC), so build no upload route, shared or inside a single source's PR, until the
+owner reopens it. A local run still has no way to write to the shared bucket.
+Classify every new collector in
+[collector runtime profiles](collector-runtime-profiles.md#required-information-for-a-new-collector)
+and give its README the `Runtime profile` section that page asks for.
+
+### Browser Run or a Container
+
+A collector uses no browser when ordinary Worker `fetch` can sign in and read,
+and a browser for the sign-in alone when the pages after it answer `fetch`.
+
+When it needs a browser, it uses Browser Run if that is good enough, and a
+Container with Chrome only if it is not (owner, 2026-12-26 12:10 UTC:
+`browser runでいいならそれで、ダメならって基準を書いておいて`, "If Browser Run
+is good enough, use that; write down the criteria for when it is not."). Browser
+Run has
+no image to build and update, no relay and no container application to release.
+It is not good enough when one of these was seen and written down in
+`docs/sources/<source>.md`:
+
+| What Browser Run did | Enough to decide | Seen at |
+| --- | --- | --- |
+| The sign-in page, or a script the sign-in needs, never became ready | Two runs that sent no login | [SBI Shinsei Bank](../services/collector-sbi-shinsei/README.md#現在の重要な制限) |
+| The page's bot check gave no result, so the form could not be sent | Two runs that sent no login | [GLOBAL PASS](../services/collector-globalpass/README.md#2026-08-28-browser-run-verification) |
+| The provider refused or did not answer a sign-in that works in the owner's own Chrome | One sign-in. Do not send another | [Smart EX](sources/smart-ex.md#first-sign-in-from-browser-run-2026-12-25-utc), probably [EPOS](sources/epos.md#route-check-2026-12-24-utc-browser-run-login-gets-no-answer) |
+| The provider asks for a further check at every sign-in, also from a browser that kept the cookies of one that passed it | The end of the trial agreed with the owner | None yet; [Sumishin SBI Net Bank](sources/sumishin-sbi-bank.md#further-check-after-the-passkey) is being tried |
+
+Rule out a fault of our own in runs that send no login, before the first
+sign-in: a changed form, a deadline that is too short, the browser's time zone.
+(In GLOBAL PASS's Container image the bot check passed only once the browser
+said `Asia/Tokyo`
+([record](../services/collector-globalpass/docs/browser-run-investigation-2026-08-28.md));
+Browser Run was tried there only before that was known.) After a refused or
+unanswered sign-in, compare only what is already recorded.
+
+What a Container adds is a Chrome of our own and a way out through the home
+connection (TAMIA), whose address does not change with each session. Browser Run
+always
+[says that it is a bot](https://developers.cloudflare.com/browser-run/faq/) and
+cannot use that way out. SBI Shinsei Bank and GLOBAL PASS both failed from a
+Container without TAMIA, so a new one uses it from the start. That a Container
+works at one provider proves nothing for the next.
+
+Propose Browser Run in step 2 of the [order of work](#1-order-of-work). When its
+first runs fail as in the table, go back to step 2 and propose a Container on
+the issue. The proposal asks the owner for both:
+
+- the Container, because a hosted experiment needs
+  [approval](../AGENTS.md#production-data);
+- the sign-in it would send, when the provider refused or did not answer one
+  before. A source on hold, or whose record says that no further login is sent,
+  stays that way until the owner decides otherwise.
+
+A Container is no way to get past a CAPTCHA or to hide that the browser is
+automated. A provider that ignores a browser because of its name, as
+[Yodobashi](sources/yodobashi.md#browser-run-visits-2026-12-25-utc) seems to,
+does so on purpose, and using another name is the owner's decision. Take the
+structure of a new Container from GLOBAL PASS (a
+[Durable Object-managed container](adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)
+with the internal relay), but not its launch settings that hide the automation,
+unless the owner allows them for that source.
+
+Collectors that already run are not moved for this rule. St.George started in a
+Container, with no trial of Browser Run on record, and stays there (owner, same
+message: `st. georgeは作り直さなくていいよ`, "St.George need not be rebuilt").
+
+### Signing in
 
 A login form in Browser Run needs `guardSingleSubmit`
 (`packages/collection/src/single-submit.ts`) before the login page is opened.
@@ -97,14 +168,6 @@ A sign-in that works with a passkey gets no second way in: when the passkey
 fails, the run fails. A further check that the provider asks for, such as a code
 by SMS or mail, is handled (owner, 2026-12-26 09:06 UTC, for every collector
 that moves to Recludat too).
-
-A source whose only workable route is the last row stops at step 2. The owner
-put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
-UTC), so build no upload route, shared or inside a single source's PR, until the
-owner reopens it. A local run still has no way to write to the shared bucket.
-Classify every new collector in
-[collector runtime profiles](collector-runtime-profiles.md#required-information-for-a-new-collector)
-and give its README the `Runtime profile` section that page asks for.
 
 ## 3. Files a new source touches
 
