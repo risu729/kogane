@@ -422,8 +422,9 @@ Per card:
   unknown with that reason. An `exact` status without both decimal-v1 columns,
   which CORE 0024's CHECK never stores, fails the read
   (`card_debit_accounts_row_invalid`). The due date (`paymentDate`) is a
-  `local-date` when the stored `_kogane.paymentDate` is a civil `YYYY-MM-DD`
-  date, else null with `paymentDateReason`
+  `local-date` when the stored `_kogane.paymentDate` (`_kogane.scheduledOn` for
+  My Digital Connect) is a civil `YYYY-MM-DD` date, else null with
+  `paymentDateReason`
   ([ADR 0114, amendment 2026-11-21](adr/0114-card-debit-account-answer.md#amendment-2026-11-21-a-null-due-or-debit-date-carries-its-reason)):
   `payment_date_absent` when nothing is recorded there, `payment_date_invalid`
   when a value that is not a civil date is. The reason is there exactly when the
@@ -440,8 +441,8 @@ Per card:
   were given different accounts, `not_named` with the rule's reasons when
   they name none. `lastNamed` is the newest reading
   naming exactly one account, even when older. With no such reading the
-  status is `absent`: `source_has_no_debit_account_statement` for Vpass,
-  `evidence_not_recorded` for a MyJCB card;
+  status is `absent`: `source_has_no_debit_account_statement` for Vpass
+  and My Digital Connect, `evidence_not_recorded` for a MyJCB card;
 - `settled`: per bank account, the candidates whose latest decision is
   `accepted`, with the number of distinct statements and the one with the
   latest debit date (`latest.debitDate`; null with `debitDateReason`
@@ -517,8 +518,11 @@ Limits:
   ([amendment](adr/0114-card-debit-account-answer.md#amendment-2026-12-26-my-digital-connect-cards-have-a-next-bill)).
   Its bill is the row `確定分` of `請求額一覧` in the newest published overview,
   under the month of the payment day, because the page names no statement month.
-  The settlement sweep does not read it, so it has no candidate, and its setting
-  settles nothing.
+  Were
+  a payment day moved to an earlier month, the later month's bill would stand.
+  The bill's own page also shows the debit account; the collector does not keep
+  it. The settlement sweep does not read it, so it has no candidate, and its
+  setting settles nothing.
 - A card is named by the account list's label
   ([ADR 0120](adr/0120-readable-account-labels.md)): the owner's manual label,
   else a Vpass card's name from its newest credit capture
@@ -553,8 +557,9 @@ Limits:
   `payment_date_invalid` do not say why the provider page or the parser left the
   due date so, and a stored debit date that is an `unknown` time with its own
   `reasonCode` would read `debit_date_invalid` too (the candidates read takes
-  the date only from a `local-date`). The two parsers the view reads today
-  (`vpass-statement-page`, `myjcb-credit-statement-total`) always record a civil
+  the date only from a `local-date`). The parsers read today
+  (`vpass-statement-page`, `myjcb-credit-statement-total`,
+  `mufg-card-billing-overview`) always record a civil
   due date, and the only candidate writer always a civil debit date, so the
   reasons are for rows they did not write. The page shows a null date as
   不明（reason）; the 次回の引落 view keeps its own `payment_date_not_published`
@@ -653,8 +658,8 @@ Limits:
 - `covers` compares known card bills with the provider's latest balance only:
   other debits, deposits before the debit date and unbilled card usage are
   not modelled (`other_debits_not_modelled` on every line).
-- No closing date is answered: neither card source stores one, only the
-  statement month and the due date.
+- No closing date is answered: no card source stores one, only the
+  due date and, for Vpass and MyJCB, the statement month.
 - Whether a refund statement's credit reaches the bank account, or is carried
   into the card's next statement, is not observed: a refund is never netted
   against a bill or added to a balance, so a line can read `no` where the

@@ -5,7 +5,7 @@
 //
 // What a record is checked against, here and again by the table's triggers:
 //
-// - the card is a resolved card account of a card source (Vpass or MyJCB);
+// - the card is a resolved card account of a card source (`CARD_SETTING_ISSUING_CURRENCY`);
 // - the bank account is a resolved deposit account whose references state no
 //   other currency than the card's issuing currency;
 // - its period overlaps no live setting of the same card.

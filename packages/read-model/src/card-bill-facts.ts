@@ -7,15 +7,16 @@
 // month, so its bill is keyed by the month of the payment day. Only the row
 // `確定分` is a bill: the `未確定分` amount can still change, and it never stands
 // in for one (INV05). Every collection reads the same bill again, so the newest
-// published capture of a month is the bill.
+// published capture of a month is the bill. Were a payment day moved to an earlier month,
+// the bill of the later month would stand until its day; that is not handled.
 //
 // It is not part of `card_statement_facts` because that view also feeds the
 // settlement candidates and purchase links, which know two sources. The two arms
 // have the same columns in the same order.
 //
-// SQLite pushes a term on the source account into both arms. My Digital Connect's
-// arm bounds it anyway, so that `idx_bal_obs_account (source_account, metric)`
-// finds its rows without reading another source's balances.
+// SQLite pushes a term on the source account into both arms, where
+// `idx_bal_obs_account (source_account, metric)` finds the card's rows. Read for
+// every card, My Digital Connect's arm starts from that source's artifacts.
 export const CARD_BILL_FACTS_SQL = `(
  SELECT id,parse_run_id,source_account,unit_ref,source_id,fetched_at,value_status,coefficient,scale,
   payment_date,period,statement_key,position FROM card_statement_facts

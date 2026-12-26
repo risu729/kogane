@@ -56,7 +56,7 @@ const DEBIT_ACCOUNT_REASONS: Record<string, string> = {
   ambiguous_accounts: "預金種目と口座番号の先頭桁が一致する口座が複数あります",
   uncomparable_account_at_bank:
     "その銀行に口座番号を比較できない口座もあるため、一意と判断できません",
-  source_has_no_debit_account_statement: "このカード会社の画面には引落口座の表示がありません",
+  source_has_no_debit_account_statement: "このカード会社の画面からは引落口座を読み取っていません",
   evidence_not_recorded: "この候補についての判定はまだ記録されていません",
   // The page's 「カード情報」 table was refused under the current reader.
   card_information_absent: "明細に「カード情報」がありません",

@@ -1087,7 +1087,8 @@ balances, cash totals and settlements do not read it.
 **Context.** Both reads take bills from `card_statement_facts`, which names
 Vpass and MyJCB. My Digital Connect's overview has a confirmed amount with its
 payment day, and an unconfirmed one that can still change. It names no statement
-month and no debit account.
+month. The confirmed bill's own page shows the debit account, which the
+collector leaves out on purpose (ADR 0148).
 
 **Options considered.**
 
@@ -1113,3 +1114,5 @@ one. The owner can record the card's debit account as for the other cards
 - No settlement is proposed for these cards, so a bill is never
   `statement_settled`, and a setting settles nothing.
 - A card that no run has read yet is not listed.
+- Were a payment day moved to an earlier month, the later month's bill would
+  stand until its day. Same-month corrections and moves are read.

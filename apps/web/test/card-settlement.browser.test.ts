@@ -716,7 +716,7 @@ describe.if(runnable)("card settlement review", () => {
     expect(await cards.nth(2).innerText()).toContain("Vpass · vpass:card-002");
     expect(settled).toContain("採用済みの照合から");
     expect(settled).toContain("カード会社が示す口座ではありません");
-    expect(settled).toContain("このカード会社の画面には引落口座の表示がありません");
+    expect(settled).toContain("このカード会社の画面からは引落口座を読み取っていません");
     expect(await cards.nth(1).getByRole("link", { name: "照合を見る" }).getAttribute("href")).toBe(
       "/reconciliation/cs_settled-1",
     );

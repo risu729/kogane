@@ -534,6 +534,23 @@ describe("a My Digital Connect card", () => {
     });
   });
 
+  test("whose payment day moved within the month has only the moved bill", async () => {
+    const store = scenario();
+    overview(store, "2026-09-18T01:00:00Z", { on: "2026-10-10", minor: 6_000 }, NEXT);
+    overview(store, "2026-09-19T01:00:00Z", { on: "2026-10-13", minor: 6_500 }, NEXT);
+    expect(
+      (await review(store)).bills.filter((bill) => bill.card.source === "mufg-card"),
+    ).toMatchObject([{ debitDate: "2026-10-13", amount: { value: "6500" } }]);
+  });
+
+  test.each([0, -500])("with a bill of %d has nothing to pay", async (minor) => {
+    const store = scenario();
+    overview(store, "2026-09-19T01:00:00Z", { on: "2026-10-10", minor }, NEXT);
+    expect((await review(store)).notListed.find((card) => card.card === CARD)).toMatchObject({
+      reason: "statement_total_refund_or_zero",
+    });
+  });
+
   test("has the earlier bill's day as an earlier debit", async () => {
     const store = scenario();
     overview(store, "2026-08-19T01:00:00Z", { on: "2026-09-10", minor: 6_000 }, NEXT);
