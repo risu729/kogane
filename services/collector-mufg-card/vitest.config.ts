@@ -35,6 +35,7 @@ export default defineConfig({
         bindings: {
           RELEASE_SHA: "0000000000000000000000000000000000000000",
           COLLECTOR_SCHEMA_VERSION: "mufg-card-collector-v1",
+          HELD_CARD: "",
         },
         // The binding of wrangler.jsonc, answered by a synthetic vault over real RPC.
         serviceBindings: {

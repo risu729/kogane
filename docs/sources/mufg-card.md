@@ -66,7 +66,10 @@ which is also always the last of the three. The run does nothing about it. That
 run reported `login-unconfirmed`; since then such a page has its own code,
 `access-refused`.
 
-The schedule stays disabled until all three cards are read.
+Until the owner has chosen how to go on with the third login, no run signs in
+to it: the card is
+[on hold](../adr/0148-mufg-card.md#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold).
+The daily job can start with the two others.
 
 ## 2026-12-24 UTC — sign-in form and 16 months
 

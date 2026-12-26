@@ -1,3 +1,4 @@
+import { sha256Hex } from "../../../packages/collection/src/index";
 import type { RecludatLogin } from "../../../packages/collection/src/recludat-login";
 
 /** One login ID, which is one card. The alias names it in keys and data. */
@@ -6,6 +7,25 @@ export interface Connection {
   userId: string;
   password: string;
   phoneLast4: string;
+  /** No run signs in to a card on hold; it only names the card. */
+  held?: true;
+}
+
+/** Marks the card whose alias has this SHA-256. A hold that fits no login is null,
+ * because the card it was meant for would be signed in to. */
+export async function withHold(
+  connections: readonly Connection[],
+  heldCard: string,
+): Promise<Connection[] | null> {
+  if (heldCard === "") return [...connections];
+  const marked = await Promise.all(
+    connections.map(async (connection): Promise<Connection> =>
+      (await sha256Hex(new TextEncoder().encode(connection.card))) === heldCard
+        ? { ...connection, held: true }
+        : connection,
+    ),
+  );
+  return marked.some((connection) => connection.held) ? marked : null;
 }
 
 const MAX_CONNECTIONS = 8;

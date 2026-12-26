@@ -17,6 +17,7 @@ export type Failure =
   | "inquiry-unsupported"
   | "total-mismatch"
   | "run-deadline"
+  | "on-hold"
   | "not-attempted";
 
 export type Captured = { body: string } | { error: Failure };
@@ -270,8 +271,8 @@ export async function collect(
   let closeFailed = false;
   let stopped = false;
   for (const connection of connections) {
-    if (stopped) {
-      cards.push(failedCard(connection.card, "not-attempted"));
+    if (connection.held || stopped) {
+      cards.push(failedCard(connection.card, connection.held ? "on-hold" : "not-attempted"));
       continue;
     }
     let session: MemberSession | undefined;

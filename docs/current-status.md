@@ -105,14 +105,14 @@ coverage are separate claims. Historical acceptance records are linked from the
   Receipts are not collected
   ([issue 460](https://github.com/risu729/kogane/issues/460)).
 - The [My Digital Connect Worker](../services/collector-mufg-card/README.md) is
-  part of the release, with a disabled schedule until it reads all three cards.
-  It reads its logins from
+  part of the release, with a disabled schedule. It reads its logins from
   [Recludat](adr/0160-collector-logins-from-recludat.md). A synthetic run covers
   registration and publication of the bills, the points and the usage lines.
   [The first collections](sources/mufg-card.md#2026-12-26-utc--first-collection)
   read two cards, except one older bill. The third login is refused by a
-  protection of the provider in most runs. The collector logs the structure of a
-  page it can't read.
+  protection of the provider in most runs and is
+  [on hold](adr/0148-mufg-card.md#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold).
+  The collector logs the structure of a page it can't read.
   [The outstanding scope](https://github.com/risu729/kogane/issues/458) includes
   unconfirmed usage, other payment methods and point expiry.
 - The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers

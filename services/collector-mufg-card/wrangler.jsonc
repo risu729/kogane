@@ -33,5 +33,7 @@
   "vars": {
     "RELEASE_SHA": "",
     "COLLECTOR_SCHEMA_VERSION": "mufg-card-collector-v1",
+    // The SHA-256 of one card's alias. No run signs in to that card (ADR 0148).
+    "HELD_CARD": "ed9201f04e3f903d9fdb89a97f8a78368ae15b9c2fbff25c2d2ff43bb6e4c5cc",
   },
 }

@@ -13,7 +13,7 @@ import {
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import { openSession } from "./browser";
 import { collect, type Failure } from "./collection";
-import { toConnections, type Connection } from "./connections";
+import { toConnections, withHold, type Connection } from "./connections";
 import { persistMufgCardRun } from "./storage";
 
 interface Dependencies {
@@ -37,7 +37,8 @@ async function readConnections(
       trace,
       signal,
     });
-    const connections = toConnections(logins);
+    const usable = toConnections(logins);
+    const connections = usable && (await withHold(usable, env.HELD_CARD));
     return connections ? { connections } : { connections: [], error: "configuration-invalid" };
   } catch (error) {
     if (!(error instanceof LoginReadFailure)) throw error;
