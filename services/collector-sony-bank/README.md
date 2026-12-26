@@ -177,10 +177,20 @@ SONY_BANK_CREDENTIAL_FILE=/secure/path/sony-bank.json \
   bun scripts/live-smoke.ts -- 2025-01-01 2026-08-31
 ```
 
-## Secret
+The file holds JSON with only `branchNum`, `accountNum` and `loginPwd`.
 
-- `SONY_BANK_CREDENTIAL_JSON`: JSON containing only `branchNum`, `accountNum`
-  and `loginPwd`.
+## Login
+
+Read from Recludat at the start of each run, matched by the address of the site
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)). The
+username is the account number, and the field `店番号` (branch number) holds the
+three digits of the branch.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+username+password+店番号` in its text field `kogane`. The Worker
+needs no secret. A temporary failure is asked again once after 60 seconds, so
+the read can take up to 3 minutes. When the login cannot be read, the run ends
+with its `login-*` code before anything contacts the bank.
 
 This Worker holds no central credential. The old importer ingest client
 `collector-r2-sony-bank` was disabled on 2026-09-13.
@@ -193,7 +203,6 @@ mise run install                                 # from the repository root
 mise run //services/collector-sony-bank:test
 mise run //services/collector-sony-bank:ci
 mise run //services/collector-sony-bank:dry-run
-wrangler secret put SONY_BANK_CREDENTIAL_JSON
 ```
 
 Production deployment is the release workflow's, in the order of
@@ -210,7 +219,8 @@ postcheck.
 - Schedule: Processor alarm job `sony-bank` (`config/alarm-jobs.json`,
   `0 21 * * *` UTC); no Cron Trigger
 - D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (the execution lease)
-- Worker secret: `SONY_BANK_CREDENTIAL_JSON` (the one above)
+- Service binding: `LOGIN` → `recludat-vault` (the login), with the token
+  binding `IDENTITY`
 
 When retiring the PoC, delete only the Worker. Keep shared DATA because other
 collectors and the Processor also use it. The former dedicated source bucket
