@@ -149,7 +149,6 @@ class StatementError extends Error {
   }
 }
 export const MIZUHO_CLIENT_ERROR_CODES = [
-  "mizuho-credentials-missing",
   "invalid-login-credentials",
   "login-required",
   "login-challenge-required",

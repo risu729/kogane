@@ -3,7 +3,7 @@
 This collector reads ordinary JPY deposit balances and the first displayed
 transaction page directly from Mizuho Direct, and keeps that page's statement
 CSV and PDF unchanged. It authenticates with the customer
-number and login password provisioned as Worker secrets on each daily run.
+number and login password that it reads from Recludat on each daily run.
 It uses the shared
 DATA bucket, terminal-last persistence, registered Mizuho parsers, and the
 existing balance/transaction projections. No statement upload is involved.
@@ -51,10 +51,17 @@ bank access.
 - `GET /health` returns source and schema version, without account information.
 - Public `POST /trigger` is retired (404), including supplied-session injection.
   Normal collection uses the fixed-action private Service Binding
-  (`ScheduledCollection`) with configured credentials; no replacement HTTP
-  credential transport is added. Provision `MIZUHO_CUSTOMER_NUMBER` and
-  `MIZUHO_LOGIN_PASSWORD` out of band. CI/CD does not synchronize bank
-  credentials.
+  (`ScheduledCollection`); no replacement HTTP credential transport is added.
+- Login: read from Recludat at the start of each run, matched by the address of
+  the sign-in page
+  ([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)). The
+  username is the customer number.
+  [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+  has to list the ID of this Worker, and the vault item has to release
+  `<Worker ID>+username+password` in its text field `kogane`. The Worker needs
+  no secret. A temporary failure is asked again once after 60 seconds, so the
+  read can take up to 3 minutes. When the login cannot be read, the run ends
+  with its `login-*` code before anything contacts the bank.
 - A login challenge remains human-required; this slice does not invent a new
   authentication recovery path or bypass it.
 - Every entrypoint (including the production service-binding alarm) logs closed
@@ -162,12 +169,11 @@ were read. See the
 
 ## Retained evidence and coverage
 
-Passwords stay in Worker secrets; active cookies and form tokens remain in
-invocation memory. Login response bodies are not evidence artifacts. Account and
-history pages are retained only as minimized UTF-8 HTML, using
-`sanitized_provider_capture` and explicit redaction provenance. The history
-page's statement CSV and PDF are retained byte for byte as `provider_export`,
-with no step and no parser
+The login, active cookies and form tokens remain in invocation memory. Login
+response bodies are not evidence artifacts. Account and history pages are
+retained only as minimized UTF-8 HTML, using `sanitized_provider_capture` and
+explicit redaction provenance. The history page's statement CSV and PDF are
+retained byte for byte as `provider_export`, with no step and no parser
 ([ADR 0136](../../docs/adr/0136-mizuho-statement-files-as-originals.md)). Form
 tokens, input values, scripts, event handlers, URLs, cookies and authentication
 headers are excluded. The storage boundary verifies that every HTML artifact is

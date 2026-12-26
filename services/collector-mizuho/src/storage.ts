@@ -6,6 +6,7 @@ import {
   type R2BucketLike,
   type TerminalUnit,
 } from "../../../packages/collection/src/index";
+import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import { sanitizeMizuhoPage } from "../../../packages/parsers/src/parsers/mizuho-html";
 import { MIZUHO_CLIENT_ERROR_CODES, MIZUHO_PARSE_ERROR_CODES, type MizuhoArtifact } from "./client";
 
@@ -24,6 +25,8 @@ export interface MizuhoRun {
   failedUnitCodes?: Readonly<Record<string, string>>;
   /** The closed code that failed the whole run (login or the account list). */
   failureCode?: string;
+  /** The login could not be read, so nothing was asked of the bank (ADR 0160). */
+  loginError?: LoginReadCode;
   /** Incomplete coverage; actual acquisition failures are separately listed. */
   partial: boolean;
   failed: boolean;
@@ -120,7 +123,7 @@ export async function mizuhoRunPlan(input: MizuhoRun): Promise<PersistRunPlan> {
       coverageStatus: "unknown",
       safeErrorCode: closedCode(
         input.failedUnitCodes?.[unitKey] ?? (input.failed ? input.failureCode : undefined),
-        "collection-unit-failed",
+        input.loginError ?? "collection-unit-failed",
       ),
     });
   }
@@ -158,7 +161,7 @@ export async function mizuhoRunPlan(input: MizuhoRun): Promise<PersistRunPlan> {
         : {
             safeErrorCode:
               providerOutcome === "failed"
-                ? closedCode(input.failureCode, "collection-failed")
+                ? closedCode(input.failureCode, input.loginError ?? "collection-failed")
                 : "collection-unit-failed",
           }),
       units,

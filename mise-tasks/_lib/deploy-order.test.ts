@@ -269,7 +269,7 @@ describe("consumers deploy before producers (G5-14)", () => {
       expect(producers.some((worker) => worker.path === directory)).toBe(true);
   });
 
-  test("Mizuho's daily login uses only provisioned Worker secrets, never workflow credentials", () => {
+  test("Mizuho's daily login comes from Recludat, never from Worker secrets or the workflow", () => {
     const mizuho = order.workers.find((worker) => worker.name === "mizuho-worker");
     expect(mizuho).toMatchObject({
       path: "services/collector-mizuho",
@@ -283,10 +283,14 @@ describe("consumers deploy before producers (G5-14)", () => {
     const path = `${REPO_ROOT}/services/collector-mizuho/wrangler.jsonc`;
     const config = parseJsonc(readFileSync(path, "utf8"), path) as {
       triggers?: { crons?: unknown[] };
-      secrets?: { required?: string[] };
+      secrets?: unknown;
+      services?: { binding: string; service: string }[];
     };
     expect(config.triggers?.crons).toEqual([]);
-    expect(config.secrets?.required).toEqual(["MIZUHO_CUSTOMER_NUMBER", "MIZUHO_LOGIN_PASSWORD"]);
+    expect(config.secrets).toBeUndefined();
+    expect(config.services).toEqual([
+      expect.objectContaining({ binding: "LOGIN", service: "recludat-vault" }),
+    ]);
     expect(deployWorkflow).not.toContain("MIZUHO_CUSTOMER_NUMBER");
     expect(deployWorkflow).not.toContain("MIZUHO_LOGIN_PASSWORD");
     expect(deploySteps(deployWorkflow).some((step) => step.workingDirectory === mizuho!.path)).toBe(

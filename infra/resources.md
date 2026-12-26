@@ -295,11 +295,12 @@ No wrangler config.
 - Containers: —
 - Browser binding: —
 - VPC networks: —
-- Service bindings: —
+- Service bindings: LOGIN → recludat-vault
+- Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
 - Vars (names only): COLLECTOR_SCHEMA_VERSION
-- Required secrets (names only): MIZUHO_CUSTOMER_NUMBER<br>MIZUHO_LOGIN_PASSWORD
+- Required secrets (names only): —
 
 ### `services/collector-mobile-suica`
 
