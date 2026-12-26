@@ -68,7 +68,8 @@ block, and the closed projection above stays the only stored form.
 
 ## Amendment 2026-12-25 UTC — through-day in the expiry list
 
-- Status: proposed
+- Status: accepted (merged 2026-12-26 in
+  [#2372](https://github.com/risu729/kogane/pull/2372))
 
 **Context.** The through-day is stored only in the metadata of the balance
 observation, so the reward holdings and the expiry list do not show Ponta.
