@@ -52,6 +52,7 @@ const READ_FROM_RECLUDAT = new Set([
   "kogane-sbi-shinsei-collector-poc",
   "kogane-smart-ex-collector",
   "kogane-sony-bank-collector-poc",
+  "kogane-st-george-collector",
   "kogane-sumishin-sbi-bank-collector",
   "kogane-vpass-collector-poc",
   "kogane-wester-collector",

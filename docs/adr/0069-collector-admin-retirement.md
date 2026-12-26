@@ -194,7 +194,8 @@ only job is "try again".
   iterations) of the parsed credential fields. The credential itself is never
   stored, and the digest goes with the pause. The pause ends when:
   - the configured credential's digest differs (the owner updated
-    `ST_GEORGE_CREDENTIAL_JSON`): the next alarm logs in by itself; or
+    `ST_GEORGE_CREDENTIAL_JSON`; since ADR 0160, the vault item): the next alarm
+    logs in by itself; or
   - an accepted operations-API `collection` request arrives: it lifts the pause
     for one login, at most once per 24 hours whoever sends it. A second refusal
     pauses again.

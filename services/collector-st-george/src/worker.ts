@@ -7,6 +7,11 @@ import {
 import { Container, getContainer } from "@cloudflare/containers";
 import { DurableObject } from "cloudflare:workers";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
+import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import {
+  readPasswordLogin,
+  type RecludatVault,
+} from "../../../packages/collection/src/recludat-login";
 import { logStGeorgeResult, stGeorgeScheduledResult } from "./result";
 import type { R2BucketLike } from "../../../packages/collection/src/index";
 import { persistSharedRun } from "./shared-collection";
@@ -16,8 +21,8 @@ import { startTcpRelay } from "./tcp-relay";
 import {
   authorized,
   CollectionCoordinator,
-  credentialDigest,
-  parseCredential,
+  loginCredential,
+  type BeginLogin,
   type CollectionOutput,
   type StateStorage,
 } from "./worker-policy";
@@ -43,17 +48,11 @@ export class StGeorgeCollectionState extends DurableObject<Env> {
     super(ctx, env);
     this.coordinator = new CollectionCoordinator(
       ctx.storage as unknown as StateStorage,
-      (runId, archive) =>
-        withCollectionLease(env, "st-george", (signal) => collect(env, runId, archive, signal)),
+      (runId, archive, begin) =>
+        withCollectionLease(env, "st-george", (signal) =>
+          collect(env, runId, archive, begin, signal),
+        ),
       (run) => persistSharedRun(env.DATA as unknown as R2BucketLike, run),
-      async (salt) => {
-        try {
-          return await credentialDigest(parseCredential(env.ST_GEORGE_CREDENTIAL_JSON), salt);
-        } catch {
-          // An unreadable credential is no evidence that it changed.
-          return null;
-        }
-      },
     );
   }
   override async fetch(request: Request): Promise<Response> {
@@ -101,7 +100,6 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 function collectionConfiguration(env: Env) {
-  const credential = parseCredential(env.ST_GEORGE_CREDENTIAL_JSON);
   const egress: string = env.EGRESS_MODE;
   if (egress !== "direct" && egress !== "tamia") throw new Error("invalid-configuration");
   let relay: { relayUrl: string; relayToken: string } | undefined;
@@ -127,19 +125,33 @@ function collectionConfiguration(env: Env) {
       throw new Error("invalid-configuration");
     relay = { relayUrl: url.href, relayToken: env.RELAY_TOKEN };
   }
-  return { credential, egress, relay };
+  return { egress, relay };
 }
 
 async function collect(
   env: Env,
   runId: string,
   archive: StatementArchive,
+  begin: BeginLogin,
   signal: AbortSignal,
 ): Promise<CollectionOutput> {
   const diagnostic = createDiagnostics("st-george", runId);
-  const { credential, egress, relay } = await diagnostic.step("configuration", () =>
+  const { egress, relay } = await diagnostic.step("configuration", () =>
     collectionConfiguration(env),
   );
+  // Read once, before a container starts and anything contacts the bank (ADR 0160).
+  const credential = await diagnostic.step("login-read", async () =>
+    loginCredential(
+      await readPasswordLogin({
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: env.LOGIN as unknown as RecludatVault,
+        identity: env.IDENTITY,
+        trace: createTrace("st-george", runId),
+        signal,
+      }),
+    ),
+  );
+  await begin(credential);
   const container = getContainer(env.COLLECTOR_CONTAINER, `run-${crypto.randomUUID()}`);
   endOnAbort(signal, () => container.destroy());
   try {

@@ -120,14 +120,22 @@ establish whether authentication succeeded or a challenge was displayed.
 
 ## Configuration and operations
 
-Wrangler generates binding types. Secret names are declared in `env.d.ts`:
+The login is read from Recludat once per run, matched by the address of the
+sign-in page
+([ADR 0160](../../docs/adr/0160-collector-logins-from-recludat.md)), after the
+collection lease is taken and before a container starts.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+username+password+Security number` in its text field `kogane`, with
+the security number in the item's field `Security number`. A temporary failure
+is asked again once after 60 seconds, so the read can take up to 3 minutes. When
+the login cannot be read, the run ends with its `login-*` code and creates no
+pause.
 
-- `ST_GEORGE_CREDENTIAL_JSON`: JSON containing `userId`, `securityNumber` and
-  `password`. Provision through the existing secret-management workflow; never
-  place credentials in the repository, terminal arguments, reports or logs.
-- `RELAY_TOKEN`: separate bearer token of at least 32 characters for the
-  constrained TCP relay. Its source is GitHub
-  ([Worker secrets](../../docs/ci-cd.md#worker-secrets)).
+The Worker's one secret, declared in `env.d.ts`, is `RELAY_TOKEN`: a bearer
+token of at least 32 characters for the constrained TCP relay. Its source is
+GitHub ([Worker secrets](../../docs/ci-cd.md#worker-secrets)). Never place
+credentials in the repository, terminal arguments, reports or logs.
 
 Non-secret settings are `COLLECTOR_SCHEMA_VERSION`, `EGRESS_MODE` and
 `RELAY_PUBLIC_URL`. The Worker has no Cron Trigger (`triggers.crons` is empty in
@@ -147,30 +155,37 @@ account. There is no resume step
 ([ADR 0069 amendment](../../docs/adr/0069-collector-admin-retirement.md#retirement-of-the-last-two-admin-routes-2026-11-08),
 owner, 2026-11-08 03:57 UTC). The pause ends by itself in either case:
 
-- the credential changed: the pause keeps a salted PBKDF2 digest of the parsed
-  credential that was refused (never the credential), and the next alarm after
-  `ST_GEORGE_CREDENTIAL_JSON` is updated logs in again;
+- the credential changed: the pause keeps a salted PBKDF2 digest of the login
+  that was refused (never the login), and the next alarm after the vault item
+  is updated logs in again;
 - a collection is requested through the operations API
   (`POST /api/ops/v1/collections` or MCP `kogane.ops.collection.request`,
   source `st-george`): one login, at most once per 24 hours whoever asks. A
   second refusal pauses again.
 
-An alarm skipped during a pause contacts nobody, reports no run and records
-`st_george_paused_<reason>`. Every other failure (a browser or container
-crash, a network error, a deadline) is a failed run and the next alarm tries
-again. The same applies to the three ambiguous bank errors when the run failed
-before the login click and no login POST was observed: no credential was sent,
-so the failure creates no pause. The POST count matches one exact URL, so a
-zero count from the click on is not taken as proof. Counts 1 or 2, a stage from
-the click on, and a missing or invalid diagnostic keep the conservative pause;
-`login-rejected`, `authentication-challenge` and `human-required` always pause.
-A block stored before 2026-11-08 is read as a pause without a digest; one
-whose reason no longer pauses is lifted on the next run. A lease held by
-another execution answers `busy` and records no run. An in-flight marker from
-an object reset mid-attempt does not block: the lease outlives that attempt.
+An alarm during a pause reads the saved login to compare it with that digest. If
+it is unchanged, the alarm starts no container, does not contact the bank,
+reports no run and records `st_george_paused_<reason>`. If the login cannot be
+read, the pause stays as well, and the alarm records the code of the read, such
+as `st_george_login_unavailable`. A requested collection that cannot read the
+login does the same and does not use up the day's one login. Every other failure
+(a browser or container crash, a network error, a deadline) is a failed run and
+the next alarm tries again. The same applies to the three ambiguous bank errors
+when the run failed before the login click and no login POST was observed: no
+credential was sent, so the failure creates no pause. The POST count matches one
+exact URL, so a zero count from the click on is not taken as proof. Counts 1 or
+2, a stage from the click on, and a missing or invalid diagnostic keep the
+conservative pause; `login-rejected`, `authentication-challenge` and
+`human-required` always pause. A block stored before 2026-11-08 is read as a
+pause without a digest; one whose reason no longer pauses is lifted on the next
+run. A lease held by another execution answers `busy` and records no run. An
+in-flight marker from an object reset mid-attempt does not block: the lease
+outlives that attempt.
 
 The Worker log records `st-george-collection-paused` (reason, run id,
-`pausedSince`), `st-george-collection-skipped-paused` for each skipped alarm,
+`pausedSince`), `st-george-collection-skipped-paused` for each skipped alarm
+with its `cause` (`credential-unchanged`, `no-credential-digest` or the code of
+what ended the attempt),
 and `st-george-pause-lifted` with its `cause` (`credential-changed`,
 `requested-collection` or `not-a-login-refusal`).
 
