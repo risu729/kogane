@@ -529,7 +529,7 @@ live reconciliation; verify the authorized production workflow and readback.
 
 ## Amendment: infra manages the App hostname (2026-12-25)
 
-- Status: proposed; accepted when its implementation is merged
+- Status: accepted (merged 2026-12-25 in #2308)
 - Date: 2026-12-25
 - Supersedes: the amendment of 2026-11-11 above
 
@@ -552,7 +552,7 @@ application, its audience and the Portal's upstream URL do not change.
 
 ## Amendment: tool names without dots (2026-12-27)
 
-- Status: proposed; accepted when its implementation is merged
+- Status: accepted (merged 2026-12-27 in #2430)
 - Date: 2026-12-27
 
 Owner decision, 2026-12-27 11:31 UTC: the MCP tool names use `_` where they
@@ -574,5 +574,7 @@ had `.`, so `kogane.context.open` is `kogane_context_open`.
 - The old names are not kept as aliases: a second set would double the tool
   list, and every client reads the list again from the Portal. A client that
   allows tools one by one has to allow the new names.
+  A session that loaded the list before the change keeps the old names and is
+  answered `-32602` until it loads the list again (seen 2026-12-27 12:56 UTC).
 - ADRs, plans, `docs/history/` and applied migrations written before this
   amendment keep the dotted names. Read `kogane.a.b` there as `kogane_a_b`.
