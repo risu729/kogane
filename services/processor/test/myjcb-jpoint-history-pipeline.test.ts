@@ -144,7 +144,7 @@ async function capture(
       {
         summary: {
           connectionId: card.connectionId,
-          bootstrapMode: "session",
+          bootstrapMode: "passkey",
           status: "success",
           cardCount: 1,
           periodCount: 0,
@@ -361,7 +361,7 @@ async function collectedCredit(
   return {
     summary: {
       connectionId,
-      bootstrapMode: "session",
+      bootstrapMode: "passkey",
       status: mode === "success" ? "success" : "partial",
       cardCount: 1,
       periodCount: result.periodCount,

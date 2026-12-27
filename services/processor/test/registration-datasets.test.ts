@@ -788,7 +788,7 @@ test.each(["success", "partial"] as const)(
         {
           summary: {
             connectionId: connection,
-            bootstrapMode: "session",
+            bootstrapMode: "passkey",
             status: outcome,
             cardCount: 1,
             periodCount: 1,

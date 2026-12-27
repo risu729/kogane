@@ -168,7 +168,7 @@ function runPlan(runId: string, startedAt: string, completedAt: string) {
       {
         summary: {
           connectionId: CONNECTION,
-          bootstrapMode: "password",
+          bootstrapMode: "passkey",
           status: "success",
           cardCount: 1,
           periodCount: 2,
@@ -383,7 +383,7 @@ test("ADR 0005 amendment: a connection that stopped at a month registers and sea
       {
         summary: {
           connectionId: CONNECTION,
-          bootstrapMode: "password",
+          bootstrapMode: "passkey",
           status: "partial",
           cardCount: 1,
           periodCount: 2,
@@ -471,7 +471,7 @@ test("ADR 0005 amendment: a failed run's stopped units carry their codes and the
       {
         summary: {
           connectionId: CONNECTION,
-          bootstrapMode: "password",
+          bootstrapMode: "passkey",
           status: "failed",
           cardCount: 0,
           periodCount: 0,
@@ -544,7 +544,7 @@ test("ADR 0005 second amendment: a month under the third ledger header registers
       {
         summary: {
           connectionId: CONNECTION,
-          bootstrapMode: "password",
+          bootstrapMode: "passkey",
           status: "partial",
           cardCount: 1,
           periodCount: 3,
@@ -642,7 +642,7 @@ test("ADR 0005 amendment (c): a whole connection with a stored schedule page is 
       {
         summary: {
           connectionId,
-          bootstrapMode: "password",
+          bootstrapMode: "passkey",
           status: "success",
           cardCount: 1,
           periodCount: 2,
@@ -759,7 +759,7 @@ test("ADR 0005 amendment (e): only the ショッピングスキップ払い page
       {
         summary: {
           connectionId,
-          bootstrapMode: "password",
+          bootstrapMode: "passkey",
           status: "success",
           cardCount: 1,
           periodCount: 2,
@@ -1018,7 +1018,7 @@ test("ADR 0005 amendment (h): one page at four positions parses once its entries
         {
           summary: {
             connectionId: "synthetic-repeat",
-            bootstrapMode: "password",
+            bootstrapMode: "passkey",
             status: "success",
             cardCount: 1,
             periodCount: 4,
@@ -1154,7 +1154,7 @@ test("ADR 0101: the production reader deduplicates overlapping debit months and 
         {
           summary: {
             connectionId: "synthetic-debit",
-            bootstrapMode: "session",
+            bootstrapMode: "passkey",
             status: "success",
             cardCount: 1,
             periodCount,
@@ -1166,7 +1166,7 @@ test("ADR 0101: the production reader deduplicates overlapping debit months and 
         {
           summary: {
             connectionId: "synthetic-unavailable",
-            bootstrapMode: "session",
+            bootstrapMode: "passkey",
             status: "failed",
             cardCount: 0,
             periodCount: 0,
