@@ -865,7 +865,11 @@ lists the collectors). It was not raised, because that would also refuse
 rollback targets that the App and the Processor can still use. A collector
 rolled back to a commit from before its move to Recludat can't sign in. So fix
 such a collector forward, and when rolling other Workers back that far, name
-them in `targets` and leave these collectors out.
+them in `targets` and leave these collectors out. Without `targets` such a
+rollback would probably stop before the Processor and the App: the older
+configurations of four collectors (Mizuho, Mobile Suica, PRESTIA, SBI VC Trade)
+still require the deleted secret, and `cf deploy` refuses a Worker that lacks a
+required one (read from its source, not tried).
 
 Its record is per target: the Workers it rolled back are recorded at the older
 commit and the others keep the commit the previous record gave them. So the next
@@ -875,7 +879,7 @@ that the whole commit is live.
 
 | Problem                      | What to do                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| App or Processor code defect | `rollback.yml` with the last good, schema-compatible commit.                                                  |
+| App or Processor code defect | `rollback.yml` with the last good, schema-compatible commit and that Worker in `targets`.                     |
 | A collector defect           | Roll that source's Worker and flags back, but not past its move to Recludat. Stored runs stay as evidence.    |
 | READ projection defect       | Point back at the previous complete snapshot, or make it unavailable and rebuild. CORE is not touched.        |
 | READ database lost           | Create an empty one, apply the schema, rebind, rebuild. No CORE restore.                                      |
