@@ -102,8 +102,7 @@ card's durable binding token from the selection and discovery responses
 (`src/card-binding.ts`, the retired importer's checks) as the unkeyed
 `vpass-card-v2-` SHA-256 of the card tuple, and stores only the token, as
 `card-identity-binding.json` on a second unit of the card's run. No secret is
-needed; a `VPASS_CARD_BINDING_KEY` set earlier is no longer read and can be
-removed with `wrangler secret delete VPASS_CARD_BINDING_KEY`.
+needed.
 
 When the responses carry no card tuple, or it fails a check, the run is stored
 with no binding, its rows stay unresolved, and the persist log line carries a

@@ -154,7 +154,7 @@ export const DISPOSITIONS: Readonly<Record<string, Disposition>> = {
     proposedAction: "promoted-to-service",
     proposedTarget: "services/collector-mizuho",
     requiredVerification:
-      "Daily 06:25 JST login and collection with Worker secrets; additional authentication stops without retry. Provision credentials out of band and verify password login/cloud collection separately. Explicit-session trigger remains available.",
+      "Daily 06:25 JST login and collection with the login from Recludat (ADR 0160); additional authentication stops without retry. Verify password login/cloud collection separately. Explicit-session trigger remains available.",
     executionStatus: "DEPLOYMENT_ENABLED",
     planLiveResourceStatus: "DEPLOYMENT_PENDING_VERIFICATION",
   },

@@ -219,5 +219,6 @@ SBI VC Trade's `PASSKEY_CREDENTIAL` and SMBC Direct's `SMBC_CREDENTIAL_JSON`
 are covered by the same approval and go after their first sign-in through
 Recludat.
 
-A revert to a version from before a collector's move no longer signs in, because
-its login is gone from the Worker. Fix the collector forward instead.
+A rollback or revert of a collector to a version from before its move can no
+longer sign in, because the login is gone from the Worker. Fix the collector
+forward instead ([rollback](../ci-cd.md#rollback-plan-11-7)).
