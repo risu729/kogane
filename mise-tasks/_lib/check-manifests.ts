@@ -486,7 +486,7 @@ export function testCommandArguments(command: string): string[] | undefined {
  * Bun path filter. A Vitest `include` is not read: a file only Vitest runs
  * counts as unrun when a list or glob names its directory. Today no list or
  * glob names a directory a Vitest suite reads (`worker-test/`, and the
- * default include of `services/app`).
+ * default include of `services/app` and `packages/parsers`).
  */
 export function unselectedTestFiles(
   tasks: readonly TaskRecord[],

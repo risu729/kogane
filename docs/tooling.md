@@ -53,7 +53,7 @@ fixed toolchain:
   ([parser releases](release-adoption.md#transform-manifest-and-input-fingerprint)).
   The owner accepted that cost for oxfmt 0.82.0 on 2026-12-11 at 10:53 UTC
   (`バージョン上げるのもまぁ仕方ない`, "bumping the versions can't be helped").
-- **Bun** is the package manager and the test runner for pure TypeScript. The
+- **Bun** manages packages and runs most host-side tests. The
   repository is one Bun workspace with a single root `bun.lock` and
   `linker = "isolated"`, so a workspace sees only what it declares and
   conflicting pins (TypeScript 6.0.3 and 7.0.2) coexist instead of being
@@ -80,7 +80,13 @@ fixed toolchain:
   Bun processor shards, each on its own runner. Each runner reuses its own
   preparation; hosted runner isolation adds repeated setup and generated types.
   `hk fix` and the staged pre-commit hook retain only lint/format steps.
-- **Vitest** with `@cloudflare/vitest-plugin` runs the Workers-runtime tests;
+- **Vitest** runs the parser tests on Node, including the two suites that
+  use in-memory `node:sqlite` for snapshot SQL. Run them with
+  `mise run //packages/parsers:ci`. The tests read the same frozen observations
+  and parser digests as before. Shared test helpers use Node APIs so Bun
+  consumers such as the read model can still import them. The parser
+  digest and fixture generators still run under Bun.
+- **Vitest** with `@cloudflare/vitest-plugin` runs the Workers-runtime tests.
   **Wrangler** generates Worker types and validates deployments with
   `--dry-run` through workspace mise tasks in both local checks and CI.
   Production uploads retain the pinned `risu729/wrangler-deploy-action`.
