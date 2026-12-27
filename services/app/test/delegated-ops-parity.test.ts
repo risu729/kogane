@@ -95,7 +95,7 @@ async function send(path: string, body: unknown, vars: Record<string, unknown>) 
 async function listed(vars: Record<string, unknown>): Promise<string[]> {
   const response = await send("/mcp", { jsonrpc: "2.0", id: ++rpc, method: "tools/list" }, vars);
   const message = (await response.json()) as { result: { tools: { name: string }[] } };
-  return message.result.tools.map((tool) => tool.name).filter((name) => name.includes(".ops."));
+  return message.result.tools.map((tool) => tool.name).filter((name) => name.includes("_ops_"));
 }
 
 async function tool(name: string, args: unknown, vars = configuration()) {
@@ -157,7 +157,7 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
   it("answers and stores what the HTTP route does for the same replay, rebuild and re-registration", async () => {
     const cases = [
       {
-        name: "kogane.ops.replay.request",
+        name: "kogane_ops_replay_request",
         operation: "ops.replay.request",
         path: "/replays",
         input: {
@@ -166,13 +166,13 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
         },
       },
       {
-        name: "kogane.ops.projection.request",
+        name: "kogane_ops_projection_request",
         operation: "ops.projection.request",
         path: "/projections",
         input: { reason: "synthetic rebuild for transport parity" },
       },
       {
-        name: "kogane.ops.import.request",
+        name: "kogane_ops_import_request",
         operation: "ops.import.request",
         path: "/imports",
         input: { source: "other-test", runId: "run-2026-01-01-a" },
@@ -194,7 +194,7 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
       ]);
       // Following the operation reads the same receipt on both transports.
       const followedOverHttp = await route(`/operations/${String(overHttp.body["operationId"])}`);
-      const followedOverMcp = await tool("kogane.ops.operation.get", {
+      const followedOverMcp = await tool("kogane_ops_operation_get", {
         operationId: overMcp.structuredContent["operationId"],
       });
       expect(followedOverMcp.isError, name).not.toBe(true);
@@ -207,14 +207,14 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
   it("answers and stores what the HTTP route does for a collection and a session refresh after confirmation", async () => {
     const cases = [
       {
-        name: "kogane.ops.collection.request",
+        name: "kogane_ops_collection_request",
         operation: "ops.collection.request",
         path: "/collections",
         input: { source: "sony-bank", requestedScope: { from: "2026-10-01", to: "2026-10-02" } },
         route: "/collections",
       },
       {
-        name: "kogane.ops.session.refresh",
+        name: "kogane_ops_session_refresh",
         operation: "ops.session.refresh",
         path: "/sessions",
         input: { source: "sony-bank" },
@@ -224,7 +224,7 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
     for (const { name, operation, path, input, route: httpPath } of cases) {
       const key = `parity-${path.slice(1)}`;
       const httpInput =
-        name === "kogane.ops.session.refresh"
+        name === "kogane_ops_session_refresh"
           ? { idempotencyKey: `${key}-http` }
           : { ...input, idempotencyKey: `${key}-http` };
       const overHttp = await route(httpPath, httpInput);
@@ -250,7 +250,7 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
         { principal_kind: "delegated", path: "mcp", subject: OWNER, operation },
       ]);
       const followedOverHttp = await route(`/operations/${String(overHttp.body["operationId"])}`);
-      const followedOverMcp = await tool("kogane.ops.operation.get", {
+      const followedOverMcp = await tool("kogane_ops_operation_get", {
         operationId: overMcp.structuredContent["operationId"],
       });
       expect(followedOverMcp.isError, name).not.toBe(true);
@@ -264,7 +264,7 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
     const reason = "synthetic rebuild for list parity";
     const overHttp = await route("/projections", { reason, idempotencyKey: "list-parity-http" });
     expect(overHttp.status).toBe(202);
-    const overMcp = await tool("kogane.ops.projection.request", {
+    const overMcp = await tool("kogane_ops_projection_request", {
       reason,
       idempotencyKey: "list-parity-mcp",
     });
@@ -274,7 +274,7 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
 
     const httpList = await route("/operations?kind=projection&limit=50");
     expect(httpList.status).toBe(200);
-    const mcpList = await tool("kogane.ops.operation.list", { kind: "projection", limit: 50 });
+    const mcpList = await tool("kogane_ops_operation_list", { kind: "projection", limit: 50 });
     expect(mcpList.isError).not.toBe(true);
     type Page = {
       schemaVersion: string;
@@ -315,23 +315,23 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
     for (const id of [httpId, mcpId]) {
       const overRoute = await route(`/operations/${id}`);
       expect(overRoute.status, id).toBe(200);
-      const overTool = await tool("kogane.ops.operation.get", { operationId: id });
+      const overTool = await tool("kogane_ops_operation_get", { operationId: id });
       expect(overTool.isError, id).not.toBe(true);
       expect(overTool.structuredContent, id).toEqual(overRoute.body);
       expect(overTool.structuredContent["operationId"], id).toBe(id);
     }
 
     // Refusals are the service's and the schema's, never the refused value.
-    expect((await tool("kogane.ops.operation.list", { limit: 0 })).structuredContent).toEqual({
+    expect((await tool("kogane_ops_operation_list", { limit: 0 })).structuredContent).toEqual({
       error: "invalid_request",
       refs: ["limit"],
     });
-    expect((await tool("kogane.ops.operation.list", { order: "asc" })).structuredContent).toEqual({
+    expect((await tool("kogane_ops_operation_list", { order: "asc" })).structuredContent).toEqual({
       error: "invalid_request",
       refs: ["(body)"],
     });
     expect(
-      (await tool("kogane.ops.operation.list", { cursor: `op_${"0".repeat(64)}` }))
+      (await tool("kogane_ops_operation_list", { cursor: `op_${"0".repeat(64)}` }))
         .structuredContent,
     ).toEqual({ error: "invalid_cursor", refs: ["cursor"] });
 
@@ -355,7 +355,7 @@ describe("operations requests over MCP, as the MCP client (ADR 0081, ADR 0084)",
 
     // The operator's operation is a cursor of the MCP client's list like any
     // other, and both transports answer the same next page.
-    const afterHttp = await tool("kogane.ops.operation.list", {
+    const afterHttp = await tool("kogane_ops_operation_list", {
       kind: "projection",
       cursor: httpId,
     });

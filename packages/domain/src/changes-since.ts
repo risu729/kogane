@@ -115,24 +115,24 @@ export interface ChangesSinceHandler {
 
 /** The handler of each section, of the events line and of an unchanged source. */
 export const CHANGES_SINCE_HANDLERS = {
-  // A source's sealed runs, newest first. `kogane.evidence.read` serves the
+  // A source's sealed runs, newest first. `kogane_evidence_read` serves the
   // configured evidence source only: any other source is 404 (ADR 0127).
-  runs: { tool: "kogane.evidence.read", arguments: { view: "runs" }, sourceArgument: "source" },
+  runs: { tool: "kogane_evidence_read", arguments: { view: "runs" }, sourceArgument: "source" },
   // The newest sealed new run's artifacts.
   captures: {
-    tool: "kogane.evidence.read",
+    tool: "kogane_evidence_read",
     arguments: { view: "artifacts" },
     idArgument: { name: "runId", field: "newestSealedRunId" },
   },
   // The artifact of the newest new parse a reader may see, with its parse runs.
   parses: {
-    tool: "kogane.observations.get",
+    tool: "kogane_observations_get",
     arguments: { kind: "artifact" },
     idArgument: { name: "id", field: "newestParsedArtifactId" },
   },
   // The source's lists; valuations are listed with their positions.
   observations: {
-    tool: "kogane.observations.list",
+    tool: "kogane_observations_list",
     arguments: {},
     sourceArgument: "source",
     kindArgument: { name: "kind", values: ["transactions", "balances", "positions", "positions"] },
@@ -140,12 +140,12 @@ export const CHANGES_SINCE_HANDLERS = {
   // The current revisions recorded since, one basis a call (ADR 0081,
   // amendment of 2026-11-20).
   events: {
-    tool: "kogane.events.read",
+    tool: "kogane_events_read",
     arguments: { view: "activity" },
     sinceArgument: "since",
   },
   // Why a source has nothing new: its jobs, latest runs and failures.
-  unchanged: { tool: "kogane.collection-quality.read", arguments: {}, sourceArgument: "source" },
+  unchanged: { tool: "kogane_collection-quality_read", arguments: {}, sourceArgument: "source" },
 } as const satisfies Record<string, ChangesSinceHandler>;
 export type ChangesSinceHandlerName = keyof typeof CHANGES_SINCE_HANDLERS;
 

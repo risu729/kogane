@@ -22,7 +22,7 @@ import { parseRequest } from "./ops-api";
 import { upstreamOutcome, UpstreamLost } from "./audit";
 import type { ToolResult } from "./agent-service";
 import { mcpInputSchema } from "./mcp-input-schema";
-const TOOL = "kogane.schedules.job.update";
+const TOOL = "kogane_schedules_job_update";
 const CAPABILITY = "schedules.job.update";
 export const EXECUTABLE_SCHEDULE_CAPABILITIES = [
   CAPABILITY,

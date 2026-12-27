@@ -4,8 +4,8 @@
 // competes with, and one candidate's ownership review. Operator-only. The
 // answer is the application service's (`readCardSettlementsForGrant`,
 // `readCardSettlementStatementsForGrant`, `readCardOwnershipForGrant`), the one
-// an agent gets from `kogane.card-settlements.read`,
-// `kogane.card-settlements.statements` and `kogane.card-settlements.ownership`
+// an agent gets from `kogane_card-settlements_read`,
+// `kogane_card-settlements_statements` and `kogane_card-settlements_ownership`
 // (ADR 0081 point 2): request rules, refusal codes and the grant's row budget
 // are decided there, once for both transports. This file only turns the query
 // string into that request, under the reader grant a signed-in browser holds
@@ -59,7 +59,7 @@ function serviceRequest(params: URLSearchParams): Record<string, unknown> {
   );
 }
 
-/** Operator-only; agents read the same answers through `kogane.card-settlements.*`. */
+/** Operator-only; agents read the same answers through `kogane_card-settlements_*`. */
 export async function cardSettlementsApi(
   request: Request,
   env: Env,

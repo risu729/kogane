@@ -9,7 +9,7 @@
 // name, which never answer (INV07).
 //
 // The `カード照合` page (`GET /api/v2/reconciliation/card-debit-accounts`)
-// and an agent (`kogane.card-settlements.debit-accounts`) both call
+// and an agent (`kogane_card-settlements_debit-accounts`) both call
 // `reviewCardDebitAccounts` and nothing else, so a page and an agent read one
 // answer.
 //

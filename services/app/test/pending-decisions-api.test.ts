@@ -1,6 +1,6 @@
 // What waits for the owner's decision over the real Worker and the real CORE
 // migrations (ADR 0126): `GET /api/v2/decisions/pending` for the operator's
-// ホーム page, the agent HTTP route and `kogane.decisions.pending` over MCP
+// ホーム page, the agent HTTP route and `kogane_decisions_pending` over MCP
 // answer one read. The store holds one undecided pending-to-posted proposal
 // and one open plan; each line's counts
 // against its own list are exercised in
@@ -21,7 +21,7 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 const PATH = "/api/v2/decisions/pending";
 const AGENT_PATH = "/api/agent/v1/decisions.pending";
-const TOOL = "kogane.decisions.pending";
+const TOOL = "kogane_decisions_pending";
 const FULL_GRANT = {
   scopes: { sources: "*", accounts: "*" },
   capabilities: ["summary.read", "records.read"],
@@ -188,7 +188,7 @@ const direct = (body: unknown, grant: Record<string, unknown>) =>
     ),
   );
 
-describe("kogane.decisions.pending", () => {
+describe("kogane_decisions_pending", () => {
   it("answers the same read over HTTP and MCP, and is listed to a whole-store records.read grant only", async () => {
     const listed = await mcp({ method: "tools/list" });
     expect(listed["result"].tools.map((tool: { name: string }) => tool.name)).toContain(TOOL);
@@ -234,7 +234,7 @@ describe("kogane.decisions.pending", () => {
       refs: ["scope:source"],
     });
     // A browser subject outside both lists holds the reader grant, which
-    // cannot read a plan (`kogane.command.simulate` needs
+    // cannot read a plan (`kogane_command_simulate` needs
     // interpretation.propose): the plans line names no plan id for it. A
     // subject in AGENT_GRANTS, which may plan and simulate, reads it.
     const planLine = async (subject: string) => {

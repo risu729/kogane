@@ -3,7 +3,7 @@
 // per kind of open proposal, each with how many there are, the first few ids,
 // the oldest proposal time where one is recorded, and the page and tool that
 // handle it. The ホーム page (`GET /api/v2/decisions/pending`) and an agent
-// (`kogane.decisions.pending`) both call `readPendingDecisions` and nothing
+// (`kogane_decisions_pending`) both call `readPendingDecisions` and nothing
 // else, so a page and an agent read one answer (ADR 0081 point 2).
 //
 // It reads, and nothing else. It decides nothing, proposes nothing and
@@ -16,7 +16,7 @@
 //   (`PENDING_DECISION_CAPABILITIES`, the catalogue's capability for the
 //   handler's tool), so the summary shows no id the grant could not read
 //   through that tool: the plans line needs `interpretation.propose`, as
-//   `kogane.command.simulate` does.
+//   `kogane_command_simulate` does.
 // - Each line counts its own list's items. The account and instrument lines
 //   run their reviews' own bounded reads and view filters
 //   (`accountCandidateView`, `instrumentCandidateView`); the others are the

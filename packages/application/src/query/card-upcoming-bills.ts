@@ -5,7 +5,7 @@
 //
 // The `カード照合` page's `次回の引落` section
 // (`GET /api/v2/reconciliation/card-debit-accounts?view=upcoming`) and an agent
-// (`kogane.card-settlements.debit-accounts` with `view: "upcoming"`) both call
+// (`kogane_card-settlements_debit-accounts` with `view: "upcoming"`) both call
 // `reviewUpcomingCardBills` and nothing else, so a page and an agent read one
 // answer (ADR 0081).
 //

@@ -1,4 +1,4 @@
-// The wire shape of `GET /api/v2/changes` and `kogane.changes.since` (ADR 0127,
+// The wire shape of `GET /api/v2/changes` and `kogane_changes_since` (ADR 0127,
 // packages/application/src/query/changes-since.ts). Every code, order, bound
 // and handler is checked against the domain's closed lists, and every line
 // against itself (a newest time only beside a count, a section null only when

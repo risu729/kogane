@@ -865,7 +865,7 @@ tables. Every answer is checked by `validApiResponse` against
 `packages/observation-shared/src/collection-quality-contract.ts`. All three are
 answered by one reader, `readCollectionQuality`
 (`services/app/src/collection-quality-api.ts`), which
-`kogane.collection-quality.read` also calls
+`kogane_collection-quality_read` also calls
 ([agent API](agent-api.md#ui-read-pages)). The summary, the status, the cells
 and the accounts take `detail`: absent or `summary` answers them as short lines
 derived from the answers below, and `detail=full` answers them as described

@@ -331,7 +331,7 @@ such as a monthly walk: give it a way to run on request.
 Running a collector needs no approval, and neither does the login it makes
 (owner, 2026-12-24 08:33 UTC). A collector whose login the owner has to
 complete, such as the SMBC Direct QR, still waits for them. Prefer
-`kogane.ops.collection.request` or the operations API: agents may request
+`kogane_ops_collection_request` or the operations API: agents may request
 collections without a limit, and the Processor dispatches a request to every
 connection (owner, 2026-11-08 03:19 UTC; per-connection list removed 2026-12-11
 09:23 UTC). Before each request or run, read the source's past history

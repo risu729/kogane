@@ -21,7 +21,7 @@ import { ACCOUNT_CONNECTION_REVIEWS_SQL } from "../../read-model/src/account-can
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import { randomSettlementStore } from "../../read-model/test/card-settlement-random-store.ts";
 import type { Grant } from "../src/grants.ts";
-import { OPERATION_CATALOGUE } from "../src/operation-path/catalogue.ts";
+import { OPERATION_CATALOGUE, operationOfTool } from "../src/operation-path/catalogue.ts";
 import { reviewAccountCandidates } from "../src/query/account-candidates.ts";
 import { loadPendingPostedCandidates } from "../src/query/card-purchase-candidates.ts";
 import { CARD_SETTLEMENT_REVIEWS_OF_SQL } from "../src/query/card-settlements.ts";
@@ -1053,7 +1053,7 @@ describe("grant and deployment", () => {
     // Each line is graded by the catalogue capability of the tool its
     // handler names.
     for (const kind of PENDING_DECISION_KINDS) {
-      const operation = PENDING_DECISION_HANDLERS[kind].tool.slice("kogane.".length);
+      const operation = operationOfTool(PENDING_DECISION_HANDLERS[kind].tool)!;
       expect(
         (OPERATION_CATALOGUE as Record<string, { capability: string }>)[operation]?.capability,
         kind,

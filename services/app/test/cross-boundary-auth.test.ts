@@ -6,7 +6,7 @@ import {
   createPlan,
   d1CommandStore,
   fullGrant,
-  type OperationName,
+  operationOfTool,
 } from "../../../packages/application/src/index";
 import { callDelegatedOpsTool, type OpsToolName } from "../src/ops-tools";
 import { resolveMcpDelegation } from "../src/delegation";
@@ -67,7 +67,7 @@ async function invoke(
     new Date().toISOString(),
   );
   const resolution = scopes ? await withScopes(resolved, scopes) : resolved;
-  const audit = new OperationCall(name.slice(7) as OperationName, {
+  const audit = new OperationCall(operationOfTool(name)!, {
     path: "mcp",
     subject: owner,
     principal: key(owner),
@@ -92,7 +92,7 @@ it("a scope shrink after provider prepare denies before another effect", async (
     idempotencyKey: "cross-auth-shrink",
   };
   const preparation = await invoke(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...request, step: "prepare" },
     configuration,
   );
@@ -100,7 +100,7 @@ it("a scope shrink after provider prepare denies before another effect", async (
   const digest = content(preparation).confirmation.digest;
   const before = await count();
   const denied = await invoke(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...request, step: "confirm", confirmationDigest: digest },
     configuration,
     OWNER,
@@ -109,13 +109,13 @@ it("a scope shrink after provider prepare denies before another effect", async (
   expect(content(denied)).toEqual({ error: "target_missing", refs: ["source"] });
   expect(await count()).toBe(before);
   const accepted = await invoke(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...request, step: "confirm", confirmationDigest: digest },
     configuration,
   );
   expect(accepted.status).toBe(202);
   const replayedNarrow = await invoke(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...request, step: "confirm", confirmationDigest: digest },
     configuration,
     OWNER,
@@ -129,7 +129,7 @@ it("changing only the authority's reference invalidates an old prepare and compl
   const configuration = config();
   const request = { source: "sony-bank", idempotencyKey: "cross-auth-declaration" };
   const preparation = await invoke(
-    "kogane.ops.session.refresh",
+    "kogane_ops_session_refresh",
     { ...request, step: "prepare" },
     configuration,
   );
@@ -139,7 +139,7 @@ it("changing only the authority's reference invalidates an old prepare and compl
   const changed: Scopes = { ...WHOLE, scheduleSources: ["sony-bank"] };
   const before = await count();
   const rejected = await invoke(
-    "kogane.ops.session.refresh",
+    "kogane_ops_session_refresh",
     { ...request, step: "confirm", confirmationDigest: digest },
     configuration,
     OWNER,
@@ -148,13 +148,13 @@ it("changing only the authority's reference invalidates an old prepare and compl
   expect(content(rejected)).toEqual({ error: "confirmation_invalid" });
   expect(await count()).toBe(before);
   const accepted = await invoke(
-    "kogane.ops.session.refresh",
+    "kogane_ops_session_refresh",
     { ...request, step: "confirm", confirmationDigest: digest },
     configuration,
   );
   expect(accepted.status).toBe(202);
   const replay = await invoke(
-    "kogane.ops.session.refresh",
+    "kogane_ops_session_refresh",
     { ...request, step: "confirm", confirmationDigest: digest },
     configuration,
     OWNER,
@@ -172,7 +172,7 @@ it("provider key namespace separates operation and principal and conflicts acros
     idempotencyKey: "cross-auth-shared-key",
   };
   async function apply(
-    name: "kogane.ops.collection.request" | "kogane.ops.session.refresh",
+    name: "kogane_ops_collection_request" | "kogane_ops_session_refresh",
     wire: unknown,
     cfg: Env,
     owner = OWNER,
@@ -191,21 +191,21 @@ it("provider key namespace separates operation and principal and conflicts acros
     );
   }
   const before = await count();
-  const collection = await apply("kogane.ops.collection.request", request, configuration);
+  const collection = await apply("kogane_ops_collection_request", request, configuration);
   expect(collection.status).toBe(202);
   const changed = await apply(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...request, source: "other-test" },
     configuration,
   );
   expect(content(changed)).toEqual({ error: "idempotency_conflict" });
   const session = await apply(
-    "kogane.ops.session.refresh",
+    "kogane_ops_session_refresh",
     { source: request.source, idempotencyKey: request.idempotencyKey },
     configuration,
   );
   expect(session.status).toBe(202);
-  const other = await apply("kogane.ops.collection.request", request, configuration, OTHER);
+  const other = await apply("kogane_ops_collection_request", request, configuration, OTHER);
   expect(other.status).toBe(202);
   const ids = [collection, session, other].map((x) => content(x).operationId);
   expect(new Set(ids).size).toBe(3);
@@ -219,18 +219,18 @@ it("R1 exact import replay does not return a denied-source receipt after scope s
     runId: "synthetic-run-cross-auth",
     idempotencyKey: "cross-auth-r1",
   };
-  const accepted = await invoke("kogane.ops.import.request", request, configuration);
+  const accepted = await invoke("kogane_ops_import_request", request, configuration);
   expect(accepted.status).toBe(202);
   const before = await count();
   const narrow = [configuration, OWNER, OTHER_TEST_ONLY] as const;
-  const replay = await invoke("kogane.ops.import.request", request, ...narrow);
+  const replay = await invoke("kogane_ops_import_request", request, ...narrow);
   const receipt = await invoke(
-    "kogane.ops.operation.get",
+    "kogane_ops_operation_get",
     { operationId: content(accepted).operationId },
     ...narrow,
   );
   const missing = await invoke(
-    "kogane.ops.operation.get",
+    "kogane_ops_operation_get",
     { operationId: `op_${"0".repeat(64)}` },
     ...narrow,
   );
@@ -327,7 +327,7 @@ it("a real delegated identity assignment and audit-linked reversal retain immuta
     throw new Error("unexpected external request in local auth audit");
   });
   let rpcId = 0;
-  async function decide(name: DelegatedDecisionTool | "kogane.instruments.history", body: unknown) {
+  async function decide(name: DelegatedDecisionTool | "kogane_instruments_history", body: unknown) {
     const token = await new SignJWT({ type: "app" })
       .setProtectedHeader({ alg: "RS256", kid: "cross-auth" })
       .setIssuer(issuer)
@@ -370,7 +370,7 @@ it("a real delegated identity assignment and audit-linked reversal retain immuta
     });
   }
   async function adopt(p: typeof original.plan, operationId: string, revertsAuditId?: string) {
-    const approved = await confirmed("kogane.command.approve", {
+    const approved = await confirmed("kogane_command_approve", {
       planId: p.planId,
       planDigest: p.planDigest,
       scope: [],
@@ -384,14 +384,14 @@ it("a real delegated identity assignment and audit-linked reversal retain immuta
       operationId,
       ...(revertsAuditId ? { revertsAuditId } : {}),
     };
-    const prep = await decide("kogane.command.commit", { ...commitBody, step: "prepare" });
+    const prep = await decide("kogane_command_commit", { ...commitBody, step: "prepare" });
     expect(prep.status).toBe(200);
     const confirm = {
       ...commitBody,
       step: "confirm",
       confirmationDigest: content(prep).confirmation.digest,
     };
-    let applied = await decide("kogane.command.commit", confirm);
+    let applied = await decide("kogane_command_commit", confirm);
     if (operationId === "cross-auth-identity-assign") {
       expect(applied.status).toBe(500);
       expect(content(applied)).toMatchObject({ error: "internal_error" });
@@ -416,7 +416,7 @@ it("a real delegated identity assignment and audit-linked reversal retain immuta
         .bind(operationId)
         .first();
       expect(native).toEqual({ principal: key() });
-      applied = await decide("kogane.command.commit", confirm);
+      applied = await decide("kogane_command_commit", confirm);
       expect(content(applied).replayed).toBe(true);
       expect(
         await env.DB.prepare(
@@ -449,7 +449,7 @@ it("a real delegated identity assignment and audit-linked reversal retain immuta
     });
   const history = await read();
   expect(history.ok).toBe(true);
-  const mcpHistory = await decide("kogane.instruments.history", {
+  const mcpHistory = await decide("kogane_instruments_history", {
     identifierId: "cross-auth-identifier",
   });
   if (history.ok) expect(mcpHistory.body).toEqual(history.history);
@@ -501,7 +501,7 @@ it("a real delegated identity assignment and audit-linked reversal retain immuta
   );
   const after = await read();
   if (!after.ok) throw new Error(after.error.code);
-  const mcpAfter = await decide("kogane.instruments.history", {
+  const mcpAfter = await decide("kogane_instruments_history", {
     identifierId: "cross-auth-identifier",
   });
   expect(mcpAfter.body).toEqual(after.history);
@@ -520,7 +520,7 @@ it("completed collection confirmation retry returns its native receipt after sou
     idempotencyKey: "cross-auth-replay-inactive",
   };
   const prepared = await invoke(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...request, step: "prepare" },
     configuration,
   );
@@ -530,12 +530,12 @@ it("completed collection confirmation retry returns its native receipt after sou
     step: "confirm",
     confirmationDigest: content(prepared).confirmation.digest,
   };
-  const accepted = await invoke("kogane.ops.collection.request", confirm, configuration);
+  const accepted = await invoke("kogane_ops_collection_request", confirm, configuration);
   expect(accepted.status).toBe(202);
   const before = await count();
   await env.DB.prepare("UPDATE sources SET active=0 WHERE id='other-test'").run();
   try {
-    const retry = await invoke("kogane.ops.collection.request", confirm, configuration);
+    const retry = await invoke("kogane_ops_collection_request", confirm, configuration);
     expect.soft(retry.status).toBe(202);
     expect.soft(retry.body).toEqual(accepted.body);
     expect(await count()).toBe(before);
@@ -548,7 +548,7 @@ it("completed session confirmation retry returns immutable accepted status after
   const configuration = config();
   const request = { source: "other-test", idempotencyKey: "cross-auth-replay-policy" };
   const prepared = await invoke(
-    "kogane.ops.session.refresh",
+    "kogane_ops_session_refresh",
     { ...request, step: "prepare" },
     configuration,
   );
@@ -558,10 +558,10 @@ it("completed session confirmation retry returns immutable accepted status after
     step: "confirm",
     confirmationDigest: content(prepared).confirmation.digest,
   };
-  const accepted = await invoke("kogane.ops.session.refresh", confirm, configuration);
+  const accepted = await invoke("kogane_ops_session_refresh", confirm, configuration);
   expect(accepted.status).toBe(202);
   const before = await count();
-  const retry = await invoke("kogane.ops.session.refresh", confirm, {
+  const retry = await invoke("kogane_ops_session_refresh", confirm, {
     ...configuration,
     SESSION_REFRESH_POLICY: JSON.stringify({ "other-test": "unattended" }),
   } as Env);

@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import worker from "../src/worker";
 import { callTool, toolContext } from "../src/agent-service";
 import type { Grant } from "../../../packages/application/src/index";
+import { operationOfTool } from "../../../packages/application/src/index";
 import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 /** The UI's authority over these pages: records over the whole store. */
@@ -111,7 +112,7 @@ export function pageReadHarness(label: string, extraEnv: Record<string, unknown>
   /** The tool on `/api/agent/v1/*`. */
   async function http(tool: string, args: unknown): Promise<{ status: number; body: any }> {
     const response = await worker.fetch(
-      new Request(`https://fixture.test/api/agent/v1/${tool.slice("kogane.".length)}`, {
+      new Request(`https://fixture.test/api/agent/v1/${operationOfTool(tool)!}`, {
         method: "POST",
         headers: { "cf-access-jwt-assertion": await token("synthetic-agent", AUDIENCE) },
         body: JSON.stringify(args),

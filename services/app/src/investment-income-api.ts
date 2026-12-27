@@ -3,7 +3,7 @@
 // stored (ADR 0106 and its 2026-12-25 amendment), as
 // `ObservationReader.listSbiIncomeHistory` selects them. Read-only, GET-only,
 // under the reader authority every signed-in subject already has over the
-// other GET routes; `kogane.investment-income.read` answers the same reader
+// other GET routes; `kogane_investment-income_read` answers the same reader
 // (ADR 0081).
 //
 // `detail=summary` (the default) adds the rows up by year and currency.
@@ -188,7 +188,7 @@ function byYear(items: readonly Item[], view: InvestmentIncomeView) {
 }
 
 /**
- * The answer of the route and of `kogane.investment-income.read` for these
+ * The answer of the route and of `kogane_investment-income_read` for these
  * query parameters, once the caller's authority is known. Its refusals are
  * `HttpError`s with the route's closed codes.
  */

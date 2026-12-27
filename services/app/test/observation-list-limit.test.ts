@@ -29,26 +29,26 @@ beforeAll(async () => {
   await seedAccount(0, { rawAccount: OVERSIZED, label: "合".repeat(2_700), metrics: ["残高"] });
 }, 120_000);
 
-describe("kogane.observations.list balances summary over its byte budget", () => {
+describe("kogane_observations_list balances summary over its byte budget", () => {
   it("refuses a page whose first line alone passes the budget, naming detail full", async () => {
     const refusal = { error: "result_limit_exceeded", retryWith: { detail: "full" } };
     const route = await page.route(`/api/balances?account=${OVERSIZED}`);
     expect(route.status).toBe(413);
     expect(route.body).toMatchObject(refusal);
     const args = { kind: "balances", account: OVERSIZED };
-    expect(await page.http("kogane.observations.list", args)).toEqual({
+    expect(await page.http("kogane_observations_list", args)).toEqual({
       status: 413,
       body: refusal,
     });
-    const answer = await page.mcp("kogane.observations.list", args);
+    const answer = await page.mcp("kogane_observations_list", args);
     expect(answer.isError).toBe(true);
     expect(answer.body).toEqual(refusal);
     // `full` answers the same window.
-    const full = await page.mcp("kogane.observations.list", { ...args, detail: "full" });
+    const full = await page.mcp("kogane_observations_list", { ...args, detail: "full" });
     expect(full.isError).toBe(false);
     expect(full.body.data.latest).toHaveLength(1);
     // The other account's summary is unaffected.
-    const ordinary = await page.mcp("kogane.observations.list", {
+    const ordinary = await page.mcp("kogane_observations_list", {
       kind: "balances",
       account: ORDINARY,
     });
@@ -62,7 +62,7 @@ describe("kogane.observations.list balances summary over its byte budget", () =>
     for (let pages = 0; at !== null && pages < 10; pages++) {
       const message = await page.mcpMessage({
         method: "tools/call",
-        params: { name: "kogane.observations.list", arguments: { kind: "balances", ...at } },
+        params: { name: "kogane_observations_list", arguments: { kind: "balances", ...at } },
       });
       const text = message["result"].content[0].text as string;
       if (message["result"].isError) {

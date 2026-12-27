@@ -1,4 +1,4 @@
-// `kogane.explain`: a bounded graph of why a result says what it says.
+// `kogane_explain`: a bounded graph of why a result says what it says.
 //
 // The graph is ids only. It never carries provider text, a provider URL, a
 // credential, a raw body or an exception string, and it is depth-limited so

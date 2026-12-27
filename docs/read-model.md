@@ -149,7 +149,7 @@ without `as_of` sorts by its `observed_at`. It takes no `from` or `to`.
 None of this skips or repeats a row: the order is total and ends in `id`,
 so offset pages over a fixed store return every row once. No read picks a
 "latest" transaction from this order. The `activity` intent of
-`kogane.financial.query` merges its per-scope reads with a comparator of
+`kogane_financial_query` merges its per-scope reads with a comparator of
 the same text and id (`compareActivity` in
 `packages/application/src/query/execute.ts`), so its merge takes exactly the
 rows each scope's read put first. `test/transaction-order.test.ts` pins the
@@ -189,8 +189,8 @@ fixed one past it the exact count, unmoved by an unlisted source's runs.
 
 ### The records a context is opened from
 
-`kogane.financial.query` (and `GET /api/v2/query`), `kogane.context.open`,
-`kogane.explain` and `kogane.reconcile.propose` open a query context on each
+`kogane_financial_query` (and `GET /api/v2/query`), `kogane_context_open`,
+`kogane_explain` and `kogane_reconcile_propose` open a query context on each
 call. A context needs the source ids and the newest parse runs, which
 `contextRecords` reads: about 3,500 D1 rows in production on 2026-12-25. Until
 then these calls read the whole `overview` and dropped the rest of it: nine
@@ -203,7 +203,7 @@ so it alone reads `countedSources`, which still scans every visible artifact.
 `packages/read-model/test/read-model.test.ts` holds `contextRecords` to its two
 statements, and `services/app/test/context-records.test.ts` holds each call to
 no count it does not report. The operator's overview page and
-`kogane.store.read` with `view: "overview"` show the counts and still read them.
+`kogane_store_read` with `view: "overview"` show the counts and still read them.
 
 ### Latest witness ranking
 
@@ -280,13 +280,13 @@ makes exactly the scans and searches of the windowed `listTransactions`
 plan, as many times: only the final temporary B-tree differs (`GROUP BY` in
 place of `ORDER BY`).
 
-The `activity` intent of `kogane.financial.query` calls it once per scope
+The `activity` intent of `kogane_financial_query` calls it once per scope
 pair when a request has `from` or `to`, and names each source with such a
 row as the gap `undated_rows_excluded`
 ([agent API](agent-api.md#rows-a-date-window-cannot-place)). Its cost is a
 second evaluation of the derived transaction set per scope pair, the same
 work as one `listTransactions` page, and only on windowed requests. The v1
-`/api/transactions` route and `kogane.observations.list` read the same
+`/api/transactions` route and `kogane_observations_list` read the same
 windowed SQL and have no field to carry a reason, so they still leave these
 rows out without saying so: a limit, not a guarantee that the window is
 everything in scope.
@@ -944,7 +944,7 @@ cut, and `selectAdopted` (`packages/domain/src/knowledge-selector.ts`) resolves
 and filters. Like the dated reads it is composed by an application query over an
 executor (`queryReconstructedState`), not an `ObservationReader` method;
 `GET /api/v2/reconstructed-state` and the agent tool
-`kogane.reconstructed-state.read` reach it through `readReconstructedState`
+`kogane_reconstructed-state_read` reach it through `readReconstructedState`
 ([reconstructed state](reconstructed-state.md#http-agent-tool-and-page)).
 
 | Text                                                 | Reads                                                                                                                                 |

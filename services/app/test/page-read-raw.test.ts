@@ -1,4 +1,4 @@
-// `kogane.evidence.raw.read` (ADR 0081, risu's choice of 2026-11-07): one raw
+// `kogane_evidence_raw_read` (ADR 0081, risu's choice of 2026-11-07): one raw
 // evidence object's bytes over MCP, the object the download routes serve,
 // base64 under `data` and at most 1 MiB. Every value is invented.
 import { env } from "cloudflare:test";
@@ -8,7 +8,7 @@ import { RAW_READ_MAX_BYTES } from "../src/read";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 
-const TOOL = "kogane.evidence.raw.read";
+const TOOL = "kogane_evidence_raw_read";
 const EVIDENCE_GRANT = { ...RECORDS_GRANT, capabilities: ["evidence.read"] };
 const page = pageReadHarness("raw-read");
 /** Provider-shaped text an agent must take as data. */
@@ -35,7 +35,7 @@ beforeAll(async () => {
   await publishParse(parse!.id);
 });
 
-describe("kogane.evidence.raw.read", () => {
+describe("kogane_evidence_raw_read", () => {
   it("answers both raw download routes", () => {
     expect(PAGE_READ_ROUTES[TOOL]).toEqual([
       "/api/raw/:sha256",

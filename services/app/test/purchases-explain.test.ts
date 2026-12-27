@@ -1,4 +1,4 @@
-// `kogane.purchases.explain` over the real Worker, the real CORE migrations
+// `kogane_purchases_explain` over the real Worker, the real CORE migrations
 // and the real read model: the agent reads the operator's card purchase page
 // through the same query, graded by its own grant, served only while the
 // deployment serves card purchase recognition, and without the review
@@ -382,7 +382,7 @@ describe("the agent reads the operator's page", () => {
     const overHttp = await (await explain({ period: "2026-09" })).json();
     const overMcp = await mcp({
       method: "tools/call",
-      params: { name: "kogane.purchases.explain", arguments: { period: "2026-09" } },
+      params: { name: "kogane_purchases_explain", arguments: { period: "2026-09" } },
     });
     expect(overMcp["result"].isError).toBe(false);
     expect(overMcp["result"].structuredContent).toEqual(overHttp);
@@ -393,7 +393,7 @@ describe("the agent reads the operator's page", () => {
     // A refusal travels the same way, as an error result.
     const refused = await mcp({
       method: "tools/call",
-      params: { name: "kogane.purchases.explain", arguments: { source: "vpass" } },
+      params: { name: "kogane_purchases_explain", arguments: { source: "vpass" } },
     });
     expect(refused["result"].isError).toBe(true);
     expect(refused["result"].structuredContent).toMatchObject({ code: "unsupported_semantics" });
@@ -428,7 +428,7 @@ describe("authorization", () => {
   });
 });
 
-/** `cardPurchaseRecognition` as `kogane.capabilities` reports it to the calling agent. */
+/** `cardPurchaseRecognition` as `kogane_capabilities` reports it to the calling agent. */
 async function advertised(options: CallOptions = {}): Promise<unknown> {
   const response = await call("/api/agent/v1/capabilities", { ...options, body: {} });
   expect(response.status).toBe(200);
@@ -445,10 +445,10 @@ describe("served only while card purchase recognition is", () => {
     expect(await response.json()).toMatchObject({ error: "not_found" });
     const hidden = await mcp({ method: "tools/list" }, missing);
     expect(hidden["result"].tools.map((tool: { name: string }) => tool.name)).not.toContain(
-      "kogane.purchases.explain",
+      "kogane_purchases_explain",
     );
     const called = await mcp(
-      { method: "tools/call", params: { name: "kogane.purchases.explain", arguments: {} } },
+      { method: "tools/call", params: { name: "kogane_purchases_explain", arguments: {} } },
       missing,
     );
     expect(called["error"]).toMatchObject({ code: -32602, message: "unknown_tool" });
@@ -458,12 +458,12 @@ describe("served only while card purchase recognition is", () => {
     expect((await explain({}, retired)).status).not.toBe(404);
     const shown = await mcp({ method: "tools/list" }, retired);
     expect(shown["result"].tools.map((tool: { name: string }) => tool.name)).toContain(
-      "kogane.purchases.explain",
+      "kogane_purchases_explain",
     );
     expect(await advertised(retired)).toBe(true);
     const listed = await mcp({ method: "tools/list" });
     expect(listed["result"].tools.map((tool: { name: string }) => tool.name)).toContain(
-      "kogane.purchases.explain",
+      "kogane_purchases_explain",
     );
     expect(await advertised()).toBe(true);
   });
@@ -582,7 +582,7 @@ describe("the per-card view (ADR 0125)", () => {
       // And MCP the same object.
       const overMcp = await mcp({
         method: "tools/call",
-        params: { name: "kogane.purchases.explain", arguments: request },
+        params: { name: "kogane_purchases_explain", arguments: request },
       });
       expect(overMcp["result"].isError).toBe(false);
       expect(overMcp["result"].structuredContent).toEqual(body);
@@ -695,7 +695,7 @@ describe("the line view (ADR 0125 amendment)", () => {
     const body = (await response.json()) as Record<string, any>;
     const overMcp = await mcp({
       method: "tools/call",
-      params: { name: "kogane.purchases.explain", arguments: request },
+      params: { name: "kogane_purchases_explain", arguments: request },
     });
     expect(overMcp["result"].isError).toBe(false);
     expect(overMcp["result"].structuredContent).toEqual(body);

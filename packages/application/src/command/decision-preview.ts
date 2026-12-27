@@ -1,5 +1,5 @@
 // The pre-check of an R2 decision over MCP (ADR 0081, ADR 0084): the one
-// function `kogane.command.approve` and `kogane.command.commit` call before
+// function `kogane_command_approve` and `kogane_command_commit` call before
 // they issue a confirmation digest or forward a confirmation.
 //
 // It runs the very checks `approve` and `commit` run (`approvalPrecheck`,

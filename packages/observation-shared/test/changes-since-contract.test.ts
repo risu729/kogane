@@ -123,7 +123,7 @@ test("a line or an answer the service cannot produce is refused", () => {
     answer({ since: "2099-03-03T00:00:00.000Z" }),
     answer({ basis: "observed" }),
     answer({ bounds: { maxDays: 365 } }),
-    answer({ handlers: { ...CHANGES_SINCE_HANDLERS, runs: { tool: "kogane.store.read" } } }),
+    answer({ handlers: { ...CHANGES_SINCE_HANDLERS, runs: { tool: "kogane_store_read" } } }),
     answer({
       sections: {
         runs: "unauthorized",

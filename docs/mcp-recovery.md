@@ -23,7 +23,7 @@ older #684 observation also carried `oauth_token_invalid_grant` and
 `TRIGGER_REAUTHENTICATION`; those fields were absent from this check. Neither
 response identifies the token failure's cause or proves a Kogane outage.
 
-On 2026-11-04, the portal server-list call and `kogane.context.open` with
+On 2026-11-04, the portal server-list call and `kogane_context_open` with
 `{"query":{"intent":"coverage","limit":1}}` each returned that host error. After
 the owner reported reconnection, one ordered retry of those same two calls still
 returned it in the active chat. No authenticated financial payload was obtained;
@@ -211,7 +211,7 @@ re-authentication.
   the drop was reported; the grant may have been revoked then.
 - Recovery: Zero Trust → Access controls → MCP Portals → MCP servers →
   Kogane → **Authenticate** (owner sign-in), then **Sync capabilities**.
-  Expect `Ready` and the current tool count, then call `kogane.capabilities`
+  Expect `Ready` and the current tool count, then call `kogane_capabilities`
   through the Portal.
 
 ## Reconnect the same client connection
@@ -242,13 +242,13 @@ copy browser cookies or inspect stored credentials as a reconnect shortcut.
 ## Verify recovery in order
 
 1. After the owner completes the host flow, retry the portal server list once,
-   then `kogane.context.open` with coverage and `limit: 1`. If both still report
+   then `kogane_context_open` with coverage and `limit: 1`. If both still report
    reauthentication, stop repeated calls and use a fresh chat with the same
    installed connection. A new chat is a diagnostic, not evidence of recovery.
 2. Verify live `tools/list` in the client when it exposes that diagnostic;
    cached schemas and portal status are not substitutes. Record explicitly
    when this check is unavailable.
-3. Call `kogane.capabilities` and the small coverage read. Inspect the expected
+3. Call `kogane_capabilities` and the small coverage read. Inspect the expected
    principal, capabilities, scope and budget privately, recording only the
    match status, shape, counts, completeness and closed reasons. Keep tokens,
    principal/source/account identifiers and financial values out of records.

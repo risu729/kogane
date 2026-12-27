@@ -3,7 +3,7 @@
 // identity) and the direct provider's source accounts, for whoever the grant
 // allows, whether the caller is the `口座の対応候補` page
 // (`GET /api/identity/account-candidates`, under the reader grant a signed-in
-// browser has) or an agent (`kogane.accounts.candidates`, under its own
+// browser has) or an agent (`kogane_accounts_candidates`, under its own
 // grant). Both transports call `reviewAccountCandidates` and nothing else, so
 // a page and an agent read one answer.
 //

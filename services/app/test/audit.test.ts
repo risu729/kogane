@@ -700,7 +700,7 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
     expect(await recordsOf(notification.requestId)).toEqual([]);
     const tool = await mcp({
       method: "tools/call",
-      params: { name: "kogane.capabilities", arguments: {} },
+      params: { name: "kogane_capabilities", arguments: {} },
     });
     expect((await recordsOf(tool.requestId)).map(brief)).toEqual([
       {
@@ -727,7 +727,7 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
     expect(JSON.stringify(capabilities)).not.toContain("ready");
     const unknown = await mcp({
       method: "tools/call",
-      params: { name: "kogane.nothing", arguments: {} },
+      params: { name: "kogane_nothing", arguments: {} },
     });
     expect(await recordsOf(unknown.requestId)).toEqual([]);
     // An MCP client is never the operator: an operation it asks for is its
@@ -735,7 +735,7 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
     const ops = await mcp({
       method: "tools/call",
       params: {
-        name: "kogane.ops.import.request",
+        name: "kogane_ops_import_request",
         arguments: { source: "sony-bank", runId: "run-audit-mcp", idempotencyKey: "audit-mcp-1" },
       },
     });
@@ -841,7 +841,7 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
     for (const [method, params, status] of [
       ["server/discover", {}, 200],
       ["tools/list", {}, 200],
-      ["tools/call", { name: "kogane.nothing", arguments: {} }, 200],
+      ["tools/call", { name: "kogane_nothing", arguments: {} }, 200],
       ["resources/list", {}, 404],
       ["ping", {}, 404],
     ] as const) {
@@ -877,7 +877,7 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
         id: 1,
         method: "tools/call",
         params: {
-          name: "kogane.reconcile.propose",
+          name: "kogane_reconcile_propose",
           arguments: {
             kind: "same_account",
             from: `source_account:${sourceAccounts[0]}`,
@@ -912,7 +912,7 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
         jsonrpc: "2.0",
         id: 2,
         method: "tools/call",
-        params: { name: "kogane.financial.query", arguments: { intent: "activity" } },
+        params: { name: "kogane_financial_query", arguments: { intent: "activity" } },
       },
       headers: MCP_HEADERS,
       environment: { DB: failing },
@@ -1031,7 +1031,7 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
           id: 1,
           method: "tools/call",
           params: {
-            name: "kogane.reconcile.propose",
+            name: "kogane_reconcile_propose",
             arguments: body("synthetic proposal whose batch fails over mcp"),
           },
         },
@@ -1178,7 +1178,7 @@ describe("the operator's read and the never-recorded list", () => {
       const tool = await call("/mcp", {
         via: "mcp",
         headers: MCP_HEADERS,
-        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane.audit.search","arguments":${sent}}}`,
+        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${sent}}}`,
       });
       const message = (await tool.response.json()) as {
         result: { isError?: boolean; structuredContent: unknown };
@@ -1204,7 +1204,7 @@ describe("the operator's read and the never-recorded list", () => {
       const tool = await call("/mcp", {
         via: "mcp",
         headers: MCP_HEADERS,
-        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane.audit.search","arguments":${sent}}}`,
+        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${sent}}}`,
       });
       const message = (await tool.response.json()) as {
         result: { isError?: boolean; structuredContent: unknown };
@@ -1272,7 +1272,7 @@ describe("the operator's read and the never-recorded list", () => {
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name: "kogane.audit.search", arguments: filters },
+        params: { name: "kogane_audit_search", arguments: filters },
       }),
     });
     const message = (await tool.response.json()) as {
@@ -1292,14 +1292,14 @@ describe("the operator's read and the never-recorded list", () => {
   // `__proto__` key; `handleMcp` hands the tool the arguments as sent.
   it("refuses a top-level `__proto__` argument on /mcp as the agent route and any unknown key", async () => {
     const message = (id: number, args: string) =>
-      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"kogane.audit.search","arguments":${args}}}`;
+      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${args}}}`;
     const modern = (id: number, args: string) =>
-      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"kogane.audit.search","arguments":${args},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"synthetic-client","version":"0"},"io.modelcontextprotocol/clientCapabilities":{}}}}`;
+      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${args},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"synthetic-client","version":"0"},"io.modelcontextprotocol/clientCapabilities":{}}}}`;
     const MODERN_HEADERS = {
       ...MCP_CLIENT_HEADERS,
       "mcp-protocol-version": "2026-07-28",
       "mcp-method": "tools/call",
-      "mcp-name": "kogane.audit.search",
+      "mcp-name": "kogane_audit_search",
     };
     type Answer = { id: number; result: { isError?: boolean; structuredContent: unknown } };
     const mcpCall = async (rawBody: string, headers: Record<string, string> = MCP_HEADERS) => {
@@ -1425,10 +1425,10 @@ describe("the operator's read and the never-recorded list", () => {
     ).result.tools.map((tool) => tool.name);
     expect(names).toEqual(
       expect.arrayContaining([
-        "kogane.audit.search",
-        "kogane.accounts.history",
-        "kogane.card-settlements.statements",
-        "kogane.ops.collection.request",
+        "kogane_audit_search",
+        "kogane_accounts_history",
+        "kogane_card-settlements_statements",
+        "kogane_ops_collection_request",
       ]),
     );
     const answer = async (name: string, args: string) => {

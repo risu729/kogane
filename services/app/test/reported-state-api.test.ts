@@ -1,6 +1,6 @@
 // `GET /api/v2/reported-state`: behind Access, served to any signed-in reader,
 // GET-only, absent where the store lacks the views it joins, bounded, and
-// writing nothing; and its agent tool `kogane.reported-state.read` on both
+// writing nothing; and its agent tool `kogane_reported-state_read` on both
 // agent paths. One synthetic SMBC balance snapshot is seeded through the
 // ingest Worker; every value is invented.
 import { env } from "cloudflare:test";

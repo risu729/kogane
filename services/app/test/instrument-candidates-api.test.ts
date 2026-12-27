@@ -1,7 +1,7 @@
 // The instrument candidate review over the real Worker, the real CORE
 // migrations and the production identity writer: `GET
 // /api/identity/instrument-candidates` for the browser and
-// `kogane.instruments.candidates` for an agent answer one page of one read
+// `kogane_instruments_candidates` for an agent answer one page of one read
 // (ADR 0055, amendment 2026-10-09). A synthetic SBI Securities capture holds
 // one code on a mapped venue and trades it on a venue the SBI rule does not
 // map, so the two identifiers are a proposed candidate. Every value is
@@ -238,11 +238,11 @@ describe("GET /api/identity/instrument-candidates", () => {
   });
 });
 
-describe("kogane.instruments.candidates", () => {
+describe("kogane_instruments_candidates", () => {
   it("is listed and answers the same page over HTTP and MCP", async () => {
     const listed = await mcp({ method: "tools/list" });
     expect(listed["result"].tools.map((tool: { name: string }) => tool.name)).toContain(
-      "kogane.instruments.candidates",
+      "kogane_instruments_candidates",
     );
     const overRoute = await (await call(PATH)).json();
     const overAgent = await call(AGENT_PATH, { subject: "synthetic-agent", body: {} });
@@ -250,7 +250,7 @@ describe("kogane.instruments.candidates", () => {
     expect(await overAgent.json()).toEqual(overRoute);
     const overMcp = await mcp({
       method: "tools/call",
-      params: { name: "kogane.instruments.candidates", arguments: { view: "open" } },
+      params: { name: "kogane_instruments_candidates", arguments: { view: "open" } },
     });
     expect(overMcp["result"].isError).toBe(false);
     expect(overMcp["result"].structuredContent).toEqual(overRoute);
@@ -262,7 +262,7 @@ describe("kogane.instruments.candidates", () => {
       expect((await call(AGENT_PATH, { subject, body: {} })).status, subject).toBe(200);
     const overMcp = await mcp({
       method: "tools/call",
-      params: { name: "kogane.instruments.candidates", arguments: {} },
+      params: { name: "kogane_instruments_candidates", arguments: {} },
     });
     expect(overMcp["result"].isError).toBe(false);
     const unknownKey = await call(AGENT_PATH, {
@@ -290,7 +290,7 @@ describe("kogane.instruments.candidates", () => {
     expect((await call(AGENT_PATH, { subject: "synthetic-agent", body: {} })).status).toBe(200);
     await mcp({
       method: "tools/call",
-      params: { name: "kogane.instruments.candidates", arguments: {} },
+      params: { name: "kogane_instruments_candidates", arguments: {} },
     });
     const refused = await call(AGENT_PATH, { subject: "synthetic-agent", body: { source: "x" } });
     expect(refused.status).toBe(400);

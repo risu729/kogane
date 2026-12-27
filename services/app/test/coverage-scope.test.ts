@@ -116,7 +116,7 @@ async function overMcp(query: unknown, environment: Record<string, string>): Pro
       jsonrpc: "2.0",
       id: ++rpcId,
       method: "tools/call",
-      params: { name: "kogane.financial.query", arguments: query },
+      params: { name: "kogane_financial_query", arguments: query },
     },
     {
       ...MCP_CLIENT_HEADERS,

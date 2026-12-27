@@ -1,6 +1,6 @@
 // The `summary` detail of the store overview (ADR 0123, amendment
 // 2026-11-19), derived from its `full` answer alone, so `GET /api/overview`
-// and `kogane.store.read` `{view: overview}` (ADR 0081) shape it once. The
+// and `kogane_store_read` `{view: overview}` (ADR 0081) shape it once. The
 // full answer lists up to 500 fetch runs and 500 parse runs; the summary
 // collapses each window by status and keeps, for every status that is not a
 // success, a line per source or parser with its newest run's ids, for the
@@ -312,7 +312,7 @@ export function overviewSummary(page: OverviewPage): OverviewSummary {
   trimmed = true;
   // 1. Sources, the last in the full answer's order (by id) first, into
   //    `sourcesOmitted`: an artifact count is neither a state nor a code,
-  //    and `full` and `kogane.evidence.read` hold every one. Leaving one more
+  //    and `full` and `kogane_evidence_read` hold every one. Leaving one more
   //    out never lengthens the answer, so the most that still fit are found
   //    by halving, as leaving them out one at a time would.
   if (page.sources.length > 0) {

@@ -1,5 +1,5 @@
 // The uses only a mail reports, on the purchases page and in
-// `kogane.purchases.explain` (ADR 0159), over statement rows the deployed Vpass
+// `kogane_purchases_explain` (ADR 0159), over statement rows the deployed Vpass
 // parser reads from synthetic pages. Synthetic values only.
 import { afterEach, describe, expect, test } from "bun:test";
 import type { SqlExecutor } from "../../read-model/src/reader.ts";

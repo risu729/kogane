@@ -14,7 +14,10 @@ import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
-import { delegatedMaintenanceSchema as scheduleUpdateSchema } from "../../../packages/application/src/index";
+import {
+  delegatedMaintenanceSchema as scheduleUpdateSchema,
+  operationOfTool,
+} from "../../../packages/application/src/index";
 import { scheduleRoute } from "../../processor/src/schedule-store";
 import { ScheduleAlarm } from "../../processor/src/schedule-alarm";
 import {
@@ -184,7 +187,7 @@ async function tool(
 }
 /** The same tool on `/api/agent/v1/*`, from the browser session of `subject`. */
 async function http(subject: string, name: string, body: unknown) {
-  const response = await request(`/api/agent/v1/${name.slice("kogane.".length)}`, {
+  const response = await request(`/api/agent/v1/${operationOfTool(name)!}`, {
     subject,
     audience: APP_AUD,
     body,
@@ -195,8 +198,8 @@ async function http(subject: string, name: string, body: unknown) {
   });
   return { status: response.status, body: (await response.json()) as any };
 }
-const READ = "kogane.schedules.maintenance.read";
-const UPDATE = "kogane.schedules.maintenance.update";
+const READ = "kogane_schedules_maintenance_read";
+const UPDATE = "kogane_schedules_maintenance_update";
 
 function window(source: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -549,7 +552,7 @@ describe("the operator's edit is the one revision path that runs today", () => {
 });
 
 describe("the lease release: listed on /mcp and refused for every caller (ADR 0081 point 3)", () => {
-  const RELEASE = "kogane.schedules.lease.release";
+  const RELEASE = "kogane_schedules_lease_release";
   const LEASE_REF = "0b6f1c3e-8d2a-4f5b-9c7e-1a2b3c4d5e6f";
   const names = async (subject: string, environment?: Record<string, unknown>) =>
     ((await mcp(subject, "tools/list", {}, environment)).result.tools as { name: string }[]).map(

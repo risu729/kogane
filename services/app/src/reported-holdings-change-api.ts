@@ -87,7 +87,7 @@ export async function reportedHoldingsChangeApi(
 
 /**
  * The two dated reported states side by side for these query parameters: the
- * answer of the route and of `kogane.reported-holdings-change.read`
+ * answer of the route and of `kogane_reported-holdings-change_read`
  * (ADR 0081), once the caller's authority and the store's views are known:
  * one page of the summary, or the full comparison with `detail=full`. Its
  * refusals are `HttpError`s with the route's closed codes.

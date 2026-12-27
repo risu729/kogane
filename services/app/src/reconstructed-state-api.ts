@@ -7,7 +7,7 @@
 // ADR 0116). The route is an adapter: the parameters, the request rules, the
 // grant check, the bounds and the refusal codes are the application
 // service's (`readReconstructedState`), which the agent tool
-// `kogane.reconstructed-state.read` calls too.
+// `kogane_reconstructed-state_read` calls too.
 //
 // Read-only, GET-only, and served under the reader authority every signed-in
 // subject already has over the other GET routes, like `/api/v2/reported-state`.

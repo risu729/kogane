@@ -10,7 +10,7 @@ daily configuration defaults to Japan time and can use Sydney or UTC explicitly.
 
 To ask whether any job is failing or stuck, read the collection quality status
 view instead of combining this page's receipts by hand:
-`kogane.collection-quality.read` with `{ view: "status" }`, or the table at the
+`kogane_collection-quality_read` with `{ view: "status" }`, or the table at the
 top of `/collection-quality`. It reads the same receipts from CORE, counts
 failures since the newest success, and treats a failed receipt that a successful
 collection (fetch run) of the same source followed before the next receipt as
@@ -477,7 +477,7 @@ separate retirement migration; it is not an ordinary old-commit rollback.
 Owner decision 2026-11-08 03:19 UTC (Phase 3 plan, unit 3b): the operator can
 ask for a collection from this page. Each collection job a collector connection
 serves has a **収集を依頼** section. It sends `POST /api/ops/v1/collections`,
-the same application service as `kogane.ops.collection.request`
+the same application service as `kogane_ops_collection_request`
 ([operations API](ops-api.md#collector-execution-adr-0048),
 [ADR 0048](adr/0048-operation-collector-dispatch.md)), so a request from the
 page and one from an MCP client are the same kind of stored operation.
@@ -491,7 +491,7 @@ page and one from an MCP client are the same kind of stored operation.
   functions the lane decides with
   (`services/processor/src/operations/collection-targets.ts`). It is `null` for
   a job no collector serves for a request (`sbi-vc-keepalive`, `processor-tick`,
-  `smbc-direct`, `vpoint-pay`). `kogane.schedules.read` returns the same field.
+  `smbc-direct`, `vpoint-pay`). `kogane_schedules_read` returns the same field.
   `enabled` is not a promise of a start: a maintenance window or a held lease
   still makes the request wait, and a missing collector binding still declines
   it (`collector_binding_missing`).
@@ -546,7 +546,7 @@ each month (Japan time), as part of the owner's daily check. No Worker fetches
 them. The run follows this procedure:
 
 1. **What to read.** Every source with an enabled collection job
-   (`kogane.schedules.maintenance.read` with `detail: "full"`; the summary has
+   (`kogane_schedules_maintenance_read` with `detail: "full"`; the summary has
    no URLs): its registered reference page, also when its status is `not-found`
    (no window is known, so one may have been announced since), and the page each
    of its enabled rules names. A source without a registered reference is listed
@@ -568,7 +568,7 @@ them. The run follows this procedure:
    `official-notice-added`; keep their extra hour
    ([why](sources/sbi-shinsei-bank.md#regular-maintenance-2026-12-26)).
 4. **What to write.** Each difference that matters, through
-   `kogane.schedules.maintenance.update` and its limits
+   `kogane_schedules_maintenance_update` and its limits
    ([below](#agent-maintenance-tools)), without asking the owner for each one: a
    dated window as `once`, a stated recurrence as its pattern, with the page as
    `referenceUrl` and the time of reading as `verifiedAt`. The reason is
@@ -729,16 +729,16 @@ No Worker reads the official pages; an agent does, by
 [ADR 0063](adr/0063-delegated-ai-operation-path.md) item 8 (slice S4 of the
 [AI operation path plan](plans/2026-10-ai-operation-path.md#8-implementation-slices-in-dependency-order)).
 Lease release and bootstrap stay operator or deployment only (the MCP tool
-`kogane.schedules.lease.release` exists and refuses every call with
+`kogane_schedules_lease_release` exists and refuses every call with
 `operation_not_delegable`, [ADR 0081](adr/0081-ui-parity-through-mcp.md) point
 3; [agent access](agent-api.md#maintenance-windows)); job times and
 enable/disable are otherwise reachable only through the delegated
-`kogane.schedules.job.update` tool
+`kogane_schedules_job_update` tool
 ([below](#s3-maintenance-execution-and-confirmation-2026-10-10)), and the routes
 above refuse every agent and every MCP-audience caller. The tools' grading is in
 [agent access](agent-api.md#maintenance-windows).
 
-- `kogane.schedules.read` (`schedules.read` with `scopes.scheduleSources` `"*"`,
+- `kogane_schedules_read` (`schedules.read` with `scopes.scheduleSources` `"*"`,
   and `evidence.read` over the whole store because the page's occurrences carry
   run and evidence ids and it lists held leases; on `/mcp` and
   `POST /api/agent/v1/schedules.read`) answers this page's
@@ -746,7 +746,7 @@ above refuse every agent and every MCP-audience caller. The tools' grading is in
   default), read from the Processor with no operator or agent header
   ([ADR 0081](adr/0081-ui-parity-through-mcp.md);
   [UI read pages](agent-api.md#ui-read-pages)).
-- `kogane.schedules.maintenance.read` (`schedules.read`, scoped by
+- `kogane_schedules_maintenance_read` (`schedules.read`, scoped by
   `scopes.scheduleSources`; on `/mcp` and
   `POST /api/agent/v1/schedules.maintenance.read`, which answer the same object)
   returns, for the granted sources (or the one named), the registered reference,
@@ -772,7 +772,7 @@ above refuse every agent and every MCP-audience caller. The tools' grading is in
   `/internal/schedules/agent/read`, which refuses a request that also carries
   the operator header or a delegation reference; no write is reachable under
   `/internal/schedules/agent/`.
-- `kogane.schedules.maintenance.update` is a delegated operation: no agent-API
+- `kogane_schedules_maintenance_update` is a delegated operation: no agent-API
   grant can name it, and it is published to every MCP client the MCP Access
   application admits (ADR 0084). A browser caller is refused on `/mcp` before
   anything reaches the Processor; otherwise it applies or prepares and confirms

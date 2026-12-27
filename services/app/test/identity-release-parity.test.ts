@@ -1,6 +1,6 @@
 // ADR 0081 point 2: an override release with nothing left to release gets the
 // same refusal, code and refs, on the page's path (`/api/command/v1/*`) and
-// over MCP (`kogane.command.approve` and `.commit`), at approve and at
+// over MCP (`kogane_command_approve` and `.commit`), at approve and at
 // commit, and a release whose override another release ends between its
 // commit's reads and its batch gets the same `stale_context` on both. Both
 // adapters forward to the Processor's one command route, which runs `approve`
@@ -238,7 +238,7 @@ async function httpRelease(identifier: string, reason: string, approved: boolean
  */
 async function mcpRelease(identifier: string, reason: string, approved: boolean) {
   const key = `${identifier}-${reason.replaceAll(" ", "-")}`;
-  const planned = await mcp("kogane.command.plan", {
+  const planned = await mcp("kogane_command_plan", {
     ...release(identifier, reason),
     idempotencyKey: `${key}-plan`,
   });
@@ -251,9 +251,9 @@ async function mcpRelease(identifier: string, reason: string, approved: boolean)
     scope: [],
     idempotencyKey: `${key}-approve`,
   };
-  const prepared = await mcp("kogane.command.approve", { ...approveArgs, step: "prepare" });
+  const prepared = await mcp("kogane_command_approve", { ...approveArgs, step: "prepare" });
   expect(prepared.failed).toBe(false);
-  const approval = await mcp("kogane.command.approve", {
+  const approval = await mcp("kogane_command_approve", {
     ...approveArgs,
     step: "confirm",
     confirmationDigest: prepared.body.confirmation.digest,
@@ -261,7 +261,7 @@ async function mcpRelease(identifier: string, reason: string, approved: boolean)
   expect(approval.failed).toBe(false);
   const approvalId = approval.body.approval.approvalId as string;
   const commitArgs = { planId: plan.planId, approvalId, operationId: `${key}-commit` };
-  const commitPrepared = await mcp("kogane.command.commit", { ...commitArgs, step: "prepare" });
+  const commitPrepared = await mcp("kogane_command_commit", { ...commitArgs, step: "prepare" });
   expect(commitPrepared.failed).toBe(false);
   return {
     plan,
@@ -312,7 +312,7 @@ describe("an override release with nothing left to release, on the page's path a
       planDigest: approveOverHttp.plan.planDigest,
       scope: [],
     });
-    const approvedMcp = await mcp("kogane.command.approve", {
+    const approvedMcp = await mcp("kogane_command_approve", {
       planId: approveOverMcp.plan.planId,
       planDigest: approveOverMcp.plan.planDigest,
       scope: [],
@@ -331,12 +331,12 @@ describe("an override release with nothing left to release, on the page's path a
       approvalId: commitOverHttp.approvalId,
       operationId: `${identifier}-page-commit`,
     });
-    const confirmedMcp = await mcp("kogane.command.commit", {
+    const confirmedMcp = await mcp("kogane_command_commit", {
       ...commitOverMcp.commitArgs,
       step: "confirm",
       confirmationDigest: commitOverMcp.commitDigest,
     });
-    const preparedMcp = await mcp("kogane.command.commit", {
+    const preparedMcp = await mcp("kogane_command_commit", {
       ...commitOverMcp.commitArgs,
       step: "prepare",
     });
@@ -359,7 +359,7 @@ describe("an override release with nothing left to release, on the page's path a
 
     // A new plan of the subject is refused alike, by the Processor on both paths.
     const replannedHttp = await http("plan", release(identifier, "synthetic page replan"));
-    const replannedMcp = await mcp("kogane.command.plan", {
+    const replannedMcp = await mcp("kogane_command_plan", {
       ...release(identifier, "synthetic tool replan"),
       idempotencyKey: `${identifier}-replan`,
     });
@@ -392,7 +392,7 @@ describe("an override release with nothing left to release, on the page's path a
               approvalId: loser.approvalId,
               operationId: `${identifier}-page-commit`,
             })
-          : await mcp("kogane.command.commit", {
+          : await mcp("kogane_command_commit", {
               ...(loser as Awaited<ReturnType<typeof mcpRelease>>).commitArgs,
               step: "confirm",
               confirmationDigest: (loser as Awaited<ReturnType<typeof mcpRelease>>).commitDigest,

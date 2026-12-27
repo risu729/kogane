@@ -6,7 +6,7 @@
 // amount, the ADR 0074 planner's read-only answer under the owner's display
 // policy. The `カード照合` page
 // (`GET /api/v2/reconciliation/card-statements-unmatched`) and an agent
-// (`kogane.card-settlements.unmatched`) both call
+// (`kogane_card-settlements_unmatched`) both call
 // `reviewUnmatchedCardStatements` and nothing else, so a page and an agent
 // read one answer.
 //

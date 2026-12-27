@@ -1,7 +1,7 @@
 // The カード照合 page's list of card statements without a settlement candidate
 // (docs/card-settlements.md, Statements without a candidate). The read is the
 // server's (`GET /api/v2/reconciliation/card-statements-unmatched`, the same
-// service as `kogane.card-settlements.unmatched`); `getJson` checks its shape
+// service as `kogane_card-settlements_unmatched`); `getJson` checks its shape
 // before it renders, and the page shows each closed reason and the planner's read-only answer, and offers no
 // action: no allocation listed here can be accepted.
 import { useState, type ReactNode } from "react";

@@ -129,7 +129,7 @@ committed like any other correction, recorded in the decision log and refused
 when stale. A held candidate (its subject already decided elsewhere or sharing
 an instrument) offers keeping apart only; moving that subject is a correction of
 the earlier decision, made as above. An agent reads the same list through
-`kogane.instruments.candidates` and plans through the same command API.
+`kogane_instruments_candidates` and plans through the same command API.
 
 On `/identities`, `銘柄の整理状況` counts per source how many of these
 identifiers (security, crypto and product) wait on a candidate
@@ -180,11 +180,11 @@ candidate whose direct account nobody has decided about, and withdraws its own
 acceptance when the review stops pinning the account; once anyone decided about
 an account, the rule leaves it to a person. A rule acceptance is withdrawn here
 like any other; an agent reads the same list through
-`kogane.accounts.candidates`. Each candidate's `取得元の口座の訂正履歴を見る`
+`kogane_accounts_candidates`. Each candidate's `取得元の口座の訂正履歴を見る`
 button lists, oldest first, every mapping revision, mapping decision and
 relation row of its direct source account, including earlier acceptances and
 their withdrawals; an agent reads the same history through
-`kogane.accounts.history`.
+`kogane_accounts_history`.
 
 ## Verification and rollback
 
@@ -656,7 +656,7 @@ sweep picks the parses up on its own; each J-POINT parse is re-identified once.
 To finish sooner run `node scripts/identity-ops.ts catchup 100 myjcb` and
 continue only if the bounded run reports more candidates. Then run the read-only
 [identity audit](identity-audit.md): `pending_parses` for `myjcb` reads zero,
-and `kogane.identity.read` (`accounts`, source `myjcb`) lists the J-POINT total
+and `kogane_identity_read` (`accounts`, source `myjcb`) lists the J-POINT total
 as `provider-local` with no `unresolved` reference left. No reimport or B
 reparse is needed. Rolling back the code leaves the policy-2 runs current: an
 older build cannot replace a newer sealed decision.
@@ -880,7 +880,7 @@ sweep picks the parses up on its own; each AUD balance parse is re-identified
 once. To finish sooner run `node scripts/identity-ops.ts catchup 100
 smbc-bank` and continue only if the bounded run reports more candidates. Then
 run the read-only [identity audit](identity-audit.md): `pending_parses` for
-`smbc-bank` reads zero, and `kogane.identity.read` (`accounts`, source
+`smbc-bank` reads zero, and `kogane_identity_read` (`accounts`, source
 `smbc-bank`) lists the AUD reference as `provider-local`. No reimport or B
 reparse is needed. Rolling back the code leaves the policy-2 runs current: an
 older build cannot replace a newer sealed decision.

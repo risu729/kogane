@@ -549,3 +549,30 @@ application, its audience and the Portal's upstream URL do not change.
   built. Chosen: the last. The workflow already writes the release sha into the
   checkout, both lines have had one form since they were added, and any other
   form is refused ([ci-cd](../ci-cd.md#app-hostname)).
+
+## Amendment: tool names without dots (2026-12-27)
+
+- Status: proposed; accepted when its implementation is merged
+- Date: 2026-12-27
+
+Owner decision, 2026-12-27 11:31 UTC: the MCP tool names use `_` where they
+had `.`, so `kogane.context.open` is `kogane_context_open`.
+
+- When Antigravity connects to the Portal, all of Kogane's tools are struck
+  through and cannot be used. They were the only names there with a dot, so
+  the dot is the likely cause; it is confirmed only once Antigravity lists the
+  new names. The MCP naming guidance allows a dot, but not every client
+  follows it: Cursor also
+  [refuses dots and accepts `-`](https://forum.cursor.com/t/cursor-incorrectly-filters-out-mcp-tool-names-containing-dots-and-hyphens-despite-being-valid-per-mcp-spec/157635)
+  (its staff, 2026-04-14).
+- `-` stays (`kogane_card-settlements_read`): tools of other servers in the
+  same Portal have one and were not refused.
+- The operation names keep their dots. The audit log stores them and
+  `/api/agent/v1/<operation>` is a path no MCP client sees. `toolName` makes
+  the tool name from the operation; no operation name has a `_`, so two
+  operations never share a tool name.
+- The old names are not kept as aliases: a second set would double the tool
+  list, and every client reads the list again from the Portal. A client that
+  allows tools one by one has to allow the new names.
+- ADRs, plans, `docs/history/` and applied migrations written before this
+  amendment keep the dotted names. Read `kogane.a.b` there as `kogane_a_b`.

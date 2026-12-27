@@ -1,4 +1,4 @@
-// The paging conformance walk (ADR 0128, slice S1b) of `kogane.rewards.read`:
+// The paging conformance walk (ADR 0128, slice S1b) of `kogane_rewards_read`:
 // holdings and expiry are walked over `/mcp` and on their routes by merging
 // `next.arguments` into the last call until `next` is null. A holdings page
 // counts holdings (ADR 0128, amendment of 2026-11-22): the walk lists every
@@ -18,7 +18,7 @@ import { publishParse, seedRegistry } from "./fixtures";
 import { pageReadHarness } from "./page-read-harness";
 import { seedRewardCapture } from "./reward-capture-fixture";
 
-const REWARDS = "kogane.rewards.read";
+const REWARDS = "kogane_rewards_read";
 // The tool's page selector, named once.
 const HOLDINGS = { view: "holdings" } as const;
 const EXPIRY = { view: "expiry" } as const;
@@ -108,7 +108,7 @@ beforeAll(async () => {
   expect(built).toMatchObject({ status: "complete" });
 });
 
-describe("kogane.rewards.read walks by next.arguments (ADR 0128, S1b)", () => {
+describe("kogane_rewards_read walks by next.arguments (ADR 0128, S1b)", () => {
   for (const [where, call] of [
     ["/mcp", overMcp],
     ["the route", onRoute],

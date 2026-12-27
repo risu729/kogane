@@ -1,4 +1,4 @@
-// The identity pages against the real migrations: the SQL `kogane.identity.read`
+// The identity pages against the real migrations: the SQL `kogane_identity_read`
 // and `GET /api/identity/*` share, moved here from services/app (ADR 0081
 // point 2). The rows themselves are covered by the App's identity tests over
 // D1; this checks every collection's statement runs on the current schema in

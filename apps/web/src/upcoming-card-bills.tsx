@@ -1,7 +1,7 @@
 // The カード照合 page's `次回の引落` section (docs/card-settlements.md, Upcoming
 // bills; ADR 0114's 2026-11-19 amendment). The read is the server's
 // (`GET /api/v2/reconciliation/card-debit-accounts?view=upcoming`, the same
-// service as `kogane.card-settlements.debit-accounts` with `view: "upcoming"`);
+// service as `kogane_card-settlements_debit-accounts` with `view: "upcoming"`);
 // `getJson` checks its shape before it renders, and the page shows the
 // server's bills, lines and `covers` as they are: it adds and compares
 // nothing, and it offers no action.

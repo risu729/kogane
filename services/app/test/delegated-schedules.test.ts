@@ -85,7 +85,7 @@ async function invoke(body: unknown, who = p, configuration = appEnv) {
     "schedules.job.update",
     (audit) =>
       callDelegatedScheduleTool(
-        "kogane.schedules.job.update",
+        "kogane_schedules_job_update",
         body,
         configuration,
         { ok: true, principal: who },

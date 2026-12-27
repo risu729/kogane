@@ -1,6 +1,6 @@
 // The parser facts the transaction list shows beside each row. Moved here from
 // `services/app/src/activity-presentation.ts` (ADR 0081 point 2) so the list
-// route and `kogane.observations.list` read them through one function.
+// route and `kogane_observations_list` read them through one function.
 import type { TransactionRow } from "../../../observation-shared/src/api-contract";
 import { classifyActivity } from "../../../observation-shared/src/activity-semantics";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";

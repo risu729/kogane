@@ -2,7 +2,7 @@
 // line per kind of open proposal (ADR 0126), for the ホーム page. Operator-only,
 // like the review pages it points at. The answer is the application service's
 // (`readPendingDecisions`), the one an agent gets from
-// `kogane.decisions.pending` under its own grant, so a page and an agent read
+// `kogane_decisions_pending` under its own grant, so a page and an agent read
 // one answer. It plans, approves and commits nothing.
 import { ERROR_STATUS, fullGrant, type Grant } from "../../../packages/application/src/index";
 import {

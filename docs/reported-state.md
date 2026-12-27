@@ -23,13 +23,13 @@ page).
 | Query               | `queryDatedState` in `packages/application/src/query/dated-state.ts`                                                                                                                           |
 | HTTP                | `GET /api/v2/reported-state?date=YYYY-MM-DD` (`services/app/src/reported-state-api.ts`)                                                                                                        |
 | Request rules       | `readReportedStateRequest` in `packages/application/src/query/reported-state-read.ts`, for the route and the tool                                                                              |
-| Agent tool          | `kogane.reported-state.read` (`services/app/src/read-tools.ts`), the route's `readReportedState`                                                                                               |
+| Agent tool          | `kogane_reported-state_read` (`services/app/src/read-tools.ts`), the route's `readReportedState`                                                                                               |
 | Contract            | `validReportedState` in `packages/observation-shared/src/reported-state-contract.ts`                                                                                                           |
 | Page                | 基準日の保有状況 at `/state` (`apps/web/src/pages/ReportedState.tsx`), capability `reportedStateOnDate`                                                                                        |
 | Two dates           | `queryHoldingsChange` in `packages/application/src/query/holdings-change.ts` ([below](#holdings-changes-between-two-dates))                                                                    |
 | Two dates, HTTP     | `GET /api/v2/reported-holdings-change` (`services/app/src/reported-holdings-change-api.ts`)                                                                                                    |
 | Two dates, summary  | `summarizeHoldingsChange` in `packages/domain/src/holdings-change-summary.ts` (the default `detail`), validated by `validReportedHoldingsChangeSummary`                                        |
-| Two dates, agent    | `kogane.reported-holdings-change.read` (`services/app/src/page-read-tools.ts`), the route's `readHoldingsChange`                                                                               |
+| Two dates, agent    | `kogane_reported-holdings-change_read` (`services/app/src/page-read-tools.ts`), the route's `readHoldingsChange`                                                                               |
 | Two dates, contract | `validReportedHoldingsChange` in `packages/observation-shared/src/reported-holdings-change-contract.ts`, with the request shape rule `holdingsChangeQueryRefusal` the route and the page apply |
 | Two dates, page     | panel 保有数量の変化 on `/state` (`apps/web/src/pages/ReportedHoldingsChange.tsx`)                                                                                                             |
 
@@ -170,7 +170,7 @@ A perimeter container with no snapshot before the cutoff is listed in
   is unresolved is counted only without an `account` filter. The entry carries
   no amount and no settlement status. The `/state` page lists the counts
   under 一覧にない期間外の請求 in its coverage notes;
-  `kogane.reported-state.read` answers the same body.
+  `kogane_reported-state_read` answers the same body.
 
 - `manifest` and `contextId = canonicalDigest(manifest)`. Under
   `reported-state-v3` and later the manifest pins every input the answer reads
@@ -337,7 +337,7 @@ is unchanged. The rows have no identity run, so no resolved account: under
 an `account` filter the read is skipped, nothing is listed and
 `coverage.scheduledPayments` is `not_listed_account_filter`; otherwise it is
 `listed`. The `/state` page shows the pages in the panel スキップ払いの予定
-after the card statements; `kogane.reported-state.read` answers the same
+after the card statements; `kogane_reported-state_read` answers the same
 body.
 
 The `/state` page asks only for a date. It shows each account as a card with
@@ -381,7 +381,7 @@ of two dates side by side
 `compareReportedHoldings` in `packages/domain/src/holdings-change.ts`
 (`holdings-change-v1`). A route, a wire contract and a panel of the `/state`
 page serve it ([below](#http-contract-and-page)), and so does the page read
-`kogane.reported-holdings-change.read`
+`kogane_reported-holdings-change_read`
 ([agent API](agent-api.md#ui-read-pages)).
 
 It reads the reported state on both dates (narrowed by `source` only, so a

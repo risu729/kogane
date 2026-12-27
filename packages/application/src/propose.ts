@@ -1,4 +1,4 @@
-// `kogane.reconcile.propose`: the only write this service has, and it writes
+// `kogane_reconcile_propose`: the only write this service has, and it writes
 // a proposal, never an adoption.
 //
 // A proposal is one `decision_revisions` row of kind `propose` plus one

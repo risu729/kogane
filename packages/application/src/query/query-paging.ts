@@ -1,4 +1,4 @@
-// `next` and `paging` (ADR 0128 slice S7) of a `kogane.financial.query`
+// `next` and `paging` (ADR 0128 slice S7) of a `kogane_financial_query`
 // answer. Only the row intents page (`activity`, `reported-state`: a page of
 // at most `limit` rows and a cursor bound to the context's paging basis and
 // the query digest); `coverage` and `holdings` answer whole, with a null

@@ -12,6 +12,7 @@ import {
   CHANGE_KINDS,
   loadPlan,
   RELEASE_RULE_PENDING_INVALIDATION,
+  operationOfTool,
 } from "../../../packages/application/src/index";
 import type { ToolResult } from "./agent-service";
 import { HttpError } from "./http";
@@ -23,14 +24,14 @@ import { mcpInputSchema } from "./mcp-input-schema";
 const ID = z.string().regex(/^[0-9a-f]{64}$/u);
 const KEY = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
 const schemas = {
-  "kogane.command.plan": z.strictObject({
+  kogane_command_plan: z.strictObject({
     kind: z.enum(CHANGE_KINDS),
     payload: z.record(z.string(), z.unknown()),
     baseContextId: z.string().min(1).max(256).optional(),
     idempotencyKey: KEY,
   }),
-  "kogane.command.simulate": z.strictObject({ planId: ID }),
-  "kogane.command.operation.get": z.strictObject({
+  kogane_command_simulate: z.strictObject({ planId: ID }),
+  kogane_command_operation_get: z.strictObject({
     operationId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/u),
   }),
 };
@@ -52,13 +53,13 @@ export const DELEGATED_COMMAND_TOOLS = Object.entries(schemas).map(([name, schem
   const generated = mcpInputSchema(schema);
   return {
     name,
-    title: name.slice(7),
+    title: operationOfTool(name)!,
     description:
       "Use the same planning, simulation and own-receipt service as the owner UI. Planning adopts no financial state. " +
       RELEASE_OVERRIDE_NOTE,
     inputSchema: generated,
     annotations: {
-      readOnlyHint: name !== "kogane.command.plan",
+      readOnlyHint: name !== "kogane_command_plan",
       destructiveHint: false,
       openWorldHint: false,
     },
@@ -95,14 +96,14 @@ export async function callDelegatedCommandTool(
     // without an issue, and the Processor's exact-key check must see it, as it
     // sees every key the page's `/api/command/v1/plan` forwards.
     const input =
-      name === "kogane.command.plan"
+      name === "kogane_command_plan"
         ? { ...(checked as object), payload: (body as { payload: unknown }).payload }
         : checked;
     if (new TextEncoder().encode(JSON.stringify(input)).byteLength > 16_384)
       throw new HttpError(413, "request_too_large");
     audit.delegate(principal, executionFor(principal));
-    if (name === "kogane.command.plan") {
-      const parsed = input as z.infer<(typeof schemas)["kogane.command.plan"]>;
+    if (name === "kogane_command_plan") {
+      const parsed = input as z.infer<(typeof schemas)["kogane_command_plan"]>;
       const replay = await bindDelegatedWrite(d1CommandStore(env.DB), audit, principal, {
         capability: "commands.plan",
         idempotencyKey: parsed.idempotencyKey,
@@ -124,7 +125,7 @@ export async function callDelegatedCommandTool(
       }
     }
     const route =
-      name === "kogane.command.operation.get" ? "operation" : name.slice("kogane.command.".length);
+      name === "kogane_command_operation_get" ? "operation" : name.slice("kogane_command_".length);
     let upstream: Response, text: string;
     try {
       upstream = await env.PIPELINE.fetch(
@@ -157,7 +158,7 @@ export async function callDelegatedCommandTool(
         upstream.status,
         upstream.headers,
         text,
-        name === "kogane.command.plan"
+        name === "kogane_command_plan"
           ? { result: "replayed", targetRef: typeof planId === "string" ? `plan:${planId}` : null }
           : { result: "read", rows: 1, truncated: false },
       ),

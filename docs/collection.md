@@ -344,7 +344,7 @@ This read adds no provider call or automatic retry. See
 
 ### Is anything stuck? (the collection status view)
 
-`GET /api/collection-quality?view=status` and `kogane.collection-quality.read`
+`GET /api/collection-quality?view=status` and `kogane_collection-quality_read`
 with `{ view: "status" }` answer, one line per configured job, whether its
 collection works
 ([ADR 0045, amendment of 2026-11-19](adr/0045-collection-quality-read.md#amendment-2026-11-19-a-status-view-one-line-per-configured-job);
@@ -1543,7 +1543,7 @@ frozen. The parser separates available window coverage from unavailable null
 profiles and emits no extra points for native ALL tuples. The production
 observation reader chooses one latest witnessed revision per point before
 filtering/paging; old raw and superseded observations remain archived.
-`kogane.portfolio-valuations.read` lists the points. The 2026-12-09 scheduled
+`kogane_portfolio-valuations_read` lists the points. The 2026-12-09 scheduled
 run proved the whole returned history in production; `valuation_history` stays
 partial only for realised gains
 ([#1236](https://github.com/risu729/kogane/issues/1236);
@@ -1667,7 +1667,7 @@ is one complete page with no rows, stored under the `empty` key above and parsed
 into no transaction and a complete empty page claim; it does not make the run
 `partial`. A history page the parser refuses is still stored, sanitized and
 `partial`, under the `unparsed` key above; no parser accepts that key, so it is
-evidence only. `kogane.collection-quality.read` does not list it either: Mizuho
+evidence only. `kogane_collection-quality_read` does not list it either: Mizuho
 artifacts carry no dataset, and the cell read lists only artifacts with a
 dataset or a parse job. Additional authentication stops the run, and scheduled
 retries are disabled. Within one login, a 403 on the customer-number step

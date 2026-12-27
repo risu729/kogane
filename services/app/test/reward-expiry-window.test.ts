@@ -1,6 +1,6 @@
 // "Which reward points expire soon?" in one call (ADR 0049, amendment of
 // 2026-11-19; issue 1414, gap G5): `GET /api/v2/rewards/expiry` and
-// `kogane.rewards.read` with a deadline window (`from`, `before`) and
+// `kogane_rewards_read` with a deadline window (`from`, `before`) and
 // `detail: summary`, over a reward snapshot the Processor's lane builds from
 // synthetic claims. The route, the agent HTTP path and MCP answer the same
 // `data` (ADR 0081). Every programme slot, amount and date is invented.
@@ -15,7 +15,7 @@ import { publishParse, seedRegistry } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT } from "./page-read-harness";
 import { seedRewardCapture } from "./reward-capture-fixture";
 
-const REWARDS = "kogane.rewards.read";
+const REWARDS = "kogane_rewards_read";
 const page = pageReadHarness("reward-expiry-window");
 
 /** Noon on 2026-11-30 in Tokyo. */

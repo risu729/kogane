@@ -2,7 +2,7 @@
 // the inventory the identity page lists, and the connection each account row
 // of the identity and organization reads shows. Moved here from
 // `services/app/src/account-connections.ts` (ADR 0081 point 2), so the screens
-// and `kogane.identity.read` read the reviews through one function and no
+// and `kogane_identity_read` read the reviews through one function and no
 // adapter holds this SQL.
 import type { AccountConnection } from "../../../observation-shared/src/account-connection-contract.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";

@@ -106,7 +106,7 @@ passkey, were asked for no code and stored 14 captures each: the balance and 13
 months. All were registered, parsed and published. JAL accepted the passkey
 twice although its counter stays 0, and the same passkey still signed in from
 the owner's own browser at 18:31 UTC. The daily job was then enabled through
-`kogane.schedules.job.update`.
+`kogane_schedules_job_update`.
 
 A Worker that is deleted and created again has a new ID.
 [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)

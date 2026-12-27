@@ -1,5 +1,5 @@
-// `kogane.card-settlements.read`, `kogane.card-settlements.statements` and
-// `kogane.card-settlements.ownership` (ADR 0081): the カード照合 page's reads
+// `kogane_card-settlements_read`, `kogane_card-settlements_statements` and
+// `kogane_card-settlements_ownership` (ADR 0081): the カード照合 page's reads
 // for an agent, over MCP and the agent HTTP route. Native Worker/D1 and signed Access fixtures only; no production data.
 import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
@@ -10,16 +10,21 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 import worker from "../src/worker";
 import { callTool, toolContext } from "../src/agent-service";
 import { readMcpTools } from "../src/read-tools";
-import { fullGrant, GRANT_LIMITS, type Grant } from "../../../packages/application/src/index";
+import {
+  fullGrant,
+  GRANT_LIMITS,
+  type Grant,
+  operationOfTool,
+} from "../../../packages/application/src/index";
 import { readerGrant } from "../src/agent-api";
 
 const OWNER = "synthetic-settlement-owner";
 const PRINCIPAL = `mcp-client:${OWNER}`;
 const APP_AUD = "synthetic-settlement-browser";
 const MCP_AUD = "synthetic-settlement-mcp";
-const LIST = "kogane.card-settlements.read";
-const OWNERSHIP = "kogane.card-settlements.ownership";
-const STATEMENTS = "kogane.card-settlements.statements";
+const LIST = "kogane_card-settlements_read";
+const OWNERSHIP = "kogane_card-settlements_ownership";
+const STATEMENTS = "kogane_card-settlements_statements";
 const ID = "card-settlement-read-tool";
 const GRANT = {
   capabilities: ["records.read"],
@@ -181,7 +186,7 @@ async function page(query: string) {
 }
 async function http(tool: string, body: unknown, grant: unknown = GRANT) {
   return worker.fetch(
-    new Request(`https://fixture.test/api/agent/v1/${tool.slice("kogane.".length)}`, {
+    new Request(`https://fixture.test/api/agent/v1/${operationOfTool(tool)!}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",

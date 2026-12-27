@@ -1,6 +1,6 @@
 // Display labels of the filter options' accounts. Moved here from
 // `services/app/src/organized-filter-options.ts` (ADR 0081 point 2) so
-// `/api/filter-options` and `kogane.store.read` share it.
+// `/api/filter-options` and `kogane_store_read` share it.
 import type { FilterOptions } from "../../../observation-shared/src/api-contract";
 import { connectionAccountLabel, readAccountConnections } from "./account-connections.ts";
 import { displayAccountLabel, entityAccountLabels } from "./account-labels.ts";

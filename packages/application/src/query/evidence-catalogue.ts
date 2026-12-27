@@ -1,7 +1,7 @@
 // The evidence browser's catalogue reads: a source's sealed runs, a run's
 // inventoried artifacts and one artifact's row. Moved here from
 // `services/app/src/read.ts` (ADR 0081 point 2), so `GET /api/evidence/v1/*`
-// and `kogane.evidence.read` run the same SQL and no MCP adapter holds any.
+// and `kogane_evidence_read` run the same SQL and no MCP adapter holds any.
 // A missing run or artifact is `null`; the route turns it into its 404.
 import type {
   EvidenceRun,

@@ -1,6 +1,6 @@
 // The ホーム page's 判断待ち panel (ADR 0126): what waits for the owner's
 // decision, one line per kind, read from `GET /api/v2/decisions/pending` (the
-// same service as `kogane.decisions.pending`). `getJson` checks its shape
+// same service as `kogane_decisions_pending`). `getJson` checks its shape
 // before it renders. The panel counts nothing and decides nothing: each line
 // links to the page that shows and decides its items. The panel reads the
 // route only where `/api/meta` advertises it (`pendingDecisions`), so a store

@@ -366,7 +366,7 @@ corroborates ALL with native tuples and exact category sums, and preserves
 unlisted residual rows. Null metrics/views never become zero facts. The
 production observation reader selects one latest revision per portfolio point,
 keeps older witnessed weeks absent from a shorter response, and separates
-aggregate/profile alternatives. `kogane.portfolio-valuations.read` and
+aggregate/profile alternatives. `kogane_portfolio-valuations_read` and
 `GET /api/v2/portfolio-valuations` list the points (ADR 0098 amendment
 2026-12-09). The 2026-12-09 21:00 UTC scheduled run published every week the
 route returns, with no week missing or listed twice (docs/sources, 2026-12-10).

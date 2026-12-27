@@ -31,7 +31,7 @@ export async function identityApi(request: Request, env: Env, url: URL): Promise
 
 /**
  * One identity page: the answer of `GET /api/identity/<collection>` for these
- * query parameters, and of `kogane.identity.read` (ADR 0081), so the page and
+ * query parameters, and of `kogane_identity_read` (ADR 0081), so the page and
  * an agent read one function. Its refusals are `HttpError`s with the route's
  * closed codes.
  */

@@ -1,5 +1,5 @@
 // The wire shape of `GET /api/v2/reconstructed-state` and of the agent tool
-// `kogane.reconstructed-state.read` (docs/reconstructed-state.md, ADR 0058).
+// `kogane_reconstructed-state_read` (docs/reconstructed-state.md, ADR 0058).
 // Shape only: the client recalculates nothing. Every object has exactly the
 // fields the query returns, so an answer that carries a figure the contract
 // does not name (an adjustment, a total, a net worth) is refused rather than

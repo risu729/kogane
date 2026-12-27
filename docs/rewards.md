@@ -370,7 +370,7 @@ CORE 0176 stored 12 offers as the providers' pages stated them on 2026-12-24:
 ten from J-POINT ([MyJCB](sources/myjcb.md#j-point-exchange-offers)) and two
 from V Point ([V Point](sources/v-point.md#exchange-offers)). They fed a table
 of what each holding would become, on the rewards page and in
-`kogane.rewards.read` ([#2214](https://github.com/risu729/kogane/pull/2214)).
+`kogane_rewards_read` ([#2214](https://github.com/risu729/kogane/pull/2214)).
 The owner did not want it (2026-12-25 03:44 UTC): an agent looks a rate up when
 one is needed. The table is removed, and rates are neither added nor kept
 current.
@@ -632,7 +632,7 @@ page, and its totals were `missing` with `holding_cut_by_page`; the server no
 longer answers that code. An expiry page (not `detail: summary`) carries
 `next: {arguments: {cursor}}` with the same cursor as the deprecated
 `page.nextCursor`, and `paging` with the page's `limit` and the rows it lists.
-The holdings and expiry pages are also the MCP page read `kogane.rewards.read`,
+The holdings and expiry pages are also the MCP page read `kogane_rewards_read`,
 answered by the routes' own reader `readRewardRoute`
 ([agent API](agent-api.md#ui-read-pages)); no agent tool runs
 `/offers/simulate`.
@@ -909,7 +909,7 @@ that CHECK refuses (`exact` without both columns, a status that is not exact
 with both, or another status) is a store the schema never admits; the read
 refuses it (`reward_estimate_amount_invalid`, like a provider display section
 that fails validation) rather than serving a value nobody stored or an `exact`
-status with a reason. The route and `kogane.rewards.read` both run the read
+status with a reason. The route and `kogane_rewards_read` both run the read
 inside `catalogue`, so both answer `503 catalogue_read_failed` (a tool result
 with `isError: true` on `/mcp`). The CHECK admits a status that is not exact
 with one of the two columns set, which the writer never stores; such a row keeps

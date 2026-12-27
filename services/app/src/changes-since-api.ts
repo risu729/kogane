@@ -2,7 +2,7 @@
 // the store since an instant, per source (ADR 0127). Read-only, GET-only,
 // served under the reader authority every signed-in subject already has over
 // the evidence browser's GET routes. The answer is the application service's
-// (`readChangesSince`), the one an agent gets from `kogane.changes.since`
+// (`readChangesSince`), the one an agent gets from `kogane_changes_since`
 // under its own grant, so a route and an agent read one answer. It changes
 // nothing.
 import { ERROR_STATUS, type Grant } from "../../../packages/application/src/index";

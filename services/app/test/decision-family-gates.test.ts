@@ -1,4 +1,4 @@
-// `kogane.command.approve` and `.commit` derive the capability a plan's kind
+// `kogane_command_approve` and `.commit` derive the capability a plan's kind
 // needs from `DECISION_FAMILIES` instead of three spelled-out comparisons.
 // This freezes the function it replaced and proves the derived one answers
 // exactly as before for every change kind, malformed kinds, and both tools.
@@ -60,7 +60,7 @@ describe("the decision tools' capability gate is unchanged", () => {
     expect([...EXECUTABLE_DECISION_CAPABILITIES]).toEqual(LEGACY_EXECUTABLE_DECISION_CAPABILITIES);
   });
 
-  for (const tool of ["kogane.command.approve", "kogane.command.commit"])
+  for (const tool of ["kogane_command_approve", "kogane_command_commit"])
     it(`${tool} requires the same capability, or refuses with the same code, for every kind`, () => {
       for (const kind of KINDS)
         expect([tool, kind, outcome(decisionCapabilityFor, kind)]).toEqual([

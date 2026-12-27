@@ -1,4 +1,4 @@
-// `kogane.context.open`: fix the set of versions an answer is computed from.
+// `kogane_context_open`: fix the set of versions an answer is computed from.
 //
 // Contexts are not stored. `contextId` is the canonical digest of the context
 // manifest itself (`canonical-json-v1`, packages/domain), so:

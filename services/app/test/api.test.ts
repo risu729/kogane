@@ -1,3 +1,4 @@
+import { operationOfTool } from "../../../packages/application/src/index";
 import { env, SELF } from "cloudflare:test";
 import { base64url, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -854,16 +855,21 @@ describe("authenticated read-only evidence", () => {
     ];
     for (const tool of tools) expect(isAgentToolName(tool), tool).toBe(true);
     for (const tool of [...tools, SCHEDULE_READ_TOOL]) {
-      const path = `/api/agent/v1/${tool.slice("kogane.".length)}`;
+      const path = `/api/agent/v1/${operationOfTool(tool)!}`;
       expect(classifyAgentPath(path), path).toBe(previousAgent(path));
       expect(classifyAgentPath(path), path).not.toBe("agent_unknown");
     }
     expect(classifyAgentPath(MCP_PATH)).toBe("mcp");
     // The revision is served on `/mcp` only, so its HTTP path is unknown.
-    for (const tool of [SCHEDULE_UPDATE_TOOL, "kogane.privatesecret", ""])
-      expect(classifyAgentPath(`/api/agent/v1/${tool.replace(/^kogane\./u, "")}`)).toBe(
-        "agent_unknown",
-      );
+    // A path names the operation, never the tool.
+    for (const rest of [
+      operationOfTool(SCHEDULE_UPDATE_TOOL)!,
+      "financial_query",
+      "kogane_financial_query",
+      "privatesecret",
+      "",
+    ])
+      expect(classifyAgentPath(`/api/agent/v1/${rest}`), rest).toBe("agent_unknown");
     const served: [string, string][] = [
       ["POST", `${OPS_PREFIX}/collections`],
       ["POST", `${OPS_PREFIX}/imports`],

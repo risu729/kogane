@@ -1,7 +1,7 @@
 // The identity pages (`GET /api/identity/<collection>`, docs/identity-operations.md):
 // the account and instrument mappings each source's current published
 // identity observations use, and the per-source coverage counts. The page and
-// `kogane.identity.read` (ADR 0081) read one function here; the route keeps
+// `kogane_identity_read` (ADR 0081) read one function here; the route keeps
 // only its query-parameter checks. Moved here from
 // `services/app/src/identity-api.ts` (ADR 0081 point 2), so no adapter holds
 // this SQL.

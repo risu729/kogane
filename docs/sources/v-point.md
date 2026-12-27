@@ -924,7 +924,7 @@ share this rule. No unrelated authentication codes or V Point Pay statuses are
 reclassified.
 
 If recovery remains unresolved, the owner can request the existing
-`kogane.ops.session.refresh` operation for the V Point connection through the
+`kogane_ops_session_refresh` operation for the V Point connection through the
 operations UI/API. It follows the same email challenge flow; it does not need
 a new public collector admin route, secret rotation or manually supplied cookie.
 Check that email handling completes and a new registered collection succeeds;

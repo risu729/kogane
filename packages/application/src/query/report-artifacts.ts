@@ -1,7 +1,7 @@
 // The report artifact catalogue's reads: the list, one artifact, its latest
 // calculation run, the restrictions on its inputs and its events. Moved here
 // from `services/app/src/reports-api.ts` (ADR 0081 point 2), so
-// `GET /api/v2/reports[/…]` and `kogane.reports.read` run the same SQL and no
+// `GET /api/v2/reports[/…]` and `kogane_reports_read` run the same SQL and no
 // MCP adapter holds any. The route keeps its query checks, the R2 reads and
 // the replayability decision.
 import type { EvidenceUseRestriction, Replayability } from "../../../domain/src/index";

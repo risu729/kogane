@@ -382,7 +382,7 @@ test("maintenance and native jobs consume the same actual writesPerDay budget", 
       "schedules.job.update",
       (audit) =>
         callDelegatedScheduleTool(
-          "kogane.schedules.job.update",
+          "kogane_schedules_job_update",
           body,
           app,
           { ok: true, principal: p },

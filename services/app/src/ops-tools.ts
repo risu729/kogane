@@ -55,13 +55,13 @@ import {
 import { mcpInputSchema } from "./mcp-input-schema";
 
 export const OPS_TOOL_NAMES = [
-  "kogane.ops.collection.request",
-  "kogane.ops.import.request",
-  "kogane.ops.replay.request",
-  "kogane.ops.projection.request",
-  "kogane.ops.session.refresh",
-  "kogane.ops.operation.get",
-  "kogane.ops.operation.list",
+  "kogane_ops_collection_request",
+  "kogane_ops_import_request",
+  "kogane_ops_replay_request",
+  "kogane_ops_projection_request",
+  "kogane_ops_session_refresh",
+  "kogane_ops_operation_get",
+  "kogane_ops_operation_list",
 ] as const;
 export type OpsToolName = (typeof OPS_TOOL_NAMES)[number];
 
@@ -86,15 +86,15 @@ const READ_HINTS = { readOnlyHint: true, destructiveHint: false, openWorldHint: 
 
 export const OPS_MCP_TOOLS = [
   {
-    name: "kogane.ops.collection.request",
+    name: "kogane_ops_collection_request",
     title: "Request collection of a declared source",
     description:
-      "Record a request to collect a declared source over a date window. Accepted means the request is stored, not that a provider was contacted; the collector runs it later. A source with several accounts has one job for each: name the job (its id in kogane.schedules.read) in `job`, or the request is refused as target_ambiguous. Before requesting, read the source's past history: its collection quality (kogane.collection-quality.read with the source), its schedule, next alarm, recent occurrences and held execution leases (kogane.schedules.read), its maintenance windows (kogane.schedules.maintenance.read), and earlier requests (kogane.ops.operation.list with kind collection, whose summaries name the source and status, then kogane.ops.operation.get for one; both read every principal's requests). Do not request while the source's alarm is due, its maintenance window is on, a lease is held or an earlier request has not finished, and when its latest runs failed, find the cause before requesting again.",
+      "Record a request to collect a declared source over a date window. Accepted means the request is stored, not that a provider was contacted; the collector runs it later. A source with several accounts has one job for each: name the job (its id in kogane_schedules_read) in `job`, or the request is refused as target_ambiguous. Before requesting, read the source's past history: its collection quality (kogane_collection-quality_read with the source), its schedule, next alarm, recent occurrences and held execution leases (kogane_schedules_read), its maintenance windows (kogane_schedules_maintenance_read), and earlier requests (kogane_ops_operation_list with kind collection, whose summaries name the source and status, then kogane_ops_operation_get for one; both read every principal's requests). Do not request while the source's alarm is due, its maintenance window is on, a lease is held or an earlier request has not finished, and when its latest runs failed, find the cause before requesting again.",
     inputSchema: mcpInputSchema(collectionSchema),
     annotations: REQUEST_HINTS,
   },
   {
-    name: "kogane.ops.import.request",
+    name: "kogane_ops_import_request",
     title: "Request re-registration of a persisted run",
     description:
       "Record a request to re-register an already persisted run of a declared source. Names a run identifier, never a storage key; it re-reads what is stored and never re-collects from the provider.",
@@ -102,7 +102,7 @@ export const OPS_MCP_TOOLS = [
     annotations: REQUEST_HINTS,
   },
   {
-    name: "kogane.ops.replay.request",
+    name: "kogane_ops_replay_request",
     title: "Request a replay at a fixed parser release",
     description:
       "Record a replay plan for a scope at one registered parser release. The evidence in range is fixed when the plan is stored, so evidence collected afterwards is not pulled into this replay. Its results are published as an ordinary parse publishes them, replacing older parser versions; a release that is not deployed is refused. Evidence already parsed at that version is not parsed again.",
@@ -110,7 +110,7 @@ export const OPS_MCP_TOOLS = [
     annotations: REQUEST_HINTS,
   },
   {
-    name: "kogane.ops.projection.request",
+    name: "kogane_ops_projection_request",
     title: "Request a read-model rebuild",
     description:
       "Record a request to rebuild the read model from valid inputs. A rebuild creates a new snapshot; it never deletes a database, a bucket or stored evidence.",
@@ -118,7 +118,7 @@ export const OPS_MCP_TOOLS = [
     annotations: REQUEST_HINTS,
   },
   {
-    name: "kogane.ops.session.refresh",
+    name: "kogane_ops_session_refresh",
     title: "Request a session refresh for one source",
     description:
       "Ask the party that holds a source's credentials to renew its session. Never returns or accepts a credential. When the source policy needs a person the operation is stored as waiting_for_human. For an unattended source, the collector renews the session itself and may log in once: SBI VC runs its keepalive and, if that fails, one passkey login, at most one forced login per hour whoever asks.",
@@ -126,7 +126,7 @@ export const OPS_MCP_TOOLS = [
     annotations: REQUEST_HINTS,
   },
   {
-    name: "kogane.ops.operation.get",
+    name: "kogane_ops_operation_get",
     title: "Read the progress of one accepted operation",
     description:
       "Report the stored stage progress and failure code of one accepted operation, whichever principal requested it (the operator in the browser or any MCP client). Stages nobody has reported are pending: enqueued work is never reported as done.",
@@ -134,10 +134,10 @@ export const OPS_MCP_TOOLS = [
     annotations: READ_HINTS,
   },
   {
-    name: "kogane.ops.operation.list",
+    name: "kogane_ops_operation_list",
     title: "List accepted operations",
     description:
-      "List one page of every accepted operation, whichever principal requested it (the operator in the browser or any MCP client), newest first, as summaries without stages or execution (ADR 0086). Filter by kind or status; merge `next.arguments` into the same call for the next page until `next` is null (ADR 0128; `paging` says how the page ended, `nextCursor` is deprecated, a cursor naming no operation is 400 invalid_cursor). Each summary's status is the one kogane.ops.operation.get answers (a running collection, import or replay whose projected stage the READ projection covers reads completed); storedStatus is the stored status, and the status filter matches storedStatus, as each page's statusFilterMatches says, so a status=running page can hold rows whose status is completed. Follow one with kogane.ops.operation.get.",
+      "List one page of every accepted operation, whichever principal requested it (the operator in the browser or any MCP client), newest first, as summaries without stages or execution (ADR 0086). Filter by kind or status; merge `next.arguments` into the same call for the next page until `next` is null (ADR 0128; `paging` says how the page ended, `nextCursor` is deprecated, a cursor naming no operation is 400 invalid_cursor). Each summary's status is the one kogane_ops_operation_get answers (a running collection, import or replay whose projected stage the READ projection covers reads completed); storedStatus is the stored status, and the status filter matches storedStatus, as each page's statusFilterMatches says, so a status=running page can hold rows whose status is completed. Follow one with kogane_ops_operation_get.",
     inputSchema: mcpInputSchema(operationListSchema),
     annotations: READ_HINTS,
   },
@@ -165,25 +165,25 @@ export async function callOpsTool(
     const context = opsContext(env, caller.principal, audit);
     const argument: unknown = body ?? {};
     switch (name) {
-      case "kogane.ops.collection.request":
+      case "kogane_ops_collection_request":
         return await opsServices.collection(context, parseRequest(collectionSchema, argument));
-      case "kogane.ops.import.request":
+      case "kogane_ops_import_request":
         return await opsServices.import(context, parseRequest(importSchema, argument));
-      case "kogane.ops.replay.request":
+      case "kogane_ops_replay_request":
         return await opsServices.replay(context, parseRequest(replaySchema, argument));
-      case "kogane.ops.projection.request":
+      case "kogane_ops_projection_request":
         return await opsServices.projection(context, parseRequest(projectionSchema, argument));
-      case "kogane.ops.session.refresh":
+      case "kogane_ops_session_refresh":
         return await opsServices.sessionRefresh(
           context,
           parseRequest(sessionRefreshSchema, argument),
         );
-      case "kogane.ops.operation.get":
+      case "kogane_ops_operation_get":
         return await opsServices.operation(
           context,
           parseRequest(operationIdSchema, argument).operationId,
         );
-      case "kogane.ops.operation.list":
+      case "kogane_ops_operation_list":
         return await opsServices.list(
           context,
           operationListQuery(parseRequest(operationListSchema, argument)),
@@ -202,13 +202,13 @@ export async function callOpsTool(
 }
 
 const DELEGATED_OPS_CAPABILITIES: Readonly<Record<OpsToolName, DelegationCapability>> = {
-  "kogane.ops.collection.request": "operations.collection.request",
-  "kogane.ops.import.request": "operations.import.request",
-  "kogane.ops.replay.request": "operations.replay.request",
-  "kogane.ops.projection.request": "operations.projection.request",
-  "kogane.ops.session.refresh": "operations.session.refresh",
-  "kogane.ops.operation.get": "operations.read",
-  "kogane.ops.operation.list": "operations.read",
+  kogane_ops_collection_request: "operations.collection.request",
+  kogane_ops_import_request: "operations.import.request",
+  kogane_ops_replay_request: "operations.replay.request",
+  kogane_ops_projection_request: "operations.projection.request",
+  kogane_ops_session_refresh: "operations.session.refresh",
+  kogane_ops_operation_get: "operations.read",
+  kogane_ops_operation_list: "operations.read",
 };
 export const EXECUTABLE_OPS_CAPABILITIES = [
   "operations.import.request",
@@ -243,7 +243,7 @@ export function delegatedOpsTools(resolution: DelegationResolution) {
             DELEGATED_OPS_CAPABILITIES[tool.name],
           ),
       ).map((tool) =>
-        tool.name === "kogane.ops.collection.request"
+        tool.name === "kogane_ops_collection_request"
           ? {
               ...tool,
               inputSchema: mcpInputSchema(delegatedCollectionSchema),
@@ -251,7 +251,7 @@ export function delegatedOpsTools(resolution: DelegationResolution) {
                 tool.description +
                 " Requires prepare then exact confirmation; external collection cannot be undone.",
             }
-          : tool.name === "kogane.ops.session.refresh"
+          : tool.name === "kogane_ops_session_refresh"
             ? {
                 ...tool,
                 inputSchema: mcpInputSchema(delegatedSessionSchema),
@@ -310,11 +310,11 @@ export async function callDelegatedOpsTool(
       !(EXECUTABLE_OPS_CAPABILITIES as readonly string[]).includes(DELEGATED_OPS_CAPABILITIES[name])
     )
       throw new DelegatedOperationError("operation_not_delegable");
-    if (name === "kogane.ops.collection.request" || name === "kogane.ops.session.refresh") {
+    if (name === "kogane_ops_collection_request" || name === "kogane_ops_session_refresh") {
       const parsed = parseRequest<
         z.infer<typeof delegatedCollectionSchema> | z.infer<typeof delegatedSessionSchema>
       >(
-        name === "kogane.ops.collection.request"
+        name === "kogane_ops_collection_request"
           ? delegatedCollectionSchema
           : delegatedSessionSchema,
         body ?? {},
@@ -323,7 +323,7 @@ export async function callDelegatedOpsTool(
         throw new HttpError(400, "target_missing", ["source"]);
       const { step, confirmationDigest, ...request } = parsed;
       if (step === "prepare" && confirmationDigest) throw new HttpError(400, "invalid_request");
-      const kind = name === "kogane.ops.collection.request" ? "collection" : "session-refresh";
+      const kind = name === "kogane_ops_collection_request" ? "collection" : "session-refresh";
       if (step === "confirm") {
         if (!confirmationDigest) throw new DelegatedOperationError("confirmation_required");
         const operationId = await operationIdFor(kind, principal.id, request.idempotencyKey);
@@ -416,11 +416,11 @@ export async function callDelegatedOpsTool(
         intent,
         confirmationDigest!,
       );
-      return await (name === "kogane.ops.collection.request"
+      return await (name === "kogane_ops_collection_request"
         ? opsServices.collection(context, request as z.infer<typeof collectionSchema>)
         : opsServices.sessionRefresh(context, request));
     }
-    if (name === "kogane.ops.operation.get") {
+    if (name === "kogane_ops_operation_get") {
       const input = parseRequest(operationIdSchema, body ?? {});
       // Reads are whole-store (ADR 0086, owner 2026-11-08 04:21 UTC): the row
       // may be any principal's. Its source is resolved first so that a
@@ -436,7 +436,7 @@ export async function callDelegatedOpsTool(
         throw new HttpError(400, "target_missing");
       return await opsServices.operation(context, input.operationId);
     }
-    if (name === "kogane.ops.operation.list") {
+    if (name === "kogane_ops_operation_list") {
       const input = parseRequest(operationListSchema, body ?? {});
       // The page is every principal's requests, of any source; a principal
       // scoped to fewer sources or accounts would be shown rows outside its
@@ -445,7 +445,7 @@ export async function callDelegatedOpsTool(
         throw new HttpError(400, "target_missing");
       return await opsServices.list(context, operationListQuery(input));
     }
-    if (name === "kogane.ops.import.request") {
+    if (name === "kogane_ops_import_request") {
       const input = parseRequest(importSchema, body ?? {});
       if (!sourceAllowed(principal, input.source))
         throw new HttpError(400, "target_missing", ["source"]);
@@ -456,7 +456,7 @@ export async function callDelegatedOpsTool(
       });
       return await opsServices.import(context, input);
     }
-    if (name === "kogane.ops.replay.request") {
+    if (name === "kogane_ops_replay_request") {
       const input = parseRequest(replaySchema, body ?? {});
       if (!sourceAllowed(principal, input.scope.source))
         throw new HttpError(400, "target_missing", ["scope.source"]);

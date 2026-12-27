@@ -3,7 +3,7 @@
 // the `カード照合` page (docs/card-settlements.md, Debit account per card;
 // ADR 0114). Operator-only, like the candidate list it sits beside. The
 // answer is the application service's (`reviewCardDebitAccounts`), the one an
-// agent gets from `kogane.card-settlements.debit-accounts` under its own
+// agent gets from `kogane_card-settlements_debit-accounts` under its own
 // grant, so a page and an agent read one answer. It plans, approves and
 // commits nothing. `?view=upcoming` is the `次回の引落` section: each card's
 // next bill and whether its debit account's reported balance covers it

@@ -26,7 +26,7 @@ import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import { explain } from "../../read-model/test/card-usage-plan.ts";
 import { validChangesSince } from "../../observation-shared/src/changes-since-contract.ts";
 import { fullGrant, type Grant } from "../src/grants.ts";
-import { OPERATION_CATALOGUE, type OperationName } from "../src/operation-path/catalogue.ts";
+import { OPERATION_CATALOGUE, operationOfTool } from "../src/operation-path/catalogue.ts";
 import {
   CHANGES_SINCE_EVENTS_SQL,
   CHANGES_SINCE_HANDLER_CAPABILITIES,
@@ -856,7 +856,7 @@ describe("against the base tables on random stores", () => {
 describe("handlers", () => {
   test("each handler's capability is its read tool's catalogue capability, and the tool exists", () => {
     for (const [name, handler] of Object.entries(CHANGES_SINCE_HANDLERS)) {
-      const operation = handler.tool.slice("kogane.".length) as OperationName;
+      const operation = operationOfTool(handler.tool)!;
       expect(Object.hasOwn(OPERATION_CATALOGUE, operation)).toBe(true);
       expect({ name, capability: OPERATION_CATALOGUE[operation].capability }).toEqual({
         name,

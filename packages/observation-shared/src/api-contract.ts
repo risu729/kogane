@@ -577,7 +577,7 @@ export interface BalanceHistoryPage {
 
 /**
  * How much a balance read answers per row (ADR 0123): `summary`, one short
- * line per row (the default of the routes and of `kogane.balances.read`), or
+ * line per row (the default of the routes and of `kogane_balances_read`), or
  * `full`, the row with its whole provenance. The rows, their order, the page,
  * its cursor, the coverage and the subtotals are the same under both.
  */
@@ -687,7 +687,7 @@ export interface BalanceHistorySummaryPage extends Omit<
 
 // ── cash per account (ADR 0123, amendment 2026-11-20) ───────────────────
 //
-// `/api/v2/balances/cash` and `kogane.balances.read` `view: cash`: the
+// `/api/v2/balances/cash` and `kogane_balances_read` `view: cash`: the
 // latest cash measurements of the published snapshot, one line per account,
 // with exact subtotals per unit and per source. No unit is added to another,
 // nothing is valued, and there is no net worth.
@@ -889,7 +889,7 @@ export interface CashPerAccountPage {
 }
 
 /**
- * `GET /api/balances` (the v1 grouped list, `kogane.observations.list`
+ * `GET /api/balances` (the v1 grouped list, `kogane_observations_list`
  * `{kind: "balances"}`) as its route answers it in full: up to 500 latest
  * grouped balances from `latestOffset` and up to 500 history rows from
  * `offset`, with that bound's coverage.
@@ -909,7 +909,7 @@ export interface BalanceListPage {
 /**
  * At most this many lines of each list on one summary page of
  * `GET /api/balances` (ADR 0123, amendment of 2026-11-20), the default page of
- * `kogane.balances.read`'s summary.
+ * `kogane_balances_read`'s summary.
  */
 export const BALANCE_LIST_SUMMARY_LINES = 10;
 /**
@@ -960,7 +960,7 @@ export interface BalanceListLatestLine extends BalanceSummaryLine {
 }
 
 /**
- * The summary detail of `GET /api/balances` and `kogane.observations.list`
+ * The summary detail of `GET /api/balances` and `kogane_observations_list`
  * `{kind: "balances"}` (ADR 0123, amendment of 2026-11-20): the first lines
  * of each list of the full answer, latest and history taken in turn, up to
  * `BALANCE_LIST_SUMMARY_LINES` each and `BALANCE_LIST_SUMMARY_BYTES` in all.
@@ -1019,7 +1019,7 @@ export const OVERVIEW_LINE_FAILURE_CODES = 3;
 
 /**
  * The schema version of a UI page read's tool answer, `{ schemaVersion, data }`
- * (`kogane.store.read` and its siblings, ADR 0081): the envelope the overview
+ * (`kogane_store_read` and its siblings, ADR 0081): the envelope the overview
  * summary's byte budget measures.
  */
 export const PAGE_READ_SCHEMA_VERSION = "kogane-page-read-v1";
@@ -1039,7 +1039,7 @@ export interface OverviewOmitted<Status extends string> {
 }
 
 /**
- * The summary detail of `GET /api/overview` and `kogane.store.read`
+ * The summary detail of `GET /api/overview` and `kogane_store_read`
  * `{view: overview}` (ADR 0123, amendment 2026-11-19): the counts and the
  * coverage as the full answer has them, the sources as their artifact counts
  * (sources with the same count share one line), and the fetch and parse run

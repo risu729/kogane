@@ -4,7 +4,7 @@
 // (docs/card-settlements.md, Statements without a candidate). Operator-only,
 // like the candidate list it sits beside. The answer is the application
 // service's (`reviewUnmatchedCardStatements`), the one an agent gets from
-// `kogane.card-settlements.unmatched` under its own grant, so a page and an
+// `kogane_card-settlements_unmatched` under its own grant, so a page and an
 // agent read one page of one read. It plans, approves and commits nothing.
 import { ERROR_STATUS } from "../../../packages/application/src/index";
 import {

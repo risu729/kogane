@@ -1,6 +1,6 @@
 // The tools of the agent API, bound to this Worker's read model: the six
-// that are always served, `kogane.purchases.explain` while the deployment
-// serves card purchase recognition, and `kogane.reconstructed-state.read`
+// that are always served, `kogane_purchases_explain` while the deployment
+// serves card purchase recognition, and `kogane_reconstructed-state_read`
 // while it serves the reconstructed state.
 //
 // There is exactly one implementation of each: the HTTP route, the MCP
@@ -63,25 +63,25 @@ import { catalogueTool } from "./read";
 
 /** The tools every configured deployment serves. */
 export const AGENT_TOOL_NAMES = [
-  "kogane.capabilities",
-  "kogane.context.open",
-  "kogane.financial.query",
-  "kogane.explain",
-  "kogane.reconcile.propose",
-  "kogane.instruments.candidates",
+  "kogane_capabilities",
+  "kogane_context_open",
+  "kogane_financial_query",
+  "kogane_explain",
+  "kogane_reconcile_propose",
+  "kogane_instruments_candidates",
 ] as const;
 /**
  * Served only while the deployment serves card purchase recognition (the
  * `cardPurchaseRecognition` capability): otherwise its path is 404 and its
  * MCP name is `unknown_tool`, as the operator route is absent.
  */
-export const PURCHASES_TOOL_NAME = "kogane.purchases.explain";
+export const PURCHASES_TOOL_NAME = "kogane_purchases_explain";
 /**
  * Served only while the deployment serves the reconstructed state (the
  * `reconstructedStateOnDate` capability), like its GET route: otherwise its
  * path is 404 and its MCP name is `unknown_tool`.
  */
-export const RECONSTRUCTED_STATE_TOOL_NAME = "kogane.reconstructed-state.read";
+export const RECONSTRUCTED_STATE_TOOL_NAME = "kogane_reconstructed-state_read";
 export type AgentToolName =
   | (typeof AGENT_TOOL_NAMES)[number]
   | typeof PURCHASES_TOOL_NAME
@@ -181,7 +181,7 @@ async function resultRef(value: unknown): Promise<string> {
 /** The tools of this file that only read: each runs as its route does, in `catalogue`. */
 type AgentReadToolName = Exclude<
   AgentToolName,
-  ReadToolName | PageReadToolName | "kogane.reconcile.propose"
+  ReadToolName | PageReadToolName | "kogane_reconcile_propose"
 >;
 
 export async function callTool(
@@ -193,7 +193,7 @@ export async function callTool(
   if (isPageReadToolName(name)) return callPageReadTool(name, body, context.env, context.grant);
   // A proposal writes: a store failure there is not a read's, and stays the
   // Worker's `500 internal_error`.
-  if (name === "kogane.reconcile.propose") return proposeTool(body, context);
+  if (name === "kogane_reconcile_propose") return proposeTool(body, context);
   // Every other tool here reads, and a store failure inside its read is its
   // route's `503 catalogue_read_failed`, answered as the tool's result.
   return catalogueTool(() => agentRead(name, body, context));
@@ -221,7 +221,7 @@ async function agentRead(
   context: ToolContext,
 ): Promise<ToolResult> {
   switch (name) {
-    case "kogane.capabilities": {
+    case "kogane_capabilities": {
       if (body !== undefined && body !== null && Object.keys(body as object).length > 0)
         return failure("unsupported_semantics", "capabilities", ["body"]);
       return {
@@ -237,7 +237,7 @@ async function agentRead(
         ),
       };
     }
-    case "kogane.context.open": {
+    case "kogane_context_open": {
       const parsed = parseOpenBody(body);
       if (!parsed.ok) return failure(parsed.code, "context.open", parsed.refs);
       const records = await context.reader.contextRecords();
@@ -258,12 +258,12 @@ async function agentRead(
         },
       };
     }
-    case "kogane.financial.query": {
+    case "kogane_financial_query": {
       const parsed = parseQueryRequest(body);
       if (!parsed.ok) return failure(parsed.code, "financial.query", parsed.refs);
       return queryResponse(context, parsed.value);
     }
-    case "kogane.explain": {
+    case "kogane_explain": {
       const parsed = parseExplainRequest(body);
       if (!parsed.ok) return failure(parsed.code, "explain", parsed.refs);
       const records = await context.reader.contextRecords();
@@ -280,7 +280,7 @@ async function agentRead(
       if (!outcome.ok) return { status: ERROR_STATUS[outcome.error.code], body: outcome.error };
       return { status: 200, body: outcome.graph };
     }
-    case "kogane.instruments.candidates": {
+    case "kogane_instruments_candidates": {
       // The candidate review of the identity page, under this caller's grant:
       // the capability, the perimeter, the bounds and the page are the
       // application service's. It reads only; the commands a candidate names
@@ -295,7 +295,7 @@ async function agentRead(
       if (!outcome.ok) return { status: ERROR_STATUS[outcome.error.code], body: outcome.error };
       return { status: 200, body: outcome.review };
     }
-    case "kogane.purchases.explain": {
+    case "kogane_purchases_explain": {
       // Whether the deployment serves it is the transport's question (it
       // needs the store's schema); everything else — the capability, the
       // perimeter, the bounds, the view and what a candidate may carry — is
@@ -310,7 +310,7 @@ async function agentRead(
       if (!outcome.ok) return { status: ERROR_STATUS[outcome.error.code], body: outcome.error };
       return { status: 200, body: outcome.explanation };
     }
-    case "kogane.reconstructed-state.read": {
+    case "kogane_reconstructed-state_read": {
       // The GET route's own service: the request rules, the grant, the bounds
       // and the refusal codes are decided there, once for both transports.
       // The refusal keeps the route's status; its code is the first ref.

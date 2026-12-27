@@ -3,7 +3,7 @@
 // runs and observation rows were recorded in the store at or after `since`,
 // by closed state, with the newest times and the ids the existing reads take,
 // and the event revisions recorded since. `GET /api/v2/changes` and
-// `kogane.changes.since` both call `readChangesSince` and nothing else, so a
+// `kogane_changes_since` both call `readChangesSince` and nothing else, so a
 // route and an agent read one answer (ADR 0081 point 2).
 //
 // It reads, and nothing else (INV07). Closed codes, counts, times and ids
@@ -14,7 +14,7 @@
 // - The grant decides first: `records.read` over the whole store, refused
 //   before the request is checked or anything is read. `runs` and `captures`
 //   also need `evidence.read`, the capability of their handler
-//   (`kogane.evidence.read`); without it those sections are `unauthorized`
+//   (`kogane_evidence_read`); without it those sections are `unauthorized`
 //   and their tables are not read.
 // - "New" is "recorded at or after `since`": a fetch run by its first
 //   recording, a capture with its run, a parse run by its parse time, an

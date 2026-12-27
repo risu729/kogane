@@ -62,18 +62,18 @@ describe("the measure argument", () => {
   it.each([
     [
       "/api/filter-options?kind=balances",
-      "kogane.store.read",
+      "kogane_store_read",
       { view: "filter-options", kind: "balances" },
     ],
-    ["/api/balances?detail=full", "kogane.observations.list", { kind: "balances", detail: "full" }],
+    ["/api/balances?detail=full", "kogane_observations_list", { kind: "balances", detail: "full" }],
     [
       "/api/v2/balances/latest?detail=full",
-      "kogane.balances.read",
+      "kogane_balances_read",
       { view: "latest", detail: "full" },
     ],
     [
       "/api/v2/balances/history?detail=full",
-      "kogane.balances.read",
+      "kogane_balances_read",
       { view: "history", detail: "full" },
     ],
   ])("filters %s and its tool alike", async (route, tool, args) => {
@@ -89,7 +89,7 @@ describe("the measure argument", () => {
 
   it("filters the query on the tool, and on its route as `view`", async () => {
     for (const measure of MEASURES) {
-      const overMcp = await page.mcp("kogane.financial.query", {
+      const overMcp = await page.mcp("kogane_financial_query", {
         intent: "reported-state",
         filters: { measure },
       });
@@ -99,7 +99,7 @@ describe("the measure argument", () => {
       for (const body of [overMcp.body, overRoute.body])
         expect(metricsIn((body as any).result.data), measure).toEqual([metricOf[measure]]);
     }
-    const old = await page.mcp("kogane.financial.query", {
+    const old = await page.mcp("kogane_financial_query", {
       intent: "reported-state",
       filters: { view: "balances" },
     });
@@ -111,7 +111,7 @@ describe("the measure argument", () => {
 
   it("opens a context on `measure`, and names the old filter it refuses", async () => {
     const open = (filters: Record<string, string>) =>
-      page.mcp("kogane.context.open", { query: { intent: "reported-state", filters } });
+      page.mcp("kogane_context_open", { query: { intent: "reported-state", filters } });
     expect((await open({ measure: "balances" })).isError).toBe(false);
     const old = await open({ view: "balances" });
     expect(old.body).toMatchObject({ code: "unsupported_semantics", refs: ["filter:view"] });

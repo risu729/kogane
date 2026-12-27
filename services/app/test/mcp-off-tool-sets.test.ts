@@ -8,6 +8,7 @@
 // once: `refused` for a 4xx, `failed` for the 5xx `command_executor_unavailable`
 // (ADR 0064); the Processor is never reached. This file pins answers; it does
 // not decide them. Synthetic identities and configuration only.
+import { operationOfTool } from "../../../packages/application/src/index";
 import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,30 +18,30 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 const APP_AUDIENCE = "fixture-audience";
 const MCP_AUDIENCE = "fixture-mcp-audience";
 const COMMAND_TOOLS = [
-  "kogane.command.plan",
-  "kogane.command.simulate",
-  "kogane.command.operation.get",
-  "kogane.command.approve",
-  "kogane.command.commit",
+  "kogane_command_plan",
+  "kogane_command_simulate",
+  "kogane_command_operation_get",
+  "kogane_command_approve",
+  "kogane_command_commit",
 ];
 const OPS_TOOLS = [
-  "kogane.ops.collection.request",
-  "kogane.ops.import.request",
-  "kogane.ops.replay.request",
-  "kogane.ops.projection.request",
-  "kogane.ops.session.refresh",
-  "kogane.ops.operation.get",
-  "kogane.ops.operation.list",
+  "kogane_ops_collection_request",
+  "kogane_ops_import_request",
+  "kogane_ops_replay_request",
+  "kogane_ops_projection_request",
+  "kogane_ops_session_refresh",
+  "kogane_ops_operation_get",
+  "kogane_ops_operation_list",
 ];
 /** Dispatched only while `SCHEDULES_ENABLED` is on. */
 const SCHEDULE_GATED_TOOLS = [
-  "kogane.schedules.maintenance.read",
-  "kogane.schedules.maintenance.update",
-  "kogane.schedules.lease.release",
-  "kogane.schedules.read",
+  "kogane_schedules_maintenance_read",
+  "kogane_schedules_maintenance_update",
+  "kogane_schedules_lease_release",
+  "kogane_schedules_read",
 ];
 /** Dispatched whatever the switches say; the adapter refuses. */
-const SCHEDULE_ADAPTER_TOOLS = ["kogane.schedules.job.update"];
+const SCHEDULE_ADAPTER_TOOLS = ["kogane_schedules_job_update"];
 
 let keys: Awaited<ReturnType<typeof generateKeyPair>>;
 let jwks: { keys: unknown[] };
@@ -139,7 +140,7 @@ async function recorded(): Promise<{ operation: string; result: string }[]> {
   return rows.results;
 }
 const recordedAs = (names: string[], result: "refused" | "failed") =>
-  names.map((name) => ({ operation: name.slice("kogane.".length), result }));
+  names.map((name) => ({ operation: operationOfTool(name)!, result }));
 const refusedAs = (names: string[]) => recordedAs(names, "refused");
 
 async function expectUnknown(name: string, configuration: Record<string, unknown>) {
@@ -188,7 +189,7 @@ describe("a tool set that is off on /mcp", () => {
   it("no Processor binding with SCHEDULES_ENABLED on: the two schedule writes are not listed and answer schedules_disabled; the reads and the lease release are listed", async () => {
     const configuration = { SCHEDULES_ENABLED: "true" };
     const names = await listed(configuration);
-    const writes = [...SCHEDULE_ADAPTER_TOOLS, "kogane.schedules.maintenance.update"];
+    const writes = [...SCHEDULE_ADAPTER_TOOLS, "kogane_schedules_maintenance_update"];
     for (const name of writes) expect(names).not.toContain(name);
     for (const name of SCHEDULE_GATED_TOOLS.filter((name) => !writes.includes(name)))
       expect(names).toContain(name);

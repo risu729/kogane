@@ -1,5 +1,5 @@
 // The wire shape of `GET /api/v2/card-purchases`, and of the same page as the
-// agent API's `kogane.purchases.explain` returns it (its `data`, without the
+// agent API's `kogane_purchases_explain` returns it (its `data`, without the
 // review affordances). Shape only: the client never recalculates a figure, and
 // a response that adds a combined total, calls a settlement a purchase expense
 // or claims complete history is refused rather than displayed.
@@ -383,7 +383,7 @@ export function validCardPurchasePage(value: unknown): value is CardPurchasePage
 }
 
 /**
- * The `data` of `kogane.purchases.explain`: the same page, whose candidates
+ * The `data` of `kogane_purchases_explain`: the same page, whose candidates
  * carry every fact and neither `actions` nor `relation`.
  */
 export function validAgentCardPurchasePage(value: unknown): value is AgentCardPurchasePage {

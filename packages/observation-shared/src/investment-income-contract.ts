@@ -32,7 +32,7 @@ export const DIVIDEND_TOTALS = ["gross", "tax", "net"] as const;
 export const SALE_TOTALS = ["proceeds", "gainBeforeTax"] as const;
 
 interface PaymentBase {
-  /** One observation of the row; `kogane.observations.get` reads it. */
+  /** One observation of the row; `kogane_observations_get` reads it. */
   ref: string;
   /** The provider's `dispositionDate` of a dividend, the contract date of a sale. */
   date: string;

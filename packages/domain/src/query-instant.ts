@@ -1,4 +1,4 @@
-// An instant as a read's time filter takes it (`kogane.changes.since`'s
+// An instant as a read's time filter takes it (`kogane_changes_since`'s
 // `since`, the activity list's `since` and `before`): a date, a time to the
 // minute or the second with at most three fraction digits, and a zone (`Z`
 // or an offset up to ±23:59). No bare date, no local time.

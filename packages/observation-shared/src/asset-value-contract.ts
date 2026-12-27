@@ -56,7 +56,7 @@ export interface AssetValueRate {
 }
 
 interface AssetValueLineBase {
-  /** The observation it came from; `kogane.observations.get` reads it. */
+  /** The observation it came from; `kogane_observations_get` reads it. */
   ref: string;
   source: string;
   account: string;

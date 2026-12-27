@@ -6,8 +6,8 @@
 // so both were adopted and every reader of the adopted set added both
 // amounts. Each reader is checked here over the published snapshot the
 // Processor's own job builds: the latest page and its known-assets subtotal,
-// `kogane.balances.read`, and `holdings` over `/api/v2/query` and
-// `kogane.financial.query`.
+// `kogane_balances_read`, and `holdings` over `/api/v2/query` and
+// `kogane_financial_query`.
 //
 // Every label, amount, date and id is synthetic; only the shapes mirror what
 // providers report.
@@ -185,7 +185,7 @@ interface Holdings {
 async function holdings(): Promise<Holdings> {
   const served = await page.route("/api/v2/query?intent=holdings");
   expect(served.status).toBe(200);
-  const overMcp = await page.mcp("kogane.financial.query", { intent: "holdings" });
+  const overMcp = await page.mcp("kogane_financial_query", { intent: "holdings" });
   expect(overMcp.isError).toBe(false);
   const result = (served.body as { result: Holdings }).result;
   // The MCP tool answers from the same application service and the same snapshot.
@@ -240,8 +240,8 @@ describe("one account entity reached through two references", () => {
       completeness: "partial",
       reasons: ["unresolved:account_entity_shared"],
     });
-    // `kogane.balances.read` reads the same snapshot through the same service.
-    const overMcp = await page.mcp("kogane.balances.read", {
+    // `kogane_balances_read` reads the same snapshot through the same service.
+    const overMcp = await page.mcp("kogane_balances_read", {
       view: "latest",
       source: "smbc-bank",
       limit: 50,

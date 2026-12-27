@@ -1,4 +1,4 @@
-// `kogane.financial.query`'s paging refusals and budget stop (ADR 0128,
+// `kogane_financial_query`'s paging refusals and budget stop (ADR 0128,
 // amendment of 2026-11-22), on the three ways a caller reaches it: the route
 // (`GET /api/v2/query`), the agent HTTP path and `/mcp`. `financial-error-v1`
 // grew in place: a cursor this read did not issue is `400 invalid_cursor`,
@@ -66,8 +66,8 @@ function routePath(args: Record<string, unknown>): string {
 /** One call on each transport: status and body, `/mcp`'s error flag mapped onto its status. */
 async function everywhere(args: Record<string, unknown>) {
   const route = await page.route(routePath(args));
-  const http = await page.http("kogane.financial.query", args);
-  const mcp = await page.mcp("kogane.financial.query", args);
+  const http = await page.http("kogane_financial_query", args);
+  const mcp = await page.mcp("kogane_financial_query", args);
   return [
     { via: "route", status: route.status, body: route.body as Record<string, any> },
     { via: "http", status: http.status, body: http.body as Record<string, any> },
@@ -75,7 +75,7 @@ async function everywhere(args: Record<string, unknown>) {
   ];
 }
 
-describe("kogane.financial.query refusals and budget stop, on every transport", () => {
+describe("kogane_financial_query refusals and budget stop, on every transport", () => {
   it("withholds a page whose continued call would pass maxRows: stoppedBy budget, next null", async () => {
     for (const answer of await everywhere({ intent: "activity", limit: HALF })) {
       const { via, body } = answer;
@@ -108,7 +108,7 @@ describe("kogane.financial.query refusals and budget stop, on every transport", 
   });
 
   it("refuses another query's cursor with 400 cursor_mismatch naming the arguments to repeat", async () => {
-    const first = await page.http("kogane.financial.query", { intent: "activity", limit: 1 });
+    const first = await page.http("kogane_financial_query", { intent: "activity", limit: 1 });
     const cursor = first.body.next.arguments.cursor as string;
     for (const args of [
       { intent: "reported-state", limit: 1, cursor },
@@ -126,7 +126,7 @@ describe("kogane.financial.query refusals and budget stop, on every transport", 
   });
 
   it("refuses a cursor whose pinned inputs moved with 410 context_expired", async () => {
-    const first = await page.http("kogane.financial.query", { intent: "activity", limit: 1 });
+    const first = await page.http("kogane_financial_query", { intent: "activity", limit: 1 });
     const cursor = first.body.next.arguments.cursor as string;
     // A newer publication moves the context's paging basis (ADR 0091).
     await parseOf("other-test");
@@ -140,8 +140,8 @@ describe("kogane.financial.query refusals and budget stop, on every transport", 
     }
   });
 
-  it("kogane.capabilities publishes each new code's remedy", async () => {
-    const answer = await page.http("kogane.capabilities", {});
+  it("kogane_capabilities publishes each new code's remedy", async () => {
+    const answer = await page.http("kogane_capabilities", {});
     expect(answer.status).toBe(200);
     const codes = new Map(
       (answer.body.errorCodes as { code: string; remedy: string }[]).map((entry) => [

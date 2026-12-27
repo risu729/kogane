@@ -78,11 +78,11 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("the カード照合 reads, walked by next.arguments alone", () => {
-  it("kogane.card-settlements.read: every review once across the 50-review page", async () => {
+  it("kogane_card-settlements_read: every review once across the 50-review page", async () => {
     const walk = await walkPages({
       first: {},
       call: async (args) => {
-        const body = await overMcp("kogane.card-settlements.read", args);
+        const body = await overMcp("kogane_card-settlements_read", args);
         expect(validCardSettlementReviewPage(body)).toBe(true);
         return body;
       },
@@ -93,11 +93,11 @@ describe("the カード照合 reads, walked by next.arguments alone", () => {
     expect(walk.items.map((item) => item.proposalId).sort()).toEqual([...candidateIds].sort());
   });
 
-  it("kogane.card-settlements.statements: every statement once across the 10-statement page", async () => {
+  it("kogane_card-settlements_statements: every statement once across the 10-statement page", async () => {
     const walk = await walkPages({
       first: {},
       call: async (args) => {
-        const body = await overMcp("kogane.card-settlements.statements", args);
+        const body = await overMcp("kogane_card-settlements_statements", args);
         expect(validCardSettlementStatementPage(body)).toBe(true);
         return body;
       },
@@ -108,11 +108,11 @@ describe("the カード照合 reads, walked by next.arguments alone", () => {
     expect(walk.items.map((item) => item.statementKey).sort()).toEqual([...statementKeys].sort());
   });
 
-  it("kogane.card-settlements.unmatched: every uncited statement once across the 50-statement page", async () => {
+  it("kogane_card-settlements_unmatched: every uncited statement once across the 50-statement page", async () => {
     const walk = await walkPages({
       first: {},
       call: async (args) => {
-        const body = await overMcp("kogane.card-settlements.unmatched", args);
+        const body = await overMcp("kogane_card-settlements_unmatched", args);
         expect(validUnmatchedCardStatementsReview(body)).toBe(true);
         return body;
       },
@@ -130,7 +130,7 @@ describe("the カード照合 reads, walked by next.arguments alone", () => {
     // with rows after it the next page is withheld (`stoppedBy: "budget"`),
     // never shown as the end.
     const deep = await page.direct(
-      "kogane.card-settlements.read",
+      "kogane_card-settlements_read",
       { offset: 0 },
       {
         scopes: { sources: "*", accounts: "*" },

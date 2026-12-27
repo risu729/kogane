@@ -1,5 +1,5 @@
 // The request rules of the reported state on a date, shared by
-// `GET /api/v2/reported-state` and the agent tool `kogane.reported-state.read`
+// `GET /api/v2/reported-state` and the agent tool `kogane_reported-state_read`
 // (ADR 0081 point 2): both adapters hand this service the same request body
 // (the route turns its query string into one) and answer its refusal with
 // the same status and closed code. The read is `queryDatedState`

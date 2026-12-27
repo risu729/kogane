@@ -159,7 +159,7 @@ owner, 2026-11-08 03:57 UTC). The pause ends by itself in either case:
   that was refused (never the login), and the next alarm after the vault item
   is updated logs in again;
 - a collection is requested through the operations API
-  (`POST /api/ops/v1/collections` or MCP `kogane.ops.collection.request`,
+  (`POST /api/ops/v1/collections` or MCP `kogane_ops_collection_request`,
   source `st-george`): one login, at most once per 24 hours whoever asks. A
   second refusal pauses again.
 

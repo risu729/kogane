@@ -15,9 +15,9 @@ import {
 import { READ_DETAILS } from "../../../packages/domain/src/read-detail.ts";
 
 /** On `/mcp` and, as `schedules.maintenance.read`, on `/api/agent/v1/*`. */
-export const SCHEDULE_READ_TOOL = "kogane.schedules.maintenance.read";
+export const SCHEDULE_READ_TOOL = "kogane_schedules_maintenance_read";
 /** On `/mcp` only: a browser session yields no delegation. */
-export const SCHEDULE_UPDATE_TOOL = "kogane.schedules.maintenance.update";
+export const SCHEDULE_UPDATE_TOOL = "kogane_schedules_maintenance_update";
 
 /** The tools exist exactly while the settings routes do (`SCHEDULES_ENABLED`). */
 export function schedulesServed(env: Pick<Env, "SCHEDULES_ENABLED">): boolean {
@@ -86,7 +86,7 @@ async function relayRead(
 }
 
 /**
- * `kogane.schedules.maintenance.read` for a grant, on either agent path. The
+ * `kogane_schedules_maintenance_read` for a grant, on either agent path. The
  * reader is the grant's principal, the caller the boundary verified; no
  * argument names one.
  */
@@ -135,7 +135,7 @@ function maintenanceSummaryOf(body: unknown, offset: number): ToolResult {
 }
 
 /**
- * `kogane.schedules.lease.release` on `/mcp` (ADR 0081 point 3): the schedules
+ * `kogane_schedules_lease_release` on `/mcp` (ADR 0081 point 3): the schedules
  * page's 停止した実行を解除 button exists as a tool, and refuses every call. Releasing a
  * lease asserts that its execution stopped before the server can tell from ten
  * minutes of heartbeat silence (ADR 0085), so the release stays R3, the
@@ -143,7 +143,7 @@ function maintenanceSummaryOf(body: unknown, offset: number): ToolResult {
  * reads no argument, relays nothing to the Processor and touches no store; the
  * call is recorded as refused under `schedules.lease.release` on `mcp`.
  */
-export const LEASE_RELEASE_TOOL = "kogane.schedules.lease.release";
+export const LEASE_RELEASE_TOOL = "kogane_schedules_lease_release";
 /** The one answer of the lease release tool: the delegation layer's code for an R3 operation. */
 export const LEASE_RELEASE_REFUSAL = "operation_not_delegable";
 const leaseReleaseSchema = z.strictObject({

@@ -1,4 +1,4 @@
-// `kogane.capabilities`: what this principal may ask for, in machine-readable
+// `kogane_capabilities`: what this principal may ask for, in machine-readable
 // form. It reports the grant the principal already holds — its own scope, its
 // own limits — and never the shape of what it cannot see: no source it is not
 // granted, no account list, and no count of either (addendum 10 section 3).

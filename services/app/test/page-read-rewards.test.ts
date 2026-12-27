@@ -1,4 +1,4 @@
-// `kogane.rewards.read` and `kogane.reported-holdings-change.read`
+// `kogane_rewards_read` and `kogane_reported-holdings-change_read`
 // (ADR 0081): the reward pages and the two-date holdings change over MCP
 // answer what their UI routes answer, through the routes' own readers.
 // Every programme, bucket, code and quantity is invented.
@@ -11,8 +11,8 @@ import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 import { seedRewardCapture } from "./reward-capture-fixture";
 
-const REWARDS = "kogane.rewards.read";
-const CHANGE = "kogane.reported-holdings-change.read";
+const REWARDS = "kogane_rewards_read";
+const CHANGE = "kogane_reported-holdings-change_read";
 const page = pageReadHarness("reward-read");
 
 /** One capture of the domestic positions container, recorded at `at`. */

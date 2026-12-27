@@ -1,4 +1,4 @@
-// `kogane.explain` over the served Worker reads the organization the
+// `kogane_explain` over the served Worker reads the organization the
 // observation detail route reads, so a mapped observation's graph has its
 // adopted-claim and identity-decision levels (ADR 0081 amendment 2026-11-21).
 // A synthetic store: nothing here is a real account, name, amount or token.
@@ -107,7 +107,7 @@ async function mcpExplain(ref: string, depth?: number): Promise<Graph> {
     jsonrpc: "2.0",
     id: 1,
     method: "tools/call",
-    params: { name: "kogane.explain", arguments: depth ? { ref, depth } : { ref } },
+    params: { name: "kogane_explain", arguments: depth ? { ref, depth } : { ref } },
   });
   const message = (await response.json()) as {
     result: { isError?: boolean; structuredContent: Graph };

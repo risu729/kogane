@@ -83,7 +83,7 @@ describe("card purchase candidates contract", () => {
   });
 });
 
-// The same page as `kogane.purchases.explain` hands it to an agent: every
+// The same page as `kogane_purchases_explain` hands it to an agent: every
 // fact of a candidate, and neither the actions an operator may take nor the
 // payload a review plans.
 describe("card purchase candidates as an agent reads them", () => {

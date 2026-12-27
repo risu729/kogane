@@ -142,7 +142,7 @@ const rpcBody = (method: string, params: unknown) => ({ jsonrpc: "2.0", id: ++id
 async function capabilityReport(configuration: Record<string, unknown>, subject = OWNER) {
   const response = await send(
     "/mcp",
-    rpcBody("tools/call", { name: "kogane.capabilities", arguments: {} }),
+    rpcBody("tools/call", { name: "kogane_capabilities", arguments: {} }),
     configuration,
     subject,
   );
@@ -180,7 +180,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
     expect(opened.context.evaluationClock).toBe(NOW);
     const mcp = await send(
       "/mcp",
-      rpcBody("tools/call", { name: "kogane.context.open", arguments: {} }),
+      rpcBody("tools/call", { name: "kogane_context_open", arguments: {} }),
       vars(),
     );
     expect(mcp.status).toBe(200);
@@ -211,7 +211,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
       const query = await send(
         "/mcp",
         rpcBody("tools/call", {
-          name: "kogane.financial.query",
+          name: "kogane_financial_query",
           arguments: { intent: "coverage" },
         }),
         configuration,
@@ -222,7 +222,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
       const proposal = await send(
         "/mcp",
         rpcBody("tools/call", {
-          name: "kogane.reconcile.propose",
+          name: "kogane_reconcile_propose",
           arguments: {
             kind: "same_account",
             from: "source_account:delegation-account-a",
@@ -253,19 +253,19 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
     const message = (await response.json()) as { result: { tools: { name: string }[] } };
     expect(
       message.result.tools
-        .filter((tool) => /kogane\.(ops|command|schedules)\./u.test(tool.name))
+        .filter((tool) => /^kogane_(ops|command|schedules)_/u.test(tool.name))
         .map((tool) => tool.name),
     ).toEqual([
-      "kogane.ops.collection.request",
-      "kogane.ops.import.request",
-      "kogane.ops.replay.request",
-      "kogane.ops.projection.request",
-      "kogane.ops.session.refresh",
-      "kogane.ops.operation.get",
-      "kogane.ops.operation.list",
+      "kogane_ops_collection_request",
+      "kogane_ops_import_request",
+      "kogane_ops_replay_request",
+      "kogane_ops_projection_request",
+      "kogane_ops_session_refresh",
+      "kogane_ops_operation_get",
+      "kogane_ops_operation_list",
     ]);
     // Without the private Processor binding no command tool is installed.
-    for (const name of ["kogane.command.approve", "kogane.Access.update"]) {
+    for (const name of ["kogane_command_approve", "kogane_Access_update"]) {
       const call = await send(
         "/mcp",
         rpcBody("tools/call", { name, arguments: {} }),
@@ -280,7 +280,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
     expect(browserRoute.status).toBe(401);
     const unauthenticated = await send(
       "/mcp",
-      rpcBody("tools/call", { name: "kogane.capabilities", arguments: {} }),
+      rpcBody("tools/call", { name: "kogane_capabilities", arguments: {} }),
       configuration,
       OWNER,
       MCP_AUD,
@@ -333,7 +333,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
     };
     // A run id no terminal key can carry is refused before the write is
     // bound: no request row, and the one write of the day is unspent.
-    const unaddressable = await invoke("kogane.ops.import.request", {
+    const unaddressable = await invoke("kogane_ops_import_request", {
       ...arguments_,
       runId: "synthetic:delegated-import",
     });
@@ -349,7 +349,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
         .bind(`mcp-client:${IMPORT_OWNER}`, arguments_.idempotencyKey)
         .first<number>("n"),
     ).toBe(0);
-    const accepted = await invoke("kogane.ops.import.request", arguments_);
+    const accepted = await invoke("kogane_ops_import_request", arguments_);
     expect(accepted.result.structuredContent).not.toHaveProperty("error");
     expect(accepted.result.isError).not.toBe(true);
     const operationId = accepted.result.structuredContent["operationId"];
@@ -368,7 +368,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
     });
     expect(rows.results[0]!["delegation_ref"]).toMatch(/^dlg_[0-9a-f]{64}$/u);
     expect(rows.results[0]!["payload_digest"]).toMatch(/^[0-9a-f]{64}$/u);
-    const replay = await invoke("kogane.ops.import.request", arguments_);
+    const replay = await invoke("kogane_ops_import_request", arguments_);
     expect(replay.result.isError).not.toBe(true);
     expect(replay.result.structuredContent["operationId"]).toBe(operationId);
     expect(
@@ -378,10 +378,10 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
         .bind(`mcp-client:${IMPORT_OWNER}`, arguments_.idempotencyKey)
         .first<number>("n"),
     ).toBe(1);
-    const conflict = await invoke("kogane.ops.import.request", { ...arguments_, runId: "changed" });
+    const conflict = await invoke("kogane_ops_import_request", { ...arguments_, runId: "changed" });
     expect(conflict.result.structuredContent).toEqual({ error: "idempotency_conflict" });
     await spendBudget(`mcp-client:${IMPORT_OWNER}`, IMPORT_OWNER);
-    const spent = await invoke("kogane.ops.import.request", {
+    const spent = await invoke("kogane_ops_import_request", {
       ...arguments_,
       idempotencyKey: "delegated-real-2",
     });
@@ -393,7 +393,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
         .bind(`mcp-client:${IMPORT_OWNER}`, "delegated-real-2")
         .first<number>("n"),
     ).toBe(0);
-    const receipt = await invoke("kogane.ops.operation.get", { operationId });
+    const receipt = await invoke("kogane_ops_operation_get", { operationId });
     expect(receipt.result.isError).not.toBe(true);
     const browser = await send("/api/command/v1/plan", {}, configuration);
     expect(browser.status).toBe(401);
@@ -445,7 +445,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
       OWNER,
       APP_AUD,
     );
-    const mcp = await invoke("kogane.instruments.history", args);
+    const mcp = await invoke("kogane_instruments_history", args);
     expect(ui.status).toBe(200);
     expect(http.status).toBe(200);
     expect(mcp.isError).not.toBe(true);
@@ -468,7 +468,7 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
       OWNER,
       APP_AUD,
     );
-    const auditMcp = await invoke("kogane.audit.search", filter);
+    const auditMcp = await invoke("kogane_audit_search", filter);
     expect(auditHttp.status).toBe(200);
     expect(auditMcp.isError).not.toBe(true);
     expect(await auditHttp.json()).toEqual(auditMcp.structuredContent);
@@ -476,9 +476,9 @@ describe("ADR 0084: every MCP client activates only installed operations", () =>
     expect(records.length).toBeGreaterThan(0);
     const detail = { auditId: records[0]!.auditId };
     const detailHttp = await send("/api/agent/v1/audit.get", detail, configuration, OWNER, APP_AUD);
-    const detailMcp = await invoke("kogane.audit.get", detail);
+    const detailMcp = await invoke("kogane_audit_get", detail);
     expect(await detailHttp.json()).toEqual(detailMcp.structuredContent);
-    const missing = await invoke("kogane.audit.get", {
+    const missing = await invoke("kogane_audit_get", {
       auditId: "aud_00000000-0000-4000-8000-000000000000",
     });
     expect(missing.isError).toBe(true);
@@ -548,12 +548,12 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
     idempotencyKey: "mcp-r2-approve",
   };
   const before = await env.DB.prepare("SELECT count(*) n FROM approvals").first<{ n: number }>();
-  const prepared = await invoke("kogane.command.approve", { ...approveBody, step: "prepare" });
+  const prepared = await invoke("kogane_command_approve", { ...approveBody, step: "prepare" });
   expect(prepared.result.isError).not.toBe(true);
   expect(pipeline.fetch).not.toHaveBeenCalled();
   expect(await env.DB.prepare("SELECT count(*) n FROM approvals").first()).toEqual(before);
   const digest = prepared.result.structuredContent.confirmation.digest as string;
-  const changed = await invoke("kogane.command.approve", {
+  const changed = await invoke("kogane_command_approve", {
     ...approveBody,
     scope: ["changed"],
     step: "confirm",
@@ -561,14 +561,14 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
   });
   expect(changed.result.isError).toBe(true);
   expect(pipeline.fetch).not.toHaveBeenCalled();
-  const accepted = await invoke("kogane.command.approve", {
+  const accepted = await invoke("kogane_command_approve", {
     ...approveBody,
     step: "confirm",
     confirmationDigest: digest,
   });
   expect(accepted.result.isError).not.toBe(true);
   const approval = accepted.result.structuredContent.approval as { approvalId: string };
-  const retried = await invoke("kogane.command.approve", {
+  const retried = await invoke("kogane_command_approve", {
     ...approveBody,
     step: "confirm",
     confirmationDigest: digest,
@@ -581,17 +581,17 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
     approvalId: approval.approvalId,
     operationId: "mcp-r2-commit",
   };
-  const commitPrep = await invoke("kogane.command.commit", { ...commitBody, step: "prepare" });
+  const commitPrep = await invoke("kogane_command_commit", { ...commitBody, step: "prepare" });
   expect(commitPrep.result.isError).not.toBe(true);
   const commitDigest = commitPrep.result.structuredContent.confirmation.digest as string;
-  const applied = await invoke("kogane.command.commit", {
+  const applied = await invoke("kogane_command_commit", {
     ...commitBody,
     step: "confirm",
     confirmationDigest: commitDigest,
   });
   expect(applied.result.isError).not.toBe(true);
   expect(applied.result.structuredContent.receipt.principal).toBe(PRINCIPAL);
-  const repeated = await invoke("kogane.command.commit", {
+  const repeated = await invoke("kogane_command_commit", {
     ...commitBody,
     step: "confirm",
     confirmationDigest: commitDigest,
@@ -667,11 +667,11 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
     scope: [],
     idempotencyKey: "mcp-r2-second-release-approval",
   };
-  const secondPrepare = await invoke("kogane.command.approve", {
+  const secondPrepare = await invoke("kogane_command_approve", {
     ...secondApproval,
     step: "prepare",
   });
-  const approvedSecond = await invoke("kogane.command.approve", {
+  const approvedSecond = await invoke("kogane_command_approve", {
     ...secondApproval,
     step: "confirm",
     confirmationDigest: secondPrepare.result.structuredContent.confirmation.digest,
@@ -683,7 +683,7 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
     approvalId: secondApprovalId,
     operationId: "mcp-r2-second-release",
   };
-  const secondConfirmation = await invoke("kogane.command.commit", {
+  const secondConfirmation = await invoke("kogane_command_commit", {
     ...secondCommit,
     step: "prepare",
   });
@@ -694,11 +694,11 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
     scope: [],
     idempotencyKey: "mcp-r2-reversal-approval",
   };
-  const reversePrepare = await invoke("kogane.command.approve", {
+  const reversePrepare = await invoke("kogane_command_approve", {
     ...reverseApproval,
     step: "prepare",
   });
-  const approvedReverse = await invoke("kogane.command.approve", {
+  const approvedReverse = await invoke("kogane_command_approve", {
     ...reverseApproval,
     step: "confirm",
     confirmationDigest: reversePrepare.result.structuredContent.confirmation.digest,
@@ -709,7 +709,7 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
     operationId: "mcp-r2-reversal",
     revertsAuditId: original!.audit_id,
   };
-  const invalidReverse = await invoke("kogane.command.commit", {
+  const invalidReverse = await invoke("kogane_command_commit", {
     ...reverseCommit,
     revertsAuditId: "aud_11111111-2222-4333-8444-555555555555",
     step: "prepare",
@@ -720,18 +720,18 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
     error: "stale_context",
     refs: [reverse.plan.planId, "revert_invalid"],
   });
-  const reverseConfirmation = await invoke("kogane.command.commit", {
+  const reverseConfirmation = await invoke("kogane_command_commit", {
     ...reverseCommit,
     step: "prepare",
   });
   expect(reverseConfirmation.result.isError).not.toBe(true);
-  const reversed = await invoke("kogane.command.commit", {
+  const reversed = await invoke("kogane_command_commit", {
     ...reverseCommit,
     step: "confirm",
     confirmationDigest: reverseConfirmation.result.structuredContent.confirmation.digest,
   });
   expect(reversed.result.isError).not.toBe(true);
-  const reversedRetry = await invoke("kogane.command.commit", {
+  const reversedRetry = await invoke("kogane_command_commit", {
     ...reverseCommit,
     step: "confirm",
     confirmationDigest: reverseConfirmation.result.structuredContent.confirmation.digest,
@@ -757,7 +757,7 @@ it("real MCP R2 owner decision prepares, confirms through the existing writer, a
   // batch, so no receipt is kept, its approval stays unspent and its plan
   // open: the same `target_missing`, with the subject, that the HTTP route
   // gives (services/processor/test/change-lifecycle.test.ts).
-  const stale = await invoke("kogane.command.commit", {
+  const stale = await invoke("kogane_command_commit", {
     ...secondCommit,
     step: "confirm",
     confirmationDigest: secondConfirmation.result.structuredContent.confirmation.digest,
@@ -805,7 +805,7 @@ it("provider-contact requests use R2, pin human session policy, refuse expired p
     requestedScope: { from: "2026-10-01", to: "2026-10-02" },
     idempotencyKey: "provider-r2-collection",
   };
-  const prepared = await invoke("kogane.ops.collection.request", { ...request, step: "prepare" });
+  const prepared = await invoke("kogane_ops_collection_request", { ...request, step: "prepare" });
   expect(prepared.result.isError).not.toBe(true);
   expect(prepared.result.structuredContent.preview).toMatchObject({
     externalEffect: true,
@@ -821,7 +821,7 @@ it("provider-contact requests use R2, pin human session policy, refuse expired p
   const expiredDigest = prepared.result.structuredContent.confirmation.digest as string;
   vi.useFakeTimers();
   vi.setSystemTime(new Date(Date.now() + 600_001));
-  const expired = await invoke("kogane.ops.collection.request", {
+  const expired = await invoke("kogane_ops_collection_request", {
     ...request,
     step: "confirm",
     confirmationDigest: expiredDigest,
@@ -833,34 +833,34 @@ it("provider-contact requests use R2, pin human session policy, refuse expired p
       .first(),
   ).toBeNull();
   vi.useRealTimers();
-  const again = await invoke("kogane.ops.collection.request", { ...request, step: "prepare" });
-  const accepted = await invoke("kogane.ops.collection.request", {
+  const again = await invoke("kogane_ops_collection_request", { ...request, step: "prepare" });
+  const accepted = await invoke("kogane_ops_collection_request", {
     ...request,
     step: "confirm",
     confirmationDigest: again.result.structuredContent.confirmation.digest,
   });
   expect(accepted.result.structuredContent).toEqual({ operationId: target, status: "accepted" });
-  const replay = await invoke("kogane.ops.collection.request", {
+  const replay = await invoke("kogane_ops_collection_request", {
     ...request,
     step: "confirm",
     confirmationDigest: again.result.structuredContent.confirmation.digest,
   });
   expect(replay.result.structuredContent).toEqual(accepted.result.structuredContent);
   const session = { source: "sony-bank", idempotencyKey: "provider-r2-session" };
-  const sessionPrep = await invoke("kogane.ops.session.refresh", { ...session, step: "prepare" });
+  const sessionPrep = await invoke("kogane_ops_session_refresh", { ...session, step: "prepare" });
   expect(sessionPrep.result.structuredContent.preview).toMatchObject({
     status: "waiting_for_human",
     policy: "human",
   });
   const confirmationDigest = sessionPrep.result.structuredContent.confirmation.digest as string;
   const policyChanged = await invoke(
-    "kogane.ops.session.refresh",
+    "kogane_ops_session_refresh",
     { ...session, step: "confirm", confirmationDigest },
     { SESSION_REFRESH_POLICY: JSON.stringify({ "sony-bank": "unattended" }) },
   );
   expect(policyChanged.result.structuredContent.error).toBe("confirmation_invalid");
   await spendBudget(`mcp-client:${PROVIDER_OWNER}`, PROVIDER_OWNER);
-  const spent = await invoke("kogane.ops.session.refresh", {
+  const spent = await invoke("kogane_ops_session_refresh", {
     ...session,
     step: "confirm",
     confirmationDigest,
@@ -931,14 +931,14 @@ it("MCP schedule job tools are installed for an MCP client and write only throug
   const tools = (await listed.json()) as {
     result: { tools: { name: string; inputSchema: any }[] };
   };
-  const tool = tools.result.tools.find((t) => t.name === "kogane.schedules.job.update");
+  const tool = tools.result.tools.find((t) => t.name === "kogane_schedules_job_update");
   expect(tool).toBeDefined();
   expect(JSON.stringify(tool!.inputSchema)).toContain("weekdays");
   const disabled = await send("/mcp", rpcBody("tools/list", {}), {
     ...configured,
     SCHEDULES_ENABLED: "false",
   });
-  expect(JSON.stringify(await disabled.json())).not.toContain("kogane.schedules.job.update");
+  expect(JSON.stringify(await disabled.json())).not.toContain("kogane_schedules_job_update");
   const report = await capabilityReport(configured);
   expect(report["delegation"]).toMatchObject({ available: true });
   const row = await env.DB.prepare("SELECT * FROM collection_schedules WHERE id='vpass'").first<
@@ -954,20 +954,20 @@ it("MCP schedule job tools are installed for an MCP client and write only throug
     pattern: JSON.parse(row["pattern_json"] as string),
     idempotencyKey: "mcp-job-native",
   };
-  const prep = await invoke("kogane.schedules.job.update", { ...body, step: "prepare" });
+  const prep = await invoke("kogane_schedules_job_update", { ...body, step: "prepare" });
   expect(prep.result.isError).not.toBe(true);
   expect(
     await env.DB.prepare("SELECT * FROM collection_schedules WHERE id='vpass'").first(),
   ).toEqual(row);
   const cfm = prep.result.structuredContent.confirmation.digest as string;
-  const changed = await invoke("kogane.schedules.job.update", {
+  const changed = await invoke("kogane_schedules_job_update", {
     ...body,
     enabled: false,
     step: "confirm",
     confirmationDigest: cfm,
   });
   expect(changed.result.structuredContent).toEqual({ error: "confirmation_invalid" });
-  const saved = await invoke("kogane.schedules.job.update", {
+  const saved = await invoke("kogane_schedules_job_update", {
     ...body,
     step: "confirm",
     confirmationDigest: cfm,
@@ -981,7 +981,7 @@ it("MCP schedule job tools are installed for an MCP client and write only throug
     actualAlarmAt: null,
     replayed: false,
   });
-  const retried = await invoke("kogane.schedules.job.update", {
+  const retried = await invoke("kogane_schedules_job_update", {
     ...body,
     step: "confirm",
     confirmationDigest: cfm,
@@ -1011,7 +1011,7 @@ it("MCP schedule job tools are installed for an MCP client and write only throug
   expect(http.status).toBe(404);
   // The operator lists grade the UI, not an MCP client: emptying them changes nothing here.
   const unlisted = await invoke(
-    "kogane.schedules.job.update",
+    "kogane_schedules_job_update",
     { ...body, step: "confirm", confirmationDigest: cfm },
     { ...configured, OPERATOR_SUBJECTS: "" },
   );

@@ -1,5 +1,5 @@
 // Which optional reads a store can serve, decided by the tables and views it
-// holds. A route and its capability flag (`/api/meta`, `kogane.capabilities`)
+// holds. A route and its capability flag (`/api/meta`, `kogane_capabilities`)
 // ask the same question here, so a capability is never advertised for a read
 // the store cannot answer, and no adapter holds a `sqlite_master` query of
 // its own (ADR 0081 point 2).

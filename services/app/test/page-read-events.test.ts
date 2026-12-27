@@ -1,4 +1,4 @@
-// `kogane.events.read` (ADR 0081; docs/plans/2026-10-ai-operation-path.md
+// `kogane_events_read` (ADR 0081; docs/plans/2026-10-ai-operation-path.md
 // D19): the economic activity by basis and the obligations over MCP answer
 // what `GET /api/v2/activity` and `/api/v2/obligations` answer, through the
 // routes' own reader. Every event, account and amount is invented.
@@ -8,7 +8,7 @@ import { PAGE_READ_ROUTES, pageReadMcpTools, pageReadStore } from "../src/page-r
 import { seedRegistry } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 
-const EVENTS = "kogane.events.read";
+const EVENTS = "kogane_events_read";
 const page = pageReadHarness("events-read");
 
 const DATE = '{"kind":"local-date","value":"2026-03-01","zone":null,"basis":"provider"}';

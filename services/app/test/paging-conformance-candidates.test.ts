@@ -1,6 +1,6 @@
 // The paging conformance walk (ADR 0128 slice S6) over the two candidate
-// reviews: `kogane.accounts.candidates` (the unreviewed aggregator accounts of
-// a synthetic MoneyForward source) and `kogane.instruments.candidates` (open
+// reviews: `kogane_accounts_candidates` (the unreviewed aggregator accounts of
+// a synthetic MoneyForward source) and `kogane_instruments_candidates` (open
 // candidates of a synthetic SBI Securities capture, identified by the
 // production identity writer). Each is walked over `/mcp` by merging
 // `next.arguments` into the last call until `next` is null, with every page
@@ -130,10 +130,10 @@ async function threeWays(tool: string, path: string, args: Record<string, unknow
 }
 
 describe("the candidate reviews, walked by next.arguments alone", () => {
-  it("kogane.accounts.candidates: every unreviewed aggregator account once across the 50-item page", async () => {
+  it("kogane_accounts_candidates: every unreviewed aggregator account once across the 50-item page", async () => {
     const walk = await walkPages({
       first: { view: "unreviewed" },
-      call: (args) => threeWays("kogane.accounts.candidates", ACCOUNT_CANDIDATES_PATH, args),
+      call: (args) => threeWays("kogane_accounts_candidates", ACCOUNT_CANDIDATES_PATH, args),
       items: (answer) => answer["items"] as { sourceAccountId: string }[],
       id: (item) => item.sourceAccountId,
     });
@@ -142,10 +142,10 @@ describe("the candidate reviews, walked by next.arguments alone", () => {
     expect(walk.items.map((item) => item.sourceAccountId).sort()).toEqual([...accountIds].sort());
   });
 
-  it("kogane.instruments.candidates: every open candidate once across the 50-item page", async () => {
+  it("kogane_instruments_candidates: every open candidate once across the 50-item page", async () => {
     const walk = await walkPages({
       first: {},
-      call: (args) => threeWays("kogane.instruments.candidates", INSTRUMENT_CANDIDATES_PATH, args),
+      call: (args) => threeWays("kogane_instruments_candidates", INSTRUMENT_CANDIDATES_PATH, args),
       items: (answer) => answer["items"] as { candidateId: string }[],
       id: (item) => item.candidateId,
     });
@@ -156,8 +156,8 @@ describe("the candidate reviews, walked by next.arguments alone", () => {
 
   it("withholds a next page past the grant's maxRows and says so, where nextOffset alone was silent", async () => {
     for (const [tool, args] of [
-      ["kogane.accounts.candidates", { view: "unreviewed" }],
-      ["kogane.instruments.candidates", {}],
+      ["kogane_accounts_candidates", { view: "unreviewed" }],
+      ["kogane_instruments_candidates", {}],
     ] as const) {
       // 99 rows reach the first page only: the next one would be refused.
       const tight = await page.direct(tool, args, withMaxRows(99));
@@ -192,7 +192,7 @@ describe("the candidate reviews, walked by next.arguments alone", () => {
 
   it("an offset past the list is an empty last page, not a withheld one", async () => {
     const past = await page.direct(
-      "kogane.accounts.candidates",
+      "kogane_accounts_candidates",
       { view: "unreviewed", offset: 200 },
       GRANT,
     );

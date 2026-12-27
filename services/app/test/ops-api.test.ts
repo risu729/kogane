@@ -536,7 +536,7 @@ describe("the schema is the boundary (G3-08, G3-13)", () => {
   // The MCP tool publishes the same grammar it validates with, so a client
   // that honours the listed pattern never sends a run id the App refuses.
   it("publishes the terminal key's run grammar on the MCP import tool", () => {
-    const tool = OPS_MCP_TOOLS.find(({ name }) => name === "kogane.ops.import.request");
+    const tool = OPS_MCP_TOOLS.find(({ name }) => name === "kogane_ops_import_request");
     expect(tool?.inputSchema).toMatchObject({
       properties: { runId: { type: "string", pattern: RUN_ID.source } },
     });
@@ -838,7 +838,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
   const THROUGH_MCP = ENABLED;
   const opsRows = async () =>
     env.DB.prepare("SELECT count(*) AS n FROM ops_requests").first<number>("n");
-  const opsOf = (names: string[]) => names.filter((name) => name.startsWith("kogane.ops."));
+  const opsOf = (names: string[]) => names.filter((name) => name.startsWith("kogane_ops_"));
 
   it("publishes the operations tools to every MCP principal, and only with the flag on", async () => {
     expect(MCP_TOOLS.map((tool) => tool.name)).toHaveLength(6);
@@ -850,7 +850,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
     for (const subject of [OPERATOR, AGENT, STRANGER])
       expect(opsOf(await names(THROUGH_MCP, subject)), subject).toEqual(OPS_TOOL_NAMES);
     // The read tools are the same whatever the flag says.
-    const reads = (list: string[]) => list.filter((name) => !name.startsWith("kogane.ops."));
+    const reads = (list: string[]) => list.filter((name) => !name.startsWith("kogane_ops_"));
     expect(reads(await names(THROUGH_MCP))).toEqual(
       reads(await names({ ...THROUGH_MCP, OPS_API_ENABLED: "" })),
     );
@@ -860,13 +860,13 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
       expect(await names(THROUGH_MCP)).toContain(tool.name);
     // The definitions are generated from the routes' schemas.
     expect(OPS_TOOL_NAMES).toEqual([
-      "kogane.ops.collection.request",
-      "kogane.ops.import.request",
-      "kogane.ops.replay.request",
-      "kogane.ops.projection.request",
-      "kogane.ops.session.refresh",
-      "kogane.ops.operation.get",
-      "kogane.ops.operation.list",
+      "kogane_ops_collection_request",
+      "kogane_ops_import_request",
+      "kogane_ops_replay_request",
+      "kogane_ops_projection_request",
+      "kogane_ops_session_refresh",
+      "kogane_ops_operation_get",
+      "kogane_ops_operation_list",
     ]);
   });
 
@@ -875,7 +875,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
     const called = await mcp(
       "tools/call",
       {
-        name: "kogane.ops.import.request",
+        name: "kogane_ops_import_request",
         arguments: { source: "sony-bank", runId: "run-over-mcp", idempotencyKey: "stranger-mcp" },
       },
       THROUGH_MCP,
@@ -931,7 +931,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
     for (const [subject, name, args, error] of [
       [
         OPERATOR,
-        "kogane.ops.collection.request",
+        "kogane_ops_collection_request",
         {
           ...COLLECTION,
           source: "not-a-source",
@@ -942,19 +942,19 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
       ],
       [
         OPERATOR,
-        "kogane.ops.session.refresh",
+        "kogane_ops_session_refresh",
         { source: "sony-bank", extra: "no" },
         "invalid_request",
       ],
       [
         AGENT,
-        "kogane.ops.session.refresh",
+        "kogane_ops_session_refresh",
         { source: "sony-bank", extra: "no" },
         "invalid_request",
       ],
       [
         STRANGER,
-        "kogane.ops.collection.request",
+        "kogane_ops_collection_request",
         {
           ...COLLECTION,
           source: "not-a-source",
@@ -979,7 +979,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
     const missing = (environment: Record<string, unknown>) =>
       mcp(
         "tools/call",
-        { name: "kogane.ops.operation.get", arguments: { operationId: `op_${"0".repeat(64)}` } },
+        { name: "kogane_ops_operation_get", arguments: { operationId: `op_${"0".repeat(64)}` } },
         environment,
       );
     const healthy = await missing(THROUGH_MCP);
@@ -999,13 +999,13 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
     const request = { ...COLLECTION, idempotencyKey: "projected-mcp" };
     const prepared = await mcp(
       "tools/call",
-      { name: "kogane.ops.collection.request", arguments: { ...request, step: "prepare" } },
+      { name: "kogane_ops_collection_request", arguments: { ...request, step: "prepare" } },
       THROUGH_MCP,
     );
     const confirmed = await mcp(
       "tools/call",
       {
-        name: "kogane.ops.collection.request",
+        name: "kogane_ops_collection_request",
         arguments: {
           ...request,
           step: "confirm",
@@ -1068,7 +1068,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
       expect(http.status).toBe(200);
       const viaMcp = await mcp(
         "tools/call",
-        { name: "kogane.ops.operation.get", arguments: { operationId: ids[1] } },
+        { name: "kogane_ops_operation_get", arguments: { operationId: ids[1] } },
         THROUGH_MCP,
       );
       expect(viaMcp.result.isError).not.toBe(true);
@@ -1090,7 +1090,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
       const listedMcp = await mcp(
         "tools/call",
         {
-          name: "kogane.ops.operation.list",
+          name: "kogane_ops_operation_list",
           arguments: { kind: "collection", status: "running", limit: 50 },
         },
         THROUGH_MCP,
@@ -1215,7 +1215,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
       const viaMcp = await mcp(
         "tools/call",
         {
-          name: "kogane.ops.operation.get",
+          name: "kogane_ops_operation_get",
           arguments: { operationId },
         },
         THROUGH_MCP,
@@ -1280,7 +1280,7 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
     const get = (operationId: string) =>
       mcp(
         "tools/call",
-        { name: "kogane.ops.operation.get", arguments: { operationId } },
+        { name: "kogane_ops_operation_get", arguments: { operationId } },
         THROUGH_MCP,
       );
     const read = await get(accepted.json.operationId);

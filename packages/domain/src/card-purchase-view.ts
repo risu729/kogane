@@ -221,7 +221,7 @@ export interface CardPurchaseUnrecognizedReasons {
 /**
  * The candidate fields that are review affordances rather than facts: what an
  * operator may do now, and the exact payload a review plans. The agent API
- * (`kogane.purchases.explain`, docs/agent-api.md) never hands either to a
+ * (`kogane_purchases_explain`, docs/agent-api.md) never hands either to a
  * caller: an agent does not decide a link, so it is not offered one.
  */
 export const CARD_PURCHASE_REVIEW_AFFORDANCES = ["actions", "relation"] as const;
@@ -283,7 +283,7 @@ export interface CardPurchaseCardStatement {
   /**
    * The bank debit an accepted review cites: its source and date; null unless
    * the review is accepted. Its amount and account are the review's
-   * (`kogane.card-settlements.read`, `kogane.card-settlements.debit-accounts`).
+   * (`kogane_card-settlements_read`, `kogane_card-settlements_debit-accounts`).
    */
   debit: { sourceId: string; date: CompactDate } | null;
 }

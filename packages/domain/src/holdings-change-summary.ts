@@ -16,7 +16,7 @@
 // instrument ids and their identity statuses (an identity that differs between
 // the dates stays as `account_differs` or `instrument_differs`), the provider's
 // quantity text and the manifest. Every line keeps the position and artifact
-// refs that read it in full (`kogane.observations.get`) or as evidence.
+// refs that read it in full (`kogane_observations_get`) or as evidence.
 //
 // Paging: lines are listed in the closed status order, key order within, and
 // paged with the keyset cursor format of `paging.ts`, bound to the comparison

@@ -1,5 +1,5 @@
 // Cash per account (ADR 0123, amendment 2026-11-20): `GET /api/v2/balances/cash`
-// and `kogane.balances.read` `view: cash` on a synthetic store at the
+// and `kogane_balances_read` `view: cash` on a synthetic store at the
 // scale the owner's question meets (`cash-store.ts`): every page is the same
 // answer on the route, the agent HTTP path and `/mcp`, stays under the 8 KB
 // a client shows, and the pages together list every account once with the
@@ -26,7 +26,7 @@ import { buildSnapshot, cashSources, entityOf, seedCashSource, smbcCapture } fro
 /** What the owner's client shows of a tool result (#1414). */
 const CLIENT_BYTES = 8 * 1024;
 const PATH = "/api/v2/balances/cash";
-const TOOL = "kogane.balances.read";
+const TOOL = "kogane_balances_read";
 
 const page = pageReadHarness("cash", { READ_PROJECTION_ENABLED: "true" });
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;

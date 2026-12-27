@@ -22,8 +22,10 @@ import {
   type LaneWrites,
   OPERATION_CATALOGUE,
   OperationCall,
+  operationOfTool,
   readAuditPage,
   requestCollection,
+  toolName,
   toolOperation,
 } from "../src/index.ts";
 import { auditEffectWrite, auditInsertWrite, newAuditId } from "../src/audit/record.ts";
@@ -196,28 +198,35 @@ describe("the record builder", () => {
   test("the catalogue is closed: every tool, route and writer names a catalogued operation", () => {
     for (const operation of Object.keys(OPERATION_CATALOGUE))
       expect(operation).toMatch(/^[a-z][a-z0-9.-]{0,63}$/u);
-    expect(toolOperation("kogane.financial.query", "mcp")).toBe("financial.query");
-    expect(toolOperation("kogane.ops.collection.request", "mcp")).toBe("ops.collection.request");
+    expect(toolOperation("kogane_financial_query", "mcp")).toBe("financial.query");
+    expect(toolOperation("kogane_ops_collection_request", "mcp")).toBe("ops.collection.request");
     // The operations tools are not served on the HTTP agent route, and the
     // transport refusal and the daily aggregate are not tools.
-    expect(toolOperation("kogane.ops.collection.request", "agent-http")).toBeNull();
-    expect(toolOperation("kogane.mcp.request", "mcp")).toBeNull();
-    expect(toolOperation("kogane.audit.overflow", "mcp")).toBeNull();
-    expect(toolOperation("kogane.audit.search", "mcp")).toBe("audit.search");
+    expect(toolOperation("kogane_ops_collection_request", "agent-http")).toBeNull();
+    expect(toolOperation("kogane_mcp_request", "mcp")).toBeNull();
+    expect(toolOperation("kogane_audit_overflow", "mcp")).toBeNull();
+    expect(toolOperation("kogane_audit_search", "mcp")).toBe("audit.search");
     expect(toolOperation("financial.query", "mcp")).toBeNull();
+    // A tool is its operation with `_` for each `.`. No operation name has a
+    // `_` (above), so two operations never share a tool name.
+    expect(toolName("schedules.maintenance.read")).toBe("kogane_schedules_maintenance_read");
+    expect(operationOfTool("kogane_schedules_maintenance_read")).toBe("schedules.maintenance.read");
+    expect(operationOfTool("kogane.financial.query")).toBeNull();
+    expect(operationOfTool("kogane_financial.query")).toBeNull();
+    expect(operationOfTool("kogane_lane_tick")).toBeNull();
     // The maintenance read is on both agent paths; the maintenance revision is
     // a delegated operation on `mcp` only (ADR 0063), never on the HTTP agent
     // route, which yields no delegation.
-    expect(toolOperation("kogane.schedules.maintenance.read", "agent-http")).toBe(
+    expect(toolOperation("kogane_schedules_maintenance_read", "agent-http")).toBe(
       "schedules.maintenance.read",
     );
-    expect(toolOperation("kogane.schedules.maintenance.read", "mcp")).toBe(
+    expect(toolOperation("kogane_schedules_maintenance_read", "mcp")).toBe(
       "schedules.maintenance.read",
     );
-    expect(toolOperation("kogane.schedules.maintenance.update", "mcp")).toBe(
+    expect(toolOperation("kogane_schedules_maintenance_update", "mcp")).toBe(
       "schedules.maintenance.update",
     );
-    expect(toolOperation("kogane.schedules.maintenance.update", "agent-http")).toBeNull();
+    expect(toolOperation("kogane_schedules_maintenance_update", "agent-http")).toBeNull();
     expect(OPERATION_CATALOGUE["schedules.maintenance.update"]).toMatchObject({
       risk: ["R1", "R2", "R3"],
       delegation: "schedules.maintenance.update",
@@ -240,9 +249,9 @@ describe("the record builder", () => {
       paths: ["lane"],
     });
     for (const path of ["agent-http", "mcp"] as const) {
-      expect(toolOperation("kogane.alarm.occurrence.claim", path)).toBeNull();
-      expect(toolOperation("kogane.alarm.lease.expire", path)).toBeNull();
-      expect(toolOperation("kogane.lane.tick", path)).toBeNull();
+      expect(toolOperation("kogane_alarm_occurrence_claim", path)).toBeNull();
+      expect(toolOperation("kogane_alarm_lease_expire", path)).toBeNull();
+      expect(toolOperation("kogane_lane_tick", path)).toBeNull();
     }
   });
 });
