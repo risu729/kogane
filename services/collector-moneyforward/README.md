@@ -190,13 +190,8 @@ past 1 year, refresh frequency and bulk refresh.
 When retiring the PoC, remove these together:
 
 - Worker: `kogane-moneyforward-collector-poc`
-- Worker secrets: none is read. `MONEYFORWARD_CREDENTIAL_JSON` stays until a run
-  through Recludat has succeeded and the owner approves its deletion
-  (account-unit identity is derived without a secret:
-  [ADR 0029](../../docs/adr/0029-data-classification-and-unkeyed-identity.md).
-  Previously configured `MONEYFORWARD_ACCOUNT_IDENTITY_KEY` is unread and can be
-  deleted with
-  `wrangler secret delete MONEYFORWARD_ACCOUNT_IDENTITY_KEY --name kogane-moneyforward-collector-poc`.)
+- Worker secrets: none. Account-unit identity is derived without a secret
+  ([ADR 0029](../../docs/adr/0029-data-classification-and-unkeyed-identity.md)).
 - Schedule: Processor alarm job `moneyforward-me` (`config/alarm-jobs.json`,
   `15 21 * * *` UTC); no Cron Trigger
 

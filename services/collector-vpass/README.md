@@ -93,9 +93,8 @@ each run, before it contacts Vpass
 has to list the ID of this Worker, and the vault item has to release
 `<Worker ID>+username+password` in its text field `kogane`. A temporary failure
 is asked again once after 60 seconds, so the read can take up to 3 minutes. A
-login that can't be read ends the run with its `login-*` code. `VPASS_ID` and
-`VPASS_PASSWORD` set as Worker secrets earlier are no longer read. The secrets
-in use are `VPASS_DEVICE_ID`, `VPASS_AUTH_PUBLIC_KEY_B64` and
+login that can't be read ends the run with its `login-*` code. The Worker's
+secrets are `VPASS_DEVICE_ID`, `VPASS_AUTH_PUBLIC_KEY_B64` and
 `VPASS_CONFIG_PUBLIC_KEY_B64`.
 
 Card binding (ADR 0023, ADR 0029): before sanitizing, the Worker derives each
@@ -103,8 +102,7 @@ card's durable binding token from the selection and discovery responses
 (`src/card-binding.ts`, the retired importer's checks) as the unkeyed
 `vpass-card-v2-` SHA-256 of the card tuple, and stores only the token, as
 `card-identity-binding.json` on a second unit of the card's run. No secret is
-needed; a `VPASS_CARD_BINDING_KEY` set earlier is no longer read and can be
-removed with `wrangler secret delete VPASS_CARD_BINDING_KEY`.
+needed.
 
 When the responses carry no card tuple, or it fails a check, the run is stored
 with no binding, its rows stay unresolved, and the persist log line carries a

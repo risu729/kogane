@@ -859,6 +859,14 @@ targets. The V Point Pay Worker
 ([2026-12-23](legacy-retirement.md#retired-v-point-pay-app-worker--2026-12-23))
 is that case.
 
+The floor does not cover the old collector logins deleted on 2026-12-27
+([ADR 0160](adr/0160-collector-logins-from-recludat.md#amendment-2026-12-27-utc--the-old-logins-are-deleted)
+lists the collectors). It was not raised, because that would also refuse
+rollback targets that the App and the Processor can still use. A collector
+rolled back to a commit from before its move to Recludat can't sign in. So fix
+such a collector forward, and when rolling other Workers back that far, name
+them in `targets` and leave these collectors out.
+
 Its record is per target: the Workers it rolled back are recorded at the older
 commit and the others keep the commit the previous record gave them. So the next
 release sees a mixed environment for what it is and moves each Worker forward
@@ -868,7 +876,7 @@ that the whole commit is live.
 | Problem                      | What to do                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | App or Processor code defect | `rollback.yml` with the last good, schema-compatible commit.                                                  |
-| A collector defect           | Roll that source's Worker and flags back. Runs already stored stay; they are evidence, not state.             |
+| A collector defect           | Roll that source's Worker and flags back, but not past its move to Recludat. Stored runs stay as evidence.    |
 | READ projection defect       | Point back at the previous complete snapshot, or make it unavailable and rebuild. CORE is not touched.        |
 | READ database lost           | Create an empty one, apply the schema, rebind, rebuild. No CORE restore.                                      |
 | CORE data defect             | Audit and repair forward. A whole-database restore is a separate incident, not a rollback (operations.md §4). |

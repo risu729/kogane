@@ -182,8 +182,7 @@ site's passkey challenge, matched by the address of the passkey page above. The
 Worker holds no private key.
 [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
 has to list the ID of this Worker, and the vault item has to release
-`<Worker ID>+passkey` in its text field `kogane`. `SBI_CREDENTIAL_JSON` is left
-from the time before Recludat; nothing reads it.
+`<Worker ID>+passkey` in its text field `kogane`.
 
 A run signs in twice, once for each app channel, and asks for each signature
 once. A login without a signature is not submitted. The run then tries no other

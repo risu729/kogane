@@ -729,7 +729,8 @@ for current behavior.
   binding carries the sign-in address, and Recludat checks which Worker calls;
   Kogane will keep no password and no passkey key. Yodobashi moves first.
   Amendment 2026-12-25 (accepted): the vault item names the collector, and
-  several accounts of one site are all returned
+  several accounts of one site are all returned. Amendment 2026-12-27
+  (accepted): the old logins of the collectors that moved are deleted
 - [ADR 0161 – Read the main yen deposit of ドコモSMTBネット銀行 from the JSON of its own pages](0161-sumishin-sbi-bank-deposit.md)
   — proposed until the PR merges. One deposit balance and its rows by month with
   the bank's own row number; other products are named by place, not guessed.

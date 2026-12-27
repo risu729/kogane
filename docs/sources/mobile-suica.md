@@ -408,10 +408,8 @@ cloud execution**:
    enter logs, manifests or Git. Only the private raw history evidence contains
    the official page's short-lived form state.
 
-This intentionally stores one exportable source credential in Cloudflare rather
-than the whole Bitwarden vault. Registering a separate Kogane-only passkey would
-reduce coupling to the owner's general Bitwarden credential, but it is an
-optional account-security change, not required for the working PoC.
+That boundary stored one exportable source credential in Cloudflare rather than
+the whole Bitwarden vault. The secret was deleted on 2026-12-27.
 
 ### JRE POINT route
 

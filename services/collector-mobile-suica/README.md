@@ -198,8 +198,7 @@ confirmed.
   `packages/collection/src/schedule-lease.ts`, and the `provider_logins` row
   written before each JRE ID passkey login,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
-- Secrets: none is read. `JRE_ID_CREDENTIAL_JSON` stays until a run through
-  Recludat has succeeded and the owner approves its deletion.
+- Secrets: none
 
 The former `MOBILE_SUICA_SESSION_JSON`, `JRE_ID_FINGERPRINT` and TAMIA VPC
 binding are unnecessary for execution. Cleanup deletes only the Worker. Keep

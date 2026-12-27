@@ -623,7 +623,6 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
   test("the resource ledger yields the collector secret names", () => {
     expect(secrets).not.toContain("RAW_EVIDENCE_TOKEN");
     expect(secrets).toContain("VPASS_DEVICE_ID");
-    expect(secrets).toContain("VPASS_PASSWORD");
   });
 
   test("every Actions file passes", () => {

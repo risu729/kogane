@@ -278,7 +278,7 @@ No wrangler config.
 ### `services/collector-mizuho`
 
 - Disposition (Mizuho direct collector integration, 2026-09-13): `promoted-to-service` → services/collector-mizuho
-- Required verification: Daily 06:25 JST login and collection with Worker secrets; additional authentication stops without retry. Provision credentials out of band and verify password login/cloud collection separately. Explicit-session trigger remains available.
+- Required verification: Daily 06:25 JST login and collection with the login from Recludat (ADR 0160); additional authentication stops without retry. Verify password login/cloud collection separately. Explicit-session trigger remains available.
 - Execution status: DEPLOYMENT_ENABLED (plan recorded `DEPLOYMENT_PENDING_VERIFICATION`)
 - Live resources: LIVE(buckets=kogane-raw-evidence)
 
