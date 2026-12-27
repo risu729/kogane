@@ -521,10 +521,11 @@ merged-result validation remain in force.
 
 ## Native test coverage
 
-Hosted validation also collects native Bun text/LCOV and the existing Workers
-Vitest/Istanbul reports, without changing the native shard union or required
-checks. Reports are separate by suite/runtime/shard and actual checkout
-SHA/attempt; failed or missing collections stay failures. No numerical threshold
+Hosted validation collects native Bun text/LCOV and Vitest/Istanbul reports.
+Vitest suites on Node and in workerd have separate runtime identities.
+The native shard union and required checks stay the same. Each report records
+the suite, runtime, shard, checkout SHA and attempt. Failed or missing
+collections stay failures. No numerical threshold
 or merged repository rate is enforced. See [Test coverage](coverage.md) for
 scopes, limitations, artifacts and the separate full Processor baseline, which
 still runs one file at a time.

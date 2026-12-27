@@ -30,7 +30,10 @@ happens to be present. Standard text is in the test job log. Report directories:
 - `<workspace>/coverage/bun/serial/`, or `1-of-3/` to `3-of-3/`: native LCOV.
   `serial` means the unsharded suite; with `bun test --parallel` Bun merges the
   workers' counters into this one report.
-- `<workspace>/coverage/workerd/serial/`: Istanbul LCOV, JSON summary and JSON.
+- `<workspace>/coverage/workerd/serial/`: Workers Vitest (`vitest`) with
+  Istanbul LCOV, JSON summary and JSON.
+- `<workspace>/coverage/node/serial/`: Node Vitest (`vitest-node`) with the
+  same three Istanbul reports in a separate directory.
 - `services/processor/coverage/bun/baseline/`: full serial native LCOV.
 - Root `coverage/<partition>/collection.json` and `summary.md`: invocation
   metadata, file identities, missing owned sources and collection state.
@@ -50,12 +53,17 @@ or function counter merging is performed. Test helpers and cross-workspace
 imports in raw LCOV are identified outside the owned source inventory, not
 silently counted as a repository total.
 
-The existing 13 Workers suites use Vitest/coverage-istanbul 4.1.11. Their
-explicit `src/**/*.{ts,tsx,js,mjs}` include (excluding declaration files)
-retains unloaded owned sources as zero. These reports describe each workspace's
-workerd execution, not Bun. Source paths resolve from that workspace; collection
-normalizes file identity only and leaves provider output unchanged. Repeated
-shared identities across scopes are not added together.
+Vitest suites include owned `src/**/*.{ts,tsx,js,mjs}` files, excluding
+declarations. Istanbul reports unloaded sources at zero. The suite name in
+`coverage-suites.json` must match the first argument to `coverage-run.mjs`.
+Use `vitest run` for the Workers pool and `vitest-node run` for Node. Both
+run the workspace's Vitest binary. Collection checks its version and the
+Istanbul version against the workspace pins. A Workers report must identify
+the pinned Cloudflare plugin. A Node report must have a null plugin version.
+
+Source paths resolve from that workspace. Collection normalizes file
+identity only and leaves provider output unchanged. Repeated shared
+identities across scopes are counted separately.
 
 Child processes, separate Node tests and Chromium/browser execution are not
 measured by Bun-host coverage. Miniflare/workerd subprocess integration success

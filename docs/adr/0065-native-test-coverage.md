@@ -63,3 +63,22 @@ failure, interruption, missing, stale and truncated reports. Workers trials
 check original TypeScript paths/maps, unloaded owned sources and native report
 scope; full serial Processor trials record fixed-checkout timing separately.
 See docs/coverage.md for commands, scopes and evidence limitations.
+
+## Amendment 2026-12-27 — Vitest on Node
+
+A Vitest process can run tests directly in Node or through the Cloudflare
+plugin in workerd. The runner name alone cannot tell which code ran where.
+Inferring the pool from installed dependencies would also mislabel a
+workspace with both suites.
+
+Keep the original `vitest` suite for workerd. A task can now select
+`vitest-node` for Node, with a matching entry in the suite manifest. Both
+invoke the local Vitest binary and use Istanbul. The Node report has its own
+directory, records the Node version and requires a null Workers plugin
+version. The workerd report still requires the pinned plugin version.
+
+The collection fixture exercises each runtime with matching reports and
+rejects a swapped runtime, wrong plugin, stale provider, stale runner or
+disagreement between the Istanbul and LCOV counters. A suite migration
+can change the set of instrumented files. Compare the source inventories
+before comparing coverage.
