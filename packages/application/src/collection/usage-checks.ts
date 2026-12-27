@@ -62,9 +62,14 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
     // The files are kept unchanged and not parsed: `in_use` is one not stored yet.
     { check: "unstored-statement", type: "document", issue: 1254 },
   ],
-  // Lists of the balance page that no parser reads.
+  // Lists of the balance page, statement rows of the debit card, and the points
+  // page: no parser reads them as such.
   "sumishin-sbi-bank": [
+    { check: "debit-card", type: "card_usage", issue: 456 },
     { check: "other-balance", type: "balance", issue: 456 },
+    { check: "point-balance", type: "reward_balance", issue: 456 },
+    { check: "point-expiry", type: "reward_expiry", issue: 456 },
+    { check: "point-history", type: "reward_activity", issue: 456 },
     { check: "term-deposit", type: "term_deposit", issue: 456 },
   ],
   // The reader takes only a zero here, so a first point also fails the balance.
@@ -176,12 +181,6 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     balance: "no_page",
     cash_movement: "no_page",
     term_deposit: "no_page",
-  },
-  "sumishin-sbi-bank": {
-    card_usage: "to_build",
-    reward_balance: "to_build",
-    reward_activity: "to_build",
-    reward_expiry: "to_build",
   },
   "v-point-pay": {
     balance: "in_use",

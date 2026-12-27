@@ -133,17 +133,27 @@ number under another name is not stored:
   the main account's yen deposit, read by `sumishin-sbi-bank-activity`. A
   scheduled run stores the current month and the two before it, a requested run
   all 13 months the page offers.
-- `points.json` in unit `points`. No parser reads it yet: the fields of its
-  expiry and history lists have to be recorded first.
+- `points.json` in unit `points`. No parser reads it: the fields of its expiry
+  and history lists have to be recorded first.
 
 The balance and each month are stored only if the parser's own reader accepts
 them. The terminal is written last, under `runs/sumishin-sbi-bank/`, by producer
 `collector-sumishin-sbi-bank`.
 
-Each run answers two
-[usage checks](../../docs/collection.md#usage-checks-adr-0152) from the balance
-page: `term-deposit` for the time and structured deposits, and `other-balance`
-for every other product no parser reads.
+Each run answers six
+[usage checks](../../docs/collection.md#usage-checks-adr-0152):
+
+- From the balance page: `term-deposit` for the time and structured deposits,
+  and `other-balance` for every other product no parser reads.
+- From the points page: `point-balance` (any of its three totals is not zero),
+  `point-expiry` and `point-history` (the list has an entry).
+- From the yen statement: `debit-card`, when a row of the months read begins
+  with `デビット`. A scheduled run looks at three months, a requested one at 13,
+  so an older purchase is noticed only by request. The wording is known from
+  [the bank's help](../../docs/sources/sumishin-sbi-bank.md#pages-and-their-data)
+  only. A purchase paid from a US dollar deposit is not among these rows; that
+  deposit makes `other-balance` answer. The debit card page itself stays closed:
+  its data comes from the older gateway, which gets no request.
 
 ## What a failed run says
 

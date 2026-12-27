@@ -1029,7 +1029,8 @@ Source `sumishin-sbi-bank` and producer `collector-sumishin-sbi-bank` publish
 (`points.json`), which no parser reads. A scheduled run reads three months and a
 requested run the 13 the page offers. The
 [usage checks](#usage-checks-adr-0152) `term-deposit` and `other-balance` watch
-the balance page for products no parser reads.
+the balance page for products no parser reads, `point-balance`, `point-expiry`
+and `point-history` the points page, and `debit-card` the statement.
 
 ### My Digital Connect (`services/collector-mufg-card`, `kogane-mufg-card-collector`)
 

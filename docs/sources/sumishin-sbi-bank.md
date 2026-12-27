@@ -342,6 +342,11 @@ values as text. Every answer seen has the customer number in
   every row had 24, and the numbers stayed the same after a new sign-in. The
   reader takes only 24: a number of another length would list a known row a
   second time, so compare the numbers before accepting one.
+- **Debit card.** A purchase is also a statement row, `デビット` and six digits
+  by the title of the bank's
+  [help entry 6929](https://help.netbk.co.jp/faq_detail.html?id=6929&page=1)
+  (seen in a search result on 2026-12-26; the site answered 403 to this
+  environment). The usage check `debit-card` looks for such rows.
 - **Statement search.** Periods are the last 100 rows, this or last month, this
   or last year, or two dates. The rows have the same fields, grouped by month
   in `sbji020201Tr02ByMon`. The same page offers CSV and PDF. The seven years

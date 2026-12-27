@@ -274,7 +274,13 @@ test("one passkey sign-in reads the three pages through their own requests", asy
   expect(months.map(([month]) => month)).toEqual(["2096-02", "2096-01", "2095-12"]);
   expect(JSON.parse(points)).toEqual({
     schema: "sumishin-sbi-bank-points-v1",
-    params: { totalPoint: "77", detail: [{ kept: "1" }] },
+    params: {
+      totalPoint: "77",
+      usuallyPointBalance: "77",
+      limitPointBalance: "0",
+      expirationBalanceInfo: [],
+      pointDetailInfo: [{ kept: "1" }],
+    },
   });
   expect([balance.body, ...months.map(([, body]) => body), points].join()).not.toContain(
     CUSTOMER_NUMBER,
