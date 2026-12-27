@@ -9,6 +9,10 @@ run = "./node_modules/.bin/tsc --noEmit"
 description = "Run the packages/parsers tests."
 run = "node ../../mise-tasks/_lib/coverage-run.mjs vitest-node run"
 
+[tasks."money-gaps"]
+description = "Run the local mutation report for the money display oracle."
+run = "./node_modules/.bin/oracle-gaps --package . --source src/money.ts"
+
 [tasks."digests"]
 description = "Regenerate src/parsers/digests.ts from the deployed parser sources."
 hide = true
