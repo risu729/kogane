@@ -1,9 +1,11 @@
 # ADR 0165 – One run signs in to one account
 
-- Status: proposed until the PR merges. The owner chose it on 2026-12-26: a
-  login that was refused as the third in a row is tried at another time
-  (21:04 UTC), the account is given when the collector starts (21:04 UTC), and
-  the same for every source with several accounts, also in future (21:05 UTC).
+- Status: accepted (merged 2026-12-26 in
+  [#2418](https://github.com/risu729/kogane/pull/2418)). The owner chose it on
+  2026-12-26: a login that was refused as the third in a row is tried at another
+  time (21:04 UTC), the account is given when the collector starts (21:04 UTC),
+  and the same for every source with several accounts, also in future (21:05
+  UTC).
 - Date: 2026-12-26 UTC
 - Scope: every collector. Today only
   [My Digital Connect](../../services/collector-mufg-card/README.md) signs in to
@@ -88,5 +90,7 @@ enabled.
   requested run in between does not clear it.
 - Another login needs a PR (a job, a trigger and the hash) before the vault
   releases it. Until then no login of the source is read.
-- Whether the time was the cause is not known yet. If the login is still cut
-  off when it is the only one, its job is disabled and the owner decides.
+- The login that was cut off was accepted when it ran alone for the first time
+  ([2026-12-27](../sources/mufg-card.md#2026-12-26-utc--first-collection)). One
+  run does not prove that the time was the cause. If it is cut off again when it
+  is the only one, its job is disabled and the owner decides.
