@@ -1,7 +1,7 @@
 // `parseQueryInstant` replaced two copies of one rule: `instantOf` in
 // services/app/src/events-api.ts (the activity list's `since` and `before`)
 // and `checkedSince` in packages/application/src/query/changes-since.ts
-// (`kogane.changes.since`). Both are frozen here as they shipped, beside
+// (`kogane_changes_since`). Both are frozen here as they shipped, beside
 // their rewrites, and compared on seeded random strings, well formed and
 // not. The one difference allowed is the documented `changes.since` fix: a
 // real time written in the years 0 to 99 was `since:format`, because

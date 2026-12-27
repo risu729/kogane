@@ -241,7 +241,7 @@ so until the commit. The mapping pin can only refuse such a plan, never let
 its commit act on a state it did not show.
 
 MCP clients reach the same layer
-(`kogane.command.approve` / `kogane.command.commit` re-simulate before
+(`kogane_command_approve` / `kogane_command_commit` re-simulate before
 forwarding), so they receive the same `stale_context`; like every refusal
 that re-simulation finds, it is answered before forwarding, so the plan row is
 not marked stale.
@@ -315,7 +315,7 @@ it), so a resend whose batch was built before the first commit landed finds its
 own rows and writes nothing more, and another operation of the same plan finds
 the plan committed and writes nothing. As for every other change, an agent on
 the browser's command routes cannot approve or commit it; an MCP client can, as
-itself, through `kogane.command.approve` and `kogane.command.commit`
+itself, through `kogane_command_approve` and `kogane_command_commit`
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md),
 [agent API](agent-api.md#change-lifecycle-decisions)). The receipt's `result`
 adds `proposalId`, `proposalDecisionRevisionId`, `review` (`accept`, `reject` or
@@ -586,7 +586,7 @@ did not check protection, so a release of a subject no override ever protected
 decision tools run `approve`'s and `commit`'s own pre-check (`approvalPrecheck`,
 `commitPrecheck`) at prepare and at confirm (`previewApproval`, `previewCommit`
 in `packages/application/src/command/decision-preview.ts`), so
-`kogane.command.approve` and `kogane.command.commit` give the same
+`kogane_command_approve` and `kogane_command_commit` give the same
 `target_missing` with the subject reference, and the same answer whichever of an
 input's refusals comes first, as the HTTP command routes
 ([agent API](agent-api.md#change-lifecycle-decisions)). A release whose override
@@ -934,7 +934,7 @@ is the same operation and a lost response never commits twice.
 
 ### What waits for a decision
 
-The ホーム page's `判断待ち` panel and `kogane.decisions.pending` list, in one
+The ホーム page's `判断待ち` panel and `kogane_decisions_pending` list, in one
 answer, every queue this lifecycle and the review pages decide
 ([ADR 0126](adr/0126-pending-decisions-summary.md),
 [agent API](agent-api.md#what-waits-for-a-decision)): card months with a
@@ -954,7 +954,7 @@ bound or could not be counted; a kind the deployment does not serve leaves it
 exact. Not listed, with a closed reason in the answer's `notCovered`: the
 economic-event and card purchase review kinds above (`no_decision_path`: refused
 at `plan` until a planner exists), relations an agent proposed with
-`kogane.reconcile.propose` (`no_list`) and unresolved account mappings
+`kogane_reconcile_propose` (`no_list`) and unresolved account mappings
 (`no_proposal`).
 
 ## Capability

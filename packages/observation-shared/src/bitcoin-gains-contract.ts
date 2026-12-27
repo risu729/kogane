@@ -22,7 +22,7 @@ export type BitcoinGainsView = (typeof BITCOIN_GAINS_VIEWS)[number];
 export interface BitcoinDay {
   date: string;
   capturedAt: string;
-  /** The balance's observation; `kogane.observations.get` reads it. */
+  /** The balance's observation; `kogane_observations_get` reads it. */
   ref: string;
   quantity: string;
   /** The exchange's own yen amount. */

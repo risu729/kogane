@@ -5,7 +5,7 @@ const clock = z.string().regex(TIME);
 const instant = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
 const weekday = z.int().min(0).max(6);
 
-/** `kogane.schedules.maintenance.update`: one revision of one rule of one source. */
+/** `kogane_schedules_maintenance_update`: one revision of one rule of one source. */
 export const delegatedMaintenancePayloadSchema = z.strictObject({
   source: sourceId,
   /** Omitted to create a rule; the writer then chooses its id. */

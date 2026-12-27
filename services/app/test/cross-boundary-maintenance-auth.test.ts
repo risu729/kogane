@@ -110,7 +110,7 @@ async function invoke(
     .result;
 }
 
-const TOOL = "kogane.schedules.maintenance.update";
+const TOOL = "kogane_schedules_maintenance_update";
 const payload = () => ({
   source: "vpass",
   revision: 0,
@@ -176,7 +176,7 @@ test("signed R2 retry replays its receipt", async () => {
     replayed: true,
     reconciliation: null,
   });
-  const capabilities = await invoke("kogane.capabilities", {}, cfg);
+  const capabilities = await invoke("kogane_capabilities", {}, cfg);
   const delegation = capabilities.structuredContent.delegation as {
     capabilities: { capability: string; available: boolean }[];
   };

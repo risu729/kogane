@@ -4,7 +4,7 @@
 // routes and under the reader grant a signed-in browser already has over every
 // GET route (`readerGrant`). The answer is the application service's
 // (`reviewAccountCandidates`), the one an agent gets from
-// `kogane.accounts.candidates` under its own grant, so a page and an agent
+// `kogane_accounts_candidates` under its own grant, so a page and an agent
 // read one page of one read.
 //
 // A candidate carries the payloads of the existing commands that would decide

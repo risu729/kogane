@@ -1,4 +1,4 @@
-// The compact answer of `GET /api/v2/asset-value` and `kogane.asset-value.read`
+// The compact answer of `GET /api/v2/asset-value` and `kogane_asset-value_read`
 // (`detail=summary`, the default; ADR 0056, amendment "Asset value on a
 // date"): the same valuation as `queryPortfolioValue`, reshaped to fit the
 // 8 KB an MCP client shows. Pure: it reads and computes nothing else.

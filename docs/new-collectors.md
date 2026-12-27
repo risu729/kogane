@@ -83,7 +83,7 @@ Kogane runs these kinds of route today:
 | Browser Run binding for login only, then `fetch`             | Supported                                                                                                                                                                   | `collector-myjcb`, `collector-mobile-suica`                            |
 | Browser Run binding for the whole collection | Supported | `collector-jal-mileage-bank`, `collector-recruit`, `collector-wester-points` |
 | Container Chrome for the whole collection                    | Supported; needs a Docker daemon for local checks ([ADR 0043](adr/0043-cf-container-deployment.md))                                                                         | `collector-globalpass`, `collector-sbi-shinsei`, `collector-st-george` |
-| A file the owner downloads by hand (CSV, PDF) or a local run | **Not supported.** No route writes a file from the owner's PC to the shared `DATA` bucket; `kogane.ops.import.request` only registers a run whose terminal is already there | —                                                                      |
+| A file the owner downloads by hand (CSV, PDF) or a local run | **Not supported.** No route writes a file from the owner's PC to the shared `DATA` bucket; `kogane_ops_import_request` only registers a run whose terminal is already there | —                                                                      |
 
 A source whose only workable route is the last row stops at step 2. The owner
 put whatever needs a file downloaded by hand on hold for now (2026-12-24 14:47
@@ -329,7 +329,7 @@ fail until a step is done.
   `not-found` with the official news or help page when no regular window is
   published; it means unknown, not "never". A window becomes a rule only through
   a maintenance edit (the schedule settings or
-  `kogane.schedules.maintenance.update`,
+  `kogane_schedules_maintenance_update`,
   [schedules](schedules.md#agent-maintenance-tools)), which accepts a reference
   only on the registered row's host, so a source without a row cannot take any
   window. `config/maintenance-research.json` is only the 2026-10-04 snapshot
@@ -393,16 +393,16 @@ These hold in addition to the issue's own criteria.
       `PROVIDER_DATA_TYPE_CATALOGUE` (`collected`, `partial` or
       `not_collected`), with this issue's number for anything not collected.
 - [ ] One production collection, requested with
-      `kogane.ops.collection.request` after reading the source's history as
+      `kogane_ops_collection_request` after reading the source's history as
       [ops API](ops-api.md#requesting-a-collection-as-an-agent) asks, reaches
       `execution.state` `published` with every stage `completed`
-      (`kogane.ops.operation.get`).
-- [ ] `kogane.collection-quality.read` with the source and `view: accounts`
+      (`kogane_ops_operation_get`).
+- [ ] `kogane_collection-quality_read` with the source and `view: accounts`
       lists the source's accounts with a freshness state, and the summary
       (no `source`) lists the issue's data types for the source.
-- [ ] Balances read back through `kogane.balances.read` or
-      `kogane.reported-state.read`; reward balances and expiry through
-      `kogane.rewards.read`. A value the provider does not show is a reason,
+- [ ] Balances read back through `kogane_balances_read` or
+      `kogane_reported-state_read`; reward balances and expiry through
+      `kogane_rewards_read`. A value the provider does not show is a reason,
       never zero.
 - [ ] Nothing is counted twice with another source that shows the same money
       (the issue names the overlaps).

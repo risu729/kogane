@@ -1,5 +1,5 @@
 // The `summary` detail of the v1 grouped balance list (`GET /api/balances`,
-// `kogane.observations.list {kind: "balances"}`; ADR 0123, amendment of
+// `kogane_observations_list {kind: "balances"}`; ADR 0123, amendment of
 // 2026-11-20), on synthetic rows: latest and history taken in turn, accounts
 // and metrics named once per page, every id and closed code kept, a value
 // that is not exact kept as its status, each list's next offset, and a page

@@ -27,7 +27,7 @@ export interface HoldingGain extends HoldingAmounts {
   /** The Tokyo day of the capture. */
   date: string;
   capturedAt: string;
-  /** The holding's observation; `kogane.observations.get` reads it. */
+  /** The holding's observation; `kogane_observations_get` reads it. */
   ref: string;
   list: (typeof LISTS)[number];
   code: string;

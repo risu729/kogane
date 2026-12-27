@@ -128,7 +128,7 @@ async function payload(
   };
 }
 const jobCall = (args: unknown, cfg: Record<string, unknown>, subject = OWNER) =>
-  invoke("kogane.schedules.job.update", args, cfg, subject);
+  invoke("kogane_schedules_job_update", args, cfg, subject);
 const digest = (value: { structuredContent: ToolBody; isError?: boolean }) => {
   expect(value.isError).not.toBe(true);
   expect(value.structuredContent.confirmation).toBeDefined();
@@ -218,7 +218,7 @@ test("a source-bound job's prepare is consumed only by its own payload and princ
   expect((await row("vpass")).revision).toBe(body.revision + 1);
   // An R1 import still goes through its own writer.
   const imported = await invoke(
-    "kogane.ops.import.request",
+    "kogane_ops_import_request",
     { source: "sony-bank", runId: "synthetic-jobs-cross-run", idempotencyKey: "jobs-cross-import" },
     cfg,
   );
@@ -230,12 +230,12 @@ test("a source-bound job's prepare is consumed only by its own payload and princ
     idempotencyKey: "jobs-cross-collection",
   };
   const preview = await invoke(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...collection, step: "prepare" },
     cfg,
   );
   const accepted = await invoke(
-    "kogane.ops.collection.request",
+    "kogane_ops_collection_request",
     { ...collection, step: "confirm", confirmationDigest: digest(preview) },
     cfg,
   );

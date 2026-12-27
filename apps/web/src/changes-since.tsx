@@ -1,6 +1,6 @@
 // The ホーム page's 最近の変化 panel (ADR 0127 amendment of 2026-11-20): what
 // was recorded in the store since an instant, per source, read from
-// `GET /api/v2/changes` (the same service as `kogane.changes.since`, ADR 0081).
+// `GET /api/v2/changes` (the same service as `kogane_changes_since`, ADR 0081).
 // `getJson` checks every answer against the wire contract before it renders.
 // The panel counts nothing itself: each figure is the digest's, a count the
 // digest cut is shown as a lower bound (以上, INV05), and a section the grant

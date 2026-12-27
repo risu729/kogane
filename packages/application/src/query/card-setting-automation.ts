@@ -6,7 +6,7 @@
 // accepted, or blocked with closed codes.
 //
 // The `カード照合` page's route (`?view=automation`) and an agent
-// (`kogane.card-settlements.debit-accounts`, `view: "automation"`) both call
+// (`kogane_card-settlements_debit-accounts`, `view: "automation"`) both call
 // `reviewCardSettingAutomation`, so both read one answer.
 //
 // It reads, and nothing else: no lane, writer or command uses a verdict, and

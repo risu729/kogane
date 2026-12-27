@@ -1513,7 +1513,7 @@ implementation.
 The scheduled run of 2026-12-09 21:00 UTC captured the route above once and
 published every point it returned
 ([#1238](https://github.com/risu729/kogane/issues/1238)). Read through
-`kogane.portfolio-valuations.read` (`detail: summary`, category `ALL`), both
+`kogane_portfolio-valuations_read` (`detail: summary`, category `ALL`), both
 available profiles (`full`, `without-deposit`) answer 48 points for each of
 `valuation`, `acquisition_cost` and `profit_loss`, from the response's
 earliest key to the latest Saturday, with no missing week and no week listed

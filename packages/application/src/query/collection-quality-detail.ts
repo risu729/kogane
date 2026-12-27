@@ -2,7 +2,7 @@
 // amendments of 2026-11-20 and 2026-11-21), derived from their `full` answers
 // alone, so
 // `GET /api/collection-quality[/<source>[/accounts]]` and
-// `kogane.collection-quality.read` (ADR 0081) shape it once. The status view's
+// `kogane_collection-quality_read` (ADR 0081) shape it once. The status view's
 // summary (ADR 0045, amendment 2026-12-25) is shaped here too. A summary
 // collapses lines, never codes: every reason, state and failure code of what
 // it collapses is kept, with how many cells it collapsed.

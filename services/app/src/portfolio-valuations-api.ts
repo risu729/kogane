@@ -4,7 +4,7 @@
 // its latest witnessed revision, or the month-end values of SBI VCトレード's
 // monthly reports, each month whole from its latest parsed report, as the `ObservationReader` selects them. Read-only,
 // GET-only, under the reader authority every signed-in subject already has
-// over the other GET routes; `kogane.portfolio-valuations.read` answers the
+// over the other GET routes; `kogane_portfolio-valuations_read` answers the
 // same reader (ADR 0081).
 //
 // `detail=summary` (the default) says, per metric or per currency, how many
@@ -273,7 +273,7 @@ async function monthEndSummary(env: Env, request: MonthEndRequest) {
 }
 
 /**
- * The answer of the route and of `kogane.portfolio-valuations.read` for these
+ * The answer of the route and of `kogane_portfolio-valuations_read` for these
  * query parameters, once the caller's authority is known. Its refusals are
  * `HttpError`s with the route's closed codes.
  */

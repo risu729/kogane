@@ -1,11 +1,12 @@
 // The App's two whole-store grant gates (the page reads' `refusedRefs` and
-// `kogane.reported-state.read`) take the shared `narrowedScopeRefs` and
+// `kogane_reported-state_read`) take the shared `narrowedScopeRefs` and
 // `wholeStoreReadRefusal` (packages/application/src/grants.ts). Each refusal is
 // compared, as status and JSON text, with what the hand-written gate answered
 // before: `legacyRefs` below is that code, frozen, and each page read's
 // capabilities are its definition's. The listing (`pageReadMcpTools`) uses
 // the same gate and is compared too. This file imports no new name, so it
 // runs unchanged against the code before the move. Synthetic grants only.
+import { operationOfTool } from "../../../packages/application/src/index";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { ERROR_STATUS, financialError } from "../../../packages/application/src/errors.ts";
@@ -25,24 +26,24 @@ import { callReadTool } from "../src/read-tools";
 
 /** Each page read's capabilities, in the order its gate checks them, and whether it needs the schedule axis. */
 const PAGE_READS: Record<PageReadToolName, [AgentCapability[], boolean]> = {
-  "kogane.identity.read": [["records.read"], false],
-  "kogane.store.read": [["records.read"], false],
-  "kogane.observations.list": [["records.read"], false],
-  "kogane.observations.get": [["records.read"], false],
-  "kogane.balances.read": [["records.read"], false],
-  "kogane.rewards.read": [["records.read"], false],
-  "kogane.reported-holdings-change.read": [["records.read"], false],
-  "kogane.asset-value.read": [["records.read"], false],
-  "kogane.portfolio-valuations.read": [["records.read"], false],
-  "kogane.bitcoin-gains.read": [["records.read"], false],
-  "kogane.holding-gains.read": [["records.read"], false],
-  "kogane.investment-income.read": [["records.read"], false],
-  "kogane.events.read": [["records.read"], false],
-  "kogane.reports.read": [["records.read"], false],
-  "kogane.collection-quality.read": [["evidence.read"], false],
-  "kogane.evidence.read": [["evidence.read"], false],
-  "kogane.evidence.raw.read": [["evidence.read"], false],
-  "kogane.schedules.read": [["schedules.read", "evidence.read"], true],
+  kogane_identity_read: [["records.read"], false],
+  kogane_store_read: [["records.read"], false],
+  kogane_observations_list: [["records.read"], false],
+  kogane_observations_get: [["records.read"], false],
+  kogane_balances_read: [["records.read"], false],
+  kogane_rewards_read: [["records.read"], false],
+  "kogane_reported-holdings-change_read": [["records.read"], false],
+  "kogane_asset-value_read": [["records.read"], false],
+  "kogane_portfolio-valuations_read": [["records.read"], false],
+  "kogane_bitcoin-gains_read": [["records.read"], false],
+  "kogane_holding-gains_read": [["records.read"], false],
+  "kogane_investment-income_read": [["records.read"], false],
+  kogane_events_read: [["records.read"], false],
+  kogane_reports_read: [["records.read"], false],
+  "kogane_collection-quality_read": [["evidence.read"], false],
+  kogane_evidence_read: [["evidence.read"], false],
+  kogane_evidence_raw_read: [["evidence.read"], false],
+  kogane_schedules_read: [["schedules.read", "evidence.read"], true],
 };
 
 /** The page reads' gate before it took `narrowedScopeRefs`, frozen. */
@@ -106,7 +107,7 @@ describe("the App's whole-store gates refuse byte for byte as before", () => {
         if (refs.length === 0) continue;
         // The grant is graded before the argument is read: `BAD` is never checked.
         const answer = await callPageReadTool(name as PageReadToolName, BAD, env, granted);
-        expect(JSON.stringify(answer), label).toBe(expected(name.slice("kogane.".length), refs));
+        expect(JSON.stringify(answer), label).toBe(expected(operationOfTool(name)!, refs));
       }
     });
 
@@ -115,7 +116,7 @@ describe("the App's whole-store gates refuse byte for byte as before", () => {
       const answer = await callPageReadTool(name as PageReadToolName, BAD, env, whole);
       expect(answer.status, name).toBe(400);
     }
-    const reported = await callReadTool("kogane.reported-state.read", BAD, env, whole);
+    const reported = await callReadTool("kogane_reported-state_read", BAD, env, whole);
     expect(reported.status).toBe(400);
   });
 
@@ -131,11 +132,11 @@ describe("the App's whole-store gates refuse byte for byte as before", () => {
     }
   });
 
-  it("kogane.reported-state.read", async () => {
+  it("kogane_reported-state_read", async () => {
     for (const [label, granted] of Object.entries(GRANTS)) {
       const refs = legacyRefs(granted, ["records.read"], false);
       if (refs.length === 0) continue;
-      const answer = await callReadTool("kogane.reported-state.read", BAD, env, granted);
+      const answer = await callReadTool("kogane_reported-state_read", BAD, env, granted);
       expect(JSON.stringify(answer), label).toBe(expected("reported-state.read", refs));
     }
   });

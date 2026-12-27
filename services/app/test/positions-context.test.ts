@@ -1,7 +1,7 @@
 // The interpretation context of a positions page names the identity releases
 // of the rows the page returns, and of no other row: the reader fetches one
 // position past the page to report truncation, and that row is not shown.
-// `kogane.observations.list` reads the same reader and answers the same.
+// `kogane_observations_list` reads the same reader and answers the same.
 // Every row here is synthetic.
 import { env } from "cloudflare:test";
 import { beforeAll, expect, it } from "vitest";
@@ -12,7 +12,7 @@ import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness } from "./page-read-harness";
 
 beforeAll(seedRegistry);
-/** `kogane.observations.list`, which reads the route's own reader (ADR 0081). */
+/** `kogane_observations_list`, which reads the route's own reader (ADR 0081). */
 const tools = pageReadHarness("positions-context");
 
 async function page(path: string) {
@@ -93,7 +93,7 @@ it("names only the identity releases of the positions the page returns", async (
     ["/api/positions?identityRead=as-recorded", 0, NO_RECORDED_IDENTITY_RELEASE],
     ["/api/positions?identityRead=as-recorded&offset=500", 500, "identity-default-v1"],
   ] as const) {
-    const answer = await tools.expectSameAnswer(path, "kogane.observations.list", {
+    const answer = await tools.expectSameAnswer(path, "kogane_observations_list", {
       kind: "positions",
       identityRead: "as-recorded",
       offset,

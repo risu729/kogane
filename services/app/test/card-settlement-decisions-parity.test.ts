@@ -2,7 +2,7 @@
 // decisions — card settlement accept, withdraw and reject, and the ownership
 // review it plans first — also work over MCP, through the same change
 // lifecycle. The page posts to `/api/command/v1/*`; an MCP client calls
-// `kogane.command.plan`, `.simulate`, `.approve` and `.commit`. Both are
+// `kogane_command_plan`, `_simulate`, `_approve` and `_commit`. Both are
 // adapters that forward to the Processor's one command route, which runs the
 // `packages/application` plan, simulate, approve and commit services; neither
 // adapter writes a decision itself.
@@ -162,7 +162,7 @@ async function decideOverMcp(
   key: string,
   baseContextId?: string,
 ): Promise<Answer> {
-  const planned = await mcp("kogane.command.plan", {
+  const planned = await mcp("kogane_command_plan", {
     kind,
     payload,
     idempotencyKey: `${key}-plan`,
@@ -170,7 +170,7 @@ async function decideOverMcp(
   });
   if (planned.failed) return planned;
   const planId = planned.body.plan.planId as string;
-  const simulated = await mcp("kogane.command.simulate", { planId });
+  const simulated = await mcp("kogane_command_simulate", { planId });
   if (simulated.failed) return simulated;
   const approveArgs = {
     planId,
@@ -179,10 +179,10 @@ async function decideOverMcp(
     idempotencyKey: `${key}-approve`,
   };
   const approvals = await count("approvals");
-  const prepared = await mcp("kogane.command.approve", { ...approveArgs, step: "prepare" });
+  const prepared = await mcp("kogane_command_approve", { ...approveArgs, step: "prepare" });
   if (prepared.failed) return prepared;
   expect(await count("approvals")).toBe(approvals);
-  const approved = await mcp("kogane.command.approve", {
+  const approved = await mcp("kogane_command_approve", {
     ...approveArgs,
     step: "confirm",
     confirmationDigest: prepared.body.confirmation.digest,
@@ -194,10 +194,10 @@ async function decideOverMcp(
     operationId: `${key}-commit`,
   };
   const receipts = await count("operation_receipts");
-  const commitPrepared = await mcp("kogane.command.commit", { ...commitArgs, step: "prepare" });
+  const commitPrepared = await mcp("kogane_command_commit", { ...commitArgs, step: "prepare" });
   if (commitPrepared.failed) return commitPrepared;
   expect(await count("operation_receipts")).toBe(receipts);
-  return mcp("kogane.command.commit", {
+  return mcp("kogane_command_commit", {
     ...commitArgs,
     step: "confirm",
     confirmationDigest: commitPrepared.body.confirmation.digest,
@@ -454,7 +454,7 @@ describe("card settlement decisions over the page's path and MCP (ADR 0081, unit
       };
       const baseContextId = `card-ownership:${proposalId}:${side.role}`;
       const overHttp = await http("plan", { kind: "relation.accept", payload, baseContextId });
-      const overMcp = await mcp("kogane.command.plan", {
+      const overMcp = await mcp("kogane_command_plan", {
         kind: "relation.accept",
         payload,
         baseContextId,
@@ -509,7 +509,7 @@ describe("card settlement decisions over the page's path and MCP (ADR 0081, unit
     };
     const baseContextId = `card-ownership:${proposalId}:${card.role}`;
     const overHttp = await http("plan", { kind: "relation.accept", payload, baseContextId });
-    const overMcp = await mcp("kogane.command.plan", {
+    const overMcp = await mcp("kogane_command_plan", {
       kind: "relation.accept",
       payload,
       baseContextId,
@@ -535,7 +535,7 @@ describe("card settlement decisions over the page's path and MCP (ADR 0081, unit
     );
     expect(read.status).toBe(200);
     const page = (await read.json()) as CardOwnershipReview;
-    const tool = await mcp("kogane.card-settlements.ownership", { proposalId });
+    const tool = await mcp("kogane_card-settlements_ownership", { proposalId });
     expect(tool.failed).toBe(false);
     expect(tool.body).toEqual(page);
     const side = (role: string) => {
@@ -599,7 +599,7 @@ describe("card settlement decisions over the page's path and MCP (ADR 0081, unit
       };
       const baseContextId = `card-ownership:${owned}:${side.role}`;
       const overHttp = await http("plan", { kind: "relation.accept", payload, baseContextId });
-      const overMcp = await mcp("kogane.command.plan", {
+      const overMcp = await mcp("kogane_command_plan", {
         kind: "relation.accept",
         payload,
         baseContextId,
@@ -636,7 +636,7 @@ describe("card settlement decisions over the page's path and MCP (ADR 0081, unit
       };
       const baseContextId = `card-ownership:${owned}:${side.role}`;
       const overHttp = await http("plan", { kind: "relation.accept", payload, baseContextId });
-      const overMcp = await mcp("kogane.command.plan", {
+      const overMcp = await mcp("kogane_command_plan", {
         kind: "relation.accept",
         payload,
         baseContextId,
@@ -754,7 +754,7 @@ describe("a plan payload's keys reach the Processor as sent", () => {
       forwarded = await request.clone().text();
       return route(request);
     });
-    const tool = await mcp("kogane.command.plan", {
+    const tool = await mcp("kogane_command_plan", {
       kind: "card-settlement.accept",
       payload,
       idempotencyKey: "synthetic-proto-payload",
@@ -796,7 +796,7 @@ describe("a plan payload's keys reach the Processor as sent", () => {
       reason: string;
     };
     const plan = (payload: unknown) =>
-      mcp("kogane.command.plan", {
+      mcp("kogane_command_plan", {
         kind: "card-settlement.reject",
         payload,
         idempotencyKey: "j2-plan",

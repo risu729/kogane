@@ -7,8 +7,8 @@
 //    or listed, so a tool that closes a route gap cannot leave it listed.
 // 3. Every change kind the lifecycle plans (the confirmation page's
 //    `command.*` operations: card settlement accept, withdraw and reject, the
-//    ownership review, identity) is one `kogane.command.plan` accepts and one
-//    `kogane.command.approve` and `.commit` decide, so guard 1's `command.*`
+//    ownership review, identity) is one `kogane_command_plan` accepts and one
+//    `kogane_command_approve` and `_commit` decide, so guard 1's `command.*`
 //    entries cover every kind a screen can decide. It runs the gates
 //    themselves (the App's decision capability, the delegated envelope, the
 //    Processor's command route and the writer's family check), never a list
@@ -53,6 +53,8 @@ import {
   REWARD_EXPIRY_SUMMARY_BUCKET_LINES,
   REWARD_EXPIRY_SUMMARY_DISPLAY_LINES,
   REWARD_EXPIRY_WINDOW_ROW_BOUND,
+  operationOfTool,
+  toolName,
 } from "../../../packages/application/src/index";
 import { REWARD_EXPIRY_LEFT_OUT_REASONS } from "../../../packages/observation-shared/src/reward-contract.ts";
 import {
@@ -99,82 +101,82 @@ const NOT_OPERATIONS: Readonly<Partial<Record<OperationName, string>>> = {
  * `:name` segments are parameters.
  */
 const READ_ROUTE_TOOLS: Readonly<Record<string, readonly string[]>> = {
-  "/api/v2/economic-readiness": ["kogane.economic-readiness.read"],
-  "/api/v2/query": ["kogane.financial.query", "kogane.context.open"],
-  "/api/identity/instrument-candidates": ["kogane.instruments.candidates"],
-  "/api/identity/account-candidates": ["kogane.accounts.candidates"],
-  "/api/identity/account-history": ["kogane.accounts.history"],
-  "/api/identity/instrument-history": ["kogane.instruments.history"],
-  "/api/identity/instrument-coverage": ["kogane.instruments.coverage"],
-  "/api/v2/card-purchases": ["kogane.purchases.explain"],
-  "/api/v2/reported-state": ["kogane.reported-state.read"],
-  "/api/v2/reconstructed-state": ["kogane.reconstructed-state.read"],
+  "/api/v2/economic-readiness": ["kogane_economic-readiness_read"],
+  "/api/v2/query": ["kogane_financial_query", "kogane_context_open"],
+  "/api/identity/instrument-candidates": ["kogane_instruments_candidates"],
+  "/api/identity/account-candidates": ["kogane_accounts_candidates"],
+  "/api/identity/account-history": ["kogane_accounts_history"],
+  "/api/identity/instrument-history": ["kogane_instruments_history"],
+  "/api/identity/instrument-coverage": ["kogane_instruments_coverage"],
+  "/api/v2/card-purchases": ["kogane_purchases_explain"],
+  "/api/v2/reported-state": ["kogane_reported-state_read"],
+  "/api/v2/reconstructed-state": ["kogane_reconstructed-state_read"],
   // The 振替・売買の記録 page: one kind of recorded event at a time (ADR 0081,
   // amendment of 2026-12-24).
-  "/api/v2/activity": ["kogane.events.read"],
-  "/api/v2/audit": ["kogane.audit.search"],
+  "/api/v2/activity": ["kogane_events_read"],
+  "/api/v2/audit": ["kogane_audit_search"],
   // The ホーム page's 最近の変化 panel: what was recorded since an instant,
   // per source, from `readChangesSince` (ADR 0127 and its 2026-11-20 amendment).
-  "/api/v2/changes": ["kogane.changes.since"],
-  "/api/v2/reconciliation/card-statements-unmatched": ["kogane.card-settlements.unmatched"],
-  "/api/v2/reconciliation/card-debit-accounts": ["kogane.card-settlements.debit-accounts"],
-  "/api/v2/decisions/pending": ["kogane.decisions.pending"],
-  "/api/v2/reconciliation/card-settlements": ["kogane.card-settlements.read"],
-  "/api/v2/reconciliation/card-settlements/ownership": ["kogane.card-settlements.ownership"],
-  "/api/v2/reconciliation/card-settlements/statements": ["kogane.card-settlements.statements"],
+  "/api/v2/changes": ["kogane_changes_since"],
+  "/api/v2/reconciliation/card-statements-unmatched": ["kogane_card-settlements_unmatched"],
+  "/api/v2/reconciliation/card-debit-accounts": ["kogane_card-settlements_debit-accounts"],
+  "/api/v2/decisions/pending": ["kogane_decisions_pending"],
+  "/api/v2/reconciliation/card-settlements": ["kogane_card-settlements_read"],
+  "/api/v2/reconciliation/card-settlements/ownership": ["kogane_card-settlements_ownership"],
+  "/api/v2/reconciliation/card-settlements/statements": ["kogane_card-settlements_statements"],
   // UI read pages (src/page-read-tools.ts): each the route's own reader.
-  "/api/identity/connections": ["kogane.identity.read"],
-  "/api/identity/accounts": ["kogane.identity.read"],
-  "/api/identity/account-list": ["kogane.identity.read"],
-  "/api/identity/instruments": ["kogane.identity.read"],
-  "/api/identity/coverage": ["kogane.identity.read"],
-  "/api/meta": ["kogane.store.read"],
-  "/api/overview": ["kogane.store.read"],
-  "/api/filter-options": ["kogane.store.read"],
-  "/api/transactions": ["kogane.observations.list"],
-  "/api/balances": ["kogane.observations.list"],
-  "/api/positions": ["kogane.observations.list"],
-  "/api/artifacts": ["kogane.observations.list"],
-  "/api/artifacts/:id": ["kogane.observations.get"],
-  "/api/observations/:kind/:id": ["kogane.observations.get"],
-  "/api/v2/balances/latest": ["kogane.balances.read"],
-  "/api/v2/balances/history": ["kogane.balances.read"],
-  "/api/v2/rewards/holdings": ["kogane.rewards.read"],
-  "/api/v2/rewards/expiry": ["kogane.rewards.read"],
-  "/api/v2/reported-holdings-change": ["kogane.reported-holdings-change.read"],
-  "/api/v2/asset-value": ["kogane.asset-value.read"],
+  "/api/identity/connections": ["kogane_identity_read"],
+  "/api/identity/accounts": ["kogane_identity_read"],
+  "/api/identity/account-list": ["kogane_identity_read"],
+  "/api/identity/instruments": ["kogane_identity_read"],
+  "/api/identity/coverage": ["kogane_identity_read"],
+  "/api/meta": ["kogane_store_read"],
+  "/api/overview": ["kogane_store_read"],
+  "/api/filter-options": ["kogane_store_read"],
+  "/api/transactions": ["kogane_observations_list"],
+  "/api/balances": ["kogane_observations_list"],
+  "/api/positions": ["kogane_observations_list"],
+  "/api/artifacts": ["kogane_observations_list"],
+  "/api/artifacts/:id": ["kogane_observations_get"],
+  "/api/observations/:kind/:id": ["kogane_observations_get"],
+  "/api/v2/balances/latest": ["kogane_balances_read"],
+  "/api/v2/balances/history": ["kogane_balances_read"],
+  "/api/v2/rewards/holdings": ["kogane_rewards_read"],
+  "/api/v2/rewards/expiry": ["kogane_rewards_read"],
+  "/api/v2/reported-holdings-change": ["kogane_reported-holdings-change_read"],
+  "/api/v2/asset-value": ["kogane_asset-value_read"],
   // The 損益の推移 page: the weekly points, and the dividends and sales.
-  "/api/v2/portfolio-valuations": ["kogane.portfolio-valuations.read"],
-  "/api/v2/bitcoin-gains": ["kogane.bitcoin-gains.read"],
-  "/api/v2/holding-gains": ["kogane.holding-gains.read"],
-  "/api/v2/investment-income": ["kogane.investment-income.read"],
-  "/api/v2/reports": ["kogane.reports.read"],
-  "/api/v2/reports/:id": ["kogane.reports.read"],
-  "/api/v2/reports/:id/explanation": ["kogane.reports.read"],
-  "/api/collection-quality": ["kogane.collection-quality.read"],
-  "/api/collection-quality/:source": ["kogane.collection-quality.read"],
-  "/api/collection-quality/:source/accounts": ["kogane.collection-quality.read"],
-  "/api/evidence/v1/meta": ["kogane.evidence.read"],
-  "/api/evidence/v1/sources/:source/runs": ["kogane.evidence.read"],
-  "/api/evidence/v1/runs/:run/artifacts": ["kogane.evidence.read"],
-  "/api/evidence/v1/runs/:run/artifacts/:artifact": ["kogane.evidence.read"],
+  "/api/v2/portfolio-valuations": ["kogane_portfolio-valuations_read"],
+  "/api/v2/bitcoin-gains": ["kogane_bitcoin-gains_read"],
+  "/api/v2/holding-gains": ["kogane_holding-gains_read"],
+  "/api/v2/investment-income": ["kogane_investment-income_read"],
+  "/api/v2/reports": ["kogane_reports_read"],
+  "/api/v2/reports/:id": ["kogane_reports_read"],
+  "/api/v2/reports/:id/explanation": ["kogane_reports_read"],
+  "/api/collection-quality": ["kogane_collection-quality_read"],
+  "/api/collection-quality/:source": ["kogane_collection-quality_read"],
+  "/api/collection-quality/:source/accounts": ["kogane_collection-quality_read"],
+  "/api/evidence/v1/meta": ["kogane_evidence_read"],
+  "/api/evidence/v1/sources/:source/runs": ["kogane_evidence_read"],
+  "/api/evidence/v1/runs/:run/artifacts": ["kogane_evidence_read"],
+  "/api/evidence/v1/runs/:run/artifacts/:artifact": ["kogane_evidence_read"],
   // The jobs and leases, and the maintenance windows.
-  "/api/ops/v1/schedules": ["kogane.schedules.read", "kogane.schedules.maintenance.read"],
-  "/api/raw/:sha256": ["kogane.evidence.raw.read"],
-  "/api/evidence/v1/runs/:run/artifacts/:artifact/raw": ["kogane.evidence.raw.read"],
+  "/api/ops/v1/schedules": ["kogane_schedules_read", "kogane_schedules_maintenance_read"],
+  "/api/raw/:sha256": ["kogane_evidence_raw_read"],
+  "/api/evidence/v1/runs/:run/artifacts/:artifact/raw": ["kogane_evidence_raw_read"],
   // The 依頼の一覧 page: one page of every principal's requests, from
   // `listOperations` (ADR 0086 and its 2026-11-18 amendment).
-  "/api/ops/v1/operations": ["kogane.ops.operation.list"],
+  "/api/ops/v1/operations": ["kogane_ops_operation_list"],
   // The 依頼の経過 page: one operation's receipt, `execution` block included,
   // from `readOperation`, whichever principal requested it (ADR 0086).
-  "/api/ops/v1/operations/:id": ["kogane.ops.operation.get"],
+  "/api/ops/v1/operations/:id": ["kogane_ops_operation_get"],
 };
 
 /** UI read routes with no MCP read yet, and what the UI reads there. */
 const READ_ROUTE_GAPS: Readonly<Record<string, string>> = {
   // Report export.
   "/api/v2/reports/:id/export":
-    "a report's export download; not served over MCP (ADR 0072 amendment 2026-11-07: kogane.reports.read returns the report itself)",
+    "a report's export download; not served over MCP (ADR 0072 amendment 2026-11-07: kogane_reports_read returns the report itself)",
 };
 
 /**
@@ -183,12 +185,11 @@ const READ_ROUTE_GAPS: Readonly<Record<string, string>> = {
  * here, so a tool that closes a gap above cannot leave the gap listed.
  */
 const TOOLS_WITHOUT_UI_ROUTE: Readonly<Record<string, string>> = {
-  "kogane.capabilities": "the grant and the store capabilities; /api/meta is kogane.store.read",
-  "kogane.explain":
-    "an evidence graph of one ref; the observation detail is kogane.observations.get",
-  "kogane.reconcile.propose": "an agent's relation proposal; no screen offers it",
-  "kogane.audit.get":
-    "one audit record by id (readAuditRecordForGrant); the audit page reads pages only (readAuditPage, kogane.audit.search)",
+  kogane_capabilities: "the grant and the store capabilities; /api/meta is kogane_store_read",
+  kogane_explain: "an evidence graph of one ref; the observation detail is kogane_observations_get",
+  kogane_reconcile_propose: "an agent's relation proposal; no screen offers it",
+  kogane_audit_get:
+    "one audit record by id (readAuditRecordForGrant); the audit page reads pages only (readAuditPage, kogane_audit_search)",
 };
 
 /** Paths the UI names that are not read routes. */
@@ -303,16 +304,27 @@ describe("catalogue operations on ui are published on mcp (ADR 0081, point 4)", 
     // base tools would make every guard below vacuous or wrong.
     const tools = await publishedTools();
     for (const name of [
-      "kogane.command.plan",
-      "kogane.command.approve",
-      "kogane.ops.collection.request",
-      "kogane.schedules.job.update",
-      "kogane.schedules.maintenance.update",
-      "kogane.purchases.explain",
-      "kogane.reconstructed-state.read",
-      "kogane.audit.search",
+      "kogane_command_plan",
+      "kogane_command_approve",
+      "kogane_ops_collection_request",
+      "kogane_schedules_job_update",
+      "kogane_schedules_maintenance_update",
+      "kogane_purchases_explain",
+      "kogane_reconstructed-state_read",
+      "kogane_audit_search",
     ])
       expect(tools).toContain(name);
+  });
+
+  it("every published name is its operation's, in characters every client takes", async () => {
+    const names = (await publishedDefinitions()).map((tool) => tool.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) {
+      // No dot: some clients refuse a tool whose name has one (ADR 0047,
+      // amendment 2026-12-27). The Portal puts `kogane_` in front.
+      expect(name).toMatch(/^[a-zA-Z0-9_-]{1,57}$/u);
+      expect(toolName(operationOfTool(name) ?? ""), name).toBe(name);
+    }
   });
 
   it("every ui operation lists mcp and has a published tool, except the known gaps", async () => {
@@ -320,7 +332,7 @@ describe("catalogue operations on ui are published on mcp (ADR 0081, point 4)", 
     const missing = onUi.filter(
       (name) =>
         !(OPERATION_CATALOGUE[name].paths as readonly string[]).includes("mcp") ||
-        !tools.has(`kogane.${name}`),
+        !tools.has(toolName(name)),
     );
     expect(missing.filter((name) => !Object.hasOwn(OPERATION_GAPS, name))).toEqual([]);
     // A fixed gap leaves the list in the same PR.
@@ -333,7 +345,7 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
     // The page reads `?view=upcoming` of the mapped route (ADR 0114's
     // 2026-11-19 amendment); the tool takes the same view, and nothing else.
     const route = "/api/v2/reconciliation/card-debit-accounts";
-    const tool = "kogane.card-settlements.debit-accounts";
+    const tool = "kogane_card-settlements_debit-accounts";
     expect(READ_ROUTE_TOOLS[route]).toEqual([tool]);
     expect([...uiApiPatterns().keys()].some((pattern) => routeServes(route, pattern))).toBe(true);
     const schema = READ_MCP_TOOLS.find((entry) => entry.name === tool)!.inputSchema as {
@@ -370,10 +382,10 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
 
   it("publishes the self-contained account catalogue and named-capture freshness contract", async () => {
     expect(READ_ROUTE_TOOLS["/api/collection-quality/:source/accounts"]).toEqual([
-      "kogane.collection-quality.read",
+      "kogane_collection-quality_read",
     ]);
     const tool = (await publishedDefinitions()).find(
-      (entry) => entry.name === "kogane.collection-quality.read",
+      (entry) => entry.name === "kogane_collection-quality_read",
     )!;
     for (const term of [
       "freshnessAsOf",
@@ -393,7 +405,7 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
   });
   it("names the overview summary's byte budget, what it trims, and its refusal", async () => {
     const tool = (await publishedDefinitions()).find(
-      (entry) => entry.name === "kogane.store.read",
+      (entry) => entry.name === "kogane_store_read",
     )!;
     expect(tool.description.length).toBeLessThanOrEqual(2048);
     for (const term of [
@@ -410,10 +422,10 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
 
   it("publishes the holdings change's details, closed statuses and cursor codes (ADR 0075, 2026-11-19)", async () => {
     expect(READ_ROUTE_TOOLS["/api/v2/reported-holdings-change"]).toEqual([
-      "kogane.reported-holdings-change.read",
+      "kogane_reported-holdings-change_read",
     ]);
     const tool = (await publishedDefinitions()).find(
-      (entry) => entry.name === "kogane.reported-holdings-change.read",
+      (entry) => entry.name === "kogane_reported-holdings-change_read",
     )!;
     expect(tool.description.length).toBeLessThanOrEqual(2048);
     for (const term of [
@@ -431,7 +443,7 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
       "`context_expired`",
       "`invalid_cursor`",
       "`contextId`",
-      "kogane.observations.get",
+      "kogane_observations_get",
       ...HOLDINGS_CHANGE_SUMMARY_PAGE_SIZES.map(String),
       "not-computed",
     ])
@@ -440,7 +452,7 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
 
   it("names the reward expiry window, its summary and every closed code they answer", async () => {
     const tool = (await publishedDefinitions()).find(
-      (entry) => entry.name === "kogane.rewards.read",
+      (entry) => entry.name === "kogane_rewards_read",
     )!;
     expect(tool.description.length).toBeLessThanOrEqual(2048);
     for (const term of [
@@ -488,11 +500,8 @@ describe("UI read routes have an MCP read (ADR 0081, point 4)", () => {
     const tools = await publishedTools();
     const mapped = new Set(Object.values(READ_ROUTE_TOOLS).flat());
     const uiOperation = (tool: string) => {
-      const name = tool.slice("kogane.".length);
-      return (
-        Object.hasOwn(OPERATION_CATALOGUE, name) &&
-        (OPERATION_CATALOGUE[name as OperationName].paths as readonly string[]).includes("ui")
-      );
+      const name = operationOfTool(tool);
+      return name !== null && (OPERATION_CATALOGUE[name].paths as readonly string[]).includes("ui");
     };
     expect([...tools].filter((tool) => !mapped.has(tool) && !uiOperation(tool)).sort()).toEqual(
       Object.keys(TOOLS_WITHOUT_UI_ROUTE).sort(),
@@ -521,11 +530,11 @@ describe("one paging contract across the published tools (ADR 0128)", () => {
       (await publishedDefinitions()).map((tool) => [tool.name, tool.description]),
     );
     for (const name of [
-      "kogane.command.plan",
-      "kogane.command.simulate",
-      "kogane.command.operation.get",
-      "kogane.command.approve",
-      "kogane.command.commit",
+      "kogane_command_plan",
+      "kogane_command_simulate",
+      "kogane_command_operation_get",
+      "kogane_command_approve",
+      "kogane_command_commit",
     ]) {
       const description = tools.get(name) ?? "";
       expect(description).toContain("policy:rule-at-next-identity-run");
@@ -597,11 +606,11 @@ describe("one name per selector across the published tools (ADR 0128, amendment 
       }
     // Every tool whose rows have a measure, so the loop above saw them.
     expect(measured.sort()).toEqual([
-      "kogane.balances.read",
-      "kogane.context.open",
-      "kogane.financial.query",
-      "kogane.observations.list",
-      "kogane.store.read",
+      "kogane_balances_read",
+      "kogane_context_open",
+      "kogane_financial_query",
+      "kogane_observations_list",
+      "kogane_store_read",
     ]);
   });
 });
@@ -631,8 +640,8 @@ describe("change kinds the lifecycle plans are decided over MCP (ADR 0081, point
     );
   });
 
-  it("kogane.command.plan publishes every plannable kind and the Processor plans it", () => {
-    const plan = DELEGATED_COMMAND_TOOLS.find((tool) => tool.name === "kogane.command.plan")!;
+  it("kogane_command_plan publishes every plannable kind and the Processor plans it", () => {
+    const plan = DELEGATED_COMMAND_TOOLS.find((tool) => tool.name === "kogane_command_plan")!;
     const kind = (plan.inputSchema as { properties: { kind: { enum: string[] } } }).properties.kind;
     expect(kind.enum).toEqual(expect.arrayContaining([...plannable]));
     // The command route refuses a delegated plan of a kind outside the
@@ -640,7 +649,7 @@ describe("change kinds the lifecycle plans are decided over MCP (ADR 0081, point
     expect(plannable.filter((k) => !delegatedPlanAllowed(k))).toEqual([]);
   });
 
-  it("kogane.command.approve and .commit decide every plannable kind, at every gate", async () => {
+  it("kogane_command_approve and .commit decide every plannable kind, at every gate", async () => {
     const resolution = await resolveDelegation({
       caller: { kind: "mcp-client", principal: "mcp-client:parity-guard" },
       now: new Date().toISOString(),

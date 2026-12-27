@@ -34,7 +34,11 @@ import { HttpError } from "../src/http";
 import { REPORTED_STATE_TOOL_NAME } from "../src/read-tools";
 import { opsContext } from "../src/ops-api";
 import { callOpsTool } from "../src/ops-tools";
-import { GRANT_LIMITS, QUERY_GRANT_CAPABILITIES } from "../../../packages/application/src/index";
+import {
+  GRANT_LIMITS,
+  QUERY_GRANT_CAPABILITIES,
+  toolName,
+} from "../../../packages/application/src/index";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
@@ -64,38 +68,38 @@ const FULL = [...QUERY_GRANT_CAPABILITIES];
  */
 const PUBLISHED = [
   ...AGENT_TOOL_NAMES,
-  "kogane.instruments.history",
+  "kogane_instruments_history",
   REPORTED_STATE_TOOL_NAME,
-  "kogane.instruments.coverage",
-  "kogane.accounts.candidates",
-  "kogane.accounts.history",
-  "kogane.card-settlements.unmatched",
-  "kogane.card-settlements.debit-accounts",
-  "kogane.decisions.pending",
-  "kogane.changes.since",
-  "kogane.economic-readiness.read",
-  "kogane.card-settlements.read",
-  "kogane.card-settlements.statements",
-  "kogane.card-settlements.ownership",
-  "kogane.audit.search",
-  "kogane.audit.get",
-  "kogane.identity.read",
-  "kogane.store.read",
-  "kogane.observations.list",
-  "kogane.observations.get",
-  "kogane.balances.read",
-  "kogane.rewards.read",
-  "kogane.reported-holdings-change.read",
-  "kogane.asset-value.read",
-  "kogane.portfolio-valuations.read",
-  "kogane.investment-income.read",
-  "kogane.bitcoin-gains.read",
-  "kogane.holding-gains.read",
-  "kogane.events.read",
-  "kogane.reports.read",
-  "kogane.collection-quality.read",
-  "kogane.evidence.read",
-  "kogane.evidence.raw.read",
+  "kogane_instruments_coverage",
+  "kogane_accounts_candidates",
+  "kogane_accounts_history",
+  "kogane_card-settlements_unmatched",
+  "kogane_card-settlements_debit-accounts",
+  "kogane_decisions_pending",
+  "kogane_changes_since",
+  "kogane_economic-readiness_read",
+  "kogane_card-settlements_read",
+  "kogane_card-settlements_statements",
+  "kogane_card-settlements_ownership",
+  "kogane_audit_search",
+  "kogane_audit_get",
+  "kogane_identity_read",
+  "kogane_store_read",
+  "kogane_observations_list",
+  "kogane_observations_get",
+  "kogane_balances_read",
+  "kogane_rewards_read",
+  "kogane_reported-holdings-change_read",
+  "kogane_asset-value_read",
+  "kogane_portfolio-valuations_read",
+  "kogane_investment-income_read",
+  "kogane_bitcoin-gains_read",
+  "kogane_holding-gains_read",
+  "kogane_events_read",
+  "kogane_reports_read",
+  "kogane_collection-quality_read",
+  "kogane_evidence_read",
+  "kogane_evidence_raw_read",
   PURCHASES_TOOL_NAME,
   RECONSTRUCTED_STATE_TOOL_NAME,
 ];
@@ -360,7 +364,7 @@ describe("a client connects through the MCP application, in either protocol era"
     expect(await acknowledged.text()).toBe("");
 
     expect(await listTools({ environment })).toEqual(PUBLISHED);
-    const capabilities = await callTool("kogane.capabilities", {}, { environment });
+    const capabilities = await callTool("kogane_capabilities", {}, { environment });
     expect(capabilities.isError).toBe(false);
     expect(capabilities.structuredContent).toMatchObject({
       principal: AGENT,
@@ -405,12 +409,12 @@ describe("a client connects through the MCP application, in either protocol era"
     const current = (await result(
       await modern(
         "tools/call",
-        { name: "kogane.financial.query", arguments: { intent: "coverage" } },
+        { name: "kogane_financial_query", arguments: { intent: "coverage" } },
         { environment },
       ),
     )) as ToolCall;
     const legacy = await callTool(
-      "kogane.financial.query",
+      "kogane_financial_query",
       { intent: "coverage" },
       { environment },
     );
@@ -438,7 +442,7 @@ describe("a client connects through the MCP application, in either protocol era"
     const before = await relationCount();
     const viaMcp = await rpc(
       "tools/call",
-      { name: "kogane.reconcile.propose", arguments: proposal() },
+      { name: "kogane_reconcile_propose", arguments: proposal() },
       { environment, headers: { origin: "https://elsewhere.invalid" } },
     );
     expect(viaMcp.status).toBe(403);
@@ -464,7 +468,7 @@ describe("a client connects through the MCP application, in either protocol era"
       {
         jsonrpc: "2.0",
         method: "tools/call",
-        params: { name: "kogane.reconcile.propose", arguments: proposal() },
+        params: { name: "kogane_reconcile_propose", arguments: proposal() },
       },
       { environment, headers: LEGACY },
     );
@@ -498,7 +502,7 @@ describe("a client connects through the MCP application, in either protocol era"
     };
     expect(missing.error.code).toBe(-32601);
     const unknown = (await (
-      await rpc("tools/call", { name: "kogane.change.commit", arguments: {} }, { environment })
+      await rpc("tools/call", { name: "kogane_change_commit", arguments: {} }, { environment })
     ).json()) as { error: { code: number; message: string } };
     expect(unknown.error).toMatchObject({ code: -32602, message: "unknown_tool" });
   });
@@ -589,20 +593,20 @@ describe("the same person: operator in the browser, agent-only through MCP (matr
   const browser = { via: "app" as const, subject: OWNER };
 
   it("reads and proposes on /mcp as itself, never as the operator", async () => {
-    const report = await callTool("kogane.capabilities", {}, { environment: HOSTILE });
+    const report = await callTool("kogane_capabilities", {}, { environment: HOSTILE });
     expect(report.structuredContent).toMatchObject({
       principal: AGENT,
       capabilities: FULL,
       writes: { proposals: true, adoption: false, externalActions: false },
     });
     const activity = await callTool(
-      "kogane.financial.query",
+      "kogane_financial_query",
       { intent: "activity" },
       { environment: HOSTILE },
     );
     expect(activity.isError).toBe(false);
     for (const [name, args] of [
-      ["kogane.instruments.candidates", {}],
+      ["kogane_instruments_candidates", {}],
       [PURCHASES_TOOL_NAME, {}],
     ] as const) {
       const served = await callTool(name, args, { environment: HOSTILE });
@@ -639,13 +643,13 @@ describe("the same person: operator in the browser, agent-only through MCP (matr
   // ADR 0084: every MCP client is offered the operations tools as itself,
   // never as the operator, whatever the command lists say.
   const OPS_TOOLS = [
-    "kogane.ops.collection.request",
-    "kogane.ops.import.request",
-    "kogane.ops.replay.request",
-    "kogane.ops.projection.request",
-    "kogane.ops.session.refresh",
-    "kogane.ops.operation.get",
-    "kogane.ops.operation.list",
+    "kogane_ops_collection_request",
+    "kogane_ops_import_request",
+    "kogane_ops_replay_request",
+    "kogane_ops_projection_request",
+    "kogane_ops_session_refresh",
+    "kogane_ops_operation_get",
+    "kogane_ops_operation_list",
   ];
   it("offers the operations tools to every MCP client, whatever the command lists say", async () => {
     for (const environment of [
@@ -654,11 +658,11 @@ describe("the same person: operator in the browser, agent-only through MCP (matr
       { ...HOSTILE, OPERATOR_SUBJECTS: "{" },
     ]) {
       const listed = await listTools({ environment });
-      expect(listed.filter((name) => name.startsWith("kogane.ops."))).toEqual(OPS_TOOLS);
+      expect(listed.filter((name) => name.startsWith("kogane_ops_"))).toEqual(OPS_TOOLS);
     }
     const stranger = { ...HOSTILE, OPERATOR_SUBJECTS: "[]" };
     const read = await callTool(
-      "kogane.ops.operation.get",
+      "kogane_ops_operation_get",
       { operationId: "op_synthetic" },
       { environment: stranger, identity: { via: "mcp", subject: OTHER } },
     );
@@ -675,7 +679,7 @@ describe("the same person: operator in the browser, agent-only through MCP (matr
       const deployment = { ...env, ...OPS_ENABLED, ...vars } as Env;
       // `callOpsTool` receives the caller object and refuses it before any grader.
       const before = await opsRowCount();
-      const outcome = await callOpsTool("kogane.ops.collection.request", COLLECTION, deployment, {
+      const outcome = await callOpsTool("kogane_ops_collection_request", COLLECTION, deployment, {
         kind: "mcp-client",
         principal: AGENT,
       });
@@ -696,7 +700,7 @@ describe("the same person: operator in the browser, agent-only through MCP (matr
     // A body that names an actor is refused by the closed schema, and writes nothing.
     const before = await relationCount();
     const claimed = await callTool(
-      "kogane.reconcile.propose",
+      "kogane_reconcile_propose",
       { ...proposal(0, "a proposal that claims an actor"), actor: OWNER },
       { environment },
     );
@@ -704,7 +708,7 @@ describe("the same person: operator in the browser, agent-only through MCP (matr
     expect(await relationCount()).toBe(before);
     // A header that names one is ignored.
     const outcome = await callTool(
-      "kogane.reconcile.propose",
+      "kogane_reconcile_propose",
       proposal(0, "a proposal whose actor is pinned"),
       { environment, headers: { "x-kogane-verified-actor": OWNER } },
     );
@@ -730,14 +734,14 @@ describe("the same person: operator in the browser, agent-only through MCP (matr
     const answers = async () => {
       const collected: unknown[] = [];
       for (const intent of ["coverage", "reported-state", "activity", "holdings"]) {
-        const outcome = await callTool("kogane.financial.query", { intent }, { environment });
+        const outcome = await callTool("kogane_financial_query", { intent }, { environment });
         collected.push(outcome.structuredContent["result"]["data"]);
       }
       return collected;
     };
     const before = await answers();
     const proposed = await callTool(
-      "kogane.reconcile.propose",
+      "kogane_reconcile_propose",
       proposal(0, "a proposal that must not change adopted state"),
       { environment },
     );
@@ -893,7 +897,7 @@ describe("no table grants an MCP client (matrix 4, ADR 0084)", () => {
         PUBLISHED,
       );
       const report = await callTool(
-        "kogane.capabilities",
+        "kogane_capabilities",
         {},
         { environment: { AGENT_API_GRANTS: leftover } },
       );
@@ -907,9 +911,11 @@ describe("a tool that is not published cannot be called (matrix 8)", () => {
     const environment = {};
     const before = { relations: await relationCount(), ops: await opsRowCount() };
     for (const name of [
-      "kogane.change.commit",
-      "kogane.change.approve",
-      "kogane.ops.collection.request",
+      "kogane_change_commit",
+      "kogane_change_approve",
+      "kogane_ops_collection_request",
+      // The dotted names before 2026-12-27 are not aliases.
+      "kogane.capabilities",
       "tools/call",
       "",
     ]) {
@@ -934,11 +940,11 @@ describe("a tool that is not published cannot be called (matrix 8)", () => {
 
 describe("refusals a client sees", () => {
   it("raw evidence: the whole-store grant reaches a raw locator", async () => {
-    const rows = await callTool("kogane.financial.query", { intent: "activity" });
+    const rows = await callTool("kogane_financial_query", { intent: "activity" });
     const ref = (
       rows.structuredContent["result"]["data"]["rows"] as { observationRef: string }[]
     )[0]!.observationRef;
-    const open = await callTool("kogane.explain", { ref });
+    const open = await callTool("kogane_explain", { ref });
     expect(open.structuredContent["restricted"] ?? []).toEqual([]);
     expect(
       (open.structuredContent["nodes"] as { kind: string }[]).some(
@@ -950,7 +956,7 @@ describe("refusals a client sees", () => {
   it("budget: a proposal beyond the published targets is refused and writes nothing", async () => {
     const before = await relationCount();
     const wide = await callTool(
-      "kogane.reconcile.propose",
+      "kogane_reconcile_propose",
       proposal(GRANT_LIMITS.maxProposalTargets),
     );
     expect(wide.isError).toBe(true);
@@ -976,11 +982,11 @@ describe("the UI, HTTP and MCP return one result (AT72)", () => {
         { intent },
         { environment, identity: browser },
       );
-      const legacy = await callTool("kogane.financial.query", { intent }, { environment });
+      const legacy = await callTool("kogane_financial_query", { intent }, { environment });
       const current = (await result(
         await modern(
           "tools/call",
-          { name: "kogane.financial.query", arguments: { intent } },
+          { name: "kogane_financial_query", arguments: { intent } },
           { environment },
         ),
       )) as ToolCall;
@@ -1000,7 +1006,7 @@ describe("the UI, HTTP and MCP return one result (AT72)", () => {
     }
     // `holdings` has no projection in this store: the reason is named, never a zero.
     const holdings = await callTool(
-      "kogane.financial.query",
+      "kogane_financial_query",
       { intent: "holdings" },
       { environment },
     );
@@ -1026,7 +1032,7 @@ describe("the UI, HTTP and MCP return one result (AT72)", () => {
         identity: { via: "app", subject: OTHER },
         environment: { OPERATOR_SUBJECTS: JSON.stringify([OTHER]) },
       });
-      const viaMcp = await callTool(`kogane.${tool}`, args);
+      const viaMcp = await callTool(toolName(tool), args);
       expect(http.status, tool).toBeGreaterThanOrEqual(400);
       expect(viaMcp.isError, tool).toBe(true);
       expect(viaMcp.structuredContent, tool).toEqual(await http.json());
@@ -1057,7 +1063,7 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
     const log = vi.spyOn(console, "log");
     // A proposal writes, so a store failure inside it is an exception of the
     // request; a read tool's is its route's 503, answered as its result (below).
-    const propose = { name: "kogane.reconcile.propose", arguments: proposal() };
+    const propose = { name: "kogane_reconcile_propose", arguments: proposal() };
     const answers: [string, Response][] = [
       ["2025-11-25 tools/call", await rpc("tools/call", propose, { environment })],
       ["2026-07-28 tools/call", await modern("tools/call", propose, { environment })],
@@ -1106,7 +1112,7 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
 
   it("answers a read tool's store failure as its result, in either era", async () => {
     const environment = { DB: failing() };
-    const read = { name: "kogane.context.open", arguments: {} };
+    const read = { name: "kogane_context_open", arguments: {} };
     for (const [label, response] of [
       ["2025-11-25", await rpc("tools/call", read, { environment })],
       ["2026-07-28", await modern("tools/call", read, { environment })],
@@ -1164,9 +1170,9 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
     const log = vi.spyOn(console, "log");
     const warn = vi.spyOn(console, "warn");
     const error = vi.spyOn(console, "error");
-    await callTool("kogane.capabilities", {}, { environment });
+    await callTool("kogane_capabilities", {}, { environment });
     await result(
-      await modern("tools/call", { name: "kogane.capabilities", arguments: {} }, { environment }),
+      await modern("tools/call", { name: "kogane_capabilities", arguments: {} }, { environment }),
     );
     await result(await modern("tools/list", {}, { environment }));
     expect(warn).not.toHaveBeenCalled();

@@ -160,10 +160,10 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("each converted read, walked by next.arguments alone", () => {
-  it("kogane.events.read: activity across the 200-row page", async () => {
+  it("kogane_events_read: activity across the 200-row page", async () => {
     const walk = await walkPages({
       first: { view: "activity" },
-      call: async (args) => (await overMcp("kogane.events.read", args)).data,
+      call: async (args) => (await overMcp("kogane_events_read", args)).data,
       items: (answer) => answer.items as { eventId: string }[],
       id: (item) => item.eventId,
     });
@@ -172,11 +172,11 @@ describe("each converted read, walked by next.arguments alone", () => {
     expect(walk.withheld).toBe(false);
   });
 
-  it("kogane.reports.read: the catalogue across its 50-row page", async () => {
+  it("kogane_reports_read: the catalogue across its 50-row page", async () => {
     const walk = await walkPages({
       first: {},
       call: async (args) => {
-        const data = (await overMcp("kogane.reports.read", args)).data;
+        const data = (await overMcp("kogane_reports_read", args)).data;
         expect(validApiResponse("/api/v2/reports", data)).toBe(true);
         return data;
       },
@@ -187,11 +187,11 @@ describe("each converted read, walked by next.arguments alone", () => {
     expect(walk.items.map((item) => item.reportId).sort()).toEqual([...reportIds].sort());
   });
 
-  it("kogane.evidence.read: a source's runs and a run's artifacts by their id cursor", async () => {
+  it("kogane_evidence_read: a source's runs and a run's artifacts by their id cursor", async () => {
     const runs = await walkPages({
       first: { view: "runs", source: "sony-bank" },
       call: async (args) => {
-        const data = (await overMcp("kogane.evidence.read", args)).data;
+        const data = (await overMcp("kogane_evidence_read", args)).data;
         expect(validEvidenceResponse(`/api/evidence/v1/sources/sony-bank/runs`, data)).toBe(true);
         return data;
       },
@@ -207,7 +207,7 @@ describe("each converted read, walked by next.arguments alone", () => {
     expect(runs.items.map((item) => item.id).sort()).toEqual([...runIds].sort());
     const artifacts = await walkPages({
       first: { view: "artifacts", runId: artifactRun },
-      call: async (args) => (await overMcp("kogane.evidence.read", args)).data,
+      call: async (args) => (await overMcp("kogane_evidence_read", args)).data,
       items: (answer) => answer.items as { id: string }[],
       id: (item) => item.id,
     });
@@ -215,10 +215,10 @@ describe("each converted read, walked by next.arguments alone", () => {
     expect(artifacts.items.map((item) => item.id).sort()).toEqual([...artifactIds].sort());
   });
 
-  it("kogane.identity.read: one source's references across the 100-row page", async () => {
+  it("kogane_identity_read: one source's references across the 100-row page", async () => {
     const walk = await walkPages({
       first: { view: "accounts", source: "sony-bank" },
-      call: async (args) => (await overMcp("kogane.identity.read", args)).data,
+      call: async (args) => (await overMcp("kogane_identity_read", args)).data,
       items: (answer) => answer.rows as { referenceId: string }[],
       id: (item) => item.referenceId,
     });
@@ -226,12 +226,12 @@ describe("each converted read, walked by next.arguments alone", () => {
     expect(walk.items.map((item) => item.referenceId).sort()).toEqual([...accountRefs].sort());
   });
 
-  it("kogane.audit.search: one operation's records across the 50-record page", async () => {
+  it("kogane_audit_search: one operation's records across the 50-record page", async () => {
     const first = { operation: "capabilities" };
     const walk = await walkPages({
       first,
       call: async (args) => {
-        const body = await overMcp("kogane.audit.search", args);
+        const body = await overMcp("kogane_audit_search", args);
         expect(validAuditPage(body)).toBe(true);
         return body;
       },
@@ -243,7 +243,7 @@ describe("each converted read, walked by next.arguments alone", () => {
     expect(walk.items.map((item) => item.auditId).sort()).toEqual([...auditIds].sort());
     // Changing a filter mid-walk is the family's mismatch, naming what must repeat.
     const second = walk.calls[1]!;
-    const refused = await page.mcp("kogane.audit.search", {
+    const refused = await page.mcp("kogane_audit_search", {
       ...second,
       operation: "audit.search",
     });
@@ -254,18 +254,18 @@ describe("each converted read, walked by next.arguments alone", () => {
         mustMatch: ["operation", "path", "principalKind", "result", "from", "to"],
       },
     });
-    expect(await page.mcp("kogane.audit.search", { ...first, cursor: "not-a-cursor" })).toEqual({
+    expect(await page.mcp("kogane_audit_search", { ...first, cursor: "not-a-cursor" })).toEqual({
       isError: true,
       body: { error: "invalid_cursor" },
     });
   });
 
-  it("kogane.ops.operation.list: over MCP and on its route, by the last row's id, 20 a page", async () => {
+  it("kogane_ops_operation_list: over MCP and on its route, by the last row's id, 20 a page", async () => {
     const items = (answer: Record<string, any>) => answer.operations as { operationId: string }[];
     const overTool = await walkPages({
       first: { kind: "projection", limit: 20 },
       call: async (args) => {
-        const answer = await operator.mcp("kogane.ops.operation.list", args);
+        const answer = await operator.mcp("kogane_ops_operation_list", args);
         expect(answer.isError).not.toBe(true);
         expect(validOperationListPage(answer.body, { kind: "projection" })).toBe(true);
         return answer.body as Record<string, any>;

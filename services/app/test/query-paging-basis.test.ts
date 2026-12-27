@@ -1,4 +1,4 @@
-// The paging basis of `kogane.financial.query` over the real read model and
+// The paging basis of `kogane_financial_query` over the real read model and
 // the real CORE migrations (INV09, ADR 0091). A cursor resumes only while
 // every input its rows were read from holds. Three changes move the rows a
 // page reads without recording a newer parse run: an activation of an
@@ -54,7 +54,7 @@ async function query(
   grant: Grant = GRANT,
 ): Promise<{ status: number; body: Page }> {
   const result = await callTool(
-    "kogane.financial.query",
+    "kogane_financial_query",
     { intent: "activity", limit: 1, ...(cursor === undefined ? {} : { cursor }) },
     toolContext(env as Env, grant, NOW),
   );

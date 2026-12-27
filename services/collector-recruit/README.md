@@ -109,7 +109,7 @@ A requested run of `recruit-point` at 20:10 UTC and one of `ponta` at 20:37 UTC
 on 2026-12-25 signed in with the passkey and were asked for no code. Each stored
 its one artifact, which was registered, parsed and published. READ then had the
 six Recruit balances and the Ponta balance, all exact and current. Both daily
-jobs were enabled through `kogane.schedules.job.update` the same day.
+jobs were enabled through `kogane_schedules_job_update` the same day.
 
 A Worker that is deleted and created again has a new ID.
 [Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)

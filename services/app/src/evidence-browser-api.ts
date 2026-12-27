@@ -1,6 +1,6 @@
 // The evidence browser's routes, `GET /api/evidence/v1/*`: the configured
 // source's metadata, its sealed runs, a run's artifacts and one artifact's
-// detail, and that artifact's raw bytes. The route and `kogane.evidence.read`
+// detail, and that artifact's raw bytes. The route and `kogane_evidence_read`
 // (ADR 0081) both answer through `readEvidenceRoute`.
 import {
   EVIDENCE_API_VERSION,

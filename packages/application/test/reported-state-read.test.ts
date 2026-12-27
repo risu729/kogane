@@ -1,5 +1,5 @@
 // `readReportedStateRequest` (src/query/reported-state-read.ts): the request
-// rules `GET /api/v2/reported-state` and `kogane.reported-state.read` share
+// rules `GET /api/v2/reported-state` and `kogane_reported-state_read` share
 // (ADR 0081 point 2). A body and the query string that spells the same
 // request get one refusal, decided before the store is read; only the row
 // bound needs the read. Every date and id is invented.

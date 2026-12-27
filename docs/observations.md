@@ -33,7 +33,7 @@ per run and all stay eligible. A reader must take a month from its latest
 report with a published parse only, as `portfolioMonthEndHistorySql` in
 `packages/read-model/src/portfolio-valuation-history.ts` does for
 `GET /api/v2/portfolio-valuations?source=sbi-vc-trade` and
-`kogane.portfolio-valuations.read`.
+`kogane_portfolio-valuations_read`.
 
 The parser refuses the whole report when a heading or a cell is outside its
 column, when the rows do not add up to the table's own total, when the headline

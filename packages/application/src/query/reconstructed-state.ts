@@ -30,7 +30,7 @@
 // cannot take), `incomplete` (a cell's gaps) or `complete`. Every reason is a
 // closed code. `readReconstructedState` (reconstructed-state-read.ts) serves
 // it to `GET /api/v2/reconstructed-state`, the agent tool
-// `kogane.reconstructed-state.read` and the /reconstruction page (ADR 0058,
+// `kogane_reconstructed-state_read` and the /reconstruction page (ADR 0058,
 // amendment of 2026-10-09).
 import { canonicalDigest } from "../../../domain/src/context.ts";
 import { validKnowledgeCut, type KnowledgeCut } from "../../../domain/src/economic-contract.ts";

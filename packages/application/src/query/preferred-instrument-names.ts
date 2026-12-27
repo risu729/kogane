@@ -1,6 +1,6 @@
 // The preferred display name of each instrument identifier
 // (docs/instrument-display-names.md), shared by the identity page, the
-// organization read and `kogane.identity.read`. Moved here from
+// organization read and `kogane_identity_read`. Moved here from
 // `services/app/src/preferred-instrument-names.ts` (ADR 0081 point 2), so no
 // adapter holds this SQL.
 import type { DecisionOrigin } from "../../../domain/src/decision-origin.ts";

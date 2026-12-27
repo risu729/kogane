@@ -1,5 +1,5 @@
 // `GET /api/v2/reconstructed-state` and the agent tool
-// `kogane.reconstructed-state.read` over the real Worker and workerd's SQLite:
+// `kogane_reconstructed-state_read` over the real Worker and workerd's SQLite:
 // behind Access, served to any signed-in reader, GET-only, absent where the
 // store lacks the reported state's views, `unavailable` without CORE 0070,
 // every refusal a closed code, a selector bound refused rather than cut, and

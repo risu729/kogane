@@ -1,6 +1,6 @@
 // One source account's correction history over the real Worker and the real
 // CORE migrations: `GET /api/identity/account-history` for the 口座の対応候補
-// page and `kogane.accounts.history` for an agent, over HTTP and MCP, answer
+// page and `kogane_accounts_history` for an agent, over HTTP and MCP, answer
 // one read (ADR 0077, amendment 2026-11-08). The store holds a direct source
 // account with a rule mapping and a later manual one, and a same_account
 // rejection naming it from an aggregator account. Decisions made through the
@@ -17,7 +17,7 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 const PATH = "/api/identity/account-history";
 const AGENT_PATH = "/api/agent/v1/accounts.history";
-const TOOL = "kogane.accounts.history";
+const TOOL = "kogane_accounts_history";
 const DIRECT = "sa-history-direct";
 const AGGREGATOR = "sa-history-aggregator";
 const MCP_AUDIENCE = "fixture-mcp-audience";
@@ -194,7 +194,7 @@ describe("GET /api/identity/account-history", () => {
   });
 });
 
-describe("kogane.accounts.history", () => {
+describe("kogane_accounts_history", () => {
   it("answers the route's history over HTTP and MCP, and is listed to every MCP client", async () => {
     const listed = await mcp({ method: "tools/list" });
     const tool = (listed["result"].tools as { name: string; inputSchema: any }[]).find(

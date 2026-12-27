@@ -47,7 +47,7 @@ export async function reportedStateApi(
 }
 
 /**
- * The read the route and the agent tool `kogane.reported-state.read` both
+ * The read the route and the agent tool `kogane_reported-state_read` both
  * call. The request rules, the read and the closed refusal codes are the
  * application service's (`readReportedStateRequest`), so both answer the same
  * state and the same refusal, thrown as `HttpError`: `invalid_query` for

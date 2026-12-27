@@ -1123,7 +1123,7 @@ export function validCollectionQualityResponse(
 /**
  * The `summary` detail of the collection quality reads (ADR 0123), the
  * default of the summary and cell routes and of
- * `kogane.collection-quality.read`; `full` is the answer above. A summary is
+ * `kogane_collection-quality_read`; `full` is the answer above. A summary is
  * derived from the full answer alone: it adds no state, keeps every closed
  * code and count it collapses, and says how much it collapsed. The account
  * view (ADR 0088) takes the same two details (ADR 0123, amendment

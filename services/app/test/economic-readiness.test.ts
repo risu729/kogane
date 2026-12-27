@@ -13,7 +13,7 @@ import { validEconomicReadinessResult } from "../../../packages/observation-shar
 const OWNER = "synthetic-readiness-owner";
 const APP_AUD = "synthetic-readiness-browser";
 const MCP_AUD = "synthetic-readiness-mcp";
-const TOOL = "kogane.economic-readiness.read";
+const TOOL = "kogane_economic-readiness_read";
 const PRIVATE = "synthetic-private-readiness-marker";
 let keys: Awaited<ReturnType<typeof generateKeyPair>>;
 let jwks: { keys: unknown[] };

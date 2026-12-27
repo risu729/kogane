@@ -183,7 +183,7 @@ interface Continuation {
  * context is gone is `context_expired` (410). Neither ever falls back to the
  * newest snapshot. A cursor read at another offered page size continues at
  * the size asked now (ADR 0119); `pageSizes` is computed only for a cursor.
- * `mustMatch` names, by `kogane.rewards.read`'s argument names (the route's
+ * `mustMatch` names, by `kogane_rewards_read`'s argument names (the route's
  * path is `view`), the inputs a `cursor_mismatch` says must repeat.
  */
 async function continuation(

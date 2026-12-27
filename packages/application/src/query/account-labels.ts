@@ -1,8 +1,8 @@
 // The readable label of an account entity (ADR 0120): one label per account,
 // whichever of its source references a row was read through. The identity
 // pages, the observation and balance organization and the filter options all
-// label accounts through `entityAccountLabels`, so `kogane.identity.read`,
-// `kogane.balances.read` and the screens show the same name for one account.
+// label accounts through `entityAccountLabels`, so `kogane_identity_read`,
+// `kogane_balances_read` and the screens show the same name for one account.
 //
 // The label is display only. It never changes which account a row is
 // attributed to, which mapping is current or what a mapping records; a

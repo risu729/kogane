@@ -6,6 +6,7 @@
 // `/mcp`, for the call and for the tool list: never `500 internal_error`, and
 // the failure's text reaches neither the client nor the log. Every store
 // failure is synthetic.
+import { operationOfTool } from "../../../packages/application/src/index";
 import { env } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import { pageReadHarness } from "./page-read-harness";
@@ -32,17 +33,17 @@ const PROBED = [
   {
     name: "card_purchase_recognitions",
     route: "/api/v2/card-purchases",
-    tools: ["kogane.purchases.explain"],
+    tools: ["kogane_purchases_explain"],
   },
   {
     name: "card_settlement_readiness",
     route: "/api/v2/reconciliation/card-settlements",
-    tools: ["kogane.card-settlements.read", "kogane.card-settlements.ownership"],
+    tools: ["kogane_card-settlements_read", "kogane_card-settlements_ownership"],
   },
   {
     name: "dataset_snapshot_policies",
     route: "/api/v2/reported-state?date=2026-01-01",
-    tools: ["kogane.reported-state.read", "kogane.reconstructed-state.read"],
+    tools: ["kogane_reported-state_read", "kogane_reconstructed-state_read"],
   },
 ] as const;
 
@@ -96,7 +97,7 @@ describe("an agent read whose store probe fails", () => {
         recorded.map((row) => [row["path"], row["operation"], row["result"], row["result_code"]]),
       ).toEqual(
         tools.flatMap((tool) => [
-          ["agent-http", tool.slice("kogane.".length), "failed", "catalogue_read_failed"],
+          ["agent-http", operationOfTool(tool)!, "failed", "catalogue_read_failed"],
           ["mcp", "mcp.request", "failed", "catalogue_read_failed"],
         ]),
       );

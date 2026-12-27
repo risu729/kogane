@@ -8,44 +8,44 @@
 
 /** Converted tools, each with the test file whose walk follows only `next.arguments`. */
 export const PAGING_WALKED = {
-  "kogane.identity.read": "paging-conformance.test.ts",
-  "kogane.events.read": "paging-conformance.test.ts",
-  "kogane.reports.read": "paging-conformance.test.ts",
-  "kogane.evidence.read": "paging-conformance.test.ts",
-  "kogane.audit.search": "paging-conformance.test.ts",
-  "kogane.ops.operation.list": "paging-conformance.test.ts",
-  "kogane.card-settlements.read": "paging-conformance-cards.test.ts",
-  "kogane.card-settlements.statements": "paging-conformance-cards.test.ts",
-  "kogane.card-settlements.unmatched": "paging-conformance-cards.test.ts",
-  "kogane.reported-holdings-change.read": "page-read-holdings-change.test.ts",
-  "kogane.purchases.explain": "purchases-explain.test.ts",
+  kogane_identity_read: "paging-conformance.test.ts",
+  kogane_events_read: "paging-conformance.test.ts",
+  kogane_reports_read: "paging-conformance.test.ts",
+  kogane_evidence_read: "paging-conformance.test.ts",
+  kogane_audit_search: "paging-conformance.test.ts",
+  kogane_ops_operation_list: "paging-conformance.test.ts",
+  "kogane_card-settlements_read": "paging-conformance-cards.test.ts",
+  "kogane_card-settlements_statements": "paging-conformance-cards.test.ts",
+  "kogane_card-settlements_unmatched": "paging-conformance-cards.test.ts",
+  "kogane_reported-holdings-change_read": "page-read-holdings-change.test.ts",
+  kogane_purchases_explain: "purchases-explain.test.ts",
   // Walked over the pure summary (`packages/collection/test/maintenance-summary.test.ts`):
   // the tool answers that function's page as it is.
-  "kogane.schedules.maintenance.read": "packages/collection/test/maintenance-summary.test.ts",
+  kogane_schedules_maintenance_read: "packages/collection/test/maintenance-summary.test.ts",
   // Slice S6: the candidate reviews, with the budget stop their nextOffset hid.
-  "kogane.accounts.candidates": "paging-conformance-candidates.test.ts",
-  "kogane.instruments.candidates": "paging-conformance-candidates.test.ts",
+  kogane_accounts_candidates: "paging-conformance-candidates.test.ts",
+  kogane_instruments_candidates: "paging-conformance-candidates.test.ts",
   // Slice S7: `next` and `paging` beside `result`, the budget stop, and
   // financial-error-v1's paging refusals (ADR 0128, amendment of 2026-11-22).
-  "kogane.financial.query": "paging-conformance-query.test.ts",
+  kogane_financial_query: "paging-conformance-query.test.ts",
   // Slice S1b: holdings counted in whole holdings (ADR 0128, amendment of 2026-11-22) and expiry.
-  "kogane.rewards.read": "paging-conformance-rewards.test.ts",
+  kogane_rewards_read: "paging-conformance-rewards.test.ts",
   // ADR 0098, amendment of 2026-12-09: the `full` pages.
-  "kogane.portfolio-valuations.read": "page-read-portfolio-valuations.test.ts",
+  "kogane_portfolio-valuations_read": "page-read-portfolio-valuations.test.ts",
   // ADR 0051, amendment of 2026-12-25: the days and the trades, 100 a page.
-  "kogane.bitcoin-gains.read": "page-read-bitcoin-gains.test.ts",
+  "kogane_bitcoin-gains_read": "page-read-bitcoin-gains.test.ts",
   // The holdings, or the days of one stock, 100 a page.
-  "kogane.holding-gains.read": "page-read-holding-gains.test.ts",
+  "kogane_holding-gains_read": "page-read-holding-gains.test.ts",
   // ADR 0106, amendment of 2026-12-25: the payments and sales, 100 a page.
-  "kogane.investment-income.read": "page-read-investment-income.test.ts",
+  "kogane_investment-income_read": "page-read-investment-income.test.ts",
 } as const;
 
 /** Tools that still page their own way, and the slice that converts each. */
 export const PAGING_WAITING = {
-  "kogane.observations.list": "S3",
-  "kogane.balances.read": "S3",
-  "kogane.collection-quality.read": "S4",
-  "kogane.changes.since": "S5",
+  kogane_observations_list: "S3",
+  kogane_balances_read: "S3",
+  "kogane_collection-quality_read": "S4",
+  kogane_changes_since: "S5",
 } as const;
 
 /** The arguments that continue a read, under any of their current names. */

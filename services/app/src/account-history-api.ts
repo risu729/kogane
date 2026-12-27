@@ -1,6 +1,6 @@
 // `GET /api/identity/account-history?sourceAccountId=`: one source account's
 // append-only correction history for the 口座の対応候補 page (ADR 0077,
-// amendment 2026-11-08). `kogane.accounts.history` calls the same service.
+// amendment 2026-11-08). `kogane_accounts_history` calls the same service.
 import { readAccountHistoryForGrant } from "../../../packages/application/src/query/account-history-read.ts";
 import { ERROR_STATUS } from "../../../packages/application/src/index";
 import { ACCOUNT_HISTORY_PATH } from "../../../packages/observation-shared/src/account-history-contract.ts";

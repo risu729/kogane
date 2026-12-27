@@ -1,4 +1,4 @@
-// `kogane.financial.query`: one execution path for the human UI and for an
+// `kogane_financial_query`: one execution path for the human UI and for an
 // agent. Aggregation, filtering, ordering and paging happen here on the
 // server; a caller supplies an intent and allow-listed filters and gets a
 // `FinancialResult` back. Nothing in this file composes SQL: every read is a

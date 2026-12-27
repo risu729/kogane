@@ -1,7 +1,7 @@
 // The カード照合 page's list of each card's debit account (docs/card-settlements.md,
 // Debit account per card; ADR 0114). The read is the server's
 // (`GET /api/v2/reconciliation/card-debit-accounts`, the same service as
-// `kogane.card-settlements.debit-accounts`); `getJson` checks its shape before
+// `kogane_card-settlements_debit-accounts`); `getJson` checks its shape before
 // it renders, and the page shows the server's answer, which kind of evidence it
 // rests on and the evidence on each side, and the owner's own settings (ADR
 // 0139), which answer first. Its only actions plan a setting's record, end or

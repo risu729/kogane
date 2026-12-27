@@ -2,7 +2,7 @@
 // 2026-11-19): which rows, buckets and provider displays fall inside a date
 // window, and one answer per programme with its exact total.
 //
-// Pure: the App's route and `kogane.rewards.read` call the same functions over
+// Pure: the App's route and `kogane_rewards_read` call the same functions over
 // the rows the route reads from one published reward snapshot (ADR 0081).
 //
 // What it keeps apart:

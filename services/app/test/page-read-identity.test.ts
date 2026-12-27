@@ -1,4 +1,4 @@
-// `kogane.identity.read` (ADR 0081): the identity pages over MCP answer what
+// `kogane_identity_read` (ADR 0081): the identity pages over MCP answer what
 // `GET /api/identity/<collection>` answers, through the route's own reader.
 // Every value is invented.
 import { env } from "cloudflare:test";
@@ -9,7 +9,7 @@ import { pageReadMcpTools, pageReadStore, PAGE_READ_ROUTES } from "../src/page-r
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 
-const TOOL = "kogane.identity.read";
+const TOOL = "kogane_identity_read";
 /** A provider label that must reach an agent only under `data`. */
 const CONNECTION_LABEL = "Synthetic Bank (via aggregator)";
 const page = pageReadHarness("identity-read");
@@ -77,7 +77,7 @@ beforeAll(async () => {
   ]);
 });
 
-describe("kogane.identity.read", () => {
+describe("kogane_identity_read", () => {
   it("answers the four identity routes", () => {
     expect(PAGE_READ_ROUTES[TOOL]).toEqual([
       "/api/identity/connections",

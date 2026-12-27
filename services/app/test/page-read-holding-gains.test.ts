@@ -1,4 +1,4 @@
-// `kogane.holding-gains.read` and its route (docs/calculation-and-reports.md,
+// `kogane_holding-gains_read` and its route (docs/calculation-and-reports.md,
 // "Gains over time"): the newest complete capture of each list, one stock at
 // the last capture of each Tokyo day, amounts paired with their own holding,
 // an amount that is not stated kept null, the pages walked by `next.arguments`
@@ -11,7 +11,7 @@ import { walkPages } from "../../../packages/observation-shared/test-support/pag
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness } from "./page-read-harness";
 
-const TOOL = "kogane.holding-gains.read";
+const TOOL = "kogane_holding-gains_read";
 const PATH = "/api/v2/holding-gains";
 const page = pageReadHarness("holding-gains-read");
 

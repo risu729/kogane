@@ -4,7 +4,7 @@
 // identifiers the caller is already allowed to see.
 import type { FinancialError, FinancialErrorCode } from "../../domain/src/result.ts";
 
-/** What each code lets the caller do; also the text `kogane.capabilities` publishes. */
+/** What each code lets the caller do; also the text `kogane_capabilities` publishes. */
 export const ERROR_REMEDIES: Record<FinancialErrorCode, string> = {
   needs_scope_resolution: "choose a target from the granted candidates",
   incomplete_evidence: "explain the gap; request the missing scope under a separate grant",

@@ -75,7 +75,7 @@ export async function collectionQualityApi(
 /**
  * The collection quality summary, one source's cells or that source's cells
  * per account (ADR 0088) for this path and query: the answer of the route and
- * of `kogane.collection-quality.read` (ADR 0081), once the caller's authority
+ * of `kogane_collection-quality_read` (ADR 0081), once the caller's authority
  * and the store's tables are known. Its refusals are `HttpError`s with the
  * route's closed codes.
  */

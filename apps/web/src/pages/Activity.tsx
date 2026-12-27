@@ -1,7 +1,7 @@
 // 振替・売買の記録: the transfers between the owner's accounts (ADR 0154) and
 // the securities trades (ADR 0157) that rules recorded, each as it stands now.
 // One page of `GET /api/v2/activity` for one event kind at a time, the same
-// answer as `kogane.events.read`. The page adds nothing up: a transfer is one
+// answer as `kogane_events_read`. The page adds nothing up: a transfer is one
 // amount on two accounts, a trade is a quantity on one.
 //
 // A transfer can be taken back here (`economic-event.withdraw`): the form makes

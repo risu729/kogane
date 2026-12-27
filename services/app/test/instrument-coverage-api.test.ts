@@ -1,7 +1,7 @@
 // Per-source instrument resolution counts over the real Worker, the real CORE
 // migrations and the production identity writer: `GET
 // /api/identity/instrument-coverage` for the browser and
-// `kogane.instruments.coverage` for an agent, over HTTP and MCP, answer one
+// `kogane_instruments_coverage` for an agent, over HTTP and MCP, answer one
 // read (ADR 0073 and its 2026-11-06 amendment). A synthetic SBI Securities
 // capture holds one code on a mapped venue and trades it on a venue the SBI
 // rule does not map, so its two identifiers wait on one proposed candidate.
@@ -20,7 +20,7 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 const PATH = "/api/identity/instrument-coverage";
 const AGENT_PATH = "/api/agent/v1/instruments.coverage";
-const TOOL = "kogane.instruments.coverage";
+const TOOL = "kogane_instruments_coverage";
 /** The ADR 0073 authority: `summary.read` over the whole store, and nothing else. */
 const SUMMARY_GRANT = {
   scopes: { sources: "*", accounts: "*" },
@@ -243,7 +243,7 @@ describe("GET /api/identity/instrument-coverage", () => {
   });
 });
 
-describe("kogane.instruments.coverage", () => {
+describe("kogane_instruments_coverage", () => {
   it("lists every read tool by its own rule under every capability set and scope shape", () => {
     // Pins the rule of each read tool, the earlier ones included, over all
     // capability sets and the four whole/listed scope shapes.
@@ -264,35 +264,35 @@ describe("kogane.instruments.coverage", () => {
           ] as const) {
             const expected = [
               ...(capabilities.includes("records.read") && whole
-                ? ["kogane.instruments.history"]
+                ? ["kogane_instruments_history"]
                 : []),
               ...(reportedState && capabilities.includes("records.read") && whole
-                ? ["kogane.reported-state.read"]
+                ? ["kogane_reported-state_read"]
                 : []),
               ...(capabilities.includes("summary.read") && whole ? [TOOL] : []),
               ...(capabilities.includes("records.read") && whole
-                ? ["kogane.accounts.candidates", "kogane.accounts.history"]
+                ? ["kogane_accounts_candidates", "kogane_accounts_history"]
                 : []),
               // Served exactly while the カード照合 routes are, like the two below.
               ...(cardSettlements && capabilities.includes("records.read") && whole
-                ? ["kogane.card-settlements.unmatched", "kogane.card-settlements.debit-accounts"]
+                ? ["kogane_card-settlements_unmatched", "kogane_card-settlements_debit-accounts"]
                 : []),
               ...(capabilities.includes("records.read") && whole
                 ? [
-                    "kogane.decisions.pending",
-                    "kogane.changes.since",
-                    "kogane.economic-readiness.read",
+                    "kogane_decisions_pending",
+                    "kogane_changes_since",
+                    "kogane_economic-readiness_read",
                   ]
                 : []),
               ...(cardSettlements && capabilities.includes("records.read") && whole
                 ? [
-                    "kogane.card-settlements.read",
-                    "kogane.card-settlements.statements",
-                    "kogane.card-settlements.ownership",
+                    "kogane_card-settlements_read",
+                    "kogane_card-settlements_statements",
+                    "kogane_card-settlements_ownership",
                   ]
                 : []),
               ...(capabilities.includes("audit.read") && accounts === "*"
-                ? ["kogane.audit.search", "kogane.audit.get"]
+                ? ["kogane_audit_search", "kogane_audit_get"]
                 : []),
             ];
             expect(

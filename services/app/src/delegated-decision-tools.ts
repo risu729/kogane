@@ -22,6 +22,7 @@ import {
   type DecisionRefusal,
   type DelegationResolution,
   type OperationCall,
+  operationOfTool,
 } from "../../../packages/application/src/index";
 import type { ToolResult } from "./agent-service";
 import { HttpError } from "./http";
@@ -36,14 +37,14 @@ const KEY = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
 const CFM = z.string().regex(/^cfm_[0-9a-f]{64}$/u);
 const common = { step: z.enum(["prepare", "confirm"]), confirmationDigest: CFM.optional() };
 const schemas = {
-  "kogane.command.approve": z.strictObject({
+  kogane_command_approve: z.strictObject({
     ...common,
     planId: ID,
     planDigest: ID,
     scope: z.array(z.string().min(1).max(512)).max(50).default([]),
     idempotencyKey: KEY,
   }),
-  "kogane.command.commit": z.strictObject({
+  kogane_command_commit: z.strictObject({
     ...common,
     planId: ID,
     approvalId: z.string().regex(/^ap_[0-9a-f]{64}$/u),
@@ -61,7 +62,7 @@ const descriptors = Object.entries(schemas).map(([name, schema]) => {
   const inputSchema = mcpInputSchema(schema);
   return {
     name,
-    title: name.slice(7),
+    title: operationOfTool(name)!,
     description:
       "Prepare a pinned owner-equivalent decision, then confirm its exact digest within ten minutes. Preparation changes no adopted state. Reversal is a new explicit decision, never deletion of history. " +
       RELEASE_OVERRIDE_NOTE,
@@ -143,7 +144,7 @@ export async function callDelegatedDecisionTool(
       );
       if (replay) {
         let result: unknown;
-        if (name === "kogane.command.approve") {
+        if (name === "kogane_command_approve") {
           const approval = await readOwnApproval(
             store,
             principal.id,
@@ -227,7 +228,7 @@ export async function callDelegatedDecisionTool(
     try {
       response = await env.PIPELINE.fetch(
         new Request(
-          `https://observation-pipeline.internal/command/v1/${name.slice("kogane.command.".length)}`,
+          `https://observation-pipeline.internal/command/v1/${name.slice("kogane_command_".length)}`,
           {
             method: "POST",
             headers: {

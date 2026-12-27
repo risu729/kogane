@@ -2,7 +2,7 @@
 // real Worker and the real CORE migrations: one MyJCB statement whose window
 // holds the planner's own bound of 32 SMBC debits, each a third of its total,
 // so 4,960 three-debit sums pay it exactly. The operator's route, the agent
-// route and `kogane.card-settlements.unmatched` over MCP answer one bounded
+// route and `kogane_card-settlements_unmatched` over MCP answer one bounded
 // page: the first 50 allocations, their count and the truncation marker,
 // accepted by the browser's wire contract. Every value is invented.
 import { env } from "cloudflare:test";
@@ -15,7 +15,7 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 const PATH = "/api/v2/reconciliation/card-statements-unmatched";
 const AGENT_PATH = "/api/agent/v1/card-settlements.unmatched";
-const TOOL = "kogane.card-settlements.unmatched";
+const TOOL = "kogane_card-settlements_unmatched";
 const MCP_AUDIENCE = "fixture-mcp-audience";
 const DEBITS = 32;
 const BANK_ACCOUNT = "smbc-bank:synthetic-bound";

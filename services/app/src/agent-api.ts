@@ -35,11 +35,13 @@ import {
   DEFAULT_QUERY_LIMIT,
   fullGrant,
   type Grant,
+  isOperationName,
   type OperationCall,
   type OperationName,
   parseQueryRequest,
   resolvePrincipal,
   subjectOfPrincipal,
+  toolName,
   toolOperation,
 } from "../../../packages/application/src/index";
 import {
@@ -119,11 +121,19 @@ const AGENT_PREFIX = "/api/agent/v1/";
 export const MCP_PATH = "/mcp";
 export const SHARED_QUERY_PATH = "/api/v2/query";
 
-/** Tool name for an agent path, or `null` when the path is not one. */
+/**
+ * The tool an agent path names by its operation (`/api/agent/v1/financial.query`),
+ * or `null` when the path is not one.
+ */
 function toolForPath(path: string): AgentToolName | null {
-  if (!path.startsWith(AGENT_PREFIX)) return null;
-  const name = `kogane.${path.slice(AGENT_PREFIX.length)}`;
-  return isAgentToolName(name) ? name : null;
+  const name = path.startsWith(AGENT_PREFIX) ? pathTool(path) : null;
+  return name !== null && isAgentToolName(name) ? name : null;
+}
+
+/** The tool name of the operation a path under `AGENT_PREFIX` ends in, or `null`. */
+function pathTool(path: string): string | null {
+  const operation = path.slice(AGENT_PREFIX.length);
+  return isOperationName(operation) ? toolName(operation) : null;
 }
 
 /** Paths this module owns; `worker.ts` allows POST for exactly these. */
@@ -140,7 +150,7 @@ export function classifyAgentPath(path: string): string | null {
   if (path === SHARED_QUERY_PATH) return "shared_query";
   if (!path.startsWith(AGENT_PREFIX)) return null;
   const rest = path.slice(AGENT_PREFIX.length);
-  const known = toolForPath(path) !== null || `kogane.${rest}` === SCHEDULE_READ_TOOL;
+  const known = toolForPath(path) !== null || pathTool(path) === SCHEDULE_READ_TOOL;
   return `agent_${known ? rest.replace(/\W/gu, "_") : "unknown"}`;
 }
 
@@ -275,7 +285,7 @@ export async function agentApi(
         if (isPageReadToolName(name) && !(await pageReadServed(name, pageStore))) return null;
         // An MCP client's capabilities also carry the operation authority
         // derived for it (ADR 0084), as a safe status; recorded like any call.
-        if (name === "kogane.capabilities" && caller.kind === "mcp-client")
+        if (name === "kogane_capabilities" && caller.kind === "mcp-client")
           return toolCall(request, env, caller, name, async (audit) => {
             const result = await callTool(name, body, { ...context, audit });
             if (result.status !== 200) return result;
@@ -364,7 +374,7 @@ export async function agentApi(
   }
   // The maintenance read is the one schedule tool on this route: a browser
   // session yields no delegation, so the revision has no HTTP agent route.
-  if (path === `${AGENT_PREFIX}${SCHEDULE_READ_TOOL.slice("kogane.".length)}`) {
+  if (path.startsWith(AGENT_PREFIX) && pathTool(path) === SCHEDULE_READ_TOOL) {
     if (!schedulesServed(env)) throw new HttpError(404, "not_found");
     const body = await boundedJson(request);
     const outcome = (await toolCall(request, env, caller, SCHEDULE_READ_TOOL, () =>
@@ -480,9 +490,9 @@ function toolCall(
 /** The operation a refusal of `path` before any tool ran is recorded under, or null. */
 function transportOperation(path: string): OperationName | null {
   if (path === MCP_PATH) return "mcp.request";
-  if (path.startsWith(AGENT_PREFIX))
-    return toolOperation(`kogane.${path.slice(AGENT_PREFIX.length)}`, "agent-http");
-  return null;
+  if (!path.startsWith(AGENT_PREFIX)) return null;
+  const tool = pathTool(path);
+  return tool === null ? null : toolOperation(tool, "agent-http");
 }
 
 /**

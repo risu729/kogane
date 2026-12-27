@@ -5,7 +5,7 @@ import {
   d1CommandStore,
   appendAnswerRecord,
   type DelegatedPrincipal,
-  type OperationName,
+  operationOfTool,
 } from "../../../packages/application/src/index.ts";
 import { callDelegatedScheduleTool } from "../src/delegated-schedule-tools.ts";
 import { callDelegatedOpsTool, type OpsToolName } from "../src/ops-tools.ts";
@@ -73,11 +73,11 @@ async function count(sql: string, ...binds: unknown[]) {
     .first<number>("n"))!;
 }
 async function invoke(
-  name: "kogane.schedules.job.update" | OpsToolName,
+  name: "kogane_schedules_job_update" | OpsToolName,
   body: unknown,
   p: DelegatedPrincipal,
 ) {
-  const operation = name.slice("kogane.".length) as OperationName;
+  const operation = operationOfTool(name)!;
   const answer = await auditedTool(
     {
       path: "mcp",
@@ -88,7 +88,7 @@ async function invoke(
     },
     operation,
     (audit) =>
-      name === "kogane.schedules.job.update"
+      name === "kogane_schedules_job_update"
         ? callDelegatedScheduleTool(name, body, app, { ok: true, principal: p }, audit)
         : callDelegatedOpsTool(name, body, app, { ok: true, principal: p }, audit),
   );
@@ -108,7 +108,7 @@ async function jobPayload(key: string) {
   };
 }
 async function prepareJob(body: Awaited<ReturnType<typeof jobPayload>>, p: DelegatedPrincipal) {
-  const prepared = await invoke("kogane.schedules.job.update", { ...body, step: "prepare" }, p);
+  const prepared = await invoke("kogane_schedules_job_update", { ...body, step: "prepare" }, p);
   expect(prepared.status).toBe(200);
   return (prepared.body as { confirmation: { digest: string } }).confirmation.digest;
 }
@@ -125,7 +125,7 @@ for (const kind of ["import", "collection"] as const)
         );
         const cfm = await prepareJob(body, p);
         const opsName =
-          kind === "import" ? "kogane.ops.import.request" : "kogane.ops.collection.request";
+          kind === "import" ? "kogane_ops_import_request" : "kogane_ops_collection_request";
         const opsBody =
           kind === "import"
             ? {
@@ -146,7 +146,7 @@ for (const kind of ["import", "collection"] as const)
         }
         const applyJob = () =>
           invoke(
-            "kogane.schedules.job.update",
+            "kogane_schedules_job_update",
             { ...body, step: "confirm", confirmationDigest: cfm },
             p,
           );
@@ -212,7 +212,7 @@ test("actual completed job replay survives exhausted budget and later native rev
   const body = await jobPayload("completed-job");
   const cfm = await prepareJob(body, p);
   const saved = await invoke(
-    "kogane.schedules.job.update",
+    "kogane_schedules_job_update",
     { ...body, step: "confirm", confirmationDigest: cfm },
     p,
   );
@@ -240,7 +240,7 @@ test("actual completed job replay survives exhausted budget and later native rev
     relayCount = relays,
     alarmCount = alarms;
   const replay = await invoke(
-    "kogane.schedules.job.update",
+    "kogane_schedules_job_update",
     { ...body, step: "confirm", confirmationDigest: cfm },
     p,
   );
@@ -269,7 +269,7 @@ test("actual completed job replay survives exhausted budget and later native rev
     ),
   ).toBe(1);
   const changed = await invoke(
-    "kogane.schedules.job.update",
+    "kogane_schedules_job_update",
     { ...body, enabled: !body.enabled, step: "confirm", confirmationDigest: cfm },
     p,
   );
@@ -286,9 +286,9 @@ test("concurrent actual job and import reservations cannot both spend the last p
     "SELECT count(*) n FROM collection_schedule_revisions WHERE schedule_id='vpass'",
   );
   const results = await Promise.all([
-    invoke("kogane.schedules.job.update", { ...body, step: "confirm", confirmationDigest: cfm }, p),
+    invoke("kogane_schedules_job_update", { ...body, step: "confirm", confirmationDigest: cfm }, p),
     invoke(
-      "kogane.ops.import.request",
+      "kogane_ops_import_request",
       { source: "vpass", runId: "synthetic-raced-run", idempotencyKey: "race-import" },
       p,
     ),
@@ -326,7 +326,7 @@ test("actual job budget follows the verified MCP principal across delegation rev
   expect(
     (
       await invoke(
-        "kogane.schedules.job.update",
+        "kogane_schedules_job_update",
         { ...body, step: "confirm", confirmationDigest: cfm },
         p,
       )
@@ -334,7 +334,7 @@ test("actual job budget follows the verified MCP principal across delegation rev
   ).toBe(200);
   const changedDeclaration = { ...p, delegationRef: "dlg_" + "e".repeat(64) };
   const refused = await invoke(
-    "kogane.ops.import.request",
+    "kogane_ops_import_request",
     {
       source: "vpass",
       runId: "synthetic-new-declaration",
@@ -347,7 +347,7 @@ test("actual job budget follows the verified MCP principal across delegation rev
   expect(await count("SELECT count(*) n FROM ops_requests WHERE principal=?", p.id)).toBe(0);
   const other = principal("separate-owner");
   const accepted = await invoke(
-    "kogane.ops.import.request",
+    "kogane_ops_import_request",
     {
       source: "vpass",
       runId: "synthetic-other-owner",

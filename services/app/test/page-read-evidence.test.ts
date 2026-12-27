@@ -1,4 +1,4 @@
-// `kogane.evidence.read` (ADR 0081): the evidence browser's catalogue over MCP
+// `kogane_evidence_read` (ADR 0081): the evidence browser's catalogue over MCP
 // answers what `GET /api/evidence/v1/*` answers, through the route's own
 // reader, and never the raw bytes. Every value is invented.
 import { env } from "cloudflare:test";
@@ -8,7 +8,7 @@ import { PAGE_READ_ROUTES, pageReadMcpTools, pageReadStore } from "../src/page-r
 import { seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 
-const TOOL = "kogane.evidence.read";
+const TOOL = "kogane_evidence_read";
 const EVIDENCE_GRANT = { ...RECORDS_GRANT, capabilities: ["evidence.read"] };
 const PREFIX = "/api/evidence/v1";
 const page = pageReadHarness("evidence-read");
@@ -29,7 +29,7 @@ beforeAll(async () => {
   artifact = `a_${run.artifacts[0]!.id}`;
 });
 
-describe("kogane.evidence.read", () => {
+describe("kogane_evidence_read", () => {
   it("answers the evidence browser's JSON routes, never /raw", () => {
     expect(PAGE_READ_ROUTES[TOOL]).toEqual([
       "/api/evidence/v1/meta",

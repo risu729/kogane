@@ -3,7 +3,7 @@
 // amendment "Asset value on a date"; docs/calculation-and-reports.md §2).
 // Read-only, GET-only, under the reader authority every signed-in subject
 // already has over the other GET routes, and absent where the store lacks the
-// views the dated state joins. `kogane.asset-value.read` answers the same
+// views the dated state joins. `kogane_asset-value_read` answers the same
 // reader (ADR 0081). The total is partial by definition and every item without
 // a value says why.
 import { summarizeAssetValue } from "../../../packages/application/src/query/asset-value-summary.ts";
@@ -50,7 +50,7 @@ export async function assetValueApi(
   return json(await readAssetValue(env, url.searchParams));
 }
 
-/** The answer of the route and of `kogane.asset-value.read`; refusals are `HttpError`s. */
+/** The answer of the route and of `kogane_asset-value_read`; refusals are `HttpError`s. */
 export async function readAssetValue(
   env: Env,
   params: URLSearchParams,

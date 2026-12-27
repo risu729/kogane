@@ -150,7 +150,7 @@ export function validReportBody(value: unknown): value is ReportBody {
  * amendment of 2026-11-18). The report job stores this, and the report reader
  * answers it beside a stored body, so a body the job wrote `complete` with
  * `truncated: true` before that amendment is read as partial by the page and
- * by `kogane.reports.read` alike, without rewriting it.
+ * by `kogane_reports_read` alike, without rewriting it.
  */
 export function reportPartition(partition: ResultPartition, truncated: boolean): ResultPartition {
   return truncated && partition === "complete" ? "partial-verified-scope" : partition;

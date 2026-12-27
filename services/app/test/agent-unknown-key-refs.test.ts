@@ -2,7 +2,8 @@
 // refusal's refs, so a caller can see which key it sent that no tool reads.
 // The key is the caller's own text: a refusal names at most ten such keys,
 // each cut to its first 64 UTF-16 code units, on every tool that names them,
-// over both `/api/agent/v1/<tool>` and `/mcp`. Synthetic keys only.
+// over both `/api/agent/v1/<operation>` and `/mcp`. Synthetic keys only.
+import { toolName } from "../../../packages/application/src/index";
 import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,12 +104,12 @@ describe("an unknown key is named by a bounded prefix, never echoed whole", () =
       expect(text.length).toBeLessThan(2_048);
     });
 
-    it(`/mcp tools/call kogane.${tool}`, async () => {
+    it(`/mcp tools/call ${toolName(tool)}`, async () => {
       const response = await post("/mcp", {
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name: `kogane.${tool}`, arguments: withLongKeys(args) },
+        params: { name: toolName(tool), arguments: withLongKeys(args) },
       });
       expect(response.status).toBe(200);
       const text = await response.text();
@@ -142,7 +143,7 @@ describe("an unknown key is named by a bounded prefix, never echoed whole", () =
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params: { name: "kogane.financial.query", arguments: { intent: "coverage", [key]: 1 } },
+      params: { name: "kogane_financial_query", arguments: { intent: "coverage", [key]: 1 } },
     });
     const toolText = await tool.text();
     expect(toolText).not.toMatch(/\\+ud[89ab]/iu);

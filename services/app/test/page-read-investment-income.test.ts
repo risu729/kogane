@@ -1,4 +1,4 @@
-// `kogane.investment-income.read` and its route (ADR 0106, amendment of
+// `kogane_investment-income_read` and its route (ADR 0106, amendment of
 // 2026-12-25): one item per payment and per sale of the latest history, the
 // yearly sums of one currency each, an amount the provider did not state kept
 // null, the pages walked by `next.arguments` only (ADR 0128), and the route's
@@ -14,7 +14,7 @@ import { walkPages } from "../../../packages/observation-shared/test-support/pag
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness } from "./page-read-harness";
 
-const TOOL = "kogane.investment-income.read";
+const TOOL = "kogane_investment-income_read";
 const PATH = "/api/v2/investment-income";
 const page = pageReadHarness("investment-income-read");
 

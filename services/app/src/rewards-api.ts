@@ -180,7 +180,7 @@ export async function rewardsApi(request: Request, env: Env, url: URL): Promise<
 
 /**
  * One reward route's answer for this path and query: the reader both
- * `GET /api/v2/rewards/*` and `kogane.rewards.read` call (ADR 0081), with the
+ * `GET /api/v2/rewards/*` and `kogane_rewards_read` call (ADR 0081), with the
  * route's refusals as `HttpError`s.
  */
 export async function readRewardRoute(

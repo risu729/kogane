@@ -1,6 +1,6 @@
 // The account correspondence candidate review over the real Worker and the
 // real CORE migrations: `GET /api/identity/account-candidates` for the browser
-// and `kogane.accounts.candidates` for an agent answer one page of one read
+// and `kogane_accounts_candidates` for an agent answer one page of one read
 // (ADR 0077). The store holds an unresolved MoneyForward connection review and
 // an aggregator source account no review names. Confirmed reviews, their
 // candidates and the decisions on them are exercised in
@@ -216,11 +216,11 @@ describe("GET /api/identity/account-candidates", () => {
   });
 });
 
-describe("kogane.accounts.candidates", () => {
+describe("kogane_accounts_candidates", () => {
   it("answers the same page over HTTP and MCP, and is listed to every MCP client", async () => {
     const listed = await mcp({ method: "tools/list" });
     expect(listed["result"].tools.map((tool: { name: string }) => tool.name)).toContain(
-      "kogane.accounts.candidates",
+      "kogane_accounts_candidates",
     );
     const overRoute = await (await call(`${PATH}?view=connections`)).json();
     const overAgent = await call(AGENT_PATH, {
@@ -231,7 +231,7 @@ describe("kogane.accounts.candidates", () => {
     expect(await overAgent.json()).toEqual(overRoute);
     const overMcp = await mcp({
       method: "tools/call",
-      params: { name: "kogane.accounts.candidates", arguments: { view: "connections" } },
+      params: { name: "kogane_accounts_candidates", arguments: { view: "connections" } },
     });
     expect(overMcp["result"].isError).toBe(false);
     expect(overMcp["result"].structuredContent).toEqual(overRoute);

@@ -1,4 +1,4 @@
-// `kogane.purchases.explain`: the card purchase explanation of the operator's
+// `kogane_purchases_explain`: the card purchase explanation of the operator's
 // `カード利用` page, for an agent. It is not a second read: it calls the same
 // `queryCardPurchases` the page's route calls, so the figures, the coverage,
 // the purchase → statement → settlement → bank debit chain, the candidates and
@@ -481,7 +481,7 @@ export async function explainCardPurchaseLines(input: {
 }
 
 /**
- * `kogane.purchases.explain` for one validated request: the per-card view
+ * `kogane_purchases_explain` for one validated request: the per-card view
  * for `view: cards`, the line view for `view: lines`, else the page of
  * explained events.
  */

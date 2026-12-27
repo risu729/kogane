@@ -188,7 +188,7 @@ export const operationIdSchema = z.strictObject({
 
 /**
  * The list's query (ADR 0086), one schema for both transports: the MCP tool
- * `kogane.ops.operation.list` validates its arguments with it, and the list
+ * `kogane_ops_operation_list` validates its arguments with it, and the list
  * route validates its query string with it after reading each key once.
  */
 export const operationListSchema = z.strictObject({

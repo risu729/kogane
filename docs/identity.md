@@ -158,8 +158,8 @@ the anchor's instrument; reject `listed_as` from the anchor's instrument to the
 subject), to be planned with a reason through the
 [change lifecycle](change-lifecycle.md); an agent on the browser's command
 routes can plan them and cannot approve or commit, while an MCP client approves
-and commits as itself through `kogane.command.approve` and
-`kogane.command.commit`
+and commits as itself through `kogane_command_approve` and
+`kogane_command_commit`
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)). A manually
 mapped identifier, or one sharing its instrument, is always the anchor over one
 that is not; when both identifiers are settled that way the candidate names no
@@ -217,7 +217,7 @@ policy, bounds and closed codes; the summary counts of the whole read.
 - `GET /api/identity/instrument-candidates?view=&offset=&identifierId=`
   (`services/app/src/instrument-candidates-api.ts`): read-only, behind the
   Access gate, under the reader grant a signed-in browser has.
-- `kogane.instruments.candidates`
+- `kogane_instruments_candidates`
   ([agent API](agent-api.md#instrument-candidates)): the same answer to an agent
   under its own grant, read-only.
 - `/identities/instrument-candidates` (`銘柄の同一性の候補`): the page. A
@@ -265,7 +265,7 @@ only under the shared `前回読み込んだ訂正履歴` warning
 ([frontend](frontend.md#stack-decision)). The
 service counts by index before loading entries and refuses past `maxRows`;
 it never truncates the history. This is recorded history, not effective-date
-mapping. An agent reads the same history through `kogane.instruments.history`
+mapping. An agent reads the same history through `kogane_instruments_history`
 or `POST /api/agent/v1/instruments.history` (`services/app/src/read-tools.ts`,
 [agent API](agent-api.md#delegated-execution-integration-and-shared-history-reads-s3-2026-10-10)).
 
@@ -298,7 +298,7 @@ instruments. Counts are of identifiers, not instruments or holdings, and are not
 a match rate. Only current mapping revisions and the newest `listed_as` relation
 count: an adoption a person later corrected no longer counts as resolved. An
 agent reads the same answer under its own grant through
-`kogane.instruments.coverage` (`/mcp`) or
+`kogane_instruments_coverage` (`/mcp`) or
 `POST /api/agent/v1/instruments.coverage`, which require `summary.read` over the
 whole store ([agent API](agent-api.md#instrument-coverage)).
 
@@ -363,7 +363,7 @@ merged or suppressed.
 It is served to whoever its grant allows, `records.read` over the whole
 store: `GET /api/identity/account-candidates?view=&offset=&sourceAccountId=`
 (`services/app/src/account-candidates-api.ts`, reader grant behind Access),
-`kogane.accounts.candidates` ([agent API](agent-api.md#account-candidates))
+`kogane_accounts_candidates` ([agent API](agent-api.md#account-candidates))
 and the page `/identities/account-candidates` (`口座の対応候補`), whose
 buttons plan the named payload with the reason a person writes after reading
 the candidate again; approval and commit happen on the confirmation screen.
@@ -396,7 +396,7 @@ is a later entry beside the acceptance it withdraws. It is served under
 `records.read` over the whole store as
 `GET /api/identity/account-history?sourceAccountId=`
 (`services/app/src/account-history-api.ts`, reader grant behind Access) and
-`kogane.accounts.history` ([agent API](agent-api.md#account-history)). The
+`kogane_accounts_history` ([agent API](agent-api.md#account-history)). The
 service counts the rows through the same keys first and refuses past the
 grant's `maxRows` (1,000 for the reader), never truncating; an unknown source
 account is `evidence_restricted`. Each branch is a keyed lookup (the mapping

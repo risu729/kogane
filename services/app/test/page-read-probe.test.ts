@@ -34,35 +34,35 @@ function failingProbe(db: D1Database, table: string): D1Database {
  */
 const PROBED = [
   {
-    tool: "kogane.events.read",
+    tool: "kogane_events_read",
     table: "economic_event_revisions",
     route: "/api/v2/activity",
     args: { view: "activity" },
     listedAlone: true,
   },
   {
-    tool: "kogane.reports.read",
+    tool: "kogane_reports_read",
     table: "report_artifacts",
     route: "/api/v2/reports",
     args: {},
     listedAlone: true,
   },
   {
-    tool: "kogane.collection-quality.read",
+    tool: "kogane_collection-quality_read",
     table: "collection_run_stages",
     route: "/api/collection-quality",
     args: {},
     listedAlone: true,
   },
   {
-    tool: "kogane.reported-holdings-change.read",
+    tool: "kogane_reported-holdings-change_read",
     table: "dataset_snapshot_policies",
     route: "/api/v2/reported-holdings-change?from=2026-01-01&to=2026-01-02",
     args: { from: "2026-01-01", to: "2026-01-02" },
     listedAlone: false,
   },
   {
-    tool: "kogane.asset-value.read",
+    tool: "kogane_asset-value_read",
     table: "dataset_snapshot_policies",
     route: "/api/v2/asset-value?date=2026-01-01",
     args: { date: "2026-01-01" },
@@ -72,7 +72,7 @@ const PROBED = [
 
 const harnesses = PROBED.map((probed) => ({
   ...probed,
-  page: pageReadHarness(`probe-${probed.tool.replaceAll(".", "-")}`, {
+  page: pageReadHarness(`probe-${probed.tool.replaceAll("_", "-")}`, {
     get DB() {
       return failingProbe(env.DB, probed.table);
     },
@@ -87,9 +87,9 @@ describe("a page read whose store probe fails", () => {
     const needing: string[] = [];
     for (const name of Object.keys(PAGE_READ_ROUTES))
       if (!(await pageReadServed(name as PageReadToolName, async () => false))) needing.push(name);
-    // `kogane.schedules.read` is served by a deployment flag, which cannot fail.
+    // `kogane_schedules_read` is served by a deployment flag, which cannot fail.
     expect(needing.sort()).toEqual(
-      [...PROBED.map(({ tool }) => tool), "kogane.schedules.read"].sort(),
+      [...PROBED.map(({ tool }) => tool), "kogane_schedules_read"].sort(),
     );
   });
 

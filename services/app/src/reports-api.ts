@@ -141,7 +141,7 @@ export async function reportsApi(env: Env, url: URL): Promise<Response | null> {
 /**
  * One report route's answer for this path and query: the reader of
  * `GET /api/v2/reports[/{id}[/explanation|/export]]` and of
- * `kogane.reports.read` (ADR 0081), with the route's refusals as
+ * `kogane_reports_read` (ADR 0081), with the route's refusals as
  * `HttpError`s. `refuseRestricted` is the agent read's rule (ADR 0072,
  * amendment of 2026-11-06): a restricted or unavailable report is refused on
  * every view, before its body is read, instead of re-displayed as the
@@ -274,7 +274,7 @@ export async function readReportRoute(
     // The partition the report states, beside the body as stored: a body the
     // job wrote `complete` with `truncated: true` (before ADR 0072's amendment
     // of 2026-11-18) is a subtotal of part of its scope (INV05). The page and
-    // `kogane.reports.read` both read it here; the body and its digest stay
+    // `kogane_reports_read` both read it here; the body and its digest stay
     // as stored.
     partition: reportPartition(body.partition, body.coverage.truncated),
     body,

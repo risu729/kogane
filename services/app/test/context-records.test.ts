@@ -73,29 +73,29 @@ describe("the records a context is opened from", () => {
   });
 
   for (const { call, tool, args, artifacts = 0 } of [
-    { call: "a context", tool: "kogane.context.open", args: () => ({}) },
+    { call: "a context", tool: "kogane_context_open", args: () => ({}) },
     {
       call: "a list query",
-      tool: "kogane.financial.query",
+      tool: "kogane_financial_query",
       args: () => ({ intent: "activity" }),
     },
     {
       call: "a holdings query",
-      tool: "kogane.financial.query",
+      tool: "kogane_financial_query",
       args: () => ({ intent: "holdings" }),
     },
     {
       call: "a reported-state query",
-      tool: "kogane.financial.query",
+      tool: "kogane_financial_query",
       args: () => ({ intent: "reported-state" }),
     },
     {
       call: "a coverage query",
-      tool: "kogane.financial.query",
+      tool: "kogane_financial_query",
       args: () => ({ intent: "coverage" }),
       artifacts: 1,
     },
-    { call: "an explanation", tool: "kogane.explain", args: () => ({ ref: transaction }) },
+    { call: "an explanation", tool: "kogane_explain", args: () => ({ ref: transaction }) },
   ])
     it(`${tool} answers ${call} without a count it does not report`, async () => {
       const answer = await page.http(tool, args());
@@ -105,10 +105,10 @@ describe("the records a context is opened from", () => {
       expect(artifactCounts()).toHaveLength(artifacts);
     });
 
-  it("kogane.reconcile.propose opens its context without counting the store", async () => {
+  it("kogane_reconcile_propose opens its context without counting the store", async () => {
     // Its targets name no stored account, so the proposal is refused after the
     // context is open.
-    const answer = await page.http("kogane.reconcile.propose", {
+    const answer = await page.http("kogane_reconcile_propose", {
       kind: "same_account",
       from: "source_account:1",
       to: "source_account:2",

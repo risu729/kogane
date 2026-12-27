@@ -97,7 +97,7 @@ then up to 199 ASCII letters, digits, `.`, `_` or `-`. The import names the run
 whose terminal is `runs/<source>/<runId>/terminal.json`, so a run id that key
 cannot carry (a `:`, a `/`, a space, a leading separator) could never register;
 it is refused at acceptance with `400 invalid_request` and `refs: ["runId"]`,
-and no request is stored. The MCP tool `kogane.ops.import.request` validates
+and no request is stored. The MCP tool `kogane_ops_import_request` validates
 with the same schema and publishes the same pattern.
 
 `status` is the stored operation status, not a promise: `accepted` or
@@ -419,13 +419,13 @@ generated from the Zod schema its route validates with:
 
 | Tool                            | Route                                        |
 | ------------------------------- | -------------------------------------------- |
-| `kogane.ops.collection.request` | `POST /api/ops/v1/collections`               |
-| `kogane.ops.import.request`     | `POST /api/ops/v1/imports`                   |
-| `kogane.ops.replay.request`     | `POST /api/ops/v1/replays`                   |
-| `kogane.ops.projection.request` | `POST /api/ops/v1/projections`               |
-| `kogane.ops.session.refresh`    | `POST /api/ops/v1/sessions/{source}/refresh` |
-| `kogane.ops.operation.get`      | `GET /api/ops/v1/operations/{id}`            |
-| `kogane.ops.operation.list`     | `GET /api/ops/v1/operations`                 |
+| `kogane_ops_collection_request` | `POST /api/ops/v1/collections`               |
+| `kogane_ops_import_request`     | `POST /api/ops/v1/imports`                   |
+| `kogane_ops_replay_request`     | `POST /api/ops/v1/replays`                   |
+| `kogane_ops_projection_request` | `POST /api/ops/v1/projections`               |
+| `kogane_ops_session_refresh`    | `POST /api/ops/v1/sessions/{source}/refresh` |
+| `kogane_ops_operation_get`      | `GET /api/ops/v1/operations/{id}`            |
+| `kogane_ops_operation_list`     | `GET /api/ops/v1/operations`                 |
 
 **Every `/mcp` principal uses them as itself.** Since
 [ADR 0047](adr/0047-mcp-client-connection.md), `/mcp` accepts only an identity
@@ -446,7 +446,7 @@ route give the same receipt and store the same request
 ([ADR 0081](adr/0081-ui-parity-through-mcp.md),
 `services/app/test/delegated-ops-parity.test.ts`).
 
-`kogane.ops.operation.get` and `kogane.ops.operation.list` are defined over
+`kogane_ops_operation_get` and `kogane_ops_operation_list` are defined over
 the same services as the two read routes (`readOperation` and
 `listOperations`). Both are whole-store (owner, 2026-11-08 04:21 UTC): an
 MCP client lists and reads every operation, those the operator requested in
@@ -465,15 +465,15 @@ agent-API grant capability reads an operation.
 
 An agent may request collections without a count or rate limit (owner,
 2026-11-08 03:19 UTC); nothing in the App or the Processor caps them. The
-`kogane.ops.collection.request` description tells the caller to read the
+`kogane_ops_collection_request` description tells the caller to read the
 source's history first, and every item is an existing read:
 
 | Read first                                                    | Tool                                                                                                                                      |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| the source's collection quality: latest runs and stage codes  | `kogane.collection-quality.read` with `source`                                                                                            |
-| its schedule, next alarm, recent occurrences and held leases  | `kogane.schedules.read`                                                                                                                   |
-| its maintenance windows and the maintenance-adjusted due time | `kogane.schedules.maintenance.read` with `source`                                                                                         |
-| earlier requests and how they ended                           | `kogane.ops.operation.list` with `kind: "collection"` (each summary names its source and status), then `kogane.ops.operation.get` for one |
+| the source's collection quality: latest runs and stage codes  | `kogane_collection-quality_read` with `source`                                                                                            |
+| its schedule, next alarm, recent occurrences and held leases  | `kogane_schedules_read`                                                                                                                   |
+| its maintenance windows and the maintenance-adjusted due time | `kogane_schedules_maintenance_read` with `source`                                                                                         |
+| earlier requests and how they ended                           | `kogane_ops_operation_list` with `kind: "collection"` (each summary names its source and status), then `kogane_ops_operation_get` for one |
 
 It then does not request while the source's alarm is due, its maintenance
 window is on, a lease is held or an earlier request has not finished, and when
@@ -647,7 +647,7 @@ only. A collected execution with no reported run is `unpublished`
 `unpublished` (`publication_not_observed`).
 
 **Current publication after tracking ended.** The same detail GET and
-`kogane.ops.operation.get` may add `execution.currentResult`, explicitly
+`kogane_ops_operation_get` may add `execution.currentResult`, explicitly
 versioned as `kogane-collector-current-result-v1`. This extension applies only
 to an original collection whose failed receipt and collected execution ended
 `unpublished / publication_not_observed` at or after its unchanged 48-hour
@@ -735,7 +735,7 @@ operator's; a `404` says the operation is not found, which also covers a
 deployment with `OPS_API_ENABLED` off. The read is whole-store
 ([ADR 0086](adr/0086-operator-operations-list.md), owner 2026-11-08 04:21 UTC):
 the page shows an operation an MCP client (`mcp-client:<sub>`) requested, and
-`kogane.ops.operation.get` reads one the operator requested, with the same
+`kogane_ops_operation_get` reads one the operator requested, with the same
 record. The read-route guard (`services/app/test/ui-mcp-parity.test.ts`) maps
 the page's route to that tool
 ([ADR 0048, amendment of 2026-11-07](adr/0048-operation-collector-dispatch.md#amendment-2026-11-07--the-operators-依頼の経過-page)).
@@ -747,7 +747,7 @@ the `projected` stage as `pending` with the CORE revision READ has to reach
 (`core-revision:<core_epoch>:<source_revision>`, read from
 `core_source_revision` in that batch; ADR 0048, amended 2026-11-07). The
 operation record — `readOperation`, behind both the HTTP route and
-`kogane.ops.operation.get` — then compares it with READ's published pointer
+`kogane_ops_operation_get` — then compares it with READ's published pointer
 whenever it is read, and writes nothing:
 
 | `projected`                                                | When                                                                                                   |
@@ -777,24 +777,24 @@ still not traced.
 What production has shown so far is under
 [what was verified](#what-was-verified-locally-and-what-was-not). To check it
 again, read; never send a request just to check (no
-`kogane.ops.collection.request`). Counts and closed codes only: record no
+`kogane_ops_collection_request`). Counts and closed codes only: record no
 operation id beyond its first eight hex characters, and no source data.
 
 1. **Route.** Kogane MCP through the MCP Portal
    ([agent API](agent-api.md#which-client-connects-and-how)), tools
-   `kogane.ops.operation.list` and `kogane.ops.operation.get`, both read-only
+   `kogane_ops_operation_list` and `kogane_ops_operation_get`, both read-only
    (`operations.read`). The operator may read the same records over
    `GET /api/ops/v1/operations` and `GET /api/ops/v1/operations/{id}`, or on
    the 依頼の経過 page. The one-operation read derives `projected` and shows
    it; the list shows the status that derivation gives, beside the stored one.
 
-2. **List.** `kogane.ops.operation.list` with `kind: "collection"` and
+2. **List.** `kogane_ops_operation_list` with `kind: "collection"` and
    `limit: 50`, following `nextCursor` to the end. Count the summaries by
    (`storedStatus`, `status`). A request that `get` reads `completed` is
    listed with `status: "completed"` and `storedStatus: "running"`, because
    the stored row never turns `completed` for a collection.
 
-3. **Read each candidate.** `kogane.ops.operation.get` for every summary listed
+3. **Read each candidate.** `kogane_ops_operation_get` for every summary listed
    `running` or `failed`. From each record take `execution.state`, the
    `adopted` stage's `state`, the `projected` stage's `state`, `failureCode`
    and whether `evidenceRef` starts with `read-snapshot:`, and the record's
@@ -1053,7 +1053,7 @@ and request `status: completed`; `sony-bank`'s was published before
 `projected` tracing was deployed, so its `projected` reads
 `projection_revision_unrecorded`. On 2026-11-09 (11:18–11:40 UTC) one more
 request each for `sbi-securities` and `mobile-suica` was read through
-`kogane.ops.operation.get` with every stage `completed` through `projected`
+`kogane_ops_operation_get` with every stage `completed` through `projected`
 against a READ snapshot
 ([roadmap, Phase 3 outcome](roadmap.md#phase-3-outcome)). That is the last
 recorded production read of the stage; `projected` is derived on each read,

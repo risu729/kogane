@@ -31,7 +31,7 @@ export function delegatedMaintenanceTools(env: Env, resolution: DelegationResolu
   const inputSchema = mcpInputSchema(delegatedMaintenanceSchema);
   return [
     {
-      name: "kogane.schedules.maintenance.update",
+      name: "kogane_schedules_maintenance_update",
       title: "Apply or confirm a maintenance revision",
       description:
         "Apply within the seven-day bound, or prepare and confirm within ten minutes up to 31 days. Reuses the versioned writer, source scope, audit and rolling budgets. Saved and alarm reconciliation are separate; an exact retry returns the saved revision and null reconciliation without reconciling again.",

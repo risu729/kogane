@@ -1,5 +1,5 @@
 // The operator's 収集を依頼 (Phase 3, ADR 0048): one POST to the operations
-// API, the same application service `kogane.ops.collection.request` calls.
+// API, the same application service `kogane_ops_collection_request` calls.
 // 202 means the request is stored, never that a provider was contacted.
 
 import { displayLabel } from "./labels.ts";

@@ -7,7 +7,7 @@ transaction/parse pairs for bank movements or securities executions. It reads
 publication, current restrictions, mapping/ownership evidence and same-book live
 key/alias holders in one SQL snapshot, returning closed reasons and digested
 pins only. It writes nothing. Agents read it through
-`kogane.economic-readiness.read` (`/mcp`) or
+`kogane_economic-readiness_read` (`/mcp`) or
 `POST /api/agent/v1/economic-readiness.read` (`services/app/src/read-tools.ts`,
 [agent API](agent-api.md#tools)). Transaction detail also offers an on-demand
 explanation for a registry-supported bank movement or securities execution,
@@ -539,7 +539,7 @@ on both accounts, and one date, currency and amount
   release looked for (another value: every row is read once). With nothing new
   it reads only the marks; at most ten adoptions a run.
 - **Taking one back**: plan, approve and commit `economic-event.withdraw` with
-  the event id, revision 1, its decision id and a reason (`kogane.command.*`),
+  the event id, revision 1, its decision id and a reason (`kogane_command_*`),
   or use 記録を取り消す on the page 振替・売買の記録 (`/activity`), which lists
   every recorded transfer and, apart, every recorded securities trade. The rule
   never adopts that pair again.
@@ -1598,7 +1598,7 @@ supersedes them (directly or at the end of a pre-log chain). Its only consumer
 is the reconstructed-state query
 (`packages/application/src/query/reconstructed-state.ts`), which
 `GET /api/v2/reconstructed-state` and the agent tool
-`kogane.reconstructed-state.read` reach through `readReconstructedState`
+`kogane_reconstructed-state_read` reach through `readReconstructedState`
 ([reconstructed state](reconstructed-state.md#http-agent-tool-and-page)).
 `reconciliationSignals` above is unchanged.
 
@@ -1642,7 +1642,7 @@ the Worker reads. Otherwise the paths 404 like any unknown route and
 `ApiCapabilities`; both stored capability constants default it to `false` and
 the server replaces it with what the store has. `EVENTS_V2_ENABLED` is not read.
 
-An agent reads both routes through `kogane.events.read`
+An agent reads both routes through `kogane_events_read`
 ([agent API](agent-api.md#ui-read-pages)), which calls the routes' own
 `readEventsRoute` and exists exactly where they do.
 
@@ -1774,7 +1774,7 @@ default to `false`. It writes nothing.
 
 An agent reads the same page through the agent API instead:
 `POST /api/agent/v1/purchases.explain`, or the MCP tool
-`kogane.purchases.explain`, with `{period?, eventId?, offset?}`
+`kogane_purchases_explain`, with `{period?, eventId?, offset?}`
 ([agent API](agent-api.md#card-purchase-explanation); `view: cards` and
 `view: lines` are the per-card and line answers above). It is served exactly
 while `cardPurchaseRecognition` is, calls the same `queryCardPurchases`, and

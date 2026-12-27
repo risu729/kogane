@@ -1,4 +1,4 @@
-// The v1 grouped balance list's summary (`kogane.observations.list
+// The v1 grouped balance list's summary (`kogane_observations_list
 // {kind: "balances"}`; ADR 0123, amendment of 2026-11-20) at its realistic
 // worst, through the real `/mcp` envelope: many accounts, each with a long
 // Japanese label and a long provider key, and every balance under a long
@@ -46,7 +46,7 @@ beforeAll(async () => {
 async function call(args: Record<string, unknown>) {
   const message = await page.mcpMessage({
     method: "tools/call",
-    params: { name: "kogane.observations.list", arguments: { kind: "balances", ...args } },
+    params: { name: "kogane_observations_list", arguments: { kind: "balances", ...args } },
   });
   expect(message["result"].isError).toBe(false);
   const text = message["result"].content[0].text as string;
@@ -59,7 +59,7 @@ async function call(args: Record<string, unknown>) {
   return { bytes: utf8(text), data };
 }
 
-describe("kogane.observations.list balances summary at its realistic worst", () => {
+describe("kogane_observations_list balances summary at its realistic worst", () => {
   it("leaves a page at its byte budget under 8 KB inside the /mcp envelope", () => {
     expect(BALANCE_LIST_SUMMARY_BYTES + ENVELOPE_BYTES).toBeLessThan(CLIENT_BYTES);
   });

@@ -33,7 +33,7 @@ export const PENDING_DECISIONS_NOT_COVERED = [
   // Card purchase reviews (exclude, refund, installment): refused until a
   // planner exists; nothing proposes them.
   { kind: "card-purchase.review", reason: "no_decision_path" },
-  // Relations an agent recorded with `kogane.reconcile.propose`: no page or
+  // Relations an agent recorded with `kogane_reconcile_propose`: no page or
   // tool lists them, and `entity_relations` has no index on status.
   { kind: "relation.agent-proposal", reason: "no_list" },
   // Unresolved account mappings: nothing proposes a mapping; the identity
@@ -67,7 +67,7 @@ export const PENDING_DECISION_UNAVAILABLE = [
 export type PendingDecisionUnavailable = (typeof PENDING_DECISION_UNAVAILABLE)[number];
 
 /** Who decides a line's items. */
-const PENDING_DECISION_PATHS = ["kogane.command.plan", "kogane.command.approve"] as const;
+const PENDING_DECISION_PATHS = ["kogane_command_plan", "kogane_command_approve"] as const;
 
 /**
  * Where a line's items are read and decided. `page` and `tool` are the
@@ -85,59 +85,59 @@ export interface PendingDecisionHandler {
 export const PENDING_DECISION_HANDLERS: Record<PendingDecisionKind, PendingDecisionHandler> = {
   "card-settlement.statement": {
     page: "/reconciliation/{id}",
-    tool: "kogane.card-settlements.read",
+    tool: "kogane_card-settlements_read",
     idArgument: "proposalId",
     arguments: {},
-    decidedBy: "kogane.command.plan",
+    decidedBy: "kogane_command_plan",
   },
   "card-ownership.account": {
     page: "/reconciliation/{id}/ownership",
-    tool: "kogane.card-settlements.ownership",
+    tool: "kogane_card-settlements_ownership",
     idArgument: "proposalId",
     arguments: {},
-    decidedBy: "kogane.command.plan",
+    decidedBy: "kogane_command_plan",
   },
   "account-candidate.open": {
     page: "/identities/account-candidates",
-    tool: "kogane.accounts.candidates",
+    tool: "kogane_accounts_candidates",
     idArgument: null,
     arguments: { view: "open" },
-    decidedBy: "kogane.command.plan",
+    decidedBy: "kogane_command_plan",
   },
   "account-candidate.held": {
     page: "/identities/account-candidates",
-    tool: "kogane.accounts.candidates",
+    tool: "kogane_accounts_candidates",
     idArgument: null,
     arguments: { view: "held" },
-    decidedBy: "kogane.command.plan",
+    decidedBy: "kogane_command_plan",
   },
   "instrument-candidate.open": {
     page: "/identities/instrument-candidates",
-    tool: "kogane.instruments.candidates",
+    tool: "kogane_instruments_candidates",
     idArgument: null,
     arguments: { view: "open" },
-    decidedBy: "kogane.command.plan",
+    decidedBy: "kogane_command_plan",
   },
   "instrument-candidate.held": {
     page: "/identities/instrument-candidates",
-    tool: "kogane.instruments.candidates",
+    tool: "kogane_instruments_candidates",
     idArgument: null,
     arguments: { view: "held" },
-    decidedBy: "kogane.command.plan",
+    decidedBy: "kogane_command_plan",
   },
   "pending-posted.link": {
     page: "/purchases",
-    tool: "kogane.purchases.explain",
+    tool: "kogane_purchases_explain",
     idArgument: null,
     arguments: {},
-    decidedBy: "kogane.command.plan",
+    decidedBy: "kogane_command_plan",
   },
   "change-plan.open": {
     page: "/confirm/{id}",
-    tool: "kogane.command.simulate",
+    tool: "kogane_command_simulate",
     idArgument: "planId",
     arguments: {},
-    decidedBy: "kogane.command.approve",
+    decidedBy: "kogane_command_approve",
   },
 };
 

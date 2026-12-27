@@ -3,7 +3,7 @@
 // (packages/application/src/query/card-purchases.ts). Read-only and
 // operator-only, like the card settlement review: this route carries the
 // review actions of each candidate. An agent reads the same page through the
-// agent API's `kogane.purchases.explain` instead, graded by its own grant,
+// agent API's `kogane_purchases_explain` instead, graded by its own grant,
 // served only while `cardPurchasesAvailable` is, and without those actions
 // (packages/application/src/query/purchases-explain.ts, docs/agent-api.md).
 import { storeHasFeature } from "../../../packages/application/src/query/store-schema.ts";
@@ -39,7 +39,7 @@ const LINE_PARAMETERS = ["account", "sort", "cursor"];
 
 /**
  * `?view=lines` (ADR 0125 amendment): the line answer
- * `kogane.purchases.explain` returns as `data` for `view: lines`, from the
+ * `kogane_purchases_explain` returns as `data` for `view: lines`, from the
  * same `queryCardPurchaseLines`. Exactly one of a statement `period` and a
  * `usageMonth`, optionally an `account`, a `sort` and the previous page's
  * `cursor`; no `offset` or `eventId`.
@@ -83,7 +83,7 @@ async function linesView(env: Env, params: URLSearchParams): Promise<Response> {
 }
 
 /**
- * `?view=cards` (ADR 0125): the per-card answer `kogane.purchases.explain`
+ * `?view=cards` (ADR 0125): the per-card answer `kogane_purchases_explain`
  * returns as `data` for `view: cards`, from the same `queryCardPurchaseCards`.
  * Exactly one of a statement `period` and a `usageMonth`; no `offset` or
  * `eventId`.

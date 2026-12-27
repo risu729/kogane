@@ -1,4 +1,4 @@
-// `kogane.schedules.read` (ADR 0081): the schedules page over MCP answers what
+// `kogane_schedules_read` (ADR 0081): the schedules page over MCP answers what
 // `GET /api/ops/v1/schedules` answers, through the same Processor snapshot.
 // Every value is invented.
 import { env } from "cloudflare:test";
@@ -8,7 +8,7 @@ import { ScheduleAlarm } from "../../processor/src/schedule-alarm";
 import { PAGE_READ_ROUTES, pageReadMcpTools, pageReadStore } from "../src/page-read-tools";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 
-const TOOL = "kogane.schedules.read";
+const TOOL = "kogane_schedules_read";
 // The page's occurrences carry run and evidence ids, which `schedules.read`
 // alone never reaches (ADR 0046): the page also needs whole-store `evidence.read`.
 const SCHEDULES_GRANT = {
@@ -80,7 +80,7 @@ beforeAll(async () => {
     .run();
 });
 
-describe("kogane.schedules.read", () => {
+describe("kogane_schedules_read", () => {
   it("answers the schedules page's route", () => {
     expect(PAGE_READ_ROUTES[TOOL]).toEqual(["/api/ops/v1/schedules"]);
   });
@@ -105,7 +105,7 @@ describe("kogane.schedules.read", () => {
     expect(
       await names({ ...SCHEDULES_GRANT, scopes: { sources: "*", accounts: "*" } }),
     ).not.toContain(TOOL);
-    // `schedules.read` alone, as `kogane.schedules.maintenance.read` needs it, is not enough.
+    // `schedules.read` alone, as `kogane_schedules_maintenance_read` needs it, is not enough.
     expect(await names({ ...SCHEDULES_GRANT, capabilities: ["schedules.read"] })).not.toContain(
       TOOL,
     );

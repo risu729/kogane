@@ -1,6 +1,6 @@
 // The activity list's filters (ADR 0081, amendment of 2026-11-20):
 // `GET /api/v2/activity`, `POST /api/agent/v1/events.read` and
-// `kogane.events.read` on `/mcp` answer the same for every filter, cursor and
+// `kogane_events_read` on `/mcp` answer the same for every filter, cursor and
 // refusal; a cursor is bound to the basis and the filters; the unfiltered list
 // is unchanged; the changes digest's events handler names an argument the
 // tool takes. Equality with the shipped query is proven in
@@ -15,7 +15,7 @@ import { pageReadMcpTools, pageReadStore } from "../src/page-read-tools";
 import { seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 
-const EVENTS = "kogane.events.read";
+const EVENTS = "kogane_events_read";
 const page = pageReadHarness("events-filters");
 const DATE = '{"kind":"local-date","value":"2099-01-01","zone":null,"basis":"provider"}';
 /** Events of `account_bulk`: more than one page of 200. */

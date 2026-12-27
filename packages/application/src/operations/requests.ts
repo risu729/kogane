@@ -785,7 +785,7 @@ export async function requestSessionRefresh(
 }
 
 /**
- * `GET /api/ops/v1/operations/{id}` and `kogane.ops.operation.get`: the stored
+ * `GET /api/ops/v1/operations/{id}` and `kogane_ops_operation_get`: the stored
  * record of one accepted request, whichever principal accepted it. Reads are
  * whole-store like every other read since ADR 0084 (ADR 0086, owner
  * 2026-11-08 04:21 UTC); only an id that does not exist is `receipt_not_found`.

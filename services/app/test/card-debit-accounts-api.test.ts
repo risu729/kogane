@@ -1,6 +1,6 @@
 // Each card's debit account over the real Worker and the real CORE
 // migrations: `GET /api/v2/reconciliation/card-debit-accounts` for the
-// operator's カード照合 page and `kogane.card-settlements.debit-accounts` for
+// operator's カード照合 page and `kogane_card-settlements_debit-accounts` for
 // an agent answer one read (docs/card-settlements.md, Debit account per card;
 // ADR 0114). The store holds two MyJCB statement totals, one exact and one
 // the decimal-v1 projection could not read, no reading and no candidate. The
@@ -21,7 +21,7 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 const PATH = "/api/v2/reconciliation/card-debit-accounts";
 const AGENT_PATH = "/api/agent/v1/card-settlements.debit-accounts";
-const TOOL = "kogane.card-settlements.debit-accounts";
+const TOOL = "kogane_card-settlements_debit-accounts";
 const FULL_GRANT = {
   scopes: { sources: "*", accounts: "*" },
   capabilities: ["summary.read", "records.read"],
@@ -250,7 +250,7 @@ const narrow = (grant: Record<string, unknown>) =>
 const direct = (body: unknown, grant: Record<string, unknown>) =>
   callTool(TOOL, body, toolContext(env as Env, narrow(grant), "2026-11-07T00:00:00Z"));
 
-describe("kogane.card-settlements.debit-accounts", () => {
+describe("kogane_card-settlements_debit-accounts", () => {
   it("answers the same read over HTTP and MCP, and is listed to a whole-store records.read grant only", async () => {
     const listed = await mcp({ method: "tools/list" });
     expect(listed["result"].tools.map((tool: { name: string }) => tool.name)).toContain(TOOL);

@@ -1,6 +1,6 @@
 // ADR 0081 point 2: one input with several refusals gets the same code and
 // the same refs on the page's path (`/api/command/v1/approve`, `.../commit`)
-// and over MCP (`kogane.command.approve`, `kogane.command.commit`), at the
+// and over MCP (`kogane_command_approve`, `kogane_command_commit`), at the
 // tool's `prepare` and at its `confirm`. The tool's pre-check is
 // `previewApproval` / `previewCommit` in packages/application, which run the
 // very checks `approve` and `commit` run, in their order.
@@ -244,10 +244,10 @@ async function approveOverMcp(plan: Plan, key: string): Promise<string> {
     scope: [],
     idempotencyKey: `${key}-approve`,
   };
-  const approval = await mcp("kogane.command.approve", {
+  const approval = await mcp("kogane_command_approve", {
     ...args,
     step: "confirm",
-    confirmationDigest: await prepare("kogane.command.approve", args),
+    confirmationDigest: await prepare("kogane_command_approve", args),
   });
   expect(approval.failed).toBe(false);
   return approval.body.approval.approvalId as string;
@@ -270,7 +270,7 @@ async function approveLanes(change: (reason: string) => { kind: string; payload:
     idempotencyKey: `${key}-${suffix}`,
   });
   at(9);
-  const digest = await prepare("kogane.command.approve", args(confirmed, "confirm"));
+  const digest = await prepare("kogane_command_approve", args(confirmed, "confirm"));
   return {
     page: { plan: page, approvalId: "", args: args(page, "page"), digest: "" },
     prepare: { plan: prepared, approvalId: "", args: args(prepared, "prepare"), digest: "" },
@@ -298,7 +298,7 @@ async function commitLanes(change: (reason: string) => { kind: string; payload: 
   });
   at(9);
   const digest = await prepare(
-    "kogane.command.commit",
+    "kogane_command_commit",
     args(confirmed, confirmedApproval, "confirm"),
   );
   return {
@@ -341,7 +341,7 @@ function named(answer: Answer, lane: Lane): Answer {
 
 /** The three answers for one operation, each with its lane's ids named. */
 async function answers(operation: "approve" | "commit", lanes: Lanes) {
-  const tool = `kogane.command.${operation}`;
+  const tool = `kogane_command_${operation}` as const;
   const page = await http(operation, lanes.page.args);
   const prepared = await mcp(tool, { ...lanes.prepare.args, step: "prepare" });
   const confirmed = await mcp(tool, {
@@ -434,7 +434,7 @@ describe("approve: one pre-check on the page's path and over MCP (ADR 0081)", ()
     // The confirmation was prepared at minute 9 and lasts ten minutes; the
     // plan expired at minute 15.
     at(20);
-    const confirmed = await mcp("kogane.command.approve", {
+    const confirmed = await mcp("kogane_command_approve", {
       ...lanes.confirm.args,
       step: "confirm",
       confirmationDigest: lanes.confirm.digest,
@@ -450,7 +450,7 @@ describe("approve: one pre-check on the page's path and over MCP (ADR 0081)", ()
     at(16);
     const other = "f".repeat(64);
     const viaPage = await http("approve", { planId: page.planId, planDigest: other, scope: [] });
-    const viaTool = await mcp("kogane.command.approve", {
+    const viaTool = await mcp("kogane_command_approve", {
       planId: tool.planId,
       planDigest: other,
       scope: [],
@@ -535,7 +535,7 @@ describe("commit: one pre-check on the page's path and over MCP (ADR 0081)", () 
     for (const name of ["page", "prepare", "confirm"] as const)
       lanes[name].args.approvalId = other[name].approvalId;
     const page = await http("commit", lanes.page.args);
-    const prepared = await mcp("kogane.command.commit", { ...lanes.prepare.args, step: "prepare" });
+    const prepared = await mcp("kogane_command_commit", { ...lanes.prepare.args, step: "prepare" });
     const expected = { failed: true, body: { error: "stale_context", refs: ["<plan>"] } };
     expect(named(page, lanes.page)).toEqual(expected);
     expect(named(prepared, lanes.prepare)).toEqual(expected);
@@ -551,7 +551,7 @@ describe("commit: one pre-check on the page's path and over MCP (ADR 0081)", () 
       approvalId: lanes.prepare.approvalId,
       operationId: `${lanes.page.args.operationId}-other`,
     });
-    const prepared = await mcp("kogane.command.commit", {
+    const prepared = await mcp("kogane_command_commit", {
       planId: lanes.page.plan.planId,
       approvalId: lanes.page.approvalId,
       operationId: `${lanes.prepare.args.operationId}-other`,
@@ -567,7 +567,7 @@ describe("commit: one pre-check on the page's path and over MCP (ADR 0081)", () 
     const toolLanes = await commitLanes((await subject()).release);
     const lanes = { page: pageLanes.page, confirm: toolLanes.confirm };
     const page = await http("commit", lanes.page.args);
-    const confirmed = await mcp("kogane.command.commit", {
+    const confirmed = await mcp("kogane_command_commit", {
       ...lanes.confirm.args,
       step: "confirm",
       confirmationDigest: lanes.confirm.digest,
@@ -576,7 +576,7 @@ describe("commit: one pre-check on the page's path and over MCP (ADR 0081)", () 
     expect(confirmed).toMatchObject({ failed: false, body: { replayed: false } });
     // The same operation again: the page's commit and the tool's prepare.
     const again = await http("commit", lanes.page.args);
-    const preparedAgain = await mcp("kogane.command.commit", {
+    const preparedAgain = await mcp("kogane_command_commit", {
       ...lanes.confirm.args,
       step: "prepare",
     });

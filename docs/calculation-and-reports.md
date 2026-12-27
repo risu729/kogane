@@ -71,7 +71,7 @@ three things and never adds them into one number:
 
 The last two come from SBI Securities' own history
 ([ADR 0106, amendment of 2026-12-25](adr/0106-sbi-reported-income-and-gains.md#amendment-2026-12-25-an-http-route-and-an-mcp-read)),
-`GET /api/v2/investment-income` and `kogane.investment-income.read`. A running
+`GET /api/v2/investment-income` and `kogane_investment-income_read`. A running
 total is not drawn when one of its rows does not state the amount. Every amount
 drawn is also in a table on the page, the running totals too. The page names the
 capture the record was read from; any sale other than of Japanese stock, any
@@ -86,7 +86,7 @@ foreign currency and sales of US stock are not included yet.
 For each stock held, SBI Securities states the acquisition price, the value and
 the gain in every capture. The page lists them for the newest capture and draws
 one chosen stock by day (`GET /api/v2/holding-gains`,
-`kogane.holding-gains.read`: `view=latest`, or `view=history` with a `code`):
+`kogane_holding-gains_read`: `view=latest`, or `view=history` with a `code`):
 
 - a day is represented by its last complete capture in Tokyo time, and a day on
   which the stock was not held or not captured is not listed;
@@ -112,7 +112,7 @@ one chosen stock by day (`GET /api/v2/holding-gains`,
 For the BTC at SBI VC Trade Kogane computes the gain itself, because the
 exchange states none
 ([ADR 0051, amendment of 2026-12-25](adr/0051-provisional-lot-engine.md#amendment-2026-12-25-the-first-caller-the-btc-at-sbi-vc-trade),
-`GET /api/v2/bitcoin-gains` and `kogane.bitcoin-gains.read`): the cost of what
+`GET /api/v2/bitcoin-gains` and `kogane_bitcoin-gains_read`): the cost of what
 is held under the moving average, the gain of each sale, and for each day the
 exchange's own yen amount beside the balance minus that cost. When a balance is
 not explained by the trades, no trade and no day has a cost or a gain from the
@@ -458,7 +458,7 @@ reason). More than
 
 It is served by `GET /api/v2/asset-value?date=YYYY-MM-DD[&detail=summary|full]`
 (`services/app/src/asset-value-api.ts`), the agent read
-`kogane.asset-value.read` ([agent API](agent-api.md#ui-read-pages)) and the page
+`kogane_asset-value_read` ([agent API](agent-api.md#ui-read-pages)) and the page
 資産評価額 at `/asset-value`, each where `reportedStateOnDate` is. `summary`,
 the default, is `summarizeAssetValue`; the page asks for `full`. Both shapes
 have a strict contract
@@ -668,7 +668,7 @@ default; `coverage.truncated`) as `partial-verified-scope` even when every
 row it kept is valued: the positions past the bound are not in its subtotal
 ([ADR 0072, amendment of 2026-11-18](adr/0072-report-artifact-pages.md#amendment-a-report-cut-at-its-row-bound-is-not-complete-2026-11-18)).
 The detail answer (`GET /api/v2/reports/{id}`, `/export` and
-`kogane.reports.read`) carries `partition` beside the stored `body`: the
+`kogane_reports_read`) carries `partition` beside the stored `body`: the
 same rule (`reportPartition`) over that body, so a body stored `complete`
 with `truncated: true` before that amendment is answered
 `partial-verified-scope` while `body` stays as stored.
@@ -708,7 +708,7 @@ Limits: the list has no index on `created_at` and sorts the table per page;
 paging is by offset, so a report stored between two page loads shifts the
 older rows by one and the next page can repeat a row (rows are never
 updated or deleted, so none is skipped); activity and obligations have no
-page. `kogane.reports.read` lists reports and reads one report's body or
+page. `kogane_reports_read` lists reports and reads one report's body or
 explanation for an agent, refusing a restricted or unavailable report on every
 view and never offering `/export`
 ([ADR 0072, amendment of 2026-11-07](adr/0072-report-artifact-pages.md#amendment-the-agent-report-read-2026-11-07),
@@ -920,7 +920,7 @@ would discard later collection and later decisions (docs/operations.md).
   method gates, refusal of explanation and export under a restriction, the
   decimal policy selection contract, the list's order, paging and query
   refusals, and the real answers checked against the client contract.
-- `services/app/test/page-read-reports.test.ts` — `kogane.reports.read`
+- `services/app/test/page-read-reports.test.ts` — `kogane_reports_read`
   answers as the routes do, including `503 report_explanation_invalid` for
   a cached explanation that is not JSON, with that code in the request log
   and the audit record and none of the stored text.

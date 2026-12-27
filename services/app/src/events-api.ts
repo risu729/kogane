@@ -38,7 +38,7 @@ export const EVENTS_PAGE_SIZE = 200;
 const ACTIVITY_FILTER_KEYS = ["since", "before", "account", "source", "kind"] as const;
 /**
  * The arguments a filtered activity cursor is bound to, by
- * `kogane.events.read`'s names (the route's path is `view`): a cursor
+ * `kogane_events_read`'s names (the route's path is `view`): a cursor
  * read with any of them changed is `400 cursor_mismatch` naming these
  * (ADR 0123's `mustMatch`).
  */
@@ -137,7 +137,7 @@ export async function eventsApi(env: Env, url: URL): Promise<Response | null> {
 
 /**
  * One events route's answer for this path and query: the reader both
- * `GET /api/v2/{activity,obligations}` and `kogane.events.read` call
+ * `GET /api/v2/{activity,obligations}` and `kogane_events_read` call
  * (ADR 0081), with the route's refusals as `HttpError`s. Absent (404) where
  * the projection is not in this database, like the routes.
  */

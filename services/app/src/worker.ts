@@ -228,7 +228,7 @@ async function route(request: Request, env: Env, url: URL): Promise<Response> {
   const eventsResponse = await catalogue(() => eventsApi(env, url));
   if (eventsResponse) return eventsResponse;
   // The evidence browser (`/api/evidence/v1/*`), whose reader also answers
-  // `kogane.evidence.read`; the raw bytes are streamed here only.
+  // `kogane_evidence_read`; the raw bytes are streamed here only.
   const evidence = await readEvidenceRoute(env, url);
   if (evidence)
     return "raw" in evidence

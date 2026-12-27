@@ -1,4 +1,4 @@
-// `kogane.bitcoin-gains.read` and its route (ADR 0051, amendment of
+// `kogane_bitcoin-gains_read` and its route (ADR 0051, amendment of
 // 2026-12-25): an execution repeated by later captures counted once, the last
 // balance of each Tokyo day, a balance the trades do not explain kept without
 // a gain, the pages walked by `next.arguments` only (ADR 0128), and the route's
@@ -17,7 +17,7 @@ import { walkPages } from "../../../packages/observation-shared/test-support/pag
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness } from "./page-read-harness";
 
-const TOOL = "kogane.bitcoin-gains.read";
+const TOOL = "kogane_bitcoin-gains_read";
 const PATH = "/api/v2/bitcoin-gains";
 const page = pageReadHarness("bitcoin-gains-read");
 

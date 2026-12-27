@@ -1,6 +1,6 @@
 // What was recorded since a time, over the real Worker and the real CORE
 // migrations (ADR 0127): `GET /api/v2/changes`, the agent HTTP route and
-// `kogane.changes.since` over MCP answer one read. The store holds one sealed
+// `kogane_changes_since` over MCP answer one read. The store holds one sealed
 // and one open run of a source, one published parse with two transaction
 // rows; each count against the base tables is exercised in
 // packages/application/test/changes-since.test.ts. Every value is invented.
@@ -19,7 +19,7 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 const PATH = "/api/v2/changes";
 const AGENT_PATH = "/api/agent/v1/changes.since";
-const TOOL = "kogane.changes.since";
+const TOOL = "kogane_changes_since";
 const WHOLE = {
   scopes: { sources: "*", accounts: "*" },
   capabilities: ["summary.read", "records.read", "evidence.read"],
@@ -204,7 +204,7 @@ const narrow = (grant: Record<string, unknown>) =>
 const direct = (body: unknown, grant: Record<string, unknown>) =>
   callTool(TOOL, body, toolContext(env as Env, narrow(grant), "2026-11-07T00:00:00Z"));
 
-describe("kogane.changes.since", () => {
+describe("kogane_changes_since", () => {
   it("answers the same read over the route, HTTP and MCP, listed to a whole-store records.read grant only", async () => {
     const listed = await mcp({ method: "tools/list" });
     const tool = (listed["result"].tools as { name: string; description: string }[]).find(

@@ -1,5 +1,5 @@
 // An MCP client's decisions go through the same command layer
-// (`kogane.command.approve` / `kogane.command.commit` → the change lifecycle),
+// (`kogane_command_approve` / `kogane_command_commit` → the change lifecycle),
 // so a plan for an account pair (ADR 0077) is refused as stale over MCP when a
 // decision was recorded under another of the pair's references in between,
 // as it is on the confirmation screen (docs/change-lifecycle.md "Pair pins").
@@ -162,7 +162,7 @@ async function plan(kind: "relation.accept" | "relation.reject", fromRef: string
   return planned.plan;
 }
 
-/** `kogane.command.approve` through its prepare and confirm steps. */
+/** `kogane_command_approve` through its prepare and confirm steps. */
 async function approveOverMcp(target: { planId: string; planDigest: string }, key: string) {
   const body = {
     planId: target.planId,
@@ -170,21 +170,21 @@ async function approveOverMcp(target: { planId: string; planDigest: string }, ke
     scope: [],
     idempotencyKey: key,
   };
-  const prepared = await invoke("kogane.command.approve", { ...body, step: "prepare" });
+  const prepared = await invoke("kogane_command_approve", { ...body, step: "prepare" });
   expect(prepared.isError).not.toBe(true);
-  return invoke("kogane.command.approve", {
+  return invoke("kogane_command_approve", {
     ...body,
     step: "confirm",
     confirmationDigest: prepared.structuredContent.confirmation.digest,
   });
 }
 
-/** `kogane.command.commit` through its prepare and confirm steps. */
+/** `kogane_command_commit` through its prepare and confirm steps. */
 async function commitOverMcp(planId: string, approvalId: string, operationId: string) {
   const body = { planId, approvalId, operationId };
-  const prepared = await invoke("kogane.command.commit", { ...body, step: "prepare" });
+  const prepared = await invoke("kogane_command_commit", { ...body, step: "prepare" });
   if (prepared.isError) return prepared;
-  return invoke("kogane.command.commit", {
+  return invoke("kogane_command_commit", {
     ...body,
     step: "confirm",
     confirmationDigest: prepared.structuredContent.confirmation.digest,
@@ -212,7 +212,7 @@ it("a decision under the pair's other reference makes an MCP approval and commit
     approvalId: approved.structuredContent.approval.approvalId as string,
     operationId: "pair-pins-accept-commit",
   };
-  const prepared = await invoke("kogane.command.commit", { ...commitBody, step: "prepare" });
+  const prepared = await invoke("kogane_command_commit", { ...commitBody, step: "prepare" });
   expect(prepared.isError).not.toBe(true);
   // Planned, not yet approved.
   const late = await plan("relation.reject", OWN);
@@ -233,7 +233,7 @@ it("a decision under the pair's other reference makes an MCP approval and commit
   // `commit` marks the plan stale (ADR 0081, 2026-11-08 amendment), so
   // preparing it again is `plan_not_open`, as the page's `commit` answers.
   // Nothing is written under the plan's own reference.
-  const confirmed = await invoke("kogane.command.commit", {
+  const confirmed = await invoke("kogane_command_commit", {
     ...commitBody,
     step: "confirm",
     confirmationDigest: prepared.structuredContent.confirmation.digest,
@@ -247,14 +247,14 @@ it("a decision under the pair's other reference makes an MCP approval and commit
         .first<{ status: string }>()
     )?.status,
   ).toBe("stale");
-  const again = await invoke("kogane.command.commit", { ...commitBody, step: "prepare" });
+  const again = await invoke("kogane_command_commit", { ...commitBody, step: "prepare" });
   expect(again.isError).toBe(true);
   expect(again.structuredContent.error).toBe("plan_not_open");
   expect(await rowsOf(OWN)).toBe(0);
 
   // The plan made before that decision is refused at approval too.
   const body = { planId: late.planId, planDigest: late.planDigest, scope: [] };
-  const lateApproval = await invoke("kogane.command.approve", {
+  const lateApproval = await invoke("kogane_command_approve", {
     ...body,
     idempotencyKey: "pair-pins-late-approve",
     step: "prepare",

@@ -114,7 +114,7 @@ export interface ScheduleSnapshot {
 }
 /**
  * The schedules page in one line per job (ADR 0123): the `summary` detail of
- * `GET /api/ops/v1/schedules` and `kogane.schedules.read`. Each job keeps its
+ * `GET /api/ops/v1/schedules` and `kogane_schedules_read`. Each job keeps its
  * closed states (kind, enabled, supported, reservation, and whether a
  * collection request for it would be dispatched, absent where the snapshot
  * has none) and its newest occurrence (its status and closed failure code),
@@ -180,7 +180,7 @@ export function scheduleSnapshotSummary(snapshot: ScheduleSnapshot): ScheduleSum
   };
 }
 /**
- * `kogane.schedules.maintenance.read` in full (ADR 0046): the Processor's
+ * `kogane_schedules_maintenance_read` in full (ADR 0046): the Processor's
  * agent read of the granted sources, each with its registered maintenance
  * reference, its jobs and its rules' newest revisions (at most 20 a rule,
  * newest first), and the writer's limits on a delegated principal.
@@ -241,7 +241,7 @@ export interface MaintenanceReadRevision {
 export const MAINTENANCE_SUMMARY_LINES = 16;
 /**
  * The maintenance read in short (ADR 0123, amendment 2026-11-19): the
- * `summary` detail of `kogane.schedules.maintenance.read`. Per source its
+ * `summary` detail of `kogane_schedules_maintenance_read`. Per source its
  * maintenance reference status and how many jobs and rules it has; per job
  * its closed states, revision, next nominal and maintenance-adjusted run
  * times, and its newest receipt's status and failure code; per rule its

@@ -74,7 +74,7 @@ function relayed(upstream: Response, body: BodyInit | null = upstream.body): Res
 }
 /**
  * The schedules page's snapshot as the Processor answers it, relayed with no
- * actor: the page's GET and `kogane.schedules.read` (ADR 0081) both read it.
+ * actor: the page's GET and `kogane_schedules_read` (ADR 0081) both read it.
  */
 function relayScheduleSnapshot(env: Env): Promise<Response> {
   return relay(new Request("https://kogane.invalid/", { method: "GET" }), env, "");
@@ -82,7 +82,7 @@ function relayScheduleSnapshot(env: Env): Promise<Response> {
 
 /**
  * The schedules page at one detail (ADR 0123), the answer of the page's GET
- * and of `kogane.schedules.read`: `full` is the Processor's snapshot relayed
+ * and of `kogane_schedules_read`: `full` is the Processor's snapshot relayed
  * as its status and bytes (`relayed`); `summary` is `scheduleSnapshotSummary`
  * of that same snapshot. A refusal the Processor answers is relayed the same
  * way under either detail.

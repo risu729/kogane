@@ -328,7 +328,7 @@ See [Agent API](agent-api.md) for the grants, tools and result contract.
 ### Recent changes on ホーム
 
 The ホーム page's 最近の変化 panel (`apps/web/src/changes-since.tsx`) reads
-`GET /api/v2/changes`, the service of `kogane.changes.since`
+`GET /api/v2/changes`, the service of `kogane_changes_since`
 ([ADR 0127, amendment of 2026-11-20](adr/0127-changes-since-digest.md#amendment-2026-11-20-the-ホーム-panel-reads-the-route)).
 It sends `since` as the browser's clock minus the chosen window (24時間 by
 default, 7日間, 30日間), taken again on each first read (a refetch on focus or a

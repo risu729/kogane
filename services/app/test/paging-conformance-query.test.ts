@@ -1,4 +1,4 @@
-// `kogane.financial.query` under the one paging contract (ADR 0128 slice S7):
+// `kogane_financial_query` under the one paging contract (ADR 0128 slice S7):
 // a row intent's answer (`activity`, `reported-state`) carries `next` and
 // `paging` beside `result`, saying what `result.nextCursor` says; `coverage`
 // and `holdings` answer whole and carry neither. The walk follows only
@@ -97,7 +97,7 @@ afterEach(() => {
 
 /** `/mcp`'s answer, failing on any refusal. */
 async function overMcp(args: Record<string, unknown>) {
-  const answer = await page.mcp("kogane.financial.query", args);
+  const answer = await page.mcp("kogane_financial_query", args);
   expect({ args, isError: answer.isError }).toEqual({ args, isError: false });
   return answer.body as Record<string, any>;
 }
@@ -105,7 +105,7 @@ async function overMcp(args: Record<string, unknown>) {
 const rowsOf = (answer: Record<string, any>) =>
   answer["result"].data.rows as { observationRef: string }[];
 
-describe("kogane.financial.query, walked by next.arguments alone", () => {
+describe("kogane_financial_query, walked by next.arguments alone", () => {
   it("activity: every transaction once, three full pages and a short last one", async () => {
     const walk = await walkPages({
       first: { intent: "activity", limit: 10 },
@@ -198,7 +198,7 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
       [{ intent: "activity", limit: 10, cursor }, second.body as Record<string, any>],
     ] as const) {
       expect(validApiResponse("/api/v2/query", answer)).toBe(true);
-      const overHttp = await page.http("kogane.financial.query", args);
+      const overHttp = await page.http("kogane_financial_query", args);
       expect(overHttp.status).toBe(200);
       const viaMcp = await overMcp(args);
       for (const other of [overHttp.body, viaMcp]) {
@@ -218,7 +218,7 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
     const walk = await walkPages({
       first: { intent: "activity", limit: 10 },
       call: async (args) => {
-        const answer = await page.direct("kogane.financial.query", args, tight);
+        const answer = await page.direct("kogane_financial_query", args, tight);
         expect(answer.status).toBe(200);
         expect(validApiResponse("/api/v2/query", answer.body)).toBe(true);
         return answer.body;
@@ -229,7 +229,7 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
     expect(walk.calls).toHaveLength(2);
     expect(walk.withheld).toBe(true);
     expect(walk.items).toHaveLength(20);
-    const last = await page.direct("kogane.financial.query", walk.calls[1]!, tight);
+    const last = await page.direct("kogane_financial_query", walk.calls[1]!, tight);
     expect(last.body.next).toBeNull();
     expect(last.body.paging).toEqual({
       limit: 10,
@@ -242,7 +242,7 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
     expect(last.body.result.completeness).toBe("partial");
     expect(last.body.result.warnings).toEqual([{ code: "more_rows_available", severity: "info" }]);
     // The first page's continued call stays within the budget, so it was offered.
-    const first = await page.direct("kogane.financial.query", walk.calls[0]!, tight);
+    const first = await page.direct("kogane_financial_query", walk.calls[0]!, tight);
     expect(first.body.paging.stoppedBy).toBe("limit");
   });
 
@@ -251,13 +251,13 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
     // needs 21 rows, which the grant allows.
     const edge = { ...WHOLE_STORE, budget: { ...WHOLE_STORE.budget, maxRows: 21 } };
     const first = await page.direct(
-      "kogane.financial.query",
+      "kogane_financial_query",
       { intent: "activity", limit: 10 },
       edge,
     );
     expect(first.body.paging.stoppedBy).toBe("limit");
     const second = await page.direct(
-      "kogane.financial.query",
+      "kogane_financial_query",
       { intent: "activity", limit: 10, ...first.body.next.arguments },
       edge,
     );
@@ -268,7 +268,7 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
   it("a cursor of another query on the same inputs is 400 cursor_mismatch naming the arguments", async () => {
     const first = await overMcp({ intent: "activity", limit: 1 });
     const answer = await page.direct(
-      "kogane.financial.query",
+      "kogane_financial_query",
       { intent: "reported-state", limit: 1, cursor: first["next"].arguments.cursor },
       WHOLE_STORE,
     );
@@ -282,7 +282,7 @@ describe("kogane.financial.query, walked by next.arguments alone", () => {
 
   it("a cursor this read did not issue is 400 invalid_cursor", async () => {
     const answer = await page.direct(
-      "kogane.financial.query",
+      "kogane_financial_query",
       { intent: "activity", cursor: "not-a-cursor" },
       WHOLE_STORE,
     );

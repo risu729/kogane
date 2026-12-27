@@ -1,4 +1,4 @@
-// `kogane.portfolio-valuations.read` and its route (ADR 0098, amendment of
+// `kogane_portfolio-valuations_read` and its route (ADR 0098, amendment of
 // 2026-12-09): the summary counts the weekly points per metric with the weeks
 // missing between the first and the last, `full` lists every point once
 // across its 500-point pages by following only `next.arguments` (ADR 0128),
@@ -11,7 +11,7 @@ import { walkPages } from "../../../packages/observation-shared/test-support/pag
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness } from "./page-read-harness";
 
-const TOOL = "kogane.portfolio-valuations.read";
+const TOOL = "kogane_portfolio-valuations_read";
 const PATH = "/api/v2/portfolio-valuations";
 const page = pageReadHarness("portfolio-valuations-read");
 

@@ -1,4 +1,4 @@
-// `kogane.reports.read` and `kogane.collection-quality.read` (ADR 0081): the
+// `kogane_reports_read` and `kogane_collection-quality_read` (ADR 0081): the
 // report pages and the collection quality page over MCP answer what their UI
 // routes answer, through the routes' own readers, the collection quality
 // page's account view (ADR 0088) included. A report read by an agent is
@@ -21,8 +21,8 @@ import {
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts, withoutTables } from "./page-read-harness";
 
-const REPORTS = "kogane.reports.read";
-const QUALITY = "kogane.collection-quality.read";
+const REPORTS = "kogane_reports_read";
+const QUALITY = "kogane_collection-quality_read";
 const NOW = "2026-08-31T15:00:00.000Z";
 /**
  * The synthetic account's stored label: multi-byte characters, a four-byte
@@ -599,7 +599,7 @@ describe("where the store lacks the tables", () => {
     }
     const listed = await bare.listed();
     // The other page reads stay listed: only the two absent routes drop out.
-    expect(listed).toContain("kogane.identity.read");
+    expect(listed).toContain("kogane_identity_read");
     expect(listed).not.toContain(REPORTS);
     expect(listed).not.toContain(QUALITY);
     expect((await bare.route("/api/v2/reports")).status).toBe(404);

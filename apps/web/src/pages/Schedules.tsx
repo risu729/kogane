@@ -234,7 +234,7 @@ const IDLE: RequestState = {
 const UNRESOLVED_CANCEL =
   "送信した依頼が保存されたかは確認できていません。保存されていれば、やめても取り消されず実行されます。このページを開いたまま、もう一度「収集を依頼」から送ると同じ依頼として扱われ、二重には保存されません。ページを離れるか再読み込みすると、次の依頼は新しい依頼になります。";
 /**
- * 収集を依頼 (ADR 0048): the same stored request `kogane.ops.collection.request`
+ * 収集を依頼 (ADR 0048): the same stored request `kogane_ops_collection_request`
  * makes. The confirmation shows what the caller should read first — the last
  * run, a held lease, the next scheduled run and the maintenance status —
  * because a request cannot be taken back once a collector starts it.

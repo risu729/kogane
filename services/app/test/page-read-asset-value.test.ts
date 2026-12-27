@@ -1,4 +1,4 @@
-// `kogane.asset-value.read` and its route (ADR 0056, amendment "Asset value on
+// `kogane_asset-value_read` and its route (ADR 0056, amendment "Asset value on
 // a date"): one reader behind both, the summary by default and the full answer
 // on request, the route's closed refusals, the same presence as the reported
 // state and one audit line a call. The rules themselves are tested over a
@@ -10,7 +10,7 @@ import { validApiResponse } from "../../../packages/observation-shared/src/api-v
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 
-const TOOL = "kogane.asset-value.read";
+const TOOL = "kogane_asset-value_read";
 const PATH = "/api/v2/asset-value";
 const ARGS = { date: "2026-09-10" } as const;
 const page = pageReadHarness("asset-value-read");

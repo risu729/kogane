@@ -3,7 +3,7 @@
 // amendment of 2026-12-25), from every stored spot trade and the last balance
 // of each Tokyo day. Read-only, GET-only, under the reader authority every
 // signed-in subject already has over the other GET routes;
-// `kogane.bitcoin-gains.read` answers the same reader (ADR 0081).
+// `kogane_bitcoin-gains_read` answers the same reader (ADR 0081).
 import {
   coinHistory,
   type CoinDay,
@@ -131,7 +131,7 @@ const tradeAnswer = (result: TradeResult): BitcoinTrade => ({
   })),
 });
 
-/** The answer of the route and of `kogane.bitcoin-gains.read`; refusals are `HttpError`s. */
+/** The answer of the route and of `kogane_bitcoin-gains_read`; refusals are `HttpError`s. */
 export async function readBitcoinGains(
   env: Env,
   params: URLSearchParams,

@@ -1,6 +1,6 @@
 // Card statements without a settlement candidate over the real Worker and the
 // real CORE migrations: `GET /api/v2/reconciliation/card-statements-unmatched`
-// for the operator's カード照合 page and `kogane.card-settlements.unmatched`
+// for the operator's カード照合 page and `kogane_card-settlements_unmatched`
 // for an agent answer one page of one read (docs/card-settlements.md,
 // Statements without a candidate). The store holds four MyJCB statement
 // totals: one exact, one the decimal-v1 projection could not read, one with no
@@ -21,7 +21,7 @@ import { MCP_CLIENT_HEADERS } from "./mcp-headers";
 
 const PATH = "/api/v2/reconciliation/card-statements-unmatched";
 const AGENT_PATH = "/api/agent/v1/card-settlements.unmatched";
-const TOOL = "kogane.card-settlements.unmatched";
+const TOOL = "kogane_card-settlements_unmatched";
 const FULL_GRANT = {
   scopes: { sources: "*", accounts: "*" },
   capabilities: ["summary.read", "records.read"],
@@ -262,7 +262,7 @@ const narrow = (grant: Record<string, unknown>) =>
 const direct = (body: unknown, grant: Record<string, unknown>) =>
   callTool(TOOL, body, toolContext(env as Env, narrow(grant), "2026-11-07T00:00:00Z"));
 
-describe("kogane.card-settlements.unmatched", () => {
+describe("kogane_card-settlements_unmatched", () => {
   it("answers the same page over HTTP and MCP, and is listed to a whole-store records.read grant only", async () => {
     const listed = await mcp({ method: "tools/list" });
     expect(listed["result"].tools.map((tool: { name: string }) => tool.name)).toContain(TOOL);

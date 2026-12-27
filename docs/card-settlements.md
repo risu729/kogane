@@ -359,7 +359,7 @@ Limits:
 - **The review page does not show the displayed bank name, branch or
   digits** of the reading, only the outcome, the bank account the proposal
   names and how many leading digits were compared.
-- **Agents read it through `kogane.card-settlements.read`**
+- **Agents read it through `kogane_card-settlements_read`**
   ([agent reads](#agent-reads)): each candidate carries `debitAccount` with its
   outcome, reason, bank source account and compared digit count.
 - **Historical SMBC and SBI Shinsei references remain uncomparable.**
@@ -504,7 +504,7 @@ The page shows it as `カードの引落口座` above `照合候補のない請�
 `GET /api/v2/reconciliation/card-debit-accounts` (operator-only, no parameter
 but `view=upcoming`, [below](#upcoming-bills): any other is
 `400 invalid_query`); agents read the same answer through
-`kogane.card-settlements.debit-accounts`
+`kogane_card-settlements_debit-accounts`
 ([agent API](agent-api.md#each-cards-debit-account)). A malformed evidence,
 candidate, statement-total, setting or bank-reference row fails the read
 (`card_debit_accounts_row_invalid`), never an answer.
@@ -649,7 +649,7 @@ The page shows it as `次回の引落` above `カードの引落口座`, from
 `GET /api/v2/reconciliation/card-debit-accounts?view=upcoming` (operator-only;
 `view=upcoming` is the route's one parameter, and any other parameter or
 value is `400 invalid_query`); agents read the same answer through
-`kogane.card-settlements.debit-accounts` with `view: "upcoming"`
+`kogane_card-settlements_debit-accounts` with `view: "upcoming"`
 ([agent API](agent-api.md#next-card-bills)).
 
 Limits:
@@ -781,7 +781,7 @@ Limits:
 
 The `カード照合` page lists, under the candidates, every current statement
 total that no candidate cites (`照合候補のない請求`), each with its closed
-reason; an agent reads the same page with `kogane.card-settlements.unmatched`
+reason; an agent reads the same page with `kogane_card-settlements_unmatched`
 ([agent API](agent-api.md#card-statements-without-a-candidate)). Both call
 `reviewUnmatchedCardStatements`
 (`packages/application/src/query/card-statements-unmatched.ts`) and nothing
@@ -879,13 +879,13 @@ The `カード照合` page shows the source facts, evidence links, candidate
 rationale, current readiness blockers and decision history. An authenticated
 human operator can plan an acceptance or rejection; the confirmation page then
 simulates, approves and commits the pinned plan. An MCP client does the same
-through the `kogane.command.*` tools with the page's authority
+through the `kogane_command_*` tools with the page's authority
 ([ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)).
 
 The page lists statements, not candidates
 (`GET /api/v2/reconciliation/card-settlements/statements`, through
 `readCardSettlementStatementsForGrant` over `queryCardSettlementStatements`;
-agents read the same page with `kogane.card-settlements.statements`,
+agents read the same page with `kogane_card-settlements_statements`,
 [agent reads](#agent-reads)). The sweep proposes a new candidate whenever a fact
 in its digest changes (a recapture of the statement or the debit, a re-parse, an
 ownership record), except where an earlier candidate already stands for the pair
@@ -1051,7 +1051,7 @@ confirmation checkbox and a reason, and it is disabled while
 `ownerDefaultBlockers` is non-empty, listing each blocker's reason; the command
 refuses the same plan (`needs_scope_resolution`). It is only ever accepted
 there; a default is withdrawn by an explicit review. The page posts the same
-`relation.accept` payload an MCP client sends to `kogane.command.plan`. The
+`relation.accept` payload an MCP client sends to `kogane_command_plan`. The
 command checks the marker's date only as a calendar date, not against the plan
 or commit day: a plan committed on a later day keeps the plan's date, and an MCP
 client's date is not checked.
@@ -1098,8 +1098,8 @@ Over MCP the same decisions go through the change lifecycle's own tools
 settlement-specific tool or catalogue entry: `card-settlement.accept`,
 `card-settlement.withdraw` and `card-settlement.reject`, and the ownership
 review's `relation.accept` and `relation.reject`, are planned with
-`kogane.command.plan` and read back with `kogane.command.simulate`. They are
-decided with `kogane.command.approve` and `kogane.command.commit`, each R2:
+`kogane_command_plan` and read back with `kogane_command_simulate`. They are
+decided with `kogane_command_approve` and `kogane_command_commit`, each R2:
 prepared, then confirmed with the prepared digest within ten minutes
 ([agent API](agent-api.md#change-lifecycle-decisions)). The page posts the same
 operations to `/api/command/v1/*`. Both adapters forward to the Processor's one
@@ -1108,7 +1108,7 @@ and commit services and the same writers, so the receipts and the refusal
 codes agree. A preparation writes no approval and no decision. The receipt
 names the MCP client (`mcp-client:<sub>`), never the operator, and the audit
 record is on path `mcp` (ADR 0084). Reading the ownership review
-first is `kogane.card-settlements.ownership` ([agent reads](#agent-reads)).
+first is `kogane_card-settlements_ownership` ([agent reads](#agent-reads)).
 
 The commit rechecks the source publication/currentness, ownership, allocation
 availability, claim availability and expected candidate revision in the same
@@ -1188,15 +1188,15 @@ is reviewed as a different candidate. Historical citations keep resolving.
 
 An agent holding `records.read` on a whole-store grant reads the same three
 answers as the pages, over MCP or the agent HTTP route
-([agent API](agent-api.md)): `kogane.card-settlements.read` (`{}` or
+([agent API](agent-api.md)): `kogane_card-settlements_read` (`{}` or
 `{"offset": n}` for a page, `{"statementKey": key}` with an optional `offset`
 for one statement's candidates, `{"proposalId": id}` alone for one review,
 `{"relatedTo": id}` with an optional `offset` for the candidates a review
 competes with, [correcting a match](#correcting-a-match)) is
 `GET /api/v2/reconciliation/card-settlements` with the same parameters,
-`kogane.card-settlements.statements` (`{}` or `{"offset": n}`) is its
+`kogane_card-settlements_statements` (`{}` or `{"offset": n}`) is its
 `/statements` read, the list grouped by statement, and
-`kogane.card-settlements.ownership` (`{"proposalId": id}`) is its `/ownership`
+`kogane_card-settlements_ownership` (`{"proposalId": id}`) is its `/ownership`
 read. The route and the three tools are adapters over the same three functions,
 `readCardSettlementsForGrant`, `readCardSettlementStatementsForGrant` and
 `readCardOwnershipForGrant`
@@ -1291,7 +1291,7 @@ grant's budget; not combined with `proposalId` or `statementKey`, nor on the
 `/ownership` or `/statements` routes; `404` when the candidate does not exist),
 which returns the list's DTO, debit-account evidence and history included
 (`queryRelatedCardSettlements`). Agents read the same answer through
-`kogane.card-settlements.read` with `{"relatedTo": id}`
+`kogane_card-settlements_read` with `{"relatedTo": id}`
 ([agent reads](#agent-reads)); the HTTP route and the tool call the same
 service. The `カード照合` list links each candidate to its page; the purchase
 chain's 引落 step links to the statement's settlement review, the confirmation
@@ -1335,7 +1335,7 @@ complete the broader [economic-event roadmap](roadmap.md).
 The operator-only `カード利用` page (`/purchases`, capability
 `cardPurchaseRecognition`, `GET /api/v2/card-purchases`) reads the chain from a
 recognised card purchase: 利用 → 請求 → 引落. An agent with a whole-store
-`records.read` grant reads the same chain through `kogane.purchases.explain`
+`records.read` grant reads the same chain through `kogane_purchases_explain`
 ([agent API](agent-api.md#card-purchase-explanation)).
 
 - A posted purchase joins the provider statement of the same resolved account,
@@ -1447,7 +1447,7 @@ the effect in words:
 None of these adds or removes an amount, and the captured figure stays the same.
 Approval is refused while any of these is missing or changed: a pin, the offered
 action, or the candidate itself. The route is operator-only. An agent reads the
-same candidates through the agent API's `kogane.purchases.explain`
+same candidates through the agent API's `kogane_purchases_explain`
 ([agent API](agent-api.md#card-purchase-explanation)) with every fact and
 blocker but without `actions` or `relation`, so it can report a candidate but
 not review it through that read; the review is this page's.
@@ -1832,7 +1832,7 @@ term, never the candidate itself or an unrelated one, pages them, answers `404`
 for a missing candidate and refuses mixed or repeated filters and non-operators.
 Over MCP and the agent HTTP route
 (`services/app/test/card-settlements-read-tools.test.ts`),
-`kogane.card-settlements.read` with `relatedTo` or `statementKey` answers the
+`kogane_card-settlements_read` with `relatedTo` or `statementKey` answers the
 route's body, `not_found` for a missing anchor, and refuses mixed filters and
 pages past `maxRows`; the service's own refusals precede every read
 (`packages/application/test/card-settlements-read.test.ts`).
@@ -1946,7 +1946,7 @@ fixtures and no live financial decision is accepted by those checks.
 The first live ownership and card-settlement decisions, the verification of the
 [Phase 2 plan](plans/2026-11-phase2-card-flow.md#2g-settlement-decisions-by-an-agent-and-verification-code--adrs)'s
 unit 2g. An MCP client made them through the Cloudflare MCP Portal with the
-`kogane.command.*` tools, under the owner's approval of 2026-11-07, 16:47 UTC.
+`kogane_command_*` tools, under the owner's approval of 2026-11-07, 16:47 UTC.
 Counts, closed codes and decision kinds only: account labels, statement periods,
 candidate, event and principal ids, decision times and amounts are not copied
 here ([production data](../AGENTS.md#production-data)). Every decision below is
@@ -1978,7 +1978,7 @@ in the audit log under the one MCP client principal that made them.
    proposed by the second sweep), so one Vpass and one MyJCB settlement stay
    accepted. Both accepted statements belong to the same statement period;
    the withdrawn one belongs to the period before it.
-5. **Purchases.** `kogane.purchases.explain` for both periods returned the
+5. **Purchases.** `kogane_purchases_explain` for both periods returned the
    same captured, authorized and refund totals, event counts and zero
    unresolved before, after acceptance and after withdrawal;
    `settlementAddsPurchaseExpense` stayed `false` and each decided candidate's
@@ -1987,11 +1987,11 @@ in the audit log under the one MCP client principal that made them.
    name their accepted settlement and its bank debit (利用 → 請求 → 引落); the
    22 events of the earlier period, whose acceptance was withdrawn, name the
    next proposed candidate and no bank debit.
-6. **Cash movement.** `kogane.economic-readiness.read` (`bank-movement`) on the
+6. **Cash movement.** `kogane_economic-readiness_read` (`bank-movement`) on the
    three debits returns `economic_claim_held` for the two accepted ones and
    not for the withdrawn one, so the withdrawal released its claim.
    The cash-movement view itself was read the next day through the Portal
-   with `kogane.events.read` (`collection: activity`,
+   with `kogane_events_read` (`collection: activity`,
    `basis: cash-movement`, added by #1094). It lists exactly two
    `card_settlement` events in state `debited`, one per accepted candidate.
    Each has one exact cash-movement `decrease` leg on the paying bank

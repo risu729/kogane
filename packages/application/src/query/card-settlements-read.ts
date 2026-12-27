@@ -3,8 +3,8 @@
 // list grouped by statement, and the ownership review of one candidate. Both
 // the page route (`GET /api/v2/reconciliation/card-settlements` and its
 // `/statements` and `/ownership` reads, under the browser's reader grant) and
-// the MCP and agent HTTP tools (`kogane.card-settlements.read`,
-// `kogane.card-settlements.statements`, `kogane.card-settlements.ownership`,
+// the MCP and agent HTTP tools (`kogane_card-settlements_read`,
+// `kogane_card-settlements_statements`, `kogane_card-settlements_ownership`,
 // under the caller's grant) are adapters over these three functions: the
 // request rules, the refusal codes and the row budget are decided here, once.
 // The queries are the pages' own (`queryCardSettlements`,

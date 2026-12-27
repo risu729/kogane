@@ -2,7 +2,7 @@
 // reader's grant (ADR 0077, amendment 2026-11-08). One source account per
 // request; all entries or a refusal, never truncation. The page
 // (`口座の対応候補`), `GET /api/identity/account-history` and
-// `kogane.accounts.history` all call this function.
+// `kogane_accounts_history` all call this function.
 import type { FinancialError, FinancialErrorCode } from "../../../domain/src/result.ts";
 import {
   ACCOUNT_HISTORY_COUNT_SQL,

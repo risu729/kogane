@@ -2,7 +2,7 @@
 // SBI証券 states for each stock it holds, now or day by day (issue #557;
 // docs/calculation-and-reports.md, "Gains over time"). Read-only, GET-only,
 // under the reader authority every signed-in subject already has over the other
-// GET routes; `kogane.holding-gains.read` answers the same reader (ADR 0081).
+// GET routes; `kogane_holding-gains_read` answers the same reader (ADR 0081).
 //
 // Nothing is estimated: the cost is the stated value minus the stated gain, and
 // a holding that does not state one of them has no cost. The gain of a US stock
@@ -132,7 +132,7 @@ function item(row: HoldingGainRow): HoldingGain {
   };
 }
 
-/** The answer of the route and of `kogane.holding-gains.read`; refusals are `HttpError`s. */
+/** The answer of the route and of `kogane_holding-gains_read`; refusals are `HttpError`s. */
 export async function readHoldingGains(
   env: Env,
   params: URLSearchParams,

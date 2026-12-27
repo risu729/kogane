@@ -1,4 +1,4 @@
-// `kogane.reported-holdings-change.read` and its route on a store where many
+// `kogane_reported-holdings-change_read` and its route on a store where many
 // holdings change (ADR 0075, amendment 2026-11-19): the summary of changed
 // lines is the default on both, each page fits what an MCP client shows, the
 // pages join into every listed line once, a cursor is refused with the
@@ -11,7 +11,7 @@ import { publishParse, seedRegistry, seedRun } from "./fixtures";
 import { pageReadHarness, RECORDS_GRANT, tableCounts } from "./page-read-harness";
 import { walkPages } from "../../../packages/observation-shared/test-support/paging-walk";
 
-const CHANGE = "kogane.reported-holdings-change.read";
+const CHANGE = "kogane_reported-holdings-change_read";
 const PATH = "/api/v2/reported-holdings-change";
 const RANGE = "from=2026-09-03&to=2026-09-09";
 const ARGS = { from: "2026-09-03", to: "2026-09-09" } as const;
@@ -161,7 +161,7 @@ describe("the holdings change summary over the route and MCP", () => {
     expect(walk.items.map((line) => line.securityCode)).toEqual(lines.map(([code]) => code));
     // Each line names the position that reads it in full.
     const item = first.body.data.items[0];
-    const position = await page.mcp("kogane.observations.get", {
+    const position = await page.mcp("kogane_observations_get", {
       kind: "position",
       id: Number(item.end.positionRef.slice("position:".length)),
     });

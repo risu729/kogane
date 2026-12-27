@@ -154,7 +154,7 @@ the same API as the screens
 The ownership default is recorded per account as an ownership decision
 ([ADR 0082](adr/0082-owner-default-ownership.md)). Settlement accept, withdraw
 and reject and the ownership review work over MCP through the change lifecycle's
-`kogane.command.*` tools, the catalogue's `command.*` operations the
+`kogane_command_*` tools, the catalogue's `command.*` operations the
 confirmation page also uses (plan unit 2g.2,
 [card settlements](card-settlements.md#candidate-and-decision-lifecycle)).
 Since [ADR 0084](adr/0084-mcp-operator-authority-without-delegation.md)
@@ -166,7 +166,7 @@ one MyJCB and one Vpass settlement (both SMBC debits), withdrawing one Vpass
 acceptance on the way; purchase totals did not change and only the accepted
 debits hold a cash-movement claim
 ([verification](card-settlements.md#first-production-decisions-2026-11-07)). On
-2026-11-08 the cash-movement view itself was read through `kogane.events.read`
+2026-11-08 the cash-movement view itself was read through `kogane_events_read`
 (#1094): it lists each accepted settlement's debit once and the withdrawn one
 not at all.
 
@@ -180,7 +180,7 @@ MCP. [#547](https://github.com/risu729/kogane/issues/547) and
 them.
 
 - **Installments, revolving and bonus payments** (purchase side): `/purchases`
-  and `kogane.purchases.explain` count the current rows no event holds per
+  and `kogane_purchases_explain` count the current rows no event holds per
   source and closed reason (`unrecognizedReasons`,
   [#1020](https://github.com/risu729/kogane/pull/1020)). A row whose payment
   type is not the observed single payment is `payment_type_unsupported`: on
@@ -193,7 +193,7 @@ them.
   can hide its payment type.
 - **Partial payments** (statement side): a statement no single equal debit pays
   is listed under `照合候補のない請求` on `カード照合` and by
-  `kogane.card-settlements.unmatched`, as `no_equal_amount_debit` with the ADR
+  `kogane_card-settlements_unmatched`, as `no_equal_amount_debit` with the ADR
   0074 planner's `unsupported` / `no_exact_allocation` (with
   `in_window_debits_below_total` or `debit_above_total` when the window's sum is
   below the total or one debit exceeds it), or as `no_debit_in_window` when no
@@ -205,12 +205,12 @@ them.
   `card-refund.allocate` is refused `unsupported_semantics`.
 
 Production on 2026-11-08 (01:50 UTC), read through the MCP Portal:
-`kogane.card-settlements.unmatched` lists eight statements without a candidate:
+`kogane_card-settlements_unmatched` lists eight statements without a candidate:
 five Vpass statements with a zero total (`statement_total_refund_or_zero`), one
 Vpass statement whose four window debits have no exact combination of up to
 three (`no_equal_amount_debit`, planner `unsupported` / `no_exact_allocation`
 alone) and two MyJCB statements whose due-date window holds no bank debit
-(`no_debit_in_window`). `kogane.purchases.explain` reports 6 current provider
+(`no_debit_in_window`). `kogane_purchases_explain` reports 6 current provider
 rows no event holds, all Vpass `amount_not_exact`, with `complete: true`; no
 current row's first failing check is the payment type, so the installment,
 revolving and bonus codes are exercised by the synthetic tests only.
@@ -218,7 +218,7 @@ revolving and bonus codes are exercised by the synthetic tests only.
 The `カード照合` page's grouped read
 (`/api/v2/reconciliation/card-settlements/statements`), outside the done-when,
 has its MCP read since [#1088](https://github.com/risu729/kogane/pull/1088):
-`kogane.card-settlements.statements` and the route call one service,
+`kogane_card-settlements_statements` and the route call one service,
 `readCardSettlementStatementsForGrant`, so the route left the parity guard's
 `READ_ROUTE_GAPS`
 ([ADR 0081 amendment](adr/0081-ui-parity-through-mcp.md#amendment-the-grouped-card-settlement-list-over-mcp-2026-11-07)).
@@ -260,18 +260,18 @@ through the MCP Portal between 11:18 and 11:40 UTC (plan unit 3i,
 only.
 
 - **Request → published.** Two collections were requested with
-  `kogane.ops.collection.request` after reading each source's collection
+  `kogane_ops_collection_request` after reading each source's collection
   quality, schedule, held leases, maintenance windows and earlier requests:
   `sbi-securities` and `mobile-suica`, both healthy, dispatch `enabled`, no
   alarm due and no window on. Both reached `published` with every stage
   `completed` through `projected` against a READ snapshot
-  (`kogane.ops.operation.get`). The owner chose on 2026-11-09 (11:27 UTC) to
+  (`kogane_ops_operation_get`). The owner chose on 2026-11-09 (11:27 UTC) to
   make the second request over MCP instead of from the `スケジュール` page, so
   the page path was not exercised for this close-out; its **収集を依頼** posts
   to the same service (3b,
   [schedules](schedules.md#収集を依頼-collection-request)). Seven connections
   dispatched (`enabled`) then; since 2026-12-11 every connection does.
-- **Coverage per account and data type** (`kogane.collection-quality.read`,
+- **Coverage per account and data type** (`kogane_collection-quality_read`,
   `view: accounts`, `collection-freshness-v1`) for the Phase 2 accounts: the
   MyJCB root reads `aggregate`, `same-day`, with card statements and card usage,
   and its J-POINT reward account `provider-local`, `same-day`; a second, older
@@ -295,7 +295,7 @@ only.
   keep [issue 1142](https://github.com/risu729/kogane/issues/1142) open for a
   demonstrated fix and three consecutive post-fix scheduled days; this does not
   remeasure the account-coverage baseline above.
-- **Accounts** (`kogane.identity.read`, `kogane.accounts.candidates`):
+- **Accounts** (`kogane_identity_read`, `kogane_accounts_candidates`):
   `unresolved` is 0 on every source (the baseline's one MyJCB J-POINT reference
   is now a `provider-local` reward account,
   [ADR 0089](adr/0089-myjcb-jpoint-identity.md)) and `identified` is 0
@@ -306,7 +306,7 @@ only.
   sources show observations not yet organized (about 21,000 in all, 未処理 on
   `/identities`); the identity projection's per-tick budget was draining them
   during the read.
-- **Instruments** (`kogane.instruments.coverage`): `sbi-securities` 40
+- **Instruments** (`kogane_instruments_coverage`): `sbi-securities` 40
   identifiers, 32 `resolved-by-rule` (`instrument-auto-v1`, 3g) and 8
   `no-candidate`; `sbi-vc-trade` 46 `no-candidate`. The baseline had 32 in 16
   proposed candidates and none decided.
@@ -530,7 +530,7 @@ so is the first purchase-event writer for supported single-payment card usage
 review: the purchases page lists the open candidates and reviews each purchase's
 link (accept, reject, withdraw) through the change lifecycle. Statements without
 a settlement candidate are listed on `カード照合` (and to agents through
-`kogane.card-settlements.unmatched`) with a closed reason, refund and zero
+`kogane_card-settlements_unmatched`) with a closed reason, refund and zero
 totals under their own code, and the ADR 0074 planner's read-only answer for
 statements whose window holds no equal debit
 ([card settlements](card-settlements.md#statements-without-a-candidate)); a
@@ -539,9 +539,9 @@ candidate has its own page listing the candidates it competes with, which the
 purchase chain links, so a wrong match is corrected there by a withdrawal and
 another candidate's acceptance
 ([correcting a match](card-settlements.md#correcting-a-match)); agents read the
-same list through `kogane.card-settlements.read` (`relatedTo`). Each card's
+same list through `kogane_card-settlements_read` (`relatedTo`). Each card's
 debit account is answered on `カード照合` (and to agents through
-`kogane.card-settlements.debit-accounts`): the provider-stated account first,
+`kogane_card-settlements_debit-accounts`): the provider-stated account first,
 else an accepted settlement's, never an undecided candidate's
 ([ADR 0114](adr/0114-card-debit-account-answer.md)). Source ownership is
 recorded by the owner default (ADR 0082) for the accounts the candidates name.
@@ -608,7 +608,7 @@ state, and a candidate across providers needs a second source whose identity
 rule records comparable identifiers.
 
 Per source, `/collection-quality?source=<id>&view=accounts` (and
-`kogane.collection-quality.read` with `view: "accounts"`) regroups the
+`kogane_collection-quality_read` with `view: "accounts"`) regroups the
 collection quality cells by the accounts their newest or current capture's
 observations map to: per account and data type (dataset, parser, observation
 kind) the periods that are current, held back by a newer capture that is not
@@ -624,10 +624,10 @@ decided there. It was read in production on 2026-11-09
 ([Phase 3 outcome](#phase-3-outcome)).
 
 The review flows show the existing correction history on request: an
-instrument candidate its identifier's (`kogane.instruments.history`,
+instrument candidate its identifier's (`kogane_instruments_history`,
 [ADR 0055](adr/0055-instrument-candidates.md)), and an account candidate its
 direct source account's mapping revisions, mapping decisions and relation
-rows (`kogane.accounts.history`,
+rows (`kogane_accounts_history`,
 [ADR 0077, amendment 2026-11-08](adr/0077-account-connection-candidates.md#amendment-2026-11-08-the-correction-history-of-a-source-account)),
 in knowledge order, not by effective date.
 
@@ -712,7 +712,7 @@ event records, those none does, and what they leave
 reported holdings of two dates per provider holding key, with the exact change
 where both dates list a holding and a reason where a capture is missing or
 ambiguous; nothing is totalled, and it is served by a route, the agent read
-`kogane.reported-holdings-change.read` and a panel of the `/state` page, each
+`kogane_reported-holdings-change_read` and a panel of the `/state` page, each
 optionally narrowed to one source and one account. Still open: widening the
 [known net](reported-state.md#known-net) beyond yen deposits and card bills.
 

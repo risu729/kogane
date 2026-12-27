@@ -498,6 +498,8 @@ export {
   isOperationName,
   OPERATION_CATALOGUE,
   type OperationName,
+  operationOfTool,
+  toolName,
   toolOperation,
 } from "./operation-path/catalogue.ts";
 export {

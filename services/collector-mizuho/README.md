@@ -79,7 +79,7 @@ bank access.
   `account-limit`), and a failed run carries the code that failed it (for
   example `authentication-required`). A code outside the collector's closed
   list stays `collection-unit-failed` / `collection-failed`. The
-  collection-quality page and `kogane.collection-quality.read` show a
+  collection-quality page and `kogane_collection-quality_read` show a
   registered unit's code with hyphens read as `_` (`read_http_error`), so a
   partial run's cause is readable without the Worker logs.
 - A page the shared HTML parser refuses is named by the parser's own check,

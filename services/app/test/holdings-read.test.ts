@@ -1,4 +1,4 @@
-// The `holdings` intent of `kogane.financial.query` over the READ database:
+// The `holdings` intent of `kogane_financial_query` over the READ database:
 // the same published snapshot the v2 balance routes serve, under the same
 // rules (05 §7). A snapshot the routes refuse — CORE restored under a new
 // epoch, a use restriction recorded after it was built, a READ database of

@@ -169,7 +169,7 @@ function summaryOf(row: ListRow, status: OperationStatus): OperationSummary {
 }
 
 /**
- * `GET /api/ops/v1/operations` and `kogane.ops.operation.list`: one page of
+ * `GET /api/ops/v1/operations` and `kogane_ops_operation_list`: one page of
  * every principal's requests. A cursor that names no operation is not one
  * this list issued: `invalid_cursor` (ADR 0128).
  */

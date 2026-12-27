@@ -1,6 +1,6 @@
 // The reconstructed state of a scope of accounts over one range, for every caller:
 // the HTTP route (`GET /api/v2/reconstructed-state`, the page's read) and the
-// agent tool (`kogane.reconstructed-state.read`, over `/api/agent/v1` and
+// agent tool (`kogane_reconstructed-state_read`, over `/api/agent/v1` and
 // `/mcp`) both call `readReconstructedState`, so the request rules, the
 // bounds, the refusal codes and the answer are one implementation
 // (docs/reconstructed-state.md, ADR 0058 amendment of 2026-10-09, ADR 0116).
@@ -18,7 +18,7 @@
 //   accounts' reported state through every source its mappings name and its
 //   events through every claim holder, so a perimeter narrowed on either axis
 //   cannot be honoured and is refused before anything is read (as
-//   `kogane.purchases.explain` refuses it). The browser's reader authority
+//   `kogane_purchases_explain` refuses it). The browser's reader authority
 //   (`readerGrant`) passes; an agent grant passes when it holds the same.
 // - The refusals. Every one is a closed code with one HTTP status; an answer
 //   past a bound is refused, never cut.

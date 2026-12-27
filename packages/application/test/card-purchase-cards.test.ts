@@ -431,7 +431,7 @@ describe("the per-card view", () => {
       ),
     ).toBe(true);
     expect(answer.cards.every((card) => card.label?.startsWith("合成合成"))).toBe(true);
-    // The size of the whole `kogane.purchases.explain` answer, not only its `data`.
+    // The size of the whole `kogane_purchases_explain` answer, not only its `data`.
     const explained = await answerPurchasesExplain({
       grant: grant(),
       sql: w.sql,

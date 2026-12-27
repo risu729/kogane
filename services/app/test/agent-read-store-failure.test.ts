@@ -6,6 +6,7 @@
 // log nor the audit record (ADR 0081, amendment of 2026-11-18). A proposal
 // writes, so its store failure stays the Worker's `500 internal_error`. Every
 // store failure is synthetic.
+import { operationOfTool } from "../../../packages/application/src/index";
 import { env } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -51,10 +52,10 @@ function failingReads(db: D1Database, schema: boolean): D1Database {
  * service (null for a tool with none).
  *
  * - `schema`: the tool's only store reads are the schema checks
- *   (`kogane.capabilities` asks which tables exist), so its store fails there;
+ *   (`kogane_capabilities` asks which tables exist), so its store fails there;
  *   no check runs before it on either agent path.
  * - `own`: the service answers its own store failure with a closed `503`
- *   (`kogane.economic-readiness.read`: `readiness_store_unavailable`), and
+ *   (`kogane_economic-readiness_read`: `readiness_store_unavailable`), and
  *   the tool answers that same body.
  */
 const READS: readonly {
@@ -64,16 +65,16 @@ const READS: readonly {
   schema?: true;
   own?: true;
 }[] = [
-  { tool: "kogane.capabilities", args: {}, route: "/api/meta", schema: true },
-  { tool: "kogane.context.open", args: {}, route: null },
+  { tool: "kogane_capabilities", args: {}, route: "/api/meta", schema: true },
+  { tool: "kogane_context_open", args: {}, route: null },
   {
-    tool: "kogane.financial.query",
+    tool: "kogane_financial_query",
     args: { intent: "activity" },
     route: "/api/v2/query?intent=activity",
   },
-  { tool: "kogane.explain", args: { ref: "observation:transaction:1" }, route: null },
+  { tool: "kogane_explain", args: { ref: "observation:transaction:1" }, route: null },
   {
-    tool: "kogane.instruments.candidates",
+    tool: "kogane_instruments_candidates",
     args: {},
     route: "/api/identity/instrument-candidates",
   },
@@ -84,55 +85,55 @@ const READS: readonly {
     route: "/api/v2/reconstructed-state?account=acct-synthetic&from=2026-03-01&to=2026-03-31",
   },
   {
-    tool: "kogane.instruments.history",
+    tool: "kogane_instruments_history",
     args: { identifierId: "identifier-synthetic" },
     route: "/api/identity/instrument-history?identifierId=identifier-synthetic",
   },
   {
-    tool: "kogane.reported-state.read",
+    tool: "kogane_reported-state_read",
     args: { date: "2026-01-01" },
     route: "/api/v2/reported-state?date=2026-01-01",
   },
-  { tool: "kogane.instruments.coverage", args: {}, route: "/api/identity/instrument-coverage" },
-  { tool: "kogane.accounts.candidates", args: {}, route: "/api/identity/account-candidates" },
+  { tool: "kogane_instruments_coverage", args: {}, route: "/api/identity/instrument-coverage" },
+  { tool: "kogane_accounts_candidates", args: {}, route: "/api/identity/account-candidates" },
   {
-    tool: "kogane.accounts.history",
+    tool: "kogane_accounts_history",
     args: { sourceAccountId: "account-synthetic" },
     route: "/api/identity/account-history?sourceAccountId=account-synthetic",
   },
   {
-    tool: "kogane.card-settlements.unmatched",
+    tool: "kogane_card-settlements_unmatched",
     args: {},
     route: "/api/v2/reconciliation/card-statements-unmatched",
   },
   {
-    tool: "kogane.card-settlements.debit-accounts",
+    tool: "kogane_card-settlements_debit-accounts",
     args: {},
     route: "/api/v2/reconciliation/card-debit-accounts",
   },
-  { tool: "kogane.decisions.pending", args: {}, route: "/api/v2/decisions/pending" },
+  { tool: "kogane_decisions_pending", args: {}, route: "/api/v2/decisions/pending" },
   {
-    tool: "kogane.card-settlements.read",
+    tool: "kogane_card-settlements_read",
     args: {},
     route: "/api/v2/reconciliation/card-settlements",
   },
   {
-    tool: "kogane.card-settlements.statements",
+    tool: "kogane_card-settlements_statements",
     args: {},
     route: "/api/v2/reconciliation/card-settlements/statements",
   },
   {
-    tool: "kogane.card-settlements.ownership",
+    tool: "kogane_card-settlements_ownership",
     args: { proposalId: "proposal-synthetic" },
     route: "/api/v2/reconciliation/card-settlements/ownership?proposalId=proposal-synthetic",
   },
   {
-    tool: "kogane.changes.since",
+    tool: "kogane_changes_since",
     args: { since: SINCE },
     route: `/api/v2/changes?since=${encodeURIComponent(SINCE)}`,
   },
   {
-    tool: "kogane.economic-readiness.read",
+    tool: "kogane_economic-readiness_read",
     args: {
       schema: "economic-row-readiness-v1",
       family: "bank-movement",
@@ -142,9 +143,9 @@ const READS: readonly {
     route: "/api/v2/economic-readiness?family=bank-movement&observationId=1&parseRunId=1",
     own: true,
   },
-  { tool: "kogane.audit.search", args: {}, route: "/api/v2/audit" },
+  { tool: "kogane_audit_search", args: {}, route: "/api/v2/audit" },
   {
-    tool: "kogane.audit.get",
+    tool: "kogane_audit_get",
     args: { auditId: "aud_00000000-0000-4000-8000-000000000000" },
     route: null,
   },
@@ -169,7 +170,7 @@ describe("a read tool whose store fails inside its read", () => {
   it("covers every read tool outside the page reads", async () => {
     expect(READS.map(({ tool }) => tool).sort()).toEqual(
       [
-        ...AGENT_TOOL_NAMES.filter((name) => name !== "kogane.reconcile.propose"),
+        ...AGENT_TOOL_NAMES.filter((name) => name !== "kogane_reconcile_propose"),
         PURCHASES_TOOL_NAME,
         RECONSTRUCTED_STATE_TOOL_NAME,
         ...READ_MCP_TOOLS.map(({ name }) => name),
@@ -179,7 +180,7 @@ describe("a read tool whose store fails inside its read", () => {
     // read tool is covered here, a page read by page-read-probe.test.ts.
     const published = (await served.listed()).filter(
       (name) =>
-        isAgentToolName(name) && !isPageReadToolName(name) && name !== "kogane.reconcile.propose",
+        isAgentToolName(name) && !isPageReadToolName(name) && name !== "kogane_reconcile_propose",
     );
     expect(published.sort()).toEqual(READS.map(({ tool }) => tool).sort());
   });
@@ -222,7 +223,7 @@ describe("a read tool whose store fails inside its read", () => {
           .bind(last)
           .all<Record<string, unknown>>()
       ).results;
-      const operation = tool.slice("kogane.".length);
+      const operation = operationOfTool(tool)!;
       expect(
         recorded.map((row) => [row["path"], row["operation"], row["result"], row["result_code"]]),
       ).toEqual([
@@ -252,7 +253,7 @@ describe("a read tool whose store fails inside its read", () => {
   });
 
   it("a proposal's store failure stays the Worker's 500 internal_error", async () => {
-    const overHttp = await pages.reads.http("kogane.reconcile.propose", {
+    const overHttp = await pages.reads.http("kogane_reconcile_propose", {
       kind: "same_account",
       from: "source_account:1",
       to: "source_account:2",

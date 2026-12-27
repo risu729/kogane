@@ -1,4 +1,4 @@
-// The store behind `kogane.reconcile.propose`: the only write the agent paths
+// The store behind `kogane_reconcile_propose`: the only write the agent paths
 // have. It appends one `decision_revisions` row of kind `propose` and one
 // `entity_relations` row with status `proposed` (migration 0029), in one
 // batch, in that order — the relation's provenance trigger requires its

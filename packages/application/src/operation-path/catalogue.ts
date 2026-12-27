@@ -12,7 +12,8 @@
 // Delegated execution, prepare and confirm (ADR 0063, plan slice S3) reuse
 // these entries through `delegation/execution.ts`.
 //
-// The operation name of an agent tool is the tool name without `kogane.`.
+// An agent tool is named after its operation by `toolName`; the operation name
+// itself is what an audit record stores.
 import type { AuditPath, RiskClass, SubjectPath } from "../audit/vocabulary.ts";
 import type { DelegationCapability } from "../delegation/contract.ts";
 
@@ -125,7 +126,7 @@ export const OPERATION_CATALOGUE = {
     paths: OPS,
   },
   // The whole-store list of requests (ADR 0086): the list route and
-  // `kogane.ops.operation.list`, over one service.
+  // `kogane_ops_operation_list`, over one service.
   "ops.operation.list": {
     risk: ["R0"],
     effect: null,
@@ -558,15 +559,34 @@ const NOT_TOOLS: readonly OperationName[] = [
 ];
 
 /**
+ * The name of the agent tool that serves `operation`: `kogane_` and the
+ * operation with `_` for each `.` (`financial.query` is
+ * `kogane_financial_query`). The MCP naming guidance allows a dot, but some
+ * clients refuse a tool whose name has one (ADR 0047, amendment 2026-12-27).
+ */
+export function toolName(operation: string): string {
+  return `kogane_${operation.replaceAll(".", "_")}`;
+}
+
+/** Each tool's operation. `_` stands for a dot only: no operation name has one. */
+const TOOL_OPERATIONS: ReadonlyMap<string, OperationName> = new Map(
+  (Object.keys(OPERATION_CATALOGUE) as OperationName[])
+    .filter((operation) => !NOT_TOOLS.includes(operation))
+    .map((operation) => [toolName(operation), operation]),
+);
+
+/** The operation the agent tool `tool` serves, or null for a name no tool has. */
+export function operationOfTool(tool: string): OperationName | null {
+  return TOOL_OPERATIONS.get(tool) ?? null;
+}
+
+/**
  * The operation an agent tool name records under on `path`, or null for a
  * name the catalogue does not serve there.
  */
 export function toolOperation(tool: string, path: "agent-http" | "mcp"): OperationName | null {
-  if (!tool.startsWith("kogane.")) return null;
-  const name = tool.slice("kogane.".length);
-  return isOperationName(name) &&
-    !NOT_TOOLS.includes(name) &&
-    (catalogueEntry(name).paths as readonly string[]).includes(path)
-    ? name
+  const operation = operationOfTool(tool);
+  return operation !== null && (catalogueEntry(operation).paths as readonly string[]).includes(path)
+    ? operation
     : null;
 }

@@ -1,4 +1,4 @@
-// `kogane.purchases.explain` (src/query/purchases-explain.ts): the operator's
+// `kogane_purchases_explain` (src/query/purchases-explain.ts): the operator's
 // card purchase page, for an agent, on every CORE migration with purchases
 // written by the guarded recognition builder, a statement settled by an
 // accepted bank debit and a stage-B pending-to-posted candidate stored the way

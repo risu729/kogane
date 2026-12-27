@@ -191,7 +191,7 @@ that rejection in synthetic inputs. This does not establish the cause of every
 earlier partial run. No production collection has been run with this fix.
 After deployment, verify a daily or explicitly authorized
 requested run reaches `success`, follows through publication and shows deposit
-accounts as `same-day` in `kogane.collection-quality.read` (`view: accounts`).
+accounts as `same-day` in `kogane_collection-quality_read` (`view: accounts`).
 Until then, production recovery remains pending. The `container-snapshot`
 current-selection rule and success/partial classification are unchanged.
 

@@ -108,10 +108,10 @@ const EVERY_FEATURE_TOOLS = [
   SCHEDULE_READ_TOOL,
   SCHEDULE_UPDATE_TOOL,
   LEASE_RELEASE_TOOL,
-  "kogane.schedules.job.update",
-  "kogane.command.plan",
-  "kogane.command.approve",
-  "kogane.ops.collection.request",
+  "kogane_schedules_job_update",
+  "kogane_command_plan",
+  "kogane_command_approve",
+  "kogane_ops_collection_request",
 ];
 
 describe("the official SDK client against /mcp", () => {
@@ -135,49 +135,49 @@ describe("the official SDK client against /mcp", () => {
         // is not read) and the reconstructed state's read.
         expect(listed.tools.map((tool) => tool.name)).toEqual([
           ...AGENT_TOOL_NAMES,
-          "kogane.instruments.history",
-          "kogane.reported-state.read",
-          "kogane.instruments.coverage",
-          "kogane.accounts.candidates",
-          "kogane.accounts.history",
-          "kogane.card-settlements.unmatched",
-          "kogane.card-settlements.debit-accounts",
-          "kogane.decisions.pending",
-          "kogane.changes.since",
-          "kogane.economic-readiness.read",
-          "kogane.card-settlements.read",
-          "kogane.card-settlements.statements",
-          "kogane.card-settlements.ownership",
-          "kogane.audit.search",
-          "kogane.audit.get",
-          "kogane.identity.read",
-          "kogane.store.read",
-          "kogane.observations.list",
-          "kogane.observations.get",
-          "kogane.balances.read",
-          "kogane.rewards.read",
-          "kogane.reported-holdings-change.read",
-          "kogane.asset-value.read",
-          "kogane.portfolio-valuations.read",
-          "kogane.investment-income.read",
-          "kogane.bitcoin-gains.read",
-          "kogane.holding-gains.read",
-          "kogane.events.read",
-          "kogane.reports.read",
-          "kogane.collection-quality.read",
-          "kogane.evidence.read",
-          "kogane.evidence.raw.read",
+          "kogane_instruments_history",
+          "kogane_reported-state_read",
+          "kogane_instruments_coverage",
+          "kogane_accounts_candidates",
+          "kogane_accounts_history",
+          "kogane_card-settlements_unmatched",
+          "kogane_card-settlements_debit-accounts",
+          "kogane_decisions_pending",
+          "kogane_changes_since",
+          "kogane_economic-readiness_read",
+          "kogane_card-settlements_read",
+          "kogane_card-settlements_statements",
+          "kogane_card-settlements_ownership",
+          "kogane_audit_search",
+          "kogane_audit_get",
+          "kogane_identity_read",
+          "kogane_store_read",
+          "kogane_observations_list",
+          "kogane_observations_get",
+          "kogane_balances_read",
+          "kogane_rewards_read",
+          "kogane_reported-holdings-change_read",
+          "kogane_asset-value_read",
+          "kogane_portfolio-valuations_read",
+          "kogane_investment-income_read",
+          "kogane_bitcoin-gains_read",
+          "kogane_holding-gains_read",
+          "kogane_events_read",
+          "kogane_reports_read",
+          "kogane_collection-quality_read",
+          "kogane_evidence_read",
+          "kogane_evidence_raw_read",
           PURCHASES_TOOL_NAME,
           RECONSTRUCTED_STATE_TOOL_NAME,
         ]);
-        const capabilities = await client.callTool({ name: "kogane.capabilities", arguments: {} });
+        const capabilities = await client.callTool({ name: "kogane_capabilities", arguments: {} });
         expect(capabilities.isError).toBe(false);
         expect(capabilities.structuredContent).toMatchObject({
           principal: `mcp-client:${OWNER}`,
           capabilities: [...QUERY_GRANT_CAPABILITIES],
         });
         const coverage = await client.callTool({
-          name: "kogane.financial.query",
+          name: "kogane_financial_query",
           arguments: { intent: "coverage" },
         });
         expect(coverage.isError, JSON.stringify(coverage.structuredContent)).toBe(false);
@@ -186,7 +186,7 @@ describe("the official SDK client against /mcp", () => {
         });
         // A refusal is a tool error the model can read.
         const unknown = await client.callTool({
-          name: "kogane.financial.query",
+          name: "kogane_financial_query",
           arguments: { intent: "net-worth" },
         });
         expect(unknown.isError).toBe(true);
