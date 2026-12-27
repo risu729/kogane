@@ -12,6 +12,21 @@ function withCents(minor: bigint) {
   return `${minor < 0n ? "-" : ""}${integer.format(magnitude / 100n)}.${cents.format(magnitude % 100n)}`;
 }
 
+// An exception is an observable failure of the display contract. Let the law
+// judge it, so a crashing mutant cannot escape comparison.
+function read(value: Parameters<typeof formatAmount>[0], unit: string, text?: string | null) {
+  try {
+    return {
+      display: formatAmount(value, unit, text),
+      sign: amountSign(value),
+      scale: minorUnitExponent(unit),
+      decimal: isDecimalMinorUnit(value),
+    };
+  } catch (error) {
+    return { threw: error instanceof Error ? error.name : typeof error };
+  }
+}
+
 const amounts = fc.record({
   minor: fc.bigInt({ min: -(10n ** 24n), max: 10n ** 24n }),
   unit: fc.constantFrom("JPY", "USD", "AUD", "ANA_MILE", "constructor", ""),
@@ -33,7 +48,8 @@ oracleProperty({
     runs: 64,
     fixedSeeds: [729],
     fixed: [
-      { name: "beyond binary64", history: { minor: 9007199254740993n, unit: "USD" } },
+      { name: "first inexact integer", history: { minor: 9007199254740993n, unit: "USD" } },
+      { name: "last safe integer", history: { minor: 9007199254740991n, unit: "JPY" } },
       { name: "negative cent", history: { minor: -1n, unit: "AUD" } },
       { name: "zero cents", history: { minor: 0n, unit: "USD" } },
       { name: "grouped yen", history: { minor: 1234567n, unit: "JPY" } },
@@ -52,19 +68,16 @@ oracleProperty({
     };
   },
   driver({ minor, unit }, observe) {
-    const values: (bigint | string | number)[] = [minor, String(minor)];
-    if (Number.isSafeInteger(Number(minor))) values.push(Number(minor));
-    for (const value of values) {
-      observe(typeof value, {
-        display: formatAmount(value, unit),
-        sign: amountSign(value),
-        scale: minorUnitExponent(unit),
-      });
-    }
+    observe("bigint", read(minor, unit));
+    observe("decimal", read(String(minor), unit));
+    const padded = minor <= 0n ? `-00${-minor}` : `00${minor}`;
+    observe("padded", read(padded, unit));
+    if (Number.isSafeInteger(Number(minor))) observe("number", read(Number(minor), unit));
   },
   check(_, observations, expected) {
     for (const { checkpoint, value } of observations) {
-      const error = differs(checkpoint, "exact amount", value, expected);
+      const decimal = checkpoint === "decimal" || checkpoint === "padded";
+      const error = differs(checkpoint, "exact amount", value, { ...expected, decimal });
       if (error) return error;
     }
     return pass;
@@ -73,13 +86,9 @@ oracleProperty({
     {
       name: "rounding the JSON integer loses a cent",
       law: "exact amount",
-      history: { fixed: "beyond binary64" },
+      history: { fixed: "first inexact integer" },
       driver({ minor, unit }, observe) {
-        observe("string", {
-          display: formatAmount(Number(minor), unit),
-          sign: amountSign(minor),
-          scale: minorUnitExponent(unit),
-        });
+        observe("decimal", read(String(Number(minor)), unit));
       },
     },
   ],
@@ -108,14 +117,10 @@ oracleProperty({
     })),
   ],
   model({ display }) {
-    return { display, sign: "unknown", decimal: false };
+    return { display, sign: "unknown", scale: 2, decimal: false };
   },
   driver({ value, text }, observe) {
-    observe("literal", {
-      display: formatAmount(value, "USD", text),
-      sign: amountSign(value),
-      decimal: isDecimalMinorUnit(value),
-    });
+    observe("literal", read(value, "USD", text));
   },
   check(_, trace, expected) {
     return differs("literal", "verbatim", trace[0]?.value, expected) ?? pass;
