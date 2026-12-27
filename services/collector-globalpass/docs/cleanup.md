@@ -241,7 +241,7 @@ affected.
   created; repository/Container-image removal removes it.
 - Private R2 bucket `kogane-globalpass-collector-poc`. Confirm failure manifests
   need not be retained before removal.
-- Worker secrets `GLOBALPASS_ID`, `GLOBALPASS_PASSWORD`, `RELAY_TOKEN`.
+- Worker secret `RELAY_TOKEN`.
 - Browser Run binding `BROWSER` and TAMIA VPC binding in Worker configuration.
   Remove bindings only, not the destination Tunnel itself.
 - Cloudflare-held PoC Worker version/deployment history. Leave it for

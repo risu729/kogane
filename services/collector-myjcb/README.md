@@ -149,10 +149,6 @@ in `src/worker.ts`), a pseudonym in every stored key, so it must not change; it
 is neither a MyJCB ID, a card number nor a personal name. Public `POST /trigger`
 is retired (404).
 
-The connection secrets from before Recludat (`MYJCB_CONNECTIONS_JSON`,
-`MYJCB_CONNECTION_SECRET_NAMES`, `MYJCB_ACCOUNT_<NAME>_JSON`) stay until a run
-through Recludat has succeeded and the owner approves their deletion.
-
 ## read-only policy
 
 The active allowlist contains only these operations.

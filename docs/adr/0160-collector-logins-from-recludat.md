@@ -208,3 +208,16 @@ design.
   ([shared answer](../../packages/collection/src/offered-passkey.ts)), so those
   collectors need no username, and write the login record once they have the
   signature and before the page gets it.
+
+## Amendment 2026-12-27 UTC — the old logins are deleted
+
+The owner approved the deletion of the old logins on 2026-12-27 at 03:59 UTC.
+Those of eleven Workers were deleted at 04:02 UTC, each after a successful run
+through Recludat: PRESTIA, GLOBAL PASS, Vpass, Mizuho Bank, Sony Bank, SBI
+Shinsei Bank, St.George, Money Forward, SBI Securities, Mobile Suica and MyJCB.
+SBI VC Trade's `PASSKEY_CREDENTIAL` and SMBC Direct's `SMBC_CREDENTIAL_JSON`
+are covered by the same approval and go after their first sign-in through
+Recludat.
+
+A revert to a version from before a collector's move no longer signs in, because
+its login is gone from the Worker. Fix the collector forward instead.
