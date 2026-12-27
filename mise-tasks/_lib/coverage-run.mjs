@@ -2,24 +2,26 @@ import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { coverageTarget } from "./coverage-target.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
 const baseline = args[0] === "--baseline";
 if (baseline) args.shift();
-const runner = args.shift();
-if (!["bun", "vitest"].includes(runner) || args[0] !== (runner === "bun" ? "test" : "run"))
-  throw new Error("Expected native bun test or vitest run");
+const suite = args.shift();
+const target = coverageTarget(suite);
+const bun = suite === "bun";
+if (args[0] !== (bun ? "test" : "run")) throw new Error("Expected native bun test or vitest run");
 const workspace = relative(root, process.cwd()).replaceAll("\\", "/") || ".";
 if (workspace.startsWith("../")) throw new Error("Test workspace must be inside repository");
 const shard = args.find((arg) => arg.startsWith("--shard="))?.slice(8) ?? "serial";
 const enabled = baseline || process.env.KOGANE_TEST_COVERAGE === "true";
 const directory = resolve(
   "coverage",
-  runner === "bun" ? "bun" : "workerd",
+  target.directory,
   baseline ? "baseline" : shard.replace("/", "-of-"),
 );
-const binary = runner === "bun" ? "bun" : "./node_modules/.bin/vitest";
+const binary = bun ? "bun" : "./node_modules/.bin/vitest";
 let metadata;
 if (enabled) {
   // Remove only this invocation's report directory, preventing stale success.
@@ -29,8 +31,8 @@ if (enabled) {
   metadata = {
     schema: "kogane-test-coverage-v1",
     workspace,
-    suite: runner,
-    runtime: runner === "bun" ? "bun-host" : "workerd",
+    suite,
+    runtime: target.runtime,
     shard,
     baseline,
     command: [binary, ...args],
@@ -42,17 +44,15 @@ if (enabled) {
     versions: {
       bun: execFileSync("bun", ["--version"], { encoding: "utf8" }).trim(),
       node: process.versions.node,
-      vitest:
-        runner === "vitest"
-          ? JSON.parse(readFileSync("node_modules/vitest/package.json", "utf8")).version
-          : null,
-      provider:
-        runner === "vitest"
-          ? JSON.parse(readFileSync("node_modules/@vitest/coverage-istanbul/package.json", "utf8"))
-              .version
-          : "bun-native",
+      vitest: !bun
+        ? JSON.parse(readFileSync("node_modules/vitest/package.json", "utf8")).version
+        : null,
+      provider: !bun
+        ? JSON.parse(readFileSync("node_modules/@vitest/coverage-istanbul/package.json", "utf8"))
+            .version
+        : "bun-native",
       workersPlugin:
-        runner === "vitest"
+        target.runtime === "workerd"
           ? JSON.parse(readFileSync("node_modules/@cloudflare/vitest-plugin/package.json", "utf8"))
               .version
           : null,
@@ -64,7 +64,7 @@ if (enabled) {
   };
   writeFileSync(resolve(directory, "metadata.json"), JSON.stringify(metadata, null, 2) + "\n");
   args.push("--coverage");
-  if (runner === "bun")
+  if (bun)
     args.push(
       "--coverage-reporter=text",
       "--coverage-reporter=lcov",
