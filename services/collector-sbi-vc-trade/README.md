@@ -215,8 +215,7 @@ remains to resend ([legacy-retirement.md](../../docs/legacy-retirement.md)).
 - D1 binding: `SCHEDULE_DB` → `kogane-raw-evidence` (the execution lease, and
   the `provider_logins` row written before each passkey login,
   [ADR 0140](../../docs/adr/0140-login-notice-correlation.md))
-- Worker Secrets: `SESSION_SEED`, `SESSION_ENCRYPTION_KEY`.
-  `PASSKEY_CREDENTIAL` is left from the time before Recludat; nothing reads it.
+- Worker Secrets: `SESSION_SEED`, `SESSION_ENCRYPTION_KEY`
 
 After verification, remove the resources together with:
 
