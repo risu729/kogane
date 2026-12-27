@@ -1,12 +1,19 @@
 import puppeteer, { type BrowserWorker, type Page } from "@cloudflare/puppeteer";
-import { guardSingleSubmit } from "../../../packages/collection/src/single-submit";
+import { signatureOnce } from "../../../packages/collection/src/one-signature";
+import type { SignPasskey } from "../../../packages/collection/src/passkey";
+import { installPasskeyBridge } from "../../../packages/collection/src/passkey-bridge";
+import { LoginReadFailure } from "../../../packages/collection/src/recludat-login";
+import { CollectionLeaseAbort } from "../../../packages/collection/src/schedule-lease";
 import { readPageContext } from "../../../packages/collector-diagnostics/src/trace";
 import { CookieJar } from "./cookie-jar";
-import { allowedUrl, assertAllowedRequest, MYJCB_ORIGIN } from "./policy";
-import type { PasskeyCredential, PasswordCredential } from "./types";
+import { allowedUrl, MYJCB_ORIGIN } from "./policy";
 import { HumanRequiredError, StopConditionError, type StopConditionCode } from "./types";
 
 const LOGIN_TIMEOUT_MS = 45_000;
+/** From the click to mypage. The signature is made in it, and it alone can take a minute. */
+const LANDING_TIMEOUT_MS = 105_000;
+/** Where the login page's script goes when the provider refuses. */
+const LOGIN_ERROR_PATH = "/iss-pc/member/user_manage/userLoginPasskeyAjaxError.html";
 
 /**
  * The `collector-trace` emitter's browser side (ADR 0135): named waits with
@@ -26,7 +33,6 @@ export interface LoginTrace {
   requestFailed(url: unknown, errorText: unknown): void;
   page(context: { url?: string; title?: string }): void;
   secret(value: unknown): void;
-  count(name: string, value: number): void;
 }
 
 const untraced: LoginTrace = {
@@ -34,18 +40,7 @@ const untraced: LoginTrace = {
   requestFailed: () => {},
   page: () => {},
   secret: () => {},
-  count: () => {},
 };
-
-/** A named wait whose failed line says where the page was. */
-function waitOn<T>(
-  trace: LoginTrace,
-  page: Pick<Page, "url" | "title">,
-  name: string,
-  task: () => Promise<T>,
-): Promise<T> {
-  return trace.op(name, task, { kind: "wait", page: () => readPageContext(page) });
-}
 
 /**
  * Writes a line for each failed request and each main-frame navigation; a
@@ -81,116 +76,14 @@ export interface ProtectedLoginResult {
 }
 
 /**
- * Opens the login page so that one login POST can leave it. The answer to that
- * POST may reload itself, which would send the password again.
+ * Signs in on the official page with its own scripts. `sign` answers the page's
+ * passkey request, so the browser never holds a private key (ADR 0160).
  */
-export async function openPasswordLogin(
-  page: Pick<
-    Page,
-    "url" | "title" | "goto" | "on" | "setBypassServiceWorker" | "setRequestInterception"
-  >,
-  trace: LoginTrace = untraced,
-): Promise<void> {
-  await guardSingleSubmit(page, allowedUrl("login-submit").href, {
-    onSubmit: (sent) => trace.count("login-posts", sent),
-    onRepeat: (blocked) => trace.count("login-repeats-blocked", blocked),
-  });
-  const response = await waitOn(trace, page, "login-page", () =>
-    page.goto(allowedUrl("login-page").href, {
-      waitUntil: "domcontentloaded",
-      timeout: LOGIN_TIMEOUT_MS,
-    }),
-  );
-  if (!response) throw new StopConditionError("MyJCB login page gave no response");
-}
-
-export async function loginWithOfficialProtection(
+export async function loginWithPasskey(
   browserBinding: BrowserRun,
-  credential: PasswordCredential,
+  sign: SignPasskey,
   trace: LoginTrace = untraced,
 ): Promise<ProtectedLoginResult> {
-  trace.secret(credential.userId);
-  trace.secret(credential.password);
-  const browser = await trace.op("browser-launch", () =>
-    puppeteer.launch(browserBinding as BrowserWorker, {
-      keep_alive: 600_000,
-    }),
-  );
-  try {
-    const pages = await browser.pages();
-    const page = pages[0] ?? (await browser.newPage());
-    observePage(page, trace);
-    await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-    await openPasswordLogin(page, trace);
-    await assertNoHumanChallenge(await page.content(), page.url(), true);
-    const form = await page.evaluate(() => {
-      const element = document.querySelector<HTMLFormElement>('form[name="loginForm"][action]');
-      return element ? { action: element.action, method: element.method || "get" } : undefined;
-    });
-    if (!form) throw new StopConditionError("MyJCB login form was not found");
-    assertAllowedRequest("login-submit", form.method, form.action);
-
-    const userSelector = 'input[name="userId"]';
-    const passwordSelector = 'input[name="password"]';
-    await waitOn(trace, page, "login-form", async () => {
-      await page.waitForSelector(userSelector, { timeout: LOGIN_TIMEOUT_MS });
-      await page.waitForSelector(passwordSelector, { timeout: LOGIN_TIMEOUT_MS });
-    });
-    await page.type(userSelector, credential.userId, { delay: 25 });
-    await page.type(passwordSelector, credential.password, { delay: 25 });
-
-    const navigation = page
-      .waitForNavigation({
-        waitUntil: "domcontentloaded",
-        timeout: LOGIN_TIMEOUT_MS,
-      })
-      .catch(() => null);
-    await waitOn(trace, page, "login-submit", async () => {
-      await page.evaluate(() => {
-        const formElement = document.querySelector<HTMLFormElement>(
-          'form[name="loginForm"][action]',
-        );
-        if (!formElement) throw new Error("login form disappeared");
-        formElement.requestSubmit();
-      });
-      await navigation;
-    });
-
-    const current = new URL(page.url());
-    const html = await page.content();
-    if (current.origin !== MYJCB_ORIGIN || current.pathname !== allowedUrl("mypage").pathname) {
-      await assertNoHumanChallenge(html, page.url(), false);
-      throw new StopConditionError(`Unexpected MyJCB login landing path: ${current.pathname}`);
-    }
-    const jar = new CookieJar();
-    const cookies = await page.cookies();
-    for (const cookie of cookies) trace.secret(cookie.value);
-    jar.importBrowserCookies(cookies, current);
-    const userAgent = await page.evaluate(() => navigator.userAgent);
-    return { jar, userAgent, mypageHtml: html, close: async () => browser.close() };
-  } catch (error) {
-    await browser.close();
-    throw error;
-  }
-}
-
-export async function loginWithBitwardenPasskey(
-  browserBinding: BrowserRun,
-  credential: PasskeyCredential,
-  trace: LoginTrace = untraced,
-): Promise<ProtectedLoginResult> {
-  for (const value of [
-    credential.credentialId,
-    credential.privateKey,
-    credential.userHandle,
-    credential.userName,
-    credential.userDisplayName,
-    // The forms they take on their way to the browser.
-    bitwardenCredentialIdToBase64(credential.credentialId),
-    base64UrlToBase64(credential.privateKey),
-    base64UrlToBase64(credential.userHandle),
-  ])
-    trace.secret(value);
   const browser = await trace.op("browser-launch", () =>
     puppeteer.launch(browserBinding as BrowserWorker, {
       keep_alive: 600_000,
@@ -202,59 +95,24 @@ export async function loginWithBitwardenPasskey(
     passkeyStage(code, () =>
       trace.op(code, action, { kind: "wait", page: () => readPageContext(open.page) }),
     );
+  const signature = signatureOnce(sign);
+  let answered = false;
   try {
-    const { page, cdp } = await stage("passkey-browser-setup", async () => {
+    const page = await stage("passkey-browser-setup", async () => {
       const pages = await browser.pages();
       const page = pages[0] ?? (await browser.newPage());
       open.page = page;
       observePage(page, trace);
       await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-      return { page, cdp: await page.createCDPSession() };
-    });
-    await stage("passkey-cdp-enable", async () => {
-      await cdp.send("WebAuthn.enable", { enableUI: false });
-    });
-    const { authenticatorId } = await stage(
-      "passkey-authenticator-add",
-      async () =>
-        await cdp.send("WebAuthn.addVirtualAuthenticator", {
-          options: {
-            protocol: "ctap2",
-            ctap2Version: "ctap2_1",
-            transport: "internal",
-            hasResidentKey: true,
-            hasUserVerification: true,
-            automaticPresenceSimulation: true,
-            isUserVerified: true,
-            defaultBackupEligibility: true,
-            defaultBackupState: true,
-          },
-        }),
-    );
-    await stage("passkey-credential-add", async () => {
-      await cdp.send("WebAuthn.addCredential", {
-        authenticatorId,
-        credential: {
-          credentialId: bitwardenCredentialIdToBase64(credential.credentialId),
-          isResidentCredential: true,
-          rpId: credential.rpId,
-          privateKey: base64UrlToBase64(credential.privateKey),
-          userHandle: base64UrlToBase64(credential.userHandle),
-          signCount: -1,
-          backupEligibility: true,
-          backupState: true,
-          ...(credential.userName === undefined ? {} : { userName: credential.userName }),
-          ...(credential.userDisplayName === undefined
-            ? {}
-            : { userDisplayName: credential.userDisplayName }),
+      // The provider's script tells its server whether the browser has a passkey.
+      await installPasskeyBridge(page, MYJCB_ORIGIN, signature.answer, {
+        platform: true,
+        onAnswer: (taken) => {
+          answered = taken;
         },
       });
+      return page;
     });
-    let assertionObserved = false;
-    cdp.on("WebAuthn.credentialAsserted", (event) => {
-      if (event.authenticatorId === authenticatorId) assertionObserved = true;
-    });
-
     await stage("passkey-login-page", async () => {
       await page.goto(allowedUrl("login-page").href, {
         waitUntil: "domcontentloaded",
@@ -277,30 +135,38 @@ export async function loginWithBitwardenPasskey(
     }
 
     await stage("passkey-trigger", async () => {
-      const navigation = page
-        .waitForNavigation({
-          waitUntil: "domcontentloaded",
-          timeout: LOGIN_TIMEOUT_MS,
-        })
-        .catch(() => null);
+      signature.start();
       await page.click(selector);
-      await navigation;
-      await page
+      // Without an answer the page only loads itself again, so why there was no
+      // signature ends the wait. A wait that ends by its time is judged below,
+      // by the page it left.
+      const landed = page
         .waitForFunction(
-          (mypagePath) => location.pathname === mypagePath,
-          { timeout: LOGIN_TIMEOUT_MS },
+          (mypagePath, errorPath) =>
+            (location.pathname === mypagePath || location.pathname === errorPath) &&
+            document.readyState !== "loading",
+          { timeout: LANDING_TIMEOUT_MS },
           allowedUrl("mypage").pathname,
+          LOGIN_ERROR_PATH,
         )
         .catch(() => null);
+      await Promise.race([landed, signature.refused]);
     });
+
+    signature.stop();
 
     const current = new URL(page.url());
     const html = await page.content();
     if (current.origin !== MYJCB_ORIGIN || current.pathname !== allowedUrl("mypage").pathname) {
-      await assertNoHumanChallenge(html, page.url(), false);
+      // The provider's refusal and its login page speak of the passkey anyway,
+      // which is nothing for the owner to do.
+      if (current.pathname !== LOGIN_ERROR_PATH) {
+        const onLogin = current.pathname === allowedUrl("login-page").pathname;
+        await assertNoHumanChallenge(html, page.url(), onLogin);
+      }
       throw new StopConditionError(
         `Unexpected MyJCB passkey landing path: ${current.pathname}`,
-        assertionObserved ? "passkey-landing" : "passkey-assertion",
+        answered ? "passkey-landing" : "passkey-assertion",
       );
     }
     const { jar, userAgent } = await stage("passkey-session-import", async () => {
@@ -313,7 +179,10 @@ export async function loginWithBitwardenPasskey(
     });
     return { jar, userAgent, mypageHtml: html, close: async () => browser.close() };
   } catch (error) {
-    await browser.close();
+    // First, so that a signature that is still being made is not used.
+    signature.stop();
+    // A failed close must not replace why the login stopped.
+    await browser.close().catch(() => undefined);
     throw error;
   }
 }
@@ -322,34 +191,20 @@ async function passkeyStage<T>(code: StopConditionCode, action: () => Promise<T>
   try {
     return await action();
   } catch (error) {
-    if (error instanceof HumanRequiredError) throw error;
-    if (error instanceof StopConditionError && error.code !== "unknown-upstream-state") throw error;
+    if (isOwnReason(error)) throw error;
     throw new StopConditionError(`MyJCB passkey bootstrap stopped at ${code}`, code);
   }
 }
 
-export function bitwardenCredentialIdToBase64(value: string): string {
-  if (value.startsWith("b64.")) return base64UrlToBase64(value.slice(4));
-  const hex = value.replace(/-/gu, "");
-  if (!/^[0-9a-f]{32}$/iu.test(hex)) {
-    throw new StopConditionError("Bitwarden passkey credentialId is malformed");
-  }
-  const bytes = new Uint8Array(16);
-  for (let index = 0; index < bytes.length; index += 1) {
-    bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
-  }
-  return bytesToBase64(bytes);
-}
-
-export function base64UrlToBase64(value: string): string {
-  const standard = value.replace(/-/gu, "+").replace(/_/gu, "/");
-  return standard.padEnd(Math.ceil(standard.length / 4) * 4, "=");
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+/** An error that already says why the login stopped, which no stage may replace. */
+export function isOwnReason(error: unknown): boolean {
+  return (
+    error instanceof HumanRequiredError ||
+    // Why the vault did not sign, or that the lease ended while it did.
+    error instanceof LoginReadFailure ||
+    error instanceof CollectionLeaseAbort ||
+    (error instanceof StopConditionError && error.code !== "unknown-upstream-state")
+  );
 }
 
 async function assertNoHumanChallenge(

@@ -1,39 +1,7 @@
 import type { StatementDocumentResult } from "./documents";
-export interface PasswordCredential {
-  readonly connectionId: string;
-  readonly bootstrapMode: "password";
-  readonly userId: string;
-  readonly password: string;
-}
 
-export interface SessionCredential {
-  readonly connectionId: string;
-  readonly bootstrapMode: "session";
-  readonly userAgent: string;
-  readonly cookies: readonly {
-    readonly name: string;
-    readonly value: string;
-    readonly domain?: string;
-    readonly path?: string;
-    readonly secure?: boolean;
-    readonly expires?: number;
-  }[];
-}
-
-export interface PasskeyCredential {
-  readonly connectionId: string;
-  readonly bootstrapMode: "passkey";
-  readonly credentialId: string;
-  readonly privateKey: string;
-  readonly rpId: "my.jcb.co.jp" | "jcb.co.jp";
-  readonly userHandle: string;
-  readonly counter: 0;
-  readonly discoverable: true;
-  readonly userName?: string;
-  readonly userDisplayName?: string;
-}
-
-export type MyJcbCredential = PasswordCredential | SessionCredential | PasskeyCredential;
+/** How a connection signs in. Runs of before 2026-12-27 can also say `password` or `session`. */
+export type BootstrapMode = "passkey";
 
 export type StatementState = "confirmed" | "unconfirmed" | "debit" | "unknown";
 
@@ -93,7 +61,7 @@ export interface ConnectionSummary {
   readonly documentCode?: "statement_export_bytes_unverified" | "collected" | "partial";
   readonly documentResults?: readonly StatementDocumentResult[];
   readonly connectionId: string;
-  readonly bootstrapMode: MyJcbCredential["bootstrapMode"];
+  readonly bootstrapMode: BootstrapMode;
   readonly status: "success" | "partial" | "failed" | "human-required";
   readonly cardCount: number;
   readonly periodCount: number;
@@ -233,6 +201,14 @@ export interface ExportOffer {
 export const CONNECTION_STOP_CODES = [
   "human_required",
   "login",
+  // Why Recludat gave no signature (ADR 0160).
+  "login-none",
+  "login-missing",
+  "login-unsupported",
+  "login-refused",
+  "login-disconnected",
+  "login-unavailable",
+  "login-several",
   "discovery",
   "credit_menu",
   "credit_menu_group_unrecognized",
@@ -293,9 +269,6 @@ export class HumanRequiredError extends Error {
 export type StopConditionCode =
   | "unknown-upstream-state"
   | "passkey-browser-setup"
-  | "passkey-cdp-enable"
-  | "passkey-authenticator-add"
-  | "passkey-credential-add"
   | "passkey-login-page"
   | "passkey-control"
   | "passkey-trigger"

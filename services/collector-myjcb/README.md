@@ -7,7 +7,7 @@ manifest to shared DATA (`kogane-raw-evidence`). It uses neither `mnie` nor code
 imported from Okura.
 
 The Worker PoC was deployed on 2026-08-31 and completed a real authentication
-test with the first MyJCB ID. Only one Bitwarden item was synchronized locally.
+test with the first MyJCB ID.
 A temporary Browser Run virtual authenticator generated a passkey assertion and
 reached mypage, then handed cookies and User-Agent to ordinary Worker `fetch`.
 Available-month enumeration through past-month JSON, credit-detail capture and
@@ -20,10 +20,9 @@ hashes were neither committed nor logged.
 - **Browser: login only.** The Cloudflare Browser Run binding opens the official
   login page and runs dynamic login-protection scripts and the NNL Apps SDK
   WebAuthn flow.
-- Passkey mode injects the Bitwarden credential into a temporary CDP virtual
-  authenticator. Password mode also lets the browser generate the official
-  page's dynamic fields/cookies. This bootstraps sessions rather than rendering
-  details.
+- The page's passkey request is answered with a signature from Recludat, so
+  neither the Worker nor the browser holds a private key. This bootstraps the
+  session rather than rendering details.
 - After reaching mypage, the complete cookie jar and User-Agent move to ordinary
   Worker `fetch`, and Browser Run closes. Menus, month-enumeration JSON, detail
   HTML, CSV/PDF/OFX and R2 storage do not use a browser.
@@ -44,7 +43,7 @@ After successful login, browser cookies and User-Agent move into `CookieJar`.
 Ordinary Worker `fetch` captures only GETs and past-month enumeration JSON-RPC
 POSTs allowed by the method/origin/path/query allowlist in `src/policy.ts`. The
 browser closes in each connection's `finally`. Dynamic script source,
-credentials, protected login POST bodies, cookie values and mypage HTML are not
+protected login POST bodies, cookie values and mypage HTML are not
 stored in R2.
 
 <a id="browser-runを外せるか"></a>
@@ -77,7 +76,7 @@ details, exports and R2 storage do not use Browser Run.
 
 ### Browserless passkey client implementation plan
 
-Browserless execution replaces only `loginWithBitwardenPasskey` with direct
+Browserless execution replaces only `loginWithPasskey` with direct
 bootstrap, without rewriting the detail client. Reuse the existing cookie jar,
 strict read allowlist, parser and R2 storage. Actual `result` values have not
 been stored, so do not skip this sequence and implement signatures alone.
@@ -93,12 +92,8 @@ been stored, so do not skip this sequence and implement signatures alone.
    JSON/Base64 or includes an SDK-specific envelope, MAC/encryption, transaction
    ID, SDK metadata or risk/device signals. Do not infer fixed fields from one
    sample; handle NNL asset-version changes as separate cases.
-3. Generate the standard WebAuthn portion with Workers Web Crypto. Inputs are
-   credential ID, P-256 private key, RP ID, user handle and server challenge.
-   Create byte-level test vectors for `clientDataJSON` origin/type/challenge;
-   `authenticatorData` RP ID hash, UP/UV, BE/BS, counter and extensions; ES256
-   signatures over `authenticatorData || SHA-256(clientDataJSON)`; and any
-   conversion from Web Crypto output to WebAuthn signature representation.
+3. Take the standard WebAuthn portion from Recludat, as the browser version
+   does (`readAssertion` in `packages/collection`).
 4. Implement only observed NNL/JCB serialization in a separate adapter. Treat
    `PasskeyLogin`, service-status, auth-check and relay method/origin/path, CSRF
    or dynamic fields and the complete cookie jar as a state machine. Stop on
@@ -114,8 +109,7 @@ been stored, so do not skip this sequence and implement signatures alone.
    time. Keep secrets, detail values and assertions out of difference logs.
 6. Keep the browser version as default until the direct version passes several
    live runs and version-drift stopping tests. Do not automatically fall back to
-   the browser in the same failed run and send authentication twice; the next
-   run uses only its explicitly configured bootstrap.
+   the browser in the same failed run and send authentication twice.
 
 Completion means passing auth-check and relays from fresh server state,
 obtaining a mypage session, capturing an equivalent scope through existing
@@ -125,7 +119,7 @@ changes after these conditions are met.
 
 No Container is added at this stage: Browser Run executes official scripts in a
 real browser while R2/Cron/read clients remain in the Worker. Only if a
-sanitized live test later shows that environmental factors reject password login
+sanitized live test later shows that environmental factors reject the login
 through Browser Run while Container Chrome reproducibly succeeds with the same
 script/profile should login bootstrap alone move to a minimal Container.
 
@@ -133,108 +127,31 @@ script/profile should login bootstrap alone move to a minimal Container.
 
 ## Authentication and secrets
 
-This small PoC can place 1–16 connections in Worker secret
-`MYJCB_CONNECTIONS_JSON`.
+[Recludat](../../docs/adr/0160-collector-logins-from-recludat.md) signs the
+passkey request of the official page, matched by the address
+`https://my.jcb.co.jp/`. No Worker secret is read.
+[Recludat's entrypoint](https://github.com/risu729/recludat/blob/main/docs/design.md#logins-for-kogane)
+has to list the ID of this Worker, and the vault item has to release
+`<Worker ID>+passkey` in its text field `kogane`.
 
-```json
-[
-  {
-    "connectionId": "jcb-w",
-    "bootstrapMode": "password",
-    "userId": "<MyJCB ID>",
-    "password": "<login password>"
-  },
-  {
-    "connectionId": "another-independent-id",
-    "bootstrapMode": "session",
-    "userAgent": "<the exact bootstrap browser User-Agent>",
-    "cookies": [
-      {
-        "name": "<cookie name>",
-        "value": "<cookie value>",
-        "domain": "my.jcb.co.jp",
-        "path": "/",
-        "secure": true
-      }
-    ]
-  }
-]
-```
+`loginWithPasskey` (`src/login-protection.ts`) opens the login page, checks the
+control `パスキーでログイン` ("log in with a passkey") and presses it. The
+page's own script then asks the browser for the passkey, and
+`packages/collection/src/passkey-bridge.ts` hands that one request to Recludat
+and the signature back. A browser without a passkey of its own would tell the
+provider so; the bridge answers that question with yes, as a password manager's
+extension does. A signature is asked for once per run. Without one, nothing is
+submitted, and the connection fails with the vault's `login-*` code. There is no
+other way to sign in: a MyJCB ID with a passkey has no password login.
 
-Each array element is an independent MyJCB ID/session/R2 namespace. Do not
-assume the first ID or one consolidated login covers other IDs. `connectionId`
-is a user-defined R2-key pseudonym; use neither MyJCB ID, card number nor
-personal name. Public `POST /trigger` is retired (404).
+One login collects all cards. Its connection ID is `first-card` (`CONNECTION_ID`
+in `src/worker.ts`), a pseudonym in every stored key, so it must not change; it
+is neither a MyJCB ID, a card number nor a personal name. Public `POST /trigger`
+is retired (404).
 
-`bootstrapMode=password` executes the official password form and
-login-protection script through Browser Run. One login POST leaves the browser;
-a repeat, as when the answer reloads itself, is stopped and counted in the trace
-as `login-repeats-blocked`. `bootstrapMode=passkey`
-synchronizes the P-256 PKCS#8 key, credential ID and user handle from a single
-Bitwarden JSON `fido2Credentials` entry into one secret per connection,
-temporarily injects it into Browser Run's CDP virtual authenticator and invokes
-official `パスキーでログイン` ("log in with a passkey"). Closing the browser
-removes the virtual authenticator; keys, assertions and cookies are stored in
-neither R2 nor manifests. `bootstrapMode=session` takes short-lived cookies plus
-the same User-Agent as secrets after the owner successfully logs in through
-another browser, validates mypage, then performs read-only replay.
-
-Bitwarden's implementation treats `keyValue` as base64url PKCS#8 and credential
-IDs as UUID or `b64.` format. Chrome CDP requires PKCS#8 and raw credential IDs
-in standard base64, so the PoC performs only local conversion, without
-regenerating private keys. A nonzero signature counter in a Bitwarden export is
-refused because it could disrupt server counter synchronization. MyJCB
-passwordless login requires a discoverable credential; other credentials and RP
-IDs outside `my.jcb.co.jp`/`jcb.co.jp` are also refused.
-
-No full-vault export is created. Fetch and inspect only the first item in an
-unlocked WSL terminal. The default is check-only, without secrets on stdout.
-Only `--put` sends generated JSON through stdin to Wrangler.
-
-```sh
-bun scripts/sync-bitwarden-passkey.ts -- \
-  --item-id '<Bitwarden item UUID>' \
-  --connection-id first-card \
-  --secret-name MYJCB_ACCOUNT_FIRST_JSON
-
-bun scripts/sync-bitwarden-passkey.ts -- \
-  --item-id '<Bitwarden item UUID>' \
-  --connection-id first-card \
-  --secret-name MYJCB_ACCOUNT_FIRST_JSON \
-  --put
-```
-
-```sh
-wrangler secret put MYJCB_CONNECTIONS_JSON
-```
-
-Cloudflare Workers environment variables/secrets have a 5 KB limit per 1 value.
-Combining multiple IDs or complete cookie jars into one JSON can exceed it, so
-the implementation also supports comma-separated secret binding names in
-`MYJCB_CONNECTION_SECRET_NAMES`, splitting connections individually into
-`MYJCB_ACCOUNT_<NAME>_JSON`.
-
-```sh
-wrangler secret put MYJCB_CONNECTION_SECRET_NAMES
-wrangler secret put MYJCB_ACCOUNT_JCB_W_JSON
-wrangler secret put MYJCB_ACCOUNT_RECRUIT_JSON
-```
-
-Even one connection's passkey-session cookie jar may exceed 5 KB. Current
-`session` mode is only a PoC for complete JSON within 5 KB; reliable operation
-is not claimed. A practical proposal is for the local synchronization CLI to
-encrypt a cookie envelope client-side with AES-GCM in private R2, keeping only a
-small wrapping key in Worker secrets. This PR includes neither the
-encrypted-envelope implementation nor key rotation; sessions exceeding 5 KB stop
-as blockers.
-
-Keep secrets out of source, `wrangler.jsonc`, committed `.dev.vars`, shell
-arguments, stdout and manifests. Official specifications prohibit ID/password
-login for passkey-registered IDs, so do not try `bootstrapMode=password`. Use
-`passkey` first; downgrade to owner-bootstrapped `session` only if the exported
-credential is non-discoverable, has a nonzero counter or mismatched RP, or is
-refused by MyJCB/Browser Run. Android APIs are fallback only when Web passkey
-and session modes both fail.
+The connection secrets from before Recludat (`MYJCB_CONNECTIONS_JSON`,
+`MYJCB_CONNECTION_SECRET_NAMES`, `MYJCB_ACCOUNT_<NAME>_JSON`) stay until a run
+through Recludat has succeeded and the owner approves their deletion.
 
 ## read-only policy
 
@@ -243,7 +160,6 @@ The active allowlist contains only these operations.
 | operation          | method        | path/query                                                                           | Purpose                                                       |
 | ------------------ | ------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | login page         | GET           | `/Login`                                                                             | Official login-page bootstrap including protection scripts    |
-| login submit       | POST          | `/iss-pc/member/user_manage/Login`                                                   | Validate the form action and submit once inside the browser   |
 | mypage             | GET           | `/iss-pc/member/mypage/mypage.html`                                                  | Login landing/session check                                   |
 | credit menu        | GET           | `/iss-pc/member/details_inquiry/detailMenu.html?link_id=<observed>`                  | Initial `detailMonth` enumeration                             |
 | credit detail      | GET           | `/iss-pc/member/details_inquiry/detail.html?detailMonth=0..18&output=web`            | Confirmed/unconfirmed HTML snapshots                          |
@@ -294,7 +210,7 @@ or 429) or nine minutes into the run, every card left is failed with
 `card_switch_stopped` or `card_switch_deadline`. `<root>:card-switch`
 (`card-switch`) is `complete` when every card was reached. The display is
 switched back to the root at the end. The transition id is never logged or
-stored. A separately configured credential per card still works.
+stored.
 
 The collector does not add/remove consolidated-account settings, change initial
 display or payment methods, perform revolving/installment payments, early
@@ -317,10 +233,10 @@ saved-month count (the connection-stopping/captured-months section of
 - Passkey, biometric/PIN, QR, OTP, secret phrase, CAPTCHA or identity
   verification.
 - Access Denied, 401, 403, 429 or account lock/risk warnings.
-- Mismatched login-form action, landing origin/path, redirects or response
+- Mismatched landing origin/path, redirects or response
   schema.
 - Methods/paths/queries outside the allowlist or cross-origin navigation.
-- Disabled password login, terms acceptance, registration or device enrollment.
+- Terms acceptance, registration or device enrollment.
 - Response-size limit 8 MiB, unknown charset, out-of-range seq or abnormal
   cookie domain/count/size.
 - Credit-detail `(確定分)` ("confirmed") h1 conflicts with ledger-header state,
@@ -560,8 +476,8 @@ mise run //services/collector-myjcb:ci
 mise run //services/collector-myjcb:dry-run
 ```
 
-The live PoC deployed with `wrangler deploy`, created private R2, installed
-secrets and tested the first connection's real credentials. The successful run
+The live PoC deployed with `wrangler deploy`, created private R2 and tested the
+first connection's real login. The successful run
 had 1 connection, 20 artifacts and failure 0: 11 credit details, 6 parsed
 ledgers, 1 menu, 1 past-month JSON and 1 discovery. No official CSV/PDF/OFX
 links were found, so export artifacts were 0 (investigation on 2026-09-27 showed
@@ -571,14 +487,13 @@ confirmed months around CSV only for other IDs where exports exist. Manifests
 and source-preserving artifacts were saved in private R2, without actual values
 or secrets in the PR.
 
-Created persistent resources are Worker `kogane-myjcb-collector-poc` and
-connection secrets (the schedule is the Processor's `myjcb` alarm job, not a
-Cron Trigger; the admin routes were retired, #1131). Storage uses shared DATA
-`kogane-raw-evidence`; the old same-named private R2 bucket was copied to
-central DATA, verified and deleted on 2026-09-13. Browser Run sessions close
-after each connection and create no persistent profile. Retirement deletes only
-the Worker and secrets, retaining shared DATA used by other collectors and the
-Processor.
+The created persistent resource is Worker `kogane-myjcb-collector-poc` (the
+schedule is the Processor's `myjcb` alarm job, not a Cron Trigger; the admin
+routes were retired, #1131). Storage uses shared DATA `kogane-raw-evidence`; the
+old same-named private R2 bucket was copied to central DATA, verified and
+deleted on 2026-09-13. Browser Run sessions close after each run and create no
+persistent profile. Retirement deletes only the Worker with its secrets,
+retaining shared DATA used by other collectors and the Processor.
 
 Overlapping runs are prevented by the shared execution lease: every collection
 takes the `myjcb` row of `collection_execution_leases` through
@@ -587,8 +502,7 @@ takes the `myjcb` row of `collection_execution_leases` through
 second alarm or operations request while it is held is refused with
 `collection_busy_or_uncertain` before contacting MyJCB, and its scheduled result
 carries the failure code `collection_busy` (`scheduledFailure`,
-`packages/collection/src/schedule-result.ts`). The lease is per source, not per
-connection: one run covers every configured connection in turn.
+`packages/collection/src/schedule-result.ts`). The lease is per source.
 
 Processor registration idempotency does not solve overlap. Resending the same
 run ID and terminal digest converges on the same run, but two collector captures
@@ -628,9 +542,7 @@ runtime, parsers and test fixtures were not reused. See
 
 ## Unverified matters
 
-- Whether password login completes through Browser Run egress/profiles.
-- Whether each actual ID uses password or passkey, and when secret phrases/OTP
-  appear.
+- When secret phrases/OTP appear.
 - Current mypage card-enumeration DOM and consolidated-account switching
   contract.
 - Whether credit paths, ledger DOM and CSV/PDF/OFX schemas match across real
@@ -644,7 +556,6 @@ runtime, parsers and test fixtures were not reused. See
 - Whether TLS/connection/egress differences reject replay when Browser Run
   cookies move to ordinary Worker `fetch`.
 - Login-protection vendor and change cadence.
-- Encrypted R2 session envelopes, key rotation and overlap locks/Queues.
 
 Update these through one-off Kuebiko/live observations without storing actual
 values; do not expand unknown implementation by guessing.
@@ -654,15 +565,13 @@ values; do not expand unknown implementation by guessing.
 ## Incorporating the 2026-08-31 public login observation
 
 The logged-out page in dedicated Kuebiko Chrome had unnamed text/password decoy
-candidates as well as named `userId`/`password` in `loginForm`. The PoC
-therefore selects fields by both form and control names, rather than input type
-or position. Form actions are also checked against the allowlist immediately
-before submission.
+candidates as well as named `userId`/`password` in `loginForm`. The collector
+fills none of them.
 
 Both password and passkey appear as ordinary choices on the initial screen, so
 merely seeing `passkey` on the first page does not stop processing.
-`human-required` is used only if password submission fails to reach known mypage
-and the destination reveals passkey/OTP/secret-phrase requirements or similar.
+`human-required` is used only if the login fails to reach known mypage and the
+destination reveals passkey/OTP/secret-phrase requirements or similar.
 
 The seed in `login-prot.js?async` changes on every load; passkey/NNL SDK assets
 also have versioned scripts. The PoC hard-codes neither script

@@ -225,11 +225,12 @@ root/switch-target/reauthentication combinations live without generalizing.
 
 - **Official:** JCB neither supports nor rejects Bitwarden, naming only
   Apple/Google examples.
-- **Live:** for the first ID, one Bitwarden CLI discoverable passkey (matching
-  RP, counter 0) temporarily injected into a Chrome CDP virtual authenticator
-  produced WebAuthn assertions and reached mypage on Cloudflare Browser Run.
-  This is that ID/time's interoperability, not all issuers/QR cross-device/app
-  WebViews.
+- **Live:** for the first ID, a passkey temporarily injected into a Chrome CDP
+  virtual authenticator produced WebAuthn assertions and reached mypage on
+  Cloudflare Browser Run. This is that ID/time's interoperability, not all
+  issuers/QR cross-device/app WebViews. Since
+  [ADR 0160](../adr/0160-collector-logins-from-recludat.md) Recludat signs the
+  page's request instead, and no virtual authenticator is used.
 - **Inference:** ordinary browser autocomplete makes Bitwarden ID/password
   autofill likely, but enrolled IDs disable password login; it is not a headless
   secret-injection alternative.
@@ -698,14 +699,20 @@ while the same official flow reliably succeeds in Container Chrome.
   `POST .../userPasskeyLoginRelay.html` (302),
   `GET /iss-pc/member/mypage/mypage.html` (200). Assertions exist only in
   private captures.
+- The public scripts of the login page (NNL Apps SDK 9.2.0, read 2026-12-26)
+  call `navigator.credentials.get()` in the main frame, tell their server the
+  result of `isUserVerifyingPlatformAuthenticatorAvailable()`, load the page
+  again when no credential came, and go to `userLoginPasskeyAjaxError.html` when
+  the provider refuses one.
 - Cookies mix stable app names, `rp1..rp33`, random-looking per-session names.
   Handle complete jars/attributes but save no names in discovery/manifests/logs
   because they correlate telemetry.
 - First ID uses passkeys, so password-only unattended flows cannot cover all. On
-  2026-08-31, matched Bitwarden export/CDP WebAuthn and added `passkey` mode
+  2026-08-31, added `passkey` mode
   injecting P-256 PKCS#8, credential IDs/handles into temporary Browser Run
-  authenticators. Permit only counter=0/discoverable/JCB RP; no
-  keys/assertions/cookies in artifacts/logs. Live Worker auth untested.
+  authenticators (replaced by Recludat's signature,
+  [ADR 0160](../adr/0160-collector-logins-from-recludat.md)). No
+  keys/assertions/cookies in artifacts/logs.
 
 <a id="kuebikoで確認したクレジットreadexport"></a>
 
@@ -764,16 +771,10 @@ while the same official flow reliably succeeds in Container Chrome.
 
 ### Credentials, R2, and scheduling boundaries
 
-Separate credential/session/results/R2 namespaces per ID through independent
-`connections[]`; no assumption combined login covers all. Small fallback
-`MYJCB_CONNECTIONS_JSON`;
-[Workers limit](https://developers.cloudflare.com/workers/platform/limits/) is 5
-KB per secret/variable, so also implemented
-`MYJCB_CONNECTION_SECRET_NAMES`/per-connection `MYJCB_ACCOUNT_<NAME>_JSON`.
-
-Full jars may exceed 5 KB, so `session` mode is limited-size PoC. Proposed local
-sync CLI encrypts envelopes client-side with AES-GCM in private R2, keeping
-small wrapping keys in secrets; unimplemented here, >5 KB sessions are blockers.
+One login collects all cards
+([ADR 0137](../adr/0137-myjcb-in-run-card-switch.md)) and the Worker reads no
+login secret ([ADR 0160](../adr/0160-collector-logins-from-recludat.md)); each
+card has its own R2 namespace.
 
 Append-only sanitized captures/normalized ledgers/manifests at
 `raw/myjcb/YYYY/MM/DD/<run-id>/<connection-id>/...`. No login/mypage/protection
@@ -1258,7 +1259,7 @@ Stop codes form a closed list (`CONNECTION_STOP_CODES` in
 | Code                                                       | Stage                                                             | Saved data                                       |
 | ---------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
 | `human_required`                                           | Human interaction required                                        | None (unit `unknown`)                            |
-| `login`                                                    | Login, passkey, session restoration                               | None                                             |
+| `login`                                                    | Login; a `login-*` code when Recludat gave no signature           | None                                             |
 | `discovery`                                                | Card enumeration on mypage                                        | None                                             |
 | `credit_menu`, `credit_first_detail`, `credit_past_months` | Credit menu, first statement page (discriminator), past-month API | None                                             |
 | `credit_menu_group_unrecognized`                           | Credit-menu heading matches none of the three observed headings   | None                                             |

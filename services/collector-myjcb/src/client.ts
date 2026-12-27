@@ -13,7 +13,6 @@ const MAX_SWITCH_RESPONSE_BYTES = 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30_000;
 type GetOperation = Exclude<
   ReadOperation,
-  | "login-submit"
   | "credit-past-json"
   | "jpoint-json"
   | "card-switch-list"

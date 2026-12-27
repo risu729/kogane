@@ -10,6 +10,7 @@
     "@types/bun": "1.5.0",
     "@types/node": "26.6.12",
     "cf": "1.4.0",
+    "playwright": "1.66.1",
     "typescript": "7.1.2",
     "wrangler": "4.177.0"
   }

@@ -226,6 +226,12 @@ describe("myjcb evidence-only menu and discovery", () => {
     expect(() =>
       parseDiscovery(discovery(), { artifactKey: "connection-a/discover.json" }),
     ).toThrow("myjcb discovery metadata is invalid");
+    // Stored runs from before Recludat (ADR 0160) name the other two.
+    for (const bootstrapMode of ["password", "session", "passkey"])
+      expect(parseDiscovery({ ...discovery(), bootstrapMode })).toEqual({
+        observations: [],
+        warnings: [],
+      });
     expect(() => parseDiscovery({ ...discovery(), bootstrapMode: "cookie" })).toThrow(
       "myjcb discovery header is invalid",
     );

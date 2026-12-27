@@ -18,6 +18,18 @@
   "browser": {
     "binding": "BROWSER",
   },
+  "services": [
+    {
+      "binding": "LOGIN",
+      "service": "recludat-vault",
+      "entrypoint": "KoganeLogin",
+      "props": {
+        "consumer": "kogane",
+        "url": "https://my.jcb.co.jp/",
+      },
+    },
+  ],
+  "oidc_tokens": [{ "binding": "IDENTITY", "audience": "recludat-vault/kogane-login-v1" }],
   "r2_buckets": [
     {
       "binding": "DATA",

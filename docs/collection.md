@@ -829,7 +829,8 @@ manifest entry records the code, the position and the count of months kept. On
 `credit_statement_state`, `credit_statement_period` and `ledger_parse` the page
 it stopped on is also kept, redacted, as an `unknown` `credit-detail` with no
 ledger, so the stop can be diagnosed; it is not counted as a kept month. A
-connection that stops before its first month (`login`, `human_required`,
+connection that stops before its first month (`login`, `login-*` when Recludat
+gave no signature, `human_required`,
 `discovery`, `credit_menu`, `credit_menu_group_unrecognized`,
 `credit_first_detail`, `credit_past_months`, `no_route`, or `unclassified` for
 an error that names no stage) keeps nothing and has an `unknown` unit with that

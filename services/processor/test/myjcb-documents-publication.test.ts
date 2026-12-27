@@ -100,7 +100,7 @@ test("original files persist once, register and read as evidence beside a health
           {
             summary: {
               connectionId: "synthetic",
-              bootstrapMode: "session",
+              bootstrapMode: "passkey",
               status: "success",
               cardCount: 1,
               periodCount: credit.periodCount,

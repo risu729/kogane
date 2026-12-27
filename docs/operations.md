@@ -554,17 +554,15 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   to Mobile Suica and the form state once the login ends; a cookie a history
   response sets before its line. The existing closed-shape
   `collector-diagnostic` failure line is kept;
-- MyJCB: `browser-launch`, then the password login's `login-page`,
-  `login-form` and `login-submit` waits or each passkey stage
-  (`passkey-browser-setup` … `passkey-session-import`) as a `wait` with its
+- MyJCB: `browser-launch`, then each passkey stage (`passkey-browser-setup` …
+  `passkey-session-import`, with the vault's signature inside `passkey-trigger`
+  as `recludat-assertion`) as a `wait` with its
   page, failed browser requests (except `net::ERR_ABORTED`) and main-frame
   navigations, then every read request under the `login`, `collect-credit`,
   `collect-debit`, `collect-debit-other`, `collect-jpoint` and
-  `collect-jpoint-history` operations. The login ID, password, passkey (as
-  stored and as sent to the browser) and the stored session's cookies are
-  registered before the first line; browser cookies once the login ends;
-  every cookie a response sets before its request's line. A run of several
-  connections shares one emitter, capped at 1,500 lines;
+  `collect-jpoint-history` operations. The signature is registered at once;
+  browser cookies once the login ends; every cookie a response sets before its
+  request's line. The emitter is capped at 1,500 lines;
 - SBI Shinsei: in the Worker the read of the login as `recludat-login`; then in
   the container (the `containers` dataset), through its
   bundled copy of the emitter, from when Playwright attaches to the bank page

@@ -117,9 +117,9 @@ owner's approval for that deletion.
 - The mark and the addresses of an item can be edited in the vault, also by an
   AI client that the owner lets use Recludat. A collector that can see which
   account it reached compares it with the expected one.
-- JAL Mileage Bank, Mobile Suica and MyJCB's passkey connections load the
-  private key into the browser today. They need a way to answer the page with
-  Recludat's signature, which is untried.
+- JAL Mileage Bank, Mobile Suica and MyJCB sign in on the provider's own page.
+  `packages/collection/src/passkey-bridge.ts` answers its passkey request with
+  Recludat's signature, so the browser holds no private key.
 - SMBC Direct reads its login several times during a session, and St.George
   compares a digest of its login before it takes the lease. The PRs that move
   them say how they meet decisions 4 and 8.

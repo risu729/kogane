@@ -1,5 +1,9 @@
 import { documentBudget } from "./documents";
-import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
+import { readAssertion, type RecludatVault } from "../../../packages/collection/src/recludat-login";
+import {
+  CollectionLeaseAbort,
+  withCollectionLease,
+} from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
   scheduledResult,
@@ -12,9 +16,9 @@ import {
   collectConnection,
   connectionStopCode,
   failedSwitchedCard,
-  parseCredentialSecrets,
   type ConnectionCollection,
 } from "./collector";
+import { loginWithPasskey } from "./login-protection";
 import {
   connectionErrorCode,
   persistSharedRun,
@@ -23,9 +27,9 @@ import {
   type SharedConnectionRun,
 } from "./shared-collection";
 import type { CollectionFailure, CollectionManifest } from "./types";
+/** The one login. Its name is in every stored key of its cards. */
+const CONNECTION_ID = "first-card";
 type MyJcbEnv = Env & {
-  readonly MYJCB_CONNECTIONS_JSON?: string;
-  readonly MYJCB_CONNECTION_SECRET_NAMES?: string;
   /** Which cards each login switches to (ADR 0137); plain config, keys only. */
   readonly MYJCB_CARD_SWITCH?: string;
 };
@@ -73,7 +77,7 @@ export async function runSharedCollection(
   env: MyJcbEnv,
   trigger: CollectionManifest["trigger"],
 ): Promise<SharedResult> {
-  return withCollectionLease(env, "myjcb", async () => {
+  return withCollectionLease(env, "myjcb", async (signal) => {
     const startedAt = new Date().toISOString();
     const runId = crypto.randomUUID();
     // A run reads each connection's credit months, exports, debit and point
@@ -81,16 +85,16 @@ export async function runSharedCollection(
     const trace = createTrace("myjcb", runId, { maxLines: 1500 });
     const diagnostic = createDiagnostics("myjcb", runId, { onStage: trace.setStage });
     try {
-      const { credentials, plans } = await diagnostic.step("configuration", () => {
-        const parsed = parseCredentialSecrets(connectionSecretValues(env));
-        return {
-          credentials: parsed,
-          plans: parseCardSwitchConfig(
-            env.MYJCB_CARD_SWITCH,
-            parsed.map((credential) => credential.connectionId),
-          ),
-        };
-      });
+      const plan = await diagnostic.step("configuration", () =>
+        parseCardSwitchConfig(env.MYJCB_CARD_SWITCH, [CONNECTION_ID]).get(CONNECTION_ID),
+      );
+      const vault = {
+        // The generated type knows the binding, not the other repository's entrypoint.
+        vault: env.LOGIN as unknown as RecludatVault,
+        identity: env.IDENTITY,
+        trace,
+        signal,
+      };
       const connections: SharedConnectionRun[] = [];
       const failures: CollectionFailure[] = [];
       let artifactCount = 0;
@@ -112,61 +116,58 @@ export async function runSharedCollection(
           });
         }
       };
-      for (const credential of credentials) {
-        const plan = plans.get(credential.connectionId);
-        try {
-          const collected = await diagnostic.step("connection-collection", () =>
-            collectConnection({
-              browserBinding: env.BROWSER,
-              credential,
-              diagnostic,
-              documentBudget: runDocumentBudget,
-              trace,
-              ...(plan === undefined ? {} : { cardSwitch: plan, switchDeadline }),
-            }),
+      try {
+        const collected = await diagnostic.step("connection-collection", () =>
+          collectConnection({
+            connectionId: CONNECTION_ID,
+            login: () =>
+              loginWithPasskey(env.BROWSER, ({ request }) => readAssertion(vault, request), trace),
+            diagnostic,
+            documentBudget: runDocumentBudget,
+            trace,
+            ...(plan === undefined ? {} : { cardSwitch: plan, switchDeadline }),
+          }),
+        );
+        record(collected);
+        for (const card of collected.switched ?? []) record(card);
+      } catch (error) {
+        // The lease ended while the vault signed. No login was sent.
+        if (error instanceof CollectionLeaseAbort) throw error;
+        // Stopped before its first credit month: nothing is kept.
+        const code = connectionStopCode(error);
+        connections.push({
+          summary: {
+            connectionId: CONNECTION_ID,
+            bootstrapMode: "passkey",
+            status: code === "human_required" ? "human-required" : "failed",
+            cardCount: 0,
+            periodCount: 0,
+            artifactCount: 0,
+            stopCode: code,
+            capturedMonthCount: 0,
+            ...(plan === undefined
+              ? {}
+              : {
+                  cardSwitch: {
+                    code: "partial" as const,
+                    cardCount: plan.cards.length,
+                    reachedCount: 0,
+                  },
+                }),
+          },
+          artifacts: [],
+        });
+        failures.push({ connectionId: CONNECTION_ID, operation: "collect", code });
+        // Every card the login would have switched to is a unit that says
+        // why it was not reached, never a missing one (ADR 0137).
+        for (const key of plan?.cards ?? [])
+          record(
+            failedSwitchedCard(
+              switchedConnectionId(CONNECTION_ID, key),
+              { bootstrapMode: "passkey", rootConnectionId: CONNECTION_ID },
+              "card_switch_stopped",
+            ),
           );
-          record(collected);
-          for (const card of collected.switched ?? []) record(card);
-        } catch (error) {
-          // Stopped before its first credit month: nothing is kept.
-          const code = connectionStopCode(error);
-          connections.push({
-            summary: {
-              connectionId: credential.connectionId,
-              bootstrapMode: credential.bootstrapMode,
-              status: code === "human_required" ? "human-required" : "failed",
-              cardCount: 0,
-              periodCount: 0,
-              artifactCount: 0,
-              stopCode: code,
-              capturedMonthCount: 0,
-              ...(plan === undefined
-                ? {}
-                : {
-                    cardSwitch: {
-                      code: "partial" as const,
-                      cardCount: plan.cards.length,
-                      reachedCount: 0,
-                    },
-                  }),
-            },
-            artifacts: [],
-          });
-          failures.push({ connectionId: credential.connectionId, operation: "collect", code });
-          // Every card the login would have switched to is a unit that says
-          // why it was not reached, never a missing one (ADR 0137).
-          for (const key of plan?.cards ?? [])
-            record(
-              failedSwitchedCard(
-                switchedConnectionId(credential.connectionId, key),
-                {
-                  bootstrapMode: credential.bootstrapMode,
-                  rootConnectionId: credential.connectionId,
-                },
-                "card_switch_stopped",
-              ),
-            );
-        }
       }
       const completedAt = new Date().toISOString();
       // A connection that reports itself partial makes the run partial even
@@ -224,33 +225,6 @@ export async function runSharedCollection(
     }
   });
 }
-function requiredSecret(value: string | undefined, name: string): string {
-  if (!value) throw new Error(`Missing Worker secret: ${name}`);
-  return value;
-}
-function connectionSecretValues(env: MyJcbEnv): string[] {
-  const names =
-    env.MYJCB_CONNECTION_SECRET_NAMES?.split(",")
-      .map((name) => name.trim())
-      .filter(Boolean) ?? [];
-  if (names.length === 0) {
-    return [requiredSecret(env.MYJCB_CONNECTIONS_JSON, "MYJCB_CONNECTIONS_JSON")];
-  }
-  if (names.length > 16 || new Set(names).size !== names.length) {
-    throw new Error("MYJCB_CONNECTION_SECRET_NAMES must contain 1 to 16 unique names");
-  }
-  return names.map((name) => {
-    if (!/^MYJCB_ACCOUNT_[A-Z0-9_]{1,48}_JSON$/u.test(name)) {
-      throw new Error("MYJCB connection secret name is invalid");
-    }
-    const value = Reflect.get(env, name);
-    if (typeof value !== "string" || value === "") {
-      throw new Error(`Missing Worker secret binding: ${name}`);
-    }
-    return value;
-  });
-}
-
 /** Private service-binding collection; public HTTP cannot invoke collection. */
 export async function alarmCollection(
   env: Env,

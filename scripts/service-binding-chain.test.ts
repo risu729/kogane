@@ -49,6 +49,7 @@ const READ_FROM_RECLUDAT = new Set([
   "kogane-mobile-suica-collector-poc",
   "kogane-moneyforward-collector-poc",
   "kogane-mufg-card-collector",
+  "kogane-myjcb-collector-poc",
   "kogane-prestia-bank-collector",
   "kogane-recruit-collector",
   "kogane-sbi-collector-poc",

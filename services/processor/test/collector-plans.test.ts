@@ -751,7 +751,7 @@ test("myjcb: the ledger and discovery state their extraction from pages nobody k
       {
         summary: {
           connectionId: "account-one",
-          bootstrapMode: "password",
+          bootstrapMode: "passkey",
           status: "success",
           cardCount: 1,
           periodCount: 1,

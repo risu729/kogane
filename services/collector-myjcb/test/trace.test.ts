@@ -7,6 +7,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { createTrace, type TraceSink } from "../../../packages/collector-diagnostics/src/trace";
 import { collectConnection } from "../src/collector";
 import { observePage } from "../src/login-protection";
+import { syntheticLogin } from "./synthetic-login";
 
 function capture() {
   const lines: Array<Record<string, unknown>> = [];
@@ -61,7 +62,6 @@ test("failed requests and main-frame navigations become lines; other frames do n
 test("each read request is a line under its stage, and no cookie value reaches one", async () => {
   const { lines, trace } = capture();
   const stored = "fixtureStoredCookieValue";
-  const issued = "fixtureIssuedCookieValue";
   const reissued = "fixtureReissuedCookieValue";
   spies.push(
     spyOn(globalThis, "fetch").mockImplementation((async (input: unknown) => {
@@ -69,12 +69,7 @@ test("each read request is a line under its stage, and no cookie value reaches o
       if (url.pathname.endsWith("/mypage.html")) {
         return new Response(
           '<html><body><a href="/iss-pc/member/details_inquiry/detailMenu.html?link_id=fixture">明細</a><a href="#">ログアウト</a></body></html>',
-          {
-            headers: {
-              "content-type": "text/html; charset=utf-8",
-              "set-cookie": `fixture=${issued}; Path=/; Secure`,
-            },
-          },
+          { headers: { "content-type": "text/html; charset=utf-8" } },
         );
       }
       // The menu sets a new cookie and bounces to a path that carries it and
@@ -90,23 +85,17 @@ test("each read request is a line under its stage, and no cookie value reaches o
   );
   await expect(
     collectConnection({
-      browserBinding: {} as never,
-      credential: {
-        connectionId: "fixture",
-        bootstrapMode: "session",
-        userAgent: "fixture-agent",
-        cookies: [{ name: "stored", value: stored }],
+      connectionId: "fixture",
+      login: () => {
+        // As the real login registers the browser's cookies.
+        trace.secret(stored);
+        return syntheticLogin({ name: "stored", value: stored });
       },
       trace,
     }),
   ).rejects.toMatchObject({ code: "collect-credit-menu" });
   const http = lines.filter((line) => line["kind"] === "http");
   expect(http).toEqual([
-    expect.objectContaining({
-      op: "login",
-      path: "/iss-pc/member/mypage/mypage.html",
-      status: 200,
-    }),
     expect.objectContaining({
       op: "collect-credit",
       path: "/iss-pc/member/details_inquiry/detailMenu.html",
@@ -117,6 +106,5 @@ test("each read request is a line under its stage, and no cookie value reaches o
   ]);
   const text = JSON.stringify(lines);
   expect(text).not.toContain(stored);
-  expect(text).not.toContain(issued);
   expect(text).not.toContain(reissued);
 });

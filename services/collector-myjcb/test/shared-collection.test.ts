@@ -635,7 +635,7 @@ describe("G1-15 shared mode writes once", () => {
     async (status) => {
       const data = new FakeR2Bucket();
       const collect = spyOn(collector, "collectConnection").mockResolvedValue(
-        connection("account-one", status),
+        connection("first-card", status),
       );
       const sinks = (["log", "error"] as const).map((level) =>
         spyOn(console, level).mockImplementation(() => {
@@ -644,14 +644,6 @@ describe("G1-15 shared mode writes once", () => {
       );
       const env = {
         COLLECTOR_SCHEMA_VERSION: schemaVersion,
-        MYJCB_CONNECTIONS_JSON: JSON.stringify([
-          {
-            connectionId: "account-one",
-            bootstrapMode: "password",
-            userId: "synthetic-user",
-            password: "synthetic-password",
-          },
-        ]),
         DATA: data,
       } as unknown as Env;
       try {
@@ -689,14 +681,6 @@ describe("G1-15 shared mode writes once", () => {
     const env = {
       COLLECTOR_SCHEMA_VERSION: schemaVersion,
       COLLECTION_TARGET: "shared",
-      MYJCB_CONNECTIONS_JSON: JSON.stringify([
-        {
-          connectionId: "account-one",
-          bootstrapMode: "password",
-          userId: "synthetic-user",
-          password: "synthetic-password",
-        },
-      ]),
       DATA: data,
       // No browser binding: the connection fails before any provider request,
       // which is the failed-run path.
@@ -733,14 +717,13 @@ describe("G1-15 shared mode writes once", () => {
       expect(read.manifest.safeErrorCode).toBe("login");
       expect(read.manifest.units).toEqual([
         {
-          unitKey: "account-one",
+          unitKey: "first-card",
           unitKind: "connection",
           artifactCount: 0,
           coverageStatus: "unknown",
           safeErrorCode: "login",
         },
       ]);
-      expect(JSON.stringify(records)).not.toContain("synthetic-password");
     } finally {
       spies.forEach((spy) => spy.mockRestore());
     }
