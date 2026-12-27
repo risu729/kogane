@@ -8,7 +8,7 @@
 // 3. Every change kind the lifecycle plans (the confirmation page's
 //    `command.*` operations: card settlement accept, withdraw and reject, the
 //    ownership review, identity) is one `kogane_command_plan` accepts and one
-//    `kogane_command_approve` and `.commit` decide, so guard 1's `command.*`
+//    `kogane_command_approve` and `_commit` decide, so guard 1's `command.*`
 //    entries cover every kind a screen can decide. It runs the gates
 //    themselves (the App's decision capability, the delegated envelope, the
 //    Processor's command route and the writer's family check), never a list

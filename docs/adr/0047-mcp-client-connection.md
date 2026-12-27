@@ -564,7 +564,7 @@ had `.`, so `kogane.context.open` is `kogane_context_open`.
   new names. The MCP naming guidance allows a dot, but not every client
   follows it: Cursor also
   [refuses dots and accepts `-`](https://forum.cursor.com/t/cursor-incorrectly-filters-out-mcp-tool-names-containing-dots-and-hyphens-despite-being-valid-per-mcp-spec/157635)
-  (its staff, 2026-04-14).
+  (a reply there, 2026-04-14).
 - `-` stays (`kogane_card-settlements_read`): tools of other servers in the
   same Portal have one and were not refused.
 - The operation names keep their dots. The audit log stores them and

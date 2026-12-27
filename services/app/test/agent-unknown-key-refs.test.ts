@@ -2,7 +2,7 @@
 // refusal's refs, so a caller can see which key it sent that no tool reads.
 // The key is the caller's own text: a refusal names at most ten such keys,
 // each cut to its first 64 UTF-16 code units, on every tool that names them,
-// over both `/api/agent/v1/<tool>` and `/mcp`. Synthetic keys only.
+// over both `/api/agent/v1/<operation>` and `/mcp`. Synthetic keys only.
 import { toolName } from "../../../packages/application/src/index";
 import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";

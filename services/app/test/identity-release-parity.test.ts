@@ -1,6 +1,6 @@
 // ADR 0081 point 2: an override release with nothing left to release gets the
 // same refusal, code and refs, on the page's path (`/api/command/v1/*`) and
-// over MCP (`kogane_command_approve` and `.commit`), at approve and at
+// over MCP (`kogane_command_approve` and `_commit`), at approve and at
 // commit, and a release whose override another release ends between its
 // commit's reads and its batch gets the same `stale_context` on both. Both
 // adapters forward to the Processor's one command route, which runs `approve`

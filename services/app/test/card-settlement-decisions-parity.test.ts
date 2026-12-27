@@ -2,7 +2,7 @@
 // decisions — card settlement accept, withdraw and reject, and the ownership
 // review it plans first — also work over MCP, through the same change
 // lifecycle. The page posts to `/api/command/v1/*`; an MCP client calls
-// `kogane_command_plan`, `.simulate`, `.approve` and `.commit`. Both are
+// `kogane_command_plan`, `_simulate`, `_approve` and `_commit`. Both are
 // adapters that forward to the Processor's one command route, which runs the
 // `packages/application` plan, simulate, approve and commit services; neither
 // adapter writes a decision itself.

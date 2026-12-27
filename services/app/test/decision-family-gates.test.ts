@@ -1,4 +1,4 @@
-// `kogane_command_approve` and `.commit` derive the capability a plan's kind
+// `kogane_command_approve` and `_commit` derive the capability a plan's kind
 // needs from `DECISION_FAMILIES` instead of three spelled-out comparisons.
 // This freezes the function it replaced and proves the derived one answers
 // exactly as before for every change kind, malformed kinds, and both tools.

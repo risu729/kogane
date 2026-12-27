@@ -445,6 +445,14 @@ describe("the operations routes (ui)", () => {
     ]);
   });
 
+  it("an agent path that spells the tool, not its operation, is 404 and unrecorded", async () => {
+    for (const rest of ["store_read", "kogane_store_read", "kogane.store.read"]) {
+      const answer = await call(`/api/agent/v1/${rest}`, { subject: AGENT, body: {} });
+      expect(answer.response.status, rest).toBe(404);
+      expect(await recordsOf(answer.requestId), rest).toEqual([]);
+    }
+  });
+
   it("a percent-encoded spelling of a route is 404 and stores nothing, so no request goes unrecorded", async () => {
     // The path that names the operation and the path that runs it are one
     // path: a spelling the operation classifier does not know is never served.

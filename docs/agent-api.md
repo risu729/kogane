@@ -162,8 +162,8 @@ and an eighth while it serves the reconstructed state, one implementation each
 `kogane_card-settlements_ownership`, `kogane_audit_search`, `kogane_audit_get`)
 are reachable both ways too; the dated reported state's read
 (`kogane_reported-state_read`) is served on the same condition as the eighth,
-the five card settlement reads (`kogane_card-settlements_read`, `.statements`,
-`.ownership`, `.unmatched` and `.debit-accounts`) while
+the five card settlement reads (`kogane_card-settlements_read`, `_statements`,
+`_ownership`, `_unmatched` and `_debit-accounts`) while
 `cardSettlementReconciliation` is, and each is listed only to a grant its
 service would answer, which the whole-store grant always is
 ([below](#instrument-coverage),
@@ -2330,7 +2330,7 @@ whatever their cursor kind:
 Converted in slice S1: `kogane_identity_read`, `kogane_events_read`,
 `kogane_reports_read` (list), `kogane_evidence_read` (runs, artifacts),
 `kogane_reported-holdings-change_read` (summary),
-`kogane_card-settlements_read`, `.statements` and `.unmatched`,
+`kogane_card-settlements_read`, `_statements` and `_unmatched`,
 `kogane_purchases_explain` (`view: events` and `lines`),
 `kogane_ops_operation_list`, `kogane_audit_search` and
 `kogane_schedules_maintenance_read` (summary), with their routes. Each keeps its
@@ -2927,7 +2927,7 @@ What another tool set (maintenance, #560; operation tracking, #544) relies on:
   digits, `_` and `-`
   ([ADR 0047, amendment 2026-12-27](adr/0047-mcp-client-connection.md#amendment-tool-names-without-dots-2026-12-27)).
   The operation name keeps its dots: the audit log stores it, and the HTTP
-  route is `/api/agent/v1/<operation>`.
+  route, where a tool has one, is `/api/agent/v1/<operation>`.
 
 - **Registration.** A tool is a closed JSON Schema definition appended to the
   list `agentApi` hands `handleMcp` (`src/agent-api.ts`), and a branch in the
@@ -2948,7 +2948,7 @@ What another tool set (maintenance, #560; operation tracking, #544) relies on:
   | `kogane_schedules_read`, `kogane_schedules_maintenance_read`, `kogane_schedules_lease_release`, `kogane_schedules_maintenance_update`                                                                                                                                                                                                          | `SCHEDULES_ENABLED` off                          | `unknown_tool`                     |
   | `kogane_schedules_maintenance_update`                                                                                                                                                                                                                                                                                                          | `SCHEDULES_ENABLED` on, no Processor binding     | `403 schedules_disabled`           |
   | `kogane_schedules_job_update`                                                                                                                                                                                                                                                                                                                  | `SCHEDULES_ENABLED` off, or no Processor binding | `403 schedules_disabled`           |
-  | `kogane_command_plan`, `.simulate`, `.operation.get`, `.approve`, `.commit`                                                                                                                                                                                                                                                                    | `COMMANDS_ENABLED` off                           | `403 commands_disabled`            |
+  | `kogane_command_plan`, `_simulate`, `_operation_get`, `_approve`, `_commit`                                                                                                                                                                                                                                                                    | `COMMANDS_ENABLED` off                           | `403 commands_disabled`            |
   | the same five                                                                                                                                                                                                                                                                                                                                  | `COMMANDS_ENABLED` on, no Processor binding      | `503 command_executor_unavailable` |
 
   Every other tool has no switch: it is listed and dispatched on every

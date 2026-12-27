@@ -6,7 +6,7 @@ import type { ScopeSet } from "../grants.ts";
 /**
  * The change-kind families (a kind's prefix before its first dot) an MCP
  * client may plan, approve and commit. The one list every gate reads: the
- * App's `kogane_command_approve`/`.commit` capability, the delegated
+ * App's `kogane_command_approve`/`_commit` capability, the delegated
  * execution envelope's `commandFamilies`, and the Processor's command route
  * all derive from it, so a family is decidable everywhere or nowhere.
  */
