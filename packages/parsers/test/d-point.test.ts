@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { coverageClaimViolations, snapshotEligibility } from "../../domain/src/coverage.ts";
 import { readDPointBalance, readDPointHistory } from "../../domain/src/d-point.ts";
 import { resolveMetric } from "../../domain/src/metrics.ts";

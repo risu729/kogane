@@ -2,7 +2,7 @@
 // emits typed issues and one container coverage claim, and its observations
 // and warning strings are byte-identical to the pre-change parser output
 // frozen in fixtures/coverage-contract/expected.json.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {

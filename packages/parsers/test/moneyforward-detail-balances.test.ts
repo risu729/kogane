@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { moneyForwardDetailBalances as parser } from "../src/parsers/moneyforward-detail-balances.ts";
 import type { ArtifactMeta } from "../src/types.ts";

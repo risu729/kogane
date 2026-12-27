@@ -11,7 +11,7 @@ import { sonyBankDocumentMetadata } from "../src/parsers/sony-document-metadata.
 // classification, the status vocabulary, the provider link fields) must be
 // what the registry states. Only shapes and closed classifications are
 // compared, never an id or a provider value.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";

@@ -4,11 +4,11 @@
     "module": "ESNext",
     "allowImportingTsExtensions": true,
     "lib": ["ES2022", "WebWorker"],
-    "types": ["bun"],
+    "types": ["node"],
     "noEmit": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
 }

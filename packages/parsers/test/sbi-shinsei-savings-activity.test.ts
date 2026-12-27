@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { sbiShinseiSavingsActivity as parser } from "../src/parsers/sbi-shinsei-savings-activity.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 import { FIXTURES_ROOT } from "./fixture-root.ts";

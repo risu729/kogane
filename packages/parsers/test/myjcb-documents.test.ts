@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { creditExportBytes } from "./myjcb-document-fixture.ts";
 import { myJcbDocuments } from "../src/parsers/myjcb-documents.ts";
 import { validateMyJcbCreditExport } from "../../domain/src/myjcb-statement-export.ts";

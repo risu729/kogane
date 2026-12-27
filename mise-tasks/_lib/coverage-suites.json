@@ -71,7 +71,7 @@
   },
   {
     "workspace": "packages/parsers",
-    "suite": "bun",
+    "suite": "vitest-node",
     "partition": "checks"
   },
   {

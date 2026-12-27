@@ -3,7 +3,7 @@
 // transformation. These tests are the CI half of the rule migration 0028
 // enforces in the schema: the same parser name and version may never carry
 // two different code digests.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { PARSERS, PARSER_CODE_DIGESTS, PARSER_DIGESTS } from "../src/parsers/registry.ts";
 import {
   computeParserDigests,

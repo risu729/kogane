@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { vpassBenefitProgress } from "../src/parsers/vpass-benefit.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 import { benefitCapture } from "./fixtures/vpass-credit.ts";

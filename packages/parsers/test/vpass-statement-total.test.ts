@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { ArtifactMeta, BalanceObservation } from "../src/types.ts";
 import { vpassStatementPage } from "../src/parsers/vpass.ts";
 import { FIXTURES_ROOT } from "./fixture-root.ts";

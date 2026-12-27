@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { sbiAccountAssetsHistory as parser } from "../src/parsers/sbi-account-assets-history.ts";
 import { PARSERS } from "../src/parsers/registry.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { coverageClaimViolations } from "../../domain/src/coverage.ts";
 import { cardUseNotice } from "../src/parsers/card-use-notice.ts";
 import { PARSERS } from "../src/parsers/registry.ts";

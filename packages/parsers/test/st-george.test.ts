@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { parseStGeorgeSnapshot, type StGeorgeSnapshot } from "../src/st-george-contract.ts";
 import { stGeorgeBalances, stGeorgeTransactions } from "../src/parsers/st-george.ts";
 import { coverageClaimViolations } from "../../domain/src/coverage.ts";

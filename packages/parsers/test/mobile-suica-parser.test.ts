@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mobileSuicaSfHistory } from "../src/parsers/mobile-suica-sf-history.ts";

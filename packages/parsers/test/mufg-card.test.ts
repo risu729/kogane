@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import type { ArtifactMeta, Parser } from "../src/types.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import { mufgCardOverview, mufgCardConfirmedUsage } from "../src/parsers/mufg-card.ts";
