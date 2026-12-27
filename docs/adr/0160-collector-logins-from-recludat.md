@@ -215,9 +215,9 @@ The owner approved the deletion of the old logins on 2026-12-27 at 03:59 UTC.
 Those of eleven Workers were deleted at 04:02 UTC, each after a successful run
 through Recludat: PRESTIA, GLOBAL PASS, Vpass, Mizuho Bank, Sony Bank, SBI
 Shinsei Bank, St.George, Money Forward, SBI Securities, Mobile Suica and MyJCB.
-SBI VC Trade's `PASSKEY_CREDENTIAL` and SMBC Direct's `SMBC_CREDENTIAL_JSON`
-are covered by the same approval and go after their first sign-in through
-Recludat.
+SBI VC Trade's was deleted at 09:35 UTC, after its first sign-in through
+Recludat at 09:15 UTC. SMBC Direct's `SMBC_CREDENTIAL_JSON` is covered by the
+same approval and goes after that collector's first sign-in through Recludat.
 
 A rollback or revert of a collector to a version from before its move can no
 longer sign in, because the login is gone from the Worker. Fix the collector
