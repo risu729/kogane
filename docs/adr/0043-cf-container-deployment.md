@@ -272,6 +272,12 @@ more. The container image is the one that was checked. The earlier container
 stays deployed and stands aside for each run, so a revert of the pull request is
 enough to go back.
 
+### SBI Shinsei: switch
+
+The same step for `SbiShinseiCollector`, whose relay leads to the five hosts of
+a collection. It followed three days of GLOBAL PASS collections in the new
+container.
+
 ### Release guard
 
 `cf-container-release.mjs` assumed one `default` application with a known ID per

@@ -17,9 +17,13 @@ let handoff = "";
 let fetchCalls = 0;
 let destroyFails = false;
 let standAsideFails = false;
-let relayUrl = "";
-let handedCredential = "";
 let bucket = new FakeR2Bucket();
+let startFails = false;
+let stubs = 0;
+let collectBody: { credentialJson: string; relayUrl: string; relayToken?: string } = {
+  credentialJson: "",
+  relayUrl: "",
+};
 let fetchFails = false;
 let destroyCalls = 0;
 let responseStatus = 200;
@@ -28,43 +32,51 @@ let dropRequest: (error: Error) => void = () => undefined;
 let lease: ReturnType<typeof leaseLostBy> | undefined;
 mock.module("@cloudflare/containers", () => ({
   Container: FakeContainer,
+  // The container that collected before only stands aside.
   getContainer: (_: unknown, name: string) => ({
-    beginRun: async (run: ContainerRun) => {
-      containerCalls.push([name, "begin", run]);
-    },
-    fetch: async (request: Request) => {
-      fetchCalls++;
-      containerCalls.push([name, "fetch", request.headers.get(CONTAINER_RUN_HEADER)]);
-      if (lease) {
-        const answer = new Promise<Response>((_resolve, reject) => {
-          dropRequest = reject;
-        });
-        lease.beat();
-        return answer;
-      }
-      ({ relayUrl, credentialJson: handedCredential } = (await request.json()) as {
-        relayUrl: string;
-        credentialJson: string;
-      });
-      if (fetchFails) throw new Error("Bearer synthetic-secret");
-      return new Response(handoff, { status: responseStatus });
-    },
-    endRun: async (runId: string) => {
-      destroyCalls++;
-      containerCalls.push([name, "end", runId]);
-      dropRequest(new Error("synthetic connection loss"));
-      if (destroyFails) throw new Error("Bearer synthetic-secret");
-      return { destroyed: true };
+    standAside: async (run: ContainerRun) => {
+      containerCalls.push([name, "stand-aside", run]);
+      if (standAsideFails) throw new Error("Bearer synthetic-secret");
     },
   }),
 }));
-const { runCollection, SbiShinseiCollectorContainer } = await import("../src/worker");
+const managed = (name: string, options: unknown) => ({
+  beginRun: async (run: ContainerRun) => {
+    containerCalls.push([name, "begin", run, options]);
+    if (startFails) throw new Error("container_not_ready");
+  },
+  fetch: async (request: Request) => {
+    fetchCalls++;
+    containerCalls.push([name, "fetch", request.headers.get(CONTAINER_RUN_HEADER)]);
+    if (lease) {
+      const answer = new Promise<Response>((_resolve, reject) => {
+        dropRequest = reject;
+      });
+      lease.beat();
+      return answer;
+    }
+    collectBody = (await request.json()) as typeof collectBody;
+    if (fetchFails) throw new Error("Bearer synthetic-secret");
+    return new Response(handoff, { status: responseStatus });
+  },
+  endRun: async (runId: string) => {
+    destroyCalls++;
+    containerCalls.push([name, "end", runId]);
+    dropRequest(new Error("synthetic connection loss"));
+    if (destroyFails) throw new Error("Bearer synthetic-secret");
+    return { destroyed: true };
+  },
+});
+const { COLLECTION_HOSTS, runCollection, SbiShinseiCollectorContainer } =
+  await import("../src/worker");
 afterEach(() => {
   containerCalls = [];
   lease?.spy.mockRestore();
   lease = undefined;
   destroyFails = false;
   standAsideFails = false;
+  startFails = false;
+  stubs = 0;
   fetchCalls = 0;
   fetchFails = false;
   destroyCalls = 0;
@@ -105,12 +117,10 @@ async function trigger(loggingFails = false, inventoryFails = false, bindings: o
       COLLECTOR_SCHEMA_VERSION: "sbi-shinsei-worker-poc-v1",
       COLLECTOR_CONTAINER: {},
       COLLECTOR: {
-        getByName: (name: string, options: unknown) => ({
-          standAside: async (run: ContainerRun) => {
-            containerCalls.push([name, "stand-aside", run, options]);
-            if (standAsideFails) throw new Error("Bearer synthetic-secret");
-          },
-        }),
+        getByName: (name: string, options: unknown) => {
+          stubs++;
+          return managed(name, options);
+        },
       },
       DATA: data,
     } as unknown as Env);
@@ -214,7 +224,9 @@ describe("Shinsei Worker failure logging", () => {
       phase: "collection",
       diagnostics: { stage: "security-connect-timeout", authenticationAttempted: true },
     });
-    expect(new URL(relayUrl).searchParams.get("runId")).toBe(result.runId);
+    // The internal relay: nothing outside the container reaches it, so no token.
+    expect(collectBody.relayUrl).toBe(`ws://relay.internal/tcp?runId=${result.runId}`);
+    expect(collectBody).not.toHaveProperty("relayToken");
     expect(JSON.stringify(logs)).not.toContain("synthetic-secret");
     const manifest = JSON.parse(new TextDecoder().decode(stored.at(-1)!.body));
     expect(manifest.failures[0].message).toBe("collector_request_failed");
@@ -375,7 +387,7 @@ describe("the login comes from Recludat (ADR 0160)", () => {
   test("the container gets the branch, the account number and the password of the saved login", async () => {
     responseStatus = 503;
     const { logs } = await trigger();
-    expect(JSON.parse(handedCredential)).toEqual({
+    expect(JSON.parse(collectBody.credentialJson)).toEqual({
       branchNumber: "012",
       accountNumber: "0345678",
       powerDirectPassword: "synthetic-secret",
@@ -430,28 +442,55 @@ describe("the container belongs to the run that holds the lease", () => {
     const { result } = await trigger();
     const { startedAt } = (containerCalls[1] as [string, string, ContainerRun])[2];
     expect(Date.parse(startedAt)).toBeGreaterThanOrEqual(before);
-    const name = "sbi-shinsei-collection";
+    const name = "sbi-shinsei";
     expect(containerCalls).toEqual([
-      // Never a browser in both containers: the managed one is stopped first.
-      [
-        "sbi-shinsei",
-        "stand-aside",
-        { runId: result.runId, startedAt },
-        { locationHint: "apac-ne" },
-      ],
-      [name, "begin", { runId: result.runId, startedAt }],
+      // Never a browser in both containers: the earlier one is stopped first.
+      ["sbi-shinsei-collection", "stand-aside", { runId: result.runId, startedAt }],
+      [name, "begin", { runId: result.runId, startedAt }, { locationHint: "apac-ne" }],
       [name, "fetch", result.runId],
       [name, "end", result.runId],
     ]);
   });
 
-  test("a managed container that cannot be stopped fails the run before any login", async () => {
+  test("an earlier container that cannot be stopped fails the run before any login", async () => {
     standAsideFails = true;
     const { result, logs } = await trigger();
     expect(result.status).toBe("failed");
     expect(containerCalls.map((call) => (call as unknown[])[1])).toEqual(["stand-aside", "end"]);
-    expect(JSON.stringify(logs)).toContain("stand-aside-failed");
+    expect(JSON.stringify(logs)).toContain("sbi-shinsei-container-stand-aside-failed");
     expect(JSON.stringify(logs)).not.toContain("synthetic-secret");
+  });
+
+  test("a container that does not start fails the run before any login, and says why", async () => {
+    startFails = true;
+    const { result, logs } = await trigger();
+    expect(result.status).toBe("failed");
+    expect(containerCalls.map((call) => (call as unknown[])[1])).toEqual([
+      "stand-aside",
+      "begin",
+      "end",
+    ]);
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        event: "sbi-shinsei-stage",
+        stage: "container-start",
+        outcome: "failed",
+        code: "container_not_ready",
+      }),
+    );
+  });
+
+  test("the end takes a stub of its own", async () => {
+    responseStatus = 503;
+    await trigger();
+    expect(stubs).toBe(2);
+  });
+
+  test("the relay and the container's own proxy admit the same hosts", async () => {
+    const server = await Bun.file(`${import.meta.dir}/../container/server.mjs`).text();
+    const list = /const PROXY_HOSTS = new Set\(\[([^\]]*)\]\)/u.exec(server)![1]!;
+    const hosts = [...list.matchAll(/"([^"]+)"/gu)].map((match) => match[1]!);
+    expect(hosts.sort()).toEqual([...COLLECTION_HOSTS].sort());
   });
 
   test("a run that loses its lease ends its container while the request still waits", async () => {

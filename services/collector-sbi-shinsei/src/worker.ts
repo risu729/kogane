@@ -6,6 +6,7 @@ import {
   type ContainerRun,
 } from "../../../packages/collection/src/container-run";
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
+import { MANAGED_RELAY_HOST } from "../../../packages/collection/src/managed-check";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   CollectionLeaseAbort,
@@ -45,24 +46,33 @@ import { describeArtifact, runPrefix } from "./storage";
 import { startTcpRelay } from "./tcp-relay";
 import type { CollectionFailure, CollectionManifest, CollectionResult, RawArtifact } from "./types";
 const MAX_CONTAINER_RESPONSE_BYTES = 10 * 1024 * 1024;
-const RELAY_HOSTS = new Set([
+/** Every host a collection reaches. */
+export const COLLECTION_HOSTS = [
   "bk.web.sbishinseibank.co.jp",
   "www.sbishinseibank.co.jp",
   "distribute.cafisbrain.com",
   "diproxy.cafisbrain.com",
   "platform-websdk.transmitsecurity.io",
-]);
-/** This Worker's own public host, the only one a relay check may reach. */
-export const OWN_HOST = "kogane-sbi-shinsei-collector-poc.takuanimal.workers.dev";
-/** One container for the source, so a run finds and ends what an interrupted one left. */
+];
+const RELAY_HOSTS = new Set(COLLECTION_HOSTS);
+/** The name of the container that collected before. */
 const CONTAINER_ID = "sbi-shinsei-collection";
+/** One container for the source, so a run finds and ends what an interrupted one left. */
+const MANAGED_CONTAINER_ID = "sbi-shinsei";
+/** Its relay: a host that only the container's own Worker answers. */
+const INTERNAL_RELAY_URL = `ws://${MANAGED_RELAY_HOST}/tcp`;
 /**
- * The container that will take over the collection (`managed.ts`, ADR 0043,
- * amendment of 2026-12-24). It has no region constraint; this only asks for one.
+ * The container that collects (`managed.ts`, ADR 0043, amendment of
+ * 2026-12-24). It has no region constraint; this only asks for one.
  */
-export function managedContainer(env: Env) {
-  return env.COLLECTOR.getByName("sbi-shinsei", { locationHint: "apac-ne" });
+function managedContainer(env: Env) {
+  return env.COLLECTOR.getByName(MANAGED_CONTAINER_ID, { locationHint: "apac-ne" });
 }
+/**
+ * The container that collected before (application
+ * `kogane-sbi-shinsei-collector-poc-sbishinseicollectorcontainer`). It only
+ * stands aside, until its removal.
+ */
 export class SbiShinseiCollectorContainer extends Container<Env> {
   override defaultPort = 8080;
   override requiredPorts = [8080];
@@ -81,7 +91,7 @@ export class SbiShinseiCollectorContainer extends Container<Env> {
     if (replaced)
       emitDiagnostic("warn", { event: "sbi-shinsei-container-replaced", runId: run.runId });
   }
-  /** Stops the container for a run that collects through the managed one. */
+  /** Stops the container for a run, which collects through the managed one. */
   async standAside(run: ContainerRun): Promise<void> {
     await this.#owner.standAside(run);
   }
@@ -155,8 +165,11 @@ export async function runCollection(
     const collected: RawArtifact[] = [];
     const failures: CollectionFailure[] = [];
     let usageChecks: CollectorOutput["usageChecks"] = [];
-    const container = getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID);
-    endOnAbort(signal, () => container.endRun(runId));
+    const container = managedContainer(env);
+    // Each end takes a stub of its own: one whose call failed, for example
+    // because the object restarted, may not work again.
+    const endRun = () => managedContainer(env).endRun(runId);
+    endOnAbort(signal, endRun);
     let stage = "credential-validation";
     try {
       stage = "report-inventory";
@@ -186,11 +199,13 @@ export async function runCollection(
                 // Never a browser in both containers: this fails the run before a
                 // login if the other one cannot be stopped (ADR 0085).
                 try {
-                  await managedContainer(env).standAside({ runId, startedAt });
+                  await getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID).standAside({
+                    runId,
+                    startedAt,
+                  });
                 } catch (error) {
                   emitDiagnostic("error", {
-                    event: "sbi-shinsei-managed-container",
-                    phase: "stand-aside-failed",
+                    event: "sbi-shinsei-container-stand-aside-failed",
                     runId,
                     ...safeErrorDetails(error),
                   });
@@ -201,7 +216,7 @@ export async function runCollection(
               });
               signal.throwIfAborted();
               stage = "container-request";
-              const relayUrl = new URL(env.RELAY_PUBLIC_URL);
+              const relayUrl = new URL(INTERNAL_RELAY_URL);
               relayUrl.searchParams.set("runId", runId);
               const response = await diagnostic.step(stage, async () => {
                 const response = await container.fetch(
@@ -214,7 +229,6 @@ export async function runCollection(
                     body: JSON.stringify({
                       credentialJson,
                       storedReportPeriods: knownReports,
-                      relayToken: requiredSecret(env.RELAY_TOKEN, "RELAY_TOKEN"),
                       relayUrl: relayUrl.href,
                     }),
                   }),
@@ -289,7 +303,7 @@ export async function runCollection(
         collectionFailed: failures.length > 0,
       });
       try {
-        const { destroyed } = await diagnostic.step("teardown", () => container.endRun(runId));
+        const { destroyed } = await diagnostic.step("teardown", endRun);
         emitDiagnostic("log", {
           event: "sbi-shinsei-container-destroyed",
           runId,
@@ -459,10 +473,6 @@ async function validRelayBearer(request: Request, expected: string | undefined):
 }
 interface VpcNetworkBinding extends Fetcher {
   connect(address: SocketAddress | string, options?: SocketOptions): Socket;
-}
-function requiredSecret(value: string | undefined, name: string): string {
-  if (!value) throw new Error(`Missing Worker secret: ${name}`);
-  return value;
 }
 
 /** Private service-binding collection; public HTTP cannot invoke collection. */

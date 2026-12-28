@@ -1,15 +1,12 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker, { alarmCollection } from "./worker";
-import { checkRelayAfter } from "./managed";
 import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
 import { runCollectorOperation } from "../../../packages/collection/src/operation-rpc";
 export class ScheduledCollection extends WorkerEntrypoint<Env> {
   async runScheduled(cron: string, scheduledTime: number): Promise<ScheduledResult> {
     if (!["0 21 * * *"].includes(cron) || !Number.isSafeInteger(scheduledTime) || scheduledTime < 0)
       return { status: "failed", runIds: [], failureCode: "invalid_schedule" };
-    const result = await alarmCollection(this.env, cron, scheduledTime);
-    checkRelayAfter(result, this.env, this.ctx);
-    return result;
+    return alarmCollection(this.env, cron, scheduledTime);
   }
   /**
    * One accepted operations-API request for this collector's connection

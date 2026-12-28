@@ -270,12 +270,14 @@ describe("G1-01/G1-02 persisting a run", () => {
 let handoff = "";
 mock.module("@cloudflare/containers", () => ({
   Container: FakeContainer,
-  getContainer: () => ({
-    beginRun: async () => {},
-    fetch: async () => new Response(handoff, { status: 200 }),
-    endRun: async () => ({ destroyed: true }),
-  }),
+  // The container that collected before only stands aside.
+  getContainer: () => ({ standAside: async () => undefined }),
 }));
+const container = {
+  beginRun: async () => {},
+  fetch: async () => new Response(handoff, { status: 200 }),
+  endRun: async () => ({ destroyed: true }),
+};
 const { runCollection } = await import("../src/worker");
 
 async function trigger(target: string | undefined) {
@@ -327,7 +329,7 @@ async function trigger(target: string | undefined) {
       COLLECTOR_SCHEMA_VERSION: "sbi-shinsei-worker-poc-v1",
       ...(target === undefined ? {} : { COLLECTION_TARGET: target }),
       COLLECTOR_CONTAINER: {},
-      COLLECTOR: { getByName: () => ({ standAside: async () => undefined }) },
+      COLLECTOR: { getByName: () => container },
       DATA: data,
       SNAPSHOTS: {
         put: async (key: string, value: string | Uint8Array, options: R2PutOptions) => {

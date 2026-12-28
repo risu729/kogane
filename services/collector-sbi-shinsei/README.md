@@ -10,22 +10,20 @@ existing Kogane collectors.
 ## Runtime profile
 
 - **Browser: entire collection.** Each run starts one Cloudflare Container
-  (`SbiShinseiCollectorContainer`, `basic` instance, at most 2 instances, APAC;
-  `wrangler.jsonc`) from the Playwright base image in
-  [`Dockerfile`](Dockerfile). Inside it, headed Google Chrome Stable (pinned in
-  `container/chrome-manifest.json`) runs under Xvfb and Playwright attaches over
-  CDP (`container/browser-launch.mjs`, `container/server.mjs`). A second
-  container class is deployed but does not collect yet; see
-  [The managed container](#the-managed-container).
+  (`SbiShinseiCollector`, `basic` instance; `wrangler.jsonc`, see
+  [The managed container](#the-managed-container)) from the Playwright base
+  image in [`Dockerfile`](Dockerfile). Inside it, headed Google Chrome Stable
+  (pinned in `container/chrome-manifest.json`) runs under Xvfb and Playwright
+  attaches over CDP (`container/browser-launch.mjs`, `container/server.mjs`).
 - In the browser: CAFIS generation, the bank page's own form and `login()`,
   login Authorization/CSRF and every read, within one page. Login rebuilt with
   direct `fetch` returned HTTP 403 where the page's own login returned 200
   (see the limitations below). Direct HTTP transport is refused even for
   production routes; there is no handoff to Worker `fetch`.
 - Outside the browser: the Worker starts the Container, hands it the
-  credential and a relay token, relays its port-443 CONNECT traffic for five
-  allowlisted hosts through the authenticated `/tcp` WebSocket and the `MESH`
-  VPC network binding (TAMIA tunnel), validates the single JSON handoff and
+  credential, relays its port-443 CONNECT traffic for five allowlisted hosts
+  through an internal WebSocket (`relay.internal`) and the `MESH` VPC network
+  binding (TAMIA tunnel), validates the single JSON handoff and
   writes R2 (`src/worker.ts`). The Worker is placed in `aws:ap-northeast-1`.
 - Execution: entrypoint `src/schedule-entrypoint.ts`, whose
   `ScheduledCollection.runScheduled` accepts only the `sbi-shinsei` alarm job's
@@ -34,12 +32,13 @@ existing Kogane collectors.
   holds the `sbi-shinsei` execution lease (`withCollectionLease` in
   `src/worker.ts`, D1 `SCHEDULE_DB`) and writes shared DATA
   (`kogane-raw-evidence`) with the terminal last (`src/shared-collection.ts`).
-  All runs use one Container instance, `sbi-shinsei-collection`, which belongs
-  to one run at a time
+  All runs use one Container instance, `sbi-shinsei`, which belongs to one run
+  at a time
   ([ADR 0085](../../docs/adr/0085-collection-lease-heartbeat.md#amendment-2026-12-24-a-container-belongs-to-one-run)):
   a run destroys what an interrupted run left before it starts its own
-  container, ends only its own, and ends it at once when it loses its lease. The
-  Container sleeps after 30 seconds idle. There is no Cron Trigger.
+  container, ends only its own, and ends it at once when it loses its lease. A
+  Container no run ends stops when its Durable Object goes idle, at the latest
+  by a 15-minute alarm. There is no Cron Trigger.
 - Retries and budgets: credentials are not retried; the Container is stopped
   after success, refusal or an unknown response. `wrangler.jsonc` sets no
   `limits`; the CPU, subrequest and Container budgets in effect are not
@@ -289,7 +288,8 @@ is asked again once after 60 seconds, so the read can take up to 3 minutes. When
 the login cannot be read, the run ends with its `login-*` code before a
 container starts.
 
-The Worker's one secret is `RELAY_TOKEN`; its source is GitHub
+The Worker's one secret is `RELAY_TOKEN`, used only for the earlier container's
+public relay; its source is GitHub
 ([Worker secrets](../../docs/ci-cd.md#worker-secrets)). Keep its value out of
 the repository, `.dev.vars`, logs and PRs.
 
@@ -372,7 +372,7 @@ active to retain live-verification results.
   read);
 - (the old dedicated source R2 bucket was deleted on 2026-09-13; keep shared
   DATA because other collectors and the Processor also use it);
-- Container application and image revisions;
+- both Container applications and their image revisions;
 - VPC binding configuration specifying TAMIA's `tunnel_id` directly;
 - local Docker test container/image (remove after verification).
 
@@ -438,8 +438,10 @@ The outcome counts add up to `connects`. Run
 for loopback WebSocket tests of normal closure, delayed handshakes, shutdown,
 and timeout fallback; these require only the root dev dependency.
 
-Container lifecycle hooks retain bounded exit codes and fixed stop/error
-reasons. HTTP 500 diagnostics distinguish the SDK's startup,
+A container that did not start leaves its reason in the `code` of the failed
+`container-start` stage, for example `container_not_ready`. Of the container
+that collected before: lifecycle hooks retain bounded exit codes and fixed
+stop/error reasons, and HTTP 500 diagnostics distinguish the SDK's startup,
 disconnected-transport and proxy-error envelopes using a maximum 2 KiB,
 one-second read; response text is discarded. Unknown or unreadable responses
 stay unclassified. A 500 alone does not prove that the Node process crashed;
@@ -482,26 +484,32 @@ excluded from diagnostics.
 
 ### The managed container
 
-Cloudflare deprecated the scheduling policy of the container that collects. Its
-replacement, `SbiShinseiCollector` in `src/managed.ts` (application
-`kogane-sbi-shinsei-collector`), is deployed beside it and does not collect yet
+`SbiShinseiCollector` in `src/managed.ts` (application
+`kogane-sbi-shinsei-collector`) runs every collection. Its Durable Object starts
+the container itself, without the `@cloudflare/containers` SDK
 ([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)).
-It runs the same image without Internet access. The internal host
-`relay.internal` leads to the `SbiShinseiRelay` entrypoint, which opens the same
-tunnel to TAMIA as the public `/tcp` route without a token and for now admits
-one host, this Worker's own, so the container cannot reach the bank.
+The container has no Internet access. The internal host `relay.internal` leads
+to the `SbiShinseiRelay` entrypoint, which opens the tunnel to TAMIA for the
+five hosts of a collection. It needs no token, because only this container is
+given it.
 
-After each run that was stored it is started, lets the collection's own Chrome
-open this Worker's `/health` through that relay (`POST /relay-check` in the
-container), and is stopped. One `sbi-shinsei-managed-check` line gives the
-`outcome` (`ok`, or `failed` with the `stage`), the times, the platform's
-location codes, the image digest, and the Worker's and the Durable Object's
-versions. `sbi-shinsei-managed-container` lines record each start, exit and
-forced stop. A collection first makes this container stand aside and fails
-without a login if that is not possible; a stored alarm stops one that has run
-for 15 minutes.
+`sbi-shinsei-managed-container` lines record each start (time, location codes
+and image digest), exit and forced stop. A stored alarm stops a container that
+has run for 15 minutes, also when its Durable Object restarted in between.
+
+The container that collected before (`SbiShinseiCollectorContainer`) is still
+deployed, so that this release can be reverted. A run first makes it stand aside
+and fails without a login if that is not possible. Its removal takes the public
+`/tcp` route, `RELAY_PUBLIC_URL` and `RELAY_TOKEN` with it, and
+`POST /relay-check` in the container, which only the release before this one
+used.
 
 ### Verify the Container rollout before a manual smoke run
+
+This section describes the container that collected before; it applies again
+only after a revert. The managed container has no rollout: each run starts the
+image of the version its Durable Object runs, and its start line names the
+digest.
 
 A completed Worker deployment does not mean the Container image rollout has
 finished. A newly assigned Durable Object can receive an older prewarmed image
