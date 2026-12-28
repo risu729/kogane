@@ -1,7 +1,7 @@
 // Flag-don't-guess pins for the PayPay CSV parser (ADR 0004). The CSV
 // header is the documented export header the existing fixture uses; rows are
 // synthetic.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { paypayCsv } from "../src/parsers/paypay-csv.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 

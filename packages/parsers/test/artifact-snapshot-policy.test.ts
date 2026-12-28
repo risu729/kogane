@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
+import { expect, test } from "vitest";
+import { DatabaseSync } from "node:sqlite";
 import { ARTIFACT_SNAPSHOT_CONTAINERS, containerScopeKeySql } from "../src/snapshot-query.ts";
 import { containerScopeKey } from "../src/parsers/coverage.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
@@ -49,7 +49,7 @@ test("artifact-container policies match one registered parser and complete cover
 });
 
 test("SQL and parser scope keys agree when terminal-v1 omits the dataset", () => {
-  const db = new Database(":memory:");
+  const db = new DatabaseSync(":memory:");
   try {
     for (const dataset of [null, "mizuho-account-list-html"]) {
       const artifact = {
@@ -58,7 +58,7 @@ test("SQL and parser scope keys agree when terminal-v1 omits the dataset", () =>
         fetchUnitKey: "account-list",
       } as ArtifactMeta;
       const row = db
-        .query(`SELECT ${containerScopeKeySql("fa")} AS scope_key FROM
+        .prepare(`SELECT ${containerScopeKeySql("fa")} AS scope_key FROM
         (SELECT ? AS source_id, ? AS dataset, ? AS fetch_unit_key) fa`)
         .get(artifact.sourceId, dataset, artifact.fetchUnitKey!) as { scope_key: string };
       expect(row.scope_key).toBe(containerScopeKey(artifact));

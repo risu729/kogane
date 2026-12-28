@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { coverageClaimViolations, snapshotEligibility } from "../../domain/src/coverage.ts";
 import { transactionFamilyEntry } from "../../domain/src/event-families.ts";
 import { readMercariSalesHistory } from "../../domain/src/mercari.ts";

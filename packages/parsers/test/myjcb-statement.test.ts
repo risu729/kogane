@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { myJcbCreditLedger, myJcbCreditStatement } from "../src/parsers/myjcb.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 

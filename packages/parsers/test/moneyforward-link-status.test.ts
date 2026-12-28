@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { moneyForwardLinkStatus as parser } from "../src/parsers/moneyforward-link-status.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import type { ArtifactMeta, ParseIssue } from "../src/types.ts";

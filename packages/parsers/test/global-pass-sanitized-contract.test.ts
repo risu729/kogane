@@ -15,7 +15,7 @@
 // every `table`/`th`/`td`, which is all the parser reads. These tests pin that.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { sanitizeGlobalPassActivityHtml } from "../../../services/collector-globalpass/src/sanitize.ts";
 import { fixture } from "../../../services/collector-globalpass/test/activity-fixture.ts";
 import { globalPassActivity } from "../src/parsers/global-pass-activity-parser.ts";

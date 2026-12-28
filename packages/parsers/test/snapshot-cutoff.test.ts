@@ -2,7 +2,7 @@
 // snapshot CTE text retains its historical bytes apart from ADR 0109's closed
 // SBI partition alias; the option itself adds only the two cutoff clauses.
 import { createHash } from "node:crypto";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { withoutSbiLegacySnapshotPartition } from "./snapshot-partition-compatibility";
 import {
   CURRENT_SNAPSHOT,

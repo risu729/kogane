@@ -130,8 +130,10 @@
         "parse5": "8.1.1",
       },
       "devDependencies": {
-        "@types/bun": "1.5.0",
+        "@types/node": "26.6.12",
+        "@vitest/coverage-istanbul": "5.1.2",
         "typescript": "7.1.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/read-model": {

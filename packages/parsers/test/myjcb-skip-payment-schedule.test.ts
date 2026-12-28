@@ -1,7 +1,7 @@
 // `myjcb-skip-payment-schedule` 0.1.2 (ADR 0005 amendments e, f and k) on
 // synthetic pages only: the observed three-cell head is read, every other shape
 // is refused with a closed code, and nothing is a transaction or a balance.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { myJcbSkipPaymentSchedule } from "../src/parsers/myjcb-skip-payment-schedule.ts";
 import { SKIP_PAYMENT_SCHEDULE_PARSER_CODES } from "../src/parsers/myjcb-skip-payment-schedule.ts";
 import { PARSERS, PARSER_DIGESTS } from "../src/parsers/registry.ts";
@@ -314,7 +314,7 @@ describe("myjcb-skip-payment-schedule: the wrapped empty row (ADR 0005 amendment
     );
   });
 
-  test.each([
+  test.each<readonly [string, string]>([
     ...["detail-list-01", "head", "content", "item-cell", "cell", "w-100per"].map(
       (name) =>
         [

@@ -2,7 +2,7 @@
 // rules (ADR 0004: refuse rather than guess). Inputs are synthetic mutations
 // of the collector-shaped fixtures under
 // tests/fixtures/observation-pipeline/sbi-vc-trade; nothing is a provider value.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sbiVcCashBalances } from "../src/parsers/sbi-vc-cash-balances.ts";

@@ -6,7 +6,7 @@
 // synthetic: the shared anonymous fixture with its tables removed.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { globalPassActivity } from "../src/parsers/global-pass-activity-parser.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 import { FIXTURES_ROOT } from "./fixture-root.ts";

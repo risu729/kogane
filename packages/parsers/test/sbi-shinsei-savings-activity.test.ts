@@ -1,9 +1,12 @@
-import { expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test } from "vitest";
 import { sbiShinseiSavingsActivity as parser } from "../src/parsers/sbi-shinsei-savings-activity.ts";
 import type { ArtifactMeta } from "../src/types.ts";
+import { FIXTURES_ROOT } from "./fixture-root.ts";
 
-const file = `${import.meta.dir}/../../../tests/fixtures/observation-pipeline/sbi-shinsei-parser-boundaries/savings-activity.json`;
-const fixture = () => Bun.file(file).json();
+const file = join(FIXTURES_ROOT, "sbi-shinsei-parser-boundaries/savings-activity.json");
+const fixture = async () => JSON.parse(await readFile(file, "utf8"));
 const meta: ArtifactMeta = {
   id: 1,
   sourceId: "sbi-shinsei-bank",

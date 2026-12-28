@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { sonyBankRealisedGains } from "../src/parsers/sony-realised-gains";
 import type { ArtifactMeta } from "../src/types";

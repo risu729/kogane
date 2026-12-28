@@ -82,3 +82,22 @@ rejects a swapped runtime, wrong plugin, stale provider, stale runner or
 disagreement between the Istanbul and LCOV counters. A suite migration
 can change the set of instrumented files. Compare the source inventories
 before comparing coverage.
+
+## Amendment 2026-12-27 — parser suite
+
+The parser suite needs a Node Vitest entry point for tests that use
+Vitest's tooling. Running a second suite alongside the same tests in Bun
+would duplicate discovery and make each new test choose a runner. Use the
+existing workspace task and default Vitest discovery for the whole suite.
+The native `vitest-node` report stays in the `checks` partition.
+
+Keep SQL assertions in the parser suite using Node's in-memory SQLite
+driver. The original SQL, frozen projections and parser release digests
+remain the conformance checks. Only the test host changes. Bun still runs
+the workspace's maintenance scripts and the read model's own SQLite tests.
+
+On the migration checkout, Bun and Vitest passed the same 1,025 tests
+in 71 files. The Istanbul report lists 95 source files and omits the
+type-only `src/types.ts`. Bun also reported loaded test helpers and
+imports from other workspaces. Comparing their headline percentages
+would conflate the two scopes.

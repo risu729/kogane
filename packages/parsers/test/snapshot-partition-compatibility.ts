@@ -1,4 +1,4 @@
-import { expect } from "bun:test";
+import { equal } from "node:assert/strict";
 
 // Independently pinned ADR 0109 delta (and its 2026-11-19 SBI Shinsei amendment). Native SBI snapshot compatibility tests
 // prove its legacy/successor semantics; historical SQL oracles use this exact
@@ -19,6 +19,6 @@ const SBI_LEGACY_SNAPSHOT_PARTITION = `CASE
     ELSE fetch_unit_key END`;
 
 export function withoutSbiLegacySnapshotPartition(sql: string, expectedOccurrences = 1): string {
-  expect(sql.split(SBI_LEGACY_SNAPSHOT_PARTITION)).toHaveLength(expectedOccurrences + 1);
+  equal(sql.split(SBI_LEGACY_SNAPSHOT_PARTITION).length, expectedOccurrences + 1);
   return sql.replaceAll(SBI_LEGACY_SNAPSHOT_PARTITION, "fetch_unit_key");
 }

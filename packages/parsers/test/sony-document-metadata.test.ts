@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { sonyBankDocumentMetadata } from "../src/parsers/sony-document-metadata";
 import type { ArtifactMeta } from "../src/types";
 const meta: ArtifactMeta = {
