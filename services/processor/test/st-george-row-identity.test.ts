@@ -65,3 +65,59 @@ test("a row whose description differs by a space only is listed once", async () 
   await seed(10, capture(["Purchase 01 Synthetic shop"], {}, "b".repeat(64)));
   expect(listed()).toHaveLength(9);
 });
+
+test("a credit restores the balance between two purchases with differently spaced descriptions", async () => {
+  const store = coreDatabase();
+  try {
+    const objects = new FakeR2Bucket();
+    const env = { DB: sqliteD1(store), EVIDENCE: objects, DATA: objects } as unknown as Env;
+    const { sql, args } = transactionsSql({}, 0);
+    const listed = store.query<{ description: string; amount_minor: string }, string[]>(sql);
+    const spaced = "Synthetic shop";
+    const joined = "Syntheticshop";
+    // From AUD 125 to 120, back to 125, then to 120 again. Both purchases
+    // have the same date, category, amount and balance after the debit.
+    const spellings = [
+      [spaced, joined],
+      [joined, joined],
+      [spaced, spaced],
+      [joined, spaced],
+    ] as const;
+    for (const [index, [first, last]] of spellings.entries()) {
+      const value = snapshot();
+      const account = value.accounts[0]!;
+      const debit = account.transactions[0]!;
+      account.historyFrom = "2019-09-12";
+      account.historyTo = "2026-09-12";
+      account.transactions = [
+        { ...debit, description: first },
+        {
+          ...debit,
+          description: "Refund",
+          debitText: "",
+          creditText: "$5.00",
+          balanceText: "$125.00",
+        },
+        { ...debit, description: last },
+      ];
+      await seedArtifact(
+        env,
+        index + 1,
+        "st-george",
+        "account-snapshot",
+        "account-snapshot.json",
+        value,
+        true,
+        Date.parse(value.observedAt) + index,
+      );
+      expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+      const rows = listed.all(...(args as string[]));
+      expect(rows.reduce((balance, row) => balance + BigInt(row.amount_minor), 12500n)).toBe(
+        12000n,
+      );
+      expect(rows.map((row) => row.description).sort()).toEqual([first, last, "Refund"].sort());
+    }
+  } finally {
+    store.close();
+  }
+});
