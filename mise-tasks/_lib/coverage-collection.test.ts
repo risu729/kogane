@@ -25,7 +25,7 @@ test("every native coverage invocation belongs to the expected collection manife
     const source = readFileSync(join(REPO_ROOT, path), "utf8");
     expect(source).not.toMatch(/"(?:bun test|\.\/node_modules\/\.bin\/vitest run)/);
     const workspace = path === "mise.toml" ? "." : path.slice(0, -"/mise.toml".length);
-    return ["bun", "vitest"]
+    return ["bun", "vitest", "vitest-node"]
       .filter((suite) => source.includes("coverage-run.mjs " + suite + " "))
       .map((suite) => ({ workspace, suite }));
   });
@@ -46,10 +46,8 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
       join(root, "package.json"),
       JSON.stringify({ type: "module", packageManager: `bun@${fixtureBun}` }),
     );
-    copyFileSync(
-      join(REPO_ROOT, "mise-tasks/_lib/coverage-summary.mjs"),
-      join(root, "mise-tasks/_lib/coverage-summary.mjs"),
-    );
+    for (const file of ["coverage-summary.mjs", "coverage-target.mjs"])
+      copyFileSync(join(REPO_ROOT, "mise-tasks/_lib", file), join(root, "mise-tasks/_lib", file));
     writeFileSync(
       join(root, "mise-tasks/_lib/coverage-suites.json"),
       JSON.stringify([{ workspace: "services/processor", suite: "bun", partition: "processor" }]),
@@ -180,90 +178,105 @@ test("summary refuses failed, missing, stale and truncated native reports", () =
     rmSync(join(directory, "metadata.json"));
     expect(run().exitCode).toBe(1);
 
-    const worker = "packages/native-worker";
-    const workerDirectory = join(root, worker, "coverage/workerd/serial");
-    mkdirSync(workerDirectory, { recursive: true });
-    mkdirSync(join(root, worker, "src"), { recursive: true });
-    const file = join(root, worker, "src/reached.ts");
-    writeFileSync(file, "export const reached = 1;\n");
-    writeFileSync(
-      join(root, worker, "package.json"),
-      JSON.stringify({
-        devDependencies: {
-          vitest: "4.1.11",
-          "@vitest/coverage-istanbul": "4.1.11",
-          "@cloudflare/vitest-plugin": "1.3.6",
-        },
-      }),
-    );
-    git("add", worker);
-    git(
-      "-c",
-      "user.name=Coverage Fixture",
-      "-c",
-      "user.email=fixture@example.invalid",
-      "commit",
-      "-m",
-      "worker fixture",
-    );
-    writeFileSync(
-      join(root, "mise-tasks/_lib/coverage-suites.json"),
-      JSON.stringify([{ workspace: worker, suite: "vitest", partition: "checks" }]),
-    );
-    writeFileSync(
-      join(workerDirectory, "metadata.json"),
-      JSON.stringify({
+    for (const [suite, runtime, plugin] of [
+      ["vitest", "workerd", "1.3.6"],
+      ["vitest-node", "node", null],
+    ] as const) {
+      const workspace = "packages/native-" + runtime;
+      const reportDirectory = join(root, workspace, "coverage", runtime, "serial");
+      mkdirSync(reportDirectory, { recursive: true });
+      mkdirSync(join(root, workspace, "src"), { recursive: true });
+      const file = join(root, workspace, "src/reached.ts");
+      writeFileSync(file, "export const reached = 1;\n");
+      writeFileSync(
+        join(root, workspace, "package.json"),
+        JSON.stringify({
+          devDependencies: {
+            vitest: "4.1.11",
+            "@vitest/coverage-istanbul": "4.1.11",
+            ...(plugin ? { "@cloudflare/vitest-plugin": plugin } : {}),
+          },
+        }),
+      );
+      git("add", workspace);
+      git(
+        "-c",
+        "user.name=Coverage Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "-m",
+        runtime + " fixture",
+      );
+      writeFileSync(
+        join(root, "mise-tasks/_lib/coverage-suites.json"),
+        JSON.stringify([{ workspace, suite, partition: "checks" }]),
+      );
+      const identity = {
         ...metadata,
-        workspace: worker,
-        suite: "vitest",
-        runtime: "workerd",
+        workspace,
+        suite,
+        runtime,
         shard: "serial",
         checkoutSha: git("rev-parse", "HEAD"),
         versions: {
           ...metadata.versions,
           provider: "4.1.11",
           vitest: "4.1.11",
-          workersPlugin: "1.3.6",
+          workersPlugin: plugin,
         },
-      }),
-    );
-    writeFileSync(
-      join(workerDirectory, "lcov.info"),
-      lcov.replace("FNH:0\n", "FNH:0\nBRF:0\nBRH:0\n"),
-    );
-    const nativeCoverage = {
-      [file]: {
-        path: file,
-        statementMap: { "0": { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } } },
-        fnMap: {},
-        branchMap: {},
-        s: { "0": 1 },
-        f: {},
-        b: {},
-      },
-    };
-    const map = istanbulCoverage.createCoverageMap(nativeCoverage);
-    const nativeSummary = {
-      total: map.getCoverageSummary().toJSON(),
-      [file]: map.fileCoverageFor(file).toSummary().toJSON(),
-    };
-    const writeJson = (name: string, data: unknown) =>
-      writeFileSync(join(workerDirectory, name), JSON.stringify(data));
-    writeJson("coverage-final.json", nativeCoverage);
-    writeJson("coverage-summary.json", nativeSummary);
-    expect(run("checks").exitCode).toBe(0);
-    writeJson("coverage-final.json", { [file]: {} });
-    expect(run("checks").exitCode).toBe(1);
-    writeJson("coverage-final.json", nativeCoverage);
-    const empty = istanbulCoverage.createCoverageMap({}).getCoverageSummary().toJSON();
-    writeJson("coverage-summary.json", { total: empty, [file]: empty });
-    expect(run("checks").exitCode).toBe(1);
-    writeJson("coverage-summary.json", nativeSummary);
-    writeFileSync(
-      join(workerDirectory, "lcov.info"),
-      lcov.replace("DA:1,1", "DA:1,0").replace("LH:1", "LH:0"),
-    );
-    expect(run("checks").exitCode).toBe(1);
+      };
+      writeFileSync(
+        join(reportDirectory, "lcov.info"),
+        lcov.replace("FNH:0\n", "FNH:0\nBRF:0\nBRH:0\n"),
+      );
+      const nativeCoverage = {
+        [file]: {
+          path: file,
+          statementMap: { "0": { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } } },
+          fnMap: {},
+          branchMap: {},
+          s: { "0": 1 },
+          f: {},
+          b: {},
+        },
+      };
+      const map = istanbulCoverage.createCoverageMap(nativeCoverage);
+      const nativeSummary = {
+        total: map.getCoverageSummary().toJSON(),
+        [file]: map.fileCoverageFor(file).toSummary().toJSON(),
+      };
+      const writeJson = (name: string, data: unknown) =>
+        writeFileSync(join(reportDirectory, name), JSON.stringify(data));
+      writeJson("coverage-final.json", nativeCoverage);
+      writeJson("coverage-summary.json", nativeSummary);
+      writeJson("metadata.json", identity);
+      const valid = run("checks");
+      expect(valid.exitCode).toBe(0);
+      expect(valid.stdout.toString()).toContain(plugin ? "workerd / Istanbul" : "Node / Istanbul");
+      for (const change of [
+        { runtime: plugin ? "node" : "workerd" },
+        { versions: { ...identity.versions, workersPlugin: plugin ? null : "1.3.6" } },
+        { versions: { ...identity.versions, provider: "old" } },
+        { versions: { ...identity.versions, vitest: "old" } },
+      ]) {
+        writeJson("metadata.json", { ...identity, ...change });
+        expect(run("checks").exitCode).toBe(1);
+      }
+      writeJson("metadata.json", identity);
+      writeJson("coverage-final.json", { [file]: {} });
+      expect(run("checks").exitCode).toBe(1);
+      writeJson("coverage-final.json", nativeCoverage);
+      const empty = istanbulCoverage.createCoverageMap({}).getCoverageSummary().toJSON();
+      writeJson("coverage-summary.json", { total: empty, [file]: empty });
+      expect(run("checks").exitCode).toBe(1);
+      writeJson("coverage-summary.json", nativeSummary);
+      writeFileSync(
+        join(reportDirectory, "lcov.info"),
+        lcov.replace("DA:1,1", "DA:1,0").replace("LH:1", "LH:0"),
+      );
+      expect(run("checks").exitCode).toBe(1);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

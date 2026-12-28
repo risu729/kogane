@@ -11,6 +11,7 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import parseLcov from "lcov-parse";
 import istanbulCoverage from "istanbul-lib-coverage";
+import { coverageTarget } from "./coverage-target.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const requested = process.argv[2] ?? "checks";
@@ -36,12 +37,12 @@ const expectedProvenance = {
 const rows = [];
 let invalid = false;
 for (const suite of selected) {
-  const kind = suite.suite === "bun" ? "bun" : "workerd";
+  const target = coverageTarget(suite.suite);
   const directory = resolve(
     root,
     suite.workspace,
     "coverage",
-    kind,
+    target.directory,
     requested === "baseline" ? "baseline" : shard.replace("/", "-of-"),
   );
   let metadata = null;
@@ -93,7 +94,7 @@ for (const suite of selected) {
           )
         )
           throw new Error("invalid line identities or counters");
-        if (suite.suite === "vitest") {
+        if (suite.suite !== "bun") {
           for (const counters of [record.functions, record.branches])
             if (
               !integer(counters.found) ||
@@ -101,7 +102,7 @@ for (const suite of selected) {
               counters.hit > counters.found ||
               counters.details.length !== counters.found
             )
-              throw new Error("invalid Workers counter identities");
+              throw new Error("invalid Istanbul counter identities");
           if (
             record.functions.details.filter((fn) => fn.hit > 0).length !== record.functions.hit ||
             record.functions.details.some(
@@ -117,7 +118,7 @@ for (const suite of selected) {
                 !integer(branch.taken),
             )
           )
-            throw new Error("invalid Workers function or branch counters");
+            throw new Error("invalid Istanbul function or branch counters");
         }
         normalized.push(path);
         lcovBySource.set(path, record);
@@ -133,7 +134,7 @@ for (const suite of selected) {
     (metadata.schema !== "kogane-test-coverage-v1" ||
       metadata.workspace !== suite.workspace ||
       metadata.suite !== suite.suite ||
-      metadata.runtime !== (suite.suite === "bun" ? "bun-host" : "workerd") ||
+      metadata.runtime !== target.runtime ||
       metadata.checkoutSha !== sha ||
       metadata.shard !== shard ||
       metadata.baseline !== (requested === "baseline") ||
@@ -151,16 +152,20 @@ for (const suite of selected) {
         versions.workersPlugin !== null))
   )
     problem ??= "runtime version mismatch";
-  if (suite.suite === "vitest") {
+  if (suite.suite !== "bun") {
     const dependencies = JSON.parse(
       readFileSync(resolve(root, suite.workspace, "package.json"), "utf8"),
     ).devDependencies;
+    const workers = target.runtime === "workerd";
     if (
+      !dependencies.vitest ||
+      !dependencies["@vitest/coverage-istanbul"] ||
+      (workers && !dependencies["@cloudflare/vitest-plugin"]) ||
       versions?.vitest !== dependencies.vitest ||
       versions?.provider !== dependencies["@vitest/coverage-istanbul"] ||
-      versions?.workersPlugin !== dependencies["@cloudflare/vitest-plugin"]
+      versions?.workersPlugin !== (workers ? dependencies["@cloudflare/vitest-plugin"] : null)
     )
-      problem ??= "Workers provider version mismatch";
+      problem ??= "Vitest provider version mismatch";
     try {
       const nativeSummary = JSON.parse(
         readFileSync(resolve(directory, "coverage-summary.json"), "utf8"),
@@ -268,7 +273,7 @@ const lines = [
       "| " +
       r.workspace +
       " | " +
-      (r.suite === "bun" ? "Bun host" : "workerd / Istanbul") +
+      coverageTarget(r.suite).label +
       " | " +
       (requested === "baseline" ? "full serial baseline" : shard) +
       " | " +
@@ -285,7 +290,7 @@ const lines = [
   "- Each runtime/workspace has its own untouched native LCOV; Istanbul additionally emits JSON and JSON summary. Native text is in the test job log.",
   "- Bun line/function counters cover loaded files only. Unloaded owned sources are listed in collection.json, not zero-filled into the denominator. Branch/statement coverage is N/A.",
   "- Bun text All files is an unweighted file mean, not a repository-weighted rate. Native shards are diagnostic only: do not average rates or merge incomplete function counters.",
-  "- Workers include owned src sources, including unexecuted files. Shared imports outside that scope are not a repository total. File identities and absent owned sources are recorded, not summed across suites.",
+  "- Vitest suites include owned src sources, including unexecuted files. Shared imports outside that scope are not a repository total. File identities and absent owned sources are recorded, not summed across suites.",
   "- Child processes (including other Bun/Node processes), Chromium/browser checks and workerd children of Bun tests are unmeasured by Bun-host coverage; a passing test is not coverage of those runtimes.",
   "- A failed, interrupted, missing, stale or malformed report never becomes a successful collection. Cancelled jobs can have no artifact; consult the unchanged CI gate.",
   "",
