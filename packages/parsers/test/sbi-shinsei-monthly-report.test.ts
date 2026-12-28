@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { sbiShinseiMonthlyReport } from "../src/parsers/sbi-shinsei-monthly-report.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 import { coverageClaimViolations, snapshotEligibility } from "../../domain/src/coverage.ts";

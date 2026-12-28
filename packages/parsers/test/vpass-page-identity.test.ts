@@ -5,7 +5,7 @@
 // rows. Built from the shared synthetic fixtures; every value is synthetic.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { vpassStatementPage } from "../src/parsers/vpass.ts";
 import type { ArtifactMeta, TransactionObservation } from "../src/types.ts";
 import { FIXTURES_ROOT } from "./fixture-root.ts";

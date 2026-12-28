@@ -248,9 +248,11 @@ Lockfile: `bun.lock`.
 
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
-| `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
+| `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
+| `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `parse5` | dependencies | `8.1.1` | 8.1.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
+| `vitest` | devDependencies | `5.1.2` | 5.1.2 |
 
 ### `packages/read-model` — `@kogane/read-model`
 
@@ -715,7 +717,7 @@ resolves its own from its `package-lock.json`.
 
 | package | versions | resolved by |
 | --- | --- | --- |
-| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/d1-conformance: 0.3.9<br>packages/collection: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-jal-mileage-bank: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-mufg-card: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smart-ex: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-sumishin-sbi-bank: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
+| `@jridgewell/trace-mapping` | 0.3.31, 0.3.9 | experiments/d1-conformance: 0.3.9<br>packages/collection: 0.3.31<br>packages/parsers: 0.3.31<br>services/app: 0.3.9<br>services/collector-epos: 0.3.9<br>services/collector-globalpass: 0.3.9<br>services/collector-jal-mileage-bank: 0.3.9<br>services/collector-mizuho: 0.3.9<br>services/collector-mobile-suica: 0.3.9<br>services/collector-moneyforward: 0.3.9<br>services/collector-mufg-card: 0.3.9<br>services/collector-myjcb: 0.3.9<br>services/collector-prestia-bank: 0.3.9<br>services/collector-recruit: 0.3.9<br>services/collector-sbi-securities: 0.3.9<br>services/collector-sbi-shinsei: 0.3.9<br>services/collector-sbi-vc-trade: 0.3.9<br>services/collector-smart-ex: 0.3.9<br>services/collector-smbc-direct: 0.3.9<br>services/collector-sony-bank: 0.3.9<br>services/collector-st-george: 0.3.9<br>services/collector-sumishin-sbi-bank: 0.3.9<br>services/collector-vpass: 0.3.9<br>services/collector-vpoint: 0.3.9<br>services/collector-wester-points: 0.3.9<br>services/collector-yodobashi: 0.3.9<br>services/processor: 0.3.9 |
 | `entities` | 6.0.1, 9.0.0 | packages/parsers: 9.0.0<br>services/collector-mizuho: 9.0.0<br>services/collector-moneyforward: 9.0.0<br>services/collector-myjcb: 9.0.0<br>services/collector-prestia-bank: 9.0.0<br>services/collector-sbi-securities: 9.0.0<br>services/collector-smbc-direct: 9.0.0<br>services/collector-vpoint: 6.0.1<br>services/processor: 9.0.0 |
 
 ## Closure digest per package
@@ -738,7 +740,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `packages/evidence-contract` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/identity` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/observation-shared` | bun.lock | 27 | `5f5f27830b005b3ffa06e1f9a632046106b1d0689d77c978e1a2f56adb3ba5f2` |
-| `packages/parsers` | bun.lock | 28 | `cc2b70020f1a094fb4f8cab1dd019353c15fd245730f46d322996ddbd408f9df` |
+| `packages/parsers` | bun.lock | 102 | `4e96186bf24f03f094238fb0dfafc483d905b2c20689cd1c14b18c611ed60fc9` |
 | `packages/read-model` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/sbi-vc-trade-client` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/storage-d1` | bun.lock | 27 | `b073e73fa0bfa0469cfc1ae8c97cf4a4537d7cdb38cda466d3d1826ef7abfcb7` |

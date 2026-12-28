@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { snapshotEligibility } from "../../domain/src/coverage.ts";
 import { resolveMetric } from "../../domain/src/metrics.ts";
 import { classifyActivity } from "../../observation-shared/src/activity-semantics.ts";

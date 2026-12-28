@@ -1,7 +1,7 @@
 // Fail-closed pins for the Sony Bank gross-balance, history and WALLET parsers (ADR 0004:
 // refuse rather than guess). Inputs are synthetic mutations of the anonymous
 // fixtures under tests/fixtures/observation-pipeline/sony-bank-parser-boundaries.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {

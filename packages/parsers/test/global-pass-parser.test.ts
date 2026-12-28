@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { globalPassActivity } from "../src/parsers/global-pass-activity-parser.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
 import type { ArtifactMeta } from "../src/types.ts";

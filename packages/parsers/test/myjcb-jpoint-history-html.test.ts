@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { normalizeJPointHistoryHtml as normalize } from "../src/parsers/myjcb-jpoint-history-html.ts";
 import {
   syntheticJPointHistory,

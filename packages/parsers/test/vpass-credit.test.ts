@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { vpassCreditSnapshot } from "../src/parsers/vpass-credit.ts";
 import type { ArtifactMeta } from "../src/types.ts";
 import { authori, revo } from "./fixtures/vpass-credit.ts";

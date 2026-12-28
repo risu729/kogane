@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { PdfTextError, readPdfTextRuns } from "../src/pdf-text.ts";
 import { buildPdf, type PdfOptions } from "./pdf-fixture.ts";
 

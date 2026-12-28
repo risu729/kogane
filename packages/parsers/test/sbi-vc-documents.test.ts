@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { createHash } from "node:crypto";
 import { sbiVcDocuments } from "../src/parsers/sbi-vc-documents.ts";
 import type { ArtifactMeta } from "../src/types.ts";

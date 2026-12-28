@@ -2,7 +2,7 @@
 // than guess). Every input is a synthetic mutation of the anonymous fixtures
 // under tests/fixtures/observation-pipeline/moneyforward; nothing here is a
 // provider value.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {

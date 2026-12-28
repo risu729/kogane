@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { providerIdentityFunction } from "../../domain/src/event-families.ts";
@@ -528,8 +528,8 @@ describe("SBI Shinsei yen deposit", () => {
     );
     const kogane = result.observations[0]!.extra["_kogane"] as Record<string, unknown>;
     const context = kogane["providerContext"] as Record<string, unknown>;
-    expect(context["productDetails"]).toBeArray();
-    expect(context["moduleDetails"]).toBeArray();
+    expect(Array.isArray(context["productDetails"])).toBe(true);
+    expect(Array.isArray(context["moduleDetails"])).toBe(true);
     expect(context["tdDetails"]).toEqual([]);
     expect(kogane["preservedContextSections"]).toEqual([
       "productDetails",

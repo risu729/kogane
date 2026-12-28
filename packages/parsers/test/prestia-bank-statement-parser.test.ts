@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import {
   prestiaBankActivity,
   renderPrestiaBankActivity,
@@ -183,7 +183,9 @@ describe("PRESTIA statement PDF", () => {
         ["prestia-bank:account:XXXX357:JPY", "50000", "JPY", "合成振込 SYNTHETIC SENDER"],
         ["prestia-bank:account:XXXX357:JPY", "-1200", "JPY", "合成送金 REF NO.1"],
       ]);
-      expect(rows.at(-1)!.rawLocator).toStartWith(breakAfter ? "pdf:page=3;" : "pdf:page=2;");
+      expect(rows.at(-1)!.rawLocator.startsWith(breakAfter ? "pdf:page=3;" : "pdf:page=2;")).toBe(
+        true,
+      );
     }
     // The activity page prints the same account in full and states the same key.
     const activity = prestiaBankActivity.parse(

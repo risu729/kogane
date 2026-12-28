@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { sbiDocuments } from "../src/parsers/sbi-documents.ts";
 import { sbiDocumentFixture } from "./sbi-documents-fixture.ts";
 

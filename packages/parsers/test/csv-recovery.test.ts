@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { paypayCsv } from "../src/parsers/paypay-csv.ts";
 import { sonyBankHistoryCsv } from "../src/parsers/sony-bank.ts";
 import { parseCsv, type CsvWarning } from "../src/parsers/util.ts";

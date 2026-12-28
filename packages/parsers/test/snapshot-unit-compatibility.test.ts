@@ -1,11 +1,11 @@
-import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
+import { expect, test } from "vitest";
+import { DatabaseSync } from "node:sqlite";
 import { snapshotCtes, LOCAL_SNAPSHOT_RELATIONS } from "../src/snapshot-query.ts";
 
 for (const kind of ["income", "gains"] as const)
   for (const control of ["exact", "source", "parser", "dataset", "unit"] as const)
     test(`legacy income partition compatibility is exact: ${kind}/${control}`, () => {
-      const db = new Database(":memory:");
+      const db = new DatabaseSync(":memory:");
       db.exec(`CREATE TABLE fetch_artifacts(id INTEGER,source_id TEXT,dataset TEXT,fetch_unit_key TEXT,fetch_run_id INTEGER,fetched_at TEXT,artifact_key TEXT);
       CREATE TABLE fetch_runs(id INTEGER,status TEXT,failure_count INTEGER);
       CREATE TABLE parse_runs(id INTEGER,fetch_artifact_id INTEGER,parser_name TEXT,parser_version TEXT,warnings_json TEXT);
@@ -19,15 +19,15 @@ for (const kind of ["income", "gains"] as const)
       const parser = control === "parser" ? "other-parser" : `sbi-${datasetName}`;
       const dataset = control === "dataset" ? "other-dataset" : datasetName;
       const unit = control === "unit" ? "other-unit" : "domestic";
-      db.query(
+      db.prepare(
         "INSERT INTO dataset_snapshot_policies VALUES(?,?,?,NULL,'legacy-warning-compat-v1',1,'run',1)",
       ).run(source, parser, dataset);
       for (const [id, key] of [
         [1, unit],
         [2, newUnit],
       ] as const) {
-        db.query("INSERT INTO fetch_runs VALUES(?,'success',0)").run(id);
-        db.query("INSERT INTO fetch_artifacts VALUES(?,?,?,?,?,?,?)").run(
+        db.prepare("INSERT INTO fetch_runs VALUES(?,'success',0)").run(id);
+        db.prepare("INSERT INTO fetch_artifacts VALUES(?,?,?,?,?,?,?)").run(
           id,
           source,
           dataset,
@@ -36,12 +36,12 @@ for (const kind of ["income", "gains"] as const)
           `2020-01-0${id}T00:00:00Z`,
           `${dataset}.json`,
         );
-        db.query("INSERT INTO parse_runs VALUES(?,?,?,'1.0.0','[]')").run(id, id, parser);
-        db.query("INSERT INTO published_parse_runs VALUES(?)").run(id);
+        db.prepare("INSERT INTO parse_runs VALUES(?,?,?,'1.0.0','[]')").run(id, id, parser);
+        db.prepare("INSERT INTO published_parse_runs VALUES(?)").run(id);
       }
       expect(
         db
-          .query(
+          .prepare(
             `WITH ${snapshotCtes(LOCAL_SNAPSHOT_RELATIONS)} SELECT artifact_id FROM current_snapshots ORDER BY artifact_id`,
           )
           .all(),
@@ -67,8 +67,8 @@ function shinseiStore(
   dataset: string,
   legacyUnit: string,
   successorUnit: string | null,
-): Database {
-  const db = new Database(":memory:");
+): DatabaseSync {
+  const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE fetch_artifacts(id INTEGER,source_id TEXT,dataset TEXT,fetch_unit_key TEXT,fetch_run_id INTEGER,fetched_at TEXT,artifact_key TEXT);
   CREATE TABLE fetch_runs(id INTEGER,status TEXT,failure_count INTEGER);
   CREATE TABLE parse_runs(id INTEGER,fetch_artifact_id INTEGER,parser_name TEXT,parser_version TEXT,warnings_json TEXT);
@@ -76,15 +76,15 @@ function shinseiStore(
   CREATE TABLE parse_coverage_claims(parse_run_id INTEGER,mode TEXT,scope_key TEXT,completeness TEXT,membership_complete INTEGER,failure_cause TEXT,observed_count INTEGER);
   CREATE TABLE dataset_snapshot_policies(source_id TEXT,parser_name TEXT,dataset TEXT,required_parser_version TEXT,policy_id TEXT,replaces_previous_on_complete_empty INTEGER,unit_scope TEXT,snapshot_selection INTEGER);
   CREATE TABLE observation_fetch_artifact_units(fetch_artifact_id INTEGER,unit_status TEXT);`);
-  db.query(
+  db.prepare(
     "INSERT INTO dataset_snapshot_policies VALUES(?,?,?,NULL,'legacy-warning-compat-v1',1,'run',1)",
   ).run(source, parser, dataset);
   for (const [id, key] of [
     [1, legacyUnit],
     [2, successorUnit],
   ] as const) {
-    db.query("INSERT INTO fetch_runs VALUES(?,'success',0)").run(id);
-    db.query("INSERT INTO fetch_artifacts VALUES(?,?,?,?,?,?,?)").run(
+    db.prepare("INSERT INTO fetch_runs VALUES(?,'success',0)").run(id);
+    db.prepare("INSERT INTO fetch_artifacts VALUES(?,?,?,?,?,?,?)").run(
       id,
       source,
       dataset,
@@ -93,15 +93,15 @@ function shinseiStore(
       `2020-01-0${id}T00:00:00.000Z`,
       `${dataset}.json`,
     );
-    db.query("INSERT INTO parse_runs VALUES(?,?,?,'1.0.0','[]')").run(id, id, parser);
-    db.query("INSERT INTO published_parse_runs VALUES(?)").run(id);
+    db.prepare("INSERT INTO parse_runs VALUES(?,?,?,'1.0.0','[]')").run(id, id, parser);
+    db.prepare("INSERT INTO published_parse_runs VALUES(?)").run(id);
   }
   return db;
 }
 
-function currentArtifacts(db: Database, cutoff?: string): unknown[] {
+function currentArtifacts(db: DatabaseSync, cutoff?: string): unknown[] {
   const sql = `WITH ${snapshotCtes(LOCAL_SNAPSHOT_RELATIONS, cutoff === undefined ? {} : { cutoffParam: "?1" })} SELECT artifact_id FROM current_snapshots ORDER BY artifact_id`;
-  return cutoff === undefined ? db.query(sql).all() : db.query(sql).all(cutoff);
+  return cutoff === undefined ? db.prepare(sql).all() : db.prepare(sql).all({ "?1": cutoff });
 }
 
 for (const [parserName, datasetName] of SHINSEI_CONTAINERS)
