@@ -124,8 +124,11 @@ The owner decided, on 2026-11-07:
     grant can be added back when it is needed.
 
 **Revocation.** Remove the person from the MCP Access application's policy, or
-unset `ACCESS_MCP_AUDIENCE`. Either takes effect on the next request; nothing
-applied is deleted. The owner controls which tools an agent may call in the
+unset `ACCESS_MCP_AUDIENCE`. The first takes effect at the next token refresh,
+up to 1 hour later (corrected 2026-12-28,
+[token lifetimes](../mcp-recovery.md#portal-grant-lifetime-and-re-authentication-2026-11-08)),
+the second on the next request after the release; nothing applied is deleted.
+The owner controls which tools an agent may call in the
 MCP client's own tool settings. There is no server-side switch that stops MCP
 writes while keeping MCP reads.
 
