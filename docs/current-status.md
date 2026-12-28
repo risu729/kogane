@@ -113,7 +113,9 @@ coverage are separate claims. Historical acceptance records are linked from the
   [The first collections](sources/mufg-card.md#2026-12-26-utc--first-collection)
   read two cards, except one older bill. A protection of the provider refused
   the third login in most runs, always as the third within a minute. With a time
-  of its own, before the others, it was read on 2026-12-27 UTC.
+  of its own, before the others, it was read on 2026-12-27 UTC, and its
+  [older bills](sources/mufg-card.md#2026-12-28-utc--a-usage-table-without-a-payment-count)
+  on 2026-12-28.
   The collector logs the structure of a page it can't read. The confirmed bills
   are among [the upcoming bills](card-settlements.md).
   [The outstanding scope](https://github.com/risu729/kogane/issues/458) includes

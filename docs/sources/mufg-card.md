@@ -27,6 +27,11 @@ provider. Every month with a bill was refused, for the same structure:
 The reader takes this table since the
 [amendment of 2026-12-28](../adr/0148-mufg-card.md#amendment-2026-12-28-a-usage-table-without-a-payment-count).
 
+A second requested run at 04:05 UTC, with that reader live, was a `success`: the
+sign-in was accepted, and the overview and every bill of this login were stored.
+So the last line has the name taken from the owner's notes, and its amount is
+the sum of the others. All three usage checks were `unused`.
+
 ## 2026-12-26 UTC — first collection
 
 One requested run at 10:48 UTC read the three logins from the vault. Two signed

@@ -440,7 +440,8 @@ package rebuilds every container image.
 
 ## Amendment 2026-12-28: a usage table without a payment count
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-28 in
+  [#2443](https://github.com/risu729/kogane/pull/2443))
 - Scope: version 1.0.4 of both parsers and the collector's month reader. An
   agent's design.
 
