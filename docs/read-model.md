@@ -343,6 +343,15 @@ the listed parsers, one per unit and run, and only when Transactions is read. A
 new parser of this kind joins the list, otherwise every capture adds its rows
 again ([ADR 0143](adr/0143-d-point-observations.md)).
 
+St.George's first view and history search can space the same description
+differently. `ST_GEORGE_OCCURRENCES` numbers the rows of each published
+capture in stored order, grouping on the account, date, signed amount,
+balance after the movement, description without spaces and category.
+`ST_GEORGE_ROW` matches the first occurrence across captures, the second
+across captures, and so on. This keeps two same-day debits separated by a
+refund even if the bank spaces their descriptions differently. The original
+observations and their external ids stay unchanged.
+
 GLOBAL PASS activity pages follow the Vpass rule:
 `GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES` (`current_global_pass_snapshots`) takes,
 per source and month (the month in `activity-YYYY-MM.html` or

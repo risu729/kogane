@@ -660,17 +660,25 @@ const PRESTIA_KEY_OF_1_0_0 = `(CASE WHEN length(t.source_account) = length('pres
                             AND earlier.as_of = t.as_of AND ${prestiaAmountOf("earlier")} = ${prestiaAmountOf("t")}))`;
 
 /**
- * A St.George row states no provider id, so its external id is a digest of what
- * it says. The bank's two views of one history differ by a space inside the
- * description: the search (2026-12-25) wrote two parts of it without one, and
- * the rows of both stood side by side. The row is therefore known by the same
- * facts without the spaces, and by its place among equal rows, the last part of
- * that id.
+ * St.George's views differ by spacing. The stored id counts occurrences
+ * before removing spaces, so two purchases in one capture can both have
+ * suffix zero. Number each capture by the same facts used across captures.
+ * Start at the published parser index (0108), then visit its rows by run.
  */
-const ST_GEORGE_ROW = `json_array(fa.source_id, t.source_account, p.parser_name, t.as_of, t.amount_minor,
+const ST_GEORGE_FACTS = `t.source_account, t.as_of, t.amount_minor,
                         json_extract(t.extra_json, '$.balanceAfterMinor'), replace(t.description, ' ', ''),
-                        json_extract(t.extra_json, '$.category'),
-                        substr(t.external_id, length('st-george-derived:') + 34))`;
+                        json_extract(t.extra_json, '$.category')`;
+const ST_GEORGE_OCCURRENCES = `st_george_occurrences AS (
+         SELECT t.id, ROW_NUMBER() OVER (
+                  PARTITION BY t.parse_run_id, ${ST_GEORGE_FACTS}
+                  ORDER BY t.id
+                ) AS occurrence
+         FROM ${publishedParses.relation} published
+         CROSS JOIN transaction_observations t ON t.parse_run_id = published.parse_run_id
+         WHERE coalesce(published.parser_name, published.parse_run_id) IS NOT NULL
+           AND published.parser_name = 'st-george-transactions'
+       )`;
+const ST_GEORGE_ROW = `json_array(fa.source_id, p.parser_name, ${ST_GEORGE_FACTS}, sg.occurrence)`;
 
 /**
  * Current transactions: one row per provider transaction identity. Sources
@@ -678,7 +686,7 @@ const ST_GEORGE_ROW = `json_array(fa.source_id, t.source_account, p.parser_name,
  * container datasets keep only their latest complete capture, and
  * `UNIT_CAPTURE_PARSERS` only the newest capture with rows of each unit.
  */
-const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
+const TRANSACTIONS_SQL = `WITH ${ST_GEORGE_OCCURRENCES}, ${TRANSACTION_CTES}
        SELECT id, source_id, source_account, as_of, amount_minor, amount_text,
               currency, description, counterparty, external_id, status, parser
        FROM (
@@ -743,6 +751,7 @@ const TRANSACTIONS_SQL = `WITH ${TRANSACTION_CTES}
                   t.id DESC
                 ) AS rank_in_identity
          FROM ${activeStateProjection.observationChain("transaction_observations", "t")}
+         LEFT JOIN st_george_occurrences sg ON sg.id = t.id
          WHERE ${ACTIVE}
            AND p.parser_name <> 'sony-bank-history-json'
            AND (
