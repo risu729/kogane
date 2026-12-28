@@ -2810,8 +2810,10 @@ values. These steps do not assert that production or any client has passed.
    application allows ChatGPT's two, claude.ai's, Grok's two and Cursor's two
    (16:36 UTC; listed in the
    [ADR 0047 amendment](adr/0047-mcp-client-connection.md#amendment-clients-connect-through-the-mcp-portal-2026-11-07)).
-   Access token 5 minutes; grant session 730 hours on both applications
-   since 2026-11-08 14:11 UTC (24 hours before; see
+   Readback 2026-12-28: access token 1 hour on the origin application (5
+   minutes before 07:15 UTC that day) and 5 minutes on the Portal application;
+   grant session 730 hours on both since 2026-11-08 14:11 UTC (24 hours
+   before; see
    [Portal grant lifetime](mcp-recovery.md#portal-grant-lifetime-and-re-authentication-2026-11-08)).
 4. _Normal deployment and hostname_ — deploy the reviewed commit
    through the ordinary pipeline and verify the live App bindings agree
@@ -2877,9 +2879,10 @@ values. These steps do not assert that production or any client has passed.
    The whole-store grant includes proposals, raw-evidence identifiers and
    the operations of ADR 0063 (ADR 0084); no step above exercises them.
 
-Revocation, fastest first: remove the owner from the MCP application's policy
-(Access refuses at the next refresh, at most one access-token lifetime
-later); unset `ACCESS_MCP_AUDIENCE` and deploy (`401` at the Worker);
+Revocation: remove the owner from the MCP application's policy (Access refuses
+at the next refresh, at most one access-token lifetime later, so up to 1 hour);
+unset `ACCESS_MCP_AUDIENCE` and deploy (`401` at the Worker from the first
+request after the release is live, without waiting for a token refresh);
 disconnect the client.
 
 ### Gaps, with the evidence and the owner's question

@@ -202,10 +202,15 @@ re-authentication.
   `oauth_configuration.grant.session_duration` was changed to `730h` on both
   applications, through the Access API: the dashboard form offers no
   5-minute access token lifetime and would reset it to the 15-minute default.
-  The access token lifetime stays 5 minutes, and policies are re-evaluated
-  on every refresh.
-- A grant keeps the lifetime it was issued with, so authenticate once after
-  changing the duration.
+  That change left the access token lifetime at 5 minutes on both.
+- Since 2026-12-28 07:15 UTC the access token lifetime of "Kogane MCP origin"
+  is 1 hour (owner, 2026-12-28 06:52 UTC,
+  [infra PR 912](https://github.com/risu729/infra/pull/912)). "MCP Portal"
+  keeps 5 minutes. Access re-evaluates an application's policies on every
+  refresh, so on the origin about once an hour.
+- A grant keeps the lifetimes it was issued with, so authenticate once after
+  changing either duration. Until then the Portal's link to Kogane keeps the
+  earlier ones.
 - Removing a user's Access seat revokes that user's sessions and tokens. Two
   seats were removed on purpose at 13:33 UTC on 2026-11-08, 20 minutes before
   the drop was reported; the grant may have been revoked then.
