@@ -411,8 +411,8 @@ an interrupted run left in the other container.
    stored alarm, set before each start, that destroys a container still running
    at its hard limit (15 minutes). The platform's inactivity
    timeout is set as well, but it is lost when the Durable Object restarts.
-3. St.George, which gives each run its own container, gets one fixed name and
-   `ContainerRunOwner` when it moves, because a run cannot stop a container it
+3. St.George gave each run its own container. Its containers now have one fixed
+   name and a `ContainerRunOwner`, because a run cannot stop a container it
    cannot name.
 
 ## Amendment 2026-12-24: a reservation repair cannot stop a running collection

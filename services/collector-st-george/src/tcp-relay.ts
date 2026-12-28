@@ -1,12 +1,7 @@
 // Vendored from collector-sbi-shinsei/src/tcp-relay.ts: preserve its tested
 // stream lifetime/close ownership while keeping this collector independent.
-function emitDiagnostic(level: "log" | "warn" | "error", record: object): void {
-  try {
-    console[level](JSON.stringify(record));
-  } catch {
-    /* Diagnostics are advisory. */
-  }
-}
+import { emitDiagnostic } from "./log";
+
 function safeErrorType(error: unknown): string {
   return error instanceof TypeError ? "type-error" : "transport-error";
 }

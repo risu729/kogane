@@ -11,7 +11,9 @@ observed account, and stores their eStatements as the bank's own PDFs.
   (`StGeorgeCollectorContainer`, `basic` instance, at most 1 instance, APAC;
   `wrangler.jsonc`) from the Playwright base image in
   [`Dockerfile`](Dockerfile). Inside it, Playwright's Chromium runs headed under
-  Xvfb and Playwright attaches over CDP (`container/browser.mjs`).
+  Xvfb and Playwright attaches over CDP (`container/browser.mjs`). A second
+  container class is deployed but does not collect yet; see
+  [The managed container](#the-managed-container).
 - In the browser: the bank's normal login form with its own field blur and Logon
   handling, then the portfolio, each account's page, its history search and its
   eStatements.
@@ -73,10 +75,33 @@ lease, and has a 30-second idle sleep fallback (on `SIGTERM` the server answers
 the request under way and exits). An image rollout ends the browser too, so it
 leaves a container alone for its first 300 seconds. If the object driving it
 stops, the container ends the browser at its own limit of 230 seconds, before
-anyone may free the lease (ADR 0085). A Durable Object serializes collection,
+anyone may free the lease (ADR 0085). All runs use one container name, and only
+the run that owns the container may use or end it, so the next run ends what an
+interrupted one left. A Durable Object serializes collection,
 records interrupted attempts, and retains only a validated financial snapshot
 while its storage is incomplete. A later run (alarm or operations request)
 retries storing that same snapshot rather than logging in again.
+
+### The managed container
+
+Cloudflare deprecated the scheduling policy of the container that collects. Its
+replacement, `StGeorgeCollector` in `src/managed.ts` (application
+`kogane-st-george-collector`), is deployed beside it and does not collect yet
+([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)).
+It runs the same image without Internet access. The internal host
+`relay.internal` leads to the `StGeorgeRelay` entrypoint, which opens the same
+tunnel to Tamia as the public `/tcp` route without a token and for now admits
+one host, this Worker's own, so the container cannot reach the bank.
+
+After each run that was stored it is started, lets the collection's own Chrome
+open this Worker's `/health` through that relay (`POST /relay-check` in the
+container), and is stopped. One `st-george-managed-check` line gives the
+`outcome` (`ok`, or `failed` with the `stage`), the times, the platform's
+location codes, the image digest, and the Worker's and the Durable Object's
+versions. `st-george-managed-container` lines record each start, exit and forced
+stop. A collection first makes this container stand aside and fails without a
+login if that is not possible; a stored alarm stops one that has run for 15
+minutes.
 
 A failed run keeps what the browser saw in its R2 manifest
 (`failures[0].diagnostic`, 2026-11-08 UTC), because Worker logs last only 7

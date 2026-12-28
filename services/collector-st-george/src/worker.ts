@@ -1,4 +1,9 @@
-import { endOnAbort } from "../../../packages/collection/src/container-run";
+import {
+  CONTAINER_RUN_HEADER,
+  ContainerRunOwner,
+  endOnAbort,
+  type ContainerRun,
+} from "../../../packages/collection/src/container-run";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -6,12 +11,16 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { Container, getContainer } from "@cloudflare/containers";
 import { DurableObject } from "cloudflare:workers";
-import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
+import {
+  createDiagnostics,
+  safeErrorDetails,
+} from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   readPasswordLogin,
   type RecludatVault,
 } from "../../../packages/collection/src/recludat-login";
+import { emitDiagnostic } from "./log";
 import { logStGeorgeResult, stGeorgeScheduledResult } from "./result";
 import type { R2BucketLike } from "../../../packages/collection/src/index";
 import { persistSharedRun } from "./shared-collection";
@@ -33,12 +42,47 @@ const RELAY_HOSTS = new Set([
   "webapps.stgeorge.com.au",
   "digital-api.stgeorge.com.au",
 ]);
+/** This Worker's own public host, the only one a relay check may reach. */
+export const OWN_HOST = "kogane-st-george-collector.takuanimal.workers.dev";
+/** One container for the source, so a run finds and ends what an interrupted one left. */
+const CONTAINER_ID = "st-george-collection";
+/**
+ * The container that will take over the collection (`managed.ts`, ADR 0043,
+ * amendment of 2026-12-24). It has no region constraint; this only asks for one.
+ */
+export function managedContainer(env: Env) {
+  return env.COLLECTOR.getByName("st-george", { locationHint: "apac-ne" });
+}
 export class StGeorgeCollectorContainer extends Container<Env> {
   override defaultPort = 8080;
   override requiredPorts = [8080];
   override sleepAfter = "30s";
   override enableInternet = true;
   override envVars = { TZ: "Australia/Sydney" };
+  readonly #owner = new ContainerRunOwner(this.ctx.storage, {
+    running: () => this.ctx.container?.running === true,
+    destroy: () => this.destroy(),
+    start: () => this.startAndWaitForPorts(),
+    reset: () => this.ctx.abort("container_destroy_stuck"),
+  });
+  /** Starts a fresh container for `run`, ending one an interrupted run left. */
+  async beginRun(run: ContainerRun): Promise<void> {
+    const { replaced } = await this.#owner.begin(run);
+    if (replaced) emitDiagnostic("warn", { event: "st-george-container-replaced", ...run });
+  }
+  /** Stops the container for a run that collects through the managed one. */
+  async standAside(run: ContainerRun): Promise<void> {
+    await this.#owner.standAside(run);
+  }
+  /** Destroys the container unless another run has taken it over. */
+  async endRun(runId: string): Promise<{ destroyed: boolean }> {
+    return this.#owner.end(runId);
+  }
+  override async fetch(request: Request): Promise<Response> {
+    if (!(await this.#owner.owns(request.headers.get(CONTAINER_RUN_HEADER))))
+      return Response.json({ error: "container run superseded" }, { status: 409 });
+    return super.fetch(request);
+  }
 }
 
 /** One named object serializes every trigger and persists uncertainty across eviction. */
@@ -112,7 +156,7 @@ function collectionConfiguration(env: Env) {
     }
     if (
       url.protocol !== "wss:" ||
-      url.hostname !== "kogane-st-george-collector.takuanimal.workers.dev" ||
+      url.hostname !== OWN_HOST ||
       url.pathname !== "/tcp" ||
       url.port ||
       url.username ||
@@ -135,6 +179,8 @@ async function collect(
   begin: BeginLogin,
   signal: AbortSignal,
 ): Promise<CollectionOutput> {
+  // After the lease was claimed: of two runs, the later holds the lease.
+  const startedAt = new Date().toISOString();
   const diagnostic = createDiagnostics("st-george", runId);
   const { egress, relay } = await diagnostic.step("configuration", () =>
     collectionConfiguration(env),
@@ -151,12 +197,27 @@ async function collect(
       }),
     ),
   );
+  // Never a browser in both containers: this fails the run before a login if the
+  // other one cannot be stopped (ADR 0085). It comes before `begin`, so such a
+  // run keeps a login pause.
+  try {
+    await managedContainer(env).standAside({ runId, startedAt });
+  } catch (error) {
+    emitDiagnostic("error", {
+      event: "st-george-managed-container",
+      phase: "stand-aside-failed",
+      runId,
+      ...safeErrorDetails(error),
+    });
+    throw error;
+  }
+  signal.throwIfAborted();
   await begin(credential);
-  const container = getContainer(env.COLLECTOR_CONTAINER, `run-${crypto.randomUUID()}`);
-  endOnAbort(signal, () => container.destroy());
+  const container = getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID);
+  endOnAbort(signal, () => container.endRun(runId));
   try {
     signal.throwIfAborted();
-    await diagnostic.step("container-start", () => container.startAndWaitForPorts());
+    await diagnostic.step("container-start", () => container.beginRun({ runId, startedAt }));
     signal.throwIfAborted();
     const output = await requestCollection(
       (body) =>
@@ -164,7 +225,7 @@ async function collect(
           container.fetch(
             new Request("http://container/collect", {
               method: "POST",
-              headers: { "content-type": "application/json" },
+              headers: { "content-type": "application/json", [CONTAINER_RUN_HEADER]: runId },
               body: JSON.stringify(body),
             }),
           ),
@@ -185,7 +246,7 @@ async function collect(
   } finally {
     // The process owns the credentials and ephemeral browser; tear it down on every path.
     try {
-      await diagnostic.step("container-destroy", () => container.destroy());
+      await diagnostic.step("container-destroy", () => container.endRun(runId));
     } catch {
       try {
         console.warn(JSON.stringify({ event: "st-george-container-destroy-failed" }));
@@ -202,9 +263,18 @@ interface VpcNetworkBinding extends Fetcher {
 function relayTcp(request: Request, env: Env, ctx: ExecutionContext, url: URL): Response {
   if (!authorized(request, env.RELAY_TOKEN))
     return Response.json({ error: "unauthorized" }, { status: 401 });
+  return openRelay(env, ctx, url, RELAY_HOSTS);
+}
+/** Opens the tunnel a relay request names, if it leads to one of `hosts`. */
+export function openRelay(
+  env: Env,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+  url: URL,
+  hosts: ReadonlySet<string>,
+): Response {
   const hostname = url.searchParams.get("host") ?? "";
   const port = url.searchParams.get("port");
-  if (!RELAY_HOSTS.has(hostname) || port !== "443")
+  if (!hosts.has(hostname) || port !== "443")
     return Response.json({ error: "target-denied" }, { status: 403 });
   const pair = new WebSocketPair();
   pair[1].accept();

@@ -6,6 +6,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { parseJsonc } from "../../scripts/jsonc.ts";
+import {
+  DEFAULT_TARGET_NODE_OPTIONS,
+  target,
+  withDefaultTargets,
+} from "./default-container-target.ts";
 import { REPO_ROOT } from "./repo-root.ts";
 import { workflowSteps, readDeployOrder } from "./deploy-order.ts";
 import { releaseProgress } from "./ci/release-ledger.mjs";
@@ -42,8 +47,6 @@ import {
 
 const hash = (value: string | Uint8Array) =>
   `sha256:${createHash("sha256").update(value).digest("hex")}`;
-// A target with only the default application.
-const target = CONTAINER_TARGETS.find((entry) => entry.managed === undefined)!;
 const imageId = `sha256:${"a".repeat(64)}`;
 const account = "b".repeat(32);
 const namespace = "c".repeat(32);
@@ -220,27 +223,41 @@ describe("legacy SQLite rollback conversion fails closed", () => {
     for (const value of ["4.144.9", "^4.145.0", "4.145.0-beta.1", "5.0.0", null])
       expect(() => requireExportsWrangler(value)).toThrow("wrangler_exports_unsupported");
   });
-  for (const item of CONTAINER_TARGETS.filter((entry) => entry.managed === undefined))
+  for (const item of CONTAINER_TARGETS)
     test(`${item.name} converts only exact known history and retains every class`, () => {
-      const old = parseJsonc(readFileSync(resolve(REPO_ROOT, item.path, "wrangler.jsonc"), "utf8"));
-      const normalized = normalizeContainerRollback(item, old);
-      const { migrations: history, ...rest } = old;
-      expect(normalized).toEqual({
-        ...rest,
-        exports: Object.fromEntries(
-          item.classes.map((name) => [name, { type: "durable-object", storage: "sqlite" }]),
-        ),
+      const current = parseJsonc(
+        readFileSync(resolve(REPO_ROOT, item.path, "wrangler.jsonc"), "utf8"),
+      );
+      // The configuration from before the managed application was added.
+      const old = {
+        ...current,
+        migrations: current.migrations.slice(0, 1),
+        containers: current.containers.slice(0, 1),
+        durable_objects: {
+          bindings: current.durable_objects.bindings.filter((binding: { class_name: string }) =>
+            item.classes.includes(binding.class_name),
+          ),
+        },
+      };
+      expect(() => normalizeContainerRollback(item, old)).toThrow("rollback_predates_managed");
+      const { migrations: _history, ...rest } = old;
+      withDefaultTargets(() => {
+        expect(normalizeContainerRollback(item, old)).toEqual({
+          ...rest,
+          exports: Object.fromEntries(
+            item.classes.map((name) => [name, { type: "durable-object", storage: "sqlite" }]),
+          ),
+        });
+        for (const patch of [
+          { migrations: [{ tag: "v2", new_sqlite_classes: item.classes }] },
+          { migrations: [...old.migrations, { tag: "v2", deleted_classes: item.classes }] },
+          { exports: {} },
+          { name: "another-worker" },
+          { durable_objects: { bindings: [] } },
+          { containers: [{ ...old.containers[0], scheduling_policy: "durable_object" }] },
+        ])
+          expect(() => normalizeContainerRollback(item, { ...old, ...patch })).toThrow();
       });
-      expect(old.migrations).toEqual(history);
-      for (const patch of [
-        { migrations: [{ tag: "v2", new_sqlite_classes: item.classes }] },
-        { migrations: [...old.migrations, { tag: "v2", deleted_classes: item.classes }] },
-        { exports: {} },
-        { name: "another-worker" },
-        { durable_objects: { bindings: [] } },
-        { containers: [{ ...old.containers[0], scheduling_policy: "durable_object" }] },
-      ])
-        expect(() => normalizeContainerRollback(item, { ...old, ...patch })).toThrow();
     });
 });
 
@@ -846,6 +863,7 @@ test("real Node CLI binds and rechecks the image manifest, daemon, source and ta
     const guard = resolve(REPO_ROOT, "mise-tasks/_lib/ci/cf-container-release.mjs");
     const env = {
       ...process.env,
+      NODE_OPTIONS: DEFAULT_TARGET_NODE_OPTIONS,
       PATH: `${tools}:${process.env.PATH}`,
       RUNNER_TEMP: temp,
       MOCK_DAEMON: "synthetic-daemon",

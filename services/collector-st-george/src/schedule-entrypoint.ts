@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker, { alarmCollection } from "./worker";
+import { checkRelayAfter } from "./managed";
 import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
 import { runCollectorOperation } from "../../../packages/collection/src/operation-rpc";
 export class ScheduledCollection extends WorkerEntrypoint<Env> {
@@ -25,8 +26,11 @@ export class ScheduledCollection extends WorkerEntrypoint<Env> {
       scheduledTime < 0
     )
       return { status: "failed" as const, runIds: [], failureCode: "invalid_schedule" };
-    return alarmCollection(this.env, cron, scheduledTime, { operatorRequested });
+    const result = await alarmCollection(this.env, cron, scheduledTime, { operatorRequested });
+    checkRelayAfter(result, this.env, this.ctx);
+    return result;
   }
 }
 export default worker;
 export { StGeorgeCollectorContainer, StGeorgeCollectionState } from "./worker";
+export { StGeorgeCollector, StGeorgeRelay } from "./managed";

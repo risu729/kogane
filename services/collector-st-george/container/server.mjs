@@ -1,10 +1,11 @@
 import http from "node:http";
 import { pathToFileURL } from "node:url";
-import { publicFailure, runBrowserCollection, validateRequest } from "./browser.mjs";
+import { checkRelay, publicFailure, runBrowserCollection, validateRequest } from "./browser.mjs";
+import { validRelayAccess } from "./relay-access.mjs";
 
 // Most of it is the list of the stored eStatements, 80 bytes each.
 const MAX_REQUEST_BYTES = 256 * 1024;
-export function createServer(collect = runBrowserCollection) {
+export function createServer(collect = runBrowserCollection, check = checkRelay) {
   let active = false;
   return http.createServer(async (request, response) => {
     const send = (status, value) => {
@@ -15,10 +16,17 @@ export function createServer(collect = runBrowserCollection) {
       response.end(JSON.stringify(value));
     };
     if (request.method === "GET" && request.url === "/health") {
-      send(200, { status: "ready" });
+      send(200, {
+        status: "ready",
+        // Set by the platform: where it placed this container.
+        location: process.env.CLOUDFLARE_LOCATION ?? null,
+        region: process.env.CLOUDFLARE_REGION ?? null,
+        country: process.env.CLOUDFLARE_COUNTRY_A2 ?? null,
+      });
       return;
     }
-    if (request.method !== "POST" || request.url !== "/collect") {
+    const isRelayCheck = request.method === "POST" && request.url === "/relay-check";
+    if (!isRelayCheck && (request.method !== "POST" || request.url !== "/collect")) {
       send(404, { status: "failed", reason: "not-found" });
       return;
     }
@@ -40,9 +48,15 @@ export function createServer(collect = runBrowserCollection) {
       }
       let value;
       try {
-        value = validateRequest(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (!isRelayCheck) validateRequest(value);
+        else if (!validRelayAccess(value)) throw new Error("invalid-request");
       } catch {
         send(400, { status: "failed", reason: "invalid-request" });
+        return;
+      }
+      if (isRelayCheck) {
+        send(200, await check(value));
         return;
       }
       const result = await collect(value);

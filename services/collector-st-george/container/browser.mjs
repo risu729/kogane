@@ -5,12 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { startConnectRelay } from "./connect-relay.mjs";
+import { INTERNAL_RELAY_HOST, validRelayAccess } from "./relay-access.mjs";
 import { observeChildProcess } from "./child-lifecycle.mjs";
 import { createTrace, observePage, readPageContext } from "./collector-trace.mjs";
 import { guardSingleSubmit } from "./single-submit.mjs";
 import { openFurtherPages } from "./further-pages.mjs";
 import { createStructureReader, lineOf, stepLine } from "./structure.mjs";
 
+/** This collector's own Worker: its public relay, and the only host a relay check opens. */
+const OWN_HOST = "kogane-st-george-collector.takuanimal.workers.dev";
 const ORIGIN = "https://ibanking.stgeorge.com.au";
 const LOGIN = ORIGIN + "/ibank/loginPage.action";
 const LOGIN_POST = ORIGIN + "/ibank/logonActionSimple.action";
@@ -263,21 +266,19 @@ export function validateRequest(value) {
     try {
       const url = new URL(value.relayUrl);
       if (
-        url.protocol !== "wss:" ||
+        !validRelayAccess(value) ||
+        url.hostname !== (url.protocol === "wss:" ? OWN_HOST : INTERNAL_RELAY_HOST) ||
         url.username ||
         url.password ||
         url.hash ||
         url.port ||
         url.pathname !== "/tcp" ||
-        url.hostname !== "kogane-st-george-collector.takuanimal.workers.dev" ||
         url.searchParams.size > 1 ||
         [...url.searchParams.keys()].some((key) => key !== "runId") ||
         (url.searchParams.has("runId") &&
           !/^[0-9a-f-]{36}$/iu.test(url.searchParams.get("runId"))) ||
-        typeof value.relayToken !== "string" ||
-        value.relayToken.length < 32 ||
-        value.relayToken.length > 4096 ||
-        /[\r\n\0]/u.test(value.relayToken)
+        value.relayToken?.length > 4096 ||
+        /[\r\n\0]/u.test(value.relayToken ?? "")
       )
         fail("invalid-request");
     } catch {
@@ -696,6 +697,96 @@ async function stopChild(child, lifecycle) {
   if (!lifecycle.isStopped()) child.kill("SIGKILL");
 }
 
+function startDisplay() {
+  return spawn("Xvfb", [":99", "-screen", "0", "1365x768x24", "-nolisten", "tcp"], {
+    stdio: "ignore",
+  });
+}
+function startChrome(profile, port, relay) {
+  return spawn(
+    process.env.CHROMIUM_PATH || chromium.executablePath(),
+    [
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--no-first-run",
+      "--no-default-browser-check",
+      `--user-data-dir=${profile}`,
+      `--remote-debugging-port=${port}`,
+      "--remote-debugging-address=127.0.0.1",
+      "--window-size=1365,768",
+      ...(relay ? [`--proxy-server=http://127.0.0.1:${relay.port}`] : []),
+      "about:blank",
+    ],
+    { env: { ...process.env, DISPLAY: ":99" }, stdio: "ignore" },
+  );
+}
+/** Whether the browser answers within its 15 seconds; not once `expired` says so. */
+async function browserReady(endpoint, lifecycle, expired = () => false) {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline && !expired()) {
+    lifecycle.assertRunning();
+    try {
+      if ((await fetch(endpoint + "/json/version", { signal: AbortSignal.timeout(1000) })).ok)
+        return true;
+    } catch {
+      /* Startup only; never retries bank requests. */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
+}
+async function removeProfile(profile) {
+  const absolute = path.resolve(profile);
+  if (
+    path.dirname(absolute) === path.resolve(os.tmpdir()) &&
+    path.basename(absolute).startsWith("kogane-st-george-")
+  )
+    await rm(absolute, { recursive: true, force: true }).catch(() => {});
+}
+
+/**
+ * Whether the collection's browser reaches this collector's own Worker through
+ * the relay. No bank page is opened.
+ */
+export async function checkRelay({ relayToken, relayUrl }) {
+  const startedAt = Date.now();
+  const profile = await mkdtemp(path.join(os.tmpdir(), "kogane-st-george-check-"));
+  let relay, display, displayLifecycle, chrome, chromeLifecycle, browser;
+  try {
+    relay = await startConnectRelay({ relayToken, relayUrl, allowedHosts: new Set([OWN_HOST]) });
+    display = startDisplay();
+    displayLifecycle = observeChildProcess(display, "xvfb", { relayUrl });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    displayLifecycle.assertRunning();
+    const port = await freePort();
+    const endpoint = `http://127.0.0.1:${port}`;
+    chrome = startChrome(profile, port, relay);
+    chromeLifecycle = observeChildProcess(chrome, "chrome", { relayUrl });
+    if (!(await browserReady(endpoint, chromeLifecycle))) fail("runtime-unavailable");
+    browser = await chromium.connectOverCDP(endpoint, { timeout: 10_000 });
+    const browserMs = Date.now() - startedAt;
+    const page = await browser.contexts()[0].newPage();
+    const response = await page.goto(`https://${OWN_HOST}/health`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    return {
+      ok: response?.status() === 200,
+      httpStatus: response?.status() ?? null,
+      browserMs,
+      pageMs: Date.now() - startedAt - browserMs,
+    };
+  } finally {
+    // Each step runs whatever the one before it did; the Worker destroys the
+    // container next.
+    await browser?.close().catch(() => {});
+    await stopChild(chrome, chromeLifecycle);
+    await relay?.close().catch(() => {});
+    await stopChild(display, displayLifecycle);
+    await removeProfile(profile);
+  }
+}
+
 /**
  * The run's `collector-trace` emitter (ADR 0135): labelled with the run id the
  * Worker sent ("unknown" when missing or malformed), with every credential and
@@ -752,45 +843,17 @@ export async function runBrowserCollection(input) {
       });
     }
     stage("display-start");
-    xvfbChild = spawn("Xvfb", [":99", "-screen", "0", "1365x768x24", "-nolisten", "tcp"], {
-      stdio: "ignore",
-    });
+    xvfbChild = startDisplay();
     xvfbLifecycle = observeChildProcess(xvfbChild, "xvfb");
     await new Promise((resolve) => setTimeout(resolve, 300));
     xvfbLifecycle.assertRunning();
     const port = await freePort();
     const endpoint = `http://127.0.0.1:${port}`;
     stage("browser-start");
-    chromeChild = spawn(
-      process.env.CHROMIUM_PATH || chromium.executablePath(),
-      [
-        "--no-sandbox",
-        "--disable-dev-shm-usage",
-        "--no-first-run",
-        "--no-default-browser-check",
-        `--user-data-dir=${profile}`,
-        `--remote-debugging-port=${port}`,
-        "--remote-debugging-address=127.0.0.1",
-        "--window-size=1365,768",
-        ...(relay ? [`--proxy-server=http://127.0.0.1:${relay.port}`] : []),
-        "about:blank",
-      ],
-      { env: { ...process.env, DISPLAY: ":99" }, stdio: "ignore" },
-    );
+    chromeChild = startChrome(profile, port, relay);
     chromeLifecycle = observeChildProcess(chromeChild, "chrome");
-    const readyDeadline = Date.now() + 15_000;
-    let ready = false;
     stage("browser-ready");
-    while (!ready && Date.now() < readyDeadline) {
-      if (expired) break;
-      chromeLifecycle.assertRunning();
-      try {
-        ready = (await fetch(endpoint + "/json/version", { signal: AbortSignal.timeout(1000) })).ok;
-      } catch {
-        /* Startup only; never retries bank requests. */
-      }
-      if (!ready) await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    const ready = await browserReady(endpoint, chromeLifecycle, () => expired);
     if (!ready || expired) fail(expired ? "deadline-exceeded" : "runtime-unavailable");
     stage("browser-connect");
     browser = await chromium.connectOverCDP(endpoint, { timeout: 10_000 });
@@ -847,13 +910,6 @@ export async function runBrowserCollection(input) {
     await stopChild(chromeChild, chromeLifecycle);
     await relay?.close().catch(() => {});
     await stopChild(xvfbChild, xvfbLifecycle);
-    if (profile) {
-      const absolute = path.resolve(profile);
-      if (
-        path.dirname(absolute) === path.resolve(os.tmpdir()) &&
-        path.basename(absolute).startsWith("kogane-st-george-")
-      )
-        await rm(absolute, { recursive: true, force: true }).catch(() => {});
-    }
+    if (profile) await removeProfile(profile);
   }
 }

@@ -263,6 +263,7 @@ passed in production; they also record the start time and the location.
 | ----------- | --------------------- | ------------------------------ |
 | GLOBAL PASS | `GlobalPassCollector` | `kogane-globalpass-collector`  |
 | SBI Shinsei | `SbiShinseiCollector` | `kogane-sbi-shinsei-collector` |
+| St.George   | `StGeorgeCollector`   | `kogane-st-george-collector`   |
 
 ### GLOBAL PASS: switch
 
