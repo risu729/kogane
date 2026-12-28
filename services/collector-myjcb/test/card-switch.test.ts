@@ -3,7 +3,6 @@
 // (docs/sources/myjcb.md, 2026-12-09); labels carry made-up adornments.
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
-  cardKeyForLabel,
   currentCardKey,
   parseCardSwitchConfig,
   readCardSwitchList,
@@ -11,6 +10,11 @@ import {
 } from "../src/card-switch";
 import { collectConnection } from "../src/collector";
 import { myJcbRunPlan } from "../src/shared-collection";
+import {
+  MYJCB_ROOT_CARDS,
+  myJcbCardKeyForLabel as cardKeyForLabel,
+  myJcbCardOfAccount,
+} from "../../../packages/domain/src/myjcb-cards";
 import { syntheticLogin } from "./synthetic-login";
 import { MYJCB_DEBIT_HEADERS } from "../../../packages/domain/src/myjcb-debit-page";
 import { myJcbEvidenceOnly } from "../../../packages/parsers/src/parsers/myjcb";
@@ -468,4 +472,20 @@ describe("the run", () => {
       ["first-card:card-switch", "card_switch_stopped"],
     ]);
   });
+});
+
+test("the App knows each login's cards as the deployed variable names them (ADR 0159)", async () => {
+  const text = await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text();
+  const value = JSON.parse(/"MYJCB_CARD_SWITCH":\s*("(?:[^"\\]|\\.)*")/u.exec(text)![1]!) as string;
+  const plans = parseCardSwitchConfig(value, [...MYJCB_ROOT_CARDS.keys()]);
+  expect([...plans].map(([connection, plan]) => [connection, plan.root])).toEqual([
+    ...MYJCB_ROOT_CARDS,
+  ]);
+  for (const [connection, { root, cards }] of plans) {
+    expect(myJcbCardOfAccount(`myjcb:${connection}:root`)).toBe(root);
+    for (const key of cards)
+      expect(myJcbCardOfAccount(`myjcb:${connection}--${key}:root`)).toBe(key);
+  }
+  for (const other of ["myjcb:first-card--gold:root", "myjcb:first-card:j-point:total", "x"])
+    expect(myJcbCardOfAccount(other)).toBeUndefined();
 });

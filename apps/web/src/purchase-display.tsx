@@ -258,7 +258,10 @@ export function StatementTotals({
   );
 }
 
-const NOTICE_SOURCE_LABELS: Record<ShownNoticeIssuer, string> = { vpass: "三井住友カード" };
+const NOTICE_SOURCE_LABELS: Record<ShownNoticeIssuer, string> = {
+  vpass: "三井住友カード",
+  myjcb: "JCB",
+};
 const OUTSIDE_SUBTOTAL_LABELS: Record<NoticeOutsideSubtotalReason, string> = {
   card_unknown: "カード不明",
   other_currency: "外貨のため明細と照合できません",
@@ -349,7 +352,7 @@ export function NoticeOnlyUses({ notices }: { notices: CardUseNoticeList }): Rea
             ? `一覧は新しい${notices.items.length}件です。小計は${notices.subtotal.count}件すべての合計です。`
             : null}
           {notices.since}
-          以降の通知が対象です。継続払いなど、通知メールが届かない利用は表示されません。
+          以降の通知が対象です。継続払いなど、利用時に通知メールが届かない利用は表示されません。
         </p>
       </div>
     </Panel>

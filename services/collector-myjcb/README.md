@@ -192,21 +192,21 @@ login lands on and the cards to switch to
 ```
 
 A key names a card by the generic product hint its label must contain
-(`CARD_HINTS` in `src/card-switch.ts`). The login's mypage must show the root
-key, or the connection stops with `card_switch_root_mismatch`. After the root
-card is collected as before, each card is reached by re-reading the list (its
-positions are relative to the card shown now), selecting the one label for the
-key, posting the relay's `transitionId`, following the two fixed redirects and
-checking mypage now shows that key. The card is then collected by the same
-credit/debit/J-POINT body as its own connection `<root>--<key>`, marked
-`reachedBy: "switch"` in the manifest. A card that cannot be reached, or stops
-before keeping anything, is its own failed unit (`card_switch_*` codes); after a
-response that ends the session (a redirect where a page was expected, 401, 403
-or 429) or nine minutes into the run, every card left is failed with
-`card_switch_stopped` or `card_switch_deadline`. `<root>:card-switch`
-(`card-switch`) is `complete` when every card was reached. The display is
-switched back to the root at the end. The transition id is never logged or
-stored.
+(`MYJCB_CARD_HINTS` in `packages/domain/src/myjcb-cards.ts`). The login's mypage
+must show the root key, or the connection stops with
+`card_switch_root_mismatch`. After the root card is collected as before, each
+card is reached by re-reading the list (its positions are relative to the card
+shown now), selecting the one label for the key, posting the relay's
+`transitionId`, following the two fixed redirects and checking mypage now shows
+that key. The card is then collected by the same credit/debit/J-POINT body as
+its own connection `<root>--<key>`, marked `reachedBy: "switch"` in the
+manifest. A card that cannot be reached, or stops before keeping anything, is
+its own failed unit (`card_switch_*` codes); after a response that ends the
+session (a redirect where a page was expected, 401, 403 or 429) or nine minutes
+into the run, every card left is failed with `card_switch_stopped` or
+`card_switch_deadline`. `<root>:card-switch` (`card-switch`) is `complete` when
+every card was reached. The display is switched back to the root at the end. The
+transition id is never logged or stored.
 
 The collector does not add/remove consolidated-account settings, change initial
 display or payment methods, perform revolving/installment payments, early

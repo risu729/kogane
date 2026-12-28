@@ -77,6 +77,8 @@ interface AccountSpec {
   /** `source_accounts.id`, the identity reference. */
   ref: string;
   reference: readonly string[];
+  /** The importer unless given. */
+  producer?: string;
   account: string;
   status?: "identified" | "provider-local" | "aggregate" | "unresolved";
 }
@@ -255,19 +257,23 @@ export class CardStore {
   }
 
   /**
-   * A sealed fetch run of the importer in its own acquisition session (a Vpass
+   * A sealed fetch run of the importer, unless `producer` is given, in its own acquisition session (a Vpass
    * binding run must share its financial run's session, migration 0021).
    */
-  run(source: "vpass" | "myjcb" | "smbc-bank", outcome: "success" | "failure" = "success"): number {
+  run(
+    source: "vpass" | "myjcb" | "smbc-bank",
+    outcome: "success" | "failure" = "success",
+    producer = PRODUCER,
+  ): number {
     const id = this.id();
     const namespace = source === "vpass" ? VPASS_NAMESPACE : MYJCB_NAMESPACE;
     this.db.run(
       "INSERT INTO acquisition_sessions(id,external_session_id,producer_id,external_id_namespace) VALUES(?,?,?,?)",
-      [id, `synthetic-session-${id}`, PRODUCER, namespace],
+      [id, `synthetic-session-${id}`, producer, namespace],
     );
     this.db.run(
       "INSERT INTO fetch_runs(id,source_id,acquisition_session_id,producer_id,first_recorded_at_ms) VALUES(?,?,?,?,0)",
-      [id, source, id, PRODUCER],
+      [id, source, id, producer],
     );
     this.db.run("INSERT INTO fetch_run_reports VALUES(?,'terminal',?,0,0)", [id, outcome]);
     this.db.run("INSERT INTO fetch_run_seals(fetch_run_id) VALUES(?)", [id]);
@@ -529,7 +535,7 @@ export class CardStore {
       this.db.run("INSERT INTO source_accounts VALUES(?,?,?,?)", [
         spec.ref,
         source,
-        PRODUCER,
+        spec.producer ?? PRODUCER,
         JSON.stringify(spec.reference),
       ]);
       this.accounts.add(spec.ref);

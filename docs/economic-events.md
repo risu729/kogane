@@ -1789,8 +1789,8 @@ either.
 
 #### Uses only a mail reports
 
-`notices` holds the uses that SMBC Card mailed and no statement row shows yet
-([ADR 0159](adr/0159-card-use-notice-mails.md)). Only the first page of the
+`notices` holds the uses that SMBC Card or JCB mailed and no statement row shows
+yet ([ADR 0159](adr/0159-card-use-notice-mails.md)). Only the first page of the
 whole list has it; with a `period`, an `eventId` or an `offset` it is `null`. It
 is never part of `summary`, `coverage` or an event.
 
@@ -1807,9 +1807,10 @@ is never part of `summary`, `coverage` or an event.
 
 `cardUseNoticeList` (`packages/domain/src/card-use-notice-view.ts`) decides all
 of it when the page is read, from the published notices
-(`CARD_USE_NOTICES_SQL`), the cards' names (`readVpassCardNames`) and the
-current Vpass rows, which the usage pass above returns as well when there is a
-notice. More than 1,000 notices in the window are refused like too many events.
+(`CARD_USE_NOTICES_SQL`), the collected cards (`readVpassCardNames`,
+`readMyJcbCards`) and their current rows, which the usage pass above returns as
+well when there is a notice. More than 1,000 notices in the window are refused
+like too many events.
 
 ## Flags
 

@@ -492,8 +492,8 @@ rows and whether the provider still shows them, the statement it was posted to
 or the reason there is none, the settlement review of that statement with the
 bank debit an accepted one cites, its newest revisions, its candidates and its
 `explanationRefs`. The first page of the whole list also has `notices`, the uses
-that SMBC Card mailed and no statement row shows yet, with a subtotal that no
-other figure or view includes
+that SMBC Card or JCB mailed and no statement row shows yet, with a subtotal
+that no other figure or view includes
 ([economic events](economic-events.md#uses-only-a-mail-reports)).
 `validAgentCardPurchasePage`
 (`packages/observation-shared/src/card-purchase-contract.ts`) is its contract.

@@ -339,7 +339,7 @@ export function noticeList(): CardUseNoticeList {
     ...rest,
   });
   return {
-    issuers: ["vpass"],
+    issuers: ["vpass", "myjcb"],
     since: "2026-06-26",
     items: [
       notice(4, "2026-09-23"),

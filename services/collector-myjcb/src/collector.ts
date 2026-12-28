@@ -8,16 +8,12 @@ import { collectJPointHistory } from "./jpoint-history";
 import { collectDebit, collectDebitOther } from "./debit";
 import { safeErrorDetails } from "../../../packages/collector-diagnostics/src/index";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
+import { myJcbSwitchedConnectionId } from "../../../packages/domain/src/myjcb-cards";
 import { type MyJcbFetch, MyJcbReadClient } from "./client";
 import { responseCookieValues } from "./cookie-jar";
 import { isOwnReason, type ProtectedLoginResult } from "./login-protection";
 import { extractCreditMenuLinkId, parseCardInventory } from "./parsers";
-import {
-  currentCardKey,
-  switchedConnectionId,
-  switchToCard,
-  type CardSwitchPlan,
-} from "./card-switch";
+import { currentCardKey, switchToCard, type CardSwitchPlan } from "./card-switch";
 import type {
   CardSwitchSummary,
   ConnectionStopCode,
@@ -296,7 +292,7 @@ async function collectSwitchedCards(
   // card, or a switch that landed on the wrong one.
   let moved = false;
   for (const key of plan.cards) {
-    const connectionId = switchedConnectionId(options.rootConnectionId, key);
+    const connectionId = myJcbSwitchedConnectionId(options.rootConnectionId, key);
     if (
       blocked === undefined &&
       options.deadline !== undefined &&

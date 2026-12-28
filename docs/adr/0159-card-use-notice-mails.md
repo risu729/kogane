@@ -100,7 +100,8 @@ no record and changes no total. If it is wrong, one notice is hidden or shown
 too long, and the statement row is counted either way.
 
 SMBC Card comes first. JCB is stored from the start and shown once its notices
-are seen to match its statement rows.
+are seen to match its statement rows. That was seen on 2026-12-28, and the
+amendment below shows them.
 
 ### Owner decisions
 
@@ -122,3 +123,26 @@ are seen to match its statement rows.
   row keeps the address, so that the display can count them as one.
 - Fumi has to accept the `observer` mode first. Until then the entrypoint
   receives nothing.
+
+## Amendment, 2026-12-28 UTC: JCB is shown
+
+Both notices JCB had sent at a use now have a MyJCB row with the same card, date
+and amount, first read 66 and 68 hours after the mail. The condition above is
+met, so `SHOWN_NOTICE_ISSUERS` holds both issuers.
+
+- **The card.** MyJCB gives Kogane no card name to compare. Its accounts are
+  named by the connection, and the collector already tells the cards apart by
+  one product name in the site's label
+  ([ADR 0137](0137-myjcb-in-run-card-switch.md)). The mail prints such a label,
+  so the same rule names the card (`packages/domain/src/myjcb-cards.ts`, now
+  shared by both). The card a login shows first is written there too. A test
+  compares it with the collector's `MYJCB_CARD_SWITCH`, and a run stops when the
+  site shows another card.
+- **No cancellation mail.** A JCB use that is cancelled before it reaches the
+  statement stays in the subtotal until the statement has been read 14 days
+  after it.
+- **The later mail is left out.** JCB also mails uses it did not notify, when
+  the sale arrives (`売上到着分`, [MyJCB](../sources/myjcb.md)). The statement
+  row is read before that mail, so it would show nothing sooner. The manifest
+  still names only the notice at the use, and most JCB uses therefore never
+  appear in this list.

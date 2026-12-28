@@ -1,5 +1,5 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
-import { cardKeyForLabel, CARD_HINTS } from "./card-switch";
+import { MYJCB_CARD_HINTS, myJcbCardKeyForLabel } from "../../../packages/domain/src/myjcb-cards";
 import { extractGeneralJsonDiscriminator } from "./parsers";
 import type { MyJcbReadClient } from "./client";
 import type { JPointCollectionCode, RawArtifact } from "./types";
@@ -38,11 +38,11 @@ export function isObservedJPointProduct(html: string): boolean {
   visit(parse(html));
   if (products.length !== 1) return false;
   const product = products[0]!;
-  if (cardKeyForLabel(product) === "kyoto-jcb-debit")
+  if (myJcbCardKeyForLabel(product) === "kyoto-jcb-debit")
     // Another tier of the card was never observed, so it is not admitted.
     return (
       !/ゴールド|プラチナ|GOLD|PLATINUM/iu.test(product) &&
-      product.split(CARD_HINTS["kyoto-jcb-debit"]).length === 2
+      product.split(MYJCB_CARD_HINTS["kyoto-jcb-debit"]).length === 2
     );
   if (
     /(?:リクルートカード|JCB(?:カード|\s*CARD)?\s*(?:ゴールド|プラチナ|デビット|GOLD|PLATINUM|DEBIT))/iu.test(

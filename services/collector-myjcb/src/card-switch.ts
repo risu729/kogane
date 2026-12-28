@@ -7,6 +7,12 @@
 // label instead: one closed hint per card key. The label itself is never
 // stored, logged or returned; only the key is.
 import { parse, parseFragment, type DefaultTreeAdapterMap } from "parse5";
+import {
+  isMyJcbCardKey as isCardKey,
+  myJcbCardKeyForLabel as cardKeyForLabel,
+  myJcbSwitchedConnectionId as switchedConnectionId,
+  type MyJcbCardKey as CardKey,
+} from "../../../packages/domain/src/myjcb-cards";
 import { decodeMyJcbHtml, type MyJcbReadClient } from "./client";
 import { allowedUrl } from "./policy";
 import { StopConditionError } from "./types";
@@ -14,22 +20,6 @@ import { StopConditionError } from "./types";
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
 
-/**
- * Card key → the generic product-name hint its label must contain, compared
- * after NFKC normalisation. A key is a pseudonym for the product name, not a
- * claim about the issuer.
- */
-export const CARD_HINTS = {
-  "jcb-card-w": "JCBカードW",
-  "recruit-card": "リクルートカード",
-  "kyoto-jcb-debit": "京銀JCBデビット",
-  "mufg-jcb-debit": "三菱-JCBデビット",
-  "mizuho-jcb-debit": "みずほJCBデビット",
-} as const;
-
-export type CardKey = keyof typeof CARD_HINTS;
-
-const CARD_KEYS = Object.keys(CARD_HINTS) as CardKey[];
 const CONNECTION_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 /** The list never offered more positions than the debit menu's 0..14. */
 const MAX_LIST_ITEMS = 15;
@@ -38,11 +28,6 @@ const MAX_LIST_ITEMS = 15;
 export interface CardSwitchPlan {
   readonly root: CardKey;
   readonly cards: readonly CardKey[];
-}
-
-/** The connection id a switched card's unit and keys use. */
-export function switchedConnectionId(rootConnectionId: string, key: CardKey): string {
-  return `${rootConnectionId}--${key}`;
 }
 
 /**
@@ -98,21 +83,6 @@ export function parseCardSwitchConfig(
     plans.set(connectionId, { root, cards });
   }
   return plans;
-}
-
-function isCardKey(value: unknown): value is CardKey {
-  return typeof value === "string" && (CARD_KEYS as string[]).includes(value);
-}
-
-/**
- * The card key a product label names: exactly one hint must occur in it.
- * `ambiguous` when several do, `undefined` when none does.
- */
-export function cardKeyForLabel(label: string): CardKey | "ambiguous" | undefined {
-  const normalized = label.normalize("NFKC");
-  const keys = CARD_KEYS.filter((key) => normalized.includes(CARD_HINTS[key]));
-  if (keys.length > 1) return "ambiguous";
-  return keys[0];
 }
 
 /**

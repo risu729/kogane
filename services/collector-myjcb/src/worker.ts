@@ -11,7 +11,8 @@ import {
 } from "../../../packages/collection/src/schedule-result";
 import { createDiagnostics } from "../../../packages/collector-diagnostics/src/index";
 import { createTrace } from "../../../packages/collector-diagnostics/src/trace";
-import { parseCardSwitchConfig, switchedConnectionId } from "./card-switch";
+import { myJcbSwitchedConnectionId } from "../../../packages/domain/src/myjcb-cards";
+import { parseCardSwitchConfig } from "./card-switch";
 import {
   collectConnection,
   connectionStopCode,
@@ -163,7 +164,7 @@ export async function runSharedCollection(
         for (const key of plan?.cards ?? [])
           record(
             failedSwitchedCard(
-              switchedConnectionId(CONNECTION_ID, key),
+              myJcbSwitchedConnectionId(CONNECTION_ID, key),
               { bootstrapMode: "passkey", rootConnectionId: CONNECTION_ID },
               "card_switch_stopped",
             ),

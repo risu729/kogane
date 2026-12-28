@@ -1268,6 +1268,5 @@ text.
 
 An offer that is not a valid `fumi-offer-v1` request throws.
 
-Nothing arrives until Fumi adopts this manifest. The purchases page shows the
-Vpass rows
+Fumi has handed over mail since 2026-12-25. The purchases page shows the rows
 ([uses only a mail reports](economic-events.md#uses-only-a-mail-reports)).

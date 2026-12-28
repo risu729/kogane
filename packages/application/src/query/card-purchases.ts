@@ -76,10 +76,12 @@ import {
 import type { CardUseNoticeKind } from "../../../domain/src/card-use-notice.ts";
 import {
   cardUseNoticeList,
+  foldCardName,
   noticesSince,
   SHOWN_NOTICE_ISSUERS,
   statementRowsSince,
   type CardUseNoticeList,
+  type NoticeCard,
   type NoticeStatementRow,
   type ShownNoticeIssuer,
   type StoredCardUseNotice,
@@ -103,7 +105,7 @@ import {
 import { activeStateProjection } from "../../../read-model/src/concepts.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { cardUsageFactOf } from "../card-usage-fact.ts";
-import { readAccountLabels, readVpassCardNames } from "./account-labels.ts";
+import { readAccountLabels, readMyJcbCards, readVpassCardNames } from "./account-labels.ts";
 import { loadPendingPostedCandidates } from "./card-purchase-candidates.ts";
 import { decodeCursorJson, encodeCursorJson } from "./cursor.ts";
 
@@ -439,13 +441,15 @@ const currentPassSql = (noticeRow: string) => `WITH usage AS MATERIALIZED (
  ORDER BY observation_id`;
 export const CURRENT_SQL = currentPassSql("");
 
+const SHOWN_ISSUER_LIST = SHOWN_NOTICE_ISSUERS.map((issuer) => `'${issuer}'`).join(",");
+
 /**
  * The same pass, which also returns what the card-use notices are compared
- * with (ADR 0159): each SMBC card's rows used on or after `?5`, and its row of
+ * with (ADR 0159): each card's rows used on or after `?5`, and its row of
  * the newest snapshot, which says when the card's statement was last read.
  */
 export const CURRENT_WITH_NOTICE_ROWS_SQL =
-  currentPassSql(`(u.source_id='vpass' AND u.account_id IS NOT NULL
+  currentPassSql(`(u.source_id IN (${SHOWN_ISSUER_LIST}) AND u.account_id IS NOT NULL
     AND (coalesce(u.as_of>=?5,0) OR ROW_NUMBER() OVER (
      PARTITION BY u.source_id,u.account_id ORDER BY u.snapshot_fetched_at DESC,u.observation_id DESC)=1))`);
 
@@ -456,7 +460,7 @@ export const CURRENT_WITH_NOTICE_ROWS_SQL =
 export const CARD_USE_NOTICES_SQL = `SELECT n.id,fa.id AS artifact_id,n.mail_ref,n.issuer_source_id,n.notice_kind,
   n.card_name,n.usage_date,n.used_at,n.amount_text,n.currency,n.merchant,n.delivered_to,n.observed_at
  FROM card_use_notice_observations n CROSS JOIN ${activeStateProjection.parseChain}
- WHERE p.id=n.parse_run_id AND n.issuer_source_id IN (${SHOWN_NOTICE_ISSUERS.map((issuer) => `'${issuer}'`).join(",")})
+ WHERE p.id=n.parse_run_id AND n.issuer_source_id IN (${SHOWN_ISSUER_LIST})
   AND n.usage_date>=?1 AND ${activeStateProjection.predicate}
  ORDER BY n.id LIMIT ?2`;
 
@@ -742,6 +746,24 @@ async function storedNotices(sql: SqlExecutor, since: string): Promise<StoredCar
   });
 }
 
+/** The collected cards of the issuers that sent these notices. */
+async function noticeCards(
+  sql: SqlExecutor,
+  notices: readonly StoredCardUseNotice[],
+): Promise<NoticeCard[]> {
+  const sent = new Set(notices.map((notice) => notice.sourceId));
+  const [vpass, myjcb] = await Promise.all([
+    sent.has("vpass") ? readVpassCardNames(sql) : new Map<string, string[]>(),
+    sent.has("myjcb") ? readMyJcbCards(sql) : [],
+  ]);
+  return [
+    ...[...vpass].flatMap(([accountId, names]) =>
+      names.map((name) => ({ sourceId: "vpass" as const, accountId, card: foldCardName(name) })),
+    ),
+    ...myjcb.map((card) => ({ sourceId: "myjcb" as const, ...card })),
+  ];
+}
+
 /** The notices beside the statement rows of `currentUsage` (ADR 0159). */
 async function noticeList(
   sql: SqlExecutor,
@@ -763,7 +785,7 @@ async function noticeList(
   return cardUseNoticeList({
     since,
     notices,
-    cards: notices.length === 0 ? new Map() : await readVpassCardNames(sql),
+    cards: await noticeCards(sql, notices),
     rows,
     readAt,
   });
