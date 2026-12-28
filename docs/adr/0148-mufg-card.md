@@ -10,7 +10,9 @@
   [cards without points](#amendment-2026-12-26-cards-without-points-and-the-spelling-of-days),
   [lines that lower the bill](#amendment-2026-12-26-lines-that-lower-the-bill)
   and
-  [a cut connection and a card on hold](#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold)
+  [a cut connection and a card on hold](#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold);
+  2026-12-28 UTC,
+  [a usage table without a payment count](#amendment-2026-12-28-a-usage-table-without-a-payment-count)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -435,3 +437,45 @@ The rules err on the side of removing: a sentence can lose the words before a
 name, and a short menu item the three lines after a label. They stay in this
 collector until another one logs the texts of a page; a change in the shared
 package rebuilds every container image.
+
+## Amendment 2026-12-28: a usage table without a payment count
+
+- Status: proposed until the PR merges
+- Scope: version 1.0.4 of both parsers and the collector's month reader. An
+  agent's design.
+
+**Context.** The first read of every month of the third login
+([2026-12-28](../sources/mufg-card.md#2026-12-28-utc--a-usage-table-without-a-payment-count))
+refused every bill it has. Their usage table starts with a column `ご利用者`,
+which holds the end of the card's number, and has no `支払回数` and `何回目`.
+After the lines stands one without a day, whose amount adds the others up:
+`通常払いご利用合計`.
+
+**Options considered.**
+
+- Fill the two missing columns with `１` and a blank. The page says no count,
+  and its note says that the ordinary payment (`通常払い`) covers every bill but
+  revolving and instalment payments, so another count can be among them.
+- Store the sum and the column `ご利用者`. The sum repeats the lines and is no
+  usage, and digits of a card number are not stored.
+- Project the columns the table has, without the user. Chosen.
+
+**Decision.**
+
+- The projection has the headers and cells of the table it came from: eight
+  cells for each line instead of ten. The reader takes one of the two header
+  rows, and lines only with the headers of their own table. `paymentCount` is
+  `null` when the table has no such column.
+- The page function leaves out the user and the sum. It refuses the month when
+  the lines name more than one user, as it does for a second cardholder line.
+  The last line has to be named `通常払いご利用合計` and to equal the sum of the
+  others. Its note is not read; one with a number refuses the month.
+- The log hid the name of the last line, as it does for every shop. The owner's
+  own record of the same page has it. If the page writes it differently, the
+  month stays refused and `part` in the log is `sum`.
+- The unconfirmed month counts as in use for this table as well.
+
+**Consequences.** The lines still have to add up to `当月ご請求額`. The identity
+of a line does not depend on its table, so the lines read before keep theirs.
+Results of 1.0.3 stay in use, because 1.0.4 only admits more pages; no migration
+is needed.

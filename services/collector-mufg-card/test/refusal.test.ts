@@ -23,6 +23,17 @@ test("each refused part of a month is named once per line", () => {
   expect(refusedParts({ ...rest, rows: [] })).toEqual({ "row-count": 1 });
 });
 
+test("a month without the payment count is tried with its own columns", () => {
+  const view = monthView();
+  const headers = [["ご利用日", "ご利用店名", "ご利用金額（円）", "摘要"], view.headers[1]];
+  const line = ["2096/01/04", "架空ショップ", "1,200", "", "", "", "", ""];
+  expect(refusedParts({ ...view, headers, rows: [line] })).toEqual({});
+  expect(refusedParts({ ...view, headers, rows: [line.with(3, "架空"), view.rows[0]] })).toEqual({
+    note: 1,
+    columns: 1,
+  });
+});
+
 test("each refused part of an overview is named", () => {
   expect(refusedParts({ ...overviewView(), points: ["架空", ""], bills: [] })).toEqual({
     bills: 1,

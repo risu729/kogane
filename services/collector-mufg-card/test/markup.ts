@@ -139,6 +139,17 @@ export function usageRow([day, place, count, installment, amount, note]: string[
 }
 export const HOLDER = usageRow(["", "架空 会員", "", "", "", ""]);
 
+/** A line of the table that names the card first and has no payment count. */
+export function summedRow([user, day, place, amount, note]: string[]) {
+  return `<tr><td>${labelled("ご利用者", user!)}</td><td>${labelled("ご利用日", day!)}</td>
+    <td>${labelled("ご利用店名", place!)}</td><td>${labelled("ご利用金額（円）", amount!)}</td>
+    <td colspan="3">${note}</td></tr>`;
+}
+export const SUMMED_HOLDER = summedRow(["", "", "架空 会員", "", ""]);
+/** The page's own line under the others. */
+export const sumRow = (amount: string, note = "架空", label = "通常払いご利用合計") =>
+  summedRow(["", "", label, amount, note]);
+
 export function detailPage(
   month: string,
   {
@@ -150,6 +161,7 @@ export function detailPage(
     other = "",
     after = "",
     state = "確定分",
+    summed = false,
   } = {},
 ) {
   const blank = (first = "") =>
@@ -164,7 +176,7 @@ export function detailPage(
     <tbody><tr><th>通常払い</th><td colspan="3"></td><td>${labelled("ご請求金額（円）", total)}</td><td colspan="4"></td></tr>
     ${blank(other)}${blank()}<tr><th></th><td></td><td class="sp-inline-table-wrapper sp"><table><tr><th colspan="2"></th></tr><tr><th>残高（円）</th><td></td></tr></table></td></tr></tbody></table>
   <h2 class="h2">ご利用明細</h2><table><thead>
-    <tr><th rowspan="2">ご利用日</th><th>ご利用店名</th><th rowspan="2">支払回数</th><th rowspan="2">何回目</th><th rowspan="2">ご利用金額（円）</th><th colspan="3">摘要</th></tr>
+    <tr>${summed ? '<th rowspan="2">ご利用者</th>' : ""}<th rowspan="2">ご利用日</th><th>ご利用店名</th>${summed ? "" : '<th rowspan="2">支払回数</th><th rowspan="2">何回目</th>'}<th rowspan="2">ご利用金額（円）</th><th colspan="3">摘要</th></tr>
     <tr><th>海外ご利用店名/海外都市名</th><th>現地通貨額</th><th>通貨名称</th><th>換算レート</th></tr></thead>
     <tbody>${rows}</tbody></table>${after}<h2 class="h2">ご利用明細のダウンロード</h2>
   <form name="downloadForm" action="/inet/dy/meisaisyokai/detail.html"><input type="hidden" name="selectdt" value="${month}"></form>`;

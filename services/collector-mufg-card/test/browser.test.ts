@@ -8,6 +8,9 @@ import { collect, type MufgCardFailure } from "../src/collection";
 import {
   connection,
   detailPage,
+  SUMMED_HOLDER,
+  summedRow,
+  sumRow,
   emptyPage,
   HOLDER,
   HOP,
@@ -628,6 +631,55 @@ describe("a confirmed month", () => {
     }
   });
 
+  describe("whose table names the card and adds the lines up", () => {
+    const bought = (amount: string, user = "0000", day = "2096/01/04") =>
+      summedRow([user, day, "架空ショップ", amount, ""]);
+    const page = (rows: string, total = "1,200円") =>
+      detailPage("209602", { summed: true, rows: SUMMED_HOLDER + rows, total });
+    const read = async (html: string) => {
+      months["209602"] = html;
+      const run = await collect(new Date().toISOString(), connection, () => open(), false);
+      return run.card.months[0]!.result;
+    };
+
+    test("is stored without the card and the sum", async () => {
+      const lines = bought("1,500") + bought("-300", "0000", "2096/1/5");
+      for (const sum of [sumRow("1,200"), sumRow("1,200", "", "【通常払い ご利用合計】")]) {
+        const result = await read(page(lines + sum));
+        expect("body" in result && JSON.parse(result.body)).toMatchObject({
+          headers: [
+            ["ご利用日", "ご利用店名", "ご利用金額（円）", "摘要"],
+            ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"],
+          ],
+          rows: [
+            ["2096/01/04", "架空ショップ", "1,500", "", "", "", "", ""],
+            ["2096/1/5", "架空ショップ", "-300", "", "", "", "", ""],
+          ],
+        });
+        expect(JSON.stringify(result)).not.toContain("0000");
+      }
+    }, 60_000);
+
+    test.each([
+      ["no sum", bought("1,200")],
+      ["another sum than its lines", bought("1,200") + sumRow("1,300")],
+      ["a last line of another kind", bought("1,200") + sumRow("1,200", "", "架空手数料")],
+      ["a number beside the sum", bought("1,200") + sumRow("1,200", "手数料９円")],
+      ["a line after the sum", bought("1,200") + sumRow("1,200") + bought("0")],
+      ["lines of two cards", bought("1,000") + bought("200", "0001") + sumRow("1,200")],
+      ["a line without a card", bought("1,200", "") + sumRow("1,200")],
+      ["a line without a day", bought("1,200", "0000", "") + sumRow("1,200")],
+    ])("is refused with %s", async (_name, rows) => {
+      expect(await read(page(rows))).toEqual({ error: "inquiry-unsupported" });
+    });
+
+    test("is refused when the bill is another amount", async () => {
+      expect(await read(page(bought("1,200") + sumRow("1,200"), "1,300円"))).toEqual({
+        error: "total-mismatch",
+      });
+    });
+  });
+
   test("the page of another month than the one asked for is not read", async () => {
     months["209601"] = detailPage("209602");
     const session = await member();
@@ -658,6 +710,14 @@ test("the unconfirmed month is in use once it lists a dated line", async () => {
     [detailPage("209603", { state: "未確定分" }), "in_use"],
     [detailPage("209603", { state: "未確定分" }).replaceAll("2096/03/04", "2096/3/4"), "in_use"],
     [detailPage("209603", { state: "未確定分", rows: "" }), "unreadable"],
+    [
+      detailPage("209603", {
+        state: "未確定分",
+        summed: true,
+        rows: summedRow(["0000", "2096/03/04", "架空ショップ", "1", ""]),
+      }),
+      "in_use",
+    ],
   ] as const) {
     months["209603"] = html;
     const session = await member();

@@ -26,6 +26,13 @@ const MONTH = {
   ],
   rows: [LINE],
 };
+/** The table without the two columns of the payment count. */
+const uncounted = <T>(cells: readonly T[]) => cells.filter((_, at) => at !== 2 && at !== 3);
+const UNCOUNTED_MONTH = {
+  ...MONTH,
+  headers: [uncounted(MONTH.headers[0]!), MONTH.headers[1]],
+  rows: [uncounted(LINE)],
+};
 const OVERVIEW = {
   card: CARD,
   heading: "請求額・利用明細照会",
@@ -57,23 +64,27 @@ export function refusedParts(view: Record<string, unknown>): Record<string, numb
       if (!accepts(readMufgCardOverview, { ...OVERVIEW, [part]: view[part] })) refused[part] = 1;
     return refused;
   }
+  const first: unknown = Array.isArray(view["headers"]) ? view["headers"][0] : null;
+  const counted = !Array.isArray(first) || first.length !== UNCOUNTED_MONTH.headers[0]!.length;
+  const [month, columns] = counted ? [MONTH, COLUMNS] : [UNCOUNTED_MONTH, uncounted(COLUMNS)];
+  // The headers say which cells a line has, so they are tried with its own.
   for (const part of ["heading", "payment", "section", "headers"])
-    if (!accepts(readMufgCardDetail, { ...MONTH, [part]: view[part] })) refused[part] = 1;
+    if (!accepts(readMufgCardDetail, { ...month, [part]: view[part] })) refused[part] = 1;
   const rows: unknown[] = Array.isArray(view["rows"]) ? view["rows"] : [];
   if (rows.length === 0 || rows.length > 1000) refused["row-count"] = 1;
   for (const row of rows.slice(0, 1000)) {
-    if (!Array.isArray(row) || row.length !== COLUMNS.length) {
+    if (!Array.isArray(row) || row.length !== columns.length) {
       refused["columns"] = (refused["columns"] ?? 0) + 1;
       continue;
     }
-    for (const [index, column] of COLUMNS.entries()) {
-      const line = LINE.map((cell, at): unknown => (at === index ? row[at] : cell));
-      if (!accepts(readMufgCardDetail, { ...MONTH, rows: [line] }))
+    for (const [index, column] of columns.entries()) {
+      const line = month.rows[0]!.map((cell, at): unknown => (at === index ? row[at] : cell));
+      if (!accepts(readMufgCardDetail, { ...month, rows: [line] }))
         refused[column] = (refused[column] ?? 0) + 1;
       else if (
         column === "day" &&
         !refused["payment"] &&
-        !accepts(readMufgCardDetail, { ...MONTH, payment: view["payment"], rows: [line] })
+        !accepts(readMufgCardDetail, { ...month, payment: view["payment"], rows: [line] })
       )
         refused["day-after-payment"] = (refused["day-after-payment"] ?? 0) + 1;
     }

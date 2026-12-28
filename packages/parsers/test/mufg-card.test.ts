@@ -279,6 +279,36 @@ test("a line that lowers the bill keeps its sign, and a blank note is none", () 
     ).toThrow();
 });
 
+test("a table without the payment count states none", () => {
+  const data = confirmedUsage();
+  const [first, second] = data.headers;
+  const headers = [first!.filter((label) => !["支払回数", "何回目"].includes(label)), second];
+  const line = ["2096/1/4", "架空ショップ", "1,200", "", "", "", "", ""];
+  const row = usage({ ...data, headers, rows: [line] }).observations[0];
+  expect(row).toMatchObject({
+    asOf: "2096-01-04",
+    description: "架空ショップ",
+    amountMinor: 1200,
+    status: "reported-usage",
+    extra: { _kogane: { paymentCount: null, note: null, scheduledOn: "2096-02-09" } },
+  });
+  expect(usage(data).observations[0]).toMatchObject({ extra: { _kogane: { paymentCount: 1 } } });
+  // The lines of one layout are not read with the headers of the other.
+  expect(() => usage({ ...data, headers })).toThrow();
+  expect(() => usage({ ...data, rows: [line] })).toThrow();
+  for (const [at, text] of [
+    [0, "2096/02/10"],
+    [1, ""],
+    [2, ""],
+    [3, "返品"],
+    [5, "1"],
+  ] as const) {
+    const changed = line.map((cell, index) => (index === at ? text : cell));
+    expect(() => usage({ ...data, headers, rows: [changed] })).toThrow();
+  }
+  expect(() => usage({ ...data, headers: [["ご利用者", ...headers[0]!], second] })).toThrow();
+});
+
 test("only a known, non-empty confirmed detail can state purchases", () => {
   const data = confirmedUsage();
   for (const patch of [
