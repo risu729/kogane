@@ -248,6 +248,7 @@ Lockfile: `bun.lock`.
 
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
+| `@tanstack/oracles` | devDependencies | `0.0.11` | 0.0.11 |
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `fast-check` | devDependencies | `4.11.1` | 4.11.1 |
@@ -741,7 +742,7 @@ closure; a changed one means a package in that closure changed version, appeared
 | `packages/evidence-contract` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/identity` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/observation-shared` | bun.lock | 27 | `5f5f27830b005b3ffa06e1f9a632046106b1d0689d77c978e1a2f56adb3ba5f2` |
-| `packages/parsers` | bun.lock | 104 | `a588a69396dff5966a26d80b5b443c4bea2c65e32b7488e218393631724b0150` |
+| `packages/parsers` | bun.lock | 105 | `9c3a73da4db339eb988dcf374c1998874a9b25eaa95f33bccdf0dd14bc9ecc48` |
 | `packages/read-model` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/sbi-vc-trade-client` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/storage-d1` | bun.lock | 27 | `b073e73fa0bfa0469cfc1ae8c97cf4a4537d7cdb38cda466d3d1826ef7abfcb7` |

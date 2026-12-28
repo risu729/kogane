@@ -6,6 +6,7 @@
     "parse5": "8.1.1"
   },
   "devDependencies": {
+    "@tanstack/oracles": "0.0.11",
     "@types/node": "26.6.12",
     "@vitest/coverage-istanbul": "5.1.2",
     "fast-check": "4.11.1",
