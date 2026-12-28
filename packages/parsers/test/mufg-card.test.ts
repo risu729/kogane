@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { expect, test } from "vitest";
 import type { ArtifactMeta, Parser } from "../src/types.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
@@ -89,6 +90,75 @@ test("one-payment purchase dates are not the payment month, identical rows remai
   });
   expect(new Set(ids).size).toBe(2);
   expect(usage(confirmedUsage()).observations).toEqual(rows);
+});
+
+// ADR 0148. The same line can reappear after another purchase, with different
+// padding and digit grouping. Its occurrence belongs to that line, not its
+// position among the other purchases.
+test("equivalent MUFG spellings preserve exact yen, coverage and occurrence identities", () => {
+  const grouped = new Intl.NumberFormat("en-US");
+  const limit = BigInt(Number.MAX_SAFE_INTEGER);
+  fc.assert(
+    fc.property(
+      fc.bigInt({ min: -(10n ** 19n), max: 10n ** 19n }),
+      fc.integer({ min: 1, max: 31 }),
+      fc.boolean(),
+      (yen, day, hasNote) => {
+        const padded = String(day).padStart(2, "0");
+        const note = hasNote ? "１月分" : null;
+        const line = (amount: bigint, compact: boolean) => [
+          compact ? `2096/1/${day}` : `2096/01/${padded}`,
+          "架空ショップ",
+          "１",
+          "",
+          compact ? String(amount) : grouped.format(amount),
+          hasNote ? (compact ? "１月分" : "０１月分") : "",
+          "",
+          "",
+          "",
+          "",
+        ];
+        const read = (amounts: bigint[], compact: boolean) => {
+          const rows = amounts.map((amount) => line(amount, compact));
+          const result = usage({ ...confirmedUsage(), rows });
+          expect(result.coverage).toMatchObject([
+            { completeness: "complete", observedCount: rows.length },
+          ]);
+          expect(result.observations).toHaveLength(rows.length);
+          return result.observations.map((row, index) => {
+            const expected = amounts[index]!;
+            if (row.kind !== "transaction") throw new Error("expected a transaction");
+            expect(row).toMatchObject({
+              amountText: String(expected),
+              amountScale: 0,
+              currency: "JPY",
+              status: "reported-usage",
+              asOf: `2096-01-${padded}`,
+              rawLocator: `json:$.rows[${index}]`,
+              extra: { _kogane: { note } },
+            });
+            if (expected < -limit || expected > limit)
+              expect(row).not.toHaveProperty("amountMinor");
+            else expect(row.amountMinor).toBe(Number(expected));
+            expect(row.externalId).toBeTruthy();
+            return row.externalId;
+          });
+        };
+
+        const ids = read([yen, yen + 1n, yen], false);
+        expect(new Set(ids).size).toBe(3);
+        expect(read([yen, yen, yen + 1n], true)).toEqual([ids[0], ids[2], ids[1]]);
+      },
+    ),
+    {
+      examples: [
+        [-1200n, 4, true],
+        [0n, 31, false],
+        [limit, 1, true],
+        [-limit - 1n, 9, false],
+      ],
+    },
+  );
 });
 
 test("both parsers bind the card, dataset and period to their unit and refuse stray fields", () => {
