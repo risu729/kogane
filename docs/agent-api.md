@@ -2881,8 +2881,9 @@ values. These steps do not assert that production or any client has passed.
 
 Revocation: remove the owner from the MCP application's policy (Access refuses
 at the next refresh, at most one access-token lifetime later, so up to 1 hour);
-unset `ACCESS_MCP_AUDIENCE` and deploy (`401` at the Worker as soon as the
-release is live, which can be sooner); disconnect the client.
+unset `ACCESS_MCP_AUDIENCE` and deploy (`401` at the Worker from the first
+request after the release is live, without waiting for a token refresh);
+disconnect the client.
 
 ### Gaps, with the evidence and the owner's question
 

@@ -270,10 +270,13 @@ and absent, metadata inside the scope, whole-response negative tests. ADR
 `commands.decide.relation`; a delegated holder of that capability receives
 them, because it may decide.
 
-**11. Revocation.** Remove the entry or empty `MCP_DELEGATIONS`; let
-`notAfter` pass; remove the delegator from `OPERATOR_SUBJECTS`; remove the
+**11. Revocation.** Remove the entry or empty `MCP_DELEGATIONS`; let `notAfter`
+pass; remove the delegator from `OPERATOR_SUBJECTS`; remove the
 `AGENT_API_GRANTS` entry; remove the person from the MCP Access application's
-policy or unset `ACCESS_MCP_AUDIENCE`. Each takes effect on the next request;
+policy or unset `ACCESS_MCP_AUDIENCE`. Each takes effect on the next request,
+except the policy removal, which takes effect at the next token refresh, and the
+variable changes, which need a release first (corrected 2026-12-28,
+[ADR 0084](0084-mcp-operator-authority-without-delegation.md), Revocation);
 nothing applied is deleted.
 
 **12. INV07 and the agent rule.** INV07 is unchanged: heuristics, rule
