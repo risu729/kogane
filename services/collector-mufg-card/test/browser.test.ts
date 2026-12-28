@@ -661,16 +661,17 @@ describe("a confirmed month", () => {
     }, 60_000);
 
     test.each([
-      ["no sum", bought("1,200")],
-      ["another sum than its lines", bought("1,200") + sumRow("1,300")],
-      ["a last line of another kind", bought("1,200") + sumRow("1,200", "", "架空手数料")],
-      ["a number beside the sum", bought("1,200") + sumRow("1,200", "手数料９円")],
-      ["a line after the sum", bought("1,200") + sumRow("1,200") + bought("0")],
-      ["lines of two cards", bought("1,000") + bought("200", "0001") + sumRow("1,200")],
-      ["a line without a card", bought("1,200", "") + sumRow("1,200")],
-      ["a line without a day", bought("1,200", "0000", "") + sumRow("1,200")],
-    ])("is refused with %s", async (_name, rows) => {
+      ["no sum", "holder", bought("1,200")],
+      ["another sum than its lines", "difference", bought("1,200") + sumRow("1,300")],
+      ["a last line of another kind", "sum", bought("1,200") + sumRow("1,200", "", "架空手数料")],
+      ["a number beside the sum", "remark", bought("1,200") + sumRow("1,200", "手数料９円")],
+      ["a line after the sum", "line", bought("1,200") + sumRow("1,200") + bought("0")],
+      ["lines of two cards", "line", bought("1,000") + bought("200", "0001") + sumRow("1,200")],
+      ["a line without a card", "line", bought("1,200", "") + sumRow("1,200")],
+      ["a line without a day", "line", bought("1,200", "0000", "") + sumRow("1,200")],
+    ])("is refused with %s", async (_name, part, rows) => {
       expect(await read(page(rows))).toEqual({ error: "inquiry-unsupported" });
+      expect(structures).toMatchObject([{ at: "read-month", part }]);
     });
 
     test("is refused when the bill is another amount", async () => {

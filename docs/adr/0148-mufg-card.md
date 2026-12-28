@@ -472,10 +472,14 @@ After the lines stands one without a day, whose amount adds the others up:
   others. Its note is not read; one with a number refuses the month.
 - The log hid the name of the last line, as it does for every shop. The owner's
   own record of the same page has it. If the page writes it differently, the
-  month stays refused and `part` in the log is `sum`.
+  month stays refused and `part` in the log is `sum`. It is `remark` for a
+  number in the note and `difference` for another amount.
 - The unconfirmed month counts as in use for this table as well.
 
 **Consequences.** The lines still have to add up to `当月ご請求額`. The identity
 of a line does not depend on its table, so the lines read before keep theirs.
+A purchase paid in several parts, if this table lists one without saying so,
+would be one line in each bill, and nothing here tells that they belong
+together.
 Results of 1.0.3 stay in use, because 1.0.4 only admits more pages; no migration
 is needed.

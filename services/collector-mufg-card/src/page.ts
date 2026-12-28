@@ -513,13 +513,11 @@ export function readMonth(month: string): unknown {
       ? BigInt(values[3]!.replaceAll(",", ""))
       : unsupported("amount");
     if (index === lines.length - 1 && !values[0] && !values[1]) {
-      // Its note is not read. A number there could be a part of the bill.
-      if (
-        !/^[^\p{L}\p{N}]*通常払い ?ご利用 ?合計[^\p{L}\p{N}]*$/u.test(values[2]!) ||
-        /\p{N}/u.test(values[4]!)
-      )
+      if (!/^[^\p{L}\p{N}]*通常払い ?ご利用 ?合計[^\p{L}\p{N}]*$/u.test(values[2]!))
         unsupported("sum");
-      if (amount !== sum) unsupported("sum-amount");
+      // Its note is not read. A number there could be a part of the bill.
+      if (/\p{N}/u.test(values[4]!)) unsupported("remark");
+      if (amount !== sum) unsupported("difference");
       return [];
     }
     // The end of the card's number. Another one would split the bill by person.

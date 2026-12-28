@@ -126,8 +126,8 @@ export const PROVIDER_DATA_TYPE_CATALOGUE: Readonly<
     partial("position", ["moneyforward-detail-balances"], 452),
     partial("reward_balance", ["moneyforward-detail-balances"], 452),
   ],
-  // My Digital Connect: the two current bills, confirmed one-payment domestic
-  // usage and the exchangeable points. The unconfirmed month's lines, the
+  // My Digital Connect: the two current bills, confirmed domestic usage (one
+  // payment, or no stated count) and the exchangeable points. The unconfirmed month's lines, the
   // breakdown by payment method, the PDF and CSV files and the point pages are
   // not read (docs/sources/mufg-card.md, ADR 0148).
   "mufg-card": [

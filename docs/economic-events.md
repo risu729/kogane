@@ -2066,8 +2066,9 @@ refunds against a statement have no model.
 
 ## My Digital Connect purchase evidence
 
-[ADR 0148](adr/0148-mufg-card.md) adds confirmed one-payment usage to
-the unsupported card purchases in registry v7. Two equal rows at the same
+[ADR 0148](adr/0148-mufg-card.md) adds confirmed usage to the
+unsupported card purchases in registry v7. A line counts one payment, or says no
+count (`paymentCount` is `null`). Two equal rows at the same
 shop on the same day remain distinct inside one capture. The occurrence
 counter proves no cross-source identity. Neither the item nor the payment
 date authorizes a settlement or a second purchase through Money Forward.
