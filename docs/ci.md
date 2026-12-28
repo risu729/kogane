@@ -51,6 +51,27 @@ Frontend tests require the built client and Chromium: `CHROMIUM_PATH` selects
 an installed executable locally, and the workspace browser task supplies the
 locked Playwright Chromium in CI. Wrangler telemetry is disabled in CI.
 
+### Money display and mutation testing
+
+The [money oracle](../packages/parsers/test/money.oracle.test.ts) runs in the
+normal parser suite. It checks exact minor units against BigInt division and
+remainder with independent digit grouping, and enumerates literal fallbacks.
+One calibration deliberately rounds an integer through a JavaScript number.
+The check must reject the lost cent.
+
+Run a separate local mutation check with the pinned TanStack Oracles CLI.
+
+```sh
+mise run //packages/parsers:money-gaps -- --seed 729
+```
+
+This runs the oracle against modified copies of
+[`src/money.ts`](../packages/parsers/src/money.ts). Read the printed
+`summary.md` even on exit zero. A completed run can have gaps. Compare the
+changed behavior with the contract before adding a case. For example, taking
+an empty fraction at the end of a yen amount still prints exactly the same
+digits. The report is local and has no CI threshold.
+
 ## One Bun workspace
 
 The root `package.json` defines `apps/*`, `services/*`, `packages/*`,
