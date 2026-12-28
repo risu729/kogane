@@ -31,6 +31,13 @@
       groupName: "typescript",
     },
     {
+      // Oracles 0.0.11 imports fast-check APIs removed in v5. Keep its peer
+      // range in the parser workspace until both can move (docs/libraries.md).
+      matchFileNames: ["packages/parsers/package.json"],
+      matchPackageNames: ["fast-check"],
+      allowedVersions: "^4.0.0",
+    },
+    {
       // Both need the in-process TypeScript < 7 compiler API, which 7.0 no
       // longer ships (docs/tooling.md): dependency-cruiser at the root
       // (docs/package-layout.md) and collector-globalpass's Turnstile

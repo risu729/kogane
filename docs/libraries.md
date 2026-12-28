@@ -32,7 +32,7 @@ Two rules govern changes to this file:
 | `@tanstack/react-query`                | 5.102.8            | MIT               | `poc/observation-pipeline`                 | UI data fetching and cache                                                                          | Computing amounts or coverage in the browser                                                                                  |
 | `@tanstack/react-table`                | 9.2.3              | MIT               | `poc/observation-pipeline`                 | UI table state                                                                                      | Deciding which rows are publishable                                                                                           |
 | `@tanstack/oracles` | 0.0.11 | MIT | `packages/parsers` (dev) | Check money display and sign against an independent model and report local mutation gaps | Defining currency scales or certifying financial correctness |
-| `fast-check` | 4.11.1 | MIT | `packages/parsers` (dev) | Generate and shrink synthetic MUFG card rows in Vitest | Computing expected amounts, dates or transaction identities |
+| `fast-check` | 4.11.1 | MIT | `packages/parsers` (dev) | Generate and shrink MUFG statements and money oracle inputs | Computing expected amounts, dates or transaction identities |
 | `vitest` + `@vitest/coverage-istanbul` | 5.1.2 / 5.1.2 | MIT | `packages/parsers` and Workers suites | Node parser tests and per-runtime Istanbul coverage | Emulating Workers APIs on Node |
 | `@cloudflare/vitest-plugin` | 1.13.2 | MIT | the Workers workspaces | Integration tests on workerd with real D1/R2 | Running the Node parser suite |
 | `miniflare`                            | 5.20260831.0-alpha | MIT               | `services/processor` (direct)              | The pipeline test harness                                                                           | Being treated as production evidence of Cloudflare behaviour                                                                  |
@@ -40,6 +40,14 @@ Two rules govern changes to this file:
 | `typescript`                           | 6.0.3 / 7.0.2      | Apache-2.0        | 7.0.2; root and collector-globalpass 6.0.3 | Type checking                                                                                       | —                                                                                                                             |
 | Bun test | bun 1.4.4 | MIT | root and Bun-tested workspaces | Repository guards, domain, codec and Bun SQLite tests | Substituting for a runtime test of Workers-specific behaviour |
 | Playwright                             | 1.62.1             | Apache-2.0        | `poc/observation-pipeline`                 | UI end-to-end tests on synthetic data                                                               | Traces that could carry secrets                                                                                               |
+
+In `packages/parsers`, [Renovate](../.github/renovate.json5) keeps `fast-check`
+within the `^4.0.0` peer range of `@tanstack/oracles` 0.0.11. Version 5 removed
+the default export used by both parser tests and the reporting functions
+`defaultReportMessage` and `asyncDefaultReportMessage` used by Oracles.
+Remove the limit when Oracles supports v5 and the test imports have migrated.
+Verify with `mise run //packages/parsers:ci` and the
+[money mutation report](ci.md#money-display-and-mutation-testing).
 
 `@hono/zod-validator` is **not** installed: `services/app/src/ops-api.ts`
 validates with `z` directly, so there is one fewer package between the wire and
