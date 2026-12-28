@@ -9,6 +9,24 @@
 Initial research used public information on 2026-08-26. The member checks
 below supersede its unverified sign-in and statement display assumptions.
 
+## 2026-12-28 UTC — a usage table without a payment count
+
+One requested run at 01:45 UTC opened every month of the third login. The
+sign-in was accepted again, two hours and a half after the last one at this
+provider. Every month with a bill was refused, for the same structure:
+
+- The usage table has the columns `ご利用者`, `ご利用日`, `ご利用店名`,
+  `ご利用金額（円）` and `摘要`, and the second header row of the other cards.
+  It has no `支払回数` and no `何回目`. The page says that `ご利用者` shows the
+  last digits of the card's number.
+- The first line has only a text in the shop's column, like the cardholder line
+  of the other cards. The usage has a blank note. The last line has no user and
+  no day, but a text, an amount and a note. The log hides the text; the owner's
+  own notes on this page name the line `通常払いご利用合計`.
+
+The reader takes this table since the
+[amendment of 2026-12-28](../adr/0148-mufg-card.md#amendment-2026-12-28-a-usage-table-without-a-payment-count).
+
 ## 2026-12-26 UTC — first collection
 
 One requested run at 10:48 UTC read the three logins from the vault. Two signed
@@ -264,6 +282,19 @@ from the notes or overseas cells: the reader refuses a month with any overseas
 text, or with a note that is neither blank nor a month label such as `０１月分`.
 An amount can have a `-` in front.
 Leave out only the cardholder separator.
+
+A table without the payment count has eight cells for each line. Leave out its
+column `ご利用者` and its last line, the sum:
+
+```json
+{
+  "headers": [
+    ["ご利用日", "ご利用店名", "ご利用金額（円）", "摘要"],
+    ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"]
+  ],
+  "rows": [["2096/01/04", "架空ショップ", "1,200", "", "", "", "", ""]]
+}
+```
 
 ## 2026-08-26 UTC — public research
 

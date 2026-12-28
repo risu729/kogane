@@ -17,7 +17,7 @@ function memberParser(
     a.sourceId === "mufg-card" && a.dataset === dataset && a.mime === "application/json";
   return {
     name: "mufg-card-" + dataset,
-    version: "1.0.3",
+    version: "1.0.4",
     accepts,
     parse(bytes, artifact) {
       requireMatch(
@@ -110,7 +110,7 @@ export const mufgCardConfirmedUsage = memberParser(
   "confirmed-usage",
   ["json:$.payment", "json:$.rows"],
   (value, artifact) => {
-    const { card, scheduledOn, rows } = readMufgCardDetail(value);
+    const { card, scheduledOn, paymentCount, rows } = readMufgCardDetail(value);
     const month = scheduledOn.slice(0, 7);
     requireMatch(
       artifact.artifactKey === "confirmed/" + card + "/" + month + ".json" &&
@@ -140,7 +140,7 @@ export const mufgCardConfirmedUsage = memberParser(
           _kogane: {
             scheduledOn,
             amountBasis: "displayed-usage",
-            paymentCount: 1,
+            paymentCount,
             // The month label without its leading zero, or null for a blank note;
             // what it dates is not stated.
             note: row.note,

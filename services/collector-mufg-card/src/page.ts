@@ -398,7 +398,9 @@ export function unconfirmedUse(month: string): "unused" | "in_use" | "unreadable
     return "unused";
   return Array.from(document.querySelectorAll("table")).some(
     (table) =>
-      table.querySelector("th")?.innerText.trim() === "ご利用日" &&
+      Array.from(table.rows[0]?.cells ?? [])
+        .slice(0, 2)
+        .some((label) => label.tagName === "TH" && label.innerText.trim() === "ご利用日") &&
       Array.from(table.querySelectorAll("td")).some((value) =>
         /^\d{4}\/\d{1,2}\/\d{1,2}$/u.test(value.innerText.trim()),
       ),
@@ -407,8 +409,9 @@ export function unconfirmedUse(month: string): "unused" | "in_use" | "unreadable
     : "unreadable";
 }
 
-/** One confirmed month: the usage table without its cardholder line, the
- * billed total, and whether another payment method than `通常払い` is billed. */
+/** One confirmed month: the usage table without its cardholder line, the card
+ * of each line and the line that adds them up, the billed total, and whether
+ * another payment method than `通常払い` is billed. */
 export function readMonth(month: string): unknown {
   const { unsupported, text, cell, first } = {
     unsupported(part: string): never {
@@ -432,9 +435,9 @@ export function readMonth(month: string): unknown {
         unsupported("cell");
       return text(shown[0]);
     },
-    first(label: string): HTMLTableElement {
+    first(...labels: string[]): HTMLTableElement {
       const found = Array.from(document.querySelectorAll("table")).filter(
-        (table) => table.rows[0] && text(table.rows[0].cells[0]) === label,
+        (table) => table.rows[0] && labels.includes(text(table.rows[0].cells[0])),
       );
       return found.length === 1 ? found[0]! : unsupported("table");
     },
@@ -470,7 +473,12 @@ export function readMonth(month: string): unknown {
       : null;
   if (!total) return unsupported("total");
 
-  const usage = first("ご利用日");
+  const usage = first("ご利用日", "ご利用者");
+  // One card's table starts with the card of each line, has no payment count and
+  // ends with a line that adds the others up.
+  const summed = text(usage.rows[0]!.cells[0]) === "ご利用者";
+  const width = summed ? 5 : 6;
+  const place = summed ? 2 : 1;
   const sections = Array.from(document.querySelectorAll("h2")).filter(
     (title) =>
       title.getClientRects().length &&
@@ -478,6 +486,7 @@ export function readMonth(month: string): unknown {
   );
   const heads = Array.from(usage.tHead?.rows ?? []);
   const lines = Array.from(usage.tBodies).flatMap((body) => Array.from(body.rows));
+  let [user, sum] = ["", 0n];
   const rows = lines.flatMap((line, index) => {
     const cells = Array.from(line.cells);
     const values = cells.map((value) => cell(value));
@@ -485,24 +494,39 @@ export function readMonth(month: string): unknown {
     // would split the bill by person, which no projection expresses yet.
     if (
       index === 0 &&
-      cells.length === 6 &&
-      values[1] &&
-      values.every((value, column) => column === 1 || !value)
+      cells.length === width &&
+      values[place] &&
+      values.every((value, column) => column === place || !value)
     )
       return [];
-    // Six cells when the notes span the overseas columns, nine when not: only
-    // the first was seen.
+    // The notes span the overseas columns. Lines with these on their own were
+    // not seen.
     if (
-      !values[0] ||
-      cells.length !== 6 ||
-      cells[5]!.colSpan !== 3 ||
-      cells.slice(0, 5).some((value) => value.colSpan !== 1) ||
+      cells.length !== width ||
+      cells[width - 1]!.colSpan !== 3 ||
+      cells.slice(0, -1).some((value) => value.colSpan !== 1) ||
       cells.some((value) => value.rowSpan !== 1)
     )
       return unsupported("line");
-    return [[...values, "", "", "", ""]];
+    if (!summed) return values[0] ? [[...values, "", "", "", ""]] : unsupported("line");
+    const amount = /^-?(?:\d{1,3}(?:,\d{3})*|\d+)$/u.test(values[3]!)
+      ? BigInt(values[3]!.replaceAll(",", ""))
+      : unsupported("amount");
+    if (index === lines.length - 1 && !values[0] && !values[1]) {
+      if (!/^[^\p{L}\p{N}]*通常払い ?ご利用 ?合計[^\p{L}\p{N}]*$/u.test(values[2]!))
+        unsupported("sum");
+      // Its note is not read. A number there could be a part of the bill.
+      if (/\p{N}/u.test(values[4]!)) unsupported("remark");
+      if (amount !== sum) unsupported("difference");
+      return [];
+    }
+    // The end of the card's number. Another one would split the bill by person.
+    user ||= values[0]!;
+    if (!values[0] || !values[1] || values[0] !== user) unsupported("line");
+    sum += amount;
+    return [[...values.slice(1), "", "", "", ""]];
   });
-  if (rows.length !== lines.length - 1) unsupported("holder");
+  if (rows.length !== lines.length - (summed ? 2 : 1)) unsupported("holder");
 
   const { methods } = {
     /** Every other method's row has neither a name nor an amount when unused. */
@@ -536,7 +560,11 @@ export function readMonth(month: string): unknown {
       heading: text(document.querySelector("h1.h1")),
       payment: Array.from(payment.rows[0]!.cells).map((value) => text(value)),
       section: text(sections.at(-1)),
-      headers: heads.map((row) => Array.from(row.cells).map((label) => text(label))),
+      headers: heads.map((row, index) =>
+        Array.from(row.cells)
+          .slice(summed && index === 0 ? 1 : 0)
+          .map((label) => text(label)),
+      ),
       rows,
     },
   };

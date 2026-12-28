@@ -94,28 +94,39 @@ export function readMufgCardOverview(value: unknown) {
   };
 }
 
-function usage(value: unknown, scheduledOn: string) {
-  // The ten cells follow the two header rows. A cell the row does not show is
-  // projected as "". Every line read so far counts "１" payment. One card notes
+const COUNTED = ["ご利用日", "ご利用店名", "支払回数", "何回目", "ご利用金額（円）", "摘要"];
+const UNCOUNTED = ["ご利用日", "ご利用店名", "ご利用金額（円）", "摘要"];
+const OVERSEAS = ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"];
+
+function usage(value: unknown, scheduledOn: string, counted: boolean) {
+  // The cells follow the two header rows. A cell the row does not show is
+  // projected as "". Every line read so far that has the two columns of the
+  // payment count says "１"; one card's table lacks them. One card notes
   // a month on each line, another leaves the note blank. As far as the log of
   // their form tells, months were refused for a day like "2096/1/4" and a note
   // like "０１月分", so both are read with and without leading zeros. A line that
   // lowers the bill has a "-" and says no reason, so none is concluded from it.
   // Any other note, and any overseas cell, was never seen filled, so a foreign
   // purchase or a changed payment is refused, not misread.
-  const [day, place, count, installment, amount, note, ...overseas] = cells(value, 10);
+  const [day, place, ...rest] = cells(value, (counted ? COUNTED : UNCOUNTED).length + 4);
+  if (counted) {
+    const [count, installment] = rest.splice(0, 2);
+    check(count === "１" && installment === "");
+  }
+  const [amount, note, ...overseas] = rest;
   const parts = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/u.exec(day!);
   check(parts);
   const usedOn = [parts[1], parts[2]!.padStart(2, "0"), parts[3]!.padStart(2, "0")].join("-");
   check(parseLocalDate(usedOn) !== null && usedOn <= scheduledOn);
-  check(place && count === "１" && installment === "");
+  check(place);
   check(note === "" || /^(?:０?[１-９]|１[０-２])月分$/u.test(note!));
   check(overseas.every((cell) => cell === ""));
   return { usedOn, place, amount: yen(amount!, ""), note: note!.replace(/^０/u, "") || null };
 }
 
-// Only the first, domestic one-payment layout is understood. The browser
-// removes the structural cardholder separator.
+// Two domestic layouts are understood: with the payment count of each line, and
+// without. The browser removes the structural cardholder separator, and from the
+// second layout also the card of each line and the line that adds them up.
 // A different heading or incomplete body cannot prove an empty month.
 export function readMufgCardDetail(value: unknown) {
   const data = exact(value, ["card", "heading", "payment", "section", "headers", "rows"]);
@@ -124,19 +135,16 @@ export function readMufgCardDetail(value: unknown) {
   check(label === "お支払日");
   const scheduledOn = date(day);
   check(Array.isArray(data.headers) && data.headers.length === 2);
-  labels(data.headers[0], [
-    "ご利用日",
-    "ご利用店名",
-    "支払回数",
-    "何回目",
-    "ご利用金額（円）",
-    "摘要",
-  ]);
-  labels(data.headers[1], ["海外ご利用店名/海外都市名", "現地通貨額", "通貨名称", "換算レート"]);
+  const [first, second] = data.headers as unknown[];
+  const counted = !Array.isArray(first) || first.length !== UNCOUNTED.length;
+  labels(first, counted ? COUNTED : UNCOUNTED);
+  labels(second, OVERSEAS);
   check(Array.isArray(data.rows) && data.rows.length > 0 && data.rows.length <= 1000);
   return {
     card: cardAlias(data.card),
     scheduledOn,
-    rows: Array.from(data.rows, (row) => usage(row, scheduledOn)),
+    /** What each line says, or null when the table has no such column. */
+    paymentCount: counted ? 1 : null,
+    rows: Array.from(data.rows, (row) => usage(row, scheduledOn, counted)),
   };
 }
