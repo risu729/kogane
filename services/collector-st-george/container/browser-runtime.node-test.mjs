@@ -125,6 +125,13 @@ test("validates a fixed egress and never reflects invalid credentials", () => {
   const archive = { stored: [`${KEY}/2026-06-30`], missing: [], walked: { [KEY]: "2019-12-25" } };
   for (const input of [{}, { archive }, { archive: { stored: [], missing: [], walked: {} } }])
     assert.equal(validateRequest({ credential, egress: "direct", ...input }).egress, "direct");
+  const own = "wss://kogane-st-george-collector.takuanimal.workers.dev/tcp";
+  const token = secret.repeat(2);
+  for (const access of [
+    { relayUrl: own, relayToken: token },
+    { relayUrl: "ws://relay.internal/tcp?runId=00000000-0000-4000-8000-000000000000" },
+  ])
+    assert.equal(validateRequest({ credential, egress: "tamia", ...access }).egress, "tamia");
   for (const input of [
     { credential, egress: "automatic" },
     { credential, egress: "direct", relayToken: secret },
@@ -135,6 +142,14 @@ test("validates a fixed egress and never reflects invalid credentials", () => {
       relayToken: secret.repeat(2),
       relayUrl: "wss://other.workers.dev/tcp",
     },
+    { credential, egress: "tamia", relayUrl: own },
+    { credential, egress: "tamia", relayUrl: own, relayToken: "short" },
+    { credential, egress: "tamia", relayUrl: own, relayToken: `${token}\r\n` },
+    { credential, egress: "tamia", relayUrl: "ws://relay.internal/tcp", relayToken: token },
+    { credential, egress: "tamia", relayUrl: "ws://relay.internal/other" },
+    { credential, egress: "tamia", relayUrl: "ws://relay.internal:8080/tcp" },
+    { credential, egress: "tamia", relayUrl: "wss://relay.internal/tcp", relayToken: token },
+    { credential, egress: "tamia", relayUrl: "ws://relay.internal/tcp?runId=x" },
     { credential, egress: "direct", retry: true },
     { credential, egress: "direct", archive: { ...archive, stored: [`${KEY}/../x`] } },
     { credential, egress: "direct", archive: { ...archive, missing: [], walked: [KEY] } },
@@ -782,6 +797,40 @@ test("HTTP runtime serializes runs and sanitizes thrown errors", async () => {
     assert.deepEqual(await (await first).json(), { status: "failed", reason: "runtime-failed" });
   } finally {
     release();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("a relay check needs no login, and answers only with what it saw", async () => {
+  const checked = [];
+  const answer = { ok: true, httpStatus: 200, browserMs: 1, pageMs: 2 };
+  const server = createServer(
+    async () => assert.fail("a check never collects"),
+    async (value) => {
+      checked.push(value);
+      if (checked.length > 1) throw new Error(secret);
+      return answer;
+    },
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const ask = (body) =>
+    fetch(`http://127.0.0.1:${server.address().port}/relay-check`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  try {
+    const access = { relayUrl: "ws://relay.internal/tcp" };
+    const response = await ask(access);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), answer);
+    assert.deepEqual(checked, [access]);
+    for (const body of [{}, null, { relayUrl: "ws://other.invalid/tcp" }])
+      assert.equal((await ask(body)).status, 400);
+    const failed = await ask(access);
+    assert.equal(failed.status, 503);
+    assert.deepEqual(await failed.json(), { status: "failed", reason: "runtime-failed" });
+  } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 });

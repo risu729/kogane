@@ -55,6 +55,7 @@ cron expression, Email route or D1 id (acceptance tests G0-06, G0-07, G0-12).
 | kogane-sbi-vc-session-poc | SbiVcSessionState | v1 | sqlite |
 | kogane-smbc-direct-backfill-poc | SmbcBackfillSession | v1 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectionState | v1 | sqlite |
+| kogane-st-george-collector | StGeorgeCollector | v2 | sqlite |
 | kogane-st-george-collector | StGeorgeCollectorContainer | v1 | sqlite |
 | kogane-vpoint-collector-poc | VPointSession | (declared via exports) | sqlite |
 
@@ -641,9 +642,9 @@ No wrangler config.
 - R2: DATA → kogane-raw-evidence
 - KV: —
 - Queues: —
-- Durable Objects: COLLECTOR_CONTAINER → StGeorgeCollectorContainer<br>SESSION_STATE → StGeorgeCollectionState
-- DO migration tags: v1: StGeorgeCollectorContainer, StGeorgeCollectionState
-- Containers: StGeorgeCollectorContainer (./Dockerfile, basic, max 1)
+- Durable Objects: COLLECTOR_CONTAINER → StGeorgeCollectorContainer<br>SESSION_STATE → StGeorgeCollectionState<br>COLLECTOR → StGeorgeCollector
+- DO migration tags: v1: StGeorgeCollectorContainer, StGeorgeCollectionState<br>v2: StGeorgeCollector
+- Containers: StGeorgeCollectorContainer (./Dockerfile, basic, max 1)<br>StGeorgeCollector (./Dockerfile, started by its Durable Object, kogane-st-george-collector)
 - Browser binding: —
 - VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
 - Service bindings: LOGIN → recludat-vault

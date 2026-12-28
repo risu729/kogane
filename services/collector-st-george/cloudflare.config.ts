@@ -12,8 +12,15 @@ const collectorContainer = defineContainer({
   rollout: { activeGracePeriod: 300 },
 });
 
+// Replaces the one above (ADR 0043, amendment of 2026-12-24).
+const managedContainer = defineContainer({
+  name: "kogane-st-george-collector",
+  schedulingPolicy: "durable-object",
+  images: { collector: { dockerfile: "./Dockerfile", buildContext: "." } },
+});
+
 export default defineConfig({
-  containers: [collectorContainer],
+  containers: [collectorContainer, managedContainer],
   accountId: "59ea63cc00914b30ca410b062ae2bb7f",
   worker: {
     name: "kogane-st-george-collector",
@@ -67,6 +74,11 @@ export default defineConfig({
         worker: "kogane-st-george-collector",
         exportName: "StGeorgeCollectionState",
       }),
+      COLLECTOR: bindings.durableObject({
+        worker: "kogane-st-george-collector",
+        exportName: "StGeorgeCollector",
+      }),
+      CF_VERSION_METADATA: bindings.versionMetadata(),
     },
 
     exports: {
@@ -75,6 +87,10 @@ export default defineConfig({
         container: collectorContainer,
       }),
       StGeorgeCollectionState: exports.durableObject({ storage: "sqlite" }),
+      StGeorgeCollector: exports.durableObject({
+        storage: "sqlite",
+        container: managedContainer,
+      }),
     },
   },
 });

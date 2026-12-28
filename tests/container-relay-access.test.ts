@@ -10,5 +10,6 @@ const copy = (service: string) =>
   );
 
 test("the containers that move to a managed application admit the same relays", () => {
-  expect(copy("collector-sbi-shinsei")).toBe(copy("collector-globalpass"));
+  for (const service of ["collector-sbi-shinsei", "collector-st-george"])
+    expect(copy(service)).toBe(copy("collector-globalpass"));
 });

@@ -58,6 +58,7 @@ export const CONTAINER_TARGETS = [
     appName: "kogane-st-george-collector-stgeorgecollectorcontainer",
     appId: "a032f0dd-e68f-4c69-9f25-901ae7422e74",
     maxInstances: 1,
+    managed: { className: "StGeorgeCollector", appName: "kogane-st-george-collector" },
   },
 ];
 const digestPattern = /^sha256:[a-f0-9]{64}$/u;

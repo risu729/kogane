@@ -1557,6 +1557,10 @@
             {
               "name": "SESSION_STATE",
               "className": "StGeorgeCollectionState"
+            },
+            {
+              "name": "COLLECTOR",
+              "className": "StGeorgeCollector"
             }
           ],
           "durableObjectExports": [],
@@ -1568,6 +1572,13 @@
                 "StGeorgeCollectionState"
               ],
               "newClasses": []
+            },
+            {
+              "tag": "v2",
+              "newSqliteClasses": [
+                "StGeorgeCollector"
+              ],
+              "newClasses": []
             }
           ],
           "containers": [
@@ -1576,6 +1587,11 @@
               "image": "./Dockerfile",
               "instanceType": "basic",
               "maxInstances": 1
+            },
+            {
+              "className": "StGeorgeCollector",
+              "image": "./Dockerfile",
+              "managedApplication": "kogane-st-george-collector"
             }
           ],
           "vpcNetworks": [
@@ -2275,6 +2291,12 @@
         "worker": "kogane-st-george-collector",
         "className": "StGeorgeCollectionState",
         "tag": "v1",
+        "storage": "sqlite"
+      },
+      {
+        "worker": "kogane-st-george-collector",
+        "className": "StGeorgeCollector",
+        "tag": "v2",
         "storage": "sqlite"
       },
       {

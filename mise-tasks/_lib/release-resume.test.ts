@@ -40,6 +40,11 @@ import {
   captureReadNotVisible,
 } from "./ci/release-resume.mjs";
 import { workflowSteps } from "./deploy-order.ts";
+import {
+  DEFAULT_TARGET_NODE_OPTIONS,
+  target,
+  withDefaultTargets,
+} from "./default-container-target.ts";
 import { REPO_ROOT } from "./repo-root.ts";
 
 // About 45 cases below run the release helpers in a real Node process, and
@@ -54,7 +59,11 @@ let nodeCompileCache = "";
 let nodeEnv: Record<string, string | undefined> = {};
 beforeAll(() => {
   nodeCompileCache = mkdtempSync(resolve(tmpdir(), "kogane-resume-node-cache-"));
-  nodeEnv = { ...process.env, NODE_COMPILE_CACHE: nodeCompileCache };
+  nodeEnv = {
+    ...process.env,
+    NODE_COMPILE_CACHE: nodeCompileCache,
+    NODE_OPTIONS: DEFAULT_TARGET_NODE_OPTIONS,
+  };
 });
 afterAll(() => {
   if (nodeCompileCache !== "") rmSync(nodeCompileCache, { recursive: true, force: true });
@@ -64,9 +73,6 @@ const sha = "a".repeat(40),
   trustedSha = "b".repeat(40);
 const context = { runId: "123", sha, trustedSha, attempt: 2 };
 const digest = `sha256:${"c".repeat(64)}`;
-// A target with only the default application; `container-managed-release.test.ts`
-// runs these commands for one that also has a managed application.
-const target = CONTAINER_TARGETS.find((entry) => entry.managed === undefined)!;
 const image = `registry.cloudflare.com/synthetic/${target.appName}@${digest}`;
 const versionId = "dddddddd-dddd-4ddd-addd-dddddddddddd";
 // A target may own other classes beside the one with the container.
@@ -231,7 +237,9 @@ describe("same-run ledger and immutable artifact trust", () => {
       expect(parseCheckpointStatus(value)).toBeNull();
   });
   test("receipt binds release id, original attempt, target, trusted source and immutable ledger payload", () => {
-    expect(verifyReceipt(receipt(), deployment(), context)).toEqual([target.name]);
+    withDefaultTargets(() =>
+      expect(verifyReceipt(receipt(), deployment(), context)).toEqual([target.name]),
+    );
     for (const patch of [
       { deploymentId: 43 },
       { recordSha256: "f".repeat(64) },
@@ -245,13 +253,15 @@ describe("same-run ledger and immutable artifact trust", () => {
       expect(() => verifyReceipt({ ...receipt(), ...patch }, deployment(), context)).toThrow(
         "receipt_identity",
       );
-    expect(() =>
-      verifyReceipt(
-        { ...receipt(), targets: [...receipt().targets, ...receipt().targets] },
-        deployment(),
-        context,
-      ),
-    ).toThrow("receipt_target");
+    withDefaultTargets(() =>
+      expect(() =>
+        verifyReceipt(
+          { ...receipt(), targets: [...receipt().targets, ...receipt().targets] },
+          deployment(),
+          context,
+        ),
+      ).toThrow("receipt_target"),
+    );
   });
   test("prepared archive paths cannot escape the restored checkout/temp trees", () => {
     validatePreparedPaths([
