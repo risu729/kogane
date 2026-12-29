@@ -83,6 +83,8 @@ export interface MemberSession {
 export interface CardChecks {
   otherMethods: UsageCheckResult;
   revolving: UsageCheckResult;
+  /** Whether a month a daily run reads has use that no reader takes. */
+  unread: UsageCheckResult;
 }
 export interface MonthResult {
   month: string;
@@ -222,7 +224,23 @@ async function readCard(
       result: "error" in captured ? { error: captured.error } : { body: captured.value },
     });
   }
+  // Every list seen has an open month. One without could hide its lines.
+  if (list.value.unconfirmed.length)
+    checks.unread = unreadUse(result, months.slice(0, SCHEDULED_MONTHS));
   return result;
+}
+
+/** A failed unit alone does not show in the status view: a page whose content
+ * is refused has use that is not stored. An older bill does not count, because
+ * only a requested run opens it and the next daily run would take it back. */
+function unreadUse(card: CardResult, daily: string[]): UsageCheckResult {
+  const errors = [
+    ...card.months.filter(({ month }) => daily.includes(month)),
+    ...card.unconfirmed,
+  ].flatMap(({ result }) => ("error" in result ? [result.error] : []));
+  if (errors.some((error) => error === "inquiry-unsupported" || error === "total-mismatch"))
+    return "in_use";
+  return errors.length ? "unreadable" : "unused";
 }
 
 function failedCard(card: string, error: Failure): CardResult {
@@ -231,7 +249,7 @@ function failedCard(card: string, error: Failure): CardResult {
     overview: { error },
     months: [],
     unconfirmed: [],
-    checks: { otherMethods: "unreadable", revolving: "unreadable" },
+    checks: { otherMethods: "unreadable", revolving: "unreadable", unread: "unreadable" },
   };
 }
 

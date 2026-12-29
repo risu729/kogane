@@ -106,7 +106,7 @@ async function execute(
         ? [
             outcome.card.overview,
             ...(outcome.card.listError ? [{ error: outcome.card.listError }] : []),
-            ...outcome.card.months.map((month) => month.result),
+            ...[...outcome.card.months, ...outcome.card.unconfirmed].map((month) => month.result),
           ]
         : [outcome];
     const errors = results.flatMap((result) => ("error" in result ? [result.error] : []));

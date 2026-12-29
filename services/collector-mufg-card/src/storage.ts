@@ -141,6 +141,7 @@ export async function mufgCardRunPlan(input: MufgCardRun): Promise<PersistRunPla
         ...(read ? [read.card] : []).flatMap(({ card, checks }) => [
           usageCheckReport("other-payment-method", checks.otherMethods, card),
           usageCheckReport("revolving-plan", checks.revolving, card),
+          usageCheckReport("unread-usage", checks.unread, card),
         ]),
         ...(read?.closeFailed
           ? [

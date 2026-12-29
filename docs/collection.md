@@ -1055,8 +1055,8 @@ read the unconfirmed month, after the others. A month the page states has no
 bill has no unit. When the list of months cannot be read, the unit
 `confirmed:{alias}` says why.
 
-The [usage checks](#usage-checks-adr-0152) `other-payment-method` and
-`revolving-plan` carry the card alias as their scope
+The [usage checks](#usage-checks-adr-0152) `other-payment-method`,
+`revolving-plan` and `unread-usage` carry the card alias as their scope
 ([ADR 0148](adr/0148-mufg-card.md#amendment-2026-12-24-collection)).
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)

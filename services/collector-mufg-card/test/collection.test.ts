@@ -70,7 +70,7 @@ describe("a run", () => {
     ]);
     const usage = manifest.reports.filter((report) => report.reportKind === "usage-check");
     expect(usage.map((report) => [report.reportRef, report.outcome])).toEqual(
-      ["other-payment-method", "revolving-plan"].map((name) => [
+      ["other-payment-method", "revolving-plan", "unread-usage"].map((name) => [
         `usage-check.${name}.${card}`,
         "success",
       ]),
@@ -98,7 +98,11 @@ describe("a run", () => {
     expect(manifest.units).toHaveLength(1);
     expect(manifest.units[0]).toMatchObject({ artifactCount: 0, safeErrorCode: reason });
     expect(manifest.providerOutcome).toBe("failed");
-    expect(data.card.checks).toEqual({ otherMethods: "unreadable", revolving: "unreadable" });
+    expect(data.card.checks).toEqual({
+      otherMethods: "unreadable",
+      revolving: "unreadable",
+      unread: "unreadable",
+    });
   });
 
   test.each(["verification-required", "access-refused"] as const)(
@@ -184,6 +188,23 @@ describe("the usage checks", () => {
   });
 });
 
+test("the check for unread use counts the months a daily run reads", async () => {
+  const wrong = (month: string) => ({
+    confirmed: async (name: string) =>
+      ({ ...bill(name), ...(name === month ? { total: "1" } : {}) }) as MonthPage,
+  });
+  const unread = async (over: Partial<MemberSession>, everyMonth = false) =>
+    (await run(() => over, { everyMonth })).card.checks.unread;
+  expect(await unread({})).toBe("unused");
+  expect(await unread(wrong("2096-01"))).toBe("in_use");
+  // An older bill is read on request only: the next daily run could not repeat the answer.
+  expect(await unread(wrong("2095-12"), true)).toBe("unused");
+  expect(await unread({ confirmed: fails("navigation-failed") })).toBe("unreadable");
+  expect(await unread({ months: fails("navigation-failed") })).toBe("unreadable");
+  const none = async () => ({ unconfirmed: [], confirmed: ["2096-02"] });
+  expect(await unread({ months: none })).toBe("unreadable");
+});
+
 describe("the unconfirmed month", () => {
   const { card } = connection;
   test("is stored as a unit of its own, after the bills", async () => {
@@ -213,6 +234,7 @@ describe("the unconfirmed month", () => {
       }));
       const { run: manifest } = await plan(data);
       expect(manifest.providerOutcome).toBe("partial");
+      expect(data.card.checks.unread).toBe(code === "navigation-failed" ? "unreadable" : "in_use");
       expect(
         manifest.units
           .filter((unit) => unit.artifactCount === 0)

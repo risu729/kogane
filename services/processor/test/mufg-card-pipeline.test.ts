@@ -202,7 +202,11 @@ test("a confirmed bill replaces its open month, and a run of another card leaves
         completedAt: `2023-12-31T15:${minute}:40.000Z`,
         outcome: { card, closeFailed: false },
       });
-    const unread = { otherMethods: "unreadable", revolving: "unreadable" } as const;
+    const unread = {
+      otherMethods: "unreadable",
+      revolving: "unreadable",
+      unread: "unreadable",
+    } as const;
     const open = unconfirmedUsage();
     const closed = { ...open, heading: confirmedUsage().heading, rows: open.rows.slice(1) };
     const plans = [
@@ -224,7 +228,7 @@ test("a confirmed bill replaces its open month, and a run of another card leaves
             result: { body: captureMonth("unconfirmed", testCard, "2096-03", open, "2400") },
           },
         ],
-        checks: { otherMethods: "in_use", revolving: "unused" },
+        checks: { otherMethods: "in_use", revolving: "unused", unread: "in_use" },
       }),
       await run("mufg-second", "45", {
         card: "card-syntheticseconds",
@@ -243,7 +247,7 @@ test("a confirmed bill replaces its open month, and a run of another card leaves
           },
         ],
         unconfirmed: [],
-        checks: { otherMethods: "in_use", revolving: "unused" },
+        checks: { otherMethods: "in_use", revolving: "unused", unread: "in_use" },
       }),
     ];
     for (const plan of plans.slice(0, 2))
@@ -275,7 +279,7 @@ test("a confirmed bill replaces its open month, and a run of another card leaves
       db
         .query(
           `SELECT scope,answer FROM usage_check_state
-           WHERE source_id='mufg-card' AND check_name='other-payment-method' ORDER BY scope`,
+           WHERE source_id='mufg-card' AND check_name='unread-usage' ORDER BY scope`,
         )
         .all(),
     ).toEqual([

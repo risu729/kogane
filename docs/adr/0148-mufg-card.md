@@ -577,7 +577,9 @@ confirmation around the 21st.
   the newest confirmed one with rows, otherwise the newest unconfirmed one with
   rows (`UNIT_CAPTURE_CTES`).
 - The usage check `unconfirmed-usage` goes, because the data it watched is
-  collected. A line of a kind the reader does not know fails its unit instead.
+  collected. `unread-usage` replaces it: `in_use` when the content of a month
+  that a daily run reads, confirmed or not, was refused. Without it a refused
+  month would show in its unit only, and the job would look healthy.
 
 **Consequences.**
 
@@ -590,6 +592,12 @@ confirmation around the 21st.
   says while lines are only missing for some days.
 - An instalment, a revolving payment or a foreign purchase in the open month
   fails that unit every day until the month is confirmed or a reader is written.
+  Its last failure stays on the cell page of the
+  [collection quality](../read-model.md) after that, because the unit is never
+  read again.
+- An App from before this change does not know the slot and would list every
+  unconfirmed capture and the confirmed one. Fix it forward, or disable the
+  three jobs and expect repeated lines until the App is current again.
 - Neither kind of line is added to a bill, and the card purchases stay without a
   writer.
 - Results of 1.0.4 stay in use, because 1.0.5 reads the confirmed page in the

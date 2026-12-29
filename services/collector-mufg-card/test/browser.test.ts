@@ -237,7 +237,7 @@ test("one sign-in with the phone digits reads the overview, the bills and the op
         result: { body: expect.any(String) },
       })),
       unconfirmed: [],
-      checks: { otherMethods: "unused", revolving: "unused" },
+      checks: { otherMethods: "unused", revolving: "unused", unread: "unused" },
     },
   });
   const [first] = run.card.months;

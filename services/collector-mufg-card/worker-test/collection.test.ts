@@ -80,7 +80,31 @@ test.each([
     // The run id is random hexadecimal, so it can hold any short amount by chance.
     const log = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
     expect(log).toContain("in_use");
+    // The run's own line counts every stored month.
+    const line = logs.mock.calls.map(([text]) => String(text)).at(-1)!;
+    expect(JSON.parse(line)).toMatchObject({ status: "success", artifactCount: n, errors: [] });
     expect(log).not.toMatch(/card-synthetic|syntheticuser|syntheticpass|7391|2400|2096/u);
+  } finally {
+    logs.mockRestore();
+  }
+});
+
+test("an unconfirmed month that is refused shows in the run's own line", async () => {
+  const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const refused = async () => {
+      throw new MufgCardFailure("inquiry-unsupported");
+    };
+    await alarmCollection(env, FIRST, 0, false, {
+      cards,
+      launch: async () => ({ ...(await launched()), unconfirmed: refused }),
+    });
+    expect(JSON.parse(String(logs.mock.calls.at(-1)![0]))).toMatchObject({
+      status: "partial",
+      artifactCount: 3,
+      errors: ["inquiry-unsupported"],
+      checks: { unread: "in_use" },
+    });
   } finally {
     logs.mockRestore();
   }

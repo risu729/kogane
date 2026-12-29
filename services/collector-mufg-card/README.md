@@ -97,7 +97,7 @@ its lines add up to `当月ご請求額`, so a line shown elsewhere is noticed.
 
 ## What a run says about data it does not store
 
-Each run adds two
+Each run adds three
 [usage checks](../../docs/collection.md#usage-checks-adr-0152) per card, with
 the alias as scope:
 
@@ -105,8 +105,11 @@ the alias as scope:
 | ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
 | `other-payment-method` | In the newest confirmed bill only `通常払い` has a name or an amount, or no bill    | Another method's row is filled       |
 | `revolving-plan`       | `登録型リボ「楽Ｐａｙ」` shows `未登録`                                             | It shows that the plan is registered |
+| `unread-usage`         | Every month a daily run reads is stored, or has no bill                             | The content of one was refused       |
 
-Anything else is `unreadable`. A check never fails a unit.
+Anything else is `unreadable`. A check never fails a unit. `unread-usage` is
+there because a failed unit alone does not show in the status view. A refused
+older bill, which only a requested run opens, does not count.
 
 ## What a failed unit says
 
