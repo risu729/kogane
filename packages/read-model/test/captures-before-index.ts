@@ -139,12 +139,22 @@ export function beforePrestiaDerivedKey(sql: string): string {
 
 /** The text with the St.George rows known by their external id again. */
 export function beforeStGeorgeRowKey(sql: string): string {
+  const occurrences =
+    /st_george_occurrences AS \(\n[\s\S]*?AND published\.parser_name = 'st-george-transactions'\n       \), /gu;
+  const join = "         LEFT JOIN st_george_occurrences sg ON sg.id = t.id\n";
   const key =
-    /                    WHEN p\.parser_name = 'st-george-transactions'\n[\s\S]*?\+ 34\)\)\n/gu;
+    /                    WHEN p\.parser_name = 'st-george-transactions'\n[\s\S]*?sg\.occurrence\)\n/gu;
   const listed = "                           'smbc-direct-transactions',\n";
-  if (sql.match(key)?.length !== 1 || sql.split(listed).length !== 2)
+  if (
+    sql.match(occurrences)?.length !== 1 ||
+    sql.split(join).length !== 2 ||
+    sql.match(key)?.length !== 1 ||
+    sql.split(listed).length !== 2
+  )
     throw new Error("St.George row key changed");
   return sql
+    .replace(occurrences, "")
+    .replace(join, "")
     .replace(key, "")
     .replace(listed, `${listed}                           'st-george-transactions',\n`);
 }

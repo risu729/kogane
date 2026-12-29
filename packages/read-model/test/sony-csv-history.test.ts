@@ -285,9 +285,12 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
     // unit-captures.test.ts and vpass-statement-slots.test.ts check the plans
     // of the rule and of the Vpass start removed here. The PRESTIA key counts
     // rows of one parse run through its index.
-    const earlier = explain(store.db, page.sql, page.args)
-      .map((step) => step.detail)
-      .filter((step) => /\bearlier\b/u.test(step));
+    const plan = explain(store.db, page.sql, page.args).map((step) => step.detail);
+    // Number only St.George publications and join those occurrences by id.
+    expect(plan).toContain(PUBLISHED_CAPTURE_SEARCH.replace("SEARCH p ", "SEARCH published "));
+    expect(plan).toContain("SEARCH t USING INDEX idx_txn_obs_parse_run (parse_run_id=?)");
+    expect(plan.some((step) => /^SEARCH sg .*\(id=\?\) LEFT-JOIN$/u.test(step))).toBe(true);
+    const earlier = plan.filter((step) => /\bearlier\b/u.test(step));
     expect(new Set(earlier.map((step) => step.replace(/ AND rowid.*|\)$/u, "")))).toEqual(
       new Set(["SEARCH earlier USING INDEX idx_txn_obs_parse_run (parse_run_id=?"]),
     );
