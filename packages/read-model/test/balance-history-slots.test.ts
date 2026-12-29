@@ -330,8 +330,8 @@ const MUTANTS: readonly { name: string; read: Read; from: string; to: string }[]
   {
     name: "Sony's rows tied with a head are not offered",
     read: BALANCES,
-    from: "slot.parser_name IN ('sony-bank-history-json', 'sony-bank-history-csv')",
-    to: "0",
+    from: "slot.parser_name IN ('sony-bank-history-json', 'sony-bank-history-csv', 'vpass-statement-page', 'myjcb-credit-statement-total')",
+    to: "slot.parser_name IN ('vpass-statement-page', 'myjcb-credit-statement-total')",
   },
   {
     name: "the member parses offer no balance",

@@ -98,9 +98,20 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   expect(hash(transactions)).toBe(
     "9876071ea165908299b34c61aad1005b7531fe5a010c213c2bc193f2b1be3ff9",
   );
-  // ADR 0099 adds only this Sony capture/CSV ordering. Its semantic and plan
-  // differences are covered by sony-csv-history.test.ts.
-  const sonyHistoryOrder = `                    -- Keep newer Sony captures ahead of older replays, then
+  // Only the statement and Sony tie breaks are newer than this frozen rank.
+  // See statement-replay-order.test.ts and sony-csv-history.test.ts.
+  const captureOrder = `                    -- For one bill date use the statement capture order (CORE 0044).
+                    CASE WHEN b.metric = 'credit_statement_payment_amount' AND (
+                        (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
+                        OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
+                      ) THEN fa.fetched_at END DESC,
+                    CASE WHEN b.metric = 'credit_statement_payment_amount' AND (
+                        (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
+                        OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
+                      ) AND json_valid(b.extra_json)
+                      THEN json_extract(b.extra_json, '$._kogane.paymentDate') IS NOT NULL
+                      ELSE 0 END DESC,
+                    -- Keep newer Sony captures ahead of older replays, then
                     -- prefer the complete CSV within the same capture cohort.
                     CASE WHEN fa.source_id = 'sony-bank' AND p.parser_name IN (
                         'sony-bank-history-json', 'sony-bank-history-csv'
@@ -115,8 +126,8 @@ test("extraction retains the frozen base SQL apart from history gates and captur
                       THEN 1 ELSE 0 END DESC,
 `;
   const balances = beforePublishedCaptureIndex(latestBalancesSql({}, 0, 501).sql, 2);
-  expect(balances.split(sonyHistoryOrder)).toHaveLength(2);
-  expect(hash(withoutSbiLegacySnapshotPartition(balances.replace(sonyHistoryOrder, "")))).toBe(
+  expect(balances.split(captureOrder)).toHaveLength(2);
+  expect(hash(withoutSbiLegacySnapshotPartition(balances.replace(captureOrder, "")))).toBe(
     "8c260635f19d6028616e96fc1bc300ef3a96a5990468a3d86f60acfd2f598ba9",
   );
   // ADR 0107 adds only the three acquisition-month activity measures to
@@ -132,14 +143,11 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   const benefitSummary =
     " OR (source_id = 'vpass' AND parser LIKE 'vpass-benefit-progress@%' AND metric = 'reported_benefit_spending_yen')";
   expect(summaries.split(benefitSummary)).toHaveLength(2);
-  expect(summaries.split(sonyHistoryOrder)).toHaveLength(2);
+  expect(summaries.split(captureOrder)).toHaveLength(2);
   expect(
     hash(
       withoutSbiLegacySnapshotPartition(
-        summaries
-          .replace(historySummary, "")
-          .replace(benefitSummary, "")
-          .replace(sonyHistoryOrder, ""),
+        summaries.replace(historySummary, "").replace(benefitSummary, "").replace(captureOrder, ""),
       ),
     ),
   ).toBe("023d01804a87ae85f6bad1550b18e675f33015d02c5ea9534d8a672e3fb6811a");

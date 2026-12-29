@@ -209,10 +209,15 @@ no count it does not report. The operator's overview page and
 
 `listLatestBalances` ranks the witnesses of one group (source, parser family,
 unit, account, metric, instrument) by the text of
-`COALESCE(as_of, observed_at, '')`, greatest first, then by `id`. Two
-families rank differently in `src/sql.ts`: MyJCB past-month balances by
-`detailMonth`, and Sony Bank history by capture and then the CSV, after the
-text. Text order is time order only while every key of a group has one
+`COALESCE(as_of, observed_at, '')`, greatest first, then by `id`. MyJCB
+past-month balances rank by `detailMonth`. Sony Bank history breaks time ties by
+capture and then by the CSV. For a tied statement date, Vpass and MyJCB bill
+totals use the
+[statement capture order](card-settlements.md#a-statements-capture) before `id`.
+A replay of an older capture cannot undo a correction, and fetching an earlier
+month later cannot displace the latest month.
+
+Text order is time order only while every key of a group has one
 shape. Which shapes reach one group, from every parser that writes
 `balance_observations` (read from the parsers on 2026-11-21; production was
 not read):
@@ -725,9 +730,9 @@ Only the memo-backed reads use them.
   the memo.
 - `memo_candidate_balances` offers that row and every balance of the member
   parses. The ranking orders a history parser's rows by the same time and then
-  by id, so the walk's row is the latest one. Sony's JSON and CSV parsers share
-  one group and rank a time's rows by capture before id, so for their slots
-  every balance at that time is offered.
+  by id, so the walk's row is the latest one. For Sony's JSON and CSV history
+  and the Vpass and MyJCB statement totals, the ranking compares captures
+  before id. Their slots offer every balance at that time.
 - `position_parsers` holds each parser that ever wrote a position, filled the
   same way. The position read visits the published parses of those among them
   that no snapshot policy governs. Every row of such a parser is current, so the

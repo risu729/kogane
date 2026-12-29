@@ -822,6 +822,12 @@ export function undatedTransactionsSql(
   };
 }
 
+/** The two statement total adapters ranked in card_statement_facts (CORE 0044). */
+const CARD_STATEMENT_TOTAL = `b.metric = 'credit_statement_payment_amount' AND (
+                        (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
+                        OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
+                      )`;
+
 /**
  * Latest balance per (source, parser family, fetch unit, account, metric,
  * instrument). The source is part of the key because `source_account` is only
@@ -869,6 +875,11 @@ function latestBalancesInner(
                     CASE WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
                       THEN COALESCE(b.as_of, b.observed_at, '')
                     END DESC,
+                    -- For one bill date use the statement capture order (CORE 0044).
+                    CASE WHEN ${CARD_STATEMENT_TOTAL} THEN fa.fetched_at END DESC,
+                    CASE WHEN ${CARD_STATEMENT_TOTAL} AND json_valid(b.extra_json)
+                      THEN json_extract(b.extra_json, '$._kogane.paymentDate') IS NOT NULL
+                      ELSE 0 END DESC,
                     -- Keep newer Sony captures ahead of older replays, then
                     -- prefer the complete CSV within the same capture cohort.
                     CASE WHEN fa.source_id = 'sony-bank' AND p.parser_name IN (

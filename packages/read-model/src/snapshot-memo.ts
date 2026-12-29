@@ -480,15 +480,20 @@ const BALANCE_SLOT_ROW = (alias: string): string =>
       AND ${BALANCE_TIME(alias)} IS NOT NULL`;
 
 /** The parsers whose rows the balance read ranks by capture before id at one time. */
-const CAPTURE_RANKED_PARSERS = ["sony-bank-history-json", "sony-bank-history-csv"] as const;
+const CAPTURE_RANKED_PARSERS = [
+  "sony-bank-history-json",
+  "sony-bank-history-csv",
+  "vpass-statement-page",
+  "myjcb-credit-statement-total",
+] as const;
 
 /**
  * Balance candidates: every row of the member parses, and for each slot of an
  * ungoverned parser (CORE 0161) its newest current row (`balance_slot_heads`).
  * The read ranks such a parser's rows by that time and then by id, so the head
- * is the group's latest. Sony's two history parsers share one group and rank a
- * time's rows by capture before id, so for them every row at the head's time is
- * offered and the ranking decides.
+ * is the group's latest. Sony history and the Vpass and MyJCB statement totals
+ * break time ties by capture before id. Offer all their rows at the head's
+ * time so the same ranking can decide in both reads.
  *
  * `governed` names the parsers the read admits only through a member besides
  * those of a snapshot policy: their rows need no slot, and the rank of MyJCB's
