@@ -60,7 +60,10 @@ export function vpassHeader(source: string, month: string): VpassStatementHeader
 }
 
 /** A sanitized MyJCB confirmed statement page (`credit-detail`) of `month`. */
-export function myjcbStatementHtml(month: string): Uint8Array {
+export function myjcbStatementHtml(
+  month: string,
+  amount = statementTotal("myjcb", month),
+): Uint8Array {
   const due = paymentDate("myjcb", month);
   const weekday = WEEKDAYS[new Date(`${due}T00:00:00Z`).getUTCDay()]!;
   const heading = `${Number(month.slice(0, 4))}年${Number(month.slice(4))}月`;
@@ -68,7 +71,7 @@ export function myjcbStatementHtml(month: string): Uint8Array {
     `<!doctype html><html><body><h1>MyJCB</h1><h1>カードご利用代金明細(確定分)</h1>` +
       `<h2>${heading}お支払い分のカードご利用明細</h2><div class="detail-list-01"></div>` +
       `<dl class="list"><dt>${japaneseDate(due)}(${weekday})お支払い金額合計</dt>` +
-      `<dd><span>${yen(statementTotal("myjcb", month))}</span>円</dd></dl></body></html>`,
+      `<dd><span>${yen(amount)}</span>円</dd></dl></body></html>`,
   );
 }
 
