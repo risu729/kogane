@@ -535,7 +535,8 @@ the redaction knows. So in a table with the head `ご利用日` or `お取引日
 
 ## Amendment 2026-12-29: the usage of the unconfirmed month
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-29 in
+  [#2463](https://github.com/risu729/kogane/pull/2463))
 - Scope: the parser `mufg-card-unconfirmed-usage`, version 1.0.5 of the parsers,
   the collector and the Transactions read. The owner asked on 2026-12-29 at
   04:30 UTC to collect the usage that is not confirmed yet. The rules are an
