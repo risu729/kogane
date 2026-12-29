@@ -30,10 +30,10 @@ The log can't show whether the lines add up to `当月ご請求額`. The reader 
 requires it, and a second requested run at 07:20 UTC, with that reader live,
 stored the month: they do. All six pages of the run were parsed and published,
 and Transactions lists each unconfirmed line once. The run was `partial` only
-because of the one older bill that is still refused. In the run at 05:55 UTC a
-payment count of that bill began with `楽Ｐ`, a revolving payment that has no
-reader yet. The month has not been confirmed since, so the change from the
-unconfirmed to the confirmed lines is checked by tests only.
+because of the one older bill that is still refused: it uses the provider's
+revolving payment (`楽Pay`), which has no reader yet. The month has not been
+confirmed since, so the change from the unconfirmed to the confirmed lines is
+checked by tests only.
 
 ## 2026-12-28 UTC — a usage table without a payment count
 
