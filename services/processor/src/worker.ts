@@ -710,10 +710,16 @@ async function executeParseJob(
       )
       .run();
   if (!claim.meta.changes) return "skipped";
+  // The claim reply can arrive after a takeover. Only the current holder
+  // can retire a pending run, which may already belong to its successor.
   await env.DB.prepare(
-    "UPDATE parse_runs SET status='error',error='parse_interrupted' WHERE fetch_artifact_id=? AND parser_name=? AND parser_version=? AND status='pending'",
+    `UPDATE parse_runs SET status='error',error='parse_interrupted'
+     WHERE fetch_artifact_id=?1 AND parser_name=?2 AND parser_version=?3 AND status='pending'
+       AND EXISTS (SELECT 1 FROM observation_parse_jobs
+         WHERE fetch_artifact_id=?1 AND parser_name=?2 AND parser_version=?3
+           AND status='running' AND lease_token=?4 AND lease_until_ms>?5)`,
   )
-    .bind(job.fetch_artifact_id, parser.name, parser.version)
+    .bind(job.fetch_artifact_id, parser.name, parser.version, token, Date.now())
     .run();
   let parseId: number | undefined;
   let failureStage = "metadata_or_raw_read_failed";

@@ -1,9 +1,10 @@
-// Minimal D1 calls used by the two sweep tests, over the real SQLite schema.
+// Minimal D1 calls for sweep and lease handoff tests, over the real SQLite schema.
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 export function sweepDb(
   store: Database,
   mapSql: (sql: string) => string = (sql) => sql,
   afterAll: (sql: string) => Promise<void> | void = () => {},
+  afterRun?: (sql: string) => Promise<void> | void,
 ): D1Database {
   const prepare = (original: string) => {
     const sql = mapSql(original);
@@ -23,7 +24,9 @@ export function sweepDb(
         return { results };
       },
       async run() {
-        return { meta: store.query(sql).run(...statement.args) };
+        const meta = store.query(sql).run(...statement.args);
+        if (afterRun) await afterRun(sql);
+        return { meta };
       },
     };
     return statement;
