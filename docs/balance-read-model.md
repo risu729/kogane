@@ -47,11 +47,10 @@ relations, writer fencing and captured CORE references; the contract is in
 §5 step 1 (which candidates belong to the target). Steps 2–7 are performed by
 `selectAdoptedSet` in `packages/domain`, unchanged.
 
-1. **Candidates.** The same latest-balance query the reader serves, taken once
-   unfiltered and once per measure view, so the projection holds their union and
-   each view selects exactly the rows it selects today. More than 5,000
-   candidates is refused: the job seals nothing and `/api/balances` keeps
-   answering 413. Each candidate has a scope key, unique within a snapshot
+1. **Candidates.** One latest-balance query returns the union of the unfiltered
+   list and both measure views, with flags to select each view. With more than
+   5,000 candidates the job seals nothing and `/api/balances` keeps answering
+   413. Each candidate has a scope key, unique within a snapshot
    (`scopeKeyFor` in `services/processor/src/balance-projection-job.ts`):
    source, dataset, parser family, provider account, provider metric and unit. A
    statement-month total adds its statement month (`statementMonthKey` in
