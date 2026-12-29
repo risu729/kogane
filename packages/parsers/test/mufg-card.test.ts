@@ -92,10 +92,12 @@ test("one-payment purchase dates are not the payment month, identical rows remai
   expect(usage(confirmedUsage()).observations).toEqual(rows);
 });
 
-// ADR 0148. The same line can reappear after another purchase, with different
-// padding and digit grouping. Its occurrence belongs to that line, not its
-// position among the other purchases.
-test("equivalent MUFG spellings preserve exact yen, coverage and occurrence identities", () => {
+// ADR 0148. A line keeps its occurrence when another purchase moves or the
+// payment columns disappear. The count itself must reflect the table we read.
+test("MUFG spellings and layouts preserve exact yen, coverage and occurrence identities", () => {
+  const data = confirmedUsage();
+  const withoutPaymentColumns = (cells: string[]) => [...cells.slice(0, 2), ...cells.slice(4)];
+  const headers = [withoutPaymentColumns(data.headers[0]!), data.headers[1]];
   const grouped = new Intl.NumberFormat("en-US");
   const limit = BigInt(Number.MAX_SAFE_INTEGER);
   fc.assert(
@@ -120,11 +122,14 @@ test("equivalent MUFG spellings preserve exact yen, coverage and occurrence iden
         ];
         const read = (amounts: bigint[], compact: boolean) => {
           const rows = amounts.map((amount) => line(amount, compact));
-          const result = usage({ ...confirmedUsage(), rows });
+          const result = usage({ ...data, rows });
+          const uncounted = usage({ ...data, headers, rows: rows.map(withoutPaymentColumns) });
           expect(result.coverage).toMatchObject([
             { completeness: "complete", observedCount: rows.length },
           ]);
+          expect(uncounted.coverage).toEqual(result.coverage);
           expect(result.observations).toHaveLength(rows.length);
+          expect(uncounted.observations).toHaveLength(rows.length);
           return result.observations.map((row, index) => {
             const expected = amounts[index]!;
             if (row.kind !== "transaction") throw new Error("expected a transaction");
@@ -135,12 +140,17 @@ test("equivalent MUFG spellings preserve exact yen, coverage and occurrence iden
               status: "reported-usage",
               asOf: `2096-01-${padded}`,
               rawLocator: `json:$.rows[${index}]`,
-              extra: { _kogane: { note } },
+              extra: { _kogane: { note, paymentCount: 1 } },
             });
-            if (expected < -limit || expected > limit)
+            if (expected < -limit || expected > limit) {
               expect(row).not.toHaveProperty("amountMinor");
-            else expect(row.amountMinor).toBe(Number(expected));
+              expect(uncounted.observations[index]).not.toHaveProperty("amountMinor");
+            } else expect(row.amountMinor).toBe(Number(expected));
             expect(row.externalId).toBeTruthy();
+            expect(uncounted.observations[index]).toMatchObject({
+              ...row,
+              extra: { _kogane: { note, paymentCount: null } },
+            });
             return row.externalId;
           });
         };
