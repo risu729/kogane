@@ -22,6 +22,24 @@ const meta = (): ArtifactMeta => ({
 });
 const run = (html = prestiaBankHtml(), artifact = meta()) =>
   prestiaBankBalances.parse(new TextEncoder().encode(sanitizePrestiaBankPage(html)), artifact);
+const TERM_TABLE = /<table class="table table-normal mc_table-normal__3 [^"]*">[\s\S]*?<\/table>/u;
+/** The provider's phone copy of one detail table. */
+const responsiveCopy = (headings: string[], rows: string[][]) =>
+  '<div class="mc_cardTbl mc_cardTbl_account mc_hide">' +
+  rows
+    .map(
+      (values) =>
+        '<div class="mc_cardTbl_row">' +
+        values
+          .map(
+            (value, index) =>
+              `<div class="mc_cardTbl_thtd"><div class="mc_cardTbl_th">${headings[index]}${index === headings.length - 2 ? '<span class="mc_dtline">:</span>' : ""}</div><div class="mc_cardTbl_td">${value}</div></div>`,
+          )
+          .join("") +
+        "</div>",
+    )
+    .join("") +
+  "</div>";
 describe("PRESTIA bank observed mobile balance capture", () => {
   test("preserves native currency scale, distinct term contracts and bank aggregate FX", () => {
     const result = run();
@@ -110,7 +128,7 @@ describe("PRESTIA bank observed mobile balance capture", () => {
     expect(run(flat).observations).toEqual(expected.observations);
   });
   test("missing supported detail tables never establish a complete snapshot or sanitized capture", () => {
-    for (const index of [1, 2, 3]) {
+    for (const index of [1, 2]) {
       const incomplete = prestiaBankHtml().replace(
         new RegExp(
           `<table class="table table-normal mc_table-normal__${index} [^"]*">[\\s\\S]*?<\\/table>`,
@@ -133,6 +151,31 @@ describe("PRESTIA bank observed mobile balance capture", () => {
         "incomplete-detail-topology",
       );
     }
+  });
+  test("a page without a term deposit has no term table and is still complete", () => {
+    const without = prestiaBankHtml().replace(TERM_TABLE, "");
+    expect(without).not.toBe(prestiaBankHtml());
+    const all = run();
+    const result = run(without);
+    expect(result.observations).toEqual(
+      all.observations.filter((o) => !("metric" in o && o.metric === "term_deposit_principal")),
+    );
+    expect(all.observations.length - result.observations.length).toBe(1);
+    expect(result.coverage?.[0]).toMatchObject({ completeness: "complete", observedCount: 11 });
+  });
+  test("a responsive copy of the term deposits without their table fails", () => {
+    const ordinary = ["口座", "口座番号", "通貨", "利用可能額", ""];
+    const term = ["口座", "口座番号", "預入番号", "満期日", "通貨", "預入金額", ""];
+    const page = prestiaBankHtml(prestiaBankRow()).replace(
+      "<p>総額は、",
+      responsiveCopy(ordinary, [["合成外貨口座", "24682468", "EUR", "12.3400 EUR", "詳細へ"]]) +
+        responsiveCopy(term, [
+          ["合成外貨定期", "24682468", "54321", "2040/02/29", "EUR", "700.230 EUR", "詳細へ"],
+        ]) +
+        "<p>総額は、",
+    );
+    expect(run(page).observations).toEqual(run(prestiaBankHtml(prestiaBankRow())).observations);
+    expect(() => run(page.replace(TERM_TABLE, ""))).toThrow("incomplete-responsive-topology");
   });
   test("operation cells cannot retain arbitrary direct text, spans or hidden state", () => {
     const input = prestiaBankHtml()
@@ -203,25 +246,10 @@ describe("PRESTIA bank observed mobile balance capture", () => {
   });
   test("validates responsive duplicates and retains the provider caption without inventing a period", () => {
     const headings = ["口座", "口座番号", "通貨", "利用可能額", ""];
-    const responsive =
-      '<div class="mc_cardTbl mc_cardTbl_account mc_hide">' +
-      [
-        ["合成円口座", "3141592", "JPY", "314 JPY", "synthetic-action-secret"],
-        ["合成投資円口座", "24682468", "JPY", "718 JPY", "synthetic-action-secret"],
-      ]
-        .map(
-          (values) =>
-            '<div class="mc_cardTbl_row">' +
-            values
-              .map(
-                (value, index) =>
-                  `<div class="mc_cardTbl_thtd"><div class="mc_cardTbl_th">${headings[index]}${index === 3 ? '<span class="mc_dtline">:</span>' : ""}</div><div class="mc_cardTbl_td">${value}</div></div>`,
-              )
-              .join("") +
-            "</div>",
-        )
-        .join("") +
-      "</div>";
+    const responsive = responsiveCopy(headings, [
+      ["合成円口座", "3141592", "JPY", "314 JPY", "synthetic-action-secret"],
+      ["合成投資円口座", "24682468", "JPY", "718 JPY", "synthetic-action-secret"],
+    ]);
     const input = prestiaBankHtml()
       .replace(
         '<div class="inner"><div class="heading-h3">',

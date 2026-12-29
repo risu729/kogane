@@ -16,6 +16,25 @@ describes code on disk. Where the PoC is deliberately minimal, or where its
 behaviour diverges from what the schema comments claim, this document says so
 rather than describing an intention as a fact.
 
+## PRESTIA bank: a balance page without a term deposit (balances 1.0.3)
+
+2026-12-30
+([source note](sources/prestia.md#balance-page-without-a-foreign-currency-term-deposit-2026-12-30)).
+The balance page has no term deposit table while no foreign-currency term
+deposit exists. `prestia-bank-balances` 1.0.2 required that table and the
+collector checks a page with the same code, so the whole run failed with
+`balance-parse-error` and stored nothing. 1.0.3 reads the table when it is
+there. The two savings tables stay required, and the page's responsive copies
+must still match the tables one for one.
+
+A page without the table is a complete snapshot, so a term deposit of an
+earlier capture stops being current. Pages 1.0.2 accepted give the same rows.
+No migration.
+
+| Parser                | Previous | Release |
+| --------------------- | -------- | ------- |
+| prestia-bank-balances | 1.0.2    | 1.0.3   |
+
 ## SBI VC Trade: month-end values from the monthly reports (month-end valuations 1.0.0)
 
 2026-12-24
