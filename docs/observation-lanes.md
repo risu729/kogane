@@ -28,6 +28,12 @@ jobs of that lane, so a 10,000-job replay backlog cannot delay a run sealed a
 minute ago, and a slow history scan cannot delay either. Jobs are ordered by
 `priority DESC, available_at_ms, fetch_artifact_id` inside a lane.
 
+After a claim, the worker marks unfinished attempts for that job as
+`parse_interrupted`. The update checks that the job still holds the worker's
+token and the lease is live. A delayed claim reply can arrive after a new
+holder has staged its rows. Those rows must stay pending until that holder
+publishes them or its own attempt ends.
+
 The interrupted-attempt repair (`UPDATE parse_runs ... WHERE status='pending'`)
 reads the partial index `parse_runs_pending` (migration 0083,
 [ADR 0079](adr/0079-pending-parse-run-index.md)), which holds the pending parse
