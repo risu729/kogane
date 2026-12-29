@@ -1600,6 +1600,27 @@ looking at SBI VC in a browser, sign out, then request one `session-refresh` for
 correlation of two cases; what the provider does with a second session is not
 documented.
 
+**2026-12-29: the site refused the sign-in's first request.** The keepalive got
+HTTP 403 at 04:45 UTC, 15 minutes after a successful one, and the sign-in that
+followed failed 74 ms later with `passkey_http_403`, without the vault being
+asked for a signature. So the refused request was `initiateLoginWithPasskey`,
+which carries no account, credential or session. The retry after the six-hour
+cooldown, at 11:00 UTC, failed the same way. Neither an ended session nor the
+passkey explains that; whether the site refused the Worker's requests in
+particular or every visitor is not known. The provider had announced no
+maintenance or outage for the day.
+
+Since then a session request answered with anything but a 2xx writes one
+`sbi_vc_refused` line (`src/refusal.ts`): which request (`keepalive`,
+`passkey-initiate`, `passkey-login`), the status, which page came back, whether
+Cloudflare marked it as a challenge (`cf-mitigated`), and the Cloudflare
+location that answered (`cf-ray`). The page is needed because the site answers
+HTTP 403 with HTML in two cases: `signed-out` is the application's page
+`ログインしていません` (§14), and `access-denied` is the page titled
+`403｜SBI VCトレード` that says access was not possible, which a request from a
+US address without a session got on 2026-12-29 from the login page and from
+`trade`. The log carries these names, never the page's text.
+
 ## 20. Trader leverage execution filters (2026-11-11)
 
 Normal authenticated trader navigation selected `販売所：レバレッジ` →

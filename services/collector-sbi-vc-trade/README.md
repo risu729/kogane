@@ -95,9 +95,9 @@ cron shape:
   `/collect`, `/health` and their `ADMIN_TOKEN` were removed on 2026-11-08
   ([ADR 0069 amendment](../../docs/adr/0069-collector-admin-retirement.md#retirement-of-the-last-two-admin-routes-2026-11-08));
   session health is in the keepalive alarm history (`kogane_schedules_read`) and
-  the Worker logs (`sbi_vc_keepalive`, `sbi_vc_reauth`). The only public route
-  is `GET /healthz` (CD liveness: status and schema version, no session or
-  provider call); every other path is 404 (`src/worker.ts`).
+  the Worker logs (`sbi_vc_keepalive`, `sbi_vc_reauth`, `sbi_vc_refused`). The
+  only public route is `GET /healthz` (CD liveness: status and schema version,
+  no session or provider call); every other path is 404 (`src/worker.ts`).
 - Destination: content-addressed objects in shared DATA
   (`objects/<2 hex>/<sha256>`), with the terminal manifest
   (`runs/sbi-vc-trade/<run-id>/terminal.json`) written last.

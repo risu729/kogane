@@ -1,3 +1,4 @@
+import { logRefusal, type SessionRequest } from "./refusal";
 import { parseSession } from "./session";
 import type { SignPasskey } from "../../../packages/collection/src/passkey";
 import type { SessionMaterial } from "./types";
@@ -33,6 +34,7 @@ export async function createPasskeySession(
   const cookies = new Map<string, string>();
   const initiateResponse = await postGateway(
     fetcher,
+    "passkey-initiate",
     INITIATE_URL,
     { event: "initiateLoginWithPasskey", data: { channel: "SIMPLE_MODE" } },
     cookies,
@@ -58,6 +60,7 @@ export async function createPasskeySession(
   await beforeLogin?.();
   const loginResponse = await postGateway(
     fetcher,
+    "passkey-login",
     LOGIN_URL,
     {
       event: "loginWithPasskey",
@@ -94,6 +97,7 @@ export async function createPasskeySession(
 
 async function postGateway(
   fetcher: typeof fetch,
+  request: SessionRequest,
   url: string,
   body: unknown,
   cookies: Map<string, string>,
@@ -111,7 +115,10 @@ async function postGateway(
     },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(`passkey_http_${response.status}`);
+  if (!response.ok) {
+    await logRefusal(request, response);
+    throw new Error(`passkey_http_${response.status}`);
+  }
   if (!response.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     throw new Error("passkey_non_json_response");
   }

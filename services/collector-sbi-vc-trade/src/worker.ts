@@ -27,6 +27,7 @@ import { readLendingUse, type LendingUse } from "./usage-checks";
 import { decryptSession, encryptSession } from "./crypto";
 import { classifyCryptoError, classifyError } from "./error-code";
 import { createPasskeySession } from "./passkey";
+import { logRefusal } from "./refusal";
 import { applySessionUpdates, cookieHeader, parseGatewayMeta, parseSession } from "./session";
 import {
   blockedErrorCode,
@@ -579,6 +580,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
         body: JSON.stringify({ event: "informationTitle", data: { secureKey: session.secureKey } }),
       });
       if (!response.ok) {
+        await logRefusal("keepalive", response);
         return await this.recordFailure(previous, attemptAt, response.status, "http_rejected");
       }
       const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
