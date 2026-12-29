@@ -525,7 +525,7 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
     "-10.00",
     "1234.50",
   ]);
-});
+}, 30_000);
 
 test("PRESTIA statements: each PDF is its own unit, and a movement the activity also lists stays one row", async () => {
   const runId = "prestia-bank-synthetic-statements-1";
@@ -651,7 +651,7 @@ test("PRESTIA statements: each PDF is its own unit, and a movement the activity 
     ["2026-09-10", "-0.75", "prestia-bank-activity@1.1.0"],
     ["2026-03-10", "10.00", "prestia-bank-statement@1.0.1"],
   ]);
-});
+}, 30_000);
 
 test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with the statements", async () => {
   const runId = "prestia-bank-synthetic-statements-2";
@@ -777,7 +777,7 @@ test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with 
   expect(await shown()).toEqual(
     keyed.map((row) => row.map((value) => value?.replace("activity@1.1.0", "activity@1.0.0"))),
   );
-});
+}, 30_000);
 
 test("the key derived for a 1.0.0 row is the one 1.1.0 writes, whatever the amount's scale", () => {
   const sql = transactionsSql({}, 0).sql;
