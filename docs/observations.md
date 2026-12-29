@@ -24,8 +24,8 @@ The balance page has no term deposit table while no foreign-currency term
 deposit exists. `prestia-bank-balances` 1.0.2 required that table and the
 collector checks a page with the same code, so the whole run failed with
 `balance-parse-error` and stored nothing. 1.0.3 reads the table when it is
-there. The two savings tables stay required, and the page's responsive copies
-must still match the tables one for one.
+there. The two savings tables stay required, and the page's responsive copies,
+when present, must still match the tables one for one.
 
 A page without the table is a complete snapshot, so a term deposit of an
 earlier capture stops being current. Pages 1.0.2 accepted give the same rows.

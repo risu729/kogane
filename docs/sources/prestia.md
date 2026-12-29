@@ -1467,9 +1467,10 @@ browser, while no foreign-currency term deposit existed:
   its responsive copy `div.mc_cardTbl` are absent. There is no empty table and
   no message in their place.
 - The other seven groups, the notes and the savings tables are unchanged.
-- The page does not say that a deposit ended. That a term table is missing
-  because there is no deposit is inferred from the groups, the notes and the
-  one-to-one responsive copies, which are all still required.
+- The page does not say why the table is missing. The parser takes a page
+  without it as a page without a term deposit. Every group, the notes and the
+  savings tables are still required, and responsive copies, when present, must
+  match the tables one for one.
 
 Not observed: a page without a yen or foreign-currency savings account. The
 parser still refuses it.
