@@ -2705,8 +2705,8 @@ for `qa.jcb.co.jp`.
 `カード名称　：　`, `【ご利用日時(日本時間)】　YYYY/MM/DD HH:MM`,
 `【ご利用金額】　N円` and `【ご利用先】　`, the shop in katakana. The mail says
 that the shop can differ from the statement, and that fees and subscriptions can
-be notified at another time than the use. No cancellation mail has been seen:
-two notified uses were refunded, and no mail said so. Both notices seen by
+be notified at another time than the use. No cancellation mail has been seen,
+also not for a use the statement shows as refunded. Both notices seen by
 2026-12-28 have a MyJCB row with the same card, date and amount, first read 66
 and 68 hours after the mail.
 

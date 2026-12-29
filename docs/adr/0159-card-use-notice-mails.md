@@ -138,6 +138,11 @@ met, so `SHOWN_NOTICE_ISSUERS` holds both issuers.
   shared by both). The card a login shows first is written there too. A test
   compares it with the collector's `MYJCB_CARD_SWITCH`, and a run stops when the
   site shows another card.
+- **Credit cards only.** The debit cards' statement rows are not among the card
+  usage rows, so no row could hide their notices. Their label counts as an
+  unknown card, outside the subtotal. No such mail has been seen.
+- **Installments.** A closed MyJCB row states the whole use beside the part this
+  statement asks for. The notice is compared with the whole use.
 - **No cancellation mail.** A JCB use that is cancelled before it reaches the
   statement stays in the subtotal until the statement has been read 14 days
   after it.

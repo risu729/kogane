@@ -50,7 +50,8 @@ each switch.
 
 ## Decision
 
-- **Card keys.** `CARD_HINTS` maps each key to one generic product-name hint
+- **Card keys.** `MYJCB_CARD_HINTS` (`packages/domain/src/myjcb-cards.ts`, in
+  the collector until 2026-12-28) maps each key to one generic product-name hint
   compared after NFKC normalisation: `jcb-card-w` (`JCBカードW`), `recruit-card`
   (`リクルートカード`), `kyoto-jcb-debit` (`京銀JCBデビット`), `mufg-jcb-debit`
   (`三菱-JCBデビット`), `mizuho-jcb-debit` (`みずほJCBデビット`). A key is a

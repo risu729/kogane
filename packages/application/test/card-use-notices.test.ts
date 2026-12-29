@@ -184,10 +184,11 @@ function world(readAt = "2026-06-15T21:00:00.000Z") {
 }
 
 /**
- * One MyJCB card with one unconfirmed row of 1,500 on 2026-06-10, read on 06-15.
- * The old importer holds another account of the same login.
+ * One MyJCB card with one row of 1,500 on 2026-06-10, read on 06-15: not closed
+ * yet, or on a closed statement that asks for `closedPayment` of it. The old
+ * importer holds another account of the same login.
  */
-function withJcb(connection: string) {
+function withJcb(connection: string, closedPayment?: string) {
   const all = world();
   const { store, db } = all;
   db.run("INSERT INTO producers VALUES('collector-myjcb')");
@@ -195,10 +196,18 @@ function withJcb(connection: string) {
   const ledger = store.myjcbLedger({
     run,
     connection,
-    detailMonth: 0,
-    state: "unconfirmed",
+    detailMonth: closedPayment === undefined ? 0 : 1,
+    state: closedPayment === undefined ? "unconfirmed" : "confirmed",
     period: "2026年7月",
-    rows: [{ date: "2026/06/10", merchant: "架空書店", amount: "1,500", paymentType: "1回払" }],
+    rows: [
+      {
+        date: "2026/06/10",
+        merchant: "架空書店",
+        amount: closedPayment ?? "1,500",
+        paymentType: closedPayment === "500" ? "分割" : "1回払",
+        ...(closedPayment === undefined ? {} : { other: "1,500" }),
+      },
+    ],
     fetchedAt: "2026-06-15T21:00:00.000Z",
   });
   const root = { ...myjcbRoot(connection, "acct-jcb"), producer: "collector-myjcb" };
@@ -291,6 +300,26 @@ describe("notices beside the purchases", () => {
       // Only the issuer that sent a notice has its cards read.
       expect(queries.some((query) => query.includes("vpass-credit-snapshot"))).toBe(false);
     }
+  });
+
+  test("a closed statement hides the use by its whole amount, also when it asks for a part", async () => {
+    for (const payment of ["1,500", "500"]) {
+      const { sql, mail } = withJcb("first-card", payment);
+      mail({ issuer: "myjcb", card: "JCBカードW" });
+      // The part this statement asks for is no use of its own.
+      mail({ issuer: "myjcb", card: "JCBカードW", amount: "500" });
+      const { notices } = await queryCardPurchases(sql, {}, NOW);
+      expect(notices).toMatchObject({ count: 1, hidden: { onStatement: 1 } });
+      expect(notices!.items[0]!.amount.value).toMatchObject({ value: { coefficient: "500" } });
+    }
+  });
+
+  test("a debit card's notice stays outside the subtotal, because no row can hide it", async () => {
+    const { sql, mail } = withJcb("first-card--kyoto-jcb-debit");
+    mail({ issuer: "myjcb", card: "京銀ＪＣＢデビット", day: "2026-06-19" });
+    const { notices } = await queryCardPurchases(sql, {}, NOW);
+    expect(notices!.items[0]).toMatchObject({ accountId: null, outsideSubtotal: "card_unknown" });
+    expect(notices!.subtotal.count).toBe(0);
   });
 
   test("a login whose first card is not known leaves the JCB card unknown", async () => {

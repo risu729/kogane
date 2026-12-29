@@ -126,12 +126,13 @@ export function foldCardName(name: string): string {
 /**
  * What a card's printed name is compared by: SMBC Card's name in its folded
  * form, and the one MyJCB card key a JCB label names. Null when a JCB label
- * names no collected product, or more than one.
+ * names no collected credit card, or more than one. A debit card's statement
+ * rows are not card usage rows, so nothing could ever hide its notice.
  */
 export function noticeCardIdentity(issuer: ShownNoticeIssuer, name: string): string | null {
   if (issuer === "vpass") return foldCardName(name);
   const key = myJcbCardKeyForLabel(name);
-  return key === undefined || key === "ambiguous" ? null : key;
+  return key === "jcb-card-w" || key === "recruit-card" ? key : null;
 }
 
 /** A collected card: `card` is what `noticeCardIdentity` gives for its name. */

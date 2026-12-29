@@ -180,8 +180,14 @@ describe("cards and currencies", () => {
     expect(
       list([jcb("ＪＣＢカードＷ")], [row("2026-08-10", "-1500", "acct-jcb")]).hidden.onStatement,
     ).toBe(1);
-    // No product, two products, a product that is not collected, and the other issuer's name.
-    for (const name of ["架空カード", "JCBカードW リクルートカード", "リクルートカード", CARD])
+    // No product, two products, a card with no account, a debit card, and the other issuer's name.
+    for (const name of [
+      "架空カード",
+      "JCBカードW リクルートカード",
+      "リクルートカード",
+      "京銀JCBデビット",
+      CARD,
+    ])
       expect(list([jcb(name)]).items[0]).toMatchObject({
         accountId: null,
         outsideSubtotal: "card_unknown",

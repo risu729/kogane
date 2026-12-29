@@ -88,12 +88,14 @@ import {
 } from "../../../domain/src/card-use-notice-view.ts";
 import { canonicalJson } from "../../../domain/src/context.ts";
 import { hasExactKeys, isOneOf, isRecord, isSafeInt, isText } from "../../../domain/src/guards.ts";
+import { myjcbDisplayInteger } from "../../../domain/src/myjcb-amounts.ts";
 import { validLocalDateText, type TemporalValue } from "../../../domain/src/time.ts";
 import {
   absentQuantity,
   decimalFromString,
   decimalToString,
   exactQuantity,
+  integerDecimal,
   normalizeDecimal,
   type Quantity,
 } from "../../../domain/src/values.ts";
@@ -779,8 +781,15 @@ async function noticeList(
     const newest = readAt.get(accountId);
     if (newest === undefined || newest < row.snapshot_fetched_at)
       readAt.set(accountId, row.snapshot_fetched_at);
-    if (usageDate !== null && amount.unitRef === "JPY" && amount.value.status === "exact")
-      rows.push({ accountId, usageDate, amount: amount.value.value });
+    if (usageDate === null || amount.unitRef !== "JPY" || amount.value.status !== "exact") continue;
+    // A closed MyJCB row's amount is what this statement asks for, which for an
+    // installment is a part of the use. The mail states the whole use.
+    const usage = row.source_id === "myjcb" ? myjcbDisplayInteger(row.usage_amount_text) : null;
+    rows.push({
+      accountId,
+      usageDate,
+      amount: usage === null ? amount.value.value : integerDecimal(-usage),
+    });
   }
   return cardUseNoticeList({
     since,
