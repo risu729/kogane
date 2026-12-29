@@ -70,8 +70,10 @@ relations, writer fencing and captured CORE references; the contract is in
 
    The Vpass and MyJCB bill adapters keep one latest total. Within the latest
    payment month, the [newest capture](card-settlements.md#a-statements-capture)
-   wins even if an earlier capture was published last. The memo supplies every
-   capture in that payment month. Release `balance-projection-v4` forces a new
+   wins even if an earlier capture was published last. The memo uses the row
+   with the greatest current date to identify that month, then checks only
+   captures at or after that row's capture time. A correction can move the
+   payment day earlier. Release `balance-projection-v4` forces a new
    capture on the next enabled tick even when the source revision stays put
    ([ADR 0001](adr/0001-domain-axes.md#amendment-2026-12-28-statement-replay-order)).
 
