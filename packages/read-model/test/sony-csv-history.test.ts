@@ -609,13 +609,13 @@ describe("canonical Sony balance tie differential", () => {
       withPublishedCaptureIndex(LEGACY_BALANCES, 2),
       query.args,
     ).map((step) => step.detail);
-    // With the same two publication lookups, only three Sony tie terms change.
-    expect(currentPlan).toContain("USE TEMP B-TREE FOR LAST 11 TERMS OF ORDER BY");
+    // Three Sony terms plus the statement capture and payment-date tie breaks.
+    expect(currentPlan).toContain("USE TEMP B-TREE FOR LAST 13 TERMS OF ORDER BY");
     expect(legacyPlan).toContain("USE TEMP B-TREE FOR LAST 8 TERMS OF ORDER BY");
     const access = (details: string[]) =>
       details
         .map((detail) =>
-          detail.replace(/LAST (?:8|11) TERMS OF ORDER BY/u, "LAST SONY_TIE_TERMS OF ORDER BY"),
+          detail.replace(/LAST (?:8|13) TERMS OF ORDER BY/u, "LAST CAPTURE_TIE_TERMS OF ORDER BY"),
         )
         .sort();
     expect(access(currentPlan)).toEqual(access(legacyPlan));
