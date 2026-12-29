@@ -62,6 +62,10 @@ const NAME_LABEL = new RegExp(`(?:${NAMES}|利用先|利用店|加盟店)${NOTE}
 /** Other first cells of a row that say what the second one holds. */
 const PLAIN_LABEL =
   /^[^0-9０-９]{1,20}(?:日|額|合計|残高|区分|回数|ポイント|期限|期間|状況|状態|種別|月|締切|コード|内容)(?: ?[（(][^()（）]{0,20}[)）])?$/u;
+/** In a table of card use, the heads whose column says neither where nor who. A
+ * cell under any other head is a shop or a person until the table is known. */
+const USE_TABLE = /利用日/u;
+const USE_PLAIN = /(?:日|回数|何回目|額|円[)）]?|通貨名?称?|レート|区分|摘要|備考)$/u;
 /** Labels that a value can end with as well, such as a branch. */
 const AMBIGUOUS = /(?:会社|支店|店舗|カナ|姓)$/u;
 const ALONE =
@@ -201,13 +205,16 @@ function named(rows: Outline["tables"][number]["rows"]): Labelled[][] {
     flat(cell?.values.map(([, text]) => text).join(" ") ?? "");
   const isLabel = (text: string) => isPersonalLabel(text) || PLAIN_LABEL.test(bare(text));
   const wide = rows.some(({ cells }) => cells.length > 1);
+  const use = rows.some(({ cells }) => cells.some((cell) => USE_TABLE.test(content(cell))));
   return rows.map(({ cells }, line) => {
     const filled = cells.filter((cell) => content(cell));
     // Only a row of heads names the cells below it.
     const heads =
+      // Alone below the heads of a table of card use stands the cardholder.
+      !(use && above.length && wide && cells.length === 1) &&
       // The corner of a table can be an empty ordinary cell.
-      cells.every((cell, index) => cell.head || (index === 0 && !content(cell))) ||
-      (filled.length > 1 && filled.every((cell) => cell.head || isLabel(content(cell))));
+      (cells.every((cell, index) => cell.head || (index === 0 && !content(cell))) ||
+        (filled.length > 1 && filled.every((cell) => cell.head || isLabel(content(cell)))));
     const pair = cells.length === 2 && !cells.some((cell) => cell.head) && !heads;
     const beside: string[] = [];
     let column = 0;
@@ -225,8 +232,9 @@ function named(rows: Outline["tables"][number]["rows"]): Labelled[][] {
         ...(cell.head ? [] : beside),
         ...(whole.length ? whole : over).map(({ text }) => text),
       ];
+      const unknown = use && !heads && names.some((name) => !USE_PLAIN.test(bare(name)));
       const label = names.length
-        ? names.join(" ")
+        ? names.join(" ") + (unknown ? " 利用先" : "")
         : heads || (pair && index === 0 && isLabel(content(cell)))
           ? ""
           : pair && index === 1 && isLabel(content(cells[0]))

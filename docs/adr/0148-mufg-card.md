@@ -12,7 +12,9 @@
   and
   [a cut connection and a card on hold](#amendment-2026-12-26-a-cut-connection-ends-the-run-and-a-card-on-hold);
   2026-12-28 UTC,
-  [a usage table without a payment count](#amendment-2026-12-28-a-usage-table-without-a-payment-count)
+  [a usage table without a payment count](#amendment-2026-12-28-a-usage-table-without-a-payment-count);
+  2026-12-29 UTC,
+  [the structure of an unconfirmed month in use](#amendment-2026-12-29-the-structure-of-an-unconfirmed-month-in-use)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -484,3 +486,36 @@ would be one line in each bill, and nothing here tells that they belong
 together.
 Results of 1.0.3 stay in use, because 1.0.4 only admits more pages; no migration
 is needed.
+
+## Amendment 2026-12-29: the structure of an unconfirmed month in use
+
+- Status: proposed until the PR merges
+- Scope: the collector's log. The owner asked on 2026-12-29 at 04:30 UTC to
+  collect the usage that is not confirmed yet. How to find its layout is an
+  agent's design.
+
+**Context.** Every run opens the unconfirmed month for its usage check. For one
+login the check says that the month has lines. Nobody has looked at such a page,
+so its headings, columns and totals are not known.
+
+**Options considered.**
+
+- Look at it in the owner's Chrome, which fills in one login. Whether that one
+  has lines is not known.
+- Write a reader for a layout like the confirmed one and correct it after its
+  first refusal. The decision about these lines would then rest on a guess.
+- Log the structure of the page that is open anyway. Chosen.
+
+**Decision.** An unconfirmed month that says anything but that it has no bill
+writes the `structure` line too, in every run, until a reader takes its lines.
+Units and checks stay as they are.
+
+Such a page is full of shops, and its heads may have other words than the ones
+the redaction knows. So in a table with the head `ご利用日` a cell keeps its
+text only under a head for a day, a count, an amount, a currency, a rate, a kind
+or a note, and a cell alone in its row below the heads never does.
+
+**Consequences.** The words of a new column are hidden and have to be added
+first. A note keeps its text, because a changed payment would be named there: a
+place or a person in it would be logged for seven days, as would a shop outside
+a table that no label names.

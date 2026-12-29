@@ -221,6 +221,18 @@ test("a table cell is read by what names it", () => {
   });
 });
 
+test("a table of card use keeps only the cells whose head is known", () => {
+  // The unconfirmed month was never looked at: its heads can have other words.
+  for (const shop of ["ご利用内容", "ご利用場所", "ご利用明細", "商品", "お取引内容"])
+    expect(
+      rows(
+        [head("ご利用日"), head(shop), head("支払回数"), head("ご利用金額（円）"), head("摘要")],
+        [head("架空　花子", { colSpan: 5 })],
+        [cell("2096/01/04"), cell("架空書店"), cell("リボ"), cell("1,200"), cell("１月分")],
+      ).slice(1),
+    ).toEqual([[["th:<text>", 5, 1]], ["td:#/#/#", "td:<text>", "td:リボ", "td:#", "td:＃月分"]]);
+});
+
 test("a title and a head cell that is a value name nothing", () => {
   expect(
     rows(
