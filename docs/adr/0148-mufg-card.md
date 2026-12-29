@@ -511,11 +511,18 @@ writes the `structure` line too, in every run, until a reader takes its lines.
 Units and checks stay as they are.
 
 Such a page is full of shops, and its heads may have other words than the ones
-the redaction knows. So in a table with the head `ご利用日` a cell keeps its
-text only under a head for a day, a count, an amount, a currency, a rate, a kind
-or a note, and a cell alone in its row below the heads never does.
+the redaction knows. So in a table with the head `ご利用日` or `お取引日`:
 
-**Consequences.** The words of a new column are hidden and have to be added
-first. A note keeps its text, because a changed payment would be named there: a
-place or a person in it would be logged for seven days, as would a shop outside
-a table that no label names.
+- A cell keeps its text only under a head that is, as a whole, a known word for
+  a day, a count, an amount, a currency, a rate, a kind or a note.
+- What stands alone in its row below the heads goes, unless it is a sentence,
+  because the cardholder stands there on the confirmed page.
+
+**Consequences.**
+
+- The words of a new column are hidden, there and everywhere else on the page,
+  and its head has to be added first. The heads themselves are shown.
+- A note keeps its text, because a changed payment would be named there. A place
+  or a person in it would be logged, and kept for seven days. So would a shop
+  outside a table that no label names, and one in a table whose day has another
+  name.

@@ -62,10 +62,12 @@ const NAME_LABEL = new RegExp(`(?:${NAMES}|利用先|利用店|加盟店)${NOTE}
 /** Other first cells of a row that say what the second one holds. */
 const PLAIN_LABEL =
   /^[^0-9０-９]{1,20}(?:日|額|合計|残高|区分|回数|ポイント|期限|期間|状況|状態|種別|月|締切|コード|内容)(?: ?[（(][^()（）]{0,20}[)）])?$/u;
-/** In a table of card use, the heads whose column says neither where nor who. A
- * cell under any other head is a shop or a person until the table is known. */
-const USE_TABLE = /利用日/u;
-const USE_PLAIN = /(?:日|回数|何回目|額|円[)）]?|通貨名?称?|レート|区分|摘要|備考)$/u;
+/** The head that makes a table one of card use. */
+const USE_DAY = /(?:^|[ /／・])[ごお]?(?:利用|取引)(?:年月)?日(?:$|[ /／・])/u;
+/** Its heads that are known to say neither where nor who. Any other one counts
+ * as the head of a shop or a person until the table is known. */
+const USE_PLAIN =
+  /^(?:[ごお]?(?:利用|支払い?|請求|取引|現地|換算|今回|当月))*(?:年月日|日|月|回数|何?回目|金額|(?:通貨)?額|通貨(?:名称?)?|レート|手数料|ポイント|区分|種別|状態|摘要|備考)(?:[（(](?:円|日本円|税込|回)[)）])?$/u;
 /** Labels that a value can end with as well, such as a branch. */
 const AMBIGUOUS = /(?:会社|支店|店舗|カナ|姓)$/u;
 const ALONE =
@@ -123,7 +125,7 @@ const NOBODY = [
 ];
 /** Values that many pages use and that tell nothing about the holder. */
 const COMMON =
-  /^(?:口座振替|未?登録(?:済み?)?|(?:本|家族)?会員|カード|利用可能?|選択|変更|確認|詳細|照会|表示|なし|あり|ログイン|ログアウト)$/u;
+  /^(?:口座振替|通常払い|未?確定分?|未?登録(?:済み?)?|(?:本|家族)?会員|カード|利用可能?|選択|変更|確認|詳細|照会|表示|なし|あり|ログイン|ログアウト)$/u;
 
 // Private-use characters stand in for what the other rules must not touch.
 const WORD_MARK = 0xe100;
@@ -205,13 +207,19 @@ function named(rows: Outline["tables"][number]["rows"]): Labelled[][] {
     flat(cell?.values.map(([, text]) => text).join(" ") ?? "");
   const isLabel = (text: string) => isPersonalLabel(text) || PLAIN_LABEL.test(bare(text));
   const wide = rows.some(({ cells }) => cells.length > 1);
-  const use = rows.some(({ cells }) => cells.some((cell) => USE_TABLE.test(content(cell))));
+  const use = rows.some(({ cells }) => cells.some((cell) => USE_DAY.test(bare(content(cell)))));
+  /** The label, marked as personal where a table of card use needs it. */
+  const forUse = (label: string | null, heads: readonly string[], alone: boolean) =>
+    use && (alone || heads.some((head) => !USE_PLAIN.test(bare(head))))
+      ? `${label ?? ""} 利用先`.trim()
+      : label;
   return rows.map(({ cells }, line) => {
     const filled = cells.filter((cell) => content(cell));
+    // Alone below the heads of a table of card use stands the cardholder.
+    const alone = use && above.length > 0 && wide && filled.length === 1;
     // Only a row of heads names the cells below it.
     const heads =
-      // Alone below the heads of a table of card use stands the cardholder.
-      !(use && above.length && wide && cells.length === 1) &&
+      !alone &&
       // The corner of a table can be an empty ordinary cell.
       (cells.every((cell, index) => cell.head || (index === 0 && !content(cell))) ||
         (filled.length > 1 && filled.every((cell) => cell.head || isLabel(content(cell)))));
@@ -228,13 +236,10 @@ function named(rows: Outline["tables"][number]["rows"]): Labelled[][] {
       column = to;
       const over = above.filter((head) => head.from < to && head.to > from);
       const whole = over.filter((head) => head.from <= from && head.to >= to);
-      const names = [
-        ...(cell.head ? [] : beside),
-        ...(whole.length ? whole : over).map(({ text }) => text),
-      ];
-      const unknown = use && !heads && names.some((name) => !USE_PLAIN.test(bare(name)));
+      const heading = (whole.length ? whole : over).map(({ text }) => text);
+      const names = [...(cell.head ? [] : beside), ...heading];
       const label = names.length
-        ? names.join(" ") + (unknown ? " 利用先" : "")
+        ? names.join(" ")
         : heads || (pair && index === 0 && isLabel(content(cell)))
           ? ""
           : pair && index === 1 && isLabel(content(cells[0]))
@@ -249,7 +254,17 @@ function named(rows: Outline["tables"][number]["rows"]): Labelled[][] {
         ...cell,
         names: heads,
         said: cell.values.map(([term, text]) => [
-          term ? `${flat(term)} ${label ?? ""}`.trim() : label,
+          forUse(
+            term ? `${flat(term)} ${label ?? ""}`.trim() : label,
+            heads
+              ? []
+              : [
+                  ...(term ? [flat(term)] : []),
+                  // What stands beside a cell is a value where the column has a head.
+                  ...(above.length ? heading : label ? [label] : []),
+                ],
+            alone,
+          ),
           flat(text),
         ]),
       };

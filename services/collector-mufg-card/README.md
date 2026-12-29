@@ -152,9 +152,10 @@ personal data and every number from them first.
   nothing names. The label is the head of the table, the `dt`, the first of two
   cells, or what stands before it in the line or up to three lines above. In a
   line, everything after the label goes up to the next sentence. A sentence is
-  no such value. In a table with the head `ご利用日`, a cell goes too when its
-  head is none of the known ones for a day, a count, an amount, a currency, a
-  rate or a note, and so does a cell alone in its row below the heads.
+  no such value. In a table with the head `ご利用日` or `お取引日`,
+  a cell goes too when its head is none of the known ones for a day, a count, an
+  amount, a currency, a rate, a kind or a note, and so does what stands alone in
+  its row below the heads, unless it is a sentence.
 - `<secret>` is a login's value, or a value with such a label or before `様`
   where the page shows it again. `<name>`, `<address>`, `<email>` and `<token>`
   were found by their form.

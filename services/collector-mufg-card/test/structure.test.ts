@@ -1,5 +1,5 @@
 // What a structure line may say. Every value is invented.
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { describeOutline, type Outline } from "../src/structure";
 
 const LOGIN = ["syntheticuser", "syntheticpass", "7391"];
@@ -107,7 +107,7 @@ test.each([
 
 const cell = (text: string, more: object = {}) => ({
   head: false,
-  values: [[null, text] as const],
+  values: [[null as string | null, text] as const],
   parts: false,
   colSpan: 1,
   rowSpan: 1,
@@ -221,16 +221,71 @@ test("a table cell is read by what names it", () => {
   });
 });
 
-test("a table of card use keeps only the cells whose head is known", () => {
+describe("a table of card use", () => {
   // The unconfirmed month was never looked at: its heads can have other words.
-  for (const shop of ["ご利用内容", "ご利用場所", "ご利用明細", "商品", "お取引内容"])
+  const line = [cell("2096/01/04"), cell("架空書店"), cell("リボ"), cell("1,200"), cell("１月分")];
+  const heads = (shop: string, day = "ご利用日") =>
+    [day, shop, "支払回数", "ご利用金額（円）", "摘要"].map((text) => head(text));
+
+  test.each([
+    ...["ご利用内容", "ご利用場所", "ご利用明細", "商品", "お取引内容", "商品区分"],
+    ...["ご利用内容 ご利用日", "ご利用内容 摘要", "ご利用内容・備考", "ご利用内容（日本円）"],
+  ])("hides the cells under %s", (shop) => {
+    const kept = ["td:#/#/#", "td:<text>", "td:リボ", "td:#", "td:＃月分"];
+    expect(rows(heads(shop), line)[1]).toEqual(kept);
+    expect(rows(heads(shop, "お取引日"), line)[1]).toEqual(kept);
+    const overseas = ["現地通貨額", "通貨名称", "換算レート"].map((text) => head(text));
+    const wide = [...line.slice(0, 4), cell("１月分", { colSpan: 3 })];
     expect(
       rows(
-        [head("ご利用日"), head(shop), head("支払回数"), head("ご利用金額（円）"), head("摘要")],
-        [head("架空　花子", { colSpan: 5 })],
-        [cell("2096/01/04"), cell("架空書店"), cell("リボ"), cell("1,200"), cell("１月分")],
+        [...heads(shop).slice(0, 4), head("摘要", { colSpan: 3 })],
+        [head("", { colSpan: 4 }), ...overseas],
+        wide,
+      )[2],
+    ).toEqual([...kept.slice(0, 4), ["td:＃月分", 3, 1]]);
+  });
+
+  test("hides what stands alone in its row", () => {
+    const blank = ["", "", "", ""].map((text) => cell(text));
+    for (const holder of [
+      [head("架空　花子", { colSpan: 5 })],
+      [head("架空　花子")],
+      [cell("架空　花子")],
+      [head("架空　花子"), ...blank],
+      [cell("架空　花子"), ...blank],
+      [head("架空　花子", { colSpan: 4 }), head("")],
+    ])
+      expect(JSON.stringify(rows(heads("ご利用店名"), holder, line))).not.toContain("架空");
+  });
+
+  test("reads a label in the cell and a table of pairs in the same way", () => {
+    const labelled = (term: string, text: string) => ({
+      ...cell(""),
+      values: [[term, text] as const],
+    });
+    expect(
+      rows(heads("ご利用店名"), [labelled("ご利用内容", "架空書店"), ...line.slice(1)])[1]![0],
+    ).toBe("td:<text>");
+    expect(
+      rows([cell("ご利用日"), cell("2096/01/04")], [cell("ご利用内容"), cell("架空書店")]),
+    ).toEqual([
+      ["td:ご利用日", "td:#/#/#"],
+      ["td:ご利用内容", "td:<text>"],
+    ]);
+  });
+
+  test("keeps the sum and the words of a payment", () => {
+    expect(
+      rows(
+        heads("お支払の種類"),
+        [head("合計", { colSpan: 3 }), cell("1,200"), cell("")],
+        [cell("2096/01/04"), cell("通常払い"), cell("１"), cell("1,200"), cell("通常払い１月分")],
       ).slice(1),
-    ).toEqual([[["th:<text>", 5, 1]], ["td:#/#/#", "td:<text>", "td:リボ", "td:#", "td:＃月分"]]);
+    ).toEqual([
+      [["th:<text>", 3, 1], "td:#", "td:"],
+      ["td:#/#/#", "td:通常払い", "td:＃", "td:#", "td:通常払い＃月分"],
+    ]);
+  });
 });
 
 test("a title and a head cell that is a value name nothing", () => {
