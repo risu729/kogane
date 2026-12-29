@@ -928,9 +928,15 @@ settlement facts and the J-POINT cohort. They are measured again after C.
   read takes every balance at the newest time of their slots. While a Sony
   account has no new transaction, that is one more row for each capture. The
   [statement replay amendment](0001-domain-axes.md#amendment-2026-12-28-statement-replay-order)
-  also requires all Vpass and MyJCB bill totals in the slot's latest payment
-  month. The index walk for ties ends at the slot head. Every other history
-  parser's slot offers one row, however many captures repeat it.
+  ranks Vpass and MyJCB bills within the slot's latest payment month. The
+  head gives that month and a lower bound on the winning capture time.
+  Each bill parser accepts one dataset, so CORE 0108's source and dataset
+  index can find captures at or after that bound. Look up their balances
+  by published parse. Scanning every balance in the month costs 2,562
+  rows on the larger tick fixture, above its 950-row budget. The indexed
+  read takes 938 rows on both the 30-day and 60-day fixtures. A late
+  replay can move the bound back and add work. Every other history parser's
+  slot offers one row, however many captures repeat it.
 - Every insert of a balance or position observation probes its registry once,
   and a balance maintains one more index.
 

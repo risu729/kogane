@@ -54,6 +54,7 @@ function capture(
     sha256: "c".repeat(64),
     ...(vpass ? { fetchUnitKey: "card-001" } : { statementState: "confirmed", period }),
   };
+  expect(parser.accepts(meta)).toBe(true);
   const body = vpass
     ? webPayload([], { ...vpassHeader(source, month), payTotal: String(amount) })
     : myjcbStatementHtml(month, amount, due);
@@ -99,6 +100,17 @@ test("a MyJCB correction can move the payment date earlier within its statement 
     original();
     checkReads(store, 125);
     capture(store, "myjcb", 3, 300, "209812", "2098-12-31")();
+    checkReads(store, 125);
+  } finally {
+    store.db.close();
+  }
+});
+
+test("MyJCB captures tied in time still compare dated corrections from an earlier day", () => {
+  const store = new QualityStore();
+  try {
+    capture(store, "myjcb", 1, 250)();
+    capture(store, "myjcb", 1, 125, "209901", "2099-01-09")();
     checkReads(store, 125);
   } finally {
     store.db.close();

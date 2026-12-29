@@ -400,14 +400,22 @@ test("the starts walk by key and build no automatic index over an observation or
     "SEARCH b USING INDEX idx_balance_observations_newest (source_account=? AND metric=? AND instrument=?)",
   );
   expect(balances).toContain(
-    "SEARCH tied_row USING COVERING INDEX idx_balance_observations_newest (source_account=? AND metric=? AND instrument=? AND <expr>>? AND <expr><?)",
+    "SEARCH tied_row USING COVERING INDEX idx_balance_observations_newest (source_account=? AND metric=? AND instrument=? AND <expr>=?)",
   );
+  expect(balances).toContain(
+    "SEARCH capture USING COVERING INDEX idx_fetch_artifacts_source_dataset_capture (source_id=? AND dataset=? AND <expr>>?)",
+  );
+  expect(balances).toContain("SEARCH bill_row USING INDEX idx_bal_obs_parse_run (parse_run_id=?)");
   for (const read of READS)
     expect(
       steps(read).filter(
         (step) =>
-          /^SEARCH (?:b|po|p|a|t|pub|head_row|tied_row|member_row) USING AUTOMATIC /u.test(step) ||
-          /^SCAN (?:b|po|p|a|t|pub|head_row|tied_row|member_row)\b/u.test(step),
+          /^SEARCH (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|bill_row|published) USING AUTOMATIC /u.test(
+            step,
+          ) ||
+          /^SCAN (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|bill_row|published)\b/u.test(
+            step,
+          ),
       ),
     ).toEqual([]);
   db.close();

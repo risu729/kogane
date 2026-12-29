@@ -731,9 +731,12 @@ Only the memo-backed reads use them.
 - `memo_candidate_balances` offers that row and every balance of the member
   parses. The ranking orders a history parser's rows by the same time and then
   by id, so the walk's row is the latest one. Sony history needs every
-  capture at that time. The Vpass and MyJCB bill adapters need every capture
-  in the latest month. An indexed range ending at the walk's row supplies
-  the ties in both cases.
+  capture at that time. For a Vpass or MyJCB bill the walk's row gives
+  the latest payment month and a lower bound on capture time. The
+  `idx_fetch_artifacts_source_dataset_capture` index supplies captures
+  at or after that time in the parser's dataset (`statement-page` or
+  `credit-detail`). Keep their totals in the same month, even when a
+  correction moves the payment day earlier.
 - `position_parsers` holds each parser that ever wrote a position, filled the
   same way. The position read visits the published parses of those among them
   that no snapshot policy governs. Every row of such a parser is current, so the

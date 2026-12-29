@@ -1175,8 +1175,9 @@ For `credit_statement_payment_amount` from `vpass-statement-page` or
 `myjcb-credit-statement-total`, keep the latest payment month within a
 balance group. Within the month prefer the latest artifact capture, then a
 payment date when present, then the highest observation id. Preserve the
-winning row's exact date. The memo-backed read uses the indexed range from
-the month prefix through the latest current date to include earlier days.
+winning row's exact date. In the memo-backed read, the row with the
+greatest current date identifies the month. Only captures at least as
+recent as that row can win, including corrections to an earlier day.
 
 Ordering by capture alone would let a later fetch of an earlier month
 displace the current one. Selecting the greatest amount would discard
