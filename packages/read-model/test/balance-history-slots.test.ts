@@ -330,8 +330,8 @@ const MUTANTS: readonly { name: string; read: Read; from: string; to: string }[]
   {
     name: "Sony's rows tied with a head are not offered",
     read: BALANCES,
-    from: "slot.parser_name IN ('sony-bank-history-json', 'sony-bank-history-csv', 'vpass-statement-page', 'myjcb-credit-statement-total')",
-    to: "slot.parser_name IN ('vpass-statement-page', 'myjcb-credit-statement-total')",
+    from: "slot.parser_name IN ('sony-bank-history-json', 'sony-bank-history-csv')",
+    to: "0",
   },
   {
     name: "the member parses offer no balance",
@@ -400,7 +400,7 @@ test("the starts walk by key and build no automatic index over an observation or
     "SEARCH b USING INDEX idx_balance_observations_newest (source_account=? AND metric=? AND instrument=?)",
   );
   expect(balances).toContain(
-    "SEARCH tied_row USING COVERING INDEX idx_balance_observations_newest (source_account=? AND metric=? AND instrument=? AND <expr>=?)",
+    "SEARCH tied_row USING COVERING INDEX idx_balance_observations_newest (source_account=? AND metric=? AND instrument=? AND <expr>>? AND <expr><?)",
   );
   for (const read of READS)
     expect(

@@ -926,8 +926,11 @@ settlement facts and the J-POINT cohort. They are measured again after C.
   to its end.
 - Sony's two history parsers rank the balances of one time by capture, so the
   read takes every balance at the newest time of their slots. While a Sony
-  account has no new transaction, that is one more row for each capture. Every
-  other history parser's slot offers one row, however many captures repeat it.
+  account has no new transaction, that is one more row for each capture. The
+  [statement replay amendment](0001-domain-axes.md#amendment-2026-12-28-statement-replay-order)
+  also requires all Vpass and MyJCB bill totals in the slot's latest payment
+  month. The index walk for ties ends at the slot head. Every other history
+  parser's slot offers one row, however many captures repeat it.
 - Every insert of a balance or position observation probes its registry once,
   and a balance maintains one more index.
 

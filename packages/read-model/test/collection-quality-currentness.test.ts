@@ -98,9 +98,20 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   expect(hash(transactions)).toBe(
     "9876071ea165908299b34c61aad1005b7531fe5a010c213c2bc193f2b1be3ff9",
   );
-  // Only the statement and Sony tie breaks are newer than this frozen rank.
+  // Only statement selection and the Sony tie break are newer than this frozen rank.
   // See statement-replay-order.test.ts and sony-csv-history.test.ts.
-  const captureOrder = `                    -- For one bill date use the statement capture order (CORE 0044).
+  const previousTimeOrder = `                    CASE WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
+                      THEN COALESCE(b.as_of, b.observed_at, '')
+                    END DESC,
+`;
+  const captureOrder = `                    -- A bill's payment day can be corrected within its month.
+                    CASE WHEN b.metric = 'credit_statement_payment_amount' AND (
+                        (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
+                        OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
+                      ) THEN substr(COALESCE(b.as_of, b.observed_at, ''), 1, 7)
+                         WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
+                      THEN COALESCE(b.as_of, b.observed_at, '')
+                    END DESC,
                     CASE WHEN b.metric = 'credit_statement_payment_amount' AND (
                         (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
                         OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
@@ -127,9 +138,9 @@ test("extraction retains the frozen base SQL apart from history gates and captur
 `;
   const balances = beforePublishedCaptureIndex(latestBalancesSql({}, 0, 501).sql, 2);
   expect(balances.split(captureOrder)).toHaveLength(2);
-  expect(hash(withoutSbiLegacySnapshotPartition(balances.replace(captureOrder, "")))).toBe(
-    "8c260635f19d6028616e96fc1bc300ef3a96a5990468a3d86f60acfd2f598ba9",
-  );
+  expect(
+    hash(withoutSbiLegacySnapshotPartition(balances.replace(captureOrder, previousTimeOrder))),
+  ).toBe("8c260635f19d6028616e96fc1bc300ef3a96a5990468a3d86f60acfd2f598ba9");
   // ADR 0107 adds only the three acquisition-month activity measures to
   // summaries. Strip that audited clause to retain the original SQL hash.
   const summaries = beforePublishedCaptureIndex(
@@ -147,7 +158,10 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   expect(
     hash(
       withoutSbiLegacySnapshotPartition(
-        summaries.replace(historySummary, "").replace(benefitSummary, "").replace(captureOrder, ""),
+        summaries
+          .replace(historySummary, "")
+          .replace(benefitSummary, "")
+          .replace(captureOrder, previousTimeOrder),
       ),
     ),
   ).toBe("023d01804a87ae85f6bad1550b18e675f33015d02c5ea9534d8a672e3fb6811a");

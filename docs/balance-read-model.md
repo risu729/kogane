@@ -68,12 +68,11 @@ relations, writer fencing and captured CORE references; the contract is in
    the unfiltered list showed none
    ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
 
-   The Vpass and MyJCB bill adapters keep one latest total. At the same
-   effective date, the
-   [newest capture](card-settlements.md#a-statements-capture) wins even if an
-   earlier capture was published last. The memo supplies all tied rows for these
-   adapters. Release `balance-projection-v4` forces a new capture on the next
-   enabled tick even when the source revision stays put
+   The Vpass and MyJCB bill adapters keep one latest total. Within the latest
+   payment month, the [newest capture](card-settlements.md#a-statements-capture)
+   wins even if an earlier capture was published last. The memo supplies every
+   capture in that payment month. Release `balance-projection-v4` forces a new
+   capture on the next enabled tick even when the source revision stays put
    ([ADR 0001](adr/0001-domain-axes.md#amendment-2026-12-28-statement-replay-order)).
 
 2. **Witness bundling.** `projectBalanceRows` from

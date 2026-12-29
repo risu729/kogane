@@ -1164,15 +1164,19 @@ The latest balance and the stored balance projection selected the highest
 observation id at one effective date. A Vpass or MyJCB bill corrected from
 100 to 200 and published in reverse order appeared as 100. The
 [settlement read](../card-settlements.md#a-statements-capture) selected 200.
-All figures in this example are synthetic.
+When a MyJCB bill's payment date moved from the 10th to the 9th, the
+balance read also kept the earlier capture because it named a later day.
+The statement key uses the month, and the MyJCB parser verifies that the
+payment date belongs to the heading's month. Both examples are synthetic.
 
 ### Decision
 
-Keep the effective date first. When two `credit_statement_payment_amount`
-rows from `vpass-statement-page` or `myjcb-credit-statement-total` tie on that
-date within a balance group, prefer the latest artifact capture, then a
-payment date when present, then the highest observation id. The memo-backed
-read offers every row tied at the head time of these slots.
+For `credit_statement_payment_amount` from `vpass-statement-page` or
+`myjcb-credit-statement-total`, keep the latest payment month within a
+balance group. Within the month prefer the latest artifact capture, then a
+payment date when present, then the highest observation id. Preserve the
+winning row's exact date. The memo-backed read uses the indexed range from
+the month prefix through the latest current date to include earlier days.
 
 Ordering by capture alone would let a later fetch of an earlier month
 displace the current one. Selecting the greatest amount would discard
@@ -1189,6 +1193,7 @@ evidence, parser version or database schema.
 
 [The order tests](../../packages/read-model/test/statement-replay-order.test.ts)
 check each publication prefix for all six permutations of three captures
-through both adapters, plus equal capture times and an older month.
+through both adapters, plus equal capture times, a corrected payment day and
+an older month.
 [The Processor test](../../services/processor/test/statement-balance-projection.test.ts)
 checks the stored amount, its source artifact and reuse of a completed snapshot.

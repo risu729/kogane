@@ -44,7 +44,7 @@ import { AUTHORITY_POLICY_RELEASE, AUTHORITY_RANKS } from "./authority";
 import { isStatementMonthTotal, type MeasureView } from "./scope";
 
 /**
- * v4 ranks Vpass and MyJCB bills at one effective date by capture before
+ * v4 ranks Vpass and MyJCB bills in one payment month by capture before
  * publication. Invalidate a v3 snapshot even without a CORE write so the
  * new selection runs (ADR 0001's amendment of 2026-12-28).
  *

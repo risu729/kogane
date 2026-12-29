@@ -28,6 +28,7 @@ import {
 } from "./concepts";
 import {
   CALENDAR_DATED_AS_OF,
+  cardStatementTotalSql,
   type CollectionScope,
   GLOBAL_PASS_NOTICE_LIMIT,
   type MeasureView,
@@ -822,12 +823,6 @@ export function undatedTransactionsSql(
   };
 }
 
-/** The two statement total adapters ranked in card_statement_facts (CORE 0044). */
-const CARD_STATEMENT_TOTAL = `b.metric = 'credit_statement_payment_amount' AND (
-                        (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
-                        OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
-                      )`;
-
 /**
  * Latest balance per (source, parser family, fetch unit, account, metric,
  * instrument). The source is part of the key because `source_account` is only
@@ -840,6 +835,7 @@ function latestBalancesInner(
 ): string {
   const selection = SNAPSHOT_SELECTION_TEXT[source];
   const chain = selection.chain("balance_observations", "b", BALANCE_MEMBER_PARSERS);
+  const bill = cardStatementTotalSql("fa.source_id", "p.parser_name", "b.metric");
   // Period totals are one witness per statement month, so in the summaries
   // view every statement-month total (MyJCB's payment amounts) is kept, not
   // only the ranked latest.
@@ -872,12 +868,13 @@ function latestBalancesInner(
                     CASE WHEN p.parser_name = 'myjcb-credit-past-month-balances'
                       THEN CAST(json_extract(b.extra_json, '$._kogane.detailMonth') AS INTEGER)
                     END ASC,
-                    CASE WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
+                    -- A bill's payment day can be corrected within its month.
+                    CASE WHEN ${bill} THEN substr(COALESCE(b.as_of, b.observed_at, ''), 1, 7)
+                         WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
                       THEN COALESCE(b.as_of, b.observed_at, '')
                     END DESC,
-                    -- For one bill date use the statement capture order (CORE 0044).
-                    CASE WHEN ${CARD_STATEMENT_TOTAL} THEN fa.fetched_at END DESC,
-                    CASE WHEN ${CARD_STATEMENT_TOTAL} AND json_valid(b.extra_json)
+                    CASE WHEN ${bill} THEN fa.fetched_at END DESC,
+                    CASE WHEN ${bill} AND json_valid(b.extra_json)
                       THEN json_extract(b.extra_json, '$._kogane.paymentDate') IS NOT NULL
                       ELSE 0 END DESC,
                     -- Keep newer Sony captures ahead of older replays, then
