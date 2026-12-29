@@ -25,6 +25,7 @@ function capture(
   day: number,
   amount: number,
   month = "209901",
+  due?: string,
 ): (shape?: "current" | "undated") => void {
   const vpass = source === "vpass";
   const parser = vpass ? vpassStatementPage : myJcbCreditStatement;
@@ -55,7 +56,7 @@ function capture(
   };
   const body = vpass
     ? webPayload([], { ...vpassHeader(source, month), payTotal: String(amount) })
-    : myjcbStatementHtml(month, amount);
+    : myjcbStatementHtml(month, amount, due);
   return (shape = "current") => {
     const rows = parser.parse(body, meta).observations;
     if (shape === "undated") {
@@ -88,6 +89,21 @@ function checkReads(store: QualityStore, expected: number): void {
     memo: amounts(latestBalanceCandidatesSql("memo")),
   }).toEqual({ settlements: bill, balances: bill, inline: bill, memo: bill });
 }
+
+test("a MyJCB correction can move the payment date earlier within its statement month", () => {
+  const store = new QualityStore();
+  try {
+    const original = capture(store, "myjcb", 1, 250);
+    const corrected = capture(store, "myjcb", 2, 125, "209901", "2099-01-09");
+    corrected();
+    original();
+    checkReads(store, 125);
+    capture(store, "myjcb", 3, 300, "209812", "2098-12-31")();
+    checkReads(store, 125);
+  } finally {
+    store.db.close();
+  }
+});
 
 for (const source of ["vpass", "myjcb"] as const) {
   describe(source, () => {

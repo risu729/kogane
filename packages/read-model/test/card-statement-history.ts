@@ -63,8 +63,8 @@ export function vpassHeader(source: string, month: string): VpassStatementHeader
 export function myjcbStatementHtml(
   month: string,
   amount = statementTotal("myjcb", month),
+  due = paymentDate("myjcb", month),
 ): Uint8Array {
-  const due = paymentDate("myjcb", month);
   const weekday = WEEKDAYS[new Date(`${due}T00:00:00Z`).getUTCDay()]!;
   const heading = `${Number(month.slice(0, 4))}年${Number(month.slice(4))}月`;
   return new TextEncoder().encode(
