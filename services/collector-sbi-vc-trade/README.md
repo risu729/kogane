@@ -13,6 +13,10 @@ Chrome.
 - Recludat signs the passkey login (`src/passkey.ts`), and Worker `fetch` runs
   the keepalive and the fixed read allowlist (`src/worker.ts`,
   `src/collector.ts`). There is no browser-to-`fetch` handoff.
+- Egress: every request to the site goes through the shared `TAMIA` tunnel
+  (VPC network binding, `#site` in `src/worker.ts`), because the site refuses
+  the Worker's own egress since 2026-12-29
+  ([source note §19](../../docs/sources/sbi-vc-trade.md#19-intermittent-keepalive-refusals-and-recovery-2026-11-11)).
 - State: one SQLite Durable Object, `SbiVcSessionState` (binding
   `SESSION_STATE`, name `singleton`), holds the encrypted session and its
   health record and serializes keepalive, login and collection

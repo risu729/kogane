@@ -21,6 +21,15 @@
       "bucket_name": "kogane-raw-evidence",
     },
   ],
+  // The site refuses a Worker's own egress since 2026-12-29
+  // (docs/sources/sbi-vc-trade.md section 19).
+  "vpc_networks": [
+    {
+      "binding": "TAMIA",
+      "tunnel_id": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33",
+      "remote": true,
+    },
+  ],
   // The vault finds the passkey by the sign-in page's address (ADR 0160).
   "services": [
     {

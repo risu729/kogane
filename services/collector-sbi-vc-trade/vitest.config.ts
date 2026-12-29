@@ -21,6 +21,7 @@ export default defineConfig({
   plugins: [
     cloudflareTest(async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
+      remoteBindings: false,
       miniflare: {
         // The Worker does not read a collection-target var. Shared DATA is the
         // only persist path, including this runtime suite.
@@ -61,5 +62,6 @@ export default defineConfig({
       reportOnFailure: true,
     },
     include: ["worker-test/**/*.test.ts"],
+    setupFiles: ["worker-test/site.setup.ts"],
   },
 });

@@ -63,7 +63,9 @@ async function capture() {
     accountMargin: "account-margin",
     positionSummaryList: "position-summary",
   };
-  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+  // The site is asked only through the tunnel, never by the Worker's own egress.
+  globalThis.fetch = (() => Promise.reject(new Error("direct egress"))) as unknown as typeof fetch;
+  const site = async (_input: string | URL | Request, init?: RequestInit) => {
     const { event, data } = JSON.parse(String(init?.body)) as {
       event: string;
       data: Record<string, unknown>;
@@ -114,13 +116,14 @@ async function capture() {
     const response = fixture(dataset);
     if (scenario === "raw-error") response.meta.timestamp = "2026/09/08 09:00:01";
     return Response.json(response);
-  }) as typeof fetch;
+  };
   const bucket = new FakeR2Bucket();
   for (const method of ["log", "warn", "error"] as const) console[method] = () => {};
   const worker = new SbiVcSessionState(state, {
     SESSION_ENCRYPTION_KEY: key,
     COLLECTOR_SCHEMA_VERSION: "synthetic-sbi-vc-unit-test",
     DATA: bucket,
+    TAMIA: { fetch: site },
   } as unknown as Env);
   const summary = await worker.runCollection("all");
   const terminal = await readTerminal(bucket, "sbi-vc-trade", summary.runId);

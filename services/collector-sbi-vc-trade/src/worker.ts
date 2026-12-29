@@ -86,6 +86,12 @@ export class SbiVcSessionState extends DurableObject<Env> {
   #reauthRunning: Promise<HealthState> | null = null;
   #collectionRunning: Promise<CollectionSummary> | null = null;
   #operationTail: Promise<void> = Promise.resolve();
+  /**
+   * Every request to the site leaves through the tamia tunnel: the site refuses
+   * a Worker's own egress (docs/sources/sbi-vc-trade.md section 19).
+   */
+  readonly #site = (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
+    this.env.TAMIA.fetch(input, init);
   /** Classify local persistence errors before the RPC boundary loses their identity. */
   async runScheduledCollection(
     cron: string,
@@ -251,7 +257,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
     // secure key are registered as they rotate, so no line can carry them.
     const trace = createTrace("sbi-vc-trade", runId);
     const diagnostic = createDiagnostics("sbi-vc-trade", runId, { onStage: trace.setStage });
-    const fetcher = trace.fetch((input, init) => fetch(input, init));
+    const fetcher = trace.fetch(this.#site);
     const registerSession = (session: SessionMaterial) => {
       trace.secret(session.secureKey);
       for (const value of Object.values(session.cookies).flat()) trace.secret(value);
@@ -474,7 +480,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
       };
       const session = await createPasskeySession(
         ({ request }) => readAssertion(vault, request),
-        fetch,
+        this.#site,
         () => recordProviderLogin(this.env.SCHEDULE_DB, "sbi-vc-trade", "passkey"),
       );
       const encrypted = await encryptSession(session, this.env.SESSION_ENCRYPTION_KEY);
@@ -565,7 +571,7 @@ export class SbiVcSessionState extends DurableObject<Env> {
     try {
       const session = await this.loadSession(attemptAt);
       stage = "fetch_gateway";
-      const response = await fetch(TRADE_URL, {
+      const response = await this.#site(TRADE_URL, {
         method: "POST",
         redirect: "manual",
         // The holder's stop (ADR 0085) cuts off a provider response that never comes.

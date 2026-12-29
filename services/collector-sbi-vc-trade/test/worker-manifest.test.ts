@@ -99,8 +99,9 @@ async function collect(response: typeof gateway = gateway, range?: ReadRange) {
     abort: () => undefined,
   } as unknown as DurableObjectState;
   const data = new FakeR2Bucket();
+  // The site is asked only through the tunnel, never by the Worker's own egress.
   for (const spy of [
-    spyOn(globalThis, "fetch").mockImplementation(response as typeof fetch),
+    spyOn(globalThis, "fetch").mockRejectedValue(new Error("network_forbidden_in_fixture")),
     spyOn(console, "log").mockImplementation(() => {}),
     spyOn(console, "warn").mockImplementation(() => {}),
     spyOn(console, "error").mockImplementation(() => {}),
@@ -110,6 +111,7 @@ async function collect(response: typeof gateway = gateway, range?: ReadRange) {
     SESSION_ENCRYPTION_KEY: KEY,
     COLLECTOR_SCHEMA_VERSION: "sbi-vc-trade-worker-poc-v1",
     DATA: data,
+    TAMIA: { fetch: response },
   } as unknown as Env);
   const summary = await session.runCollection(range);
   return { summary, data };
