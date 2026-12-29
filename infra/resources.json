@@ -1281,7 +1281,12 @@
             }
           ],
           "containers": [],
-          "vpcNetworks": [],
+          "vpcNetworks": [
+            {
+              "binding": "TAMIA",
+              "tunnelId": "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33"
+            }
+          ],
           "serviceBindings": [
             {
               "binding": "LOGIN",

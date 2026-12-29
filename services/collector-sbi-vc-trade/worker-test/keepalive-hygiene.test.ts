@@ -187,3 +187,27 @@ test("a keepalive answered with an HTTP error logs what refused it, without its 
     expect(refused[0]).not.toContain(MARKER);
   });
 });
+
+test("the keepalive and the sign-in ask the site through the tunnel only", async () => {
+  const stub = env.SESSION_STATE.getByName("site-through-tunnel");
+  await runInDurableObject(stub, async (instance) => {
+    const asked: string[] = [];
+    Object.assign((instance as unknown as { env: Env }).env, {
+      SESSION_SEED: SEED,
+      SESSION_ENCRYPTION_KEY: KEY,
+      TAMIA: {
+        fetch: async (input: string) => {
+          asked.push(new URL(input).pathname.split("/").at(-1)!);
+          return new Response(null, { status: 403 });
+        },
+      },
+    });
+    const direct = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("direct egress"));
+    for (const level of ["warn", "error"] as const)
+      vi.spyOn(console, level).mockImplementation(() => {});
+    await instance.runKeepAlive();
+    await instance.runReauthenticate();
+    expect(asked).toEqual(["trade", "initiateLoginWithPasskey"]);
+    expect(direct).not.toHaveBeenCalled();
+  });
+});

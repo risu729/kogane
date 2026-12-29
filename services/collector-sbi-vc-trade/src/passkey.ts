@@ -19,6 +19,9 @@ const COOKIE_NAMES = new Set([
   "AWSALBCORS",
 ]);
 
+/** Sends one request to the site; the Worker sends it through its tunnel. */
+export type SiteFetch = (input: string, init: RequestInit) => Promise<Response>;
+
 interface GatewayEnvelope {
   meta: { status: string };
   body: Record<string, unknown>;
@@ -27,7 +30,7 @@ interface GatewayEnvelope {
 export async function createPasskeySession(
   /** Asked only after the site opened a challenge; a refusal sends no assertion. */
   sign: SignPasskey,
-  fetcher: typeof fetch = fetch,
+  fetcher: SiteFetch,
   /** Records the login just before the assertion is submitted (ADR 0140); never throws. */
   beforeLogin?: () => Promise<void>,
 ): Promise<SessionMaterial> {
@@ -96,7 +99,7 @@ export async function createPasskeySession(
 }
 
 async function postGateway(
-  fetcher: typeof fetch,
+  fetcher: SiteFetch,
   request: SessionRequest,
   url: string,
   body: unknown,

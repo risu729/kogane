@@ -1606,9 +1606,21 @@ followed failed 74 ms later with `passkey_http_403`, without the vault being
 asked for a signature. So the refused request was `initiateLoginWithPasskey`,
 which carries no account, credential or session. The retry after the six-hour
 cooldown, at 11:00 UTC, failed the same way. Neither an ended session nor the
-passkey explains that; whether the site refused the Worker's requests in
-particular or every visitor is not known. The provider had announced no
-maintenance or outage for the day.
+passkey explains that. The provider had announced no maintenance or outage for
+the day. The refusals at 17:00 and 18:15 UTC came as the page `access-denied`
+from the Cloudflare location NRT, while the same request without cookies from
+the owner's Chrome in Japan got HTTP 200. So the site refuses the Worker's
+requests, not every visitor. By what it tells them apart (the address, the
+`CF-Worker` header or the TLS client) is not known.
+
+**All requests go through the `TAMIA` tunnel** (owner, 2026-12-29 18:21 UTC, who
+was told that this goes around the refusal and may not work:
+`ならそれでやってみて`, "Then try it that way"). The keepalive, the sign-in and
+the collection use the VPC network binding's `fetch` (`#site` in
+`src/worker.ts`), as the SMBC Direct collector does, so the site sees the
+owner's home address. Cloudflare still makes the TLS connection. If the site
+refuses these requests too, the binding is removed again; nothing further is
+tried without the owner.
 
 Since then a session request answered with anything but a 2xx writes one
 `sbi_vc_refused` line (`src/refusal.ts`): which request (`keepalive`,

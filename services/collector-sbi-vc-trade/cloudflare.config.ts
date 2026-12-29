@@ -28,6 +28,10 @@ export default defineConfig({
       }),
       IDENTITY: bindings.oidcToken({ audience: "recludat-vault/kogane-login-v1" }),
       DATA: bindings.r2({ name: "kogane-raw-evidence" }),
+      TAMIA: bindings.vpcNetwork({
+        tunnelId: "6b0ccf30-68b2-494e-baa8-f4f9f3e46b33",
+        dev: { remote: true },
+      }),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",
         id: "b335a887-250d-45c9-bd72-af83f35fdc60",

@@ -538,7 +538,7 @@ No wrangler config.
 - DO migration tags: v1: SbiVcSessionState
 - Containers: —
 - Browser binding: —
-- VPC networks: —
+- VPC networks: TAMIA → 6b0ccf30-68b2-494e-baa8-f4f9f3e46b33
 - Service bindings: LOGIN → recludat-vault
 - Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
