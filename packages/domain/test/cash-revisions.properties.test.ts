@@ -7,16 +7,18 @@ import {
   selectKnowledge,
   type ProvisionalEventRevision,
 } from "../src/reconstruction.ts";
-import { ok, q, quantityText } from "./helpers.ts";
+import type { Quantity } from "../src/values.ts";
+import { exact, ok, q } from "./helpers.ts";
 import { between, pick, seededRandom, seeds, shuffled, type Random } from "./property.ts";
 import {
   A,
   B,
+  START_CAPTURE,
+  END_CAPTURE,
   START_DATE,
   END_DATE,
   EPOCH,
   balance,
-  endBalance,
   eventSet,
   leg,
   on,
@@ -35,13 +37,18 @@ const accounts = [
 ] as const;
 type Account = (typeof accounts)[number];
 
-function display(unit: Account["unit"], minor: bigint): string {
-  if (unit === "JPY") return String(minor);
-  const magnitude = minor < 0n ? -minor : minor;
-  const cents = String(magnitude % 100n)
-    .padStart(2, "0")
-    .replace(/0+$/u, "");
-  return `${minor < 0n ? "-" : ""}${magnitude / 100n}${cents ? "." + cents : ""}`;
+// Encode input as provider decimals. Decode the result separately so an
+// incorrect decimal placement in the input cannot also change the oracle.
+function amount(unit: Account["unit"], minor: bigint): Quantity {
+  if (unit === "JPY") return q(unit, String(minor));
+  const digits = String(minor < 0n ? -minor : minor).padStart(3, "0");
+  return q(unit, `${minor < 0n ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`);
+}
+
+function minorUnits(unit: Account["unit"], quantity: Quantity): bigint {
+  if (quantity.unitRef !== unit) throw new Error(`expected ${unit}, got ${quantity.unitRef}`);
+  const { coefficient, scale } = exact(quantity);
+  return BigInt(coefficient) * 10n ** BigInt((unit === "USD" ? 2 : 0) - scale);
 }
 
 interface Posting {
@@ -95,43 +102,43 @@ function revisions(changes: Change[]): ProvisionalEventRevision[] {
     const revision = (prior?.revision ?? 0) + 1;
     if (prior) prior.supersededBy = `${eventId}@${revision}`;
     const fields = { eventId, revision, commit: index + 1 };
-    const row =
-      posting === null
-        ? rev({ ...fields, state: "unknown", unknownReason: "conflicting_evidence", times: [] })
-        : rev({
-            ...fields,
-            state: posting.pending ? "requested" : posting.minor < 0n ? "debited" : "credited",
-            times: [on(posting.date)],
-            legs: [
-              leg({
-                accountId: posting.account.accountId,
-                role: posting.minor < 0n ? "decrease" : "increase",
-                quantity: q(
-                  posting.account.unit,
-                  display(
-                    posting.account.unit,
-                    posting.minor < 0n ? -posting.minor : posting.minor,
-                  ),
-                ),
-              }),
-            ],
-          });
+    let row: ProvisionalEventRevision;
+    if (posting === null) {
+      row = rev({ ...fields, state: "unknown", unknownReason: "conflicting_evidence", times: [] });
+    } else {
+      const { account, minor, date, pending } = posting;
+      const debit = minor < 0n;
+      row = rev({
+        ...fields,
+        state: pending ? "requested" : debit ? "debited" : "credited",
+        times: [on(date)],
+        legs: [
+          leg({
+            accountId: account.accountId,
+            role: debit ? "decrease" : "increase",
+            quantity: amount(account.unit, debit ? -minor : minor),
+          }),
+        ],
+      });
+    }
     last.set(id, row);
     return row;
   });
 }
 
 function reported(end: boolean) {
+  const label = end ? "end" : "start";
   return side(
     end ? END_DATE : START_DATE,
-    accounts.map(({ accountId, unit, opening }) => {
-      const fields = {
-        ref: `balance:test:${end ? "end" : "start"}:${accountId}:${unit}`,
+    accounts.map(({ accountId, unit, opening }) =>
+      balance({
+        ref: `balance:test:${label}:${accountId}:${unit}`,
+        snapshotRef: `artifact:test:${label}`,
+        capturedAt: end ? END_CAPTURE : START_CAPTURE,
         accountId,
-        quantity: q(unit, display(unit, opening)),
-      };
-      return end ? endBalance("0", fields) : balance(fields);
-    }),
+        quantity: amount(unit, opening),
+      }),
+    ),
   );
 }
 
@@ -142,23 +149,27 @@ function bookAt(changes: Change[], cut: number) {
     else book.set(id, posting);
   }
   return accounts.map((account) => {
+    const appliedIds: string[] = [],
+      pendingIds: string[] = [];
     let applied = 0n,
-      pending = 0n,
-      appliedCount = 0,
-      pendingCount = 0;
-    for (const row of book.values()) {
+      pending = 0n;
+    for (const [id, row] of book) {
       if (row.account !== account || !row.date.startsWith("2026-03-")) continue;
       if (row.pending) {
         pending += row.minor;
-        pendingCount++;
+        pendingIds.push(`event:test:${id}`);
       } else {
         applied += row.minor;
-        appliedCount++;
+        appliedIds.push(`event:test:${id}`);
       }
     }
-    return { applied, pending, appliedCount, pendingCount };
+    return { applied, pending, appliedIds: appliedIds.sort(), pendingIds: pendingIds.sort() };
   });
 }
+
+// Two equal debits on the same day must stay distinct. After withdrawal
+// the sum alone cannot tell us which debit survived.
+const eventIds = (refs: string[]) => refs.map((ref) => ref.split("@")[0]).sort();
 
 for (const seed of seeds(1, 24)) {
   test(`cash reconstruction agrees with an integer book at every cut, seed ${seed}`, () => {
@@ -186,29 +197,29 @@ for (const seed of seeds(1, 24)) {
         const cell = state.cells.find(
           (row) => row.accountId === accountId && row.unitRef === unit,
         )!;
-        const { applied, pending, appliedCount, pendingCount } = book[index]!;
+        const { applied, pending, appliedIds, pendingIds } = book[index]!;
         expect({
           cut,
           accountId,
           unit,
-          balance: quantityText(cell.reconstructed),
-          applied: quantityText(cell.applied.total),
-          appliedCount: cell.applied.count,
-          pending: quantityText(cell.pending.total),
-          pendingCount: cell.pending.count,
-          remainder: quantityText(cell.explanation.remainder),
-          late: quantityText(cell.explanation.lateRecorded!.total),
+          balance: minorUnits(unit, cell.reconstructed),
+          applied: minorUnits(unit, cell.applied.total),
+          appliedIds: eventIds(cell.applied.refs),
+          pending: minorUnits(unit, cell.pending.total),
+          pendingIds: eventIds(cell.pending.refs),
+          remainder: minorUnits(unit, cell.explanation.remainder),
+          late: minorUnits(unit, cell.explanation.lateRecorded!.total),
         }).toEqual({
           cut,
           accountId,
           unit,
-          balance: display(unit, opening + applied),
-          applied: display(unit, applied),
-          appliedCount,
-          pending: display(unit, pending),
-          pendingCount,
-          remainder: display(unit, -applied),
-          late: display(unit, applied - baseline[index]!.applied),
+          balance: opening + applied,
+          applied,
+          appliedIds,
+          pending,
+          pendingIds,
+          remainder: -applied,
+          late: applied - baseline[index]!.applied,
         });
       }
     }

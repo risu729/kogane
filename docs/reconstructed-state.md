@@ -417,6 +417,16 @@ identities intentionally change with that interpretation version. An old cut
 stays stable as later events arrive under the same reader contract; it is not
 an assurance of identical output identities across reader versions.
 
+## Checking historical cash balances
+
+[The cash history test](../packages/domain/test/cash-revisions.properties.test.ts)
+compares the fold with a book of signed yen and cents for two accounts.
+The book sees only the changes known at each cut. The fold sees the whole
+shuffled history, including later corrections and withdrawals. Each cut
+checks applied and pending event identities, amounts, the reconstructed
+balance, the remainder and the change since the preceding cut. The test
+name gives the seed to reproduce a history.
+
 ## Limits
 
 - Cost: at the budget a fold takes about 0.45–0.72 s on `bun` locally without
