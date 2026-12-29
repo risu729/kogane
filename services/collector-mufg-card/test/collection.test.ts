@@ -183,6 +183,29 @@ describe("the usage checks", () => {
     );
   });
 
+  test("log an open month that is not unused before the next page opens", async () => {
+    const steps: string[] = [];
+    const left = ["in_use", "unused", "unreadable"] as const;
+    const months = ["2096-05", "2096-04", "2096-03"];
+    await run(() => ({
+      months: async () => ({ unconfirmed: months, confirmed: [] }),
+      unconfirmed: async (month) => {
+        steps.push(month);
+        return left[months.indexOf(month)]!;
+      },
+      describe: async (at, { code }) => {
+        steps.push(at + " " + code);
+      },
+    }));
+    expect(steps).toEqual([
+      "2096-05",
+      "unconfirmed-in-use inquiry-unsupported",
+      "2096-04",
+      "2096-03",
+      "unconfirmed-unreadable inquiry-unsupported",
+    ]);
+  });
+
   test("say unused for the open month only when every page says so", async () => {
     const two = { months: async () => ({ unconfirmed: ["2096-04", "2096-03"], confirmed: [] }) };
     for (const [answers, expected] of [

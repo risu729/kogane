@@ -127,14 +127,18 @@ the unconfirmed month asks for, or a cut connection there, is only in the trace.
 
 ### The structure of a page that was not understood
 
-When a step fails, or the content of an overview or a month is refused, the run
-also writes a `collector-trace` line with `kind: "structure"`
+When a step fails, the content of an overview or a month is refused, or the
+unconfirmed month says anything but that it has no bill, the run also writes a
+`collector-trace` line with `kind: "structure"`
 ([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line)).
 It keeps the page's own words. [`structure.ts`](src/structure.ts) removes
 personal data and every number from them first.
 
 - `at` names the step, `overview-refused` or `month-refused`, and `code` the
-  failure.
+  failure. `unconfirmed-in-use` is no failure: the unconfirmed month has lines,
+  and no reader takes them yet. `unconfirmed-unreadable` is a month whose check
+  has no answer. Both have the code `inquiry-unsupported`, and no unit fails for
+  them.
 - `part` is what a page function did not find as expected, such as `card`.
   `refused` counts the parts the reader refuses, such as `note` or
   `day-after-payment`. It is empty when only the parts together are refused, for
@@ -148,7 +152,10 @@ personal data and every number from them first.
   nothing names. The label is the head of the table, the `dt`, the first of two
   cells, or what stands before it in the line or up to three lines above. In a
   line, everything after the label goes up to the next sentence. A sentence is
-  no such value.
+  no such value. In a table with the head `ご利用日` or `お取引日`,
+  a cell goes too when its head is none of the known ones for a day, a count, an
+  amount, a currency, a rate, a kind or a note, and so does what stands alone in
+  its row below the heads, unless it is a sentence.
 - `<secret>` is a login's value, or a value with such a label or before `様`
   where the page shows it again. `<name>`, `<address>`, `<email>` and `<token>`
   were found by their form.

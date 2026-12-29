@@ -725,6 +725,11 @@ test("the unconfirmed month is in use once it lists a dated line", async () => {
     await session.overview();
     await session.months();
     expect(await session.unconfirmed("2096-03")).toBe(answer);
+    structures.length = 0;
+    await session.describe("unconfirmed", { code: "inquiry-unsupported" });
+    expect(structures).toMatchObject([{ found: { headings: expect.any(Array) } }]);
+    expect(JSON.stringify(structures)).toContain("未確定分");
+    expect(JSON.stringify(structures)).not.toContain("架空");
     await session.close();
   }
 }, 60_000);
