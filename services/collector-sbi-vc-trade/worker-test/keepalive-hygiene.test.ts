@@ -164,3 +164,26 @@ test("a code-shaped message from a failed request is stored and logged as unexpe
   expect(lines.length).toBeGreaterThan(0);
   expect(lines.join("\n")).not.toContain(shaped);
 });
+
+test("a keepalive answered with an HTTP error logs what refused it, without its text", async () => {
+  const stub = env.SESSION_STATE.getByName("keepalive-refused-page");
+  await runInDurableObject(stub, async (instance) => {
+    Object.assign((instance as unknown as { env: Env }).env, {
+      SESSION_SEED: SEED,
+      SESSION_ENCRYPTION_KEY: KEY,
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(`<title>ログインしていません</title>${MARKER}`, {
+        status: 403,
+        headers: { "content-type": "text/html" },
+      }),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await instance.runKeepAlive()).lastErrorCode).toBe("http_rejected");
+    const refused = warned.mock.calls.map(String).filter((line) => line.includes("sbi_vc_refused"));
+    expect(refused).toHaveLength(1);
+    expect(JSON.parse(refused[0]!)).toMatchObject({ request: "keepalive", page: "signed-out" });
+    expect(refused[0]).not.toContain(MARKER);
+  });
+});
