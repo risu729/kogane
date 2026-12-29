@@ -7,6 +7,7 @@
 // The label is display only. It never changes which account a row is
 // attributed to, which mapping is current or what a mapping records; a
 // mapping the owner wrote by hand (`manual`) keeps its own label.
+import { myJcbCardOfAccount, type MyJcbCardKey } from "../../../domain/src/myjcb-cards.ts";
 import { unitParseable } from "../../../read-model/src/index.ts";
 import type { SqlExecutor } from "../../../read-model/src/reader.ts";
 import { connectionAccountLabel, readAccountConnections } from "./account-connections.ts";
@@ -247,6 +248,31 @@ export async function readVpassCardNames(sql: SqlExecutor): Promise<Map<string, 
   ))
     result.set(accountId, [...new Set([...(result.get(accountId) ?? []), name])]);
   return result;
+}
+
+/**
+ * Every current reference of the collected MyJCB cards, with the account it
+ * resolves to. Only the collector's: the old importer's reference of the same
+ * login is another account, whose statement is no longer read.
+ */
+const MYJCB_REFERENCES_SQL = `SELECT json_extract(s.reference_json,'$[0]') sourceAccount,m.account_id targetId
+ FROM current_account_mappings m JOIN source_accounts s ON s.id=m.source_account_id
+ WHERE s.source_id='myjcb' AND s.producer_id='collector-myjcb' AND m.status<>'unresolved'
+ ORDER BY s.id LIMIT ${REFERENCE_LIMIT + 1}`;
+
+/** The card each collected MyJCB statement account belongs to (ADR 0159). */
+export async function readMyJcbCards(
+  sql: SqlExecutor,
+): Promise<{ accountId: string; card: MyJcbCardKey }[]> {
+  const references = await sql.all<{ sourceAccount: string; targetId: string }>(
+    MYJCB_REFERENCES_SQL,
+    [],
+  );
+  if (references.length > REFERENCE_LIMIT) throw new Error("account_label_reference_limit");
+  return references.flatMap(({ sourceAccount, targetId }) => {
+    const card = myJcbCardOfAccount(sourceAccount);
+    return card === undefined ? [] : [{ accountId: targetId, card }];
+  });
 }
 
 /** The label a row shows: the owner's manual label stays, else the entity's label, else the row's. */

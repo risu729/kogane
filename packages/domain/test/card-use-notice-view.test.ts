@@ -5,18 +5,27 @@ import {
   CARD_USE_NOTICE_LIST_MAX,
   cardUseNoticeList,
   foldCardName,
+  noticeCardIdentity,
   noticesSince,
   statementRowsSince,
+  type NoticeCard,
   type NoticeStatementRow,
+  type ShownNoticeIssuer,
   type StoredCardUseNotice,
 } from "../src/card-use-notice-view.ts";
 import { decimalLiteral, decimalToString } from "../src/values.ts";
 
 const CARD = "架空カードＶＩＳＡ（ＡＢ）／クレジット";
-const CARDS = new Map([
-  ["acct-1", ["架空カード VISA (AB)"]],
-  ["acct-2", ["架空の別カード"]],
-]);
+const card = (sourceId: ShownNoticeIssuer, accountId: string, name: string): NoticeCard => ({
+  sourceId,
+  accountId,
+  card: noticeCardIdentity(sourceId, name)!,
+});
+const CARDS = [
+  card("vpass", "acct-1", "架空カード VISA (AB)"),
+  card("vpass", "acct-2", "架空の別カード"),
+  card("myjcb", "acct-jcb", "JCBカードW"),
+];
 let sequence = 0;
 function notice(rest: Partial<StoredCardUseNotice> & { day?: string } = {}): StoredCardUseNotice {
   const { day = "2026-08-10", ...fields } = rest;
@@ -56,6 +65,7 @@ function list(
     readAt: new Map([
       ["acct-1", readAt],
       ["acct-2", readAt],
+      ["acct-jcb", readAt],
     ]),
   });
   const { amount } = result.subtotal;
@@ -144,10 +154,7 @@ describe("cards and currencies", () => {
     const twice = cardUseNoticeList({
       since: "2026-06-01",
       notices: [notice()],
-      cards: new Map([
-        ["acct-1", [CARD]],
-        ["acct-2", [CARD]],
-      ]),
+      cards: [card("vpass", "acct-1", CARD), card("vpass", "acct-2", CARD)],
       rows: [],
       readAt: new Map(),
     });
@@ -160,6 +167,32 @@ describe("cards and currencies", () => {
     );
     expect(foldCardName("架空カード マスター")).toBe(foldCardName("架空カードMastercard"));
     expect(foldCardName("架空カードゴールドVISA")).not.toBe(foldCardName("架空カードVISA"));
+  });
+
+  test("a JCB label names its card by the one product it contains", () => {
+    const jcb = (cardName: string) => notice({ sourceId: "myjcb", cardName });
+    const shown = list([jcb("【架空】ＪＣＢカードＷ　仮")]);
+    expect(shown.items[0]).toMatchObject({
+      sourceId: "myjcb",
+      accountId: "acct-jcb",
+      outsideSubtotal: null,
+    });
+    expect(
+      list([jcb("ＪＣＢカードＷ")], [row("2026-08-10", "-1500", "acct-jcb")]).hidden.onStatement,
+    ).toBe(1);
+    // No product, two products, a card with no account, a debit card, and the other issuer's name.
+    for (const name of [
+      "架空カード",
+      "JCBカードW リクルートカード",
+      "リクルートカード",
+      "京銀JCBデビット",
+      CARD,
+    ])
+      expect(list([jcb(name)]).items[0]).toMatchObject({
+        accountId: null,
+        outsideSubtotal: "card_unknown",
+      });
+    expect(list([notice({ cardName: "JCBカードW" })]).items[0]!.accountId).toBeNull();
   });
 
   test("another currency keeps its own amount, and leaves once the statement should list it", () => {

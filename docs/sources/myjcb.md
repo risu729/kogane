@@ -2697,14 +2697,29 @@ yes-or-no result of adding up the rows, never a quantity.
 
 ## Card-use notice mail (2026-12-25)
 
-JCB mails each use within minutes, from `mail@qa.jcb.co.jp` with the subject
-`JCBカード／ショッピングご利用のお知らせ`. Two have arrived so far, and both
-pass DKIM and DMARC for `qa.jcb.co.jp`. The text has one line each for
+JCB sends two kinds of notice from `mail@qa.jcb.co.jp`. Both pass DKIM and DMARC
+for `qa.jcb.co.jp`.
+
+**At the use**, within minutes, with the subject
+`JCBカード／ショッピングご利用のお知らせ`. The text has one line each for
 `カード名称　：　`, `【ご利用日時(日本時間)】　YYYY/MM/DD HH:MM`,
 `【ご利用金額】　N円` and `【ご利用先】　`, the shop in katakana. The mail says
 that the shop can differ from the statement, and that fees and subscriptions can
-be notified at another time than the use. No cancellation mail has been seen.
-Neither use has appeared on MyJCB yet, so no pair is confirmed.
+be notified at another time than the use. No cancellation mail has been seen,
+also not for a use the statement shows as refunded. Both notices seen by
+2026-12-28 have a MyJCB row with the same card, date and amount, first read 66
+and 68 hours after the mail.
+
+**When the sale arrives** (`売上到着分`), for a use JCB did not notify, with the
+subject `（売上到着分）JCBカード/ショッピングご利用のお知らせ` (a half-width
+slash). Observed 2026-12-28 on nine mails with eleven uses. The text has the
+card line, then one block per use: `◆ご利用１` and so on,
+`【ご利用日】　YYYY/MM/DD` without a time, `【ご利用金額】　` and
+`【ご利用先】　`. It comes four to six days after the use. For the seven uses on
+days with a collection, Kogane had already read the MyJCB row 6 to 32 hours
+before the mail. The other four fell in a week without a run. Of the 30 newest
+notices, 28 are of this kind, mostly fares paid by touch.
+
 [ADR 0159](../adr/0159-card-use-notice-mails.md) decides what Kogane does with
 the mails.
 

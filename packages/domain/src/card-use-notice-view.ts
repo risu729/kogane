@@ -2,7 +2,8 @@
 // of them count in the notice-only subtotal (ADR 0159). Everything here is
 // computed when the page is read: nothing is linked, adopted or removed, and no
 // figure of a statement row changes.
-import type { CardUseNoticeKind } from "./card-use-notice.ts";
+import { CARD_USE_NOTICE_ISSUERS, type CardUseNoticeKind } from "./card-use-notice.ts";
+import { myJcbCardKeyForLabel } from "./myjcb-cards.ts";
 import { addDays, formatLocalDate, parseLocalDate, daysBetween } from "./time.ts";
 import {
   compareDecimals,
@@ -14,11 +15,8 @@ import {
   type Quantity,
 } from "./values.ts";
 
-/**
- * The issuers whose notices are shown. JCB's are stored, and join once they are
- * seen to match its statement rows (ADR 0159).
- */
-export const SHOWN_NOTICE_ISSUERS = ["vpass"] as const;
+/** The issuers whose notices are shown: every stored one, since both were seen to match (ADR 0159). */
+export const SHOWN_NOTICE_ISSUERS = CARD_USE_NOTICE_ISSUERS;
 export type ShownNoticeIssuer = (typeof SHOWN_NOTICE_ISSUERS)[number];
 /** Notices of the last this many days are read. */
 export const CARD_USE_NOTICE_DAYS = 90;
@@ -125,6 +123,25 @@ export function foldCardName(name: string): string {
     .replace(/MASTERCARD|マスターカード|マスター/gu, "M");
 }
 
+/**
+ * What a card's printed name is compared by: SMBC Card's name in its folded
+ * form, and the one MyJCB card key a JCB label names. Null when a JCB label
+ * names no collected credit card, or more than one. A debit card's statement
+ * rows are not card usage rows, so nothing could ever hide its notice.
+ */
+export function noticeCardIdentity(issuer: ShownNoticeIssuer, name: string): string | null {
+  if (issuer === "vpass") return foldCardName(name);
+  const key = myJcbCardKeyForLabel(name);
+  return key === "jcb-card-w" || key === "recruit-card" ? key : null;
+}
+
+/** A collected card: `card` is what `noticeCardIdentity` gives for its name. */
+export interface NoticeCard {
+  sourceId: ShownNoticeIssuer;
+  accountId: string;
+  card: string;
+}
+
 /** The first usage date the list covers, for a read at `now`. */
 export function noticesSince(now: Date): string {
   const today = new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -173,25 +190,27 @@ function distinctNotices(stored: readonly StoredCardUseNotice[]): StoredCardUseN
 /**
  * What is shown of the notices stored since `since`.
  *
- * - `cards`: each collected card's names, by account.
+ * - `cards`: the collected cards; one with several names has several entries.
  * - `rows`: the cards' current statement rows from `statementRowsSince(since)`.
  * - `readAt`: when each card's statement was last read.
  */
 export function cardUseNoticeList(input: {
   since: string;
   notices: readonly StoredCardUseNotice[];
-  cards: ReadonlyMap<string, readonly string[]>;
+  cards: readonly NoticeCard[];
   rows: readonly NoticeStatementRow[];
   readAt: ReadonlyMap<string, string>;
 }): CardUseNoticeList {
   const accountsOf = new Map<string, Set<string>>();
-  for (const [accountId, names] of input.cards)
-    for (const name of names) {
-      const folded = foldCardName(name);
-      accountsOf.set(folded, (accountsOf.get(folded) ?? new Set()).add(accountId));
-    }
+  const cardKey = (sourceId: ShownNoticeIssuer, card: string) => JSON.stringify([sourceId, card]);
+  for (const { sourceId, accountId, card } of input.cards) {
+    const key = cardKey(sourceId, card);
+    accountsOf.set(key, (accountsOf.get(key) ?? new Set()).add(accountId));
+  }
   const accountOf = (notice: StoredCardUseNotice): string | null => {
-    const accounts = accountsOf.get(foldCardName(notice.cardName));
+    const card = noticeCardIdentity(notice.sourceId, notice.cardName);
+    if (card === null) return null;
+    const accounts = accountsOf.get(cardKey(notice.sourceId, card));
     return accounts?.size === 1 ? [...accounts][0]! : null;
   };
   const hidden = { onStatement: 0, cancelled: 0, otherCurrency: 0, unpairedReversals: 0 };
