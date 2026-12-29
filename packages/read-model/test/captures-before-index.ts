@@ -181,7 +181,8 @@ export function withPublishedCaptureIndex(sql: string, selections: number): stri
 }
 
 // ADR 0143 adds one more capture selection to Transactions, for parsers no
-// frozen query knew. Both fragments are written out here, so a change to the
+// frozen query knew. ADR 0148 gives My Digital Connect's two units of a month
+// one slot in it. Both fragments are written out here, so a change to the
 // rule fails the frozen comparisons. unit-captures.test.ts proves the delta.
 const UNIT_PARSERS = "'[a-z0-9-]+'(?:, '[a-z0-9-]+')*";
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
@@ -189,8 +190,11 @@ const UNIT_CAPTURES = new RegExp(
   escaped(`, ranked_unit_captures AS (
          SELECT p.fetch_artifact_id,
                 ROW_NUMBER() OVER (
-                  PARTITION BY fa.source_id, p.parser_name, fa.fetch_unit_key
-                  ORDER BY fa.fetched_at DESC, fa.id DESC
+                  PARTITION BY fa.source_id,
+                    CASE WHEN p.parser_name = 'mufg-card-unconfirmed-usage' THEN 'mufg-card-confirmed-usage' ELSE p.parser_name END,
+                    CASE WHEN p.parser_name = 'mufg-card-unconfirmed-usage' THEN substr(fa.fetch_unit_key, length('un') + 1)
+                         ELSE fa.fetch_unit_key END
+                  ORDER BY p.parser_name = 'mufg-card-unconfirmed-usage', fa.fetched_at DESC, fa.id DESC
                 ) AS capture_rank
          ${PUBLISHED_CAPTURE}
            AND p.parser_name IN (<parsers>)

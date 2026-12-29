@@ -343,6 +343,14 @@ the listed parsers, one per unit and run, and only when Transactions is read. A
 new parser of this kind joins the list, otherwise every capture adds its rows
 again ([ADR 0143](adr/0143-d-point-observations.md)).
 
+My Digital Connect reads the same month of a card under two units:
+`unconfirmed:{alias}:YYYY-MM` until its bill is confirmed, then
+`confirmed:{alias}:YYYY-MM`. The rule treats both as one unit. A confirmed
+capture with rows ends the unconfirmed one for good, whichever was captured
+last. Until then the newest unconfirmed capture with rows stays, also when the
+page has become empty
+([ADR 0148](adr/0148-mufg-card.md#amendment-2026-12-29-the-usage-of-the-unconfirmed-month)).
+
 St.George's first view and history search can space the same description
 differently. `ST_GEORGE_OCCURRENCES` numbers the rows of each published
 capture in stored order, grouping on the account, date, signed amount,
@@ -850,7 +858,9 @@ the shipped SMBC request-key, MoneyForward account-month, V Point complete-run
 and MyJCB past-month connection CTEs of `src/current-captures.ts`, or
 `activeStateProjection` with `completeSnapshotCandidates.currentMember`. The
 unit-capture rule has no CTE here. Its unit is part of the cell key, so the
-cell's own rule names the same capture, with two exceptions. A
+cell's own rule names the same capture, with three exceptions. An
+`mufg-card-unconfirmed-usage` cell keeps naming its newest capture after the
+bill was confirmed, while Transactions lists the confirmed cell's rows. A
 `d-point-history`, `jal-mileage-bank-miles-activity`, `smart-ex-points-history`
 or `wester-points-history` cell whose newest capture is empty names that capture
 (`published_without_observations`), while Transactions still lists the older

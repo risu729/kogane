@@ -64,6 +64,15 @@ const PARSERS: readonly UnitParser[] = [
     container: true,
   },
   {
+    source: "mufg-card",
+    parser: "mufg-card-unconfirmed-usage",
+    version: "1.0.5",
+    dataset: "unconfirmed-usage",
+    unit: (month) => `unconfirmed:card-syntheticfixture:${month}`,
+    key: (month) => `unconfirmed/card-syntheticfixture/${month}.json`,
+    container: false,
+  },
+  {
     source: "smart-ex",
     parser: "smart-ex-points-history",
     version: "1.0.0",
@@ -252,6 +261,46 @@ describe.each(PARSERS.map((p) => [p.parser, p] as const))("unit captures of %s",
       db.exec("ROLLBACK");
     }
     db.close();
+  });
+});
+
+describe("a card's month before and after its bill is confirmed", () => {
+  const of = (name: string) => PARSERS.find(({ parser }) => parser === `mufg-card-${name}-usage`)!;
+  const [confirmed, unconfirmed] = [of("confirmed"), of("unconfirmed")];
+
+  test("shows the confirmed rows alone, whichever was captured last", () => {
+    const s = new QualityStore();
+    capture(s, unconfirmed, "2099-01", "2099-02-01T00:00:00Z", ["pending", "cancelled"]);
+    capture(s, unconfirmed, "2099-02", "2099-02-01T00:00:00Z", ["next-month"]);
+    capture(s, confirmed, "2098-12", "2099-02-01T00:00:00Z", ["last-month"]);
+    expect(shown(s, confirmed)).toEqual(["cancelled", "last-month", "next-month", "pending"]);
+    capture(s, confirmed, "2099-01", "2099-02-02T00:00:00Z", ["billed"]);
+    expect(shown(s, confirmed)).toEqual(["billed", "last-month", "next-month"]);
+    capture(s, unconfirmed, "2099-01", "2099-02-03T00:00:00Z", ["late"]);
+    expect(shown(s, confirmed)).toEqual(["billed", "last-month", "next-month"]);
+    s.db.close();
+  });
+
+  test("keeps the unconfirmed rows while no confirmed capture has rows", () => {
+    const s = new QualityStore();
+    capture(s, unconfirmed, "2099-01", "2099-02-01T00:00:00Z", ["pending"]);
+    capture(s, confirmed, "2099-01", "2099-02-02T00:00:00Z", null);
+    capture(s, confirmed, "2099-01", "2099-02-03T00:00:00Z", ["never-eligible"], "failed");
+    expect(shown(s, confirmed)).toEqual(["pending"]);
+    s.db.close();
+  });
+
+  test("of another card is another month", () => {
+    const s = new QualityStore();
+    const other = {
+      ...confirmed,
+      unit: (month: string) => `confirmed:card-syntheticseconds:${month}`,
+      key: (month: string) => `confirmed/card-syntheticseconds/${month}.json`,
+    };
+    capture(s, unconfirmed, "2099-01", "2099-02-01T00:00:00Z", ["pending"]);
+    capture(s, other, "2099-01", "2099-02-02T00:00:00Z", ["other-card"]);
+    expect(shown(s, confirmed)).toEqual(["other-card", "pending"]);
+    s.db.close();
   });
 });
 

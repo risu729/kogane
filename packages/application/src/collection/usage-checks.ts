@@ -82,7 +82,8 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   "mufg-card": [
     { check: "other-payment-method", type: "card_statement", issue: 458 },
     { check: "revolving-plan", type: "card_statement", issue: 458 },
-    { check: "unconfirmed-usage", type: "card_usage", issue: 458 },
+    // A month with a line or a total the reader refuses, so nothing of it is stored.
+    { check: "unread-usage", type: "card_usage", issue: 458 },
   ],
   // An account of another kind on the registered account list.
   "mizuho-bank": [{ check: "other-accounts", type: "term_deposit", issue: 1241 }],

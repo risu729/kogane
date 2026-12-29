@@ -14,8 +14,12 @@ import {
 // fixtures/coverage-contract/expected.json; coverage-contract.test.ts asserts
 // that the converted parsers still produce exactly those observations and
 // warning strings, and additionally the typed issues and coverage claims.
-import { mufgCardOverview, mufgCardConfirmedUsage } from "../src/parsers/mufg-card.ts";
-import { cardOverview, confirmedUsage, testCard } from "./mufg-card-fixture.ts";
+import {
+  mufgCardOverview,
+  mufgCardConfirmedUsage,
+  mufgCardUnconfirmedUsage,
+} from "../src/parsers/mufg-card.ts";
+import { cardOverview, confirmedUsage, testCard, unconfirmedUsage } from "./mufg-card-fixture.ts";
 import { readFileSync } from "node:fs";
 import { myJcbJPointHistory } from "../src/parsers/myjcb-jpoint-history.ts";
 import { syntheticJPointHistory } from "./myjcb-jpoint-history-fixture.ts";
@@ -624,6 +628,18 @@ export const CONTRACT_PARSERS: ContractParser[] = [
     {
       "complete-rows": json(confirmedUsage()),
       "bare-header": json({ ...confirmedUsage(), rows: [] }),
+    },
+  ),
+  cases(
+    mufgCardUnconfirmedUsage,
+    meta("mufg-card", "unconfirmed-usage", {
+      artifactKey: "unconfirmed/" + testCard + "/2096-03.json",
+      fetchUnitKey: "unconfirmed:" + testCard + ":2096-03",
+      period: "2096-03",
+    }),
+    {
+      "complete-rows": json(unconfirmedUsage()),
+      "bare-header": json({ ...unconfirmedUsage(), rows: [] }),
     },
   ),
   cases(

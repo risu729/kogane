@@ -294,6 +294,12 @@ export const ARTIFACT_DATASETS: Readonly<Record<string, readonly ArtifactDataset
       mediaTypes: JSON_TYPE,
       dataset: "confirmed-usage",
     },
+    {
+      key: /^unconfirmed\/card-[a-z]{16}\/\d{4}-(?:0[1-9]|1[0-2])\.json$/u,
+      role: "sanitized_provider_capture",
+      mediaTypes: JSON_TYPE,
+      dataset: "unconfirmed-usage",
+    },
   ],
   "prestia-bank": [
     {

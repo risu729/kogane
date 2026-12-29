@@ -53,8 +53,7 @@ function fileOf(parser: string, name: string): string {
   if (parser.startsWith("jal-mileage-bank-")) return "jmb-expected.json";
   if (parser === "merpay-points-balance") return "merpay-expected.json";
   if (parser === "mercari-sales-history") return "mercari-expected.json";
-  if (parser === "mufg-card-billing-overview" || parser === "mufg-card-confirmed-usage")
-    return "mufg-card-expected.json";
+  if (parser.startsWith("mufg-card-")) return "mufg-card-expected.json";
   if (parser === "moppy-balance") return "moppy-expected.json";
   if (parser === "ponta-balance") return "ponta-expected.json";
   if (parser.startsWith("wester-points-")) return "wester-expected.json";

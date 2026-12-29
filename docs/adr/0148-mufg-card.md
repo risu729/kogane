@@ -15,6 +15,8 @@
   [a usage table without a payment count](#amendment-2026-12-28-a-usage-table-without-a-payment-count);
   2026-12-29 UTC,
   [the structure of an unconfirmed month in use](#amendment-2026-12-29-the-structure-of-an-unconfirmed-month-in-use)
+  and
+  [the usage of the unconfirmed month](#amendment-2026-12-29-the-usage-of-the-unconfirmed-month)
 - Scope: [MUFG Card](https://github.com/risu729/kogane/issues/458).
   The owner approved official read-only checks and implementation at
   14:27 UTC.
@@ -489,7 +491,11 @@ is needed.
 
 ## Amendment 2026-12-29: the structure of an unconfirmed month in use
 
-- Status: proposed until the PR merges
+- Status: accepted (merged 2026-12-29 in
+  [#2461](https://github.com/risu729/kogane/pull/2461)). The log line of a month
+  in use was replaced by a reader in
+  [the amendment below](#amendment-2026-12-29-the-usage-of-the-unconfirmed-month);
+  the rules for a table with a day stay.
 - Scope: the collector's log. The owner asked on 2026-12-29 at 04:30 UTC to
   collect the usage that is not confirmed yet. How to find its layout is an
   agent's design.
@@ -526,3 +532,73 @@ the redaction knows. So in a table with the head `ご利用日` or `お取引日
   or a person in it would be logged, and kept for seven days. So would a shop
   outside a table that no label names, and one in a table whose day has another
   name.
+
+## Amendment 2026-12-29: the usage of the unconfirmed month
+
+- Status: proposed until the PR merges
+- Scope: the parser `mufg-card-unconfirmed-usage`, version 1.0.5 of the parsers,
+  the collector and the Transactions read. The owner asked on 2026-12-29 at
+  04:30 UTC to collect the usage that is not confirmed yet. The rules are an
+  agent's design.
+
+**Context.** The
+[structure of the page](../sources/mufg-card.md#2026-12-29-utc--the-unconfirmed-month-in-use)
+is known since the run of 2026-12-29 at 05:55 UTC. It has the tables of a
+confirmed month: payment day, total, payment methods and lines. Only the heading
+says `未確定分`, and a box about revolving payments stands above. The lines are
+those of the bill that is confirmed a month or less later. Showing both would
+count each purchase twice. The provider's
+[public FAQ](../sources/mufg-card.md#2026-08-26-utc--public-research) says that
+entries can disappear for some days between the closing on the 15th and the
+confirmation around the 21st.
+
+**Options considered.**
+
+- Store the unconfirmed page in the unit of the confirmed one. The newest
+  capture would then win without a new rule, but one key would hold two kinds of
+  evidence, and a failed read could not be told from a failed bill.
+- Give each line an identity and replace it one by one. The page has no id for a
+  line, and a corrected line gets another fingerprint.
+- Drop the unconfirmed rows by their age or when the page is empty. Purchases
+  would be missing in the days before the confirmation.
+- One slot for a card and a payment month, in which the confirmed capture wins.
+  Chosen.
+
+**Decision.**
+
+- The collector reads the unconfirmed month with the function for the confirmed
+  one, after the bills. Its lines have to add up to `当月ご請求額` too. It
+  stores `unconfirmed/{alias}/YYYY-MM.json` in the unit
+  `unconfirmed:{alias}:YYYY-MM`. A page that is refused fails this unit, and the
+  run is `partial`. A page that says it has no bill has no unit.
+- The reader is told which of the two months it gets and refuses the other
+  heading. The lines have the status `reported-unconfirmed-usage`.
+- Transactions takes the rows of one capture for each card and payment month:
+  the newest confirmed one with rows, otherwise the newest unconfirmed one with
+  rows (`UNIT_CAPTURE_CTES`).
+- The usage check `unconfirmed-usage` goes, because the data it watched is
+  collected. `unread-usage` replaces it: `in_use` when the content of a month
+  that a daily run reads, confirmed or not, was refused. Without it a refused
+  month would show in its unit only, and the job would look healthy.
+
+**Consequences.**
+
+- A purchase appears some days or weeks earlier, and can still change, move to
+  the next month or go.
+- An unconfirmed line that is withdrawn stays listed when its page becomes empty
+  before the next capture with rows or the confirmed bill. If the month is then
+  confirmed without a bill, no capture replaces it, and it stays for good. The
+  page of such a month states only that there is no bill, which the page also
+  says while lines are only missing for some days.
+- An instalment, a revolving payment or a foreign purchase in the open month
+  fails that unit every day until the month is confirmed or a reader is written.
+  Its last failure stays on the cell page of the
+  [collection quality](../read-model.md) after that, because the unit is never
+  read again.
+- An App from before this change does not know the slot and would list every
+  unconfirmed capture and the confirmed one. Fix it forward, or disable the
+  three jobs and expect repeated lines until the App is current again.
+- Neither kind of line is added to a bill, and the card purchases stay without a
+  writer.
+- Results of 1.0.4 stay in use, because 1.0.5 reads the confirmed page in the
+  same way.

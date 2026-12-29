@@ -222,7 +222,7 @@ test("a table cell is read by what names it", () => {
 });
 
 describe("a table of card use", () => {
-  // The unconfirmed month was never looked at: its heads can have other words.
+  // A page nobody has looked at can have other heads.
   const line = [cell("2096/01/04"), cell("架空書店"), cell("リボ"), cell("1,200"), cell("１月分")];
   const heads = (shop: string, day = "ご利用日") =>
     [day, shop, "支払回数", "ご利用金額（円）", "摘要"].map((text) => head(text));

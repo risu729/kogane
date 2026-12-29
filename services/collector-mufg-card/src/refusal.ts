@@ -1,4 +1,9 @@
-import { readMufgCardDetail, readMufgCardOverview } from "../../../packages/domain/src/mufg-card";
+import {
+  readMufgCardDetail,
+  readMufgCardOverview,
+  MUFG_CARD_MONTH_HEADINGS,
+  type MufgCardMonthState,
+} from "../../../packages/domain/src/mufg-card";
 
 const CARD = "card-" + "a".repeat(16);
 const LATE = ["お支払日", "9999年12月31日"];
@@ -17,7 +22,6 @@ const COLUMNS = [
 ];
 const MONTH = {
   card: CARD,
-  heading: "ご利用明細の照会(確定分)",
   payment: LATE,
   section: "ご利用明細",
   headers: [
@@ -57,19 +61,24 @@ function accepts(read: (value: unknown) => unknown, value: object): boolean {
 /** Which parts of a view its reader refuses, with how often: each part is put
  * alone into a view the reader accepts. It holds no value of the page, and is
  * empty when only the parts together are refused. */
-export function refusedParts(view: Record<string, unknown>): Record<string, number> {
+export function refusedParts(
+  view: Record<string, unknown>,
+  state: MufgCardMonthState = "confirmed",
+): Record<string, number> {
   const refused: Record<string, number> = {};
   if (!("rows" in view)) {
     for (const part of ["heading", "section", "headers", "bills", "points"])
       if (!accepts(readMufgCardOverview, { ...OVERVIEW, [part]: view[part] })) refused[part] = 1;
     return refused;
   }
+  const read = (value: unknown) => readMufgCardDetail(value, state);
   const first: unknown = Array.isArray(view["headers"]) ? view["headers"][0] : null;
   const counted = !Array.isArray(first) || first.length !== UNCOUNTED_MONTH.headers[0]!.length;
-  const [month, columns] = counted ? [MONTH, COLUMNS] : [UNCOUNTED_MONTH, uncounted(COLUMNS)];
+  const [layout, columns] = counted ? [MONTH, COLUMNS] : [UNCOUNTED_MONTH, uncounted(COLUMNS)];
+  const month = { ...layout, heading: MUFG_CARD_MONTH_HEADINGS[state] };
   // The headers say which cells a line has, so they are tried with its own.
   for (const part of ["heading", "payment", "section", "headers"])
-    if (!accepts(readMufgCardDetail, { ...month, [part]: view[part] })) refused[part] = 1;
+    if (!accepts(read, { ...month, [part]: view[part] })) refused[part] = 1;
   const rows: unknown[] = Array.isArray(view["rows"]) ? view["rows"] : [];
   if (rows.length === 0 || rows.length > 1000) refused["row-count"] = 1;
   for (const row of rows.slice(0, 1000)) {
@@ -79,12 +88,11 @@ export function refusedParts(view: Record<string, unknown>): Record<string, numb
     }
     for (const [index, column] of columns.entries()) {
       const line = month.rows[0]!.map((cell, at): unknown => (at === index ? row[at] : cell));
-      if (!accepts(readMufgCardDetail, { ...month, rows: [line] }))
-        refused[column] = (refused[column] ?? 0) + 1;
+      if (!accepts(read, { ...month, rows: [line] })) refused[column] = (refused[column] ?? 0) + 1;
       else if (
         column === "day" &&
         !refused["payment"] &&
-        !accepts(readMufgCardDetail, { ...month, payment: view["payment"], rows: [line] })
+        !accepts(read, { ...month, payment: view["payment"], rows: [line] })
       )
         refused["day-after-payment"] = (refused["day-after-payment"] ?? 0) + 1;
     }

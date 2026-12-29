@@ -14,6 +14,7 @@ import {
   cardOverview,
   confirmedUsage,
   testCard,
+  unconfirmedUsage,
 } from "../../../packages/parsers/test/mufg-card-fixture.ts";
 import { createD1ObservationReader, PAGE_LIMIT } from "../../../packages/read-model/src/index.ts";
 import {
@@ -177,7 +178,7 @@ test("MDC publishes a bound card's payment and point displays and only the confi
   expect((await tx()).map((row) => row.amount_minor).sort()).toEqual(["1200", "1300"]);
 });
 
-test("a later run of another card leaves the first card's values", async () => {
+test("a confirmed bill replaces its open month, and a run of another card leaves the first card's values", async () => {
   const db = fullCoreDatabase();
   const read = createSqliteReadDatabase();
   try {
@@ -204,8 +205,10 @@ test("a later run of another card leaves the first card's values", async () => {
     const unread = {
       otherMethods: "unreadable",
       revolving: "unreadable",
-      unconfirmed: "unreadable",
+      unread: "unreadable",
     } as const;
+    const open = unconfirmedUsage();
+    const closed = { ...open, heading: confirmedUsage().heading, rows: open.rows.slice(1) };
     const plans = [
       await run("mufg-first", "00", {
         card: testCard,
@@ -213,25 +216,46 @@ test("a later run of another card leaves the first card's values", async () => {
         months: [
           {
             month: "2096-02",
-            result: { body: captureMonth(testCard, "2096-02", confirmedUsage(), "2400") },
+            result: {
+              body: captureMonth("confirmed", testCard, "2096-02", confirmedUsage(), "2400"),
+            },
           },
           { month: "2096-01", result: { error: "total-mismatch" } },
         ],
-        checks: { otherMethods: "unused", revolving: "unused", unconfirmed: "in_use" },
+        unconfirmed: [
+          {
+            month: "2096-03",
+            result: { body: captureMonth("unconfirmed", testCard, "2096-03", open, "2400") },
+          },
+        ],
+        checks: { otherMethods: "in_use", revolving: "unused", unread: "in_use" },
       }),
       await run("mufg-second", "45", {
         card: "card-syntheticseconds",
         overview: { body: captureOverview("card-syntheticseconds", cardOverview()) },
         months: [],
+        unconfirmed: [],
         checks: unread,
       }),
+      await run("mufg-third", "50", {
+        card: testCard,
+        overview: { body: captureOverview(testCard, cardOverview()) },
+        months: [
+          {
+            month: "2096-03",
+            result: { body: captureMonth("confirmed", testCard, "2096-03", closed, "1200") },
+          },
+        ],
+        unconfirmed: [],
+        checks: { otherMethods: "in_use", revolving: "unused", unread: "in_use" },
+      }),
     ];
-    for (const plan of plans)
+    for (const plan of plans.slice(0, 2))
       expect((await persistRun(env.EVIDENCE, plan)).outcome).not.toBe("conflict");
     expect(
       await registerCollectionRun(env, { source: "mufg-card", runId: "mufg-first" }),
-    ).toMatchObject({ outcome: "registered", artifacts: 2 });
-    expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+    ).toMatchObject({ outcome: "registered", artifacts: 3 });
+    expect(await sweep(env)).toMatchObject({ parsed: 3, error: 0 });
     expect(
       await registerCollectionRun(env, { source: "mufg-card", runId: "mufg-second" }),
     ).toMatchObject({ outcome: "registered", artifacts: 1 });
@@ -240,12 +264,22 @@ test("a later run of another card leaves the first card's values", async () => {
     expect(
       await reader.listLatestBalances({ source: "mufg-card", offset: 0, limit: PAGE_LIMIT }),
     ).toHaveLength(6);
-    expect(await reader.listTransactions({ source: "mufg-card", offset: 0 })).toHaveLength(2);
+    const statuses = async () =>
+      (await reader.listTransactions({ source: "mufg-card", offset: 0 }))
+        .map((row) => row.status)
+        .sort();
+    const [billed, pending] = ["reported-usage", "reported-unconfirmed-usage"];
+    expect(await statuses()).toEqual([pending, pending, billed, billed]);
+    // The bill of the open month is confirmed, with one line less.
+    expect((await persistRun(env.EVIDENCE, plans[2]!)).outcome).not.toBe("conflict");
+    await registerCollectionRun(env, { source: "mufg-card", runId: "mufg-third" });
+    expect(await sweep(env)).toMatchObject({ parsed: 2, error: 0 });
+    expect(await statuses()).toEqual([billed, billed, billed]);
     expect(
       db
         .query(
           `SELECT scope,answer FROM usage_check_state
-           WHERE source_id='mufg-card' AND check_name='unconfirmed-usage' ORDER BY scope`,
+           WHERE source_id='mufg-card' AND check_name='unread-usage' ORDER BY scope`,
         )
         .all(),
     ).toEqual([

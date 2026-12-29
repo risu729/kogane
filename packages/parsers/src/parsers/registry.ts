@@ -17,7 +17,7 @@ import { jmbMileageBalance } from "./jmb.ts";
 import { jmbMileageActivity } from "./jmb-activity.ts";
 import { merpayPointsBalance } from "./merpay.ts";
 import { mercariSalesHistory } from "./mercari.ts";
-import { mufgCardOverview, mufgCardConfirmedUsage } from "./mufg-card.ts";
+import { mufgCardOverview, mufgCardConfirmedUsage, mufgCardUnconfirmedUsage } from "./mufg-card.ts";
 import { moppyBalance } from "./moppy.ts";
 import { pontaBalance } from "./ponta.ts";
 import { westerPointsBalance } from "./wester.ts";
@@ -176,6 +176,7 @@ export const PARSERS: readonly Parser[] = [
   moppyBalance,
   mufgCardOverview,
   mufgCardConfirmedUsage,
+  mufgCardUnconfirmedUsage,
   pontaBalance,
   westerPointsBalance,
   westerPointsHistory,

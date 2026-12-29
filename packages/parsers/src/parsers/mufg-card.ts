@@ -1,4 +1,8 @@
-import { readMufgCardDetail, readMufgCardOverview } from "../../../domain/src/mufg-card.ts";
+import {
+  readMufgCardDetail,
+  readMufgCardOverview,
+  type MufgCardMonthState,
+} from "../../../domain/src/mufg-card.ts";
 import type { ArtifactMeta, Observation, Parser, TransactionObservation } from "../types.ts";
 import { containerClaim } from "./coverage.ts";
 import { stableFingerprint } from "./sbi-strict.ts";
@@ -17,7 +21,7 @@ function memberParser(
     a.sourceId === "mufg-card" && a.dataset === dataset && a.mime === "application/json";
   return {
     name: "mufg-card-" + dataset,
-    version: "1.0.4",
+    version: "1.0.5",
     accepts,
     parse(bytes, artifact) {
       requireMatch(
@@ -106,19 +110,17 @@ export const mufgCardOverview = memberParser(
   },
 );
 
-export const mufgCardConfirmedUsage = memberParser(
-  "confirmed-usage",
-  ["json:$.payment", "json:$.rows"],
-  (value, artifact) => {
-    const { card, scheduledOn, paymentCount, rows } = readMufgCardDetail(value);
+const usageParser = (state: MufgCardMonthState, status: string) =>
+  memberParser(state + "-usage", ["json:$.payment", "json:$.rows"], (value, artifact) => {
+    const { card, scheduledOn, paymentCount, rows } = readMufgCardDetail(value, state);
     const month = scheduledOn.slice(0, 7);
     requireMatch(
-      artifact.artifactKey === "confirmed/" + card + "/" + month + ".json" &&
-        artifact.fetchUnitKey === "confirmed:" + card + ":" + month &&
+      artifact.artifactKey === state + "/" + card + "/" + month + ".json" &&
+        artifact.fetchUnitKey === state + ":" + card + ":" + month &&
         (artifact.period == null || artifact.period === month) &&
         (artifact.statementState == null ||
           artifact.statementState === "unknown" ||
-          artifact.statementState === "confirmed"),
+          artifact.statementState === state),
     );
     const seen = new Map<string, number>();
     return rows.map((row, index): TransactionObservation => {
@@ -129,7 +131,7 @@ export const mufgCardConfirmedUsage = memberParser(
         kind: "transaction",
         sourceAccount: "mufg-card:" + card,
         externalId: ["mufg-card", key, ordinal].join(":"),
-        status: "reported-usage",
+        status,
         ...yen(row.amount),
         currency: "JPY",
         asOf: row.usedOn,
@@ -150,5 +152,9 @@ export const mufgCardConfirmedUsage = memberParser(
         },
       };
     });
-  },
-);
+  });
+
+export const mufgCardConfirmedUsage = usageParser("confirmed", "reported-usage");
+/** The same month before its bill is confirmed. Its lines can still change, so
+ * Transactions lists them only until the confirmed ones are stored. */
+export const mufgCardUnconfirmedUsage = usageParser("unconfirmed", "reported-unconfirmed-usage");

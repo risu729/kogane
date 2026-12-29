@@ -4,6 +4,7 @@ import {
   cardOverview,
   confirmedUsage,
   testCard,
+  unconfirmedUsage,
 } from "../../../packages/parsers/test/mufg-card-fixture";
 
 export const connection = {
@@ -19,8 +20,8 @@ export function overviewView() {
   const { card: _card, ...view } = cardOverview();
   return view;
 }
-export function monthView(month = "2096-02") {
-  const { card: _card, ...view } = confirmedUsage();
+export function monthView(month = "2096-02", state: "confirmed" | "unconfirmed" = "confirmed") {
+  const { card: _card, ...view } = state === "confirmed" ? confirmedUsage() : unconfirmedUsage();
   const [year, number] = month.split("-");
   return {
     ...view,
@@ -167,7 +168,11 @@ export function detailPage(
   const blank = (first = "") =>
     `<tr><th>${first}</th><td>${labelled("前月お支払後残高（円）", "")}</td><td colspan="2"></td>
      <td>${labelled("ご請求金額（円）", first && "900")}</td><td colspan="4"></td></tr>`;
+  // The page of the open month has this section above its bill (2026-12-29).
+  const plan = `<h2 class="h2">リボ払いのご案内</h2>
+    <table><tr><th>返済方式</th><td>定額方式</td></tr><tr><th>返済コース</th><td>５千円コース</td></tr></table>`;
   return `${HEAD}<h1 class="h1">ご利用明細の照会(${state})</h1>${monthSelect(month)}
+  ${state === "確定分" ? "" : plan}
   <table><tr><th>お支払日</th><td>${month.slice(0, 4)}年${month.slice(4)}月09日</td></tr></table>
   <table><tr><th>当月お支払合計額</th><td>${total}</td></tr><tr><th>当月ご請求額</th><td>${total}</td></tr>
     <tr><th>事前お支払額</th><td>0円</td></tr><tr class="pc"><th></th><td></td></tr><tr><th>合計</th><td>${total}</td></tr></table>

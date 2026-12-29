@@ -24,7 +24,7 @@ const cards = {
 
 const launched = async (): Promise<MemberSession> => ({
   signIn: async () => {},
-  overview: async () => ({ view: overviewView(), revolving: "unused" }),
+  overview: async () => ({ view: overviewView(), revolving: "in_use" }),
   months: async () => ({
     unconfirmed: ["2096-03"],
     confirmed: ["2096-02", "2096-01", "2095-12"],
@@ -35,7 +35,12 @@ const launched = async (): Promise<MemberSession> => ({
     total: "2400",
     otherMethods: "unused",
   }),
-  unconfirmed: async () => "in_use",
+  unconfirmed: async (month): Promise<MonthPage> => ({
+    state: "bill",
+    view: monthView(month, "unconfirmed"),
+    total: "2400",
+    otherMethods: "unused",
+  }),
   describe: async () => {},
   close: async () => {},
 });
@@ -57,8 +62,8 @@ test("the health response carries no binding or credential", async () => {
 });
 
 test.each([
-  [false, 3],
-  [true, 4],
+  [false, 4],
+  [true, 5],
 ])("with every month %s it stores %d verifiable captures and logs no value", async (every, n) => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
@@ -75,7 +80,31 @@ test.each([
     // The run id is random hexadecimal, so it can hold any short amount by chance.
     const log = traceText([JSON.stringify(logs.mock.calls)]).replaceAll(manifest.runId, "");
     expect(log).toContain("in_use");
+    // The run's own line counts every stored month.
+    const line = logs.mock.calls.map(([text]) => String(text)).at(-1)!;
+    expect(JSON.parse(line)).toMatchObject({ status: "success", artifactCount: n, errors: [] });
     expect(log).not.toMatch(/card-synthetic|syntheticuser|syntheticpass|7391|2400|2096/u);
+  } finally {
+    logs.mockRestore();
+  }
+});
+
+test("an unconfirmed month that is refused shows in the run's own line", async () => {
+  const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const refused = async () => {
+      throw new MufgCardFailure("inquiry-unsupported");
+    };
+    await alarmCollection(env, FIRST, 0, false, {
+      cards,
+      launch: async () => ({ ...(await launched()), unconfirmed: refused }),
+    });
+    expect(JSON.parse(String(logs.mock.calls.at(-1)![0]))).toMatchObject({
+      status: "partial",
+      artifactCount: 3,
+      errors: ["inquiry-unsupported"],
+      checks: { unread: "in_use" },
+    });
   } finally {
     logs.mockRestore();
   }
@@ -97,7 +126,7 @@ test.each([
     });
   const manifest = await terminalOf(await run());
   expect(manifest.providerOutcome).toBe("success");
-  expect(manifest.units.map((unit) => unit.unitKey.split(":")[1])).toEqual([card, card, card]);
+  expect(manifest.units.map((unit) => unit.unitKey.split(":")[1])).toEqual(Array(4).fill(card));
   // A refused sign-in fails this job and tries no other login.
   signIn.mockRejectedValueOnce(new MufgCardFailure("login-rejected"));
   const refused = await run();

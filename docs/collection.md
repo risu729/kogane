@@ -1046,14 +1046,17 @@ them disabled.
 
 Source `mufg-card` and producer `collector-mufg-card` publish, for the alias of
 the run's card,
-`overview/{alias}.json` (`billing-overview`) and one
-`confirmed/{alias}/YYYY-MM.json` (`confirmed-usage`) per month with a bill. A
-scheduled run reads the two newest confirmed months, a requested run every month
-the provider offers. A month the page states has no bill has no unit. When the
-list of months cannot be read, the unit `confirmed:{alias}` says why.
+`overview/{alias}.json` (`billing-overview`), one
+`confirmed/{alias}/YYYY-MM.json` (`confirmed-usage`) per month with a bill, and
+`unconfirmed/{alias}/YYYY-MM.json` (`unconfirmed-usage`) for the month whose
+bill is not confirmed yet, once it has lines. A scheduled run reads the two
+newest confirmed months, a requested run every month the provider offers. Both
+read the unconfirmed month, after the others. A month the page states has no
+bill has no unit. When the list of months cannot be read, the unit
+`confirmed:{alias}` says why.
 
 The [usage checks](#usage-checks-adr-0152) `other-payment-method`,
-`revolving-plan` and `unconfirmed-usage` carry the card alias as their scope
+`revolving-plan` and `unread-usage` carry the card alias as their scope
 ([ADR 0148](adr/0148-mufg-card.md#amendment-2026-12-24-collection)).
 
 ### Vpass (`services/collector-vpass`, `kogane-vpass-collector-poc`)

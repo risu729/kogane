@@ -117,5 +117,63 @@
     "bare-header": {
       "error": true
     }
+  },
+  "mufg-card-unconfirmed-usage": {
+    "complete-rows": {
+      "observations": [
+        {
+          "kind": "transaction",
+          "sourceAccount": "mufg-card:card-syntheticfixture",
+          "externalId": "mufg-card:41c835ce071f9542c52db66c71c7303e:0",
+          "status": "reported-unconfirmed-usage",
+          "amountText": "1200",
+          "amountScale": 0,
+          "amountMinor": 1200,
+          "currency": "JPY",
+          "asOf": "2096-01-04",
+          "description": "架空ショップ",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.rows[0]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-03-09",
+              "amountBasis": "displayed-usage",
+              "paymentCount": 1,
+              "note": "１月分",
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        },
+        {
+          "kind": "transaction",
+          "sourceAccount": "mufg-card:card-syntheticfixture",
+          "externalId": "mufg-card:41c835ce071f9542c52db66c71c7303e:1",
+          "status": "reported-unconfirmed-usage",
+          "amountText": "1200",
+          "amountScale": 0,
+          "amountMinor": 1200,
+          "currency": "JPY",
+          "asOf": "2096-01-04",
+          "description": "架空ショップ",
+          "observedAt": "2026-09-07T00:00:00.000Z",
+          "rawLocator": "json:$.rows[1]",
+          "extra": {
+            "_kogane": {
+              "scheduledOn": "2096-03-09",
+              "amountBasis": "displayed-usage",
+              "paymentCount": 1,
+              "note": "１月分",
+              "identityOrigin": "provider-fields-and-occurrence",
+              "duplicateOccurrenceScope": "capture"
+            }
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "bare-header": {
+      "error": true
+    }
   }
 }

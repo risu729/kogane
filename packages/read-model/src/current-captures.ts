@@ -51,23 +51,33 @@ export const SMBC_DIRECT_SNAPSHOT_CTES = `ranked_smbc_direct_snapshots AS (
  * rows of one capture per unit: the newest published one that has rows. An
  * empty capture never hides rows, because none of these providers' empty
  * views proves that an earlier row was withdrawn (docs/read-model.md).
+ *
+ * My Digital Connect reads a card's month under two units: `unconfirmed:…`
+ * until its bill is confirmed, then `confirmed:…`. Both are one slot here, and
+ * the confirmed rows win however old they are, so no purchase shows twice.
  */
 export const UNIT_CAPTURE_PARSERS: readonly string[] = [
   "d-point-history",
   "epos-monthly-usage",
   "jal-mileage-bank-miles-activity",
   "mufg-card-confirmed-usage",
+  "mufg-card-unconfirmed-usage",
   "smart-ex-points-history",
   "wester-points-history",
 ];
 
 export const UNIT_CAPTURE_PARSER_LIST = UNIT_CAPTURE_PARSERS.map((name) => `'${name}'`).join(", ");
 
+const UNCONFIRMED = "p.parser_name = 'mufg-card-unconfirmed-usage'";
+
 export const UNIT_CAPTURE_CTES = `ranked_unit_captures AS (
          SELECT p.fetch_artifact_id,
                 ROW_NUMBER() OVER (
-                  PARTITION BY fa.source_id, p.parser_name, fa.fetch_unit_key
-                  ORDER BY fa.fetched_at DESC, fa.id DESC
+                  PARTITION BY fa.source_id,
+                    CASE WHEN ${UNCONFIRMED} THEN 'mufg-card-confirmed-usage' ELSE p.parser_name END,
+                    CASE WHEN ${UNCONFIRMED} THEN substr(fa.fetch_unit_key, length('un') + 1)
+                         ELSE fa.fetch_unit_key END
+                  ORDER BY ${UNCONFIRMED}, fa.fetched_at DESC, fa.id DESC
                 ) AS capture_rank
          ${PUBLISHED_CAPTURES}
            AND p.parser_name IN (${UNIT_CAPTURE_PARSER_LIST})

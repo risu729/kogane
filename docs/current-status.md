@@ -117,9 +117,11 @@ coverage are separate claims. Historical acceptance records are linked from the
   [older bills](sources/mufg-card.md#2026-12-28-utc--a-usage-table-without-a-payment-count)
   on 2026-12-28.
   The collector logs the structure of a page it can't read. The confirmed bills
-  are among [the upcoming bills](card-settlements.md).
+  are among [the upcoming bills](card-settlements.md). The lines of the month
+  whose bill is not confirmed yet are read and listed too, until the confirmed
+  ones replace them.
   [The outstanding scope](https://github.com/risu729/kogane/issues/458) includes
-  unconfirmed usage, other payment methods and point expiry.
+  other payment methods and point expiry.
 - The [PRESTIA bank Worker](../services/collector-prestia-bank/) registers
   sanitized account-summary snapshots separately from GLOBAL PASS.
   Native-currency available amounts and term principal are balances; bank yen

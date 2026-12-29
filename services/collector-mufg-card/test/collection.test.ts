@@ -20,12 +20,13 @@ const props = {
   version: "mufg-card-collector-v1",
 };
 const second = { ...connection, card: otherCard, userId: "syntheticusertwo" };
-const bill = (month: string): MonthPage => ({
+const bill = (month: string, state: "confirmed" | "unconfirmed" = "confirmed"): MonthPage => ({
   state: "bill",
-  view: monthView(month),
+  view: monthView(month, state),
   total: "2400",
   otherMethods: "unused",
 });
+const pending = async (month: string) => bill(month, "unconfirmed");
 const session: MemberSession = {
   async signIn() {},
   overview: async () => ({ view: overviewView(), revolving: "unused" }),
@@ -34,7 +35,7 @@ const session: MemberSession = {
     confirmed: ["2096-02", "2096-01", "2095-12", "2095-11"],
   }),
   confirmed: async (month) => (month === "2095-11" ? { state: "empty" } : bill(month)),
-  unconfirmed: async () => "unused",
+  unconfirmed: async () => ({ state: "empty" }),
   async describe() {},
   async close() {},
 };
@@ -69,7 +70,7 @@ describe("a run", () => {
     ]);
     const usage = manifest.reports.filter((report) => report.reportKind === "usage-check");
     expect(usage.map((report) => [report.reportRef, report.outcome])).toEqual(
-      ["other-payment-method", "revolving-plan", "unconfirmed-usage"].map((name) => [
+      ["other-payment-method", "revolving-plan", "unread-usage"].map((name) => [
         `usage-check.${name}.${card}`,
         "success",
       ]),
@@ -100,7 +101,7 @@ describe("a run", () => {
     expect(data.card.checks).toEqual({
       otherMethods: "unreadable",
       revolving: "unreadable",
-      unconfirmed: "unreadable",
+      unread: "unreadable",
     });
   });
 
@@ -150,19 +151,22 @@ describe("one month", () => {
   });
 
   test("that does not open leaves the ones after it unread", async () => {
-    let unconfirmed = 0;
+    let opened = 0;
     const data = await run(() => ({
       confirmed: fails("navigation-failed"),
       unconfirmed: async () => {
-        unconfirmed++;
-        return "unused";
+        opened++;
+        return { state: "empty" };
       },
     }));
     expect(data.card.months.map((entry) => entry.result)).toEqual([
       { error: "navigation-failed" },
       { error: "not-attempted" },
     ]);
-    expect(unconfirmed).toBe(0);
+    expect(data.card.unconfirmed).toEqual([
+      { month: "2096-03", result: { error: "not-attempted" } },
+    ]);
+    expect(opened).toBe(0);
   });
 });
 
@@ -182,49 +186,78 @@ describe("the usage checks", () => {
       "unused",
     );
   });
+});
 
-  test("log an open month that is not unused before the next page opens", async () => {
-    const steps: string[] = [];
-    const left = ["in_use", "unused", "unreadable"] as const;
-    const months = ["2096-05", "2096-04", "2096-03"];
-    await run(() => ({
-      months: async () => ({ unconfirmed: months, confirmed: [] }),
-      unconfirmed: async (month) => {
-        steps.push(month);
-        return left[months.indexOf(month)]!;
-      },
-      describe: async (at, { code }) => {
-        steps.push(at + " " + code);
-      },
-    }));
+test("the check for unread use counts the months a daily run reads", async () => {
+  const wrong = (month: string) => ({
+    confirmed: async (name: string) =>
+      ({ ...bill(name), ...(name === month ? { total: "1" } : {}) }) as MonthPage,
+  });
+  const unread = async (over: Partial<MemberSession>, everyMonth = false) =>
+    (await run(() => over, { everyMonth })).card.checks.unread;
+  expect(await unread({})).toBe("unused");
+  expect(await unread(wrong("2096-01"))).toBe("in_use");
+  // An older bill is read on request only: the next daily run could not repeat the answer.
+  expect(await unread(wrong("2095-12"), true)).toBe("unused");
+  expect(await unread({ confirmed: fails("navigation-failed") })).toBe("unreadable");
+  expect(await unread({ months: fails("navigation-failed") })).toBe("unreadable");
+  const none = async () => ({ unconfirmed: [], confirmed: ["2096-02"] });
+  expect(await unread({ months: none })).toBe("unreadable");
+});
+
+describe("the unconfirmed month", () => {
+  const { card } = connection;
+  test("is stored as a unit of its own, after the bills", async () => {
+    const { run: manifest, artifacts } = await plan(await run(() => ({ unconfirmed: pending })));
+    expect(manifest.providerOutcome).toBe("success");
+    expect(artifacts.map((artifact) => [artifact.unitKey, artifact.artifactKey]).at(-1)).toEqual([
+      `unconfirmed:${card}:2096-03`,
+      `unconfirmed/${card}/2096-03.json`,
+    ]);
+    expect(artifacts).toHaveLength(4);
+  });
+
+  test("that can't be read fails alone, and its structure is logged", async () => {
+    const steps: unknown[] = [];
+    const view = monthView("2096-03", "unconfirmed");
+    const page = { state: "bill", view, total: "2400", otherMethods: "unused" } as const;
+    for (const [unconfirmed, code] of [
+      [async () => ({ ...page, total: "2500" }), "total-mismatch"],
+      [async () => ({ ...page, view: { ...view, section: "架空" } }), "inquiry-unsupported"],
+      // The page of a bill that is confirmed by now is not taken for an open one.
+      [async () => bill("2096-03"), "inquiry-unsupported"],
+      [fails("navigation-failed"), "navigation-failed"],
+    ] as [MemberSession["unconfirmed"], Failure][]) {
+      const data = await run(() => ({
+        unconfirmed,
+        describe: async (at, detail) => void steps.push([at, detail.code, detail.refused]),
+      }));
+      const { run: manifest } = await plan(data);
+      expect(manifest.providerOutcome).toBe("partial");
+      expect(data.card.checks.unread).toBe(code === "navigation-failed" ? "unreadable" : "in_use");
+      expect(
+        manifest.units
+          .filter((unit) => unit.artifactCount === 0)
+          .map((unit) => [unit.unitKey, unit.safeErrorCode]),
+      ).toEqual([[`unconfirmed:${card}:2096-03`, code]]);
+    }
     expect(steps).toEqual([
-      "2096-05",
-      "unconfirmed-in-use inquiry-unsupported",
-      "2096-04",
-      "2096-03",
-      "unconfirmed-unreadable inquiry-unsupported",
+      ["unconfirmed-refused", "total-mismatch", {}],
+      ["unconfirmed-refused", "inquiry-unsupported", { section: 1 }],
+      ["unconfirmed-refused", "inquiry-unsupported", { heading: 1 }],
     ]);
   });
 
-  test("say unused for the open month only when every page says so", async () => {
-    const two = { months: async () => ({ unconfirmed: ["2096-04", "2096-03"], confirmed: [] }) };
-    for (const [answers, expected] of [
-      [["unused", "unused"], "unused"],
-      [["unused", "in_use"], "in_use"],
-      [["unused", "unreadable"], "unreadable"],
-    ] as const) {
-      const left = [...answers];
-      expect((await checks({ ...two, unconfirmed: async () => left.shift()! })).unconfirmed).toBe(
-        expected,
-      );
-    }
-    expect(
-      (await checks({ months: async () => ({ unconfirmed: [], confirmed: [] }) })).unconfirmed,
-    ).toBe("unreadable");
-    const failed = await run(() => ({ unconfirmed: fails("navigation-failed") }));
-    expect(failed.card.checks.unconfirmed).toBe("unreadable");
-    // A check never fails the data beside it.
-    expect((await plan(failed)).run.providerOutcome).toBe("success");
+  test("is read for each month the list offers, whatever the bills say", async () => {
+    const data = await run(() => ({
+      months: async () => ({ unconfirmed: ["2096-04", "2096-03"], confirmed: ["2096-02"] }),
+      confirmed: async () => ({ ...bill("2096-02"), total: "1" }) as MonthPage,
+      unconfirmed: async (month) => (month === "2096-04" ? { state: "empty" } : pending(month)),
+    }));
+    expect(data.card.months).toEqual([{ month: "2096-02", result: { error: "total-mismatch" } }]);
+    expect(data.card.unconfirmed).toEqual([
+      { month: "2096-03", result: { body: expect.any(String) } },
+    ]);
   });
 });
 

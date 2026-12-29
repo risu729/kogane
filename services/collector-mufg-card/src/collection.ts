@@ -1,6 +1,10 @@
 import type { LoginReadCode } from "../../../packages/collection/src/recludat-login";
 import type { UsageCheckResult } from "../../../packages/collection/src/usage-check";
-import { readMufgCardDetail, readMufgCardOverview } from "../../../packages/domain/src/mufg-card";
+import {
+  readMufgCardDetail,
+  readMufgCardOverview,
+  type MufgCardMonthState,
+} from "../../../packages/domain/src/mufg-card";
 import type { Connection } from "./connections";
 import { refusedParts } from "./refusal";
 
@@ -69,9 +73,9 @@ export interface MemberSession {
   /** Opens the confirmed bill from the overview and reads its month selector. */
   months(): Promise<MonthList>;
   confirmed(month: string): Promise<MonthPage>;
-  unconfirmed(month: string): Promise<UsageCheckResult>;
+  unconfirmed(month: string): Promise<MonthPage>;
   /** Logs the structure of the page that is open, after its content was read
-   * and then refused, or found to have no reader. Never throws. */
+   * and then refused. Never throws. */
   describe(at: string, detail: Detail): Promise<void>;
   close(): Promise<void>;
 }
@@ -79,13 +83,20 @@ export interface MemberSession {
 export interface CardChecks {
   otherMethods: UsageCheckResult;
   revolving: UsageCheckResult;
-  unconfirmed: UsageCheckResult;
+  /** Whether a month a daily run reads has use that no reader takes. */
+  unread: UsageCheckResult;
+}
+export interface MonthResult {
+  month: string;
+  result: Captured;
 }
 export interface CardResult {
   card: string;
   overview: Captured;
   /** Bills by payment month. A month the page says has no bill is not listed. */
-  months: { month: string; result: Captured }[];
+  months: MonthResult[];
+  /** The same for the months whose bill is not confirmed yet. */
+  unconfirmed: MonthResult[];
   /** Why the month list could not be read, when the overview could. */
   listError?: Failure;
   checks: CardChecks;
@@ -104,6 +115,7 @@ export function captureOverview(card: string, view: Record<string, unknown>): st
 }
 
 export function captureMonth(
+  state: MufgCardMonthState,
   card: string,
   month: string,
   view: Record<string, unknown>,
@@ -111,7 +123,7 @@ export function captureMonth(
 ): string {
   const { heading, payment, section, headers, rows } = view;
   const value = { card, heading, payment, section, headers, rows };
-  const detail = readMufgCardDetail(value);
+  const detail = readMufgCardDetail(value, state);
   if (detail.scheduledOn.slice(0, 7) !== month) throw new MufgCardFailure("inquiry-unsupported");
   // A line the page did not show, or showed in a place not read here, would be
   // missing from a month that looks complete.
@@ -136,12 +148,8 @@ async function readCard(
   const { card } = connection;
   proceed();
   await session.signIn();
-  const checks: CardChecks = {
-    otherMethods: "unreadable",
-    revolving: "unreadable",
-    unconfirmed: "unreadable",
-  };
-  const result: CardResult = { card, overview: { error: "not-attempted" }, months: [], checks };
+  const result = failedCard(card, "not-attempted");
+  const { checks } = result;
   /** Keeps what was read when a later page fails. */
   const attempt = async <T>(
     fallback: Failure,
@@ -176,57 +184,63 @@ async function readCard(
   const months = everyMonth
     ? list.value.confirmed
     : list.value.confirmed.slice(0, SCHEDULED_MONTHS);
-  for (const [index, month] of months.entries()) {
-    const page = await attempt("navigation-failed", () => session.confirmed(month));
+  const pages = [
+    ...months.map((month) => ({ state: "confirmed" as const, month, into: result.months })),
+    // After the bills, so that a failure here leaves them alone.
+    ...list.value.unconfirmed.map((month) => ({
+      state: "unconfirmed" as const,
+      month,
+      into: result.unconfirmed,
+    })),
+  ];
+  let lost = false;
+  for (const { state, month, into } of pages) {
+    if (lost) {
+      into.push({ month, result: { error: "not-attempted" } });
+      continue;
+    }
+    const page = await attempt("navigation-failed", () => session[state](month));
     if ("error" in page) {
-      result.months.push({ month, result: { error: page.error } });
+      into.push({ month, result: { error: page.error } });
       // The next month opens from this page, which is not the expected one.
-      if (page.error !== "inquiry-unsupported") {
-        for (const rest of months.slice(index + 1))
-          result.months.push({ month: rest, result: { error: "not-attempted" } });
-        return result;
-      }
+      lost = page.error !== "inquiry-unsupported";
       continue;
     }
     const value = page.value;
     // The newest bill answers for today; an older one is history.
-    if (index === 0) checks.otherMethods = value.state === "empty" ? "unused" : value.otherMethods;
+    if (state === "confirmed" && month === months[0])
+      checks.otherMethods = value.state === "empty" ? "unused" : value.otherMethods;
     if (value.state === "empty") continue;
     const captured = await attempt("inquiry-unsupported", async () =>
-      captureMonth(card, month, value.view, value.total),
+      captureMonth(state, card, month, value.view, value.total),
     );
     if ("error" in captured)
-      await session.describe("month-refused", {
+      await session.describe(state === "confirmed" ? "month-refused" : "unconfirmed-refused", {
         code: captured.error,
-        refused: refusedParts(value.view),
+        refused: refusedParts(value.view, state),
       });
-    result.months.push({
+    into.push({
       month,
       result: "error" in captured ? { error: captured.error } : { body: captured.value },
     });
   }
-  const unconfirmed = await attempt("navigation-failed", async () => {
-    const answers: UsageCheckResult[] = [];
-    for (const month of list.value.unconfirmed) {
-      const answer = await session.unconfirmed(month);
-      answers.push(answer);
-      // No reader takes these lines yet: the log shows what it has to read.
-      if (answer !== "unused")
-        await session.describe("unconfirmed-" + answer.replace("_", "-"), {
-          code: "inquiry-unsupported",
-        });
-    }
-    return answers;
-  });
-  if ("value" in unconfirmed) {
-    const answers = unconfirmed.value;
-    checks.unconfirmed = answers.includes("in_use")
-      ? "in_use"
-      : answers.length > 0 && answers.every((answer) => answer === "unused")
-        ? "unused"
-        : "unreadable";
-  }
+  // Every list seen has an open month. One without could hide its lines.
+  if (list.value.unconfirmed.length)
+    checks.unread = unreadUse(result, months.slice(0, SCHEDULED_MONTHS));
   return result;
+}
+
+/** A failed unit alone does not show in the status view: a page whose content
+ * is refused has use that is not stored. An older bill does not count, because
+ * only a requested run opens it and the next daily run would take it back. */
+function unreadUse(card: CardResult, daily: string[]): UsageCheckResult {
+  const errors = [
+    ...card.months.filter(({ month }) => daily.includes(month)),
+    ...card.unconfirmed,
+  ].flatMap(({ result }) => ("error" in result ? [result.error] : []));
+  if (errors.some((error) => error === "inquiry-unsupported" || error === "total-mismatch"))
+    return "in_use";
+  return errors.length ? "unreadable" : "unused";
 }
 
 function failedCard(card: string, error: Failure): CardResult {
@@ -234,7 +248,8 @@ function failedCard(card: string, error: Failure): CardResult {
     card,
     overview: { error },
     months: [],
-    checks: { otherMethods: "unreadable", revolving: "unreadable", unconfirmed: "unreadable" },
+    unconfirmed: [],
+    checks: { otherMethods: "unreadable", revolving: "unreadable", unread: "unreadable" },
   };
 }
 
