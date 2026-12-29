@@ -20,6 +20,7 @@ import {
 } from "../src/current-captures";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { storeMemo } from "./snapshot-memo-fixture";
 import { BEFORE_RUN_LOOKUP } from "./reward-buckets-before-run";
 import { currentRewardBucketsSql, REWARD_READ_RELEASE } from "../src/rewards";
 import {
@@ -28,7 +29,6 @@ import {
   SNAPSHOT_MEMO_STALE_ERROR,
   SNAPSHOT_SELECTION_DIGEST,
   snapshotSelectionDigest,
-  STORE_SNAPSHOT_MEMO_SQL,
   type SnapshotMemberRow,
 } from "../src/snapshot-memo";
 import {
@@ -435,16 +435,6 @@ describe("the walk selects the shipped members", () => {
 });
 
 // ── The memo-backed reads ────────────────────────────────────────────────
-
-/** What the Processor's `ensureSnapshotMemo` writes, as one transaction. */
-export function storeMemo(db: Database, nowMs = 1): void {
-  db.transaction(() => {
-    db.run(STORE_SNAPSHOT_MEMO_SQL.dropStaleMembers);
-    db.run(STORE_SNAPSHOT_MEMO_SQL.dropStaleKeys);
-    db.query(STORE_SNAPSHOT_MEMO_SQL.insertKey).run(nowMs);
-    db.run(STORE_SNAPSHOT_MEMO_SQL.insertMembers);
-  })();
-}
 
 /**
  * One balance, position, valuation and (for V Point) reward claim per ok

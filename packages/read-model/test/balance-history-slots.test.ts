@@ -10,7 +10,8 @@ import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MEMO_CURRENT_SNAPSHOT, STORE_SNAPSHOT_MEMO_SQL } from "../src/snapshot-memo";
+import { storeMemo } from "./snapshot-memo-fixture";
+import { MEMO_CURRENT_SNAPSHOT } from "../src/snapshot-memo";
 import { latestBalanceCandidatesSql, positionCutSql, positionsSql } from "../src/sql";
 import { explain } from "./card-usage-plan";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
@@ -101,15 +102,6 @@ const READS: readonly Read[] = [
   POSITIONS,
   { name: "position cut", sql: (source) => positionCutSql(source), args: ["[]"] },
 ];
-
-function storeMemo(db: Database): void {
-  db.transaction(() => {
-    db.run(STORE_SNAPSHOT_MEMO_SQL.dropStaleMembers);
-    db.run(STORE_SNAPSHOT_MEMO_SQL.dropStaleKeys);
-    db.query(STORE_SNAPSHOT_MEMO_SQL.insertKey).run(1);
-    db.run(STORE_SNAPSHOT_MEMO_SQL.insertMembers);
-  })();
-}
 
 const drawn = new Set<string>();
 
