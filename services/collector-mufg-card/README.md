@@ -127,14 +127,17 @@ the unconfirmed month asks for, or a cut connection there, is only in the trace.
 
 ### The structure of a page that was not understood
 
-When a step fails, or the content of an overview or a month is refused, the run
-also writes a `collector-trace` line with `kind: "structure"`
+When a step fails, the content of an overview or a month is refused, or the
+unconfirmed month says anything but that it has no bill, the run also writes a
+`collector-trace` line with `kind: "structure"`
 ([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line)).
 It keeps the page's own words. [`structure.ts`](src/structure.ts) removes
 personal data and every number from them first.
 
 - `at` names the step, `overview-refused` or `month-refused`, and `code` the
-  failure.
+  failure. `unconfirmed-in-use` is no failure: the unconfirmed month has lines,
+  and no reader takes them yet. `unconfirmed-unreadable` is a month whose check
+  has no answer.
 - `part` is what a page function did not find as expected, such as `card`.
   `refused` counts the parts the reader refuses, such as `note` or
   `day-after-payment`. It is empty when only the parts together are refused, for

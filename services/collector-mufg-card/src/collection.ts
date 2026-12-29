@@ -71,7 +71,7 @@ export interface MemberSession {
   confirmed(month: string): Promise<MonthPage>;
   unconfirmed(month: string): Promise<UsageCheckResult>;
   /** Logs the structure of the page that is open, after its content was read
-   * and then refused. Never throws. */
+   * and then refused, or found to have no reader. Never throws. */
   describe(at: string, detail: Detail): Promise<void>;
   close(): Promise<void>;
 }
@@ -207,7 +207,15 @@ async function readCard(
   }
   const unconfirmed = await attempt("navigation-failed", async () => {
     const answers: UsageCheckResult[] = [];
-    for (const month of list.value.unconfirmed) answers.push(await session.unconfirmed(month));
+    for (const month of list.value.unconfirmed) {
+      const answer = await session.unconfirmed(month);
+      answers.push(answer);
+      // No reader takes these lines yet: the log shows what it has to read.
+      if (answer !== "unused")
+        await session.describe("unconfirmed-" + answer.replace("_", "-"), {
+          code: "inquiry-unsupported",
+        });
+    }
     return answers;
   });
   if ("value" in unconfirmed) {
