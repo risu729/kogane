@@ -1618,9 +1618,11 @@ was told that this goes around the refusal and may not work:
 `ならそれでやってみて`, "Then try it that way"). The keepalive, the sign-in and
 the collection use the VPC network binding's `fetch` (`#site` in
 `src/worker.ts`), as the SMBC Direct collector does, so the site sees the
-owner's home address. Cloudflare still makes the TLS connection. If the site
-refuses these requests too, the binding is removed again; nothing further is
-tried without the owner.
+owner's home address. Cloudflare still makes the TLS connection. The site
+accepts this: with the route live, the sign-in passed at its first try at 19:20
+UTC, and a whole-history collection at 19:25 UTC stored its files with the usual
+four partial units. If the site later refuses these requests too, nothing
+further is tried without the owner.
 
 Since then a session request answered with anything but a 2xx writes one
 `sbi_vc_refused` line (`src/refusal.ts`): which request (`keepalive`,
