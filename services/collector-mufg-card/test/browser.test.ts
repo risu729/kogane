@@ -236,7 +236,8 @@ test("one sign-in with the phone digits reads the overview, the bills and the op
         month,
         result: { body: expect.any(String) },
       })),
-      checks: { otherMethods: "unused", revolving: "unused", unconfirmed: "unused" },
+      unconfirmed: [],
+      checks: { otherMethods: "unused", revolving: "unused" },
     },
   });
   const [first] = run.card.months;
@@ -706,33 +707,51 @@ describe("a confirmed month", () => {
   });
 });
 
-test("the unconfirmed month is in use once it lists a dated line", async () => {
-  for (const [html, answer] of [
-    [detailPage("209603", { state: "未確定分" }), "in_use"],
-    [detailPage("209603", { state: "未確定分" }).replaceAll("2096/03/04", "2096/3/4"), "in_use"],
-    [detailPage("209603", { state: "未確定分", rows: "" }), "unreadable"],
-    [
-      detailPage("209603", {
-        state: "未確定分",
-        summed: true,
-        rows: summedRow(["0000", "2096/03/04", "架空ショップ", "1", ""]),
-      }),
-      "in_use",
-    ],
-  ] as const) {
+describe("the unconfirmed month", () => {
+  const state = "未確定分";
+  const read = async (html: string) => {
     months["209603"] = html;
-    const session = await member();
-    await session.overview();
-    await session.months();
-    expect(await session.unconfirmed("2096-03")).toBe(answer);
-    structures.length = 0;
-    await session.describe("unconfirmed", { code: "inquiry-unsupported" });
-    expect(structures).toMatchObject([{ found: { headings: expect.any(Array) } }]);
-    expect(JSON.stringify(structures)).toContain("未確定分");
+    const run = await collect(new Date().toISOString(), connection, () => open(), false);
+    expect(run.card.months.map(({ result }) => "body" in result)).toEqual([true, true]);
+    return run.card.unconfirmed;
+  };
+
+  test("is read like a confirmed one, in both tables", async () => {
+    const { card } = connection;
+    const [counted] = await read(detailPage("209603", { state }));
+    expect(counted!.month).toBe("2096-03");
+    expect(JSON.parse((counted!.result as { body: string }).body)).toEqual({
+      card,
+      ...monthView("2096-03", "unconfirmed"),
+    });
+    const line = summedRow(["0000", "2096/03/04", "架空ショップ", "1,200", ""]);
+    const rows = SUMMED_HOLDER + line + sumRow("1,200");
+    const [summed] = await read(
+      detailPage("209603", { state, summed: true, rows, total: "1,200円" }),
+    );
+    expect(JSON.parse((summed!.result as { body: string }).body)).toMatchObject({
+      heading: "ご利用明細の照会(未確定分)",
+      rows: [["2096/03/04", "架空ショップ", "1,200", "", "", "", "", ""]],
+    });
+    expect(structures).toEqual([]);
+  }, 60_000);
+
+  test("without a line it can read fails alone and is described", async () => {
+    const month = "2096-03";
+    expect(await read(detailPage("209603", { state, rows: "" }))).toEqual([
+      { month, result: { error: "inquiry-unsupported" } },
+    ]);
+    expect(await read(detailPage("209603", { state, total: "2,500円" }))).toEqual([
+      { month, result: { error: "total-mismatch" } },
+    ]);
+    expect(structures).toMatchObject([
+      { at: "read-unconfirmed", part: "holder" },
+      { at: "unconfirmed-refused", code: "total-mismatch", refused: {} },
+    ]);
+    expect(JSON.stringify(structures)).toContain(state);
     expect(JSON.stringify(structures)).not.toContain("架空");
-    await session.close();
-  }
-}, 60_000);
+  }, 60_000);
+});
 
 test("a browser without a tab is closed again", async () => {
   tabFails = true;

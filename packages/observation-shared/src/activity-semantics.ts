@@ -115,6 +115,14 @@ export function classifyActivity(input: {
     result.dateLabel = "利用日";
     result.statusLabel = "確定分の利用明細";
     result.reason = "お支払日と利用日は別です。利用額と月の請求額を合算しません。";
+  } else if (key === "mufg-card/mufg-card-unconfirmed-usage") {
+    result.kind = "card_activity";
+    result.label = "三菱UFJニコス 未確定明細";
+    result.amountLabel = "利用金額";
+    result.dateLabel = "利用日";
+    result.statusLabel = "未確定分の利用明細";
+    result.reason =
+      "請求が確定する前の表示で、内容が変わることがあります。確定した明細を取得すると、そちらに置き換わります。";
   } else if (key === "epos/epos-monthly-usage") {
     result.kind = "card_activity";
     result.label = "エポス カード利用履歴";

@@ -323,6 +323,7 @@ const CASES: Case[] = [
     "mercari-sales-history",
     "epos-monthly-usage",
     "mufg-card-confirmed-usage",
+    "mufg-card-unconfirmed-usage",
     "epos-payment-history",
     "sbi-domestic-cash-positions",
     "sbi-foreign-cash-positions",

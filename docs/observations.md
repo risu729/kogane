@@ -4342,3 +4342,9 @@ negative, as the page shows it. The status of such a line stays
 `reported-usage`, because the page does not say why it lowers the bill. Since
 1.0.4 a table without the payment count is read too; its lines have
 `paymentCount` `null`.
+
+Since 1.0.5 the parser `mufg-card-unconfirmed-usage` reads the month whose bill
+is not confirmed yet, which has the same tables. Its lines have the status
+`reported-unconfirmed-usage` and can still change or go. They are the same
+purchases as the confirmed lines of that payment month, so Transactions lists
+one of the two ([read model](read-model.md)), and nothing adds them to a bill.

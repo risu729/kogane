@@ -82,7 +82,6 @@ export const USAGE_CHECKS: Readonly<Record<string, readonly UsageCheck[]>> = {
   "mufg-card": [
     { check: "other-payment-method", type: "card_statement", issue: 458 },
     { check: "revolving-plan", type: "card_statement", issue: 458 },
-    { check: "unconfirmed-usage", type: "card_usage", issue: 458 },
   ],
   // An account of another kind on the registered account list.
   "mizuho-bank": [{ check: "other-accounts", type: "term_deposit", issue: 1241 }],
@@ -135,8 +134,10 @@ export const WITHOUT_USAGE_CHECK: Readonly<
     position: "in_use",
     reward_balance: "in_use",
   },
-  // Files exist for every bill, and the owner holds points.
+  // Files exist for every bill, and the owner holds points. A usage line of an
+  // unread kind already leaves its month's unit failed, which the status view shows.
   "mufg-card": {
+    card_usage: "in_use",
     document: "in_use",
     reward_balance: "in_use",
     reward_activity: "in_use",

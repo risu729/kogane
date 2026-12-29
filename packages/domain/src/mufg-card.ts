@@ -124,13 +124,22 @@ function usage(value: unknown, scheduledOn: string, counted: boolean) {
   return { usedOn, place, amount: yen(amount!, ""), note: note!.replace(/^０/u, "") || null };
 }
 
+/** Whether the provider can still change a month's lines. */
+export type MufgCardMonthState = "confirmed" | "unconfirmed";
+export const MUFG_CARD_MONTH_HEADINGS: Readonly<Record<MufgCardMonthState, string>> = {
+  confirmed: "ご利用明細の照会(確定分)",
+  unconfirmed: "ご利用明細の照会(未確定分)",
+};
+
 // Two domestic layouts are understood: with the payment count of each line, and
 // without. The browser removes the structural cardholder separator, and from the
 // second layout also the card of each line and the line that adds them up.
-// A different heading or incomplete body cannot prove an empty month.
-export function readMufgCardDetail(value: unknown) {
+// A different heading or incomplete body cannot prove an empty month. The page
+// of the unconfirmed month has the same tables under its own heading, so the
+// caller says which of the two it expects.
+export function readMufgCardDetail(value: unknown, state: MufgCardMonthState) {
   const data = exact(value, ["card", "heading", "payment", "section", "headers", "rows"]);
-  check(data.heading === "ご利用明細の照会(確定分)" && data.section === "ご利用明細");
+  check(data.heading === MUFG_CARD_MONTH_HEADINGS[state] && data.section === "ご利用明細");
   const [label, day] = cells(data.payment, 2);
   check(label === "お支払日");
   const scheduledOn = date(day);

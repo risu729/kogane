@@ -2312,6 +2312,17 @@
         }
       ],
       "sha256": "03bbe2068c626346514da17e44890fd528610a0c9ab6b38668bca6cd65d1567d"
+    },
+    {
+      "file": "0196_mufg_card_unconfirmed_usage.sql",
+      "statementCount": 1,
+      "insertStatements": [
+        {
+          "table": "dataset_snapshot_policies",
+          "kind": "seed-or-backfill"
+        }
+      ],
+      "sha256": "ed60d5b03eced8ab0557ffad12e642a6f5daf69e154031a8540e05c910291e0e"
     }
   ],
   "tables": [
@@ -25582,7 +25593,8 @@
       "0190_vpass_benefit_progress.sql",
       "0191_drop_release_candidates.sql",
       "0193_wester_points_history.sql",
-      "0195_mufg_card_schedules.sql"
+      "0195_mufg_card_schedules.sql",
+      "0196_mufg_card_unconfirmed_usage.sql"
     ],
     "schemaSha256": "20c1e82ce62114bdbf042a1446158da91c37c8aa890fe915393ad8bf6ed3eba9"
   }

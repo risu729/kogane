@@ -33,7 +33,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/moppy.ts":
       "08a52e90c11a9199d665eea2104282dab2c027d4286321858640e2f5699b4f0a",
     "packages/domain/src/mufg-card.ts":
-      "96e759e97990cae2d6b67e6a1cba57675299156d26b46e9bbd49a8ad9d2fca57",
+      "f5678331198d5ef91ae37b00704e5db215f821c6eaa1e103352be7af008d7034",
     "packages/domain/src/myjcb-amounts.ts":
       "072dc5fc2570fc8257343d85d53e93cf9fa9036f61a1648390a8d8845303ea3e",
     "packages/domain/src/myjcb-debit-page.ts":
@@ -125,7 +125,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/moppy.ts":
       "a1f0025217b1e055f8f4829509b65fb24f1f8eb85ccde079fb1e4ac6417d12f5",
     "poc/observation-pipeline/src/parsers/mufg-card.ts":
-      "cd5f2aa7d2787ac9d54b5558dd68387db16c4c1ac85dd20dfed596bd7fa31bee",
+      "26d1df34e14e859c218e5819c4b4cd0e77ac11918dd0246196fa6d492b0f2687",
     "poc/observation-pipeline/src/parsers/myjcb-debit.ts":
       "c55431525a42a27280dbf5c0d907118a0e673fdde627f60d144c1794c1cbca91",
     "poc/observation-pipeline/src/parsers/myjcb-documents.ts":
@@ -611,8 +611,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-billing-overview": {
-      version: "1.0.4",
-      codeDigest: "7400131e86d0bbfc71a8f1c3791fdbbd51b488c1db6c3348902bdbf3bdc851d5",
+      version: "1.0.5",
+      codeDigest: "f1c6c53a8c37b0865aa4f8352c717b3ee67d8e0b8d34534f343a222be5bcc39a",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
@@ -629,8 +629,26 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "mufg-card-confirmed-usage": {
-      version: "1.0.4",
-      codeDigest: "7400131e86d0bbfc71a8f1c3791fdbbd51b488c1db6c3348902bdbf3bdc851d5",
+      version: "1.0.5",
+      codeDigest: "f1c6c53a8c37b0865aa4f8352c717b3ee67d8e0b8d34534f343a222be5bcc39a",
+      sources: [
+        "packages/domain/src/coverage.ts",
+        "packages/domain/src/guards.ts",
+        "packages/domain/src/mufg-card.ts",
+        "packages/domain/src/time.ts",
+        "packages/domain/src/values.ts",
+        "packages/observation-shared/src/normalized-decimal.ts",
+        "poc/observation-pipeline/src/money.ts",
+        "poc/observation-pipeline/src/parsers/coverage.ts",
+        "poc/observation-pipeline/src/parsers/mufg-card.ts",
+        "poc/observation-pipeline/src/parsers/sbi-strict.ts",
+        "poc/observation-pipeline/src/parsers/util.ts",
+        "poc/observation-pipeline/src/types.ts",
+      ],
+    },
+    "mufg-card-unconfirmed-usage": {
+      version: "1.0.5",
+      codeDigest: "f1c6c53a8c37b0865aa4f8352c717b3ee67d8e0b8d34534f343a222be5bcc39a",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

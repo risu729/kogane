@@ -83,18 +83,21 @@ UTF-8 JSON with role `sanitized_provider_capture`, in the
 parsers read. The terminal is written last, under `runs/mufg-card/`, by producer
 `collector-mufg-card`.
 
-| Unit                        | Artifact                         | Dataset            |
-| --------------------------- | -------------------------------- | ------------------ |
-| `overview:{alias}`          | `overview/{alias}.json`          | `billing-overview` |
-| `confirmed:{alias}:YYYY-MM` | `confirmed/{alias}/YYYY-MM.json` | `confirmed-usage`  |
+| Unit                          | Artifact                           | Dataset             |
+| ----------------------------- | ---------------------------------- | ------------------- |
+| `overview:{alias}`            | `overview/{alias}.json`            | `billing-overview`  |
+| `confirmed:{alias}:YYYY-MM`   | `confirmed/{alias}/YYYY-MM.json`   | `confirmed-usage`   |
+| `unconfirmed:{alias}:YYYY-MM` | `unconfirmed/{alias}/YYYY-MM.json` | `unconfirmed-usage` |
 
-A month the page says has no bill has no unit. The card's name, its number, the
+`unconfirmed` is the month whose bill the provider has not confirmed yet. It is
+read last, so its failure leaves the bills alone. A month the page says has no
+bill has no unit. The card's name, its number, the
 cardholder's name and the bank never leave the page. A month is stored only when
 its lines add up to `当月ご請求額`, so a line shown elsewhere is noticed.
 
 ## What a run says about data it does not store
 
-Each run adds three
+Each run adds two
 [usage checks](../../docs/collection.md#usage-checks-adr-0152) per card, with
 the alias as scope:
 
@@ -102,10 +105,8 @@ the alias as scope:
 | ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ |
 | `other-payment-method` | In the newest confirmed bill only `通常払い` has a name or an amount, or no bill    | Another method's row is filled       |
 | `revolving-plan`       | `登録型リボ「楽Ｐａｙ」` shows `未登録`                                             | It shows that the plan is registered |
-| `unconfirmed-usage`    | The unconfirmed month says `ご請求はございません。`                                 | It lists a dated line                |
 
-Anything else is `unreadable`. A check never fails a unit. A verification that
-the unconfirmed month asks for, or a cut connection there, is only in the trace.
+Anything else is `unreadable`. A check never fails a unit.
 
 ## What a failed unit says
 
@@ -127,18 +128,14 @@ the unconfirmed month asks for, or a cut connection there, is only in the trace.
 
 ### The structure of a page that was not understood
 
-When a step fails, the content of an overview or a month is refused, or the
-unconfirmed month says anything but that it has no bill, the run also writes a
-`collector-trace` line with `kind: "structure"`
+When a step fails, or the content of an overview or a month is refused, the run
+also writes a `collector-trace` line with `kind: "structure"`
 ([ADR 0148](../../docs/adr/0148-mufg-card.md#amendment-2026-12-26-personal-data-is-removed-from-the-structure-line)).
 It keeps the page's own words. [`structure.ts`](src/structure.ts) removes
 personal data and every number from them first.
 
-- `at` names the step, `overview-refused` or `month-refused`, and `code` the
-  failure. `unconfirmed-in-use` is no failure: the unconfirmed month has lines,
-  and no reader takes them yet. `unconfirmed-unreadable` is a month whose check
-  has no answer. Both have the code `inquiry-unsupported`, and no unit fails for
-  them.
+- `at` names the step, or `overview-refused`, `month-refused` or
+  `unconfirmed-refused`, and `code` the failure.
 - `part` is what a page function did not find as expected, such as `card`.
   `refused` counts the parts the reader refuses, such as `note` or
   `day-after-payment`. It is empty when only the parts together are refused, for

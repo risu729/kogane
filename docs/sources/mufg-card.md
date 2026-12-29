@@ -9,6 +9,27 @@
 Initial research used public information on 2026-08-26. The member checks
 below supersede its unverified sign-in and statement display assumptions.
 
+## 2026-12-29 UTC — the unconfirmed month in use
+
+One requested run at 05:55 UTC opened the unconfirmed month of a login that has
+lines there, and logged its structure without values:
+
+- The heading is `ご利用明細の照会(未確定分)`. Everything a confirmed month has
+  is there in the same tables: `お支払日`, `当月お支払合計額` and
+  `当月ご請求額`, the split by payment method, the usage table with both header
+  rows, and the cardholder line on top.
+- The lines have a day, a shop, a payment count and an amount. One has a `-` in
+  front of its amount. No overseas cell and no note was filled.
+- One section is new, `リボ払いのご案内` above the bill, with a table of the
+  revolving course.
+- The page says that the bill can differ from it, because of changes after its
+  date of issue.
+
+Whether its lines add up to `当月ご請求額` can't be seen in the log. The reader
+of the
+[amendment of 2026-12-29](../adr/0148-mufg-card.md#amendment-2026-12-29-the-usage-of-the-unconfirmed-month)
+requires it.
+
 ## 2026-12-28 UTC — a usage table without a payment count
 
 One requested run at 01:45 UTC opened every month of the third login. The
@@ -287,6 +308,10 @@ from the notes or overseas cells: the reader refuses a month with any overseas
 text, or with a note that is neither blank nor a month label such as `０１月分`.
 An amount can have a `-` in front.
 Leave out only the cardholder separator.
+
+`unconfirmed/{alias}/YYYY-MM.json` in unit `unconfirmed:{alias}:YYYY-MM`,
+dataset `unconfirmed-usage`, is the same for the month whose bill is not
+confirmed yet. Only its heading differs: `ご利用明細の照会(未確定分)`.
 
 A table without the payment count has eight cells for each line. Leave out its
 column `ご利用者` and its last line, the sum:

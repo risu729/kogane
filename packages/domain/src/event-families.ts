@@ -412,6 +412,15 @@ export const TRANSACTION_FAMILY_REGISTRY: readonly TransactionFamilyEntry[] = [
     families: [unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved")],
   },
   {
+    sourceId: "mufg-card",
+    parserName: "mufg-card-unconfirmed-usage",
+    observationKinds: ["transaction"],
+    identity: identity("fingerprint_occurrence", "identityOrigin", "fingerprint"),
+    statuses: { kind: "closed", values: ["reported-unconfirmed-usage"] },
+    providerLinks: NO_LINK,
+    families: [unsupported("card-purchase", "identity_fingerprint_only", "semantics_unobserved")],
+  },
+  {
     sourceId: "myjcb",
     parserName: "myjcb-credit-ledger",
     observationKinds: ["transaction"],

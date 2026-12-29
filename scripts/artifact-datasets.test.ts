@@ -143,6 +143,14 @@ const SAMPLES: readonly Sample[] = [
     unitKey: "confirmed:card-syntheticfixture:2099-01",
   },
   {
+    source: "mufg-card",
+    artifactKey: "unconfirmed/card-syntheticfixture/2099-01.json",
+    role: "sanitized_provider_capture",
+    mediaType: json,
+    dataset: "unconfirmed-usage",
+    unitKey: "unconfirmed:card-syntheticfixture:2099-01",
+  },
+  {
     source: "epos",
     artifactKey: "usage/2099-01.json",
     role: "sanitized_provider_capture",
@@ -959,7 +967,7 @@ const REQUIRED_DATASETS: Readonly<Record<string, readonly string[]>> = {
   ponta: ["balance"],
   "global-pass": ["globalpass-activity"],
   "mobile-suica": ["sf-history"],
-  "mufg-card": ["billing-overview", "confirmed-usage"],
+  "mufg-card": ["billing-overview", "confirmed-usage", "unconfirmed-usage"],
   "moneyforward-me": ["accounts-index", "account-detail", "monthly-transactions"],
   myjcb: [
     "jpoint-history",

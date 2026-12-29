@@ -2,10 +2,20 @@ import fc from "fast-check";
 import { expect, test } from "vitest";
 import type { ArtifactMeta, Parser } from "../src/types.ts";
 import { PARSERS } from "../src/parsers/registry.ts";
-import { mufgCardOverview, mufgCardConfirmedUsage } from "../src/parsers/mufg-card.ts";
-import { cardOverview, confirmedUsage, testCard } from "./mufg-card-fixture.ts";
+import {
+  mufgCardOverview,
+  mufgCardConfirmedUsage,
+  mufgCardUnconfirmedUsage,
+} from "../src/parsers/mufg-card.ts";
+import { cardOverview, confirmedUsage, testCard, unconfirmedUsage } from "./mufg-card-fixture.ts";
 import { resolveMetric } from "../../domain/src/metrics.ts";
 
+const month = (state: string, period: string) => ({
+  dataset: state + "-usage",
+  artifactKey: state + "/" + testCard + "/" + period + ".json",
+  fetchUnitKey: state + ":" + testCard + ":" + period,
+  period,
+});
 function artifact(parser: Parser): ArtifactMeta {
   return {
     sourceId: "mufg-card",
@@ -22,12 +32,9 @@ function artifact(parser: Parser): ArtifactMeta {
           artifactKey: "overview/" + testCard + ".json",
           fetchUnitKey: "overview:" + testCard,
         }
-      : {
-          dataset: "confirmed-usage",
-          artifactKey: "confirmed/" + testCard + "/2096-02.json",
-          fetchUnitKey: "confirmed:" + testCard + ":2096-02",
-          period: "2096-02",
-        }),
+      : parser === mufgCardConfirmedUsage
+        ? month("confirmed", "2096-02")
+        : month("unconfirmed", "2096-03")),
   };
 }
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
@@ -171,10 +178,29 @@ test("MUFG spellings and layouts preserve exact yen, coverage and occurrence ide
   );
 });
 
-test("both parsers bind the card, dataset and period to their unit and refuse stray fields", () => {
+test("the unconfirmed month has the lines of a confirmed one under a status of its own", () => {
+  const data = unconfirmedUsage();
+  const open = (value: unknown, meta = artifact(mufgCardUnconfirmedUsage)) =>
+    mufgCardUnconfirmedUsage.parse(encode(value), meta).observations;
+  const rows = open(data);
+  // Once confirmed, the same month has the same ids: only the status differs.
+  const confirmed = mufgCardConfirmedUsage.parse(
+    encode({ ...data, heading: confirmedUsage().heading }),
+    { ...artifact(mufgCardConfirmedUsage), ...month("confirmed", "2096-03") },
+  ).observations;
+  expect(rows).toHaveLength(2);
+  expect(rows).toEqual(confirmed.map((row) => ({ ...row, status: "reported-unconfirmed-usage" })));
+  // Neither page is read as the other one.
+  expect(() => open({ ...data, heading: confirmedUsage().heading })).toThrow();
+  expect(() => usage({ ...confirmedUsage(), heading: data.heading })).toThrow();
+  expect(() => open({ ...data, rows: [] })).toThrow();
+});
+
+test("the parsers bind the card, dataset and period to their unit and refuse stray fields", () => {
   for (const [parser, data] of [
     [mufgCardOverview, cardOverview()],
     [mufgCardConfirmedUsage, confirmedUsage()],
+    [mufgCardUnconfirmedUsage, unconfirmedUsage()],
   ] as const) {
     const meta = artifact(parser);
     expect(PARSERS.filter((p) => p.accepts(meta))).toEqual([parser]);

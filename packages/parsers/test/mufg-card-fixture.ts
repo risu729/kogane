@@ -15,6 +15,15 @@ export function cardOverview() {
   };
 }
 
+/** The same lines a month later, before their bill is confirmed. */
+export function unconfirmedUsage() {
+  return {
+    ...confirmedUsage(),
+    heading: "ご利用明細の照会(未確定分)",
+    payment: ["お支払日", "2096年03月09日"],
+  };
+}
+
 export function confirmedUsage() {
   return {
     card: testCard,

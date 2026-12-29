@@ -383,33 +383,7 @@ export function monthForm(month: string | null): { months: string[]; selected: s
   return selected ? { months, selected } : null;
 }
 
-/** Whether the unconfirmed month shows use: the page says there is no bill,
- * or it has a usage table with a dated line. */
-export function unconfirmedUse(month: string): "unused" | "in_use" | "unreadable" {
-  const [year, number] = month.split("-");
-  if (
-    Array.from(document.querySelectorAll<HTMLElement>(".box-red")).some((box) => {
-      const said = /^(\d{4})年(\d{1,2})月のご請求はございません。$/u.exec(
-        box.innerText.replace(/\s+/gu, ""),
-      );
-      return said?.[1] === year && Number(said?.[2]) === Number(number);
-    })
-  )
-    return "unused";
-  return Array.from(document.querySelectorAll("table")).some(
-    (table) =>
-      Array.from(table.rows[0]?.cells ?? [])
-        .slice(0, 2)
-        .some((label) => label.tagName === "TH" && label.innerText.trim() === "ご利用日") &&
-      Array.from(table.querySelectorAll("td")).some((value) =>
-        /^\d{4}\/\d{1,2}\/\d{1,2}$/u.test(value.innerText.trim()),
-      ),
-  )
-    ? "in_use"
-    : "unreadable";
-}
-
-/** One confirmed month: the usage table without its cardholder line, the card
+/** One month, confirmed or not: the usage table without its cardholder line, the card
  * of each line and the line that adds them up, the billed total, and whether
  * another payment method than `通常払い` is billed. */
 export function readMonth(month: string): unknown {

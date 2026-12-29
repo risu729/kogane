@@ -57,12 +57,20 @@ function entries(card: CardResult): Entry[] {
           },
         ]
       : []),
-    ...card.months.map(({ month, result }) => ({
-      unitKey: "confirmed:" + card.card + ":" + month,
-      artifactKey: "confirmed/" + card.card + "/" + month + ".json",
-      result,
-      check: (body: string) => same(captureMonth(card.card, month, JSON.parse(body)), body),
-    })),
+    ...(
+      [
+        ["confirmed", card.months],
+        ["unconfirmed", card.unconfirmed],
+      ] as const
+    ).flatMap(([state, months]) =>
+      months.map(({ month, result }) => ({
+        unitKey: state + ":" + card.card + ":" + month,
+        artifactKey: state + "/" + card.card + "/" + month + ".json",
+        result,
+        check: (body: string) =>
+          same(captureMonth(state, card.card, month, JSON.parse(body)), body),
+      })),
+    ),
   ];
 }
 
@@ -133,7 +141,6 @@ export async function mufgCardRunPlan(input: MufgCardRun): Promise<PersistRunPla
         ...(read ? [read.card] : []).flatMap(({ card, checks }) => [
           usageCheckReport("other-payment-method", checks.otherMethods, card),
           usageCheckReport("revolving-plan", checks.revolving, card),
-          usageCheckReport("unconfirmed-usage", checks.unconfirmed, card),
         ]),
         ...(read?.closeFailed
           ? [

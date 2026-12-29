@@ -521,18 +521,21 @@ export const METRIC_REGISTRY: readonly RegistryEntry[] = [
     },
   }),
 
-  entry([transaction("mufg-card", "mufg-card-confirmed-usage")], {
-    metricId: "mufg-card.confirmed-usage",
-    measurementKind: "flow",
-    subjectKind: "account",
-    unitDimension: "currency",
-    signMeaning: "provider-sign",
-    timeBasis: "event-reported",
-    aggregationRule: "non-additive",
-    overlapGroup: "mufg-card:card",
-    sourceAuthority: "provider-reported",
-    legacyActivity: { kind: "card_activity" },
-  }),
+  // A month's unconfirmed lines are the confirmed ones of a later day.
+  ...(["confirmed", "unconfirmed"] as const).map((state) =>
+    entry([transaction("mufg-card", "mufg-card-" + state + "-usage")], {
+      metricId: "mufg-card." + state + "-usage",
+      measurementKind: "flow",
+      subjectKind: "account",
+      unitDimension: "currency",
+      signMeaning: "provider-sign",
+      timeBasis: "event-reported",
+      aggregationRule: "non-additive",
+      overlapGroup: "mufg-card:card",
+      sourceAuthority: "provider-reported",
+      legacyActivity: { kind: "card_activity" },
+    }),
+  ),
   // EPOS screens overlap. Each amount retains its own unit and role (ADR 0141).
   ...(["current", "next"] as const).map((slot) =>
     entry([balance("epos", "epos-payments", ["displayed_" + slot + "_payment_yen"])], {

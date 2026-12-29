@@ -263,6 +263,7 @@ const CLAIMS: Record<string, Record<string, Expectation>> = {
   "epos-payments": { "complete-rows": complete(2) },
   "mufg-card-billing-overview": { "complete-rows": complete(3) },
   "mufg-card-confirmed-usage": { "complete-rows": complete(2) },
+  "mufg-card-unconfirmed-usage": { "complete-rows": complete(2) },
   "epos-payment-history": { "complete-rows": complete(2) },
   "epos-points": { "complete-rows": complete(1) },
   "epos-prepaid-balance": { "complete-rows": complete(1) },

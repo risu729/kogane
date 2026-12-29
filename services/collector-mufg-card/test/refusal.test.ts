@@ -7,6 +7,12 @@ test("a view the readers accept has no refused part", () => {
   expect(refusedParts(overviewView())).toEqual({});
 });
 
+test("the unconfirmed month is tried under its own heading", () => {
+  const view = monthView("2096-03", "unconfirmed");
+  expect(refusedParts(view, "unconfirmed")).toEqual({});
+  expect(refusedParts(view, "confirmed")).toEqual({ heading: 1 });
+});
+
 test("each refused part of a month is named once per line", () => {
   const { rows, ...rest } = monthView();
   const [line] = rows as [string[]];

@@ -155,7 +155,7 @@ Shinsei's writer admits a row only when that row records its origin (parser
 | `prepaid-notification`       | unsupported | `v-point-pay-notification-event`                                                                                                                                                                                                                 | `no_event_writer`, `identity_evidence_digest`, `semantics_unobserved`                                                                                                              |
 | `marketplace-sale` | unsupported | `mercari-sales-history` | `no_event_writer`, `identity_fingerprint_only`, `writer_guard_pending` |
 | `merchant-purchase` | unsupported | `smart-ex-usage-history` | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `writer_guard_pending` |
-| `card-purchase`              | supported   | `epos-monthly-usage`, `global-pass-activity`, `mufg-card-confirmed-usage`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
+| `card-purchase`              | supported   | `epos-monthly-usage`, `global-pass-activity`, `mufg-card-confirmed-usage`, `mufg-card-unconfirmed-usage`, `myjcb-credit-ledger` (writer), `myjcb-debit-ledger`, `sony-bank-wallet-history`, `vpass-statement-page` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated`, `semantics_unobserved`                                                                                   |
 | `card-settlement`            | supported   | `epos-payment-history`, `sbi-shinsei-savings-activity` (writer), `sbi-shinsei-top-balances-and-activity` (writer), `smbc-direct-transactions` (writer) | `no_event_writer`, `identity_fingerprint_only`, `counterpart_not_stated` |
 
 The reasons, all closed:
@@ -2067,8 +2067,11 @@ refunds against a statement have no model.
 
 ## My Digital Connect purchase evidence
 
-[ADR 0148](adr/0148-mufg-card.md) adds confirmed usage to the
-unsupported card purchases in registry v7. A line counts one payment, or says no
+[ADR 0148](adr/0148-mufg-card.md) adds confirmed usage, and since
+2026-12-29 the usage of the unconfirmed month, to the
+unsupported card purchases in registry v7. Both state the same purchase, and
+Transactions lists only one of them
+([read model](read-model.md)). A line counts one payment, or says no
 count (`paymentCount` is `null`). Two equal rows at the same
 shop on the same day remain distinct inside one capture. The occurrence
 counter proves no cross-source identity. Neither the item nor the payment

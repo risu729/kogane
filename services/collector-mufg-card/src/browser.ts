@@ -1,5 +1,4 @@
 import puppeteer, { type BrowserWorker, type Page, type CDPEvents } from "@cloudflare/puppeteer";
-import type { UsageCheckResult } from "../../../packages/collection/src/usage-check";
 import type { createTrace } from "../../../packages/collector-diagnostics/src/trace";
 import {
   MufgCardFailure,
@@ -23,7 +22,6 @@ import {
   readMonth,
   readOverview,
   signInState,
-  unconfirmedUse,
 } from "./page";
 import { describeOutline, fromMarkup, HOSTS } from "./structure";
 
@@ -346,6 +344,14 @@ export async function openSession(
       if (form?.selected === month) return;
       await openMonth(page, async () => (await page.evaluate(monthForm, month)) !== null, month);
     };
+    const billOf = async (name: string, month: string) => {
+      await read("open-" + name, "navigation-failed", () => toMonth(month));
+      return read(
+        "read-" + name,
+        "inquiry-unsupported",
+        async () => (await page.evaluate(readMonth, month)) as MonthPage,
+      );
+    };
     return {
       async signIn() {
         const attempt = (name: string, code: Failure, task: () => Promise<void>) =>
@@ -388,20 +394,8 @@ export async function openSession(
           const newest = months.indexOf(selected);
           return { unconfirmed: months.slice(0, newest), confirmed: months.slice(newest) };
         }),
-      async confirmed(month) {
-        await read("open-month", "navigation-failed", () => toMonth(month));
-        return read(
-          "read-month",
-          "inquiry-unsupported",
-          async () => (await page.evaluate(readMonth, month)) as MonthPage,
-        );
-      },
-      async unconfirmed(month): Promise<UsageCheckResult> {
-        await read("open-unconfirmed", "navigation-failed", () => toMonth(month));
-        return read("read-unconfirmed", "inquiry-unsupported", () =>
-          page.evaluate(unconfirmedUse, month),
-        );
-      },
+      confirmed: (month) => billOf("month", month),
+      unconfirmed: (month) => billOf("unconfirmed", month),
       describe,
       close,
     };
