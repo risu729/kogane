@@ -3,6 +3,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
+import { BALANCE_PROJECTION_RELEASE } from "../../../packages/read-model/src/index.ts";
 import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
 import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
 import { snapshot } from "../../collector-st-george/test/fixture.ts";
@@ -49,7 +50,7 @@ test("St.George transaction history does not age the same snapshot's two balance
     expect(candidate.coverage.completeness).toBe("complete");
     expect(candidate.freshness).toEqual({ state: "current", reasonCode: null });
   }
-  expect(result.captured.input.content.manifest.projectionRelease).toBe("balance-projection-v3");
+  expect(result.captured.input.content.manifest.projectionRelease).toBe(BALANCE_PROJECTION_RELEASE);
   const published = await runBalanceProjection(env);
   expect(published.status).toBe("complete");
   expect(
