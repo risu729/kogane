@@ -177,7 +177,7 @@ for (const seed of seeds(1, 24)) {
     const changes = history(random);
     const rows = revisions(changes);
     for (let cut = 1; cut <= changes.length; cut++) {
-      const previous = Math.max(1, cut - 1);
+      const previous = cut - 1;
       const book = bookAt(changes, cut);
       const baseline = bookAt(changes, previous);
       const set = eventSet(shuffled(random, rows));
