@@ -671,6 +671,9 @@ describe("the protocol", () => {
 });
 
 describe("EPOS Net and MoneyForward's planned updates", () => {
+  // This group's afterEach closes SQLite before the outer hooks run.
+  // Wait for its case here, before registering that cleanup.
+  const test = settledTest();
   const text = "ログイン日時：2026年12月11日 06:00";
   const epos = {
     from: "info@01epos.jp",
