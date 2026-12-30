@@ -54,15 +54,13 @@ export function splitSql(sql: string): string[] {
 }
 
 export function layerBMigrations(): string[] {
-  return (
-    readdirSync(migrationDir)
-      // Production-only Layer A data cleanup is covered against the full schema.
-      .filter(
-        (name) =>
-          name.endsWith(".sql") && name >= "0017" && name !== "0043_remove_synthetic_bootstrap.sql",
-      )
-      .sort()
-  );
+  return readdirSync(migrationDir)
+    // Production-only Layer A data cleanup is covered against the full schema.
+    .filter(
+      (name) =>
+        name.endsWith(".sql") && name >= "0017" && name !== "0043_remove_synthetic_bootstrap.sql",
+    )
+    .sort();
 }
 
 /** The scripts of a harness store: Layer A, then `migrations` in order. */
