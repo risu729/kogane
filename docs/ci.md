@@ -110,16 +110,17 @@ mise run dry-run                      # every validated Worker configuration
 
 Local `checks` composes `ci:workspaces` and `dry-run` in one native graph.
 `ci:workspaces` includes `ci:root` and every workspace `ci` task. The complete
-processor suite runs `bun test --parallel` over every file. Shared type/client
+processor suite runs every file with half the available CPUs as Bun workers,
+rounded up. Shared type/client
 preparation runs once; Docker-building dry-run bodies wait for selected
 workspace checks. Standalone deployment validation does not select CI tests:
 native `wait_for` only orders tasks already selected.
 
 The heavy suites are `services/app`, `apps/web`,
 `experiments/observation-pipeline-local`, `packages/application`,
-`packages/read-model`, `packages/storage-d1` and the processor. Each starts one
-worker per CPU, so `wait_for` runs them one after another in that order when a
-graph selects several. A failed suite does not stop the next one.
+`packages/read-model`, `packages/storage-d1` and the processor. Each can occupy
+every CPU, so `wait_for` runs them one after another in that order when a graph
+selects several. A failed suite does not stop the next one.
 
 Hosted CI uses seven validation runners:
 
@@ -137,11 +138,13 @@ There are no changed-path filters, test-name selectors, retries or new test
 exclusions. [ADR 0038](adr/0038-shared-verification-preparation.md) records why
 a pull request does not run only the tests its diff affects.
 
-`bun test --parallel` runs the test files of one suite in one worker process per
-CPU, each with its workspace's preload. A hosted processor shard runs two
-workers instead: each also drives a workerd process, and with four one
-case took 4.9 s of its default 5 s deadline. The cases of one file still run one
-after another. Bun collects one coverage report over all workers.
+`bun test --parallel` defaults to one file worker per CPU, each with its
+workspace's preload. Each Processor worker also drives a workerd process.
+With four workers on four CPUs one hosted case took 4.9 s of its default 5 s
+deadline, and local PRESTIA cases exceeded it. Hosted Processor shards run two
+workers. The complete local Processor task uses `ceil(num_cpus() / 2)`, so on
+four CPUs it also uses two workers. The cases of one file still run one after
+another. Bun collects one coverage report over all workers.
 
 `--parallel` implies `--isolate`: every file gets a fresh global and module
 registry, so a file cannot depend on another file having run before it, and a

@@ -11,7 +11,7 @@ depends = ["//services/processor:types"]
 run = "./node_modules/.bin/tsc --noEmit"
 
 [tasks."test"]
-description = "Run every processor test, one file per CPU at a time."
+description = "Run every processor test, sharing the CPUs between Bun and workerd."
 depends = ["//services/processor:types"]
 # One heavy suite at a time: each already uses every CPU (docs/ci.md).
 wait_for = [
@@ -22,7 +22,9 @@ wait_for = [
   "//packages/read-model:test",
   "//packages/storage-d1:test",
 ]
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --no-isolate"
+# Each file worker also drives workerd. Round up so a single CPU gets one
+# worker and a four-CPU machine gets the same two workers as a hosted shard.
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel={{ ((num_cpus() | int) / 2) | round(method='ceil') | int }} --no-isolate"
 
 # Two workers on the four hosted CPUs: each also drives a workerd process, and
 # a case beside more of them ran close to its unchanged deadline (docs/ci.md).

@@ -119,7 +119,7 @@ test(
     }
     expect([...combined].sort()).toEqual(full);
     expect(byName.get("//services/processor:test")?.run).toEqual([
-      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --no-isolate",
+      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel={{ ((num_cpus() | int) / 2) | round(method='ceil') | int }} --no-isolate",
     ]);
 
     // A file that shares one workerd or Chromium across its cases declares them
@@ -204,10 +204,10 @@ test("${file}", async () => {
         'throw new Error("excluded file ran");\n',
       );
     }
-    // The suites run with `--parallel`; each file still runs exactly once.
+    // Exercise the same worker count as a hosted shard and a four-CPU local run.
     const discovered = (args: string[]) =>
       [
-        ...native(["bun", "test", "--parallel", "--no-isolate", ...args], directory).matchAll(
+        ...native(["bun", "test", "--parallel=2", "--no-isolate", ...args], directory).matchAll(
           /FILE=([^\s]+)/gu,
         ),
       ]
@@ -219,7 +219,7 @@ test("${file}", async () => {
     for (const shard of shards) expect(shard.length).toBeGreaterThan(0);
     // Every file once: none missing, none in two shards.
     expect(shards.flat().sort()).toEqual(files);
-    const empty = Bun.spawnSync(["bun", "test", "--parallel", "--no-isolate", "--shard=33/33"], {
+    const empty = Bun.spawnSync(["bun", "test", "--parallel=2", "--no-isolate", "--shard=33/33"], {
       cwd: directory,
       timeout: 10_000,
       killSignal: "SIGKILL",
