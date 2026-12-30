@@ -139,7 +139,11 @@ function eachState(seed: number, check: (db: Database) => void): void {
         .run(
           id,
           pick(["synthetic:a", "synthetic:b"]),
-          pick(["balance", "credit_statement_payment_amount"]),
+          pick(
+            shape.parser === "mobile-suica-sf-history"
+              ? ["balance", "sf_balance_after_transaction"]
+              : ["balance", "credit_statement_payment_amount"],
+          ),
           s.id(),
           pick(["JPY", "USD"]),
           asOf,
@@ -405,17 +409,19 @@ test("the starts walk by key and build no automatic index over an observation or
   expect(balances).toContain(
     "SEARCH capture USING COVERING INDEX idx_fetch_artifacts_source_dataset_capture (source_id=? AND dataset=? AND <expr>>?)",
   );
+  expect(balances).toContain("SEARCH bill_row USING INDEX idx_bal_obs_parse_run (parse_run_id=?)");
   expect(balances).toContain(
-    "SEARCH capture_row USING INDEX idx_bal_obs_parse_run (parse_run_id=?)",
+    "SEARCH sf USING COVERING INDEX idx_fetch_artifacts_source_dataset_capture (source_id=? AND dataset=?)",
   );
+  expect(balances).toContain("SEARCH movement USING INDEX idx_bal_obs_parse_run (parse_run_id=?)");
   for (const read of READS)
     expect(
       steps(read).filter(
         (step) =>
-          /^SEARCH (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|capture_row|published) USING AUTOMATIC /u.test(
+          /^SEARCH (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|bill_row|published|sf|last_day|movement|publication) USING AUTOMATIC /u.test(
             step,
           ) ||
-          /^SCAN (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|capture_row|published)\b/u.test(
+          /^SCAN (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|bill_row|published|sf|last_day|movement|publication)\b/u.test(
             step,
           ),
       ),

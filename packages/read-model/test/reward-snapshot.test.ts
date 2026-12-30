@@ -552,10 +552,18 @@ test("both reads reach claims by programme, slot or parse, never by scanning the
       expect(steps).toContain(
         "SEARCH c USING INDEX reward_bucket_claims_v2_parse_run (parse_run_id=?)",
       );
+      expect(steps).toContain(
+        "SEARCH capture USING COVERING INDEX idx_fetch_artifacts_source_dataset_capture (source_id=? AND dataset=?)",
+      );
+      expect(steps).toContain(
+        "SEARCH movement USING INDEX reward_bucket_claims_v2_parse_run (parse_run_id=?)",
+      );
       expect(steps).toContain("SEARCH c USING INTEGER PRIMARY KEY (rowid=?)");
       expect(
         steps.filter((step) =>
-          /^(?:SCAN (?:c|f|published)\b|SEARCH (?:c|f|published) USING AUTOMATIC )/u.test(step),
+          /^(?:SCAN (?:c|f|published|capture|movement|publication)\b|SEARCH (?:c|f|published|capture|movement|publication) USING AUTOMATIC )/u.test(
+            step,
+          ),
         ),
       ).toEqual([]);
     }
