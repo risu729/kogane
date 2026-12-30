@@ -17,7 +17,7 @@ import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqli
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { runRewardReadProjection } from "../src/reward-read-projection.ts";
 import { sweep } from "../src/worker.ts";
-import { racedBeforeBatch, seedArtifact, seedUnitRun } from "./harness.ts";
+import { racedBeforeBatch, seedArtifact, seedUnitRun, setUnitScope } from "./harness.ts";
 
 function rewardStore() {
   const db = coreDatabase();
@@ -200,6 +200,17 @@ for (const [source, firstId, secondId, first, second] of [
       // V Point Pay uses the last balance row even for an earlier capture.
       const winner = source === "v-point-pay" ? secondId : Math.max(firstId, secondId);
       await check([[source, winner === firstId ? first : second]]);
+      if (source === "v-point-pay") {
+        // An eligibility-only policy cannot turn an event into a snapshot.
+        await setUnitScope(env, {
+          sourceId: source,
+          dataset: "notification-event",
+          parserName: "v-point-pay-notification-event",
+          scope: "run",
+          snapshotSelection: 0,
+        });
+        await check([[source, second]]);
+      }
       hide.run(winner);
       await check([[source, winner === firstId ? second : first]]);
     } finally {

@@ -1083,13 +1083,15 @@ For a balance, look up other visible published balance claims of the
 same programme, holding, bucket, promotion release and instant. Only
 smaller claim IDs can qualify. Apply the same order as Balances.
 
-- For a parser and dataset in `dataset_snapshot_policies`, prefer the
-  greater artifact ID. Each of the affected parsers for EPOS, Ponta,
+- For a parser and dataset with `snapshot_selection = 1` in
+  `dataset_snapshot_policies`, prefer the greater artifact ID. Each of
+  the affected parsers for EPOS, Ponta,
   Recruit, WESTER and Yodobashi accepts one fixed artifact key per
   dataset. Its complete container therefore has one artifact.
 - Break remaining ties by balance observation ID. V Point Pay notices
   use this order directly when their event times match, even when the
-  last observation has the earlier fetch time.
+  last observation has the earlier fetch time. A policy that decides
+  eligibility alone keeps this event order.
 
 This gives a deterministic result. It cannot establish which amount
 the provider actually displayed last.

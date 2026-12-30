@@ -1151,8 +1151,8 @@ does. Complete snapshots prefer the greater artifact ID. The greatest
 balance observation ID wins remaining ties, including V Point Pay events
 at the same instant. Suica keeps its movement-day rule above. V Point
 and J-POINT still choose by run and cohort. `reward-projection-v10`
-rebuilds estimates that could
-have selected an earlier observation during concurrent publication
+rebuilds estimates that could have selected an earlier observation
+during concurrent publication
 ([ADR 0129](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-29-equal-time-reward-balances)).
 
 `unclassified` retains quantity, displayed expiry and source refs. Consumable

@@ -98,9 +98,9 @@ const VISIBLE_PUBLICATIONS = `published_parse_runs pub
 
 // Each promoted snapshot parser here has one artifact key per dataset.
 // At the same instant Balances chooses the higher artifact ID first.
-// Events such as V Point Pay have no snapshot policy and rank by balance ID.
+// Eligibility alone does not enroll an event in snapshot selection (CORE 0037).
 const snapshotArtifactId = (publication: "pub" | "head"): string =>
-  `CASE WHEN policy.parser_name IS NOT NULL THEN ${publication}.fetch_artifact_id ELSE 0 END`;
+  `CASE WHEN policy.snapshot_selection = 1 THEN ${publication}.fetch_artifact_id ELSE 0 END`;
 
 /**
  * The visible slot head c has the greatest claim ID at this instant. A
