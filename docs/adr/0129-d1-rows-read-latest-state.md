@@ -1056,3 +1056,50 @@ It checks both bucket queries and the holdings page, and verifies indexed
 lookups without statistics. The Processor tests follow Ponta and Yodobashi
 from parsing to stored estimates through successive exclusions, and
 exercise a Suica slot whose latest day has no visible capture left.
+
+## Amendment 2026-12-29: equal-time reward balances
+
+- Status: proposed.
+
+### Context
+
+Two captures of a balance can have the same timestamp. Suppose one sweep
+stages 1,200 points, a second stages 1,550 and publishes and promotes it,
+then the first sweep finishes. Balances breaks the tie by balance
+observation ID and shows 1,550. The first sweep's claim has the greater
+claim ID, so the bucket and its stored expiry estimate showed 1,200.
+
+### Options considered
+
+Changing the promotion order cannot order concurrent sweeps. Sorting
+whole slots by balance ID gives up the index order on long histories.
+
+### Decision
+
+Keep the newest visible published claim per slot as the starting point.
+For a balance, look up other visible published balance claims of the
+same programme, holding, bucket, promotion release and instant. Only
+smaller claim IDs can qualify. Prefer the greatest balance observation ID
+among these claims and the starting claim, as Balances does. This is a
+deterministic tie break. It cannot establish which amount the provider
+actually displayed last.
+
+Pin the lookup to CORE 0145's slot index. Without statistics SQLite
+can choose the fact index and visit later balances in unrelated slots.
+Suica still uses capture time within a movement day. V Point and J-POINT
+keep their separate rules for choosing a run or cohort.
+
+### Consequences
+
+The extra seek visits only ties at the winning instant. The cost grows
+with those ties. No claim or evidence is rewritten. The next enabled
+build uses `reward-projection-v10` even at an unchanged CORE revision.
+Old expiry cursors return 410 and expiry can return 503 until publication.
+
+### Verification
+
+`reward-claim-visibility.test.ts` interleaves two sweeps for Ponta and
+Yodobashi, once with a decrease and once with an increase. It checks the
+claim order, the live balance, the filtered and unfiltered buckets and
+the stored estimate, then excludes the winner. `reward-snapshot.test.ts`
+checks both query plans for the complete slot, instant and row ID bound.
