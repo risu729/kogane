@@ -46,7 +46,12 @@ const captures = [original, latest, earlierDays];
 for (const order of [
   [1, 2],
   [2, 1],
+  [1, 2, 3],
+  [1, 3, 2],
   [2, 1, 3],
+  [2, 3, 1],
+  [3, 1, 2],
+  [3, 2, 1],
 ]) {
   test(`Suica keeps the last posted balance in capture order ${order.join(", ")}`, async () => {
     const db = coreDatabase();
@@ -62,6 +67,19 @@ for (const order of [
       REWARD_READ_PROJECTION_ENABLED: "true",
     } as unknown as Env;
     try {
+      const reader = createD1ObservationReader(env.DB);
+      const balances = async () =>
+        (await reader.listLatestBalances({ source, offset: 0, limit: PAGE_LIMIT })).map(
+          (row) => row.amount_text,
+        );
+      const currentBuckets = () =>
+        db
+          .query<{ quantity_coefficient: string }, [string, string, number]>(
+            currentRewardBucketsSql(),
+          )
+          .all(REWARD_READ_RELEASE, program, 0)
+          .map((row) => row.quantity_coefficient);
+      const seen = new Set<number>();
       for (const [index, hour] of order.entries()) {
         const payload = captures[hour - 1];
         await seedArtifact(
@@ -79,17 +97,18 @@ for (const order of [
         expect(await promoteRewardClaims(env.DB)).toMatchObject({
           promoted: payload.transactionCount,
         });
+        // Sum movements from the known opening balance. The three
+        // overlapping histories witness a charge and up to two payments.
+        seen.add(hour);
+        const activity = [1000n];
+        if (seen.has(1) || seen.has(2)) activity.push(-420n);
+        if (seen.has(2)) activity.push(-100n);
+        const expected = String(activity.reduce((total, amount) => total + amount, 2000n));
+        const rows = await reader.listTransactions({ source, offset: 0 });
+        expect(rows.map((row) => row.amount_text).sort()).toEqual(activity.map(String).sort());
+        expect(await balances()).toEqual([expected]);
+        expect(currentBuckets()).toEqual([expected]);
       }
-      const reader = createD1ObservationReader(env.DB);
-      const rows = await reader.listTransactions({ source, offset: 0 });
-      expect(rows.map((row) => row.amount_text).sort()).toEqual(["-100", "-420", "1000"]);
-      const balances = await reader.listLatestBalances({ source, offset: 0, limit: PAGE_LIMIT });
-      const currentBuckets = () =>
-        db
-          .query<{ quantity_coefficient: string }, [string, string, number]>(
-            currentRewardBucketsSql(),
-          )
-          .all(REWARD_READ_RELEASE, program, 0);
       const balance = await runBalanceProjection(env);
       const projectRewards = () =>
         runRewardReadProjection(
@@ -114,14 +133,7 @@ for (const order of [
            WHERE e.snapshot_id=? AND e.program_id=?`,
         )
         .all(reward.snapshotId!, program);
-      expect({
-        balances: balances.map((row) => row.amount_text),
-        buckets: currentBuckets().map((row) => row.quantity_coefficient),
-        stored,
-        estimates,
-      }).toEqual({
-        balances: ["2480"],
-        buckets: ["2480"],
+      expect({ stored, estimates }).toEqual({
         stored: [
           {
             amount_text: "2480",
@@ -144,9 +156,8 @@ for (const order of [
       db.query(
         "INSERT INTO fetch_run_annotations(fetch_run_id,annotation_kind) VALUES(?,'exclude_from_financial_views')",
       ).run(order.indexOf(2) + 1);
-      expect(currentBuckets().map((row) => row.quantity_coefficient)).toEqual(["2580"]);
-      const remaining = await reader.listLatestBalances({ source, offset: 0, limit: PAGE_LIMIT });
-      expect(remaining.map((row) => row.amount_text)).toEqual(["2580"]);
+      expect(currentBuckets()).toEqual(["2580"]);
+      expect(await balances()).toEqual(["2580"]);
     } finally {
       db.close();
       read.sqlite.close();
