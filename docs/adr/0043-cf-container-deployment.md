@@ -279,6 +279,13 @@ The same step for `SbiShinseiCollector`, whose relay leads to the five hosts of
 a collection. It followed three days of GLOBAL PASS collections in the new
 container.
 
+### St.George: switch
+
+The same step for `StGeorgeCollector`, whose relay leads to the four hosts of a
+collection. It followed three daily SBI Shinsei collections in the new container
+(2026-12-28 to 12-30). The setting `EGRESS_MODE` is gone: this container has no
+Internet access, so `direct` cannot work.
+
 ### Release guard
 
 `cf-container-release.mjs` assumed one `default` application with a known ID per

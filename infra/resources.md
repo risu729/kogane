@@ -651,7 +651,7 @@ No wrangler config.
 - Identity tokens: IDENTITY → recludat-vault/kogane-login-v1
 - Crons: —
 - Assets: —
-- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>EGRESS_MODE<br>RELAY_PUBLIC_URL
+- Vars (names only): COLLECTOR_SCHEMA_VERSION<br>RELAY_PUBLIC_URL
 - Required secrets (names only): —
 
 ### `services/collector-sumishin-sbi-bank`

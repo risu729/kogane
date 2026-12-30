@@ -1619,7 +1619,6 @@
           ],
           "varNames": [
             "COLLECTOR_SCHEMA_VERSION",
-            "EGRESS_MODE",
             "RELAY_PUBLIC_URL"
           ],
           "requiredSecretNames": [],
