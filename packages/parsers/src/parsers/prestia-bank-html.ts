@@ -427,16 +427,14 @@ export function parsePrestiaBankBalancePage(html: string): PrestiaBankBalancePag
     if (tables.some((table) => !hasClass(table, "table-form") && !hasClass(table, "table-normal")))
       fail("unknown-financial-table");
     const detailTables = tables.filter((table) => hasClass(table, "table-normal"));
-    // This release supports exactly the detail topology observed locally:
-    // yen savings, foreign savings and foreign term deposits. No provider
-    // absent-product/empty-table marker has been observed or is inferred.
+    // The tables observed are yen savings, foreign savings and foreign term
+    // deposits. Without a term deposit the page leaves out that table and its
+    // responsive copy, and shows no marker (docs/sources/prestia.md,
+    // 2026-12-30). The savings tables have always been there.
     const requiredDetails =
-      group === "yen-deposits"
-        ? ["ordinary"]
-        : group === "foreign-deposits"
-          ? ["ordinary", "term"]
-          : [];
-    if (detailTables.length !== requiredDetails.length) fail("incomplete-detail-topology");
+      group === "yen-deposits" || group === "foreign-deposits" ? ["ordinary"] : [];
+    const allowedDetails =
+      group === "foreign-deposits" ? [...requiredDetails, "term"] : requiredDetails;
     const tableKinds = new Set<string>();
     const detailViews: { headings: string[]; values: string[][] }[] = [];
     for (const table of detailTables) {
@@ -455,7 +453,7 @@ export function parsePrestiaBankBalancePage(html: string): PrestiaBankBalancePag
       if (!isTerm && headings.join("|") !== ordinary.join("|")) fail("unknown-detail-layout");
       const kind = isTerm ? "term" : "ordinary";
       const detailIndex = group === "yen-deposits" ? 1 : isTerm ? 3 : 2;
-      if (!requiredDetails.includes(kind) || !hasClass(table, `mc_table-normal__${detailIndex}`))
+      if (!allowedDetails.includes(kind) || !hasClass(table, `mc_table-normal__${detailIndex}`))
         fail("unsupported-detail-group");
       if (tableKinds.has(kind)) fail("duplicate-detail-table");
       tableKinds.add(kind);
@@ -573,7 +571,7 @@ function exactAmount(amount: Money, currency: string) {
 }
 export const prestiaBankBalances: Parser = {
   name: "prestia-bank-balances",
-  version: "1.0.2",
+  version: "1.0.3",
   accepts(artifact: ArtifactMeta): boolean {
     return (
       artifact.sourceId === "prestia" &&

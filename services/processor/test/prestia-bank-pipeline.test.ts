@@ -132,7 +132,7 @@ test("PRESTIA snapshot with failed signoff registers and publishes native, bank-
   expect(
     (await env.DB.prepare("SELECT parser_name,parser_version FROM published_parse_runs").all())
       .results,
-  ).toEqual([{ parser_name: "prestia-bank-balances", parser_version: "1.0.2" }]);
+  ).toEqual([{ parser_name: "prestia-bank-balances", parser_version: "1.0.3" }]);
   expect(
     (
       await env.DB.prepare(
@@ -422,7 +422,7 @@ test("PRESTIA activity: a failed account leaves the balance and the other accoun
   ).results;
   expect(published).toEqual([
     { parser_name: "prestia-bank-activity", parser_version: "1.1.0" },
-    { parser_name: "prestia-bank-balances", parser_version: "1.0.2" },
+    { parser_name: "prestia-bank-balances", parser_version: "1.0.3" },
   ]);
   const transactions = (
     await env.DB.prepare(

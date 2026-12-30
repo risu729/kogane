@@ -147,7 +147,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/prestia-bank-activity.ts":
       "b758c1fb03838a98ff9732eb5a48b586414b737a01eb39f5131fe95c7eb92188",
     "poc/observation-pipeline/src/parsers/prestia-bank-html.ts":
-      "ad7466be0bd1bbd0151855443e32ce53b70fa9a82bf96bfd53ee3e51a5daa6f0",
+      "ece4eb553a84158303e4978f4a9b0d0736da328715a8628756f3150c130e9aeb",
     "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts":
       "c06f36f0fe85eb644807c95bc41965d47474821a0c6f825390c778078bc5770b",
     "poc/observation-pipeline/src/parsers/recruit-point.ts":
@@ -895,8 +895,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "prestia-bank-balances": {
-      version: "1.0.2",
-      codeDigest: "96c0d9ce6fe95193bde663ceb923f8a7996f9e0da1fc16907f0ca0f63204e053",
+      version: "1.0.3",
+      codeDigest: "315dc4879fd27343041096bdd655aaa18fbc8753768b9d988d4604b612cd582b",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",
