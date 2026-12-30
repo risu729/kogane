@@ -235,7 +235,7 @@
     "services/collector-mizuho": {
       "name": "@kogane/collector-mizuho",
       "dependencies": {
-        "iconv-lite": "0.7.4",
+        "iconv-lite": "1.1.0",
         "parse5": "8.1.1",
       },
       "devDependencies": {
@@ -252,7 +252,7 @@
     "services/collector-mobile-suica": {
       "name": "@kogane/poc-mobile-suica-worker",
       "dependencies": {
-        "iconv-lite": "0.7.4",
+        "iconv-lite": "1.1.0",
       },
       "devDependencies": {
         "@cloudflare/puppeteer": "3.0.0",
@@ -413,7 +413,7 @@
       "name": "@kogane/poc-smbc-direct-backfill-worker",
       "dependencies": {
         "acorn": "8.19.2",
-        "iconv-lite": "0.7.4",
+        "iconv-lite": "1.1.0",
         "parse5": "8.1.1",
         "uqr": "0.1.3",
       },
@@ -492,7 +492,7 @@
       "name": "@kogane/poc-vpoint-worker",
       "dependencies": {
         "cheerio": "1.2.0",
-        "iconv-lite": "0.7.4",
+        "iconv-lite": "1.1.0",
         "set-cookie-parser": "4.1.1",
       },
       "devDependencies": {
@@ -1196,7 +1196,7 @@
 
     "htmlparser2": ["htmlparser2@10.1.0", "", { "dependencies": { "domelementtype": "^2.3.0", "domhandler": "^5.0.3", "domutils": "^3.2.2", "entities": "^7.0.1" } }, "sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ=="],
 
-    "iconv-lite": ["iconv-lite@0.7.4", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-JIWRI772uq3lLY2dGXobofJrNapseScFiTWtnDpC4PP+QnoFjP6AFx0xgTofV5NWnK8U3ZxapTj7HV6jOumurA=="],
+    "iconv-lite": ["iconv-lite@1.1.0", "", {}, "sha512-HCqqdKMAEvEAuqJlIZumBnJpQrwbcp3i9c0CkyZ7O+o8JZtgcAUKaKQ9/JpCNF/IMrxPPiESDA0WIzRVxfDnqg=="],
 
     "ignore": ["ignore@7.0.17", "", {}, "sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q=="],
 

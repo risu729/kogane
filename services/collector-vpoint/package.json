@@ -4,7 +4,7 @@
   "type": "module",
   "dependencies": {
     "cheerio": "1.2.0",
-    "iconv-lite": "0.7.4",
+    "iconv-lite": "1.1.0",
     "set-cookie-parser": "4.1.1"
   },
   "devDependencies": {
