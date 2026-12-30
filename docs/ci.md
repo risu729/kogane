@@ -138,7 +138,7 @@ There are no changed-path filters, test-name selectors, retries or new test
 exclusions. [ADR 0038](adr/0038-shared-verification-preparation.md) records why
 a pull request does not run only the tests its diff affects.
 
-`bun test --parallel` defaults to one file worker per CPU, each with its
+On four CPUs, `bun test --parallel` starts four file workers with the
 workspace's preload. Each Processor worker also drives a workerd process.
 With four workers on four CPUs one hosted case took 4.9 s of its default 5 s
 deadline, and local PRESTIA cases exceeded it. Hosted Processor shards run two

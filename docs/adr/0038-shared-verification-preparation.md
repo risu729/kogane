@@ -171,8 +171,8 @@ Status: proposed.
 
 ### Context
 
-The complete local Processor task started a Bun worker per CPU. On a
-four-CPU machine, the PRESTIA activity and PDF statement cases sometimes
+The complete local Processor task started four Bun workers on a four-CPU
+machine. The PRESTIA activity and PDF statement cases sometimes
 exceeded five seconds. Each file worker runs test code while also driving
 workerd. The three hosted shards already use two workers apiece on four CPUs.
 

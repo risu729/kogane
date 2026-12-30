@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { dependencyClosure, type TaskRecord } from "./check-manifests.ts";
+import { dependencyClosure, type TaskRecord, testCommandArguments } from "./check-manifests.ts";
 import { REPO_ROOT } from "./repo-root.ts";
 
 // Used only to reject empty native shards, never to select files for execution.
@@ -118,9 +118,11 @@ test(
         combined.add(leaf === name ? "//services/processor:test" : leaf);
     }
     expect([...combined].sort()).toEqual(full);
-    expect(byName.get("//services/processor:test")?.run).toEqual([
-      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel={{ ((num_cpus() | int) / 2) | round(method='ceil') | int }} --no-isolate",
+    const complete = byName.get("//services/processor:test")?.run;
+    expect(complete).toEqual([
+      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel={{((num_cpus()|int)/2)|round(method='ceil')|int}} --no-isolate",
     ]);
+    expect(testCommandArguments(String(complete?.[0]))).toEqual([]);
 
     // A file that shares one workerd or Chromium across its cases declares them
     // with settledTest(). A run with a fresh global per file kills that process

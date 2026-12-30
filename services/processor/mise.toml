@@ -24,7 +24,8 @@ wait_for = [
 ]
 # Each file worker also drives workerd. Round up so a single CPU gets one
 # worker and a four-CPU machine gets the same two workers as a hosted shard.
-run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel={{ ((num_cpus() | int) / 2) | round(method='ceil') | int }} --no-isolate"
+# Keep the flag one word for the manifest check on the unrendered task.
+run = "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel={{((num_cpus()|int)/2)|round(method='ceil')|int}} --no-isolate"
 
 # Two workers on the four hosted CPUs: each also drives a workerd process, and
 # a case beside more of them ran close to its unchanged deadline (docs/ci.md).
