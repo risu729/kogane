@@ -165,15 +165,17 @@ runtime takes longer beside three others than alone, so new cases should stay
 well inside their deadline. Measurements are in
 [ci.md](../ci.md#waiting-time-baseline-and-limits).
 
-## Amendment 2026-12-28: share local Processor CPUs with workerd
+## Amendment 2026-12-29: share local Processor CPUs with workerd
 
 Status: proposed.
 
 ### Context
 
 The complete local Processor task started four Bun workers on a four-CPU
-machine. The PRESTIA activity and PDF statement cases sometimes
-exceeded five seconds. Each file worker runs test code while also driving
+machine. PRESTIA activity and statement cases sometimes exceeded five seconds,
+as did unrelated SBI and ownership tests. The
+[longer PRESTIA deadlines](https://github.com/risu729/kogane/pull/2466)
+cover three cases. Each file worker still runs test code while also driving
 workerd. The three hosted shards already use two workers apiece on four CPUs.
 
 ### Decision
@@ -181,7 +183,7 @@ workerd. The three hosted shards already use two workers apiece on four CPUs.
 For the unsharded Processor task, use half the available CPU count rounded
 up. This leaves a single-CPU machine with one worker and follows the hosted
 budget on a four-CPU machine. A fixed limit of two would leave more CPUs idle
-on larger hosts. Increasing deadlines would keep the contention.
+on larger hosts. Increasing other deadlines would leave the same contention.
 
 ### Consequences and verification
 

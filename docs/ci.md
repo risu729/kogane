@@ -111,10 +111,9 @@ mise run dry-run                      # every validated Worker configuration
 Local `checks` composes `ci:workspaces` and `dry-run` in one native graph.
 `ci:workspaces` includes `ci:root` and every workspace `ci` task. The complete
 processor suite runs every file with half the available CPUs as Bun workers,
-rounded up. Shared type/client
-preparation runs once; Docker-building dry-run bodies wait for selected
-workspace checks. Standalone deployment validation does not select CI tests:
-native `wait_for` only orders tasks already selected.
+rounded up. Shared type/client preparation runs once. Docker-building dry-run
+bodies wait for selected workspace checks. Standalone deployment validation
+does not select CI tests. Native `wait_for` only orders tasks already selected.
 
 The heavy suites are `services/app`, `apps/web`,
 `experiments/observation-pipeline-local`, `packages/application`,
@@ -139,12 +138,12 @@ exclusions. [ADR 0038](adr/0038-shared-verification-preparation.md) records why
 a pull request does not run only the tests its diff affects.
 
 On four CPUs, `bun test --parallel` starts four file workers with the
-workspace's preload. Each Processor worker also drives a workerd process.
-With four workers on four CPUs one hosted case took 4.9 s of its default 5 s
-deadline, and local PRESTIA cases exceeded it. Hosted Processor shards run two
-workers. The complete local Processor task uses `ceil(num_cpus() / 2)`, so on
-four CPUs it also uses two workers. The cases of one file still run one after
-another. Bun collects one coverage report over all workers.
+workspace's preload. Each Processor worker also drives a workerd process. With
+four workers on four CPUs one hosted case took 4.9 s of its default 5 s
+deadline, and local SBI and ownership cases exceeded it. Hosted Processor shards
+run two workers. The complete local Processor task uses `ceil(num_cpus() / 2)`,
+so on four CPUs it also uses two workers. The cases of one file still run one
+after another. Bun collects one coverage report over all workers.
 
 `--parallel` implies `--isolate`: every file gets a fresh global and module
 registry, so a file cannot depend on another file having run before it, and a
