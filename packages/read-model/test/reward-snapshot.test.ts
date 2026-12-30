@@ -10,6 +10,7 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import {
   createRewardReader,
   CURRENT_REWARD_BUCKETS_SQL,
+  CURRENT_REWARD_HOLDINGS_PAGE_SQL,
   currentRewardBucketsSql,
   REWARD_HOLDINGS_PAGE_LIMIT,
   REWARD_READ_RELEASE,
@@ -480,6 +481,53 @@ test("each programme follows its own rule beside the others, with and without a 
   }
 });
 
+test("each slot uses its own newest visible claim for every subset of excluded runs", () => {
+  for (let mask = 0; mask < 8; mask += 1) {
+    const s = new QualityStore();
+    try {
+      const program = "program:fixture";
+      s.db.run(
+        `INSERT INTO reward_programs (program_id,institution_ref,program_ref,source_id,unit_ref,
+          holding_kind,terms_evidence_refs_json,release_id,recorded_at)
+         VALUES (?,'synthetic',?,'synthetic',?,'reward-points','[]','fixture','2099-01-01')`,
+        [program, program, program],
+      );
+      // Day two has only the first slot. Promote the oldest day last.
+      const visible: number[] = [];
+      for (const day of [2, 3, 1]) {
+        const run = capture(s, day, []);
+        claim(s, run.parses[0]!, 0, 100 + day, run.at, program, program);
+        if (day !== 2) claim(s, run.parses[0]!, 1, 200 + day, run.at, program, program);
+        if ((mask & (1 << (day - 1))) === 0) visible.push(day);
+        else
+          s.db
+            .query(
+              `INSERT INTO fetch_run_annotations(fetch_run_id,annotation_kind,reason_code,recorded_at_ms)
+             VALUES(?,'exclude_from_financial_views','fixture',0)`,
+            )
+            .run(run.run);
+      }
+      const expected: string[] = [];
+      if (visible.length) expected.push(String(100 + Math.max(...visible)));
+      const second = visible.filter((day) => day !== 2);
+      if (second.length) expected.push(String(200 + Math.max(...second)));
+      for (const sql of [
+        CURRENT_REWARD_BUCKETS_SQL,
+        currentRewardBucketsSql("memo"),
+        CURRENT_REWARD_HOLDINGS_PAGE_SQL,
+      ]) {
+        const rows = s.db.query(sql).all(REWARD_READ_RELEASE, program, 0) as RewardBucketSqlRow[];
+        expect(
+          rows.map((row) => row.quantity_coefficient),
+          `excluded mask ${mask}`,
+        ).toEqual(expected);
+      }
+    } finally {
+      s.db.close();
+    }
+  }
+});
+
 test("a superseded parse's claims give way to the published ones, and a slot without any is absent", () => {
   const s = new QualityStore();
   try {
@@ -544,6 +592,10 @@ test("both reads reach claims by programme, slot or parse, never by scanning the
         );
       expect(steps).toContain(
         "SEARCH c USING INDEX reward_bucket_claims_v2_slot (program_id=? AND holding_ref=? AND bucket_ref=? AND promotion_release=?)",
+      );
+      expect(steps).toContain("SEARCH artifact USING INTEGER PRIMARY KEY (rowid=?)");
+      expect(steps).toContain(
+        "SEARCH annotation USING PRIMARY KEY (fetch_run_id=? AND annotation_kind=?)",
       );
       expect(steps).toContain("SEARCH a USING INDEX idx_fetch_artifacts_run_role (fetch_run_id=?)");
       expect(steps).toContain(
