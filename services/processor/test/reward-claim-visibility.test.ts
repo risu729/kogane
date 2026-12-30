@@ -1,7 +1,9 @@
 // A run can be excluded after promotion. Its published parse and append-only
 // claims remain, but neither the live reader nor the next READ build may use them.
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
+import { FIXTURES_ROOT } from "../../../packages/parsers/test/fixture-root.ts";
 import { pontaFixture } from "../../../packages/parsers/test/ponta-fixture.ts";
 import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture.ts";
 import {
@@ -15,7 +17,7 @@ import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqli
 import { promoteRewardClaims } from "../src/reward-claims-job.ts";
 import { runRewardReadProjection } from "../src/reward-read-projection.ts";
 import { sweep } from "../src/worker.ts";
-import { racedBeforeBatch, seedUnitRun } from "./harness.ts";
+import { racedBeforeBatch, seedArtifact, seedUnitRun } from "./harness.ts";
 
 function rewardStore() {
   const db = coreDatabase();
@@ -29,7 +31,34 @@ function rewardStore() {
     REWARD_CLAIMS_ENABLED: "true",
     REWARD_READ_PROJECTION_ENABLED: "true",
   } as unknown as Env;
-  async function seed(source: "ponta" | "yodobashi", id: number, day: number, amount: string) {
+  async function seed(
+    source: "ponta" | "yodobashi" | "v-point-pay",
+    id: number,
+    day: number,
+    amount: string,
+  ) {
+    if (source === "v-point-pay") {
+      const notice = JSON.parse(
+        readFileSync(`${FIXTURES_ROOT}v-point-pay-parser-boundaries/usage.json`, "utf8"),
+      ) as Record<string, unknown>;
+      await seedArtifact(
+        env,
+        id,
+        source,
+        "notification-event",
+        "normalized-event.json",
+        {
+          ...notice,
+          id: id.toString(16).padStart(64, "0"),
+          sourceMessageId: `event-${id}@example.invalid`,
+          occurredAt: new Date(Date.UTC(2096, 2, day)).toISOString(),
+          balanceYen: Number(amount),
+        },
+        true,
+        Date.UTC(2096, 2, day, 0, 0, 0, id),
+      );
+      return;
+    }
     const payload = source === "ponta" ? pontaBalance(amount) : { ...yodobashiFixture(), amount };
     await seedUnitRun(env, {
       id,
@@ -73,7 +102,7 @@ function rewardStore() {
     const balances = await reader.listLatestBalances({ offset: 0, limit: PAGE_LIMIT });
     expect(balances.map((row) => [row.source_id, row.amount_text])).toEqual(expected);
     const claims = expected.map(([source, amount]) => ["program:" + source, amount]);
-    for (const filter of [null, "program:ponta", "program:yodobashi"]) {
+    for (const filter of [null, "program:ponta", "program:yodobashi", "program:v-point-pay"]) {
       const rows = buckets.all(REWARD_READ_RELEASE, filter, 0);
       expect(rows.map((row) => [row.program_id, row.quantity_coefficient])).toEqual(
         claims.filter(([program]) => filter === null || program === filter),
@@ -138,21 +167,24 @@ test("excluding a promoted run reveals the previous visible claim or removes the
   }
 });
 
-for (const [source, first, second] of [
-  ["ponta", "1550", "1200"],
-  ["yodobashi", "1200", "1550"],
+for (const [source, firstId, secondId, first, second] of [
+  ["ponta", 801, 802, "1550", "1200"],
+  ["ponta", 802, 801, "1550", "1200"],
+  ["yodobashi", 801, 802, "1200", "1550"],
+  ["yodobashi", 802, 801, "1200", "1550"],
+  ["v-point-pay", 802, 801, "1550", "1200"],
 ] as const) {
-  test(`${source} keeps the same winner when equal-time balances publish in reverse`, async () => {
+  test(`${source} agrees with Balances when tied artifacts ${firstId}, ${secondId} publish in reverse`, async () => {
     const { db, env, seed, check, hide, close } = rewardStore();
     try {
       // Both captures have the same instant. Let the second sweep
       // publish and promote before the first sweep can publish its balance.
-      await seed(source, 801, 1, first);
+      await seed(source, firstId, 1, first);
       const staged = db.query("SELECT 1 FROM balance_observations LIMIT 1");
       const delayed = racedBeforeBatch(
         env.DB,
         async () => {
-          await seed(source, 802, 1, second);
+          await seed(source, secondId, 1, second);
           expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
           expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: 1 });
           await check([[source, second]]);
@@ -164,9 +196,12 @@ for (const [source, first, second] of [
       expect(
         db.query("SELECT quantity_coefficient FROM reward_bucket_claims_v2 ORDER BY id").values(),
       ).toEqual([[second], [first]]);
-      await check([[source, second]]);
-      hide.run(802);
-      await check([[source, first]]);
+      // At one instant complete snapshots use the greater artifact ID.
+      // V Point Pay uses the last balance row even for an earlier capture.
+      const winner = source === "v-point-pay" ? secondId : Math.max(firstId, secondId);
+      await check([[source, winner === firstId ? first : second]]);
+      hide.run(winner);
+      await check([[source, winner === firstId ? second : first]]);
     } finally {
       close();
     }
