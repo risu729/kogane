@@ -2,8 +2,7 @@
 // their rows read to an hourly row, and above the budget the scheduled tick
 // logs one error per hour and runs the derived lanes on the hour's first tick
 // only, while collection, parsing and dispatch keep running.
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import type { Miniflare } from "miniflare";
+import { afterAll, beforeEach, expect } from "bun:test";
 import {
   D1_ROWS_READ_DAILY_BUDGET,
   READ_BUDGET_THROTTLED_LANES,
@@ -15,15 +14,11 @@ import {
 import { IDENTITY_RUNS_PER_TICK } from "../src/lane-budgets.ts";
 import { meteredInvocation, runScheduled, type ScheduledStages } from "../src/worker.ts";
 import { startPipeline } from "./harness.ts";
+import { settledTest } from "./support/settle.ts";
 
-let mf: Miniflare;
-let env: Env;
-beforeAll(async () => {
-  ({ mf, env } = await startPipeline());
-}, 30000);
-afterAll(async () => {
-  await mf?.dispose();
-});
+const { mf, env } = await startPipeline();
+const test = settledTest();
+afterAll(() => mf.dispose());
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM processor_read_budget_hours").run();
 });

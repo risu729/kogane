@@ -5,18 +5,10 @@
 import { QualityStore } from "../../../packages/read-model/test/collection-quality-fixture.ts";
 import { fullCoreSchema } from "../../../packages/read-model/test/card-usage-scale-fixture.ts";
 import { sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  spyOn,
-  test,
-} from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn } from "bun:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { applyMigration } from "./harness.ts";
+import { settledTest } from "./support/settle.ts";
 import {
   LOGIN_NOTICE_MANIFEST_JSON,
   LOGIN_NOTICE_MANIFEST_VERSION,
@@ -34,12 +26,14 @@ const mf = new Miniflare(
     d1Databases: ["DB"],
   }),
 );
+const miniflareDb = (await mf.getD1Database("DB")) as unknown as D1Database;
+const test = settledTest();
 afterAll(() => mf.dispose());
 
 let db: D1Database;
 let logged: string[];
 beforeEach(async () => {
-  db = (await mf.getD1Database("DB")) as unknown as D1Database;
+  db = miniflareDb;
   await db.exec("DROP TABLE IF EXISTS login_notice_offers");
   await db.exec("DROP TABLE IF EXISTS provider_logins");
   await applyMigration(db, "0127_provider_logins.sql");
@@ -677,6 +671,9 @@ describe("the protocol", () => {
 });
 
 describe("EPOS Net and MoneyForward's planned updates", () => {
+  // This group's afterEach closes SQLite before the outer hooks run.
+  // Wait for its case here, before registering that cleanup.
+  const test = settledTest();
   const text = "ログイン日時：2026年12月11日 06:00";
   const epos = {
     from: "info@01epos.jp",

@@ -2,8 +2,7 @@
 // pending-decisions.ts, ADR 0126) on the complete CORE schema under workerd's
 // SQLite: every line's query is planned by key or by one index range without
 // table statistics, and the read writes nothing. Every value is synthetic.
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { Miniflare } from "miniflare";
+import { afterAll, expect } from "bun:test";
 import type { Grant } from "../../../packages/application/src/index.ts";
 import {
   PENDING_CARD_OWNERSHIP_SQL,
@@ -15,15 +14,12 @@ import {
 import { PENDING_DECISION_KINDS } from "../../../packages/domain/src/pending-decisions.ts";
 import { d1Executor } from "../../../packages/read-model/src/d1.ts";
 import { startPipeline } from "./harness.ts";
+import { settledTest } from "./support/settle.ts";
 
-let mf: Miniflare, env: Env, db: D1Database;
-beforeAll(async () => {
-  ({ mf, env } = await startPipeline());
-  db = env.DB;
-}, 60000);
-afterAll(async () => {
-  await mf?.dispose();
-});
+const { mf, env } = await startPipeline();
+const test = settledTest();
+const db = env.DB;
+afterAll(() => mf.dispose());
 
 const WHOLE: Grant = {
   principal: "synthetic-owner",
