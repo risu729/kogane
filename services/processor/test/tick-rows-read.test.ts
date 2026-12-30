@@ -59,6 +59,7 @@ import {
 } from "../../../packages/read-model/src/current-captures.ts";
 import {
   CURRENT_REWARD_BUCKETS_SQL,
+  currentRewardBucketsSql,
   REWARD_READ_RELEASE,
 } from "../../../packages/read-model/src/rewards.ts";
 import {
@@ -624,6 +625,47 @@ async function quietAccountRead(name: string, days: number): Promise<QuietRead> 
   return { newest, ids: results.map((row) => row["id"]), rowsRead: meta.rows_read };
 }
 
+/** One posted day in every capture. The oldest capture is parsed last,
+ * giving it the highest observation id and the earliest capture time. */
+async function replayedSuica(name: string, days: number) {
+  const store = new QualityStore();
+  const balance = store.db.query(
+    `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_scale,instrument,as_of,raw_locator,extra_json)
+     VALUES(?,'mobile-suica:sf','sf_balance_after_transaction',1,0,'JPY','2098-12-01','$.balance','{}')`,
+  );
+  let newest = 0;
+  for (let index = 1; index <= days; index += 1) {
+    const day = index % days;
+    const { artifacts } = store.run({
+      source: "mobile-suica",
+      at: new Date(Date.UTC(2099, 0, 1 + day)).toISOString(),
+      artifacts: [{ key: "sf-history.json", dataset: "sf-history" }],
+    });
+    const parse = store.parse(artifacts[0]!, "mobile-suica-sf-history", { kind: "published" })!;
+    const id = Number(balance.run(parse).lastInsertRowid);
+    if (day === days - 1) newest = id;
+  }
+  const d1 = sqliteD1(store.db) as unknown as Parameters<typeof promoteRewardClaims>[0];
+  const promoted = await promoteRewardClaims(d1, { limit: days, now: "2099-05-01T00:00:00Z" });
+  expect(promoted.promoted).toBe(days);
+  const db = await mf.getD1Database(name);
+  await copyIntoD1(store.db, db);
+  store.db.close();
+  await ensureSnapshotMemo(db, 1);
+  const balances = await db.prepare(latestBalanceCandidatesSql("memo")).all();
+  const rewards = await db
+    .prepare(currentRewardBucketsSql("memo"))
+    .bind(REWARD_READ_RELEASE, "program:mobile-suica-sf", 0)
+    .all();
+  return {
+    newest,
+    balanceIds: balances.results.map((row) => row["id"]),
+    rewardSources: rewards.results.map((row) => row["source_fact_id"]),
+    balanceReads: balances.meta.rows_read,
+    rewardReads: rewards.meta.rows_read,
+  };
+}
+
 /**
  * `STALE_CARD_PURCHASE_KEYS_SQL` until 2026-12-25, frozen, over today's current
  * usage text: only the check against `held_current` differs.
@@ -728,7 +770,7 @@ const mf = await startMigratedMiniflare(
     modules: true,
     script: "export default {fetch(){return new Response('local')}}",
     compatibilityDate: "2026-09-07",
-    d1Databases: ["SMALL", "LARGE", "QUIET_SMALL", "QUIET_LARGE"],
+    d1Databases: ["SMALL", "LARGE", "QUIET_SMALL", "QUIET_LARGE", "SF_SMALL", "SF_LARGE"],
     r2Buckets: ["EVIDENCE"],
   },
   {
@@ -736,6 +778,8 @@ const mf = await startMigratedMiniflare(
     LARGE: coreScripts(),
     QUIET_SMALL: coreScripts(),
     QUIET_LARGE: coreScripts(),
+    SF_SMALL: coreScripts(),
+    SF_LARGE: coreScripts(),
   },
 );
 const test = settledTest();
@@ -746,6 +790,7 @@ afterAll(async () => {
 let small: Measured;
 let large: Measured;
 let quiet: readonly QuietRead[];
+let suica: readonly Awaited<ReturnType<typeof replayedSuica>>[];
 let superseded: SupersededKeysRead;
 
 beforeAll(async () => {
@@ -770,6 +815,7 @@ beforeAll(async () => {
     await quietAccountRead("QUIET_SMALL", DAYS),
     await quietAccountRead("QUIET_LARGE", 2 * DAYS),
   ];
+  suica = [await replayedSuica("SF_SMALL", DAYS), await replayedSuica("SF_LARGE", 2 * DAYS)];
   // Last: it adds rows to a store the other reads were measured on.
   superseded = await supersededKeysRead(await mf.getD1Database("SMALL"));
 }, 600_000);
@@ -915,6 +961,18 @@ test("the balances of an account without new transactions cost the same after tw
     expect(read.rowsRead).toBeGreaterThan(0);
   }
   expect(quiet[1]!.rowsRead).toBeLessThanOrEqual(quiet[0]!.rowsRead + 5);
+});
+
+test("a late Suica replay keeps both reads on the newest capture at constant cost", () => {
+  console.info("Suica after a late replay", suica);
+  for (const read of suica) {
+    expect(read.balanceIds).toEqual([read.newest]);
+    expect(read.rewardSources).toEqual([read.newest]);
+    expect(read.balanceReads).toBeGreaterThan(0);
+    expect(read.rewardReads).toBeGreaterThan(0);
+  }
+  expect(suica[1]!.balanceReads).toBeLessThanOrEqual(suica[0]!.balanceReads + 5);
+  expect(suica[1]!.rewardReads).toBeLessThanOrEqual(suica[0]!.rewardReads + 5);
 });
 
 test("the stale-key read costs a constant per superseded key, not one pass over the held keys", () => {
