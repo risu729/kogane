@@ -73,7 +73,7 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
 /**
  * A Suica claim's observed_at is the movement day. The slot index already
  * found the last published day in c. Seek the newest capture that still
- * has a published claim for that day, keeping the parser's oldest-first
+ * has a visible, published claim for that day, keeping the parser's oldest-first
  * row order within a capture. Claim allocation order can change on replay.
  */
 const SUICA_DAY_CLAIM = `(
@@ -83,6 +83,7 @@ const SUICA_DAY_CLAIM = `(
     AND publication.parser_name = 'mobile-suica-sf-history'
   CROSS JOIN reward_bucket_claims_v2 movement INDEXED BY reward_bucket_claims_v2_parse_run
     ON movement.parse_run_id = publication.parse_run_id
+  CROSS JOIN ${visibleEvidence.fetchArtifacts} visible ON visible.id = capture.id
   WHERE capture.source_id = 'mobile-suica' AND capture.dataset = 'sf-history'
     AND coalesce(capture.fetched_at_ms, capture.recorded_at_ms) IS NOT NULL
     AND movement.program_id = c.program_id AND movement.holding_ref = c.holding_ref

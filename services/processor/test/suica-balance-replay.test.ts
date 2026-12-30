@@ -84,11 +84,12 @@ for (const order of [
       const rows = await reader.listTransactions({ source, offset: 0 });
       expect(rows.map((row) => row.amount_text).sort()).toEqual(["-100", "-420", "1000"]);
       const balances = await reader.listLatestBalances({ source, offset: 0, limit: PAGE_LIMIT });
-      const buckets = db
-        .query<{ quantity_coefficient: string }, [string, string, number]>(
-          currentRewardBucketsSql(),
-        )
-        .all(REWARD_READ_RELEASE, program, 0);
+      const currentBuckets = () =>
+        db
+          .query<{ quantity_coefficient: string }, [string, string, number]>(
+            currentRewardBucketsSql(),
+          )
+          .all(REWARD_READ_RELEASE, program, 0);
       const balance = await runBalanceProjection(env);
       const projectRewards = () =>
         runRewardReadProjection(
@@ -115,7 +116,7 @@ for (const order of [
         .all(reward.snapshotId!, program);
       expect({
         balances: balances.map((row) => row.amount_text),
-        buckets: buckets.map((row) => row.quantity_coefficient),
+        buckets: currentBuckets().map((row) => row.quantity_coefficient),
         stored,
         estimates,
       }).toEqual({
@@ -138,6 +139,14 @@ for (const order of [
         status: "unchanged",
         snapshotId: reward.snapshotId,
       });
+      // Both captures still have a published claim for the same day. A
+      // capture excluded after promotion cannot win the tie.
+      db.query(
+        "INSERT INTO fetch_run_annotations(fetch_run_id,annotation_kind) VALUES(?,'exclude_from_financial_views')",
+      ).run(order.indexOf(2) + 1);
+      expect(currentBuckets().map((row) => row.quantity_coefficient)).toEqual(["2580"]);
+      const remaining = await reader.listLatestBalances({ source, offset: 0, limit: PAGE_LIMIT });
+      expect(remaining.map((row) => row.amount_text)).toEqual(["2580"]);
     } finally {
       db.close();
       read.sqlite.close();
