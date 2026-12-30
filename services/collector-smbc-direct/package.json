@@ -4,7 +4,7 @@
   "type": "module",
   "dependencies": {
     "acorn": "8.19.2",
-    "iconv-lite": "0.7.4",
+    "iconv-lite": "1.1.0",
     "parse5": "8.1.1",
     "uqr": "0.1.3"
   },
