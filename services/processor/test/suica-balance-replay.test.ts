@@ -1,0 +1,118 @@
+// The PC history ends yesterday. Two retained captures both include the
+// same day, and the newer one reports one more payment on that day.
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
+import { resolveIdentity } from "../../../packages/identity/src/index.ts";
+import {
+  createD1ObservationReader,
+  currentRewardBucketsSql,
+  PAGE_LIMIT,
+  REWARD_READ_RELEASE,
+} from "../../../packages/read-model/src/index.ts";
+import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
+import { createSqliteReadDatabase } from "../../../packages/storage-d1/test/sqlite-read-database.ts";
+import { runBalanceProjection } from "../src/balance-projection-job.ts";
+import { identitySweep } from "../src/identity-store.ts";
+import { promoteRewardClaims } from "../src/reward-claims-job.ts";
+import { runRewardReadProjection } from "../src/reward-read-projection.ts";
+import { sweep } from "../src/worker.ts";
+import { seedArtifact } from "./harness.ts";
+
+const source = "mobile-suica";
+const program = "program:mobile-suica-sf";
+const original = JSON.parse(
+  readFileSync(
+    new URL(
+      "../../../tests/fixtures/observation-pipeline/mobile-suica-parser-boundaries/sf-history.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+const latest = {
+  ...original,
+  transactionCount: 4,
+  rows: [
+    { ...original.rows[0], amount: -100, amountText: "-100", balance: 2480, balanceText: "2,480" },
+    ...original.rows,
+  ],
+};
+
+for (const order of [
+  [1, 2],
+  [2, 1],
+]) {
+  test(`Suica keeps the last posted balance in capture order ${order.join(", ")}`, async () => {
+    const db = coreDatabase();
+    const read = createSqliteReadDatabase();
+    const objects = new FakeR2Bucket();
+    const env = {
+      DB: sqliteD1(db),
+      DATA: objects,
+      EVIDENCE: objects,
+      READ: read.d1,
+      BALANCE_PROJECTION_ENABLED: "1",
+      REWARD_CLAIMS_ENABLED: "true",
+      REWARD_READ_PROJECTION_ENABLED: "true",
+    } as unknown as Env;
+    try {
+      for (const [index, hour] of order.entries()) {
+        await seedArtifact(
+          env,
+          index + 1,
+          source,
+          "sf-history",
+          "sf-history.json",
+          hour === 1 ? original : latest,
+          true,
+          Date.UTC(2026, 7, 30, hour),
+        );
+        expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
+        await identitySweep(env.DB, resolveIdentity, 40);
+        expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: hour === 1 ? 3 : 4 });
+      }
+      const reader = createD1ObservationReader(env.DB);
+      const rows = await reader.listTransactions({ source, offset: 0 });
+      expect(rows.map((row) => row.amount_text).sort()).toEqual(["-100", "-420", "1000"]);
+      const balances = await reader.listLatestBalances({ source, offset: 0, limit: PAGE_LIMIT });
+      const buckets = db
+        .query<{ quantity_coefficient: string }, [string, string, number]>(
+          currentRewardBucketsSql(),
+        )
+        .all(REWARD_READ_RELEASE, program, 0);
+      const balance = await runBalanceProjection(env);
+      const reward = await runRewardReadProjection(
+        env,
+        objects as unknown as Parameters<typeof runRewardReadProjection>[1],
+        { now: () => "2026-08-30T03:00:00.000Z" },
+      );
+      expect(balance.active).toBe(true);
+      expect(reward.status).toBe("complete");
+      const stored = read.sqlite
+        .query(
+          "SELECT amount_text, fetch_artifact_id FROM current_balance_projection WHERE snapshot_id=? AND metric='sf_balance_after_transaction'",
+        )
+        .all(balance.snapshotId!);
+      const estimates = read.sqlite
+        .query(
+          "SELECT amount_coefficient FROM reward_expiry_estimates_v2 WHERE snapshot_id=? AND program_id=?",
+        )
+        .all(reward.snapshotId!, program);
+      expect({
+        balances: balances.map((row) => row.amount_text),
+        buckets: buckets.map((row) => row.quantity_coefficient),
+        stored,
+        estimates,
+      }).toEqual({
+        balances: ["2480"],
+        buckets: ["2480"],
+        stored: [{ amount_text: "2480", fetch_artifact_id: order.indexOf(2) + 1 }],
+        estimates: [{ amount_coefficient: "2480" }],
+      });
+    } finally {
+      db.close();
+      read.sqlite.close();
+    }
+  });
+}
