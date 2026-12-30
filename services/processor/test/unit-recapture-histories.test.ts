@@ -143,6 +143,33 @@ function histories(): History[] {
   ];
 }
 
+async function capture(
+  env: Env,
+  { source, dataset, unit }: Pick<History, "source" | "dataset" | "unit">,
+  id: number,
+  day: number,
+  sample: Sample,
+) {
+  await seedUnitRun(env, {
+    id: 100 + id,
+    source,
+    dataset,
+    runOutcome: "success",
+    fetchedAtMs: Date.UTC(2096, 2, day),
+    units: [
+      {
+        id: 200 + id,
+        key: unit,
+        outcome: "success",
+        artifacts: [{ id, key: unit.replaceAll(":", "/") + ".json", payload: sample.payload }],
+      },
+    ],
+  });
+  expect(await sweep(env)).toMatchObject(
+    sample.amounts === null ? { parsed: 0, error: 1 } : { parsed: 1, error: 0 },
+  );
+}
+
 const cases = histories();
 
 test("every whole-unit transaction parser has a recapture history", () => {
@@ -150,8 +177,7 @@ test("every whole-unit transaction parser has a recapture history", () => {
 });
 
 for (const scenario of cases) {
-  const { source, dataset, parser, unit, currency, statuses, original, corrected, empty } =
-    scenario;
+  const { source, parser, unit, currency, statuses, original, corrected, empty } = scenario;
   test(`${parser} lists one intact month after each correction, replay and empty capture`, async () => {
     const db = coreDatabase();
     const bucket = new FakeR2Bucket();
@@ -186,26 +212,7 @@ for (const scenario of cases) {
       ];
       for (const [index, [day, sample, expected, newest, emptyId]] of history.entries()) {
         const id = index + 1;
-        await seedUnitRun(env, {
-          id: 100 + id,
-          source,
-          dataset,
-          runOutcome: "success",
-          fetchedAtMs: Date.UTC(2096, 2, day),
-          units: [
-            {
-              id: 200 + id,
-              key: unit,
-              outcome: "success",
-              artifacts: [
-                { id, key: unit.replaceAll(":", "/") + ".json", payload: sample.payload },
-              ],
-            },
-          ],
-        });
-        expect(await sweep(env)).toMatchObject(
-          sample.amounts === null ? { parsed: 0, error: 1 } : { parsed: 1, error: 0 },
-        );
+        await capture(env, scenario, id, day, sample);
         const rows = await reader.listTransactions({ source, offset: 0 });
         const amounts = history[expected - 1]?.[1].amounts;
         if (!amounts?.length) throw new Error(`Expected visible rows from artifact ${expected}`);
@@ -216,7 +223,9 @@ for (const scenario of cases) {
         for (const row of rows) {
           expect(row.parser.split("@")[0]).toBe(parser);
           expect(row.currency).toBe(currency);
-          expect(row.status).toBe(statuses[Number(row.amount_text) < 0 ? 1 : 0]);
+          const status = statuses[Number(row.amount_text) < 0 ? 1 : 0];
+          if (!status) throw new Error(`Missing fixture status for ${row.amount_text}`);
+          expect(row.status).toBe(status);
           expect(row.amount_minor).toBe(currency === "JPY" ? row.amount_text : null);
           expect(origin.get(row.id)?.artifact).toBe(expected);
         }
@@ -235,3 +244,47 @@ for (const scenario of cases) {
     }
   });
 }
+
+test("a confirmed MUFG month wins even as its unconfirmed quality cell advances", async () => {
+  const db = coreDatabase();
+  const bucket = new FakeR2Bucket();
+  const env = { DB: sqliteD1(db), DATA: bucket, EVIDENCE: bucket } as unknown as Env;
+  try {
+    const pending = cases.find(({ parser }) => parser === "mufg-card-unconfirmed-usage")!;
+    const confirmed = {
+      source: "mufg-card",
+      dataset: "confirmed-usage",
+      unit: `confirmed:${testCard}:2096-03`,
+    };
+    const bill = confirmedUsage();
+    bill.payment = unconfirmedUsage().payment;
+    bill.rows.pop();
+    bill.rows[0]![4] = "777";
+    const reader = createD1ObservationReader(env.DB);
+    const transactions = () => reader.listTransactions({ source: "mufg-card", offset: 0 });
+    const cells = db.query<CellQualityRow, [string, number]>(CELL_QUALITY_SQL);
+    await capture(env, pending, 1, 2, pending.original);
+    expect((await transactions()).map((row) => row.status)).toEqual([
+      "reported-unconfirmed-usage",
+      "reported-unconfirmed-usage",
+    ]);
+    // The bill predates both unconfirmed captures. Later evidence for the
+    // open month must advance its own cell without reopening the bill.
+    await capture(env, confirmed, 2, 1, { payload: bill, amounts: [777] });
+    const billed = await transactions();
+    expect(billed).toMatchObject([{ status: "reported-usage", amount_minor: "777" }]);
+    await capture(env, pending, 3, 3, pending.corrected);
+    expect(await transactions()).toEqual(billed);
+    expect(
+      cells
+        .all("mufg-card", 0)
+        .map((cell) => [cell.fetch_unit_key, cell.current_run_id])
+        .sort(),
+    ).toEqual([
+      [confirmed.unit, 102],
+      [pending.unit, 103],
+    ]);
+  } finally {
+    db.close();
+  }
+});
