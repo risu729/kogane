@@ -605,9 +605,10 @@ All are GET routes, with no writes or external communications. `Page<T>` =
 `next` and `paging` ([ADR 0128](adr/0128-one-paging-contract.md)).
 `/offers/simulate` is not paged: it reads at most 200 offers and reports the
 bound in `offerCoverage`, refusing with `offer_set_too_large` beyond it (§4).
-`offset` counts holdings. Reads see only claims linked to published parse runs,
-so rolling back a publication pointer also removes them from reward
-presentation. A holding's `membership` lists the newest claim per tier of its
+`offset` counts holdings. A bucket claim requires a published parse of a
+run that remains visible. Rolling back a publication pointer or excluding a
+run after promotion removes its claims from the current set. A holding's
+`membership` lists the newest claim per tier of its
 own programme and holding reference (`MEMBERSHIP_SQL`), the key `estimateExpiry`
 also matches claims by; another programme's claim that names the same holding
 reference is not listed. `MEMBERSHIP_SQL` does not check publication: the
@@ -1128,7 +1129,7 @@ an empty array can be an eligible run when history-page-0001 is published as a
 successful parse with 0 rows. This does not prove activity-window completeness.
 
 The read finds these claims by key: the claims of the chosen V Point run, and
-for most other programmes the newest published claim of each slot
+for most other programmes the newest visible published claim of each slot
 ([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
 
 Mobile Suica SF claims carry a movement day. For that slot's last day,
@@ -1137,6 +1138,13 @@ observation id. This keeps the SF holding in step with Balances when an
 older history is processed later. `reward-projection-v8` rebuilds the
 stored estimates from the existing claims
 ([ADR 0104](adr/0104-mobile-suica-retained-history.md#amendment-2026-12-29-suica-balance-replay-order)).
+
+When a run is excluded, the slot lookup continues to the previous visible
+claim. A slot with no such claim disappears. This also determines which
+movement day Suica uses. `reward-projection-v9` rebuilds stored estimates
+even when a prior build recorded the latest visibility revision with an
+excluded claim. The stored claims and the promotion release stay unchanged
+([ADR 0129](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-29-reward-claims-after-a-run-exclusion)).
 
 `unclassified` retains quantity, displayed expiry and source refs. Consumable
 quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and

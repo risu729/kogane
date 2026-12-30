@@ -1010,3 +1010,49 @@ same.
 The amendment is done when, over 7 days after C, the guard's 24-hour sum stays
 below 300M and `d1_read_budget_exceeded` is never logged. Otherwise the next
 most expensive lane gets its own proposal.
+
+## Amendment 2026-12-29: reward claims after a run exclusion
+
+- Status: proposed.
+
+### Context
+
+An `exclude_from_financial_views` annotation can arrive after the Processor
+promotes a balance. It changes the visibility revision while leaving the
+publication and the claim intact. In a synthetic example, excluding a
+Yodobashi capture of 1,550 points returned Balances to 1,200 points.
+The holdings query still chose 1,550. A build could then reuse the old
+estimate and advance its watermark to the new visibility revision.
+
+### Options considered
+
+Filtering a slot after choosing its newest published claim loses the
+previous visible claim. Scanning all published claims would undo the
+[slot lookup](#amendment-2026-12-23-reward-claims-by-slot).
+
+### Decision
+
+Check the run while walking each slot, before `LIMIT 1`. Promotion already
+requires a sealed run with a terminal report. Those records are immutable.
+The publication identifies the artifact and `financial_fetch_runs` checks
+whether its run is still visible. These are key lookups. If no claim
+qualifies, the slot contributes no row. For Suica this selects the last
+visible day before resolving capture ties. V Point and J-POINT already
+select their runs through the visibility views.
+
+### Consequences
+
+Each excluded claim ahead of the winner can require an extra lookup.
+Existing evidence, claims, membership and promotion rules stay intact.
+`reward-projection-v9` forces the next enabled build to read the claims
+again, including on an unchanged CORE revision. Expiry can return 503
+until publication, and a cursor for the old release returns 410.
+
+### Verification
+
+`reward-snapshot.test.ts` covers all eight subsets of three excluded or
+visible runs over two slots, including a day with only one of the slots.
+It checks both bucket queries and the holdings page, and verifies indexed
+lookups without statistics. The Processor tests follow Ponta and Yodobashi
+from parsing to stored estimates through successive exclusions, and
+exercise a Suica slot whose latest day has no visible capture left.
