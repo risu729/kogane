@@ -88,6 +88,11 @@ test("excluding a promoted run reveals the previous visible claim or removes the
       }
       const result = await build();
       expect(result.active).toBe(true);
+      expect(
+        read.sqlite
+          .query("SELECT policy_release FROM reward_expiry_snapshots WHERE snapshot_id=?")
+          .get(result.snapshotId!),
+      ).toEqual({ policy_release: "reward-projection-v9" });
       const estimates = read.sqlite
         .query<{ program_id: string; amount_coefficient: string }, [string]>(
           `SELECT program_id, amount_coefficient FROM reward_expiry_estimates_v2

@@ -76,8 +76,10 @@ export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v4";
  * each site-limited Recruit balance to the provider evidence stream (ADR 0142).
  * v8 selects the most recently captured Suica balance on the latest movement
  * day, even when the earlier capture was published last (ADR 0104).
+ * v9 reselects claims from runs still visible after promotion. A v8
+ * snapshot can include excluded claims even at today's visibility revision.
  */
-export const REWARD_PROJECTION_RELEASE = "reward-projection-v8";
+export const REWARD_PROJECTION_RELEASE = "reward-projection-v9";
 
 /** The zone whose day one capture is pinned to; see `REWARD_EVALUATION_CALENDAR`. */
 const EVALUATION_ZONE = "Asia/Tokyo";
