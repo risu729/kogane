@@ -70,3 +70,57 @@ malformed pages, changed/repeated/missing overlaps and single-day saturation. A
 real collector to shared R2, registration, parser publication and
 production-reader regression captures two runs: 200 archived transaction
 observations expose 100 logical transactions.
+
+## Amendment 2026-12-29: Suica balance replay order
+
+- Status: proposed.
+
+### Context
+
+The history gives the day of a movement and the balance after it. Two
+captures can end on the same day with different last payments. In a
+synthetic example, an opening JPY 2,000, a charge of 1,000 and payments of
+420 and 100 leave 2,480. Replaying the capture without the last payment
+gave its balance and claim higher ids. Transactions kept both payments,
+but Balances and the SF holding returned 2,580.
+
+### Options considered
+
+- Ranking by the latest capture alone would lose a more recent movement
+  when the new history ends on an earlier day.
+- Reading every balance and claim on the latest day grows with every
+  repeated capture of a quiet account.
+- Find the latest day first, then walk the capture index newest first.
+
+### Decision
+
+Use the last option for the SF balance and its reward bucket. Keep the
+greatest movement date, then the greatest capture time, then the greatest
+balance observation id. The parser emits a capture's movements oldest
+first. A claim refers to that balance id even if promotion ran later.
+
+The inline balance read ranks the rows directly. The memo takes the date
+from the slot head. The bucket read takes it from the published claim at
+the head of the slot for its promotion release. For the two indexed reads,
+walk CORE 0108's `sf-history` captures until a visible, published candidate
+matches the slot and day, including captures tied at that instant. A
+newer capture without a candidate can add work.
+
+### Consequences
+
+The next enabled builds use `balance-projection-v5` and
+`reward-projection-v8`, including when CORE has no new evidence. Old
+expiry snapshots can return 503 until the new one is published. A cursor
+for an older release gets 410. Existing claims, their promotion release,
+transaction identity and stored evidence stay unchanged.
+
+### Verification
+
+The [Processor test](../../services/processor/test/suica-balance-replay.test.ts)
+checks both orders of the two histories and all six orders with a third capture
+that ends a day earlier. It sums movements after each publication, checks the
+stored balance and expiry estimate, reuses the snapshots, then excludes the
+winning run. The [D1 test](../../services/processor/test/tick-rows-read.test.ts)
+doubles a quiet account's captures with the oldest processed last. Read-model
+tests check the index lookups without table statistics and compare the
+memo-backed balances with the inline read on random stores.

@@ -77,6 +77,11 @@ relations, writer fencing and captured CORE references; the contract is in
    capture on the next enabled tick even when the source revision stays put
    ([ADR 0001](adr/0001-domain-axes.md#amendment-2026-12-28-statement-replay-order)).
 
+   Mobile Suica SF takes the last movement of the newest capture on the
+   last posted day. Release `balance-projection-v5` rebuilds this selection
+   even on unchanged evidence
+   ([ADR 0104](adr/0104-mobile-suica-retained-history.md#amendment-2026-12-29-suica-balance-replay-order)).
+
 2. **Witness bundling.** `projectBalanceRows` from
    `packages/observation-shared/src/balance-semantics.ts`, unchanged. The
    strict rule (identical provider minor units _and_ identical raw text, one
