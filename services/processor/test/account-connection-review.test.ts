@@ -2,8 +2,7 @@
 // 0133) over every CORE migration on the minimal Layer A stub. MoneyForward
 // detail pages, SMBC normalized balances and PRESTIA pages are seeded as raw
 // objects of sealed runs; every name and number is invented.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Miniflare } from "miniflare";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { sanitizePrestiaBankPage } from "../../../packages/parsers/src/parsers/prestia-bank-html.ts";
 import { prestiaBankHtml } from "../../../packages/parsers/test/prestia-bank-fixture.ts";
 import { listAccountConnections } from "../../../packages/application/src/query/account-connections.ts";
@@ -21,6 +20,7 @@ import {
 } from "../src/account-connection-review.ts";
 import { migratedDatabase } from "../../../packages/application/test/sqlite-store.ts";
 import { startPipeline } from "./harness.ts";
+import { settledTest } from "./support/settle.ts";
 
 const MF = "collector-moneyforward-me";
 const IMPORTER = "collector-r2-importer";
@@ -28,18 +28,15 @@ const SMBC_KEY = `moneyforward-account-v2-${"a".repeat(64)}`;
 const PRESTIA_KEY = `moneyforward-account-v2-${"b".repeat(64)}`;
 const CARD_KEY = `moneyforward-account-v2-${"c".repeat(64)}`;
 
-let mf: Miniflare;
-let env: Env;
+const { mf, env } = await startPipeline();
+const test = settledTest();
 let nextId = 100;
 
 beforeAll(async () => {
-  ({ mf, env } = await startPipeline());
   // The card connection's related source, as in production's sources table.
   await env.DB.prepare("INSERT INTO sources (id,provider) VALUES('vpass','vpass')").run();
 }, 120_000);
-afterAll(async () => {
-  await mf.dispose();
-});
+afterAll(() => mf.dispose());
 
 async function digest(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
