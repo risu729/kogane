@@ -1,10 +1,9 @@
 // Reward read model (A11). The queries here are the only way the evidence
 // browser reaches migration 0033's tables; the API never sees a table name.
 //
-// Two properties are enforced in the SQL rather than in a caller.
-//   * A claim is only visible while the parse run it came from is still the
-//     published one, so a rollback removes it from every reward read exactly
-//     as it removes the underlying balance row (docs/publication-gate.md).
+// Three properties are enforced in the SQL rather than in a caller.
+//   * A claim requires a visible run and a published parse. A later
+//     exclusion or rollback removes it from the current set.
 //   * V Point claims belong to the latest eligible capture, before
 //     ranking slots. Old slots cannot fill a hole in that capture.
 //   * Only the newest claim per bucket slot is current. Claims are append-only
@@ -98,10 +97,13 @@ const SUICA_DAY_CLAIM = `(
  * of the claim history (ADR 0129, amendment 2026-12-23). `ranked` below still
  * applies every eligibility rule and picks the winner.
  *
- * - Most programmes: the newest published claim of each slot. `reward_slots`
+ * - Most programmes: the newest visible published claim of each slot. `reward_slots`
  *   steps through a programme's distinct (holding, bucket) keys on CORE 0145's
  *   index, two seeks per slot. Within a slot and release that index is in
- *   `observed_at` and rowid order. Suica then breaks day ties by capture.
+ *   `observed_at` and rowid order. Promotion requires a sealed run with
+ *   a terminal report. Both are immutable, but a later annotation can
+ *   exclude the run. Check financial_fetch_runs before LIMIT so an older
+ *   visible claim can win. Suica then breaks day ties by capture.
  * - V Point: a slot absent from the chosen run is absent, so start from that
  *   run. A claim belongs to a visible artifact of the run, whichever parser of
  *   that artifact published it.
@@ -134,7 +136,12 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
     FROM reward_bucket_claims_v2 c
     WHERE c.program_id = s.program_id AND c.holding_ref = s.holding_ref
       AND c.bucket_ref = s.bucket_ref AND c.promotion_release = ?1
-      AND EXISTS (SELECT 1 FROM published_parse_runs pub WHERE pub.parse_run_id = c.parse_run_id)
+      AND EXISTS (
+        SELECT 1 FROM published_parse_runs pub
+        CROSS JOIN fetch_artifacts artifact ON artifact.id = pub.fetch_artifact_id
+        CROSS JOIN financial_fetch_runs visible ON visible.id = artifact.fetch_run_id
+        WHERE pub.parse_run_id = c.parse_run_id
+      )
     ORDER BY c.observed_at DESC, c.id DESC LIMIT 1) AS id
   FROM reward_slots s
   UNION ALL
@@ -152,7 +159,7 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
 
 /**
  * Current buckets: the newest claim per (programme, holding, bucket slot),
- * restricted to claims whose parse run is still published. V Point slots are
+ * restricted to visible runs whose parse is still published. V Point slots are
  * additionally confined to the latest eligible published fetch run, shared
  * with Transactions/Balances. An absent slot is absent, even when an older
  * run still has a published claim. Empty snapshots need no sentinel claim. `?1` is the
