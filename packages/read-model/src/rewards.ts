@@ -92,28 +92,34 @@ const SUICA_DAY_CLAIM = `(
     movement.source_fact_id DESC, movement.id DESC LIMIT 1
 )`;
 
-const visibleClaim = (alias: "c" | "tied"): string => `EXISTS (
-  SELECT 1 FROM published_parse_runs pub
+const VISIBLE_PUBLICATIONS = `published_parse_runs pub
   CROSS JOIN fetch_artifacts artifact ON artifact.id = pub.fetch_artifact_id
-  CROSS JOIN financial_fetch_runs visible ON visible.id = artifact.fetch_run_id
-  WHERE pub.parse_run_id = ${alias}.parse_run_id
-)`;
+  CROSS JOIN financial_fetch_runs visible ON visible.id = artifact.fetch_run_id`;
+
+// Each promoted snapshot parser here has one artifact key per dataset.
+// At the same instant Balances chooses the higher artifact ID first.
+// Events such as V Point Pay have no snapshot policy and rank by balance ID.
+const snapshotArtifactId = (publication: "pub" | "head"): string =>
+  `CASE WHEN policy.parser_name IS NOT NULL THEN ${publication}.fetch_artifact_id ELSE 0 END`;
 
 /**
- * The balance read breaks equal instants by observation ID. A delayed publication
- * can give the earlier observation the later claim ID. The slot head c has
- * the greatest visible claim ID at this instant, so only smaller claim IDs
- * at this same index key can point to a later balance. Without the slot
- * index hint SQLite can walk every programme's later facts instead.
+ * The visible slot head c has the greatest claim ID at this instant. A
+ * delayed publication can give an earlier balance that ID. Look for a
+ * better candidate only among smaller claim IDs at the same index key.
+ * Without the slot index hint SQLite can walk unrelated claim history.
  */
 const TIED_BALANCE_CLAIM = `(
   SELECT tied.id FROM reward_bucket_claims_v2 tied INDEXED BY reward_bucket_claims_v2_slot
+  CROSS JOIN ${VISIBLE_PUBLICATIONS}
+  CROSS JOIN published_parse_runs head ON head.parse_run_id = c.parse_run_id
+  LEFT JOIN dataset_snapshot_policies policy
+    ON policy.parser_name = pub.parser_name AND policy.dataset = artifact.dataset
   WHERE tied.program_id = c.program_id AND tied.holding_ref = c.holding_ref
     AND tied.bucket_ref = c.bucket_ref AND tied.promotion_release = c.promotion_release
     AND tied.observed_at = c.observed_at AND tied.id < c.id
-    AND tied.source_fact_kind = 'balance' AND tied.source_fact_id > c.source_fact_id
-    AND ${visibleClaim("tied")}
-  ORDER BY tied.source_fact_id DESC, tied.id DESC LIMIT 1
+    AND tied.source_fact_kind = 'balance' AND pub.parse_run_id = tied.parse_run_id
+    AND (${snapshotArtifactId("pub")}, tied.source_fact_id) > (${snapshotArtifactId("head")}, c.source_fact_id)
+  ORDER BY ${snapshotArtifactId("pub")} DESC, tied.source_fact_id DESC, tied.id DESC LIMIT 1
 )`;
 
 /**
@@ -162,7 +168,7 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
     FROM reward_bucket_claims_v2 c
     WHERE c.program_id = s.program_id AND c.holding_ref = s.holding_ref
       AND c.bucket_ref = s.bucket_ref AND c.promotion_release = ?1
-      AND ${visibleClaim("c")}
+      AND EXISTS (SELECT 1 FROM ${VISIBLE_PUBLICATIONS} WHERE pub.parse_run_id = c.parse_run_id)
     ORDER BY c.observed_at DESC, c.id DESC LIMIT 1) AS id
   FROM reward_slots s
   UNION ALL
