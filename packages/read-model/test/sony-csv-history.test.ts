@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sonyBankHistoryCsv, sonyBankHistoryJson } from "../../parsers/src/parsers/sony-bank";
-import type { ArtifactMeta, Observation, TransactionObservation } from "../../parsers/src/types";
+import type { ArtifactMeta, TransactionObservation } from "../../parsers/src/types";
 import {
   beforeUnitCaptures,
   beforePrestiaDerivedKey,
@@ -12,6 +12,7 @@ import {
   withPublishedCaptureIndex,
 } from "./captures-before-index";
 import { QualityStore } from "./collection-quality-fixture";
+import { publishObservations } from "./published-observations";
 import { explain, PUBLISHED_CAPTURE_SEARCH } from "./card-usage-plan";
 import { latestBalancesSql, transactionsSql } from "../src/sql";
 import { artifactDataset } from "../../application/src/collection/descriptors";
@@ -40,69 +41,6 @@ function current(store: QualityStore, scope: CollectionScope = {}, legacy = fals
     result.push(...rows.slice(0, 500));
     if (rows.length <= 500) return result;
   }
-}
-
-function parsed(
-  store: QualityStore,
-  artifact: number,
-  parser: string,
-  rows: readonly Observation[],
-): void {
-  const parse = store.id();
-  store.db.run(
-    "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,'1.0.0','2099-01-01','pending','[]')",
-    [parse, artifact, parser],
-  );
-  for (const row of rows) {
-    if (row.kind === "balance") {
-      store.db.run(
-        `INSERT INTO balance_observations(parse_run_id,source_account,metric,amount_minor,amount_text,amount_scale,instrument,as_of,observed_at,raw_locator,extra_json)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          parse,
-          row.sourceAccount,
-          row.metric,
-          row.amountMinor ?? null,
-          row.amountText ?? null,
-          row.amountScale ?? null,
-          row.instrument ?? null,
-          row.asOf ?? null,
-          row.observedAt ?? null,
-          row.rawLocator,
-          JSON.stringify(row.extra),
-        ],
-      );
-      continue;
-    }
-    if (row.kind !== "transaction") throw new Error("Unexpected synthetic observation");
-    store.db.run(
-      `INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,description,as_of,raw_locator,extra_json)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [
-        parse,
-        row.sourceAccount,
-        row.externalId ?? null,
-        row.status ?? null,
-        row.amountMinor ?? null,
-        row.amountText ?? null,
-        row.amountScale ?? null,
-        row.currency ?? null,
-        row.description ?? null,
-        row.asOf ?? null,
-        row.rawLocator,
-        JSON.stringify(row.extra),
-      ],
-    );
-  }
-  store.db.run("UPDATE parse_runs SET status='ok' WHERE id=?", [parse]);
-  store.db.run(
-    "INSERT INTO publication_events(fetch_artifact_id,parser_name,previous_parse_run_id,new_parse_run_id,kind,actor,reason,occurred_at) VALUES(?,?,NULL,?,'normal','pipeline','parse_ok','2099-01-01')",
-    [artifact, parser, parse],
-  );
-  store.db.run(
-    "INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind) VALUES(?,?,?,'1.0.0','2099-01-01','normal')",
-    [artifact, parser, parse],
-  );
 }
 
 function seedSony(store: QualityStore, csvPresent: boolean): void {
@@ -171,7 +109,7 @@ function seedSony(store: QualityStore, csvPresent: boolean): void {
     const rows = spec.parser
       .parse(new TextEncoder().encode(spec.body), meta)
       .observations.filter((row): row is TransactionObservation => row.kind === "transaction");
-    parsed(store, meta.id, spec.parser.name, rows);
+    publishObservations(store, meta.id, spec.parser.name, rows);
   });
 }
 
@@ -231,7 +169,7 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
             ? "sony-bank-history-json"
             : "sony-bank-history-csv"
           : "paypay-csv";
-        parsed(
+        publishObservations(
           store,
           run.artifacts[0]!,
           parser,
@@ -345,7 +283,7 @@ test("retained CSV publication recovers month-end and deduplicates legacy monthl
     const rows = sonyBankHistoryCsv
       .parse(new TextEncoder().encode(header + body), meta)
       .observations.filter((row): row is TransactionObservation => row.kind === "transaction");
-    parsed(store, meta.id, sonyBankHistoryCsv.name, rows);
+    publishObservations(store, meta.id, sonyBankHistoryCsv.name, rows);
   }
   try {
     // The run on April 1 was missed; the older monthly data never saw March 31.
@@ -423,7 +361,7 @@ test("a window read after the full history keeps the last row of a day as its ba
         new TextEncoder().encode(header + body),
         meta,
       );
-      parsed(store, meta.id, sonyBankHistoryCsv.name, observations);
+      publishObservations(store, meta.id, sonyBankHistoryCsv.name, observations);
       const query = latestBalancesSql(
         { source: "sony-bank", metric: "available_after_transaction" },
         0,
@@ -531,7 +469,7 @@ test.each([false, true])(
           sha256: "0".repeat(64),
           ...{ retainedHistoryEnd: "2099-04-02" },
         };
-        parsed(
+        publishObservations(
           store,
           meta.id,
           spec.parser.name,
@@ -605,7 +543,7 @@ describe("canonical Sony balance tie differential", () => {
         const order = [...specs.entries()];
         if (jsonLast) order.reverse();
         for (const [offset, spec] of order)
-          parsed(store, run.artifacts[offset]!, spec.parser, [
+          publishObservations(store, run.artifacts[offset]!, spec.parser, [
             {
               kind: "balance",
               sourceAccount: account,
@@ -671,13 +609,13 @@ describe("canonical Sony balance tie differential", () => {
       withPublishedCaptureIndex(LEGACY_BALANCES, 2),
       query.args,
     ).map((step) => step.detail);
-    // With the same two publication lookups, only three Sony tie terms change.
-    expect(currentPlan).toContain("USE TEMP B-TREE FOR LAST 11 TERMS OF ORDER BY");
+    // Three Sony terms plus the statement capture and payment-date tie breaks.
+    expect(currentPlan).toContain("USE TEMP B-TREE FOR LAST 13 TERMS OF ORDER BY");
     expect(legacyPlan).toContain("USE TEMP B-TREE FOR LAST 8 TERMS OF ORDER BY");
     const access = (details: string[]) =>
       details
         .map((detail) =>
-          detail.replace(/LAST (?:8|11) TERMS OF ORDER BY/u, "LAST SONY_TIE_TERMS OF ORDER BY"),
+          detail.replace(/LAST (?:8|13) TERMS OF ORDER BY/u, "LAST CAPTURE_TIE_TERMS OF ORDER BY"),
         )
         .sort();
     expect(access(currentPlan)).toEqual(access(legacyPlan));
@@ -728,7 +666,7 @@ test("a newer JSON-only run beats an older CSV published later; monthly CSV keep
     runWindow: { from: "2099-04-01", to: "2099-04-02" },
   });
   try {
-    parsed(
+    publishObservations(
       store,
       fresh.artifacts[0]!,
       sonyBankHistoryJson.name,
@@ -756,7 +694,7 @@ test("a newer JSON-only run beats an older CSV published later; monthly CSV keep
       "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,'sony-bank-history-csv','1.0.0','2099-04-04','error','[]')",
       [store.id(), fresh.artifacts[1]!],
     );
-    parsed(store, old.artifacts[0]!, sonyBankHistoryCsv.name, csv.observations);
+    publishObservations(store, old.artifacts[0]!, sonyBankHistoryCsv.name, csv.observations);
     const query = latestBalancesSql(
       { source: "sony-bank", metric: "available_after_transaction" },
       0,

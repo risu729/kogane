@@ -47,28 +47,35 @@ relations, writer fencing and captured CORE references; the contract is in
 §5 step 1 (which candidates belong to the target). Steps 2–7 are performed by
 `selectAdoptedSet` in `packages/domain`, unchanged.
 
-1. **Candidates.** The same latest-balance query the reader serves, taken once
-   unfiltered and once per measure view, so the projection holds their union
-   and each view selects exactly the rows it selects today. More than 5,000
-   candidates is refused: the job seals nothing and `/api/balances` keeps
-   answering 413. Each candidate has a scope key, unique within a snapshot
+1. **Candidates.** One latest-balance query returns the union of the unfiltered
+   list and both measure views, with flags to select each view. With more than
+   5,000 candidates the job seals nothing and `/api/balances` keeps answering
+   413. Each candidate has a scope key, unique within a snapshot
    (`scopeKeyFor` in `services/processor/src/balance-projection-job.ts`):
-   source, dataset, parser family, provider account, provider metric and
-   unit. A statement-month total adds its statement month
-   (`statementMonthKey` in `packages/read-model/src/balance-projection.ts`).
-   The only such family is MyJCB's past-month payment amounts
-   (`STATEMENT_MONTH_TOTAL` in `packages/read-model/src/scope.ts`, the
-   family the request-time summaries view keeps every row of). Its month is
-   the row's `as_of`, the absolute `YYYY-MM` the provider's label gives; a
-   row whose label names no absolute month (the relative `detailMonth-N`
-   fallback, which leaves `as_of` empty) is keyed by its own observation id.
-   Every such key also ends with the observation id, so two items of one
-   capture that name the same month stay two rows. Every other key is
-   unchanged. Without the month, every month of a card had one key and the
-   build kept the oldest, so the summaries view served from the projection
-   showed one month where the request-time list showed all, and the
-   unfiltered list showed none
+   source, dataset, parser family, provider account, provider metric and unit. A
+   statement-month total adds its statement month (`statementMonthKey` in
+   `packages/read-model/src/balance-projection.ts`). The only such family is
+   MyJCB's past-month payment amounts (`STATEMENT_MONTH_TOTAL` in
+   `packages/read-model/src/scope.ts`, the family the request-time summaries
+   view keeps every row of). Its month is the row's `as_of`, the absolute
+   `YYYY-MM` the provider's label gives; a row whose label names no absolute
+   month (the relative `detailMonth-N` fallback, which leaves `as_of` empty) is
+   keyed by its own observation id. Every such key also ends with the
+   observation id, so two items of one capture that name the same month stay two
+   rows. Every other key is unchanged. Without the month, every month of a card
+   had one key and the build kept the oldest, so the summaries view served from
+   the projection showed one month where the request-time list showed all, and
+   the unfiltered list showed none
    ([ADR 0001's amendment of 2026-12-01](adr/0001-domain-axes.md#amendment-2026-12-01-each-statement-month-is-its-own-measurement)).
+
+   The Vpass and MyJCB bill adapters keep one latest total. Within the latest
+   payment month, the [newest capture](card-settlements.md#a-statements-capture)
+   wins even if an earlier capture was published last. The memo uses the row
+   with the greatest current date to identify that month, then checks only
+   captures at or after that row's capture time. A correction can move the
+   payment day earlier. Release `balance-projection-v4` forces a new
+   capture on the next enabled tick even when the source revision stays put
+   ([ADR 0001](adr/0001-domain-axes.md#amendment-2026-12-28-statement-replay-order)).
 
 2. **Witness bundling.** `projectBalanceRows` from
    `packages/observation-shared/src/balance-semantics.ts`, unchanged. The

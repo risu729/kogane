@@ -10,7 +10,8 @@ import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MEMO_CURRENT_SNAPSHOT, STORE_SNAPSHOT_MEMO_SQL } from "../src/snapshot-memo";
+import { storeMemo } from "./snapshot-memo-fixture";
+import { MEMO_CURRENT_SNAPSHOT } from "../src/snapshot-memo";
 import { latestBalanceCandidatesSql, positionCutSql, positionsSql } from "../src/sql";
 import { explain } from "./card-usage-plan";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
@@ -101,15 +102,6 @@ const READS: readonly Read[] = [
   POSITIONS,
   { name: "position cut", sql: (source) => positionCutSql(source), args: ["[]"] },
 ];
-
-function storeMemo(db: Database): void {
-  db.transaction(() => {
-    db.run(STORE_SNAPSHOT_MEMO_SQL.dropStaleMembers);
-    db.run(STORE_SNAPSHOT_MEMO_SQL.dropStaleKeys);
-    db.query(STORE_SNAPSHOT_MEMO_SQL.insertKey).run(1);
-    db.run(STORE_SNAPSHOT_MEMO_SQL.insertMembers);
-  })();
-}
 
 const drawn = new Set<string>();
 
@@ -410,12 +402,20 @@ test("the starts walk by key and build no automatic index over an observation or
   expect(balances).toContain(
     "SEARCH tied_row USING COVERING INDEX idx_balance_observations_newest (source_account=? AND metric=? AND instrument=? AND <expr>=?)",
   );
+  expect(balances).toContain(
+    "SEARCH capture USING COVERING INDEX idx_fetch_artifacts_source_dataset_capture (source_id=? AND dataset=? AND <expr>>?)",
+  );
+  expect(balances).toContain("SEARCH bill_row USING INDEX idx_bal_obs_parse_run (parse_run_id=?)");
   for (const read of READS)
     expect(
       steps(read).filter(
         (step) =>
-          /^SEARCH (?:b|po|p|a|t|pub|head_row|tied_row|member_row) USING AUTOMATIC /u.test(step) ||
-          /^SCAN (?:b|po|p|a|t|pub|head_row|tied_row|member_row)\b/u.test(step),
+          /^SEARCH (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|bill_row|published) USING AUTOMATIC /u.test(
+            step,
+          ) ||
+          /^SCAN (?:b|po|p|a|t|pub|head_row|tied_row|member_row|head_parse|head_artifact|capture|bill_row|published)\b/u.test(
+            step,
+          ),
       ),
     ).toEqual([]);
   db.close();

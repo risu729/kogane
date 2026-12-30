@@ -45,6 +45,7 @@ import {
 import { sha256Hex } from "../../domain/src/context.ts";
 import { activeStateProjection, publishedParses } from "./concepts";
 import { MYJCB_PAST_MONTHS_CONNECTION } from "./current-captures";
+import { cardStatementTotalSql } from "./scope";
 
 /** The V Point page parsers whose run is selected whole (current-captures.ts). */
 const VPOINT_PARSERS = "'v-point-balance-info', 'v-point-smfg-point', 'v-point-history-page'";
@@ -479,16 +480,16 @@ const BALANCE_SLOT_ROW = (alias: string): string =>
       AND ${alias}.instrument = slot.instrument
       AND ${BALANCE_TIME(alias)} IS NOT NULL`;
 
-/** The parsers whose rows the balance read ranks by capture before id at one time. */
-const CAPTURE_RANKED_PARSERS = ["sony-bank-history-json", "sony-bank-history-csv"] as const;
+const SONY_HISTORY_PARSERS = ["sony-bank-history-json", "sony-bank-history-csv"] as const;
 
 /**
  * Balance candidates: every row of the member parses, and for each slot of an
  * ungoverned parser (CORE 0161) its newest current row (`balance_slot_heads`).
  * The read ranks such a parser's rows by that time and then by id, so the head
- * is the group's latest. Sony's two history parsers share one group and rank a
- * time's rows by capture before id, so for them every row at the head's time is
- * offered and the ranking decides.
+ * is the group's latest. Sony history needs every capture at the head time.
+ * For a bill, the greatest date identifies the latest payment month. Only
+ * captures at least as recent as that row can win. Walk the dataset's capture
+ * index from that time, including ties and corrections to an earlier day.
  *
  * `governed` names the parsers the read admits only through a member besides
  * those of a snapshot policy: their rows need no slot, and the rank of MyJCB's
@@ -497,7 +498,8 @@ const CAPTURE_RANKED_PARSERS = ["sony-bank-history-json", "sony-bank-history-csv
 export function memoBalanceChain(alias: string, governed: readonly string[]): MemoChain {
   return {
     cte: `${MEMO_MEMBER_PARSES_CTE}, balance_slot_heads AS MATERIALIZED (
-  SELECT slot.parser_name, slot.source_account, slot.metric, slot.instrument, (
+  SELECT slot.parser_name, slot.source_account, slot.metric, slot.instrument,
+    ${cardStatementTotalSql("slot.source_id", "slot.parser_name", "slot.metric")} AS bill, (
     SELECT b.id
     FROM balance_observations b INDEXED BY idx_balance_observations_newest
     ${memoVisibleChain("b")}
@@ -524,7 +526,21 @@ export function memoBalanceChain(alias: string, governed: readonly string[]): Me
   CROSS JOIN balance_observations tied_row INDEXED BY idx_balance_observations_newest
     ON ${BALANCE_SLOT_ROW("tied_row")}
       AND ${BALANCE_TIME("tied_row")} = ${BALANCE_TIME("head_row")}
-  WHERE slot.parser_name IN (${sqlList(CAPTURE_RANKED_PARSERS)})
+  WHERE slot.parser_name IN (${sqlList(SONY_HISTORY_PARSERS)})
+  UNION
+  SELECT bill_row.id FROM balance_slot_heads slot
+  CROSS JOIN balance_observations head_row ON head_row.id = slot.head_id
+  CROSS JOIN parse_runs head_parse ON head_parse.id = head_row.parse_run_id
+  CROSS JOIN fetch_artifacts head_artifact ON head_artifact.id = head_parse.fetch_artifact_id
+  CROSS JOIN fetch_artifacts capture INDEXED BY idx_fetch_artifacts_source_dataset_capture
+    ON capture.source_id = head_artifact.source_id AND capture.dataset = head_artifact.dataset
+      AND ${WALK_INDEX("capture")} AND ${CAPTURE_MS("capture")} >= ${CAPTURE_MS("head_artifact")}
+  CROSS JOIN published_parse_runs published
+    ON published.fetch_artifact_id = capture.id AND published.parser_name = slot.parser_name
+  CROSS JOIN balance_observations bill_row INDEXED BY idx_bal_obs_parse_run
+    ON bill_row.parse_run_id = published.parse_run_id AND ${BALANCE_SLOT_ROW("bill_row")}
+      AND substr(${BALANCE_TIME("bill_row")}, 1, 7) = substr(${BALANCE_TIME("head_row")}, 1, 7)
+  WHERE slot.bill
 )`,
     from: `memo_candidate_balances candidate
     CROSS JOIN balance_observations ${alias} ON ${alias}.id = candidate.id

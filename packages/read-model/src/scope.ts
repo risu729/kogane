@@ -33,6 +33,14 @@ const TEXT_SEARCH_COLUMNS = [
   "source_account",
 ] as const;
 
+/** Finalized bills ranked by payment month in card_statement_facts (CORE 0044). */
+export function cardStatementTotalSql(source: string, parserName: string, metric: string): string {
+  return `${metric} = 'credit_statement_payment_amount' AND (
+                        (${source} = 'vpass' AND ${parserName} = 'vpass-statement-page')
+                        OR (${source} = 'myjcb' AND ${parserName} = 'myjcb-credit-statement-total')
+                      )`;
+}
+
 /**
  * The statement-month totals: the one audited period-total family in which
  * each statement month is its own fact, so a capture reports several of them

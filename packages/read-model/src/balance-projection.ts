@@ -44,6 +44,10 @@ import { AUTHORITY_POLICY_RELEASE, AUTHORITY_RANKS } from "./authority";
 import { isStatementMonthTotal, type MeasureView } from "./scope";
 
 /**
+ * v4 ranks Vpass and MyJCB bills in one payment month by capture before
+ * publication. Invalidate a v3 snapshot even without a CORE write so the
+ * new selection runs (ADR 0001's amendment of 2026-12-28).
+ *
  * v3: the history parse of a St.George snapshot no longer counts as the
  * newest attempt to read its balances. The bump rebuilds the stored rows even
  * if CORE has not changed (ADR 0001's amendment of 2026-12-23).
@@ -56,7 +60,7 @@ import { isStatementMonthTotal, type MeasureView } from "./scope";
  * instead of serving a v1 one as current (ADR 0001's amendment of
  * 2026-12-01).
  */
-export const BALANCE_PROJECTION_RELEASE = "balance-projection-v3";
+export const BALANCE_PROJECTION_RELEASE = "balance-projection-v4";
 /**
  * v2: the declared relations are the newest decision of each relation triple
  * (`projectionRelationsSql`), so a later rejection withdraws an earlier
