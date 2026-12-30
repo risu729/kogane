@@ -44,6 +44,9 @@ import { AUTHORITY_POLICY_RELEASE, AUTHORITY_RANKS } from "./authority";
 import { isStatementMonthTotal, type MeasureView } from "./scope";
 
 /**
+ * v5 rebuilds Suica balances with the newest capture of the last posted
+ * day even if no more evidence arrives (ADR 0104).
+ *
  * v4 ranks Vpass and MyJCB bills in one payment month by capture before
  * publication. Invalidate a v3 snapshot even without a CORE write so the
  * new selection runs (ADR 0001's amendment of 2026-12-28).
@@ -60,7 +63,7 @@ import { isStatementMonthTotal, type MeasureView } from "./scope";
  * instead of serving a v1 one as current (ADR 0001's amendment of
  * 2026-12-01).
  */
-export const BALANCE_PROJECTION_RELEASE = "balance-projection-v4";
+export const BALANCE_PROJECTION_RELEASE = "balance-projection-v5";
 /**
  * v2: the declared relations are the newest decision of each relation triple
  * (`projectionRelationsSql`), so a later rejection withdraws an earlier

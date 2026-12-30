@@ -39,9 +39,14 @@ const latest = {
   ],
 };
 
+// A later capture reporting only older dates cannot move the last posted
+// day back. The two heads within the last day still need capture order.
+const earlierDays = { ...original, transactionCount: 2, rows: original.rows.slice(1) };
+const captures = [original, latest, earlierDays];
 for (const order of [
   [1, 2],
   [2, 1],
+  [2, 1, 3],
 ]) {
   test(`Suica keeps the last posted balance in capture order ${order.join(", ")}`, async () => {
     const db = coreDatabase();
@@ -58,19 +63,22 @@ for (const order of [
     } as unknown as Env;
     try {
       for (const [index, hour] of order.entries()) {
+        const payload = captures[hour - 1];
         await seedArtifact(
           env,
           index + 1,
           source,
           "sf-history",
           "sf-history.json",
-          hour === 1 ? original : latest,
+          payload,
           true,
           Date.UTC(2026, 7, 30, hour),
         );
         expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
         await identitySweep(env.DB, resolveIdentity, 40);
-        expect(await promoteRewardClaims(env.DB)).toMatchObject({ promoted: hour === 1 ? 3 : 4 });
+        expect(await promoteRewardClaims(env.DB)).toMatchObject({
+          promoted: payload.transactionCount,
+        });
       }
       const reader = createD1ObservationReader(env.DB);
       const rows = await reader.listTransactions({ source, offset: 0 });
@@ -82,21 +90,27 @@ for (const order of [
         )
         .all(REWARD_READ_RELEASE, program, 0);
       const balance = await runBalanceProjection(env);
-      const reward = await runRewardReadProjection(
-        env,
-        objects as unknown as Parameters<typeof runRewardReadProjection>[1],
-        { now: () => "2026-08-30T03:00:00.000Z" },
-      );
+      const projectRewards = () =>
+        runRewardReadProjection(
+          env,
+          objects as unknown as Parameters<typeof runRewardReadProjection>[1],
+          { now: () => "2026-08-30T04:00:00.000Z" },
+        );
+      const reward = await projectRewards();
       expect(balance.active).toBe(true);
       expect(reward.status).toBe("complete");
       const stored = read.sqlite
         .query(
-          "SELECT amount_text, fetch_artifact_id FROM current_balance_projection WHERE snapshot_id=? AND metric='sf_balance_after_transaction'",
+          `SELECT b.amount_text, b.fetch_artifact_id, s.projection_release
+           FROM current_balance_projection b JOIN balance_read_snapshots s USING(snapshot_id)
+           WHERE b.snapshot_id=? AND b.metric='sf_balance_after_transaction'`,
         )
         .all(balance.snapshotId!);
       const estimates = read.sqlite
         .query(
-          "SELECT amount_coefficient FROM reward_expiry_estimates_v2 WHERE snapshot_id=? AND program_id=?",
+          `SELECT e.amount_coefficient, s.policy_release
+           FROM reward_expiry_estimates_v2 e JOIN reward_expiry_snapshots s USING(snapshot_id)
+           WHERE e.snapshot_id=? AND e.program_id=?`,
         )
         .all(reward.snapshotId!, program);
       expect({
@@ -107,8 +121,22 @@ for (const order of [
       }).toEqual({
         balances: ["2480"],
         buckets: ["2480"],
-        stored: [{ amount_text: "2480", fetch_artifact_id: order.indexOf(2) + 1 }],
-        estimates: [{ amount_coefficient: "2480" }],
+        stored: [
+          {
+            amount_text: "2480",
+            fetch_artifact_id: order.indexOf(2) + 1,
+            projection_release: "balance-projection-v5",
+          },
+        ],
+        estimates: [{ amount_coefficient: "2480", policy_release: "reward-projection-v8" }],
+      });
+      expect(await runBalanceProjection(env)).toMatchObject({
+        status: "unchanged",
+        snapshotId: balance.snapshotId,
+      });
+      expect(await projectRewards()).toMatchObject({
+        status: "unchanged",
+        snapshotId: reward.snapshotId,
       });
     } finally {
       db.close();
