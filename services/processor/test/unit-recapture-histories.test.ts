@@ -5,12 +5,20 @@ import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { dPointEmptyMonth, dPointMonth } from "../../../packages/parsers/test/d-point-fixture.ts";
 import { eposEmpty, eposUsage } from "../../../packages/parsers/test/epos-fixture.ts";
 import { jmbActivityMonth, jmbEmptyMonth } from "../../../packages/parsers/test/jmb-fixture.ts";
-import { confirmedUsage, testCard } from "../../../packages/parsers/test/mufg-card-fixture.ts";
+import {
+  confirmedUsage,
+  testCard,
+  unconfirmedUsage,
+} from "../../../packages/parsers/test/mufg-card-fixture.ts";
 import {
   smartExEmptyMonth,
   smartExMonth,
 } from "../../../packages/parsers/test/smart-ex-fixture.ts";
 import { westerHistoryMonth } from "../../../packages/parsers/test/wester-fixture.ts";
+import {
+  CELL_QUALITY_SQL,
+  type CellQualityRow,
+} from "../../../packages/read-model/src/collection-quality.ts";
 import { UNIT_CAPTURE_PARSERS } from "../../../packages/read-model/src/current-captures.ts";
 import { createD1ObservationReader } from "../../../packages/read-model/src/index.ts";
 import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
@@ -29,6 +37,8 @@ interface History {
   parser: string;
   unit: string;
   currency: string;
+  /** The statuses of positive and negative rows in these fixtures. */
+  statuses: [positive: string, negative?: string];
   original: Sample;
   corrected: Sample;
   empty: Sample;
@@ -45,6 +55,9 @@ function histories(): History[] {
   const card = confirmedUsage();
   card.rows.pop();
   card.rows[0]![4] = "1,300";
+  const pending = unconfirmedUsage();
+  pending.rows.pop();
+  pending.rows[0]![4] = "1,300";
   const rides = smartExMonth();
   rides.rows.splice(1, 1);
   const wester = westerHistoryMonth();
@@ -56,6 +69,7 @@ function histories(): History[] {
       parser: "d-point-history",
       unit: "history:2096-02",
       currency: "D_POINT",
+      statuses: ["reported-award", "reported-use"],
       original: { payload: dPointMonth(), amounts: [1200, 1200, -10, 2] },
       corrected: { payload: points, amounts: [1200, -13, 2] },
       empty: { payload: dPointEmptyMonth(), amounts: [] },
@@ -66,6 +80,7 @@ function histories(): History[] {
       parser: "epos-monthly-usage",
       unit: "usage:2096-02",
       currency: "JPY",
+      statuses: ["reported-usage", "reported-cancellation"],
       original: { payload: eposUsage(), amounts: [1230, 1230, -1230] },
       corrected: { payload: epos, amounts: [1230, -1230] },
       empty: { payload: eposEmpty(), amounts: [] },
@@ -76,6 +91,7 @@ function histories(): History[] {
       parser: "jal-mileage-bank-miles-activity",
       unit: "miles-activity:2096-02",
       currency: "JMB_MILE",
+      statuses: ["reported-increase"],
       original: { payload: jmbActivityMonth(), amounts: [400, 50, 50] },
       corrected: { payload: miles, amounts: [400, 50] },
       empty: { payload: jmbEmptyMonth("2096-02"), amounts: [] },
@@ -86,9 +102,21 @@ function histories(): History[] {
       parser: "mufg-card-confirmed-usage",
       unit: `confirmed:${testCard}:2096-02`,
       currency: "JPY",
+      statuses: ["reported-usage"],
       original: { payload: confirmedUsage(), amounts: [1200, 1200] },
       corrected: { payload: card, amounts: [1300] },
       empty: { payload: { ...confirmedUsage(), rows: [] }, amounts: null },
+    },
+    {
+      source: "mufg-card",
+      dataset: "unconfirmed-usage",
+      parser: "mufg-card-unconfirmed-usage",
+      unit: `unconfirmed:${testCard}:2096-03`,
+      currency: "JPY",
+      statuses: ["reported-unconfirmed-usage"],
+      original: { payload: unconfirmedUsage(), amounts: [1200, 1200] },
+      corrected: { payload: pending, amounts: [1300] },
+      empty: { payload: { ...unconfirmedUsage(), rows: [] }, amounts: null },
     },
     {
       source: "smart-ex",
@@ -96,6 +124,7 @@ function histories(): History[] {
       parser: "smart-ex-points-history",
       unit: "points-history:2096-02",
       currency: "EX_POINT",
+      statuses: ["reported-award", "reported-expiry"],
       original: { payload: smartExMonth(), amounts: [120, 120, 1000, -880] },
       corrected: { payload: rides, amounts: [120, 1000, -880] },
       empty: { payload: smartExEmptyMonth(), amounts: [] },
@@ -106,6 +135,7 @@ function histories(): History[] {
       parser: "wester-points-history",
       unit: "points-history:2096-02",
       currency: "WESTER_POINT",
+      statuses: ["reported-increase", "reported-decrease"],
       original: { payload: westerHistoryMonth(), amounts: [-300, 120, 120] },
       corrected: { payload: wester, amounts: [-300, 120] },
       empty: { payload: { ...wester, rows: [] }, amounts: [] },
@@ -116,11 +146,13 @@ function histories(): History[] {
 const cases = histories();
 
 test("every whole-unit transaction parser has a recapture history", () => {
-  expect(cases.map(({ parser }) => parser)).toEqual([...UNIT_CAPTURE_PARSERS]);
+  expect(cases.map(({ parser }) => parser).sort()).toEqual([...UNIT_CAPTURE_PARSERS].sort());
 });
 
-for (const { source, dataset, parser, unit, currency, original, corrected, empty } of cases) {
-  test(`${source} lists one intact month after each correction, replay and empty capture`, async () => {
+for (const scenario of cases) {
+  const { source, dataset, parser, unit, currency, statuses, original, corrected, empty } =
+    scenario;
+  test(`${parser} lists one intact month after each correction, replay and empty capture`, async () => {
     const db = coreDatabase();
     const bucket = new FakeR2Bucket();
     const env = { DB: sqliteD1(db), DATA: bucket, EVIDENCE: bucket } as unknown as Env;
@@ -130,28 +162,39 @@ for (const { source, dataset, parser, unit, currency, original, corrected, empty
         `SELECT p.fetch_artifact_id AS artifact FROM transaction_observations t
          JOIN parse_runs p ON p.id=t.parse_run_id WHERE t.id=?`,
       );
-      // [capture day, input, expected artifact id] in publication order.
-      const history: [number, Sample, number][] = [
-        [1, original, 1],
-        [3, corrected, 2],
-        [2, original, 2], // a delayed older capture
-        [4, empty, 2],
-        [5, { payload: {}, amounts: null }, 2],
-        [3, original, 6], // the later artifact breaks a capture-time tie
-        [6, corrected, 7],
-        [7, corrected, 8], // identical payload, new evidence
+      const quality = db.query<CellQualityRow, [string, number]>(CELL_QUALITY_SQL);
+      // A published empty month stays current in the quality view for the
+      // four points histories. EPOS needs a nonempty snapshot and MUFG
+      // rejects the empty table. Transactions always keeps the last rows.
+      const reportsEmpty = source !== "epos" && source !== "mufg-card";
+      // Expected artifact numbers are one-based positions in this history.
+      const history: [
+        day: number,
+        input: Sample,
+        shown: number,
+        newest: number,
+        newerEmpty?: number,
+      ][] = [
+        [1, original, 1, 1],
+        [3, corrected, 2, 2],
+        [2, original, 2, 2], // a delayed older capture
+        [4, empty, 2, 4, 4],
+        [5, { payload: {}, amounts: null }, 2, 5, 4],
+        [3, original, 6, 5, 4], // the later artifact breaks a capture-time tie
+        [6, corrected, 7, 7],
+        [7, corrected, 8, 8], // identical payload, new evidence
       ];
-      for (const [index, [day, sample, expected]] of history.entries()) {
+      for (const [index, [day, sample, expected, newest, emptyId]] of history.entries()) {
         const id = index + 1;
         await seedUnitRun(env, {
-          id,
+          id: 100 + id,
           source,
           dataset,
           runOutcome: "success",
           fetchedAtMs: Date.UTC(2096, 2, day),
           units: [
             {
-              id,
+              id: 200 + id,
               key: unit,
               outcome: "success",
               artifacts: [
@@ -164,14 +207,28 @@ for (const { source, dataset, parser, unit, currency, original, corrected, empty
           sample.amounts === null ? { parsed: 0, error: 1 } : { parsed: 1, error: 0 },
         );
         const rows = await reader.listTransactions({ source, offset: 0 });
-        const amounts = history[expected - 1]![1].amounts!;
-        expect(rows.map((row) => row.amount_text).sort()).toEqual(amounts.map(String).sort());
+        const amounts = history[expected - 1]?.[1].amounts;
+        if (!amounts?.length) throw new Error(`Expected visible rows from artifact ${expected}`);
+        expect(rows.map((row) => row.amount_text).sort(), `after artifact ${id}`).toEqual(
+          amounts.map(String).sort(),
+        );
         expect(new Set(rows.map((row) => row.id)).size).toBe(amounts.length);
         for (const row of rows) {
           expect(row.parser.split("@")[0]).toBe(parser);
           expect(row.currency).toBe(currency);
+          expect(row.status).toBe(statuses[Number(row.amount_text) < 0 ? 1 : 0]);
+          expect(row.amount_minor).toBe(currency === "JPY" ? row.amount_text : null);
           expect(origin.get(row.id)?.artifact).toBe(expected);
         }
+        const current = reportsEmpty && emptyId !== undefined ? emptyId : expected;
+        expect(quality.all(source, 0)).toMatchObject([
+          {
+            parser_name: parser,
+            fetch_unit_key: unit,
+            current_run_id: 100 + current,
+            newest_run_id: 100 + newest,
+          },
+        ]);
       }
     } finally {
       db.close();
