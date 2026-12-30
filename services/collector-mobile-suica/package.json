@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "iconv-lite": "0.7.3"
+    "iconv-lite": "0.7.4"
   },
   "devDependencies": {
     "@cloudflare/puppeteer": "3.0.0",
