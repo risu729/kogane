@@ -1455,3 +1455,22 @@ has no PDF. Shapes only; the parser is
 - **Not observed:** a yen time deposit, a time deposit cancelled before
   maturity, a loan or investment-trust movement, and a statement from another
   contract.
+
+## Balance page without a foreign-currency term deposit (2026-12-30)
+
+Seen on the signed-in mobile balance page
+(`/ib/top/TOMETOPaccountinfokozazandaka.prst`) at 2026-12-29 23:49 UTC, in a
+browser, while no foreign-currency term deposit existed:
+
+- The group `外貨普通預金・外貨定期預金` keeps its heading, its `総額` and the
+  savings table `mc_table-normal__2`. The term table `mc_table-normal__3` and
+  its responsive copy `div.mc_cardTbl` are absent. There is no empty table and
+  no message in their place.
+- The other seven groups, the notes and the savings tables are unchanged.
+- The page does not say why the table is missing. The parser takes a page
+  without it as a page without a term deposit. Every group, the notes and the
+  savings tables are still required, and responsive copies, when present, must
+  match the tables one for one.
+
+Not observed: a page without a yen or foreign-currency savings account. The
+parser still refuses it.
