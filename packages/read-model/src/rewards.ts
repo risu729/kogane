@@ -92,6 +92,30 @@ const SUICA_DAY_CLAIM = `(
     movement.source_fact_id DESC, movement.id DESC LIMIT 1
 )`;
 
+const visibleClaim = (alias: "c" | "tied"): string => `EXISTS (
+  SELECT 1 FROM published_parse_runs pub
+  CROSS JOIN fetch_artifacts artifact ON artifact.id = pub.fetch_artifact_id
+  CROSS JOIN financial_fetch_runs visible ON visible.id = artifact.fetch_run_id
+  WHERE pub.parse_run_id = ${alias}.parse_run_id
+)`;
+
+/**
+ * The balance read breaks equal instants by observation ID. A delayed publication
+ * can give the earlier observation the later claim ID. The slot head c has
+ * the greatest visible claim ID at this instant, so only smaller claim IDs
+ * at this same index key can point to a later balance. Without the slot
+ * index hint SQLite can walk every programme's later facts instead.
+ */
+const TIED_BALANCE_CLAIM = `(
+  SELECT tied.id FROM reward_bucket_claims_v2 tied INDEXED BY reward_bucket_claims_v2_slot
+  WHERE tied.program_id = c.program_id AND tied.holding_ref = c.holding_ref
+    AND tied.bucket_ref = c.bucket_ref AND tied.promotion_release = c.promotion_release
+    AND tied.observed_at = c.observed_at AND tied.id < c.id
+    AND tied.source_fact_kind = 'balance' AND tied.source_fact_id > c.source_fact_id
+    AND ${visibleClaim("tied")}
+  ORDER BY tied.source_fact_id DESC, tied.id DESC LIMIT 1
+)`;
+
 /**
  * The claims that can hold a current bucket, found by key instead of by a walk
  * of the claim history (ADR 0129, amendment 2026-12-23). `ranked` below still
@@ -131,17 +155,14 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
      WHERE f.program_id = s.program_id AND f.holding_ref > s.holding_ref
      ORDER BY f.holding_ref, f.bucket_ref LIMIT 1))
 ), current_claim_ids AS (
-  SELECT (SELECT CASE WHEN c.program_id = 'program:mobile-suica-sf'
-      THEN coalesce(${SUICA_DAY_CLAIM}, c.id) ELSE c.id END
+  SELECT (SELECT CASE
+      WHEN c.program_id = 'program:mobile-suica-sf' THEN coalesce(${SUICA_DAY_CLAIM}, c.id)
+      WHEN c.source_fact_kind = 'balance' THEN coalesce(${TIED_BALANCE_CLAIM}, c.id)
+      ELSE c.id END
     FROM reward_bucket_claims_v2 c
     WHERE c.program_id = s.program_id AND c.holding_ref = s.holding_ref
       AND c.bucket_ref = s.bucket_ref AND c.promotion_release = ?1
-      AND EXISTS (
-        SELECT 1 FROM published_parse_runs pub
-        CROSS JOIN fetch_artifacts artifact ON artifact.id = pub.fetch_artifact_id
-        CROSS JOIN financial_fetch_runs visible ON visible.id = artifact.fetch_run_id
-        WHERE pub.parse_run_id = c.parse_run_id
-      )
+      AND ${visibleClaim("c")}
     ORDER BY c.observed_at DESC, c.id DESC LIMIT 1) AS id
   FROM reward_slots s
   UNION ALL
