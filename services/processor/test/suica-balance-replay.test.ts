@@ -8,6 +8,7 @@ import {
   createD1ObservationReader,
   currentRewardBucketsSql,
   PAGE_LIMIT,
+  REWARD_PROJECTION_RELEASE,
   REWARD_READ_RELEASE,
 } from "../../../packages/read-model/src/index.ts";
 import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
@@ -141,7 +142,7 @@ for (const order of [
             projection_release: "balance-projection-v5",
           },
         ],
-        estimates: [{ amount_coefficient: "2480", policy_release: "reward-projection-v8" }],
+        estimates: [{ amount_coefficient: "2480", policy_release: REWARD_PROJECTION_RELEASE }],
       });
       expect(await runBalanceProjection(env)).toMatchObject({
         status: "unchanged",
@@ -153,11 +154,18 @@ for (const order of [
       });
       // Both captures still have a published claim for the same day. A
       // capture excluded after promotion cannot win the tie.
-      db.query(
+      const hide = db.query(
         "INSERT INTO fetch_run_annotations(fetch_run_id,annotation_kind) VALUES(?,'exclude_from_financial_views')",
-      ).run(order.indexOf(2) + 1);
+      );
+      hide.run(order.indexOf(2) + 1);
       expect(currentBuckets()).toEqual(["2580"]);
       expect(await balances()).toEqual(["2580"]);
+      // Once neither run of that day is visible, choose a new day before
+      // breaking ties. The third history stops after the charge.
+      hide.run(order.indexOf(1) + 1);
+      const remaining = order.includes(3) ? ["3000"] : [];
+      expect(currentBuckets()).toEqual(remaining);
+      expect(await balances()).toEqual(remaining);
     } finally {
       db.close();
       read.sqlite.close();
