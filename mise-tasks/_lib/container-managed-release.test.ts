@@ -95,10 +95,14 @@ let shared = "";
 beforeAll(() => {
   shared = mkdtempSync(resolve(tmpdir(), "kogane-managed-shared-"));
   bootstrap = resolve(shared, "bootstrap.mjs");
+  // Read as data, so that no value of the target becomes code.
+  writeFileSync(resolve(shared, "target.json"), JSON.stringify(target));
   writeFileSync(
     bootstrap,
     `
+    import { readFileSync } from "node:fs";
     import { registerHooks } from "node:module";
+    const target = JSON.parse(readFileSync(new URL("target.json", import.meta.url), "utf8"));
     // The guard is the main module of the postcheck, so its target changes as
     // the module loads, just before the command starts.
     registerHooks({
@@ -134,7 +138,7 @@ beforeAll(() => {
         return ok({ resources: {
           bindings: [...${JSON.stringify(namespaces)}.map((entry) => binding(entry.className, entry.namespaceId)), binding(${JSON.stringify(managed.className)}, ${JSON.stringify(managedNamespaceId)})],
           script_runtime: { containers: [
-            { name: ${JSON.stringify(target.appName)}, class_name: ${JSON.stringify(target.className)} },
+            { name: target.appName, class_name: target.className },
             { name: ${JSON.stringify(managed.appName)}, class_name: ${JSON.stringify(managed.className)}, images: { collector: ${JSON.stringify(managedImage)} } },
           ] },
         } });
@@ -148,8 +152,8 @@ beforeAll(() => {
         if (managedReads <= Number(MOCK_MISSING ?? 0)) return Response.json({ success: false }, { status: 404 });
         return ok({ id: ${JSON.stringify(managedNamespaceId)}, name: ${JSON.stringify(managed.appName)}, account_id: ${JSON.stringify(account)}, scheduling_policy: "durable_object", durable_objects: { namespace_id: ${JSON.stringify(managedNamespaceId)} } });
       }
-      if (text.endsWith("/containers/applications/" + ${JSON.stringify(target.appId)}))
-        return ok({ id: ${JSON.stringify(target.appId)}, name: ${JSON.stringify(target.appName)}, account_id: ${JSON.stringify(account)}, scheduling_policy: "default", max_instances: ${target.maxInstances}, configuration: { vcpu: 0.25, memory_mib: 1024, disk: { size_mb: 4000 }, image: MOCK_PUBLISHED ? ${JSON.stringify(newImage)} : ${JSON.stringify(oldImage)} }, constraints: { regions: ["APAC"] }, durable_objects: { namespace_id: ${JSON.stringify(namespaceId)} }, version: MOCK_PUBLISHED ? 4 : 3, active_rollout_id: null });
+      if (text.endsWith("/containers/applications/" + target.appId))
+        return ok({ id: target.appId, name: target.appName, account_id: ${JSON.stringify(account)}, scheduling_policy: "default", max_instances: target.maxInstances, configuration: { vcpu: 0.25, memory_mib: 1024, disk: { size_mb: 4000 }, image: MOCK_PUBLISHED ? ${JSON.stringify(newImage)} : ${JSON.stringify(oldImage)} }, constraints: { regions: ["APAC"] }, durable_objects: { namespace_id: ${JSON.stringify(namespaceId)} }, version: MOCK_PUBLISHED ? 4 : 3, active_rollout_id: null });
       throw new Error("unexpected request");
     };`,
   );
