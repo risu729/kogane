@@ -552,6 +552,10 @@ describe("the deploy workflow follows the ledger", () => {
     const steps = workflowSteps(deployWorkflow);
     const at = steps.findIndex((step) => step.name === "Delete the retired Container applications");
     expect(steps[at]!.body).toContain('node "${CONTAINER_GUARD}" retire');
+    // No `always()`: a failed postcheck keeps the application.
+    expect(steps[at]!.body).toContain(
+      "        if: ${{ steps.decide.outputs.proceed == 'true' }}\n",
+    );
     expect(steps[at - 1]!.name).toBe("Reconcile future schedule alarms");
     expect(steps[at + 1]!.name).toBe("Record what this run deployed");
   });

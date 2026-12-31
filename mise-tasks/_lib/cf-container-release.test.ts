@@ -37,6 +37,7 @@ import {
   verifyRegistryImage,
   cloudflareApi,
   containerProgress,
+  managedOnly,
   managedSnapshot,
   managedApplicationPending,
   preparedImageTags,
@@ -223,7 +224,7 @@ describe("legacy SQLite rollback conversion fails closed", () => {
     for (const value of ["4.144.9", "^4.145.0", "4.145.0-beta.1", "5.0.0", null])
       expect(() => requireExportsWrangler(value)).toThrow("wrangler_exports_unsupported");
   });
-  for (const item of CONTAINER_TARGETS)
+  for (const item of CONTAINER_TARGETS.filter((entry) => !managedOnly(entry)))
     test(`${item.name} converts only exact known history and retains every class`, () => {
       const current = parseJsonc(
         readFileSync(resolve(REPO_ROOT, item.path, "wrangler.jsonc"), "utf8"),

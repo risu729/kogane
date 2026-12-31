@@ -9,7 +9,8 @@
 // pinned here.
 //
 // The clean-up of a collector ends the default application. Its target then
-// has no `className`, `appId`, `appName` or `maxInstances` of its own, and
+// has no `className`, `appId`, `appName` or `maxInstances` of its own, its
+// `classes` no longer name the earlier class, and
 // `retired: { className, appId, appName }` names the application that `retire`
 // deletes after the release. Such a target has no application versions and no
 // rollout: its image goes live with the Worker version.
@@ -965,14 +966,14 @@ export function cloudflareApi({
       response.status === 404
     )
       return null;
+    // What a deletion answers is not evidence; `retire` reads the application again.
+    if (operation === "retired_application_deletion" && response.ok) return null;
     // Production credentials POST returns 201; every GET still requires 200.
     if (
       response.status !== 200 &&
       !(operation === "registry_pull_credentials" && response.status === 201)
     )
       reject("api_http", response.status);
-    // What a deletion answers is not evidence; `retire` reads the application again.
-    if (operation === "retired_application_deletion") return null;
     let envelope;
     try {
       envelope = await response.json();
@@ -1048,7 +1049,14 @@ export async function retireApplication(
   { wait = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 6 } = {},
 ) {
   const { retired } = target;
-  if (!managedOnly(target) || !retired) fail("retirement_target");
+  // A wrong entry must not reach another collector's application.
+  if (
+    !managedOnly(target) ||
+    !retired ||
+    retired.appName !== `${target.worker}-${retired.className.toLowerCase()}` ||
+    CONTAINER_TARGETS.some((entry) => entry.appId === retired.appId)
+  )
+    fail("retirement_target");
   const path = `containers/applications/${retired.appId}`;
   const app = await api(path);
   if (app === null) return false;

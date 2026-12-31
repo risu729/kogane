@@ -16,6 +16,7 @@ import {
   localContainerImages,
   managedOnly,
   preparedImageTags,
+  retireApplication,
   samePreparedImages,
   verifyLocalContainerImages,
 } from "./ci/cf-container-release.mjs";
@@ -35,7 +36,7 @@ const target = {
   retired: {
     className: "SyntheticCollectorContainer",
     appId: "11111111-1111-4111-a111-111111111111",
-    appName: "synthetic-collector-container",
+    appName: `${worker}-syntheticcollectorcontainer`,
   },
 };
 const account = "b".repeat(32);
@@ -97,8 +98,9 @@ beforeAll(() => {
     let clock = 0, managedReads = 0, retiredReads = 0, deleted = false;
     Date.now = () => clock;
     globalThis.setTimeout = (done, ms) => { clock += ms; queueMicrotask(done); return { unref() {} }; };
-    const { MOCK_MISSING, MOCK_TAMPER, MOCK_LIVE, MOCK_BOUND, MOCK_DECLARED, MOCK_ALIEN, MOCK_RETIRED, REQUESTS } = process.env;
-    const live = MOCK_LIVE === "old" ? ${JSON.stringify(oldWorker)} : ${JSON.stringify(newWorker)};
+    const { MOCK_MISSING, MOCK_TAMPER, MOCK_LIVE, MOCK_BOUND, MOCK_DECLARED, MOCK_ALIEN, MOCK_RETIRED, MOCK_SPLIT, MOCK_REGISTRY, REQUESTS } = process.env;
+    const isOld = () => MOCK_LIVE === "old" || (MOCK_LIVE === "drifts" && deployments > 1);
+    let deployments = 0;
     const binding = (class_name, namespace_id) => ({ type: "durable_object_namespace", class_name, namespace_id });
     const missing = () => Response.json({ success: false }, { status: 404 });
     globalThis.fetch = async (url, options = {}) => {
@@ -107,11 +109,14 @@ beforeAll(() => {
       appendFileSync(REQUESTS, (options.method ?? "GET") + " " + text.split("/").slice(-2).join("/") + "\\n");
       if (text.startsWith("https://registry.cloudflare.com/"))
         return new Response(MOCK_TAMPER ? "another image" : ${JSON.stringify(manifest)});
-      if (text.endsWith("/containers/me")) return ok({ external_account_id: "synthetic" });
+      if (text.endsWith("/containers/me")) return ok({ external_account_id: MOCK_REGISTRY ?? "synthetic" });
       if (text.endsWith("/credentials"))
         return ok({ account_id: "synthetic", registry_host: "registry.cloudflare.com", username: "synthetic", password: "synthetic" });
-      if (text.endsWith("/deployments"))
-        return ok({ deployments: [{ versions: [{ version_id: live, percentage: 100 }] }] });
+      if (text.endsWith("/deployments")) {
+        deployments += 1;
+        const version_id = isOld() ? ${JSON.stringify(oldWorker)} : ${JSON.stringify(newWorker)};
+        return ok({ deployments: [{ versions: MOCK_SPLIT ? [{ version_id, percentage: 50 }, { version_id, percentage: 50 }] : [{ version_id, percentage: 100 }] }] });
+      }
       if (text.includes("/workers/scripts/"))
         return ok({ resources: {
           bindings: [
@@ -121,8 +126,8 @@ beforeAll(() => {
             ...(MOCK_ALIEN ? [binding("SomethingElse", ${JSON.stringify("7".repeat(32))})] : []),
           ],
           script_runtime: { containers: [
-            { name: "synthetic-collector", class_name: "SyntheticCollector", images: { collector: MOCK_LIVE === "old" ? ${JSON.stringify(oldImage)} : ${JSON.stringify(newImage)} } },
-            ...(MOCK_DECLARED ? [{ name: "synthetic-collector-container", class_name: "SyntheticCollectorContainer" }] : []),
+            { name: "synthetic-collector", class_name: "SyntheticCollector", images: { collector: isOld() ? ${JSON.stringify(oldImage)} : ${JSON.stringify(newImage)} } },
+            ...(MOCK_DECLARED ? [{ name: ${JSON.stringify(target.retired.appName)}, class_name: "SyntheticCollectorContainer" }] : []),
           ] },
         } });
       if (text.endsWith("/containers/applications/" + ${JSON.stringify(managedNamespace)})) {
@@ -134,11 +139,17 @@ beforeAll(() => {
         if (options.method === "DELETE") {
           if (MOCK_RETIRED === "refused") return Response.json({ success: false }, { status: 403 });
           deleted = true;
-          return new Response("");
+          if (MOCK_RETIRED === "raced") return missing();
+          return new Response(null, { status: MOCK_RETIRED === "empty" ? 204 : 200 });
         }
         if (deleted) retiredReads += 1;
         if (MOCK_RETIRED === "gone" || (deleted && retiredReads > (MOCK_RETIRED === "stays" ? 99 : 1))) return missing();
-        return ok({ id: ${JSON.stringify(target.retired.appId)}, name: MOCK_RETIRED === "renamed" ? "another" : "synthetic-collector-container", account_id: ${JSON.stringify(account)}, scheduling_policy: "default" });
+        return ok({
+          id: MOCK_RETIRED === "id" ? "another" : ${JSON.stringify(target.retired.appId)},
+          name: MOCK_RETIRED === "name" ? "another" : ${JSON.stringify(target.retired.appName)},
+          account_id: MOCK_RETIRED === "account" ? "another" : ${JSON.stringify(account)},
+          scheduling_policy: MOCK_RETIRED === "policy" ? "durable_object" : "default",
+        });
       }
       throw new Error("unexpected request");
     };`,
@@ -155,7 +166,7 @@ interface Outcome {
   requests: string[];
   file: (file: string) => unknown;
 }
-const run = (command: string, mock: Record<string, string> = {}): Outcome => {
+const run = (command: string, mock: Record<string, string> = {}, selected = [name]): Outcome => {
   const temp = mkdtempSync(resolve(tmpdir(), "kogane-clean-up-"));
   try {
     const files = {
@@ -168,7 +179,7 @@ const run = (command: string, mock: Record<string, string> = {}): Outcome => {
         { name, managed: { localTag, imageId, imageIdKind: "config" }, legacy: false },
       ],
       "release-record.json": record,
-      "release-plan.json": { selected: [name] },
+      "release-plan.json": { selected },
       ...(command === "post" ? { "resume-receipt.json": { targets: [bound] } } : {}),
     };
     for (const [file, value] of Object.entries(files))
@@ -254,6 +265,11 @@ describe("a release of a target with only the managed application", () => {
   test.each([
     ["another live version", { MOCK_LIVE: "old" }, "release_resume_published_worker_mismatch"],
     [
+      "a version that changes during the proof",
+      { MOCK_LIVE: "drifts" },
+      "cf_container_publication_superseded",
+    ],
+    [
       "an image this release did not build",
       { MOCK_TAMPER: "1" },
       "cf_container_registry_digest_mismatch",
@@ -273,6 +289,16 @@ describe("a release of a target with only the managed application", () => {
     ["passes", {}, null],
     ["waits for the application", { MOCK_MISSING: "2" }, null],
     ["refuses another live version", { MOCK_LIVE: "old" }, "cf_container_publication_superseded"],
+    [
+      "refuses a version that changes during the proof",
+      { MOCK_LIVE: "drifts" },
+      "cf_container_publication_superseded",
+    ],
+    [
+      "refuses another registry namespace",
+      { MOCK_REGISTRY: "another" },
+      "cf_container_registry_namespace_changed",
+    ],
     ["refuses another image", { MOCK_TAMPER: "1" }, "cf_container_registry_digest_mismatch"],
     ["ends without the application", { MOCK_MISSING: "9999" }, "cf_container_rollout_pending"],
   ])("the postcheck %s", (_name, mock, code) => {
@@ -292,24 +318,33 @@ describe("a release of a target with only the managed application", () => {
 
 describe("the retired application", () => {
   const deletion = `DELETE applications/${target.retired.appId}`;
-  test("is deleted once, and its absence is read back", () => {
-    const result = run("retire");
+  test.each(["", "empty", "raced"])("is deleted once and read back as gone (%s)", (state) => {
+    const result = run("retire", { MOCK_RETIRED: state });
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("synthetic-collector-container: deleted");
+    expect(result.stdout).toContain(`${target.retired.appName}: deleted`);
     expect(result.requests.filter((request) => request === deletion)).toHaveLength(1);
     expect(result.requests.at(-1)).toBe(`GET applications/${target.retired.appId}`);
   });
   test("stays gone in later releases", () => {
     const result = run("retire", { MOCK_RETIRED: "gone" });
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("synthetic-collector-container: already gone");
+    expect(result.stdout).toContain(`${target.retired.appName}: already gone`);
     expect(result.requests).not.toContain(deletion);
+  });
+  test("is left alone by a release that does not select its collector", () => {
+    const result = run("retire", {}, []);
+    expect(result.status).toBe(0);
+    expect(result.requests).toEqual([""]);
   });
   test.each([
     ["the live version binds its class", { MOCK_BOUND: "1" }, "cf_container_retirement_in_use"],
     ["the live version declares it", { MOCK_DECLARED: "1" }, "cf_container_retirement_in_use"],
-    ["it is another application", { MOCK_RETIRED: "renamed" }, "cf_container_retirement_identity"],
+    ["its ID differs", { MOCK_RETIRED: "id" }, "cf_container_retirement_identity"],
+    ["its name differs", { MOCK_RETIRED: "name" }, "cf_container_retirement_identity"],
+    ["its account differs", { MOCK_RETIRED: "account" }, "cf_container_retirement_identity"],
+    ["its policy differs", { MOCK_RETIRED: "policy" }, "cf_container_retirement_identity"],
+    ["two versions are live", { MOCK_SPLIT: "1" }, "cf_container_worker_allocation"],
     ["an unknown class is bound", { MOCK_ALIEN: "1" }, "cf_container_namespace_binding_set"],
   ])("is kept while %s", (_name, mock, code) => {
     const result = run("retire", mock);
@@ -324,6 +359,19 @@ describe("the retired application", () => {
     const result = run("retire", { MOCK_RETIRED: state });
     expect(result.status).toBe(1);
     expect(result.stderr.trim().split("\n").at(-1)).toBe(code);
+  });
+  test("must belong to its own target", async () => {
+    const api = () => {
+      throw new Error("unexpected request");
+    };
+    const other = CONTAINER_TARGETS.find((entry) => !managedOnly(entry))!;
+    for (const wrong of [
+      { ...target, retired: undefined },
+      { ...target, appId: target.retired.appId },
+      { ...target, retired: { ...target.retired, appName: "another-application" } },
+      { ...target, retired: { ...target.retired, appId: other.appId } },
+    ])
+      await expect(retireApplication(wrong, api, account)).rejects.toThrow("retirement_target");
   });
   test("is the only thing the guard may delete", () => {
     const targets = CONTAINER_TARGETS as { retired?: typeof target.retired }[];
@@ -353,6 +401,16 @@ describe("the retired application", () => {
   });
 });
 
+test("every target has exactly one of the two shapes", () => {
+  for (const entry of CONTAINER_TARGETS as Record<string, any>[]) {
+    const own = ["className", "appId", "appName", "maxInstances"];
+    const earlier = entry["retired"] ?? entry;
+    expect(own.filter((key) => key in entry)).toEqual(entry["retired"] ? [] : own);
+    expect(entry["classes"].includes(earlier.className)).toBe(!entry["retired"]);
+    expect(earlier.appName).toBe(`${entry["worker"]}-${earlier.className.toLowerCase()}`);
+  }
+});
+
 test("the build has one image, and a source with the earlier application is refused", () => {
   const root = mkdtempSync(resolve(tmpdir(), "kogane-clean-up-build-"));
   const inspect = () => ({ imageId, imageIdKind: "config" });
@@ -376,7 +434,7 @@ test("the build has one image, and a source with the earlier application is refu
     );
     expect(samePreparedImages({ name }, inspect)).toBe(false);
     expect(() => verifyLocalContainerImages(image, image)).not.toThrow();
-    output("earlier", { name: "synthetic-collector-container", schedulingPolicy: "default" });
+    output("earlier", { name: target.retired.appName, schedulingPolicy: "default" });
     expect(() => localContainerImages(root, target, inspect)).toThrow("rollback_predates_clean_up");
   } finally {
     rmSync(root, { recursive: true, force: true });
