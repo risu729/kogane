@@ -184,7 +184,6 @@ async function run(options = {}) {
         mode: options.mode ?? "daily",
         user: "private-user",
         password: "private-password",
-        relayToken: "private-token",
         relayUrl: `wss://private-relay.test/tcp?runId=${RUN_ID}`,
       },
       response,
@@ -197,13 +196,7 @@ async function run(options = {}) {
     const traceLines = logs.filter(isTrace);
     expect(JSON.stringify(records) + closedLogs.join("\n")).not.toContain("private-");
     // A trace line never holds a credential or the relay URL.
-    for (const value of [
-      "private-user",
-      "private-password",
-      "private-token",
-      "private-relay.test",
-      "private-query",
-    ])
+    for (const value of ["private-user", "private-password", "private-relay.test", "private-query"])
       expect(traceLines.join("\n")).not.toContain(value);
     return {
       selectedValues,
