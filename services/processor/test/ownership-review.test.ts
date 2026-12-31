@@ -54,20 +54,16 @@ const resolver: IdentityResolver = (input) => ({
   instruments: [],
   issues: [],
 });
+
 // A new statement used to make the sweep revisit all the preceding cases.
-// Give each case its own migrated CORE. All cases still run the real sweep
-// and use the same runtime and content-addressed evidence bucket.
-const run = settledTest();
-const stores: string[] = [];
-function test(name: string, body: (fixture: ReturnType<typeof reviewFixture>) => Promise<void>) {
-  const store = "REVIEW_" + stores.length;
-  stores.push(store);
-  run(name, async () => {
-    const bindings: unknown = { ...env, DB: await mf.getD1Database(store) };
-    assertBindings(bindings);
-    await body(reviewFixture(bindings));
-  });
+// Collect the cases first so the runtime can give each its own migrated CORE.
+type ReviewCase = (fixture: ReturnType<typeof reviewFixture>) => Promise<void>;
+const cases: { name: string; body: ReviewCase; store: string }[] = [];
+function test(name: string, body: ReviewCase) {
+  const store = cases.length === 0 ? "DB" : "REVIEW_" + cases.length;
+  cases.push({ name, body, store });
 }
+
 function reviewFixture(env: Env) {
   const db = env.DB;
   let next = 900,
@@ -876,7 +872,15 @@ test("account remapping at batch time cannot attach the approved ownership proof
   ).toBe(0);
 });
 
-// Registration above determines how many bindings we need. Start workerd
-// at module load so a timed-out case cannot kill it (test/support/settle.ts).
-const { mf, env } = await startPipeline(undefined, {}, stores);
+// Start workerd and obtain its bindings at module load (test/support/settle.ts).
+// All cases use the same runtime and content-addressed evidence bucket.
+// Seeding, identity, sweeps and commands still run inside the individual tests.
+const extraCores = cases.slice(1).map(({ store }) => store);
+const { mf, env } = await startPipeline(undefined, {}, extraCores);
 afterAll(() => mf.dispose());
+const run = settledTest();
+for (const { name, body, store } of cases) {
+  const bindings: unknown = store === "DB" ? env : { ...env, DB: await mf.getD1Database(store) };
+  assertBindings(bindings);
+  run(name, () => body(reviewFixture(bindings)));
+}
