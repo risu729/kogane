@@ -151,7 +151,7 @@ export class World {
     this.calls = this.calls.filter((entry) => entry !== call);
     if (fate === "late") this.zombies.push(call);
     let value: unknown;
-    let error: unknown = new Error(`synthetic d1 ${fate}`);
+    let error: unknown = fate === "ok" ? undefined : new Error(`synthetic d1 ${fate}`);
     if (fate === "ok" || fate === "lost") {
       try {
         value = call.execute();
