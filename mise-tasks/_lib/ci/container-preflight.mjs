@@ -1,31 +1,15 @@
 // GET-only by default; explicit credential probe mints and discards one five-minute pull credential.
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cloudflareApi, isBasicApplicationConfiguration } from "./cf-container-release.mjs";
+import {
+  CONTAINER_TARGETS,
+  cloudflareApi,
+  isBasicApplicationConfiguration,
+  managedOnly,
+} from "./cf-container-release.mjs";
 
-const targets = [
-  {
-    worker: "kogane-globalpass-collector-poc",
-    appId: "a03ac341-52a7-4e81-9a7c-279a90cc4b0c",
-    appName: "kogane-globalpass-collector-poc-globalpasscollectorcontainer",
-    className: "GlobalPassCollectorContainer",
-    maxInstances: 2,
-  },
-  {
-    worker: "kogane-sbi-shinsei-collector-poc",
-    appId: "a03d0e7f-2b1f-4650-a8e6-b78123d53aa5",
-    appName: "kogane-sbi-shinsei-collector-poc-sbishinseicollectorcontainer",
-    className: "SbiShinseiCollectorContainer",
-    maxInstances: 2,
-  },
-  {
-    worker: "kogane-st-george-collector",
-    appId: "a032f0dd-e68f-4c69-9f25-901ae7422e74",
-    appName: "kogane-st-george-collector-stgeorgecollectorcontainer",
-    className: "StGeorgeCollectorContainer",
-    maxInstances: 1,
-  },
-];
+// A cleaned-up collector has no application on the `default` policy to compare.
+const targets = CONTAINER_TARGETS.filter((target) => !managedOnly(target));
 
 export async function inspectContainers({ accountId, token, fetchImpl = fetch }) {
   if (!/^[a-f0-9]{32}$/u.test(accountId ?? "") || !token)

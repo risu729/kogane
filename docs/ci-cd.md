@@ -196,7 +196,10 @@ production readback and controlled rollback remain verification gates. While a
 collector moves to a Durable Object-managed application
 ([ADR 0043 amendment](adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)),
 the same gates also cover that second application and the image its Worker
-version starts, and a rollback to a source without it is refused. Legacy DO
+version starts, and a rollback to a source without it is refused. After the
+clean-up of a collector only that application is left: its publication is bound
+by the Worker version, the release deletes the earlier application after its
+postchecks, and a rollback to before the clean-up is refused. Legacy DO
 owners (SBI VC Trade, SMBC Direct, Processor) use code-only cf bindings to their
 existing self-Worker/class namespaces, with no native exports or migrations.
 Canonical migration histories remain unchanged. V Point
@@ -224,18 +227,19 @@ default without routes or domains) with their checked-in previewUrls:false. All
 release and schema postcheck.
 
 The manual **Container account readback** workflow defaults to a read-only
-diagnostic for these three Container owners. Dispatch it from `main` after the
-production release has finished. It checks out that exact workflow SHA and uses
-the existing production token only for fixed Cloudflare GET requests; its output
-contains aggregate identity, configuration, version-allocation and
-namespace-match counts. It reports each policy/resource comparison independently
-and classifies a referenced rollout through its validated identifier, so an
-aggregate mismatch can be diagnosed without logging provider text. Its separate
-concurrency group cannot replace a pending production release. A successful run
-means the reads completed, not that every count matched or that a rollout is
-ready: API shapes and concurrent state changes can produce lower counts.
-Interpret them before any Container migration; the reads are not an atomic
-rollout proof and make no deployment or bank request.
+diagnostic for the Container owners that still have an application on the
+default scheduling policy. Dispatch it from `main` after the production release
+has finished. It checks out that exact workflow SHA and uses the existing
+production token only for fixed Cloudflare GET requests; its output contains
+aggregate identity, configuration, version-allocation and namespace-match
+counts. It reports each policy/resource comparison independently and classifies
+a referenced rollout through its validated identifier, so an aggregate mismatch
+can be diagnosed without logging provider text. Its separate concurrency group
+cannot replace a pending production release. A successful run means the reads
+completed, not that every count matched or that a rollout is ready: API shapes
+and concurrent state changes can produce lower counts. Interpret them before any
+Container migration; the reads are not an atomic rollout proof and make no
+deployment or bank request.
 
 Its optional `registry-credential-probe` boolean defaults to false. Explicit
 true adds exactly one fixed managed-registry credentials POST after the GET
@@ -260,7 +264,7 @@ published GlobalPass but failed its after-deploy guard with
 `cf_container_api_http`. The original log did not identify the operation or
 status; its historical cause remains unknown. Quiet GET-only run
 [37237772405](https://github.com/risu729/kogane/actions/runs/37237772405) later
-read all three current application identities, resource settings, namespaces and
+read all current application identities, resource settings, namespaces and
 desired 100% allocations successfully. That current snapshot does not prove the
 failed run's image verification. Shared release API failures now report only an
 allowlisted operation, GET/POST, a bounded HTTP status (or null for transport

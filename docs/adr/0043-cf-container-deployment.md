@@ -286,6 +286,36 @@ collection. It followed three daily SBI Shinsei collections in the new container
 (2026-12-28 to 12-30). The setting `EGRESS_MODE` is gone: this container has no
 Internet access, so `direct` cannot work.
 
+### Clean up
+
+The owner approved on 2026-12-31 deleting the three earlier applications and
+classes, each after seven days without a failure that the new container caused.
+Cloudflare's migration guide deletes the application before its class, so this
+takes two releases:
+
+1. The collector's clean-up removes the earlier container from the
+   configuration, its binding, and the code only it used. Its class stays
+   exported, without a container. The target in `cf-container-release.mjs` then
+   has only its `managed` entry and names the earlier application as `retired`.
+   After all postchecks, the release deletes that application (`retire`).
+2. After the last collector, one release deletes the three classes and removes
+   what the guard only needs for a `default` application.
+
+`retire` deletes nothing but an application that a target names by ID and name,
+and only if the live Worker version neither binds the earlier class nor declares
+the earlier application.
+It reads the application again until it is gone. A later release finds it gone
+and does nothing.
+
+A target with only a managed application has no application versions and no
+rollout, because its image goes live with the Worker version. The guard then
+binds a publication by the Worker version, the namespaces and the managed image,
+which it still proves against the registry. A rollback to a source from before
+the clean-up is refused (`cf_container_rollback_predates_clean_up`), because it
+would create the earlier application again. The publication of the clean-up is
+therefore the point of no return: a revert of its pull request is refused too,
+because the earlier class is no longer bound.
+
 ### Release guard
 
 `cf-container-release.mjs` assumed one `default` application with a known ID per
