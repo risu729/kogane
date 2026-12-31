@@ -359,6 +359,15 @@ last. Until then the newest unconfirmed capture with rows stays, also when the
 page has become empty
 ([ADR 0148](adr/0148-mufg-card.md#amendment-2026-12-29-the-usage-of-the-unconfirmed-month)).
 
+The
+[Processor replay tests](../services/processor/test/unit-recapture-histories.test.ts)
+take every listed parser through corrections, delayed and tied captures, an
+empty month, malformed input and a repeated payload. After each publication
+attempt they compare the visible rows and their originating artifact with the
+expected month, and the newest and current runs with each quality cell. A
+separate history checks that a later unconfirmed capture updates its cell while
+Transactions keeps the confirmed rows.
+
 St.George's first view and history search can space the same description
 differently. `ST_GEORGE_OCCURRENCES` numbers the rows of each published
 capture in stored order, grouping on the account, date, signed amount,
