@@ -1056,3 +1056,63 @@ It checks both bucket queries and the holdings page, and verifies indexed
 lookups without statistics. The Processor tests follow Ponta and Yodobashi
 from parsing to stored estimates through successive exclusions, and
 exercise a Suica slot whose latest day has no visible capture left.
+
+## Amendment 2026-12-29: equal-time reward balances
+
+- Status: proposed.
+
+### Context
+
+Two captures of a balance can have the same timestamp. Suppose one sweep
+stages 1,200 points from artifact 801, a second stages 1,550 from artifact
+802 and publishes and promotes it, then the first sweep finishes. For
+Yodobashi the Balances read chooses snapshot 802 and shows 1,550. The
+first sweep's claim has the greater claim ID, so the bucket and its stored
+expiry estimate showed 1,200.
+
+### Options considered
+
+Changing the promotion order cannot order concurrent sweeps. Using the
+balance ID alone disagrees with snapshot selection when the sweep that
+stages its rows last read the lower artifact ID.
+
+### Decision
+
+Keep the newest visible published claim per slot as the starting point.
+For a balance, look up other visible published balance claims of the
+same programme, holding, bucket, promotion release and instant. Only
+smaller claim IDs can qualify. Apply the same order as Balances.
+
+- For a parser and dataset with `snapshot_selection = 1` in
+  `dataset_snapshot_policies`, prefer the greater artifact ID. Each of
+  the affected parsers for EPOS, Ponta,
+  Recruit, WESTER and Yodobashi accepts one fixed artifact key per
+  dataset. Its complete container therefore has one artifact.
+- Break remaining ties by balance observation ID. V Point Pay notices
+  use this order directly when their event times match, even when the
+  last observation has the earlier fetch time. A policy that decides
+  eligibility alone keeps this event order.
+
+This gives a deterministic result. It cannot establish which amount
+the provider actually displayed last.
+
+Pin the lookup to CORE 0145's slot index. Without statistics SQLite
+can choose the fact index and visit later balances in unrelated slots.
+Suica still uses capture time within a movement day. V Point and J-POINT
+keep their separate rules for choosing a run or cohort.
+
+### Consequences
+
+The extra seek visits only ties at the winning instant. The cost grows
+with those ties. No claim or evidence is rewritten. The next enabled
+build uses `reward-projection-v10` even at an unchanged CORE revision.
+Old expiry cursors return 410 and expiry can return 503 until publication.
+
+### Verification
+
+`reward-claim-visibility.test.ts` interleaves two sweeps for Ponta,
+Yodobashi and V Point Pay. It varies artifact and observation ID order
+independently and covers both an increase and a decrease. It checks the
+claim order, the live balance, the filtered and unfiltered buckets and
+the stored estimate, then excludes the winner. `reward-snapshot.test.ts`
+checks both query plans for the complete slot, instant and row ID bound.

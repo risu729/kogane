@@ -593,6 +593,13 @@ test("both reads reach claims by programme, slot or parse, never by scanning the
       expect(steps).toContain(
         "SEARCH c USING INDEX reward_bucket_claims_v2_slot (program_id=? AND holding_ref=? AND bucket_ref=? AND promotion_release=?)",
       );
+      expect(steps).toContain(
+        "SEARCH tied USING INDEX reward_bucket_claims_v2_slot (program_id=? AND holding_ref=? AND bucket_ref=? AND promotion_release=? AND observed_at=? AND rowid<?)",
+      );
+      expect(steps).toContain("SEARCH head USING INDEX published_parse_runs_run (parse_run_id=?)");
+      expect(steps).toContainEqual(
+        expect.stringMatching(/^SEARCH policy USING .*\(parser_name=\? AND dataset=\?\)/u),
+      );
       expect(steps).toContain("SEARCH artifact USING INTEGER PRIMARY KEY (rowid=?)");
       expect(steps).toContain(
         "SEARCH annotation USING PRIMARY KEY (fetch_run_id=? AND annotation_kind=?)",
@@ -613,7 +620,7 @@ test("both reads reach claims by programme, slot or parse, never by scanning the
       expect(steps).toContain("SEARCH c USING INTEGER PRIMARY KEY (rowid=?)");
       expect(
         steps.filter((step) =>
-          /^(?:SCAN (?:c|f|published|capture|movement|publication)\b|SEARCH (?:c|f|published|capture|movement|publication) USING AUTOMATIC )/u.test(
+          /^(?:SCAN (?:c|f|published|capture|movement|publication|tied)\b|SEARCH (?:c|f|published|capture|movement|publication|tied) USING AUTOMATIC )/u.test(
             step,
           ),
         ),

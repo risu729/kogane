@@ -92,6 +92,36 @@ const SUICA_DAY_CLAIM = `(
     movement.source_fact_id DESC, movement.id DESC LIMIT 1
 )`;
 
+const VISIBLE_PUBLICATIONS = `published_parse_runs pub
+  CROSS JOIN fetch_artifacts artifact ON artifact.id = pub.fetch_artifact_id
+  CROSS JOIN financial_fetch_runs visible ON visible.id = artifact.fetch_run_id`;
+
+// Each promoted snapshot parser here has one artifact key per dataset.
+// At the same instant Balances chooses the higher artifact ID first.
+// Eligibility alone does not enroll an event in snapshot selection (CORE 0037).
+const snapshotArtifactId = (publication: "pub" | "head"): string =>
+  `CASE WHEN policy.snapshot_selection = 1 THEN ${publication}.fetch_artifact_id ELSE 0 END`;
+
+/**
+ * The visible slot head c has the greatest claim ID at this instant. A
+ * delayed publication can give an earlier balance that ID. Look for a
+ * better candidate only among smaller claim IDs at the same index key.
+ * Without the slot index hint SQLite can walk unrelated claim history.
+ */
+const TIED_BALANCE_CLAIM = `(
+  SELECT tied.id FROM reward_bucket_claims_v2 tied INDEXED BY reward_bucket_claims_v2_slot
+  CROSS JOIN ${VISIBLE_PUBLICATIONS}
+  CROSS JOIN published_parse_runs head ON head.parse_run_id = c.parse_run_id
+  LEFT JOIN dataset_snapshot_policies policy
+    ON policy.parser_name = pub.parser_name AND policy.dataset = artifact.dataset
+  WHERE tied.program_id = c.program_id AND tied.holding_ref = c.holding_ref
+    AND tied.bucket_ref = c.bucket_ref AND tied.promotion_release = c.promotion_release
+    AND tied.observed_at = c.observed_at AND tied.id < c.id
+    AND tied.source_fact_kind = 'balance' AND pub.parse_run_id = tied.parse_run_id
+    AND (${snapshotArtifactId("pub")}, tied.source_fact_id) > (${snapshotArtifactId("head")}, c.source_fact_id)
+  ORDER BY ${snapshotArtifactId("pub")} DESC, tied.source_fact_id DESC, tied.id DESC LIMIT 1
+)`;
+
 /**
  * The claims that can hold a current bucket, found by key instead of by a walk
  * of the claim history (ADR 0129, amendment 2026-12-23). `ranked` below still
@@ -131,17 +161,14 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
      WHERE f.program_id = s.program_id AND f.holding_ref > s.holding_ref
      ORDER BY f.holding_ref, f.bucket_ref LIMIT 1))
 ), current_claim_ids AS (
-  SELECT (SELECT CASE WHEN c.program_id = 'program:mobile-suica-sf'
-      THEN coalesce(${SUICA_DAY_CLAIM}, c.id) ELSE c.id END
+  SELECT (SELECT CASE
+      WHEN c.program_id = 'program:mobile-suica-sf' THEN coalesce(${SUICA_DAY_CLAIM}, c.id)
+      WHEN c.source_fact_kind = 'balance' THEN coalesce(${TIED_BALANCE_CLAIM}, c.id)
+      ELSE c.id END
     FROM reward_bucket_claims_v2 c
     WHERE c.program_id = s.program_id AND c.holding_ref = s.holding_ref
       AND c.bucket_ref = s.bucket_ref AND c.promotion_release = ?1
-      AND EXISTS (
-        SELECT 1 FROM published_parse_runs pub
-        CROSS JOIN fetch_artifacts artifact ON artifact.id = pub.fetch_artifact_id
-        CROSS JOIN financial_fetch_runs visible ON visible.id = artifact.fetch_run_id
-        WHERE pub.parse_run_id = c.parse_run_id
-      )
+      AND EXISTS (SELECT 1 FROM ${VISIBLE_PUBLICATIONS} WHERE pub.parse_run_id = c.parse_run_id)
     ORDER BY c.observed_at DESC, c.id DESC LIMIT 1) AS id
   FROM reward_slots s
   UNION ALL

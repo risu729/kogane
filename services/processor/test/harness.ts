@@ -351,18 +351,24 @@ export async function setUnitScope(
 }
 
 /**
- * `db`, except that its first `batch` first runs `racer` to completion: a
+ * Run `racer` before the first `batch` for which `ready` holds: a
  * command that commits between this command's reads and its batch, the race a
  * plain `Promise.all` only sometimes produces. Later batches are not raced.
  */
-export function racedBeforeBatch(db: D1Database, racer: () => Promise<unknown>): D1Database {
+export function racedBeforeBatch(
+  db: D1Database,
+  racer: () => Promise<unknown>,
+  ready: () => boolean = () => true,
+): D1Database {
   let raced = false;
   return new Proxy(db, {
     get(target, property) {
-      if (property === "batch" && !raced)
+      if (property === "batch")
         return async (statements: D1PreparedStatement[]) => {
-          raced = true;
-          await racer();
+          if (!raced && ready()) {
+            raced = true;
+            await racer();
+          }
           return target.batch(statements);
         };
       const value = Reflect.get(target, property) as unknown;

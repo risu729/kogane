@@ -78,8 +78,10 @@ export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v4";
  * day, even when the earlier capture was published last (ADR 0104).
  * v9 reselects claims from runs still visible after promotion. A v8
  * snapshot can include excluded claims even at today's visibility revision.
+ * v10 matches Balances at equal instants, including snapshot selection
+ * before ranking balance rows. Rebuild even at the v9 watermark.
  */
-export const REWARD_PROJECTION_RELEASE = "reward-projection-v9";
+export const REWARD_PROJECTION_RELEASE = "reward-projection-v10";
 
 /** The zone whose day one capture is pinned to; see `REWARD_EVALUATION_CALENDAR`. */
 const EVALUATION_ZONE = "Asia/Tokyo";
