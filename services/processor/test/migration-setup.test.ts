@@ -7,11 +7,27 @@ import {
   migrationSql,
   splitSqlStatements,
 } from "../../../packages/storage-d1/src/migrations.ts";
-import { LAYER_A_SQL, applyMigration, harnessScripts, layerBMigrations } from "./harness.ts";
+import {
+  LAYER_A_SQL,
+  applyMigration,
+  harnessScripts,
+  layerBMigrations,
+  startPipeline,
+} from "./harness.ts";
 import { coreScripts, readScripts, startMigratedMiniflare } from "./migrated-miniflare.ts";
 import { applyTestReadMigrations, applyTestSql } from "./migration-setup.ts";
 
 type SchemaObject = { type: string; name: string; tbl_name: string; sql: string | null };
+
+test("an extra CORE cannot replace another D1, R2 or Worker binding", async () => {
+  const vars = { LABEL: "synthetic" };
+  for (const name of ["LABEL", "EVIDENCE", "DATA", "DB", "READ", "OTHER", "__proto__"]) {
+    const attempt = startPipeline([], vars, ["OTHER", name]);
+    await expect(attempt.then(({ mf }) => mf.dispose())).rejects.toThrow(
+      "duplicate pipeline binding: " + name,
+    );
+  }
+});
 
 async function snapshot(db: D1Database) {
   const schema = (

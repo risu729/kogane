@@ -85,18 +85,21 @@ export async function startPipeline(
   vars: Record<string, string> = {},
   extraCores: readonly string[] = [],
 ): Promise<{ mf: Miniflare; env: Env }> {
+  const core = harnessScripts(migrations);
+  const databases: Record<string, readonly string[]> = { DB: core, READ: readScripts() };
+  const r2Buckets = ["EVIDENCE", "DATA"];
+  // Miniflare resolves D1, R2 and Worker variables in one binding namespace.
+  for (const name of extraCores) {
+    if (name in databases || r2Buckets.includes(name) || Object.hasOwn(vars, name))
+      throw new Error("duplicate pipeline binding: " + name);
+    databases[name] = core;
+  }
   const bundle = await Bun.build({
     entrypoints: [new URL("../src/worker.ts", import.meta.url).pathname],
     target: "node",
     format: "esm",
   });
   if (!bundle.success) throw new Error("Worker test bundle failed");
-  const core = harnessScripts(migrations);
-  const databases: Record<string, readonly string[]> = { DB: core, READ: readScripts() };
-  for (const name of extraCores) {
-    if (Object.hasOwn(databases, name)) throw new Error("duplicate D1 binding: " + name);
-    databases[name] = core;
-  }
   const mf = await startMigratedMiniflare(
     {
       modules: true,
@@ -110,7 +113,7 @@ export async function startPipeline(
       // DATA is the shared collection bucket of plan 03 §1; in production it
       // is the same physical bucket as EVIDENCE, and the fixed projection
       // inputs of migration 0038 are written through it.
-      r2Buckets: ["EVIDENCE", "DATA"],
+      r2Buckets,
       bindings: vars,
     },
     databases,
