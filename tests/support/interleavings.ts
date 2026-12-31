@@ -205,19 +205,17 @@ export class World {
     const send = (name: string, binds: unknown, execute: () => unknown) =>
       this.event(owner, name, execute, binds);
     const one = (sql: string, values: unknown[]) => {
-      // A statement that names the time is compiled for it; the rest are reused.
-      const timed = sql.includes("'now'");
-      const now = new REAL.Date(this.nowMs).toISOString().replace("T", " ").replace("Z", "");
-      const statement = timed
-        ? this.sqlite.prepare(sql.replaceAll("'now'", `'${now}'`))
-        : this.sqlite.query(sql);
-      try {
-        if (/^\s*SELECT/iu.test(sql))
-          return { results: statement.all(...(values as never[])), meta: { changes: 0 } };
-        return { results: [], meta: { changes: statement.run(...(values as never[])).changes } };
-      } finally {
-        if (timed) statement.finalize();
+      // Replays revisit the same instants. Use the connection's bounded cache
+      // after substituting D1's clock at execution, even for a late write.
+      let query = sql;
+      if (sql.includes("'now'")) {
+        const now = new REAL.Date(this.nowMs).toISOString().replace("T", " ").replace("Z", "");
+        query = sql.replaceAll("'now'", `'${now}'`);
       }
+      const statement = this.sqlite.query(query);
+      if (/^\s*SELECT/iu.test(sql))
+        return { results: statement.all(...(values as never[])), meta: { changes: 0 } };
+      return { results: [], meta: { changes: statement.run(...(values as never[])).changes } };
     };
     const prepare = (sql: string, values: unknown[] = []): Record<string, unknown> => ({
       sql,
