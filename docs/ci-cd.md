@@ -196,7 +196,10 @@ production readback and controlled rollback remain verification gates. While a
 collector moves to a Durable Object-managed application
 ([ADR 0043 amendment](adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)),
 the same gates also cover that second application and the image its Worker
-version starts, and a rollback to a source without it is refused. Legacy DO
+version starts, and a rollback to a source without it is refused. After the
+clean-up of a collector only that application is left: its publication is bound
+by the Worker version, the release deletes the earlier application after its
+postchecks, and a rollback to before the clean-up is refused. Legacy DO
 owners (SBI VC Trade, SMBC Direct, Processor) use code-only cf bindings to their
 existing self-Worker/class namespaces, with no native exports or migrations.
 Canonical migration histories remain unchanged. V Point

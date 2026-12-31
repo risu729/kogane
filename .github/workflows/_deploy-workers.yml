@@ -1947,6 +1947,16 @@ jobs:
             rollback) mise run --no-deps automation:alarm-bootstrap ;;
             *) echo "schedule_bootstrap_mode_invalid" >&2; exit 1 ;;
           esac
+      - name: Delete the retired Container applications
+        # The end of a collector's move (ADR 0043, amendment 2026-12-24): only
+        # an application that a selected target of the trusted guard names as
+        # retired, and only once the live Worker version neither binds its class
+        # nor declares it. A later release finds it gone and does nothing.
+        if: ${{ steps.decide.outputs.proceed == 'true' }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node "${CONTAINER_GUARD}" retire
       - name: Record what this run deployed
         id: progress
         # The deployment payload was fixed when the deployment was opened, so it

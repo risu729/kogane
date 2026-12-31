@@ -1,12 +1,18 @@
 // Container deployment guards. No collector is invoked.
 //
-// Every target has one application on the `default` scheduling policy. While a
-// collector moves to the `durable_object` policy (ADR 0043, amendment of
-// 2026-12-24), its Worker also declares a second class whose Durable Object
+// Every target starts with one application on the `default` scheduling policy.
+// While a collector moves to the `durable_object` policy (ADR 0043, amendment
+// of 2026-12-24), its Worker also declares a second class whose Durable Object
 // starts the container itself: the target's `managed` entry,
 // `{ className, appName }`. Cloudflare keeps that application under its
 // namespace ID, and its image belongs to the Worker version, so neither is
 // pinned here.
+//
+// The clean-up of a collector ends the default application. Its target then
+// has no `className`, `appId`, `appName` or `maxInstances` of its own, and
+// `retired: { className, appId, appName }` names the application that `retire`
+// deletes after the release. Such a target has no application versions and no
+// rollout: its image goes live with the Worker version.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -66,6 +72,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fail = (code) => {
   throw new Error(`cf_container_${code}`);
 };
+
+/** Whether the target's only application is the Durable Object-managed one. */
+export function managedOnly(target) {
+  return target.appId === undefined;
+}
 
 /** The first admitted alarm rollback target pins 4.145.0. No tool is installed. */
 export function requireExportsWrangler(version) {
@@ -205,6 +216,11 @@ export function localContainerImages(root, target, inspect = dockerImageIdentity
   }
   if (target.managed && !configs.some((config) => config?.name === target.managed.appName))
     fail("rollback_predates_managed");
+  if (managedOnly(target)) {
+    // An older source would create the retired application again.
+    if (configs.length !== 1) fail("rollback_predates_clean_up");
+    return { name: target.name, managed: localManagedImage(target.managed, configs, inspect) };
+  }
   if (configs.length !== (target.managed ? 2 : 1)) fail("output_shape");
   const config = configs.find((entry) => entry?.name === target.appName);
   if (
@@ -242,29 +258,32 @@ function localManagedImage(managed, configs, inspect) {
   return { localTag: tag, ...inspect(tag) };
 }
 
+/** The images recorded for a target: its default application's, its managed one's, or both. */
+const recordedImages = (image) => [
+  ...(image.localTag === undefined ? [] : [image]),
+  ...(image.managed ? [image.managed] : []),
+];
+
 /** Every local tag a prepared target needs on the daemon that publishes it. */
 export function preparedImageTags(image) {
-  return [image.localTag, ...(image.managed ? [image.managed.localTag] : [])];
+  return recordedImages(image).map((entry) => entry.localTag);
 }
 
 /** Whether the daemon still holds exactly the images recorded for the target. */
 export function samePreparedImages(image, inspect = dockerImageIdentity) {
-  return [image, ...(image.managed ? [image.managed] : [])].every((entry) =>
-    sameDockerImageIdentity(entry, inspect(entry.localTag)),
+  const recorded = recordedImages(image);
+  return (
+    recorded.length > 0 &&
+    recorded.every((entry) => sameDockerImageIdentity(entry, inspect(entry.localTag)))
   );
 }
 
 export function verifyLocalContainerImages(recorded, actual) {
-  if (
-    !same(
-      {
-        ...recorded,
-        imageIdKind: recorded.imageIdKind === undefined ? "config" : recorded.imageIdKind,
-      },
-      actual,
-    )
-  )
-    fail("local_image_changed");
+  const expected =
+    recorded.imageId === undefined || recorded.imageIdKind !== undefined
+      ? recorded
+      : { ...recorded, imageIdKind: "config" };
+  if (!same(expected, actual)) fail("local_image_changed");
 }
 
 /** GET applications expands the documented basic preset into these exact quantities. */
@@ -366,6 +385,32 @@ export async function verifyManagedRegistryImage({ target, image, snapshot, ...o
     imageId: image.managed.imageId,
     imageIdKind: image.managed.imageIdKind,
   });
+}
+
+/**
+ * The namespaces of a managed-only target. The retired class may still be
+ * bound: the release that removes the binding starts from a version with it.
+ */
+export function managedOnlySnapshot(target, bindings) {
+  if (!Array.isArray(bindings)) fail("namespace_binding_set");
+  const classes = [target.managed.className, ...target.classes];
+  const known = target.retired ? [...classes, target.retired.className] : classes;
+  if (
+    bindings.some(
+      (binding) =>
+        binding.type === "durable_object_namespace" && !known.includes(binding.class_name),
+    )
+  )
+    fail("namespace_binding_set");
+  // The managed class was there before the clean-up, so it is required here.
+  boundNamespaceId(target, bindings, target.managed.className);
+  return {
+    name: target.name,
+    namespaces: target.classes.map((className) => ({
+      className,
+      namespaceId: boundNamespaceId(target, bindings, className),
+    })),
+  };
 }
 
 /** Capture only operational IDs and configuration; no health/provider text. */
@@ -481,6 +526,8 @@ export function verifyApplicationBaseline(before, current, versions) {
     current.managed?.application !== before.managed?.application
   )
     fail("baseline_changed");
+  // A managed-only target has no application versions.
+  if (versions === null && before.version === undefined) return;
   verifyApplicationVersions(versions);
   if (versions.some((entry) => entry.version > before.version)) fail("baseline_changed");
   verifyApplicationRollout(current, versions);
@@ -513,6 +560,47 @@ export async function waitForApplicationRollout(
         !["cf_container_rollout_pending", "cf_container_rollout_unverified"].includes(error.message)
       )
         throw error;
+    }
+    const remaining = deadline - now();
+    if (remaining <= 0) break;
+    await wait(Math.min(5000, remaining));
+  }
+  fail("rollout_pending");
+}
+
+/** A managed-only publication is live once its Worker version and application are. */
+export function verifyManagedPublication(publication, snapshot) {
+  verifyApplicationIdentity(publication, snapshot);
+  if (
+    snapshot.workerVersion !== publication.workerVersion ||
+    snapshot.managed.image !== publication.managed.image
+  )
+    fail("publication_superseded");
+}
+
+/**
+ * The postcheck of a managed-only target. There is no rollout to await; only
+ * the application may still be invisible (ADR 0060, amendment of 2026-12-12).
+ */
+export async function waitForManagedPostcheck(
+  readSnapshot,
+  verifyImage,
+  {
+    publication,
+    deadline,
+    now = Date.now,
+    wait = (ms) => new Promise((resolveWait) => setTimeout(resolveWait, ms)),
+  },
+) {
+  while (now() < deadline) {
+    const snapshot = await readSnapshot();
+    verifyManagedPublication(publication, snapshot);
+    if (snapshot.managed.application) {
+      await verifyImage(snapshot);
+      const final = await readSnapshot();
+      verifyManagedPublication(publication, final);
+      if (now() >= deadline) break;
+      if (final.managed.application) return final;
     }
     const remaining = deadline - now();
     if (remaining <= 0) break;
@@ -789,7 +877,16 @@ export function containerProgress(steps) {
   return result;
 }
 
-export function apiOperation(path, body) {
+export function apiOperation(path, body, method = body === undefined ? "GET" : "POST") {
+  const retired = CONTAINER_TARGETS.some(
+    (target) => target.retired && path === `containers/applications/${target.retired.appId}`,
+  );
+  // The only deletion: an application that a target names as retired.
+  if (method === "DELETE") {
+    if (retired && body === undefined) return "retired_application_deletion";
+    fail("api_request_unknown");
+  }
+  if (method !== (body === undefined ? "GET" : "POST")) fail("api_request_unknown");
   if (body !== undefined) {
     if (
       path === "containers/registries/registry.cloudflare.com/credentials" &&
@@ -799,9 +896,13 @@ export function apiOperation(path, body) {
     fail("api_request_unknown");
   }
   if (path === "containers/me") return "containers_account";
+  if (retired) return "retired_application";
   for (const target of CONTAINER_TARGETS) {
-    if (path === `containers/applications/${target.appId}`) return "application";
-    if (path === `containers/applications/${target.appId}/versions`) return "application_versions";
+    if (!managedOnly(target)) {
+      if (path === `containers/applications/${target.appId}`) return "application";
+      if (path === `containers/applications/${target.appId}/versions`)
+        return "application_versions";
+    }
     if (path === `workers/scripts/${target.worker}/deployments`) return "worker_deployments";
     const prefix = `workers/scripts/${target.worker}/versions/`;
     if (
@@ -825,9 +926,8 @@ export function cloudflareApi({
   reportResponse = () => {},
 }) {
   if (!/^[a-f0-9]{32}$/u.test(accountId ?? "") || !token) fail("credentials_missing");
-  return async (path, body) => {
-    const operation = apiOperation(path, body);
-    const method = body === undefined ? "GET" : "POST";
+  return async (path, body, method = body === undefined ? "GET" : "POST") => {
+    const operation = apiOperation(path, body, method);
     const reject = (code, status = null) => {
       reportDiagnostic({
         code: `cf_container_${code}`,
@@ -856,14 +956,23 @@ export function cloudflareApi({
       reject("api_unavailable");
     }
     if (deadline !== undefined && now() >= deadline) fail("rollout_pending");
-    // Absent until the publication that adds the class has created it.
-    if (operation === "managed_application" && response.status === 404) return null;
+    // The managed one is absent until the publication that adds its class has
+    // created it, the retired one once it is deleted.
+    if (
+      ["managed_application", "retired_application", "retired_application_deletion"].includes(
+        operation,
+      ) &&
+      response.status === 404
+    )
+      return null;
     // Production credentials POST returns 201; every GET still requires 200.
     if (
       response.status !== 200 &&
       !(operation === "registry_pull_credentials" && response.status === 201)
     )
       reject("api_http", response.status);
+    // What a deletion answers is not evidence; `retire` reads the application again.
+    if (operation === "retired_application_deletion") return null;
     let envelope;
     try {
       envelope = await response.json();
@@ -906,12 +1015,72 @@ export async function readApplication(target, api, accountId) {
   const version = await api(
     `workers/scripts/${target.worker}/versions/${allocation[0].version_id}`,
   );
-  const app = await api(`containers/applications/${target.appId}`);
-  const snapshot = applicationSnapshot(target, app, version.resources?.bindings, accountId);
+  const snapshot = managedOnly(target)
+    ? managedOnlySnapshot(target, version.resources?.bindings)
+    : applicationSnapshot(
+        target,
+        await api(`containers/applications/${target.appId}`),
+        version.resources?.bindings,
+        accountId,
+      );
   const managed = target.managed
     ? { managed: await readManaged(target, version.resources, api, accountId) }
     : {};
   return { ...snapshot, ...managed, workerVersion: allocation[0].version_id };
+}
+
+/** `null` for a managed-only target, whose image belongs to the Worker version. */
+export async function readApplicationVersions(target, api) {
+  return managedOnly(target) ? null : api(`containers/applications/${target.appId}/versions`);
+}
+
+/**
+ * Deletes the application that the clean-up of a collector left without a
+ * class binding. It cannot be undone (owner approval of 2026-12-31), so the
+ * live Worker version must neither bind the class nor declare the application,
+ * and the application must be exactly the pinned one. Returns whether this call
+ * deleted it; an application that is already gone is the normal later state.
+ */
+export async function retireApplication(
+  target,
+  api,
+  accountId,
+  { wait = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 6 } = {},
+) {
+  const { retired } = target;
+  if (!managedOnly(target) || !retired) fail("retirement_target");
+  const path = `containers/applications/${retired.appId}`;
+  const app = await api(path);
+  if (app === null) return false;
+  if (
+    app.id !== retired.appId ||
+    app.name !== retired.appName ||
+    app.account_id !== accountId ||
+    app.scheduling_policy !== "default"
+  )
+    fail("retirement_identity");
+  const allocation = (await api(`workers/scripts/${target.worker}/deployments`)).deployments?.[0]
+    ?.versions;
+  if (!Array.isArray(allocation) || allocation.length !== 1 || allocation[0].percentage !== 100)
+    fail("worker_allocation");
+  const { resources } = await api(
+    `workers/scripts/${target.worker}/versions/${allocation[0].version_id}`,
+  );
+  managedOnlySnapshot(target, resources?.bindings);
+  const containers = resources?.script_runtime?.containers;
+  if (
+    namespaceBindings(target, resources.bindings, retired.className).length > 0 ||
+    !Array.isArray(containers) ||
+    containers.length !== 1 ||
+    containers[0]?.name !== target.managed.appName
+  )
+    fail("retirement_in_use");
+  await api(path, undefined, "DELETE");
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if ((await api(path)) === null) return true;
+    await wait(5000);
+  }
+  fail("retirement_pending");
 }
 
 async function readManaged(target, resources, api, accountId) {
@@ -988,7 +1157,7 @@ async function main() {
       internalAccountMatches: 0,
       externalRegistryMatches: 0,
     };
-    for (const target of CONTAINER_TARGETS) {
+    for (const target of CONTAINER_TARGETS.filter((entry) => !managedOnly(entry))) {
       const app = await api(`containers/applications/${target.appId}`);
       if (app.id !== target.appId || app.name !== target.appName) fail("application_identity");
       counts.targets++;
@@ -1068,7 +1237,7 @@ async function main() {
     const snapshots = [];
     for (const target of targets) {
       const snapshot = await readApplication(target, api, accountId);
-      const versions = await api(`containers/applications/${target.appId}/versions`);
+      const versions = await readApplicationVersions(target, api);
       verifyApplicationBaseline(snapshot, snapshot, versions);
       snapshots.push(snapshot);
     }
@@ -1154,7 +1323,7 @@ async function main() {
         !target ||
         (process.env.CONTAINER_RESTORED_DAEMON ?? image.daemonId) !==
           quietExec("docker", ["info", "--format", "{{.ID}}"]).trim() ||
-        !sameDockerImageIdentity(image, dockerImageIdentity(image.localTag)) ||
+        !samePreparedImages(image) ||
         image.inputs !== containerInputDigest(root, target)
       )
         fail("local_image_changed");
@@ -1183,6 +1352,34 @@ async function main() {
       token: process.env.CLOUDFLARE_API_TOKEN,
       deadline: postDeadline,
     });
+    if (managedOnly(target)) {
+      const verified = await waitForManagedPostcheck(
+        async () => {
+          await currentRegistryNamespace(api, before.registryNamespace);
+          const current = await readApplication(target, api, accountId);
+          verifyApplicationIdentity(original, current);
+          return current;
+        },
+        async (current) => {
+          const credentials = await api(
+            "containers/registries/registry.cloudflare.com/credentials",
+            { expiration_minutes: 5, permissions: ["pull"] },
+          );
+          await verifyManagedRegistryImage({
+            target,
+            image,
+            snapshot: current,
+            registryNamespace: before.registryNamespace,
+            deadline: postDeadline,
+            ...credentials,
+          });
+        },
+        { publication: bound, deadline: postDeadline },
+      );
+      writeFileSync(resolve(temp, `container-${argument}-verified.json`), JSON.stringify(verified));
+      console.log(`Container guard ${command}: ${targets.length} targets.`);
+      return;
+    }
     const snapshot = await waitForApplicationPostcheck(
       async (deadline) => {
         // Every initial/final identity and allocation read shares the entry budget.
@@ -1239,6 +1436,13 @@ async function main() {
     if (Date.now() >= postDeadline) fail("rollout_pending");
     // applicationSnapshot returned only validated operational IDs, digest and rollout scalars.
     writeFileSync(resolve(temp, `container-${argument}-verified.json`), JSON.stringify(snapshot));
+  } else if (command === "retire") {
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const api = cloudflareApi({ accountId, token: process.env.CLOUDFLARE_API_TOKEN });
+    for (const target of targets.filter((entry) => entry.retired))
+      console.log(
+        `${target.retired.appName}: ${(await retireApplication(target, api, accountId)) ? "deleted" : "already gone"}`,
+      );
   } else if (command === "progress") {
     process.stdout.write(JSON.stringify(containerProgress(JSON.parse(process.env.STEPS_JSON))));
     return;

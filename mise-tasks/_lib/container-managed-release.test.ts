@@ -24,11 +24,16 @@ import { REPO_ROOT } from "./repo-root.ts";
 
 const guard = resolve(REPO_ROOT, "mise-tasks/_lib/ci/cf-container-release.mjs");
 const resume = resolve(REPO_ROOT, "mise-tasks/_lib/ci/release-resume.mjs");
-const target = CONTAINER_TARGETS[0]!;
+const target = CONTAINER_TARGETS.at(-1)!;
 const managed = { className: "SyntheticCollector", appName: "synthetic-collector" };
 const account = "b".repeat(32);
 const namespaceId = "e".repeat(32);
 const managedNamespaceId = "9".repeat(32);
+// The target may own other classes beside the one with the container.
+const namespaces = target.classes.map((className, index) => ({
+  className,
+  namespaceId: className === target.className ? namespaceId : String(index).repeat(32),
+}));
 const oldWorker = "cccccccc-cccc-4ccc-accc-cccccccccccc";
 const newWorker = "dddddddd-dddd-4ddd-addd-dddddddddddd";
 const sha = "a".repeat(40);
@@ -55,7 +60,7 @@ const baseline = (live: "absent" | "present") => ({
   name: target.name,
   appId: target.appId,
   appName: target.appName,
-  namespaces: [{ className: target.className, namespaceId }],
+  namespaces,
   version: 3,
   image: oldImage,
   activeRolloutId: null,
@@ -102,7 +107,7 @@ beforeAll(() => {
         if (url !== ${JSON.stringify(pathToFileURL(guard).href)}) return loaded;
         const parts = String(loaded.source).split("\\nif (invokedDirectly()) {");
         if (parts.length !== 2) throw new Error("guard entry not found");
-        const entry = "\\nCONTAINER_TARGETS[0].managed = " + ${JSON.stringify(JSON.stringify(managed))} + ";\\nif (invokedDirectly()) {";
+        const entry = "\\nCONTAINER_TARGETS.at(-1).managed = " + ${JSON.stringify(JSON.stringify(managed))} + ";\\nif (invokedDirectly()) {";
         return { ...loaded, source: parts.join(entry) };
       },
     });
@@ -127,7 +132,7 @@ beforeAll(() => {
         return ok({ deployments: [{ versions: [{ version_id: ${JSON.stringify(newWorker)}, percentage: 100 }] }] });
       if (text.includes("/workers/scripts/"))
         return ok({ resources: {
-          bindings: [binding(${JSON.stringify(target.className)}, ${JSON.stringify(namespaceId)}), binding(${JSON.stringify(managed.className)}, ${JSON.stringify(managedNamespaceId)})],
+          bindings: [...${JSON.stringify(namespaces)}.map((entry) => binding(entry.className, entry.namespaceId)), binding(${JSON.stringify(managed.className)}, ${JSON.stringify(managedNamespaceId)})],
           script_runtime: { containers: [
             { name: ${JSON.stringify(target.appName)}, class_name: ${JSON.stringify(target.className)} },
             { name: ${JSON.stringify(managed.appName)}, class_name: ${JSON.stringify(managed.className)}, images: { collector: ${JSON.stringify(managedImage)} } },

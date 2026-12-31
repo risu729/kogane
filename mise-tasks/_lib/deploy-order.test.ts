@@ -475,6 +475,7 @@ describe("the deploy workflow follows the ledger", () => {
       "Deploy the App",
       "Verify the existing DO namespaces and lifecycle",
       "Reconcile future schedule alarms",
+      "Delete the retired Container applications",
     ]);
   });
 
@@ -545,6 +546,14 @@ describe("the deploy workflow follows the ledger", () => {
         names.indexOf("Postcheck the App and the Processor"),
       );
     }
+  });
+
+  test("a retired Container application is deleted only after every postcheck", () => {
+    const steps = workflowSteps(deployWorkflow);
+    const at = steps.findIndex((step) => step.name === "Delete the retired Container applications");
+    expect(steps[at]!.body).toContain('node "${CONTAINER_GUARD}" retire');
+    expect(steps[at - 1]!.name).toBe("Reconcile future schedule alarms");
+    expect(steps[at + 1]!.name).toBe("Record what this run deployed");
   });
 
   test("pre-alarm rollback targets are rejected by the trusted workflow before checkout", () => {

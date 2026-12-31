@@ -35,6 +35,9 @@ import {
   verifyRegistryImage,
   verifyManagedRegistryImage,
   managedApplicationPending,
+  managedOnly,
+  readApplicationVersions,
+  verifyManagedPublication,
   registryImage,
   preparedImageTags,
   samePreparedImages,
@@ -320,18 +323,18 @@ export function verifyReceipt(receipt, deployment, context) {
       .map(([key]) => key.replace(/^(?:cf-)?deploy-/u, "")),
   );
   for (const target of receipt.targets) {
+    const known = CONTAINER_TARGETS.find((entry) => entry.name === target.name);
     if (
-      !CONTAINER_TARGETS.some((entry) => entry.name === target.name) ||
+      !known ||
       !published.has(target.name) ||
       !uuid.test(target.workerVersion) ||
-      !Number.isSafeInteger(target.version) ||
-      target.version < 0 ||
-      typeof target.image !== "string" ||
+      !(managedOnly(known)
+        ? target.version === undefined && target.image === undefined
+        : Number.isSafeInteger(target.version) &&
+          target.version >= 0 &&
+          typeof target.image === "string") ||
       !Array.isArray(target.namespaces) ||
-      managedApplicationPending(
-        CONTAINER_TARGETS.find((entry) => entry.name === target.name),
-        target,
-      )
+      managedApplicationPending(known, target)
     )
       fail("receipt_target");
   }
@@ -442,6 +445,8 @@ export async function waitForPublicationCandidate(
       fail("application_superseded");
     try {
       if (managedApplicationPending(target, state.snapshot)) fail("publication_pending");
+      // The Worker version that was just matched is the whole publication.
+      if (managedOnly(target)) return { ...state, candidate: null };
       const candidate = publicationCandidate(
         before,
         state.versions,
@@ -474,6 +479,12 @@ export function verifyBoundPublication(bound, snapshot) {
 }
 export function verifyResumeContainerState(before, bound, current, versions) {
   verifyApplicationIdentity(before, current);
+  // A managed-only target has no application versions.
+  if (versions === null && before.version === undefined) {
+    if (bound) verifyManagedPublication(bound, current);
+    else verifyApplicationBaseline(before, current, versions);
+    return;
+  }
   if (!Array.isArray(versions) || versions.some((entry) => !Number.isSafeInteger(entry.version)))
     fail("version_shape");
   const expected = bound ?? before;
@@ -751,9 +762,7 @@ async function main() {
       const current = await stage("restore_application", () =>
         readApplication(target, api, process.env.CLOUDFLARE_ACCOUNT_ID),
       );
-      const versions = await stage("restore_versions", () =>
-        api(`containers/applications/${target.appId}/versions`),
-      );
+      const versions = await stage("restore_versions", () => readApplicationVersions(target, api));
       verifyResumeContainerState(
         baseline,
         receipt.targets.find((entry) => entry.name === baseline.name),
@@ -781,7 +790,7 @@ async function main() {
       deadline: Date.now() + 30000,
     });
     const current = await readApplication(target, api, process.env.CLOUDFLARE_ACCOUNT_ID);
-    const versions = await api(`containers/applications/${target.appId}/versions`);
+    const versions = await readApplicationVersions(target, api);
     await currentRegistryNamespace(api, before.registryNamespace);
     verifyApplicationBaseline(baseline, current, versions);
     return;
@@ -843,7 +852,7 @@ async function main() {
       try {
         state = {
           snapshot: await readApplication(target, api, process.env.CLOUDFLARE_ACCOUNT_ID),
-          versions: await api(`containers/applications/${target.appId}/versions`),
+          versions: await readApplicationVersions(target, api),
           registryNamespace: await currentRegistryNamespace(api, before.registryNamespace),
         };
       } catch (error) {
@@ -879,15 +888,16 @@ async function main() {
       permissions: ["pull"],
     });
     trace.inFlight = "registry_manifest";
-    await verifyRegistryImage({
-      target,
-      image: candidate.configuration.image,
-      imageId: image.imageId,
-      imageIdKind: image.imageIdKind,
-      registryNamespace,
-      ...credentials,
-      deadline,
-    });
+    if (candidate !== null)
+      await verifyRegistryImage({
+        target,
+        image: candidate.configuration.image,
+        imageId: image.imageId,
+        imageIdKind: image.imageIdKind,
+        registryNamespace,
+        ...credentials,
+        deadline,
+      });
     await verifyManagedRegistryImage({
       target,
       image,
@@ -897,7 +907,7 @@ async function main() {
       deadline,
     });
     trace.inFlight = null;
-    if (image.legacy && image.registryImage !== candidate.configuration.image)
+    if (image.legacy && image.registryImage !== candidate?.configuration.image)
       fail("rollback_image_changed");
     // Reconfirm the complete exact target after registry proof, before any receipt can be written.
     trace.phase = "final";
@@ -908,19 +918,23 @@ async function main() {
       (final.snapshot.version === baseline.version && final.snapshot.image !== baseline.image)
     )
       fail("application_superseded");
-    const finalCandidate = publicationCandidate(
-      baseline,
-      final.versions,
-      final.registryNamespace,
-      target,
-    );
-    if (
-      finalCandidate.version !== candidate.version ||
-      finalCandidate.configuration.image !== candidate.configuration.image
-    )
-      fail("application_superseded");
-    const bound = { ...snapshot, version: candidate.version, image: candidate.configuration.image };
-    verifyBoundPublication(bound, final.snapshot);
+    let bound = snapshot;
+    if (candidate === null) verifyManagedPublication(bound, final.snapshot);
+    else {
+      const finalCandidate = publicationCandidate(
+        baseline,
+        final.versions,
+        final.registryNamespace,
+        target,
+      );
+      if (
+        finalCandidate.version !== candidate.version ||
+        finalCandidate.configuration.image !== candidate.configuration.image
+      )
+        fail("application_superseded");
+      bound = { ...snapshot, version: candidate.version, image: candidate.configuration.image };
+      verifyBoundPublication(bound, final.snapshot);
+    }
     const steps = mergePublicationSteps(saved?.steps, JSON.parse(process.env.STEPS_JSON));
     write(receiptPath, {
       version: "release-resume-v1",
