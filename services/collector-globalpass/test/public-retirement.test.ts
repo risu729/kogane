@@ -11,14 +11,7 @@ const retired = [
 ];
 // Synthetic old bearer, spoofed Access headers, and RPC-shaped URLs cannot
 // make public HTTP reach an environment binding, provider, or private RPC.
-for (const path of [
-  ...retired,
-  "/tcp",
-  "/runOperation",
-  "/runScheduled",
-  "/rpc",
-  "/alarmCollection",
-]) {
+for (const path of [...retired, "/runOperation", "/runScheduled", "/rpc", "/alarmCollection"]) {
   for (const method of ["GET", "POST", "PUT", "DELETE", "OPTIONS"]) {
     for (const bearer of [null, "wrong-token", "formerly-valid-token"]) {
       test(`retired public route ${method} ${path}, bearer=${bearer ?? "missing"}`, async () => {
@@ -62,3 +55,36 @@ for (const path of [
     }
   }
 }
+
+// Until its removal, this answered an upgrade request with the right token.
+test("the public relay is gone, also for an upgrade request with a token", async () => {
+  let reads = 0;
+  const bindings = new Proxy(
+    {},
+    {
+      get() {
+        reads++;
+        throw Error("private-environment-must-not-be-read");
+      },
+    },
+  );
+  const fetch = worker.fetch as unknown as (
+    request: Request,
+    env: object,
+    ctx: object,
+  ) => Promise<Response>;
+  for (const bearer of [undefined, "synthetic-relay-token-".repeat(3)]) {
+    const response = await fetch(
+      new Request("https://collector.invalid/tcp?host=www.debit.vpass.ne.jp&port=443", {
+        headers: {
+          upgrade: "websocket",
+          ...(bearer === undefined ? {} : { authorization: `Bearer ${bearer}` }),
+        },
+      }),
+      bindings,
+      {},
+    );
+    expect(response.status).toBe(404);
+  }
+  expect(reads).toBe(0);
+});

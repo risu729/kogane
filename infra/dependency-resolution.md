@@ -122,7 +122,7 @@ Lockfile: `bun.lock`.
 
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
-| `@tanstack/react-query` | dependencies | `5.108.9` | 5.108.9 |
+| `@tanstack/react-query` | dependencies | `5.109.0` | 5.109.0 |
 | `@tanstack/react-table` | dependencies | `9.3.8` | 9.3.8 |
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
 | `@types/react` | devDependencies | `19.3.4` | 19.3.4 |
@@ -132,7 +132,7 @@ Lockfile: `bun.lock`.
 | `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `react` | dependencies | `19.3.1` | 19.3.1 |
 | `react-dom` | dependencies | `19.3.1` | 19.3.1 |
-| `shiki` | dependencies | `4.8.2` | 4.8.2 |
+| `shiki` | dependencies | `4.8.3` | 4.8.3 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vite` | devDependencies | `8.4.6` | 8.4.6 |
 
@@ -160,7 +160,7 @@ Lockfile: `bun.lock`.
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
-| `hono` | dependencies | `5.0.5` | 5.0.5 |
+| `hono` | dependencies | `5.0.6` | 5.0.6 |
 | `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 
@@ -296,7 +296,7 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `hono` | dependencies | `5.0.5` | 5.0.5 |
+| `hono` | dependencies | `5.0.6` | 5.0.6 |
 | `jose` | dependencies | `6.3.1` | 6.3.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -326,7 +326,6 @@ Lockfile: `bun.lock`.
 
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
-| `@cloudflare/containers` | dependencies | `0.3.7` | 0.3.7 |
 | `@cloudflare/vitest-plugin` | devDependencies | `1.13.2` | 1.13.2 |
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
@@ -375,7 +374,7 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `iconv-lite` | dependencies | `0.7.3` | 0.7.3 |
+| `iconv-lite` | dependencies | `1.1.0` | 1.1.0 |
 | `parse5` | dependencies | `8.1.1` | 8.1.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -393,7 +392,7 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `iconv-lite` | dependencies | `0.7.3` | 0.7.3 |
+| `iconv-lite` | dependencies | `1.1.0` | 1.1.0 |
 | `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -564,7 +563,7 @@ Lockfile: `bun.lock`.
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `acorn` | dependencies | `8.19.2` | 8.19.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `iconv-lite` | dependencies | `0.7.3` | 0.7.3 |
+| `iconv-lite` | dependencies | `1.1.0` | 1.1.0 |
 | `parse5` | dependencies | `8.1.1` | 8.1.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `uqr` | dependencies | `0.1.3` | 0.1.3 |
@@ -620,7 +619,7 @@ Lockfile: `bun.lock`.
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
-| `devtools-protocol` | devDependencies | `0.0.1781925` | 0.0.1781925 |
+| `devtools-protocol` | devDependencies | `0.0.1783413` | 0.0.1783413 |
 | `playwright` | devDependencies | `1.66.1` | 1.66.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -632,8 +631,8 @@ Lockfile: `bun.lock`.
 
 | dependency | kind | declared | resolved |
 | --- | --- | --- | --- |
-| `@clack/prompts` | dependencies | `1.9.0` | 1.9.0 |
-| `@cloudflare/workers-types` | devDependencies | `5.20261223.1` | 5.20261223.1 |
+| `@clack/prompts` | dependencies | `1.9.1` | 1.9.1 |
+| `@cloudflare/workers-types` | devDependencies | `5.20261227.1` | 5.20261227.1 |
 | `@types/bun` | devDependencies | `1.5.0` | 1.5.0 |
 | `@types/node` | devDependencies | `26.6.12` | 26.6.12 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
@@ -654,7 +653,7 @@ Lockfile: `bun.lock`.
 | `@vitest/coverage-istanbul` | devDependencies | `5.1.2` | 5.1.2 |
 | `cf` | devDependencies | `1.4.0` | 1.4.0 |
 | `cheerio` | dependencies | `1.2.0` | 1.2.0 |
-| `iconv-lite` | dependencies | `0.7.3` | 0.7.3 |
+| `iconv-lite` | dependencies | `1.1.0` | 1.1.0 |
 | `set-cookie-parser` | dependencies | `4.1.1` | 4.1.1 |
 | `typescript` | devDependencies | `7.1.2` | 7.1.2 |
 | `vitest` | devDependencies | `5.1.2` | 5.1.2 |
@@ -730,46 +729,46 @@ closure; a changed one means a package in that closure changed version, appeared
 
 | package | lockfile | packages | closure sha256 |
 | --- | --- | --- | --- |
-| `apps/web` | bun.lock | 130 | `3ff2e0e4dfa9819f06ad53b2af7b42b68347fe988a44eeb3863028c702cc4ab2` |
+| `apps/web` | bun.lock | 130 | `f5996abba339c6ba3fa9142e68389bfa5a276fb883463d9e9aadae0bfa0c894d` |
 | `experiments/d1-conformance` | bun.lock | 125 | `0bda6e35ef52ca0fd4f54d1b66425dbe1a9c18d9ce35ae84aca380e71b85381c` |
 | `experiments/mizuho-direct` | bun.lock | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
-| `experiments/observation-pipeline-local` | bun.lock | 29 | `378640fec57f73110072675d889e2ba48cb2b857ea1691bbf95e97a8cdb72178` |
+| `experiments/observation-pipeline-local` | bun.lock | 29 | `98e0d0ea65ca8dd4e2589728188857c430376b00a5e630ca7aee0a717c2895f7` |
 | `experiments/st-george-automation` | bun.lock | 28 | `c35aba7cc81e0c2869b8406094332160063f922bc53c8bae7eb27bd4bffb02ab` |
 | `packages/application` | bun.lock | 27 | `5f5f27830b005b3ffa06e1f9a632046106b1d0689d77c978e1a2f56adb3ba5f2` |
-| `packages/collection` | bun.lock | 186 | `daea682dcb3f7c561490ad25858623fe0954280bac9247d7cc8b07a5934df2a5` |
+| `packages/collection` | bun.lock | 186 | `51f86e914fe070b8e90715c9e38f5f81b808e0df3700c2077959b09708057b86` |
 | `packages/collector-diagnostics` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/domain` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/evidence-contract` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/identity` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/observation-shared` | bun.lock | 27 | `5f5f27830b005b3ffa06e1f9a632046106b1d0689d77c978e1a2f56adb3ba5f2` |
-| `packages/parsers` | bun.lock | 105 | `9c3a73da4db339eb988dcf374c1998874a9b25eaa95f33bccdf0dd14bc9ecc48` |
+| `packages/parsers` | bun.lock | 105 | `6ef625795b285357bce4ee28dd82d6f69de10934cf6d15311e5b61e3d8cc6e3e` |
 | `packages/read-model` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/sbi-vc-trade-client` | bun.lock | 26 | `56fdd8e005cb8b937c895200dedc41df545cfd81860e260ba7b557f8639fb993` |
 | `packages/storage-d1` | bun.lock | 27 | `b073e73fa0bfa0469cfc1ae8c97cf4a4537d7cdb38cda466d3d1826ef7abfcb7` |
-| `services/app` | bun.lock | 215 | `041253abfd80f18a324409fb6558a869d64c6b70ea27e393329d086c845ddf75` |
-| `services/collector-epos` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/collector-globalpass` | bun.lock | 182 | `0ffda8288a6181f7be25892b5574e46d9d14af3331c541509ef6c3f34d191510` |
+| `services/app` | bun.lock | 215 | `783f5a9b96afec0a63e8aec2108f9655ae66d1d897799ed58999c0309f1c41f3` |
+| `services/collector-epos` | bun.lock | 210 | `62c03215ab0bd07329aa5e04885513a04734d601b943156fd0fe8b842b3bcc73` |
+| `services/collector-globalpass` | bun.lock | 181 | `2cd6122f3040214b8bddcd3add65da3aa21bd89ebdc36817cff8b90f13e80f7b` |
 | `services/collector-globalpass/container` | package-lock.json | 5 | `acaf955cf2cacfe8b6f31a00d74be04a392a794f07513671ac1b2fa7ef06569b` |
-| `services/collector-jal-mileage-bank` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/collector-mizuho` | bun.lock | 206 | `b4142931aa811c658bd341017effaa338872969a32f8f2ed9bf501aa9c218825` |
-| `services/collector-mobile-suica` | bun.lock | 212 | `5c80cd2d31fae827e982f56f9ca3f59f11e9d3fbdf6a679a61078c51290c4a6d` |
-| `services/collector-moneyforward` | bun.lock | 131 | `7fc249b4265886cd8712c01b058b2af7ec2a0c4120b5f5b7d4af626003673b4a` |
-| `services/collector-mufg-card` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/collector-myjcb` | bun.lock | 139 | `89a935c5f241c2726e65f858ed36deadda0ba136168c528aa1539ffbfa87641c` |
-| `services/collector-prestia-bank` | bun.lock | 204 | `5e5a74e6b132dde3a247577a64c94c02addf0265279d7f921b60ca5373dc3699` |
-| `services/collector-recruit` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/collector-sbi-securities` | bun.lock | 205 | `55949e71e2f5020700800bae66d9d00b194904f7dcfe7e0823ca8fddf8be4cb9` |
-| `services/collector-sbi-shinsei` | bun.lock | 203 | `4023a2639963bcf7fac049570a5233ce45ff12359abfa00fc5169e42830c8fa1` |
+| `services/collector-jal-mileage-bank` | bun.lock | 210 | `62c03215ab0bd07329aa5e04885513a04734d601b943156fd0fe8b842b3bcc73` |
+| `services/collector-mizuho` | bun.lock | 205 | `f7d47b7a4438760a2957b9920bf698f0f64eaeb272084b1bc83bf479c01f5695` |
+| `services/collector-mobile-suica` | bun.lock | 211 | `0480085b7c5e86975d899d4a64eb61c1b93b760e75dc4a77570ff61839f6a70b` |
+| `services/collector-moneyforward` | bun.lock | 131 | `f65f86b819a3049188583f73b2cd1c4d203dd8993c3c82286b1f1f9fdda438df` |
+| `services/collector-mufg-card` | bun.lock | 210 | `62c03215ab0bd07329aa5e04885513a04734d601b943156fd0fe8b842b3bcc73` |
+| `services/collector-myjcb` | bun.lock | 139 | `dd12250433b3902e1c1aacaebdbc93d8427c22a13035db8d62cf9c1e58b7a3a6` |
+| `services/collector-prestia-bank` | bun.lock | 204 | `d71fd87f0f00f68c47f4c35894b155dda18c88cad4b800203de8df1bf63a1918` |
+| `services/collector-recruit` | bun.lock | 210 | `62c03215ab0bd07329aa5e04885513a04734d601b943156fd0fe8b842b3bcc73` |
+| `services/collector-sbi-securities` | bun.lock | 205 | `e87947867ff5a1ce4c53f7d31af79da14cbaed8cbc37fac9361220bc78cf4e6a` |
+| `services/collector-sbi-shinsei` | bun.lock | 203 | `4c7c40d2564f8019d1646d099b98e5ad1d8f04ef2ed8156f5bd85860a332ac97` |
 | `services/collector-sbi-shinsei/container` | package-lock.json | 3 | `fe736f8d8fe78acc0515a30478c1f720a1b61c5307de98a2d86b7e0b0e306460` |
-| `services/collector-sbi-vc-trade` | bun.lock | 202 | `f37b1dafe18acf3e28f8c18d049b9dfe99d20322dd606ac2df229fc1e0a880e3` |
-| `services/collector-smart-ex` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/collector-smbc-direct` | bun.lock | 208 | `50ccbb49ff2d64a2b05a5b1df58384113de7a6c28fd6c459e66664da1d1d8a09` |
-| `services/collector-sony-bank` | bun.lock | 129 | `d813c70ba7650989165ab8d44e9c4f61d0cbe7d258b3402b6bbd070cf18d17f0` |
-| `services/collector-st-george` | bun.lock | 203 | `197a2a54ac32c3947a11cfd954b0303817c2f6990b32311d21795a208ac983ba` |
+| `services/collector-sbi-vc-trade` | bun.lock | 202 | `4c81f94a4290a2c5e714862afc466e3e6c5ef9cdb52aaf6ab2fbb17603644951` |
+| `services/collector-smart-ex` | bun.lock | 210 | `62c03215ab0bd07329aa5e04885513a04734d601b943156fd0fe8b842b3bcc73` |
+| `services/collector-smbc-direct` | bun.lock | 207 | `2aee81e5274b1f74801a1c658d302d9f70f0d312fd842fc38686fac112a4f741` |
+| `services/collector-sony-bank` | bun.lock | 129 | `f00848f32de3ce51881e5dfd7faaf0b2c5ac6276a8b1ac839b8aa291ce7454ff` |
+| `services/collector-st-george` | bun.lock | 203 | `8e995b318244838df9c519077916b1c1321e3fc709ae28848df098262401f061` |
 | `services/collector-st-george/container` | package-lock.json | 3 | `fe736f8d8fe78acc0515a30478c1f720a1b61c5307de98a2d86b7e0b0e306460` |
-| `services/collector-sumishin-sbi-bank` | bun.lock | 210 | `b1ac92ff7f6201ee4ce15a2bf1b2bfa4995d45a1bebe7ac941a0a185b56b9d38` |
-| `services/collector-vpass` | bun.lock | 147 | `fb05ac2de3eb9e60f34c37a4bb3284d2c6c56b35ca8ed9c5645620124a2c165f` |
-| `services/collector-vpoint` | bun.lock | 223 | `e7d5b0d486602078367bbe4157948c06b326fc24112a5cc23c0c615f0aa4cc16` |
-| `services/collector-wester-points` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/collector-yodobashi` | bun.lock | 210 | `e2fe1bcb2ef468f080423b3689aa069c4ca696b36ee7f70477fc95f626b3a8b8` |
-| `services/processor` | bun.lock | 131 | `f9e1c6742513f5ba85fc0ebd09f63a3052b64a0f144da19826328fcf938db76e` |
+| `services/collector-sumishin-sbi-bank` | bun.lock | 210 | `ffd4377623611314451cc6f8c68f96cbfa779549693805c5c47f33a7caeb82df` |
+| `services/collector-vpass` | bun.lock | 147 | `934782d76b49340b6b13ceb6b9bf9a2781ed1669dbb822c987882a009a0c4dcf` |
+| `services/collector-vpoint` | bun.lock | 223 | `a38f2dead919005706818b5d549bf6837a8f59b49c5d4cc1153fc1c47b84b722` |
+| `services/collector-wester-points` | bun.lock | 210 | `62c03215ab0bd07329aa5e04885513a04734d601b943156fd0fe8b842b3bcc73` |
+| `services/collector-yodobashi` | bun.lock | 210 | `62c03215ab0bd07329aa5e04885513a04734d601b943156fd0fe8b842b3bcc73` |
+| `services/processor` | bun.lock | 131 | `4c429f98752927fb194fc9827f3a5873715aa600b1a3fb214cbff2a2fc22f027` |

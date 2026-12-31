@@ -33,5 +33,8 @@ export default worker;
  * Nothing is bound to it. It stays declared until the release after its
  * application's deletion, which deletes the class (ADR 0043).
  */
-export class GlobalPassCollectorContainer extends DurableObject<Env> {}
+export class GlobalPassCollectorContainer extends DurableObject<Env> {
+  /** A run that the previous version began still calls this before its start. */
+  async standAside(): Promise<void> {}
+}
 export { GlobalPassCollector, GlobalPassRelay } from "./managed";

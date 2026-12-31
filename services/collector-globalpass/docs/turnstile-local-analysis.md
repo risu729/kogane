@@ -218,7 +218,9 @@ It attaches to OOPIF and worker targets, stores response/request bodies and
 compiled script sources only in an explicitly selected mode-0600 file outside
 Git, and limits VM pauses.
 [`scripts/run-turnstile-capture-chrome.sh`](../scripts/run-turnstile-capture-chrome.sh)
-starts the otherwise normal headed Chrome/Xvfb control without Playwright.
+starts the otherwise normal headed Chrome/Xvfb control without Playwright. The
+captures used a proxy to TAMIA that no longer exists; `KOGANE_CHROME_PROXY` sets
+another one.
 Debugger-heavy runs are diagnostic only.
 
 Temporary analysis installs and reports are cleanup targets. In the documented

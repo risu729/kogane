@@ -628,8 +628,8 @@ Until 2026-12-26 another application collected
 `GlobalPassCollectorContainer`), through a public `/tcp` route with a token. A
 release deletes the application after its postchecks. The class stays declared,
 unbound and without a container, until a later release deletes it
-([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#clean-up)). That
-release cannot be reverted: the way back is a fix.
+([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#clean-up)). The
+removal of the application cannot be reverted: the way back is a fix.
 
 ## Operational diagnostics
 
