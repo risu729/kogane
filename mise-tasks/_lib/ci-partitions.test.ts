@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { dependencyClosure, type TaskRecord } from "./check-manifests.ts";
+import { dependencyClosure, type TaskRecord, testCommandArguments } from "./check-manifests.ts";
 import { REPO_ROOT } from "./repo-root.ts";
 
 // Used only to reject empty native shards, never to select files for execution.
@@ -118,9 +118,11 @@ test(
         combined.add(leaf === name ? "//services/processor:test" : leaf);
     }
     expect([...combined].sort()).toEqual(full);
-    expect(byName.get("//services/processor:test")?.run).toEqual([
-      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel --no-isolate",
+    const complete = byName.get("//services/processor:test")?.run;
+    expect(complete).toEqual([
+      "node ../../mise-tasks/_lib/coverage-run.mjs bun test --parallel={{((num_cpus()|int)/2)|round(method='ceil')|int}} --no-isolate",
     ]);
+    expect(testCommandArguments(String(complete?.[0]))).toEqual([]);
 
     // A file that shares one workerd or Chromium across its cases declares them
     // with settledTest(). A run with a fresh global per file kills that process
@@ -204,10 +206,10 @@ test("${file}", async () => {
         'throw new Error("excluded file ran");\n',
       );
     }
-    // The suites run with `--parallel`; each file still runs exactly once.
+    // Exercise the same worker count as a hosted shard and a four-CPU local run.
     const discovered = (args: string[]) =>
       [
-        ...native(["bun", "test", "--parallel", "--no-isolate", ...args], directory).matchAll(
+        ...native(["bun", "test", "--parallel=2", "--no-isolate", ...args], directory).matchAll(
           /FILE=([^\s]+)/gu,
         ),
       ]
@@ -219,7 +221,7 @@ test("${file}", async () => {
     for (const shard of shards) expect(shard.length).toBeGreaterThan(0);
     // Every file once: none missing, none in two shards.
     expect(shards.flat().sort()).toEqual(files);
-    const empty = Bun.spawnSync(["bun", "test", "--parallel", "--no-isolate", "--shard=33/33"], {
+    const empty = Bun.spawnSync(["bun", "test", "--parallel=2", "--no-isolate", "--shard=33/33"], {
       cwd: directory,
       timeout: 10_000,
       killSignal: "SIGKILL",

@@ -164,3 +164,33 @@ runner time, because each runner's CPUs are now busy. A case that starts a
 runtime takes longer beside three others than alone, so new cases should stay
 well inside their deadline. Measurements are in
 [ci.md](../ci.md#waiting-time-baseline-and-limits).
+
+## Amendment 2026-12-29: share local Processor CPUs with workerd
+
+Status: proposed.
+
+### Context
+
+The complete local Processor task started four Bun workers on a four-CPU
+machine. PRESTIA activity and statement cases sometimes exceeded five seconds,
+as did unrelated SBI and ownership tests. The
+[longer PRESTIA deadlines](https://github.com/risu729/kogane/pull/2466)
+cover three cases. Each file worker still runs test code while also driving
+workerd. The three hosted shards already use two workers apiece on four CPUs.
+
+### Decision
+
+For the unsharded Processor task, use half the available CPU count rounded
+up. This leaves a single-CPU machine with one worker and follows the hosted
+budget on a four-CPU machine. A fixed limit of two would leave more CPUs idle
+on larger hosts. Increasing other deadlines would leave the same contention.
+
+### Consequences and verification
+
+This changes local file scheduling only. A run with little workerd activity
+may take longer. Hosted tasks, file discovery, isolation, coverage, deadlines
+and shard membership stay the same. The partition guard checks the complete
+task and the three shard commands, and exercises discovery with two workers.
+Check the rendered command with
+`mise run --dry-run //services/processor:test`, then run
+`mise run //services/processor:ci` on the same machine.
