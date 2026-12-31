@@ -5,8 +5,7 @@
 // later build with any of them changed gets a new report, never the body the
 // earlier code computed (INV09; ADR 0072, amendment of 2026-11-19). Every row
 // is synthetic: a made-up account, security code, quantity and price.
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { Miniflare } from "miniflare";
+import { afterAll, expect } from "bun:test";
 import { sha256Hex } from "../../../packages/domain/src/context.ts";
 import { HOLDING_VALUATION_RELEASE } from "../../../packages/domain/src/calculation.ts";
 import { PRICE_RULE_IDS } from "../../../packages/domain/src/price-sources.ts";
@@ -22,24 +21,19 @@ import {
   type ReportJobEnv,
 } from "../src/report-job.ts";
 import { publishParse, seedArtifact, startPipeline } from "./harness.ts";
+import { settledTest } from "./support/settle.ts";
 
-let mf: Miniflare;
-let env: Env;
-let jobEnv: ReportJobEnv;
-beforeAll(async () => {
-  ({ mf, env } = await startPipeline());
-  jobEnv = { DB: env.DB, EVIDENCE: env.EVIDENCE, REPORTS_ENABLED: "true" };
-}, 30000);
-afterAll(async () => {
-  await mf?.dispose();
-});
+const { mf, env } = await startPipeline();
+const test = settledTest();
+const jobEnv: ReportJobEnv = { DB: env.DB, EVIDENCE: env.EVIDENCE, REPORTS_ENABLED: "true" };
+afterAll(() => mf.dispose());
 
 const options = {
   actor: "report-job",
   now: "2026-09-08T00:00:00.000Z",
   unitRef: "JPY",
   perimeterRef: "perimeter:test",
-  knowledgeCutoff: "2026-12-31T00:00:00.000Z",
+  knowledgeCutoff: "2099-12-31T00:00:00.000Z",
   decimalPolicyRelease: "decimal-v1",
 };
 

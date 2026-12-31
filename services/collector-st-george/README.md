@@ -8,12 +8,10 @@ observed account, and stores their eStatements as the bank's own PDFs.
 ## Runtime profile
 
 - **Browser: entire collection.** Each run starts one Cloudflare Container
-  (`StGeorgeCollectorContainer`, `basic` instance, at most 1 instance, APAC;
-  `wrangler.jsonc`) from the Playwright base image in
-  [`Dockerfile`](Dockerfile). Inside it, Playwright's Chromium runs headed under
-  Xvfb and Playwright attaches over CDP (`container/browser.mjs`). A second
-  container class is deployed but does not collect yet; see
-  [The managed container](#the-managed-container).
+  (`StGeorgeCollector`, `basic` instance; `wrangler.jsonc`, see
+  [The managed container](#the-managed-container)) from the Playwright base
+  image in [`Dockerfile`](Dockerfile). Inside it, Playwright's Chromium runs
+  headed under Xvfb and Playwright attaches over CDP (`container/browser.mjs`).
 - In the browser: the bank's normal login form with its own field blur and Logon
   handling, then the portfolio, each account's page, its history search and its
   eStatements.
@@ -22,9 +20,9 @@ observed account, and stores their eStatements as the bank's own PDFs.
   and device signals are described in the
   [source notes](../../docs/sources/st-george.md).
 - Outside the browser: the Worker starts the Container, relays its port-443
-  CONNECT traffic for the bank's allowlisted hosts through the authenticated
-  `/tcp` WebSocket and the `TAMIA` VPC network binding (`EGRESS_MODE` `tamia`),
-  validates the result and writes R2 (`src/worker.ts`).
+  CONNECT traffic for the bank's allowlisted hosts through an internal WebSocket
+  (`relay.internal`) and the `TAMIA` VPC network binding, validates the result
+  and writes R2 (`src/worker.ts`).
 - State: one SQLite Durable Object, `StGeorgeCollectionState` (binding
   `SESSION_STATE`, name `st-george`), serializes every run, keeps a validated
   snapshot whose storage is incomplete and holds the login pause described
@@ -37,7 +35,7 @@ observed account, and stores their eStatements as the bank's own PDFs.
   `st-george` execution lease (`withCollectionLease` in `src/worker.ts`, D1
   `SCHEDULE_DB`) and writes shared DATA (`kogane-raw-evidence`) with the
   terminal last (`src/shared-collection.ts`). The Container is destroyed in a
-  `finally` and sleeps after 30 seconds idle. There is no Cron Trigger.
+  `finally`. There is no Cron Trigger.
 - Retries: a refused or challenged login pauses later logins, and a later run
   retries storing a kept snapshot instead of logging in again (see
   [Configuration and operations](#configuration-and-operations)).
@@ -53,11 +51,9 @@ stop the run. It follows only the observed routes and never submits payment,
 dispute, account-setting or export forms. The only search it presses is the
 history's date range.
 
-The selected egress is fixed for the run:
-
-- `tamia` (default): Chrome TLS travels through a container-local CONNECT proxy,
-  this Worker's authenticated `/tcp` endpoint and the existing Tamia Tunnel.
-- `direct`: Chrome uses the container's normal network path.
+Chrome's TLS travels through a container-local CONNECT proxy, this Worker's
+internal relay and the existing Tamia Tunnel. The container's `direct` egress is
+for local tests; the deployed container has no Internet access.
 
 The relay allows only the bank and its observed login resource hosts on port
 443. It is not a general proxy. A refused CONNECT is answered 403 and drained,
@@ -71,37 +67,16 @@ switch or second login attempt after a rejection. The shared Tamia tunnel and
 the user's WARP settings are not reconfigured.
 
 The container is destroyed in a `finally` block, at once when the run loses its
-lease, and has a 30-second idle sleep fallback (on `SIGTERM` the server answers
-the request under way and exits). An image rollout ends the browser too, so it
-leaves a container alone for its first 300 seconds. If the object driving it
-stops, the container ends the browser at its own limit of 230 seconds, before
-anyone may free the lease (ADR 0085). All runs use one container name, and only
-the run that owns the container may use or end it, so the next run ends what an
-interrupted one left. A Durable Object serializes collection,
-records interrupted attempts, and retains only a validated financial snapshot
-while its storage is incomplete. A later run (alarm or operations request)
-retries storing that same snapshot rather than logging in again.
-
-### The managed container
-
-Cloudflare deprecated the scheduling policy of the container that collects. Its
-replacement, `StGeorgeCollector` in `src/managed.ts` (application
-`kogane-st-george-collector`), is deployed beside it and does not collect yet
-([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)).
-It runs the same image without Internet access. The internal host
-`relay.internal` leads to the `StGeorgeRelay` entrypoint, which opens the same
-tunnel to Tamia as the public `/tcp` route without a token and for now admits
-one host, this Worker's own, so the container cannot reach the bank.
-
-After each run that was stored it is started, lets the collection's own Chrome
-open this Worker's `/health` through that relay (`POST /relay-check` in the
-container), and is stopped. One `st-george-managed-check` line gives the
-`outcome` (`ok`, or `failed` with the `stage`), the times, the platform's
-location codes, the image digest, and the Worker's and the Durable Object's
-versions. `st-george-managed-container` lines record each start, exit and forced
-stop. A collection first makes this container stand aside and fails without a
-login if that is not possible; a stored alarm stops one that has run for 15
-minutes.
+lease (on `SIGTERM` the server answers the request under way and exits). The
+container has no rollout: each run starts the image of the version its Durable
+Object runs. If the object driving it stops, the container ends the browser at
+its own limit of 230 seconds, before anyone may free the lease (ADR 0085). All
+runs use one container name, and only the run that owns the container may use or
+end it, so the next run ends what an interrupted one left. A Durable Object
+serializes collection, records interrupted attempts, and retains only a
+validated financial snapshot while its storage is incomplete. A later run (alarm
+or operations request) retries storing that same snapshot rather than logging in
+again.
 
 A failed run keeps what the browser saw in its R2 manifest
 (`failures[0].diagnostic`, 2026-11-08 UTC), because Worker logs last only 7
@@ -143,6 +118,28 @@ remains disallowed as a landing/read route. Other failures use `unknown`. No
 rejected URL or provider text is emitted, and a route refusal alone does not
 establish whether authentication succeeded or a challenge was displayed.
 
+### The managed container
+
+`StGeorgeCollector` in `src/managed.ts` (application
+`kogane-st-george-collector`) runs every collection. Its Durable Object starts
+the container itself, without the `@cloudflare/containers` SDK
+([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#amendment-2026-12-24-move-each-collector-to-a-durable-object-managed-application)).
+The container has no Internet access. The internal host `relay.internal` leads
+to the `StGeorgeRelay` entrypoint, which opens the tunnel to Tamia for the four
+hosts of a collection. It needs no token, because only this container is given
+it.
+
+`st-george-managed-container` lines record each start (time, location codes and
+image digest), exit and forced stop. A stored alarm stops a container that has
+run for 15 minutes, also when its Durable Object restarted in between.
+
+The container that collected before (`StGeorgeCollectorContainer`) is still
+deployed, so that this release can be reverted. A run first makes it stand aside
+and fails without a login if that is not possible. Its removal takes the public
+`/tcp` route, `RELAY_PUBLIC_URL` and `RELAY_TOKEN` with it, and
+`POST /relay-check` in the container, which only the release before this one
+used.
+
 ## Configuration and operations
 
 The login is read from Recludat once per run, matched by the address of the
@@ -158,13 +155,14 @@ the login cannot be read, the run ends with its `login-*` code and creates no
 pause.
 
 The Worker's one secret, declared in `env.d.ts`, is `RELAY_TOKEN`: a bearer
-token of at least 32 characters for the constrained TCP relay. Its source is
+token of at least 32 characters for the public TCP relay, which only the earlier
+container used. Its source is
 GitHub ([Worker secrets](../../docs/ci-cd.md#worker-secrets)). Never place
 credentials in the repository, terminal arguments, reports or logs.
 
-Non-secret settings are `COLLECTOR_SCHEMA_VERSION`, `EGRESS_MODE` and
-`RELAY_PUBLIC_URL`. The Worker has no Cron Trigger (`triggers.crons` is empty in
-`wrangler.jsonc`): the Processor's `ScheduleAlarm` calls
+Non-secret settings are `COLLECTOR_SCHEMA_VERSION` and `RELAY_PUBLIC_URL` (of
+the earlier container). The Worker has no Cron Trigger (`triggers.crons` is
+empty in `wrangler.jsonc`): the Processor's `ScheduleAlarm` calls
 `ScheduledCollection.runScheduled` (`src/schedule-entrypoint.ts`) for the
 `st-george` job in [`config/alarm-jobs.json`](../../config/alarm-jobs.json),
 daily at 06:35 JST (`35 21 * * *` in UTC). The alarm records each occurrence's

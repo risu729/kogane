@@ -43,7 +43,9 @@ beforeAll(() => {
 }, 60_000);
 
 const NOW = "2026-09-08T00:00:00.000Z";
-const CUTOFF = "2026-12-31T00:00:00.000Z";
+// The seeded evidence is recorded at the real clock. Keep the cutoff far ahead
+// of it, or every row drops out of the context once that day comes.
+const CUTOFF = "2099-12-31T00:00:00.000Z";
 const options = {
   actor: "report-job",
   now: NOW,
@@ -322,7 +324,7 @@ test("re-running with unchanged inputs reuses the stored report, even at a later
   const later = await runReportJob(jobEnv, {
     ...options,
     now: "2026-09-08T00:05:00.000Z",
-    knowledgeCutoff: "2027-01-01T00:00:00.000Z",
+    knowledgeCutoff: "2100-01-01T00:00:00.000Z",
   });
   expect(later).toMatchObject({ generated: 0, reused: 1, reportId: first.reportId });
   const count = await env.DB.prepare("SELECT count(*) AS n FROM report_artifacts").first<{
@@ -463,7 +465,7 @@ test("a holding is valued only at a price claimed from its own snapshot, never a
     "1",
     "2026-09-10T00:00:00.000Z",
     newer,
-    "2027-06-01T00:00:00.000Z",
+    "2100-06-01T00:00:00.000Z",
   );
   await seedPrice("price:snap:unclaimed", ref, "900", "1", "2026-09-11T00:00:00.000Z");
 
