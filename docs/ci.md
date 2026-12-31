@@ -246,6 +246,9 @@ reports by itself. The wait is bounded by
 its case at the hook and goes on running while the next case reads the store.
 `settledTest()` refuses `test.concurrent`, since it keeps one body at a time;
 `services/processor/test/settled-test.test.ts` pins its behaviour on a fixture.
+A nested `describe` runs its own `afterEach` before the file's hooks. If it
+closes a store, register a local `const test = settledTest()` inside the
+group before that cleanup, as the EPOS group in `login-notice.test.ts` does.
 A worker loads, runs and finishes one test file before it loads the next, so a
 runtime started at load is disposed before that worker's next file starts its
 own. Files

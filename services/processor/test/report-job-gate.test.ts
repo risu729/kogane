@@ -3,19 +3,14 @@
 // every change the report depends on (a revision move, a promoted price, the
 // clock reaching a pending price, an earlier cutoff, a cut set) builds again.
 // Every row is synthetic: a made-up account, security code, quantity and price.
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { Miniflare } from "miniflare";
+import { afterAll, expect } from "bun:test";
 import { runReportJob, type ReportJobEnv, type ReportJobOptions } from "../src/report-job.ts";
 import { publishParse, seedArtifact, startPipeline } from "./harness.ts";
+import { settledTest } from "./support/settle.ts";
 
-let mf: Miniflare;
-let env: Env;
-beforeAll(async () => {
-  ({ mf, env } = await startPipeline());
-}, 30000);
-afterAll(async () => {
-  await mf?.dispose();
-});
+const { mf, env } = await startPipeline();
+const test = settledTest();
+afterAll(() => mf.dispose());
 
 /** The job's environment, with every statement it prepares recorded in order. */
 function recorded(): { jobEnv: ReportJobEnv; statements: string[] } {

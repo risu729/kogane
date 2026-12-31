@@ -4,6 +4,7 @@ import {
   endOnAbort,
   type ContainerRun,
 } from "../../../packages/collection/src/container-run";
+import { MANAGED_RELAY_HOST } from "../../../packages/collection/src/managed-check";
 import { withCollectionLease } from "../../../packages/collection/src/schedule-lease";
 import {
   scheduledFailure,
@@ -36,23 +37,32 @@ import {
   type StateStorage,
 } from "./worker-policy";
 
-const RELAY_HOSTS = new Set([
+/** Every host a collection reaches. */
+export const COLLECTION_HOSTS = [
   "ibanking.stgeorge.com.au",
   "www.stgeorge.com.au",
   "webapps.stgeorge.com.au",
   "digital-api.stgeorge.com.au",
-]);
-/** This Worker's own public host, the only one a relay check may reach. */
-export const OWN_HOST = "kogane-st-george-collector.takuanimal.workers.dev";
-/** One container for the source, so a run finds and ends what an interrupted one left. */
+];
+const RELAY_HOSTS = new Set(COLLECTION_HOSTS);
+/** The name of the container that collected before. */
 const CONTAINER_ID = "st-george-collection";
+/** One container for the source, so a run finds and ends what an interrupted one left. */
+const MANAGED_CONTAINER_ID = "st-george";
+/** Its relay: a host that only the container's own Worker answers. */
+const INTERNAL_RELAY_URL = `ws://${MANAGED_RELAY_HOST}/tcp`;
 /**
- * The container that will take over the collection (`managed.ts`, ADR 0043,
- * amendment of 2026-12-24). It has no region constraint; this only asks for one.
+ * The container that collects (`managed.ts`, ADR 0043, amendment of
+ * 2026-12-24). It has no region constraint; this only asks for one.
  */
-export function managedContainer(env: Env) {
-  return env.COLLECTOR.getByName("st-george", { locationHint: "apac-ne" });
+function managedContainer(env: Env) {
+  return env.COLLECTOR.getByName(MANAGED_CONTAINER_ID, { locationHint: "apac-ne" });
 }
+/**
+ * The container that collected before (application
+ * `kogane-st-george-collector-stgeorgecollectorcontainer`). It only stands
+ * aside, until its removal.
+ */
 export class StGeorgeCollectorContainer extends Container<Env> {
   override defaultPort = 8080;
   override requiredPorts = [8080];
@@ -70,7 +80,7 @@ export class StGeorgeCollectorContainer extends Container<Env> {
     const { replaced } = await this.#owner.begin(run);
     if (replaced) emitDiagnostic("warn", { event: "st-george-container-replaced", ...run });
   }
-  /** Stops the container for a run that collects through the managed one. */
+  /** Stops the container for a run, which collects through the managed one. */
   async standAside(run: ContainerRun): Promise<void> {
     await this.#owner.standAside(run);
   }
@@ -143,35 +153,6 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-function collectionConfiguration(env: Env) {
-  const egress: string = env.EGRESS_MODE;
-  if (egress !== "direct" && egress !== "tamia") throw new Error("invalid-configuration");
-  let relay: { relayUrl: string; relayToken: string } | undefined;
-  if (egress === "tamia") {
-    let url: URL;
-    try {
-      url = new URL(env.RELAY_PUBLIC_URL);
-    } catch {
-      throw new Error("invalid-configuration");
-    }
-    if (
-      url.protocol !== "wss:" ||
-      url.hostname !== OWN_HOST ||
-      url.pathname !== "/tcp" ||
-      url.port ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      !env.RELAY_TOKEN ||
-      env.RELAY_TOKEN.length < 32
-    )
-      throw new Error("invalid-configuration");
-    relay = { relayUrl: url.href, relayToken: env.RELAY_TOKEN };
-  }
-  return { egress, relay };
-}
-
 async function collect(
   env: Env,
   runId: string,
@@ -182,9 +163,6 @@ async function collect(
   // After the lease was claimed: of two runs, the later holds the lease.
   const startedAt = new Date().toISOString();
   const diagnostic = createDiagnostics("st-george", runId);
-  const { egress, relay } = await diagnostic.step("configuration", () =>
-    collectionConfiguration(env),
-  );
   // Read once, before a container starts and anything contacts the bank (ADR 0160).
   const credential = await diagnostic.step("login-read", async () =>
     loginCredential(
@@ -201,11 +179,10 @@ async function collect(
   // other one cannot be stopped (ADR 0085). It comes before `begin`, so such a
   // run keeps a login pause.
   try {
-    await managedContainer(env).standAside({ runId, startedAt });
+    await getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID).standAside({ runId, startedAt });
   } catch (error) {
     emitDiagnostic("error", {
-      event: "st-george-managed-container",
-      phase: "stand-aside-failed",
+      event: "st-george-container-stand-aside-failed",
       runId,
       ...safeErrorDetails(error),
     });
@@ -213,8 +190,11 @@ async function collect(
   }
   signal.throwIfAborted();
   await begin(credential);
-  const container = getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID);
-  endOnAbort(signal, () => container.endRun(runId));
+  const container = managedContainer(env);
+  // Each end takes a stub of its own: one whose call failed, for example
+  // because the object restarted, may not work again.
+  const endRun = () => managedContainer(env).endRun(runId);
+  endOnAbort(signal, endRun);
   try {
     signal.throwIfAborted();
     await diagnostic.step("container-start", () => container.beginRun({ runId, startedAt }));
@@ -232,7 +212,7 @@ async function collect(
         ),
       // The container's `collector-trace` lines carry this run's id
       // (ADR 0135); its relay URL takes no query.
-      { credential, egress, ...relay, runId },
+      { credential, egress: "tamia", relayUrl: INTERNAL_RELAY_URL, runId },
       archive,
       (read) => diagnostic.step("browser-collection", read),
     );
@@ -246,7 +226,7 @@ async function collect(
   } finally {
     // The process owns the credentials and ephemeral browser; tear it down on every path.
     try {
-      await diagnostic.step("container-destroy", () => container.endRun(runId));
+      await diagnostic.step("container-destroy", endRun);
     } catch {
       try {
         console.warn(JSON.stringify({ event: "st-george-container-destroy-failed" }));

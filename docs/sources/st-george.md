@@ -18,9 +18,8 @@ portfolio/account-details GETs for the observed accounts. The existing local PoC
 remains available for diagnostics; there is no dependency from the deployed
 service on the experiment.
 
-Tamia is the explicit default egress, using the existing tunnel through an
-authenticated, host-restricted TCP relay. Direct container egress is a separate
-configuration; a rejection never automatically switches paths and retries login.
+Tamia is the only egress, using the existing tunnel through an internal,
+host-restricted TCP relay. A rejection never switches paths and retries login.
 With the user's PC back on WARP, a public login GET executed on Tamia returned
 HTTP 200 with all three expected login controls. This confirms Tamia
 reachability, not authenticated operation of the new cloud container. No WARP or

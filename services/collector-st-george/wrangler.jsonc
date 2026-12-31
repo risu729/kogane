@@ -30,7 +30,6 @@
   "oidc_tokens": [{ "binding": "IDENTITY", "audience": "recludat-vault/kogane-login-v1" }],
   "vars": {
     "COLLECTOR_SCHEMA_VERSION": "st-george-browser-v1",
-    "EGRESS_MODE": "tamia",
     "RELAY_PUBLIC_URL": "wss://kogane-st-george-collector.takuanimal.workers.dev/tcp",
   },
   "r2_buckets": [

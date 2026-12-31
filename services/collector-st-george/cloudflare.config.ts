@@ -39,7 +39,6 @@ export default defineConfig({
     },
     env: {
       COLLECTOR_SCHEMA_VERSION: bindings.text("st-george-browser-v1"),
-      EGRESS_MODE: bindings.text("tamia"),
       RELAY_PUBLIC_URL: bindings.text(
         "wss://kogane-st-george-collector.takuanimal.workers.dev/tcp",
       ),
