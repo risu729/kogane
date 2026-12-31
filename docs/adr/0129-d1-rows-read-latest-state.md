@@ -935,8 +935,11 @@ settlement facts and the J-POINT cohort. They are measured again after C.
   by published parse. Scanning every balance in the month costs 2,562
   rows on the larger tick fixture, above its 950-row budget. The indexed
   read takes 938 rows on both the 30-day and 60-day fixtures. A late
-  replay can move the bound back and add work. Every other history parser's
-  slot offers one row, however many captures repeat it.
+  replay can move the bound back and add work.
+- [Mobile Suica SF](0104-mobile-suica-retained-history.md#amendment-2026-12-29-suica-balance-replay-order)
+  uses the slot head's day to seek the newest eligible capture for that day.
+  The reward read uses the claim slot's day in the same way. Every other
+  history parser's slot offers one row, however many captures repeat it.
 - Every insert of a balance or position observation probes its registry once,
   and a balance maintains one more index.
 

@@ -74,8 +74,10 @@ export const REWARD_PROJECTION_CONTRACT_VERSION = "reward-projection-input-v4";
  * the V Point history of the same run, so the basis names the newest listed
  * movement (ADR 0049, amendment of 2026-12-24). v7 adds the earliest expiry of
  * each site-limited Recruit balance to the provider evidence stream (ADR 0142).
+ * v8 selects the most recently captured Suica balance on the latest movement
+ * day, even when the earlier capture was published last (ADR 0104).
  */
-export const REWARD_PROJECTION_RELEASE = "reward-projection-v7";
+export const REWARD_PROJECTION_RELEASE = "reward-projection-v8";
 
 /** The zone whose day one capture is pinned to; see `REWARD_EVALUATION_CALENDAR`. */
 const EVALUATION_ZONE = "Asia/Tokyo";

@@ -216,6 +216,9 @@ month and then use the
 [statement capture order](card-settlements.md#a-statements-capture) before `id`.
 A correction can move the payment day earlier within a month. The selected
 row keeps its exact date. A later fetch of a past month cannot displace it.
+Mobile Suica SF ranks by movement day, then capture time and then balance
+observation id. The parser writes the last movement of one capture last
+([ADR 0104](adr/0104-mobile-suica-retained-history.md#amendment-2026-12-29-suica-balance-replay-order)).
 
 Text order is time order only while every key of a group has one
 shape. Which shapes reach one group, from every parser that writes
@@ -736,15 +739,16 @@ Only the memo-backed reads use them.
   current one of that parser, source and unit. Slots of a parser with a snapshot
   policy are left out, as are those of the parsers the read admits only through
   the memo.
-- `memo_candidate_balances` offers that row and every balance of the member
-  parses. The ranking orders a history parser's rows by the same time and then
-  by id, so the walk's row is the latest one. Sony history needs every
-  capture at that time. For a Vpass or MyJCB bill the walk's row gives
-  the latest payment month and a lower bound on capture time. The
-  `idx_fetch_artifacts_source_dataset_capture` index supplies captures
-  at or after that time in the parser's dataset (`statement-page` or
-  `credit-detail`). Keep their totals in the same month, even when a
-  correction moves the payment day earlier.
+- `memo_candidate_balances` offers every balance of the member parses and
+  usually the head of each history slot. For Mobile Suica SF the head gives the
+  last movement day. Seek the newest eligible capture containing that day in the
+  slot, breaking capture-time ties by id. Sony history needs every capture at
+  its own slot head's time. For a Vpass or MyJCB bill the walk's row gives the
+  latest payment month and a lower bound on capture time. The
+  `idx_fetch_artifacts_source_dataset_capture` index supplies captures at or
+  after that time in the parser's dataset (`statement-page` or `credit-detail`).
+  Keep their totals in the same month, even when a correction moves the payment
+  day earlier.
 - `position_parsers` holds each parser that ever wrote a position, filled the
   same way. The position read visits the published parses of those among them
   that no snapshot policy governs. Every row of such a parser is current, so the

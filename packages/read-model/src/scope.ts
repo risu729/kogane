@@ -41,6 +41,12 @@ export function cardStatementTotalSql(source: string, parserName: string, metric
                       )`;
 }
 
+/** Mobile Suica reports a running balance after each posted movement, dated to the day. */
+export function suicaBalanceSql(source: string, parserName: string, metric: string): string {
+  return `(${source} = 'mobile-suica' AND ${parserName} = 'mobile-suica-sf-history'
+                        AND ${metric} = 'sf_balance_after_transaction')`;
+}
+
 /**
  * The statement-month totals: the one audited period-total family in which
  * each statement month is its own fact, so a capture reports several of them

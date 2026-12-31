@@ -45,7 +45,7 @@ import {
 import { sha256Hex } from "../../domain/src/context.ts";
 import { activeStateProjection, publishedParses } from "./concepts";
 import { MYJCB_PAST_MONTHS_CONNECTION } from "./current-captures";
-import { cardStatementTotalSql } from "./scope";
+import { cardStatementTotalSql, suicaBalanceSql } from "./scope";
 
 /** The V Point page parsers whose run is selected whole (current-captures.ts). */
 const VPOINT_PARSERS = "'v-point-balance-info', 'v-point-smfg-point', 'v-point-history-page'";
@@ -483,10 +483,36 @@ const BALANCE_SLOT_ROW = (alias: string): string =>
 const SONY_HISTORY_PARSERS = ["sony-bank-history-json", "sony-bank-history-csv"] as const;
 
 /**
+ * A late replay can give the oldest Suica capture the highest balance id.
+ * Use the head for its posted day only. Visit the newest captures first,
+ * stopping after the first eligible time and its ties. A newer capture
+ * may lack that day or belong to a different unit.
+ */
+const SUICA_DAY_BALANCE = `(
+    SELECT movement.id
+    FROM balance_observations last_day
+    CROSS JOIN fetch_artifacts sf INDEXED BY idx_fetch_artifacts_source_dataset_capture
+    CROSS JOIN published_parse_runs publication ON publication.fetch_artifact_id = sf.id
+      AND publication.parser_name = slot.parser_name
+    CROSS JOIN balance_observations movement INDEXED BY idx_bal_obs_parse_run
+      ON movement.parse_run_id = publication.parse_run_id
+    ${memoVisibleChain("movement")}
+    WHERE last_day.id = slot.head_id
+      AND sf.source_id = slot.source_id AND sf.dataset = 'sf-history' AND ${WALK_INDEX("sf")}
+      AND ${BALANCE_SLOT_ROW("movement")}
+      AND ${BALANCE_TIME("movement")} = ${BALANCE_TIME("last_day")}
+      AND coalesce(fa.fetch_unit_key, '') = slot.unit_key
+      AND ${activeStateProjection.predicate}
+      AND ${MEMO_CURRENT_SNAPSHOT}
+    ORDER BY ${CAPTURE_MS("sf")} DESC, movement.id DESC LIMIT 1
+  )`;
+
+/**
  * Balance candidates: every row of the member parses, and for each slot of an
  * ungoverned parser (CORE 0161) its newest current row (`balance_slot_heads`).
  * The read ranks such a parser's rows by that time and then by id, so the head
  * is the group's latest. Sony history needs every capture at the head time.
+ * For Suica, seek the newest capture on that day (SUICA_DAY_BALANCE).
  * For a bill, the greatest date identifies the latest payment month. Only
  * captures at least as recent as that row can win. Walk the dataset's capture
  * index from that time, including ties and corrections to an earlier day.
@@ -498,8 +524,9 @@ const SONY_HISTORY_PARSERS = ["sony-bank-history-json", "sony-bank-history-csv"]
 export function memoBalanceChain(alias: string, governed: readonly string[]): MemoChain {
   return {
     cte: `${MEMO_MEMBER_PARSES_CTE}, balance_slot_heads AS MATERIALIZED (
-  SELECT slot.parser_name, slot.source_account, slot.metric, slot.instrument,
-    ${cardStatementTotalSql("slot.source_id", "slot.parser_name", "slot.metric")} AS bill, (
+  SELECT slot.parser_name, slot.source_id, slot.unit_key, slot.source_account, slot.metric, slot.instrument,
+    ${cardStatementTotalSql("slot.source_id", "slot.parser_name", "slot.metric")} AS bill,
+    ${suicaBalanceSql("slot.source_id", "slot.parser_name", "slot.metric")} AS suica, (
     SELECT b.id
     FROM balance_observations b INDEXED BY idx_balance_observations_newest
     ${memoVisibleChain("b")}
@@ -519,7 +546,9 @@ export function memoBalanceChain(alias: string, governed: readonly string[]): Me
   SELECT member_row.id FROM memo_member_parses member
   CROSS JOIN balance_observations member_row ON member_row.parse_run_id = member.parse_run_id
   UNION
-  SELECT slot.head_id FROM balance_slot_heads slot WHERE slot.head_id IS NOT NULL
+  SELECT CASE WHEN slot.suica THEN coalesce(${SUICA_DAY_BALANCE}, slot.head_id)
+              ELSE slot.head_id END
+  FROM balance_slot_heads slot WHERE slot.head_id IS NOT NULL
   UNION
   SELECT tied_row.id FROM balance_slot_heads slot
   CROSS JOIN balance_observations head_row ON head_row.id = slot.head_id

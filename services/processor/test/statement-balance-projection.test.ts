@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { resolveIdentity } from "../../../packages/identity/src/index.ts";
+import { BALANCE_PROJECTION_RELEASE } from "../../../packages/read-model/src/index.ts";
 import { vpassHeader } from "../../../packages/read-model/test/card-statement-history.ts";
 import { webPayload } from "../../../packages/read-model/test/card-usage-fixture.ts";
 import { coreDatabase, sqliteD1 } from "../../../packages/storage-d1/test/sqlite.ts";
@@ -55,7 +56,11 @@ test("READ keeps the corrected Vpass bill when the original arrives later", asyn
         WHERE b.snapshot_id=? AND b.metric='credit_statement_payment_amount'`)
           .all(result.snapshotId!),
       ).toEqual([
-        { fetch_artifact_id: 1, amount_text: "200", projection_release: "balance-projection-v4" },
+        {
+          fetch_artifact_id: 1,
+          amount_text: "200",
+          projection_release: BALANCE_PROJECTION_RELEASE,
+        },
       ]);
       expect(await runBalanceProjection(env)).toMatchObject({
         status: "unchanged",

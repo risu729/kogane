@@ -1131,6 +1131,13 @@ The read finds these claims by key: the claims of the chosen V Point run, and
 for most other programmes the newest published claim of each slot
 ([ADR 0129, amendment 2026-12-23](adr/0129-d1-rows-read-latest-state.md#amendment-2026-12-23-reward-claims-by-slot)).
 
+Mobile Suica SF claims carry a movement day. For that slot's last day,
+choose the most recently captured claim and break ties by the balance
+observation id. This keeps the SF holding in step with Balances when an
+older history is processed later. `reward-projection-v8` rebuilds the
+stored estimates from the existing claims
+([ADR 0104](adr/0104-mobile-suica-retained-history.md#amendment-2026-12-29-suica-balance-replay-order)).
+
 `unclassified` retains quantity, displayed expiry and source refs. Consumable
 quantity is `missing / bucket_kind_unclassified`, conversion excludes it, and
 computed expiry is unavailable for the same reason. READ uses

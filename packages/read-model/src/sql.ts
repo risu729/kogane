@@ -29,6 +29,7 @@ import {
 import {
   CALENDAR_DATED_AS_OF,
   cardStatementTotalSql,
+  suicaBalanceSql,
   type CollectionScope,
   GLOBAL_PASS_NOTICE_LIMIT,
   type MeasureView,
@@ -836,6 +837,7 @@ function latestBalancesInner(
   const selection = SNAPSHOT_SELECTION_TEXT[source];
   const chain = selection.chain("balance_observations", "b", BALANCE_MEMBER_PARSERS);
   const bill = cardStatementTotalSql("fa.source_id", "p.parser_name", "b.metric");
+  const suica = suicaBalanceSql("fa.source_id", "p.parser_name", "b.metric");
   // Period totals are one witness per statement month, so in the summaries
   // view every statement-month total (MyJCB's payment amounts) is kept, not
   // only the ranked latest.
@@ -873,7 +875,9 @@ function latestBalancesInner(
                          WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
                       THEN COALESCE(b.as_of, b.observed_at, '')
                     END DESC,
-                    CASE WHEN ${bill} THEN fa.fetched_at END DESC,
+                    -- Within a Suica day, the parser emits the last payment
+                    -- last. Only use its row order after comparing captures.
+                    CASE WHEN ${bill} OR ${suica} THEN fa.fetched_at END DESC,
                     CASE WHEN ${bill} AND json_valid(b.extra_json)
                       THEN json_extract(b.extra_json, '$._kogane.paymentDate') IS NOT NULL
                       ELSE 0 END DESC,

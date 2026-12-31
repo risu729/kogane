@@ -71,6 +71,29 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
 // ── SQL ──────────────────────────────────────────────────────────────
 
 /**
+ * A Suica claim's observed_at is the movement day. The slot index already
+ * found the last published day in c. Seek the newest capture that still
+ * has a visible, published claim for that day, keeping the parser's oldest-first
+ * row order within a capture. Claim allocation order can change on replay.
+ */
+const SUICA_DAY_CLAIM = `(
+  SELECT movement.id
+  FROM fetch_artifacts capture INDEXED BY idx_fetch_artifacts_source_dataset_capture
+  CROSS JOIN published_parse_runs publication ON publication.fetch_artifact_id = capture.id
+    AND publication.parser_name = 'mobile-suica-sf-history'
+  CROSS JOIN reward_bucket_claims_v2 movement INDEXED BY reward_bucket_claims_v2_parse_run
+    ON movement.parse_run_id = publication.parse_run_id
+  CROSS JOIN ${visibleEvidence.fetchArtifacts} visible ON visible.id = capture.id
+  WHERE capture.source_id = 'mobile-suica' AND capture.dataset = 'sf-history'
+    AND coalesce(capture.fetched_at_ms, capture.recorded_at_ms) IS NOT NULL
+    AND movement.program_id = c.program_id AND movement.holding_ref = c.holding_ref
+    AND movement.bucket_ref = c.bucket_ref AND movement.promotion_release = c.promotion_release
+    AND movement.observed_at = c.observed_at AND movement.source_fact_kind = 'balance'
+  ORDER BY coalesce(capture.fetched_at_ms, capture.recorded_at_ms) DESC,
+    movement.source_fact_id DESC, movement.id DESC LIMIT 1
+)`;
+
+/**
  * The claims that can hold a current bucket, found by key instead of by a walk
  * of the claim history (ADR 0129, amendment 2026-12-23). `ranked` below still
  * applies every eligibility rule and picks the winner.
@@ -78,7 +101,7 @@ export function page<T>(rows: T[], offset: number, limit = REWARD_PAGE_LIMIT): P
  * - Most programmes: the newest published claim of each slot. `reward_slots`
  *   steps through a programme's distinct (holding, bucket) keys on CORE 0145's
  *   index, two seeks per slot. Within a slot and release that index is in
- *   `observed_at` and rowid order, the ranking's.
+ *   `observed_at` and rowid order. Suica then breaks day ties by capture.
  * - V Point: a slot absent from the chosen run is absent, so start from that
  *   run. A claim belongs to a visible artifact of the run, whichever parser of
  *   that artifact published it.
@@ -106,7 +129,9 @@ const CURRENT_CLAIM_IDS = `reward_slots AS (
      WHERE f.program_id = s.program_id AND f.holding_ref > s.holding_ref
      ORDER BY f.holding_ref, f.bucket_ref LIMIT 1))
 ), current_claim_ids AS (
-  SELECT (SELECT c.id FROM reward_bucket_claims_v2 c
+  SELECT (SELECT CASE WHEN c.program_id = 'program:mobile-suica-sf'
+      THEN coalesce(${SUICA_DAY_CLAIM}, c.id) ELSE c.id END
+    FROM reward_bucket_claims_v2 c
     WHERE c.program_id = s.program_id AND c.holding_ref = s.holding_ref
       AND c.bucket_ref = s.bucket_ref AND c.promotion_release = ?1
       AND EXISTS (SELECT 1 FROM published_parse_runs pub WHERE pub.parse_run_id = c.parse_run_id)

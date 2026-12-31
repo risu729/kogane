@@ -98,8 +98,8 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   expect(hash(transactions)).toBe(
     "9876071ea165908299b34c61aad1005b7531fe5a010c213c2bc193f2b1be3ff9",
   );
-  // Only statement selection and the Sony tie break are newer than this frozen rank.
-  // See statement-replay-order.test.ts and sony-csv-history.test.ts.
+  // Undo statement selection and the Suica and Sony tie breaks to check the frozen rank.
+  // See statement-replay-order, suica-balance-replay and sony-csv-history tests.
   const previousTimeOrder = `                    CASE WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
                       THEN COALESCE(b.as_of, b.observed_at, '')
                     END DESC,
@@ -112,10 +112,13 @@ test("extraction retains the frozen base SQL apart from history gates and captur
                          WHEN p.parser_name <> 'myjcb-credit-past-month-balances'
                       THEN COALESCE(b.as_of, b.observed_at, '')
                     END DESC,
+                    -- Within a Suica day, the parser emits the last payment
+                    -- last. Only use its row order after comparing captures.
                     CASE WHEN b.metric = 'credit_statement_payment_amount' AND (
                         (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
                         OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
-                      ) THEN fa.fetched_at END DESC,
+                      ) OR (fa.source_id = 'mobile-suica' AND p.parser_name = 'mobile-suica-sf-history'
+                        AND b.metric = 'sf_balance_after_transaction') THEN fa.fetched_at END DESC,
                     CASE WHEN b.metric = 'credit_statement_payment_amount' AND (
                         (fa.source_id = 'vpass' AND p.parser_name = 'vpass-statement-page')
                         OR (fa.source_id = 'myjcb' AND p.parser_name = 'myjcb-credit-statement-total')
