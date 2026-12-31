@@ -95,23 +95,41 @@ let shared = "";
 beforeAll(() => {
   shared = mkdtempSync(resolve(tmpdir(), "kogane-managed-shared-"));
   bootstrap = resolve(shared, "bootstrap.mjs");
-  // Read as data, so that no value of the target becomes code.
-  writeFileSync(resolve(shared, "target.json"), JSON.stringify(target));
+  // The module below reads every value as data: none of them becomes code.
+  writeFileSync(
+    resolve(shared, "fixture.json"),
+    JSON.stringify({
+      guardUrl: pathToFileURL(guard).href,
+      account,
+      defaultManifest,
+      managed,
+      managedImage,
+      managedManifest,
+      managedNamespaceId,
+      namespaceId,
+      namespaces,
+      newImage,
+      newWorker,
+      oldImage,
+      repository,
+      target,
+    }),
+  );
   writeFileSync(
     bootstrap,
     `
-    import { readFileSync } from "node:fs";
     import { registerHooks } from "node:module";
-    const target = JSON.parse(readFileSync(new URL("target.json", import.meta.url), "utf8"));
+    import { readFileSync } from "node:fs";
+    const fixture = JSON.parse(readFileSync(new URL("fixture.json", import.meta.url), "utf8"));
     // The guard is the main module of the postcheck, so its target changes as
     // the module loads, just before the command starts.
     registerHooks({
       load(url, context, nextLoad) {
         const loaded = nextLoad(url, context);
-        if (url !== ${JSON.stringify(pathToFileURL(guard).href)}) return loaded;
+        if (url !== fixture.guardUrl) return loaded;
         const parts = String(loaded.source).split("\\nif (invokedDirectly()) {");
         if (parts.length !== 2) throw new Error("guard entry not found");
-        const entry = "\\nCONTAINER_TARGETS.at(-1).managed = " + ${JSON.stringify(JSON.stringify(managed))} + ";\\nif (invokedDirectly()) {";
+        const entry = "\\nCONTAINER_TARGETS.at(-1).managed = " + JSON.stringify(fixture.managed) + ";\\nif (invokedDirectly()) {";
         return { ...loaded, source: parts.join(entry) };
       },
     });
@@ -125,35 +143,35 @@ beforeAll(() => {
       const text = String(url);
       const ok = (result) => Response.json({ success: true, result });
       if (text.startsWith("https://registry.cloudflare.com/")) {
-        const isManaged = text.includes(${JSON.stringify(repository)});
+        const isManaged = text.includes(fixture.repository);
         if (isManaged && MOCK_TAMPER) return new Response("another image");
-        return new Response(isManaged ? ${JSON.stringify(managedManifest)} : ${JSON.stringify(defaultManifest)});
+        return new Response(isManaged ? fixture.managedManifest : fixture.defaultManifest);
       }
       if (text.endsWith("/containers/me")) return ok({ external_account_id: "synthetic" });
       if (text.endsWith("/credentials"))
         return ok({ account_id: "synthetic", registry_host: "registry.cloudflare.com", username: "synthetic", password: "synthetic" });
       if (text.endsWith("/deployments"))
-        return ok({ deployments: [{ versions: [{ version_id: ${JSON.stringify(newWorker)}, percentage: 100 }] }] });
+        return ok({ deployments: [{ versions: [{ version_id: fixture.newWorker, percentage: 100 }] }] });
       if (text.includes("/workers/scripts/"))
         return ok({ resources: {
-          bindings: [...${JSON.stringify(namespaces)}.map((entry) => binding(entry.className, entry.namespaceId)), binding(${JSON.stringify(managed.className)}, ${JSON.stringify(managedNamespaceId)})],
+          bindings: [...fixture.namespaces.map((entry) => binding(entry.className, entry.namespaceId)), binding(fixture.managed.className, fixture.managedNamespaceId)],
           script_runtime: { containers: [
-            { name: target.appName, class_name: target.className },
-            { name: ${JSON.stringify(managed.appName)}, class_name: ${JSON.stringify(managed.className)}, images: { collector: ${JSON.stringify(managedImage)} } },
+            { name: fixture.target.appName, class_name: fixture.target.className },
+            { name: fixture.managed.appName, class_name: fixture.managed.className, images: { collector: fixture.managedImage } },
           ] },
         } });
       if (text.endsWith("/versions"))
         return ok([
-          { version: 3, percentage: MOCK_PUBLISHED ? 0 : 100, ...image(${JSON.stringify(oldImage)}) },
-          { version: 4, percentage: MOCK_PUBLISHED ? 100 : 0, ...image(${JSON.stringify(newImage)}) },
+          { version: 3, percentage: MOCK_PUBLISHED ? 0 : 100, ...image(fixture.oldImage) },
+          { version: 4, percentage: MOCK_PUBLISHED ? 100 : 0, ...image(fixture.newImage) },
         ]);
-      if (text.endsWith("/containers/applications/" + ${JSON.stringify(managedNamespaceId)})) {
+      if (text.endsWith("/containers/applications/" + fixture.managedNamespaceId)) {
         managedReads += 1;
         if (managedReads <= Number(MOCK_MISSING ?? 0)) return Response.json({ success: false }, { status: 404 });
-        return ok({ id: ${JSON.stringify(managedNamespaceId)}, name: ${JSON.stringify(managed.appName)}, account_id: ${JSON.stringify(account)}, scheduling_policy: "durable_object", durable_objects: { namespace_id: ${JSON.stringify(managedNamespaceId)} } });
+        return ok({ id: fixture.managedNamespaceId, name: fixture.managed.appName, account_id: fixture.account, scheduling_policy: "durable_object", durable_objects: { namespace_id: fixture.managedNamespaceId } });
       }
-      if (text.endsWith("/containers/applications/" + target.appId))
-        return ok({ id: target.appId, name: target.appName, account_id: ${JSON.stringify(account)}, scheduling_policy: "default", max_instances: target.maxInstances, configuration: { vcpu: 0.25, memory_mib: 1024, disk: { size_mb: 4000 }, image: MOCK_PUBLISHED ? ${JSON.stringify(newImage)} : ${JSON.stringify(oldImage)} }, constraints: { regions: ["APAC"] }, durable_objects: { namespace_id: ${JSON.stringify(namespaceId)} }, version: MOCK_PUBLISHED ? 4 : 3, active_rollout_id: null });
+      if (text.endsWith("/containers/applications/" + fixture.target.appId))
+        return ok({ id: fixture.target.appId, name: fixture.target.appName, account_id: fixture.account, scheduling_policy: "default", max_instances: fixture.target.maxInstances, configuration: { vcpu: 0.25, memory_mib: 1024, disk: { size_mb: 4000 }, image: MOCK_PUBLISHED ? fixture.newImage : fixture.oldImage }, constraints: { regions: ["APAC"] }, durable_objects: { namespace_id: fixture.namespaceId }, version: MOCK_PUBLISHED ? 4 : 3, active_rollout_id: null });
       throw new Error("unexpected request");
     };`,
   );
