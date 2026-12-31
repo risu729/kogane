@@ -22,7 +22,7 @@ const options = {
   now: "2026-09-08T00:00:00.000Z",
   unitRef: "JPY",
   perimeterRef: "perimeter:test",
-  knowledgeCutoff: "2026-12-31T00:00:00.000Z",
+  knowledgeCutoff: "2099-12-31T00:00:00.000Z",
   decimalPolicyRelease: "decimal-v1",
 };
 
