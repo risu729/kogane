@@ -80,18 +80,36 @@ let shared = "";
 beforeAll(() => {
   shared = mkdtempSync(resolve(tmpdir(), "kogane-clean-up-shared-"));
   bootstrap = resolve(shared, "bootstrap.mjs");
+  // The module below reads every value as data: none of them becomes code.
+  writeFileSync(
+    resolve(shared, "fixture.json"),
+    JSON.stringify({
+      guardUrl: pathToFileURL(guard).href,
+      account,
+      managedNamespace,
+      manifest,
+      newImage,
+      newWorker,
+      oldImage,
+      oldWorker,
+      retiredNamespace,
+      stateNamespace,
+      target,
+    }),
+  );
   writeFileSync(
     bootstrap,
     `
     import { registerHooks } from "node:module";
-    import { appendFileSync } from "node:fs";
+    import { appendFileSync, readFileSync } from "node:fs";
+    const fixture = JSON.parse(readFileSync(new URL("fixture.json", import.meta.url), "utf8"));
     registerHooks({
       load(url, context, nextLoad) {
         const loaded = nextLoad(url, context);
-        if (url !== ${JSON.stringify(pathToFileURL(guard).href)}) return loaded;
+        if (url !== fixture.guardUrl) return loaded;
         const parts = String(loaded.source).split("\\nif (invokedDirectly()) {");
         if (parts.length !== 2) throw new Error("guard entry not found");
-        const entry = "\\nCONTAINER_TARGETS.splice(-1, 1, " + ${JSON.stringify(JSON.stringify(target))} + ");\\nif (invokedDirectly()) {";
+        const entry = "\\nCONTAINER_TARGETS.splice(-1, 1, " + JSON.stringify(fixture.target) + ");\\nif (invokedDirectly()) {";
         return { ...loaded, source: parts.join(entry) };
       },
     });
@@ -108,34 +126,34 @@ beforeAll(() => {
       const ok = (result) => Response.json({ success: true, result });
       appendFileSync(REQUESTS, (options.method ?? "GET") + " " + text.split("/").slice(-2).join("/") + "\\n");
       if (text.startsWith("https://registry.cloudflare.com/"))
-        return new Response(MOCK_TAMPER ? "another image" : ${JSON.stringify(manifest)});
+        return new Response(MOCK_TAMPER ? "another image" : fixture.manifest);
       if (text.endsWith("/containers/me")) return ok({ external_account_id: MOCK_REGISTRY ?? "synthetic" });
       if (text.endsWith("/credentials"))
         return ok({ account_id: "synthetic", registry_host: "registry.cloudflare.com", username: "synthetic", password: "synthetic" });
       if (text.endsWith("/deployments")) {
         deployments += 1;
-        const version_id = isOld() ? ${JSON.stringify(oldWorker)} : ${JSON.stringify(newWorker)};
+        const version_id = isOld() ? fixture.oldWorker : fixture.newWorker;
         return ok({ deployments: [{ versions: MOCK_SPLIT ? [{ version_id, percentage: 50 }, { version_id, percentage: 50 }] : [{ version_id, percentage: 100 }] }] });
       }
       if (text.includes("/workers/scripts/"))
         return ok({ resources: {
           bindings: [
-            binding("SyntheticState", ${JSON.stringify(stateNamespace)}),
-            binding("SyntheticCollector", ${JSON.stringify(managedNamespace)}),
-            ...(MOCK_BOUND ? [binding("SyntheticCollectorContainer", ${JSON.stringify(retiredNamespace)})] : []),
-            ...(MOCK_ALIEN ? [binding("SomethingElse", ${JSON.stringify("7".repeat(32))})] : []),
+            binding("SyntheticState", fixture.stateNamespace),
+            binding("SyntheticCollector", fixture.managedNamespace),
+            ...(MOCK_BOUND ? [binding("SyntheticCollectorContainer", fixture.retiredNamespace)] : []),
+            ...(MOCK_ALIEN ? [binding("SomethingElse", "7".repeat(32))] : []),
           ],
           script_runtime: { containers: [
-            { name: "synthetic-collector", class_name: "SyntheticCollector", images: { collector: isOld() ? ${JSON.stringify(oldImage)} : ${JSON.stringify(newImage)} } },
-            ...(MOCK_DECLARED ? [{ name: ${JSON.stringify(target.retired.appName)}, class_name: "SyntheticCollectorContainer" }] : []),
+            { name: "synthetic-collector", class_name: "SyntheticCollector", images: { collector: isOld() ? fixture.oldImage : fixture.newImage } },
+            ...(MOCK_DECLARED ? [{ name: fixture.target.retired.appName, class_name: "SyntheticCollectorContainer" }] : []),
           ] },
         } });
-      if (text.endsWith("/containers/applications/" + ${JSON.stringify(managedNamespace)})) {
+      if (text.endsWith("/containers/applications/" + fixture.managedNamespace)) {
         managedReads += 1;
         if (managedReads <= Number(MOCK_MISSING ?? 0)) return missing();
-        return ok({ id: ${JSON.stringify(managedNamespace)}, name: "synthetic-collector", account_id: ${JSON.stringify(account)}, scheduling_policy: "durable_object", durable_objects: { namespace_id: ${JSON.stringify(managedNamespace)} } });
+        return ok({ id: fixture.managedNamespace, name: "synthetic-collector", account_id: fixture.account, scheduling_policy: "durable_object", durable_objects: { namespace_id: fixture.managedNamespace } });
       }
-      if (text.endsWith("/containers/applications/" + ${JSON.stringify(target.retired.appId)})) {
+      if (text.endsWith("/containers/applications/" + fixture.target.retired.appId)) {
         if (options.method === "DELETE") {
           if (MOCK_RETIRED === "refused") return Response.json({ success: false }, { status: 403 });
           deleted = true;
@@ -145,9 +163,9 @@ beforeAll(() => {
         if (deleted) retiredReads += 1;
         if (MOCK_RETIRED === "gone" || (deleted && retiredReads > (MOCK_RETIRED === "stays" ? 99 : 1))) return missing();
         return ok({
-          id: MOCK_RETIRED === "id" ? "another" : ${JSON.stringify(target.retired.appId)},
-          name: MOCK_RETIRED === "name" ? "another" : ${JSON.stringify(target.retired.appName)},
-          account_id: MOCK_RETIRED === "account" ? "another" : ${JSON.stringify(account)},
+          id: MOCK_RETIRED === "id" ? "another" : fixture.target.retired.appId,
+          name: MOCK_RETIRED === "name" ? "another" : fixture.target.retired.appName,
+          account_id: MOCK_RETIRED === "account" ? "another" : fixture.account,
           scheduling_policy: MOCK_RETIRED === "policy" ? "durable_object" : "default",
         });
       }
