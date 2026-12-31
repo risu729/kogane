@@ -707,7 +707,6 @@ describe("no preview lane and no collector secret in automation (G5-10, G5-17)",
 
     test("none is a login", () => {
       expect(Object.values(RELEASE_SECRETS).map(({ name, source }) => [name, source])).toEqual([
-        ["RELAY_TOKEN", "GLOBALPASS_RELAY_TOKEN"],
         ["RELAY_TOKEN", "SBI_SHINSEI_RELAY_TOKEN"],
         ["RELAY_TOKEN", "ST_GEORGE_RELAY_TOKEN"],
       ]);

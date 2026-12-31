@@ -9,7 +9,8 @@ const copy = (service: string) =>
     "utf8",
   );
 
-test("the containers that move to a managed application admit the same relays", () => {
-  for (const service of ["collector-sbi-shinsei", "collector-st-george"])
-    expect(copy(service)).toBe(copy("collector-globalpass"));
+// GLOBAL PASS has the shorter copy, without the public relay: the other two
+// take it over when their earlier containers go (ADR 0043, clean up).
+test("the containers that still have a public relay admit the same relays", () => {
+  expect(copy("collector-sbi-shinsei")).toBe(copy("collector-st-george"));
 });

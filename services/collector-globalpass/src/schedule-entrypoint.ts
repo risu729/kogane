@@ -1,4 +1,4 @@
-import { WorkerEntrypoint } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import worker, { alarmCollection } from "./worker";
 import type { ScheduledResult } from "../../../packages/collection/src/schedule-result";
 import { runCollectorOperation } from "../../../packages/collection/src/operation-rpc";
@@ -28,5 +28,10 @@ export class ScheduledCollection extends WorkerEntrypoint<Env> {
   }
 }
 export default worker;
-export { GlobalPassCollectorContainer } from "./worker";
+/**
+ * The Durable Object class of the container that collected until 2026-12-26.
+ * Nothing is bound to it. It stays declared until the release after its
+ * application's deletion, which deletes the class (ADR 0043).
+ */
+export class GlobalPassCollectorContainer extends DurableObject<Env> {}
 export { GlobalPassCollector, GlobalPassRelay } from "./managed";

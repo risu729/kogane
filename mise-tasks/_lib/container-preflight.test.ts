@@ -6,16 +6,27 @@ import {
   containerPreflight,
   probeRegistryCredentials,
 } from "./ci/container-preflight.mjs";
+import { CONTAINER_TARGETS } from "./ci/cf-container-release.mjs";
 
 const accountId = "a".repeat(32);
 const token = "synthetic-token-must-not-appear";
 const namespace = "b".repeat(32);
 const imageDigest = `sha256:${"c".repeat(64)}`;
+// Not the guard's targets: those lose this shape one by one (ADR 0043, clean up).
 const shapes = [
   ["kogane-globalpass-collector-poc", "GlobalPassCollectorContainer", 2],
   ["kogane-sbi-shinsei-collector-poc", "SbiShinseiCollectorContainer", 2],
   ["kogane-st-george-collector", "StGeorgeCollectorContainer", 1],
 ] as const;
+const targets = shapes.map(([worker, className, maxInstances], index) => ({
+  worker,
+  className,
+  maxInstances,
+  appName: `${worker}-${className.toLowerCase()}`,
+  appId: `${index}`.repeat(8) + "-1111-4111-a111-111111111111",
+}));
+const inspect = (options: object) => inspectContainers({ targets, ...options } as never);
+const preflight = (options: object) => containerPreflight({ targets, ...options } as never);
 
 test("Container preflight only issues fixed-account GETs and returns counts", async () => {
   const calls: string[] = [];
@@ -70,7 +81,7 @@ test("Container preflight only issues fixed-account GETs and returns counts", as
     }
     return Response.json({ success: true, result });
   };
-  const result = await inspectContainers({ accountId, token, fetchImpl });
+  const result = await inspect({ accountId, token, fetchImpl });
   expect(result).toEqual({
     targets: 3,
     applicationIdentityMatches: 3,
@@ -112,7 +123,7 @@ test("Container preflight sanitizes API, redirect and transport failures", async
   for (const status of [302, 403, 500]) {
     let calls = 0;
     await expect(
-      inspectContainers({
+      inspect({
         accountId,
         token,
         fetchImpl: async () => {
@@ -124,7 +135,7 @@ test("Container preflight sanitizes API, redirect and transport failures", async
     expect(calls).toBe(1);
   }
   await expect(
-    inspectContainers({
+    inspect({
       accountId,
       token,
       fetchImpl: () => {
@@ -137,7 +148,7 @@ test("Container preflight sanitizes API, redirect and transport failures", async
 test("Container preflight refuses a missing credential before any request", async () => {
   let called = false;
   await expect(
-    inspectContainers({
+    inspect({
       accountId,
       token: "",
       fetchImpl: () => {
@@ -158,7 +169,7 @@ test("Container preflight rejects malformed envelopes without provider text", as
     JSON.stringify({ success: true, result: token }),
   ]) {
     await expect(
-      inspectContainers({
+      inspect({
         accountId,
         token,
         fetchImpl: async () => new Response(body, { status: 200 }),
@@ -169,7 +180,7 @@ test("Container preflight rejects malformed envelopes without provider text", as
 
 test("unknown shapes and invalid allocation UUIDs are not counted as matches", async () => {
   let calls = 0;
-  const result = await inspectContainers({
+  const result = await inspect({
     accountId,
     token,
     fetchImpl: async (input: string) => {
@@ -211,7 +222,7 @@ test("manual preflight stays on exact main and cannot displace production releas
 test("resource shapes and active rollouts are diagnosed without accepting missing settings", async () => {
   let current = -1;
   let rolloutReads = 0;
-  const result = await inspectContainers({
+  const result = await inspect({
     accountId,
     token,
     fetchImpl: async (input: string, init: RequestInit) => {
@@ -271,7 +282,7 @@ test("missing or malformed rollout targets cannot match missing application valu
     ["7", ""],
     [7.5, ""],
   ]) {
-    const result = await inspectContainers({
+    const result = await inspect({
       accountId,
       token,
       fetchImpl: async (input: string) => {
@@ -301,7 +312,7 @@ test("malformed rollout identifiers never become GET paths or output", async () 
   for (const activeRolloutId of [[uuid], { id: uuid }, `${uuid}/../${token}`, token, ""]) {
     let rolloutReads = 0;
     let calls = 0;
-    const result = await inspectContainers({
+    const result = await inspect({
       accountId,
       token,
       fetchImpl: async (input: string, init: RequestInit) => {
@@ -335,7 +346,7 @@ test("rollout GET failures remain closed codes without provider text", async () 
     ["shape", "container_preflight_rollout_response"],
   ]) {
     await expect(
-      inspectContainers({
+      inspect({
         accountId,
         token,
         fetchImpl: async (input: string, init: RequestInit) => {
@@ -372,7 +383,7 @@ test("shared resource guard rejects partial, numeric-string, alias and conflicti
     { ...expected, instance_type: "basic", vcpu: 1 },
   ]) {
     let current = -1;
-    const counts = await inspectContainers({
+    const counts = await inspect({
       accountId,
       token,
       fetchImpl: async (input: string) => {
@@ -429,7 +440,7 @@ test("preflight defaults to GET-only and explicit boolean true adds exactly one 
       password: "synthetic-private-password",
       registry_host: "registry.cloudflare.com",
     };
-    const result = await containerPreflight({
+    const result = await preflight({
       accountId,
       token,
       registryCredentialProbe: mode,
@@ -537,7 +548,7 @@ test("invalid opt-in or a failing GET cannot mint a registry credential", async 
   let calls = 0;
   for (const mode of ["true", "false", 1, null]) {
     await expect(
-      containerPreflight({
+      preflight({
         accountId,
         token,
         registryCredentialProbe: mode,
@@ -550,7 +561,7 @@ test("invalid opt-in or a failing GET cannot mint a registry credential", async 
   }
   expect(calls).toBe(0);
   await expect(
-    containerPreflight({
+    preflight({
       accountId,
       token,
       registryCredentialProbe: true,
@@ -611,7 +622,7 @@ test("plain Node preflight CLI keeps default GET-only and never prints a minted 
       .split("\n")
       .map((line) => JSON.parse(line));
     expect(lines).toHaveLength(mode === "true" ? 2 : 1);
-    expect(lines[0].targets).toBe(3);
+    expect(lines[0].targets).toBe(CONTAINER_TARGETS.filter((target) => "appId" in target).length);
     if (mode === "true")
       expect(lines[1]).toEqual({
         operation: "registry_pull_credentials",

@@ -1,12 +1,5 @@
-import { FakeContainer } from "../../../packages/collection/test/fake-container";
-import { expect, mock, test } from "bun:test";
-mock.module("@cloudflare/containers", () => ({
-  Container: FakeContainer,
-  getContainer: () => {
-    throw Error("must-not-access-container");
-  },
-}));
-const { default: worker } = await import("../src/worker");
+import { expect, test } from "bun:test";
+import worker from "../src/worker";
 
 const retired = [
   "/trigger",
@@ -18,7 +11,14 @@ const retired = [
 ];
 // Synthetic old bearer, spoofed Access headers, and RPC-shaped URLs cannot
 // make public HTTP reach an environment binding, provider, or private RPC.
-for (const path of [...retired, "/runOperation", "/runScheduled", "/rpc", "/alarmCollection"]) {
+for (const path of [
+  ...retired,
+  "/tcp",
+  "/runOperation",
+  "/runScheduled",
+  "/rpc",
+  "/alarmCollection",
+]) {
   for (const method of ["GET", "POST", "PUT", "DELETE", "OPTIONS"]) {
     for (const bearer of [null, "wrong-token", "formerly-valid-token"]) {
       test(`retired public route ${method} ${path}, bearer=${bearer ?? "missing"}`, async () => {
@@ -62,34 +62,3 @@ for (const path of [...retired, "/runOperation", "/runScheduled", "/rpc", "/alar
     }
   }
 }
-
-test("relay bearer remains separate from the retired admin token and targets remain restricted", async () => {
-  const relayToken = "synthetic-relay-token-".repeat(3);
-  let otherReads = 0;
-  const bindings = new Proxy(
-    { RELAY_TOKEN: relayToken },
-    {
-      get(target, key) {
-        if (key === "RELAY_TOKEN") return target.RELAY_TOKEN;
-        otherReads++;
-        throw Error("must-not-access-relay-network");
-      },
-    },
-  );
-  const fetch = worker.fetch as unknown as (
-    request: Request,
-    env: object,
-    ctx: object,
-  ) => Promise<Response>;
-  for (const bearer of [null, "wrong-token", "formerly-valid-token", relayToken]) {
-    const headers: Record<string, string> = { upgrade: "websocket" };
-    if (bearer) headers.authorization = `Bearer ${bearer}`;
-    const response = await fetch(
-      new Request("https://collector.invalid/tcp?host=not-allowed.invalid&port=443", { headers }),
-      bindings,
-      {},
-    );
-    expect(response.status).toBe(bearer === relayToken ? 403 : 401);
-  }
-  expect(otherReads).toBe(0);
-});

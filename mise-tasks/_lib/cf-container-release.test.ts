@@ -139,33 +139,46 @@ describe("only the three admitted Container configurations change deployment bac
           { encoding: "utf8" },
         ),
       );
-      expect(config.containers).toHaveLength(item.managed ? 2 : 1);
-      expect(config.containers[0]).toMatchObject({
-        name: item.appName,
-        schedulingPolicy: "default",
-        instanceType: "basic",
-        maxInstances: item.maxInstances,
-        constraints: { regions: ["APAC"] },
-        // Longer than a usual collection, and half of the 600-second rollout check.
-        rollout: { activeGracePeriod: 300 },
-      });
+      // A clean-up leaves the managed application, and the earlier class without a container.
+      const cleanedUp = managedOnly(item);
+      const { retired } = item as { retired?: { className: string } };
+      const managed = config.containers[cleanedUp ? 0 : 1];
+      expect(config.containers).toHaveLength(item.managed && !cleanedUp ? 2 : 1);
+      if (!cleanedUp)
+        expect(config.containers[0]).toMatchObject({
+          name: item.appName,
+          schedulingPolicy: "default",
+          instanceType: "basic",
+          maxInstances: item.maxInstances,
+          constraints: { regions: ["APAC"] },
+          // Longer than a usual collection, and half of the 600-second rollout check.
+          rollout: { activeGracePeriod: 300 },
+        });
       expect(config.worker.name).toBe(old.name);
       for (const cls of item.classes)
         expect(config.worker.exports[cls]).toMatchObject({
           type: "durable-object",
           storage: "sqlite",
         });
-      expect(config.worker.exports[item.className].container.name).toBe(item.appName);
+      if (!cleanedUp)
+        expect(config.worker.exports[item.className].container.name).toBe(item.appName);
       expect(old.migrations).toEqual([
-        { tag: "v1", new_sqlite_classes: item.classes },
+        {
+          tag: "v1",
+          new_sqlite_classes: [...(retired ? [retired.className] : []), ...item.classes],
+        },
         ...(item.managed ? [{ tag: "v2", new_sqlite_classes: [item.managed.className] }] : []),
       ]);
       if (item.managed) {
-        expect(config.containers[1]).toEqual({
+        expect(managed).toEqual({
           name: item.managed.appName,
           schedulingPolicy: "durable-object",
           // The image of the default application, under the one name the guard admits.
-          images: { collector: config.containers[0].image },
+          images: {
+            collector: cleanedUp
+              ? { dockerfile: "./Dockerfile", buildContext: "." }
+              : config.containers[0].image,
+          },
         });
         expect(converted.exports[item.managed.className]).toEqual({
           type: "durable-object",
@@ -174,11 +187,17 @@ describe("only the three admitted Container configurations change deployment bac
         });
       }
       // Separate code-only parity suite still covers every non-Container Worker.
-      expect(converted.exports[item.className]).toMatchObject({
-        type: "durable-object",
-        storage: "sqlite",
-        container: item.appName,
-      });
+      if (retired)
+        expect(converted.exports[retired.className]).toEqual({
+          type: "durable-object",
+          storage: "sqlite",
+        });
+      if (!cleanedUp)
+        expect(converted.exports[item.className]).toMatchObject({
+          type: "durable-object",
+          storage: "sqlite",
+          container: item.appName,
+        });
       // The converter makes self-worker script_name explicit. No other canonical field may drift.
       const normalize = (value: any) => {
         const result = structuredClone(value);

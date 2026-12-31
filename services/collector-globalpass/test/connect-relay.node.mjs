@@ -80,21 +80,18 @@ test("parseConnectAuthority accepts canonical authorities only", () => {
   assert.equal(parseConnectAuthority("example.com:70000"), null);
 });
 
-test("HTTP CONNECT relays binary bytes over an authenticated WebSocket", async () => {
+test("HTTP CONNECT relays binary bytes over a WebSocket", async () => {
   const upstream = new WebSocketServer({ host: "127.0.0.1", port: 0 });
   await once(upstream, "listening");
   const upstreamAddress = upstream.address();
   assert.ok(upstreamAddress && typeof upstreamAddress !== "string");
   let requestUrl;
-  let authorization;
   upstream.on("connection", (socket, request) => {
     requestUrl = request.url;
-    authorization = request.headers.authorization;
     socket.on("message", (data, isBinary) => socket.send(data, { binary: isBinary }));
   });
 
   const relay = await startConnectRelay({
-    relayToken: "relay-token-for-test",
     relayUrl: `ws://127.0.0.1:${upstreamAddress.port}/tcp?network=tamia`,
     allowedHosts: new Set(["allowed.example"]),
     connectTimeoutMs: 2_000,
@@ -113,7 +110,6 @@ test("HTTP CONNECT relays binary bytes over an authenticated WebSocket", async (
     assert.match(response.header.toString("ascii"), /^HTTP\/1\.1 200 /u);
     const echoed = await readBytes(client, payload.length, response.remainder);
     assert.deepEqual(echoed, payload);
-    assert.equal(authorization, "Bearer relay-token-for-test");
     const target = new URL(requestUrl, "ws://relay.invalid");
     assert.equal(target.searchParams.get("network"), "tamia");
     assert.equal(target.searchParams.get("host"), "allowed.example");
@@ -127,7 +123,6 @@ test("HTTP CONNECT relays binary bytes over an authenticated WebSocket", async (
 
 test("HTTP CONNECT rejects targets outside the allowlist before opening WSS", async () => {
   const relay = await startConnectRelay({
-    relayToken: "relay-token-for-test",
     relayUrl: "ws://127.0.0.1:1/tcp",
     allowedHosts: new Set(["allowed.example"]),
     connectTimeoutMs: 200,
@@ -156,7 +151,6 @@ test("HTTP CONNECT reports an upstream WebSocket failure", async () => {
   await new Promise((resolve) => unavailable.close(resolve));
 
   const relay = await startConnectRelay({
-    relayToken: "relay-token-for-test",
     relayUrl: `ws://127.0.0.1:${unavailablePort}/tcp`,
     allowedHosts: new Set(["allowed.example"]),
     connectTimeoutMs: 2_000,
@@ -175,7 +169,6 @@ test("HTTP CONNECT reports an upstream WebSocket failure", async () => {
 
 test("a browser that resets a refused CONNECT does not crash the relay", async () => {
   const relay = await startConnectRelay({
-    relayToken: "relay-token-for-test",
     relayUrl: "ws://127.0.0.1:1/tcp",
     allowedHosts: new Set(["allowed.example"]),
     connectTimeoutMs: 200,
@@ -215,7 +208,6 @@ test("a browser that resets an established tunnel does not crash the relay", asy
     socket.on("message", (data, isBinary) => socket.send(data, { binary: isBinary }));
   });
   const relay = await startConnectRelay({
-    relayToken: "relay-token-for-test",
     relayUrl: `ws://127.0.0.1:${upstreamAddress.port}/tcp`,
     allowedHosts: new Set(["allowed.example"]),
     connectTimeoutMs: 2_000,

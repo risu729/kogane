@@ -32,7 +32,7 @@ export async function collect(payload, response, deps) {
   const trace = createTrace("prestia-globalpass", relayRunId(payload.relayUrl) ?? "unknown", {
     maxLines: 1_500,
   });
-  for (const value of [payload.user, payload.password, payload.relayToken]) trace.secret(value);
+  for (const value of [payload.user, payload.password]) trace.secret(value);
   const diagnostics = createBrowserDiagnostics(payload.relayUrl, { onStage: trace.setStage });
   const lastHttpError = { status: null, host: null, seen: 0 };
   const challenge = { attempts: 0 };
@@ -101,7 +101,6 @@ async function collectBrowser(
     pageSteps;
   const relay = await step("relay-start", () =>
     startRelay({
-      relayToken: payload.relayToken,
       relayUrl: payload.relayUrl,
       allowedHosts: config.allowedHosts,
     }),

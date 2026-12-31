@@ -1,16 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { CONTAINER_RUN_HEADER } from "../../../packages/collection/src/container-run";
-import {
-  FakeContainer,
-  fakeManagedContext,
-} from "../../../packages/collection/test/fake-container";
+import { fakeManagedContext } from "../../../packages/collection/test/fake-container";
 
-mock.module("@cloudflare/containers", () => ({
-  Container: FakeContainer,
-  getContainer: () => {
-    throw new Error("the container that collected before must stay untouched");
-  },
-}));
 class Base {
   constructor(
     readonly ctx: unknown,

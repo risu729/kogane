@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import type { CollectionManifest } from "../src/model";
 import { parseTerminalManifest } from "../../../packages/collection/src/index";
@@ -6,29 +6,17 @@ import {
   CONTAINER_RUN_HEADER,
   type ContainerRun,
 } from "../../../packages/collection/src/container-run";
-import {
-  FakeContainer,
-  fakeContainerState,
-  leaseLostBy,
-} from "../../../packages/collection/test/fake-container";
+import { leaseLostBy } from "../../../packages/collection/test/fake-container";
 import { LOGIN_BINDINGS } from "./login-fixture";
+import { alarmCollection, relayOutcome, runCollection } from "../src/worker";
 
 let container: {
   beginRun(run?: ContainerRun): Promise<void>;
   fetch(request: Request): Promise<Response>;
   endRun(runId?: string): Promise<{ destroyed: boolean }>;
 };
-/** The container that collected before. It only stands aside. */
-let previous = { standAside: async (_run?: ContainerRun): Promise<void> => undefined };
-mock.module("@cloudflare/containers", () => ({
-  Container: FakeContainer,
-  getContainer: () => previous,
-}));
-const { alarmCollection, GlobalPassCollectorContainer, relayOutcome, runCollection } =
-  await import("../src/worker");
 const spies: ReturnType<typeof spyOn>[] = [];
 afterEach(() => {
-  previous = { standAside: async () => undefined };
   for (const spy of spies.splice(0)) spy.mockRestore();
 });
 
@@ -107,9 +95,6 @@ async function run(
   };
   const env = {
     ...LOGIN_BINDINGS,
-    RELAY_TOKEN: "private-relay-token",
-    RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
-    COLLECTOR_CONTAINER: {},
     COLLECTOR: { getByName: () => container },
     DATA: data,
   };
@@ -157,9 +142,6 @@ test("the scheduled day or a request decides which months the container walks", 
     const data = new FakeR2Bucket();
     const env = {
       ...LOGIN_BINDINGS,
-      RELAY_TOKEN: "private-relay-token",
-      RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
-      COLLECTOR_CONTAINER: {},
       COLLECTOR: { getByName: () => container },
       DATA: data,
     } as unknown as Env;
@@ -1021,35 +1003,12 @@ describe("the container belongs to the run that holds the lease", () => {
     expect(ended).toBeGreaterThan(0);
   });
 
-  test("the object refuses a run that another one replaced and keeps its container", async () => {
-    for (const level of ["log", "warn"] as const)
-      spies.push(spyOn(console, level).mockImplementation(() => undefined));
-    const state = fakeContainerState();
-    const object = new GlobalPassCollectorContainer(state as never, {} as never);
-    const request = (runId: string) =>
-      object.fetch(
-        new Request("http://container/collect", { headers: { [CONTAINER_RUN_HEADER]: runId } }),
-      );
-    await object.beginRun({ runId: "a", startedAt: "2026-01-01T00:00:01.000Z" });
-    expect((await request("a")).status).toBe(200);
-    await object.beginRun({ runId: "b", startedAt: "2026-01-01T00:00:02.000Z" });
-    expect((await request("a")).status).toBe(409);
-    expect(await object.endRun("a")).toEqual({ destroyed: false });
-    expect((await request("b")).status).toBe(200);
-    expect(await object.endRun("b")).toEqual({ destroyed: true });
-    expect(state.container.running).toBe(false);
-  });
-});
-
-describe("the container that collected before never has a browser beside this one", () => {
-  test("it is stopped for the run before this container starts", async () => {
-    const calls: unknown[] = [];
+  test("the run names one container, by the same name at its start and end", async () => {
     container = {
-      beginRun: async (run) => void calls.push(["begin", run]),
+      beginRun: async () => undefined,
       fetch: async () => new Response(null, { status: 503 }),
       endRun: async () => ({ destroyed: true }),
     };
-    previous = { standAside: async (run) => void calls.push(["stand-aside", run]) };
     const named: unknown[] = [];
     await collect({
       COLLECTOR: {
@@ -1059,13 +1018,11 @@ describe("the container that collected before never has a browser beside this on
         },
       },
     });
-    const [first, second] = calls as [unknown[], unknown[]];
-    expect(first[0]).toBe("stand-aside");
-    expect(second).toEqual(["begin", first[1]]);
     // The end takes a stub of its own, of the same object.
     const object = ["prestia-globalpass", { locationHint: "apac-ne" }];
     expect(named).toEqual([object, object]);
   });
+
   test("a login that cannot be read starts no container and is stored with its code", async () => {
     const calls: string[] = [];
     container = {
@@ -1076,7 +1033,6 @@ describe("the container that collected before never has a browser beside this on
       },
       endRun: async () => ({ destroyed: false }),
     };
-    previous = { standAside: async () => void calls.push("stand-aside") };
     const saved = { username: "private-user", password: "private-password", fields: {} };
     const vault = (logins: unknown) => ({ login: async () => ({ status: "ok", logins }) });
     for (const [changed, errorCode] of [
@@ -1099,26 +1055,6 @@ describe("the container that collected before never has a browser beside this on
     }
     expect(calls).toEqual([]);
   });
-  test("a container that cannot be stopped fails the run before any login", async () => {
-    let started = 0;
-    let requested = 0;
-    container = {
-      beginRun: async () => void (started += 1),
-      fetch: async () => {
-        requested += 1;
-        return new Response(null, { status: 503 });
-      },
-      endRun: async () => ({ destroyed: false }),
-    };
-    previous = {
-      standAside: async () => {
-        throw new Error("synthetic stuck container");
-      },
-    };
-    const result = await collect({});
-    expect(result.status).toBe("failed");
-    expect([started, requested]).toEqual([0, 0]);
-  });
 });
 
 async function collect(extra: object, logs: string[] = []) {
@@ -1127,9 +1063,6 @@ async function collect(extra: object, logs: string[] = []) {
   return runCollection(
     {
       ...LOGIN_BINDINGS,
-      RELAY_TOKEN: "private-relay-token",
-      RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
-      COLLECTOR_CONTAINER: {},
       COLLECTOR: { getByName: () => container },
       DATA: new FakeR2Bucket(),
       ...extra,

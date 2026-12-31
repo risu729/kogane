@@ -350,11 +350,11 @@ Credential entry/login POST occurred 0 times across all 4 runs.
 
 Use [`scripts/run-bots-globalpass.sh`](../scripts/run-bots-globalpass.sh) to
 rerun. By default it retains profiles/logs under `/opt/kogane-globalpass-probe`,
-stopping only Chrome/Xvfb processes on exit. The TAMIA-comparison localhost
-SOCKS adapter is
-[`scripts/run-bots-tamia-socks.mjs`](../scripts/run-bots-tamia-socks.mjs),
-receiving its relay token through stdin. Installations, profiles, dependencies
-and logs from this comparison were retained rather than removed.
+stopping only Chrome/Xvfb processes on exit. The localhost SOCKS adapter of the
+TAMIA comparison (`scripts/run-bots-tamia-socks.mjs`, relay token through stdin)
+was removed with the Worker's public relay (ADR 0043, clean up). Installations,
+profiles, dependencies and logs from this comparison were retained rather than
+removed.
 
 ## 2026-08-30 local WSL same-runtime network A/B
 
@@ -371,7 +371,7 @@ state.
 | TAMIA through host-allowlisted Worker relay, `223.223.22.214`, JP/KIX, ASN 18144 | fresh   |   794 | Same as above                                  |
 
 The TAMIA run used no Tailscale.
-[`scripts/run-bots-tamia-socks.mjs`](../scripts/run-bots-tamia-socks.mjs) ran on
+`scripts/run-bots-tamia-socks.mjs` (since removed) ran on
 WSL localhost, sending only GLOBAL PASS and the 2 Turnstile hosts through the
 existing Worker relay. A separate allowlisted `/egress` request confirmed TAMIA
 IP/ASN before Chrome received `--proxy-server=socks5://127.0.0.1:11080`. Neither

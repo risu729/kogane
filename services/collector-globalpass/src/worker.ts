@@ -10,15 +10,8 @@ import {
   type ScheduledResult,
 } from "../../../packages/collection/src/schedule-result";
 import { objectKey } from "../../../packages/collection/src/index";
-import {
-  CONTAINER_RUN_HEADER,
-  ContainerRunOwner,
-  endOnAbort,
-  type ContainerRun,
-} from "../../../packages/collection/src/container-run";
+import { CONTAINER_RUN_HEADER, endOnAbort } from "../../../packages/collection/src/container-run";
 import { MANAGED_RELAY_HOST } from "../../../packages/collection/src/managed-check";
-import { Container, getContainer } from "@cloudflare/containers";
-import { createHash, timingSafeEqual } from "node:crypto";
 import {
   closedErrorName,
   closedErrorType,
@@ -69,14 +62,11 @@ import {
 const GLOBALPASS_HOST = "www.debit.vpass.ne.jp";
 const TURNSTILE_HOST = "challenges.cloudflare.com";
 const TURNSTILE_HELPER_HOST = "brunhild.challenges.cloudflare.com";
-const PROBE_EGRESS_HOST = "kogane-globalpass-collector-poc.takuanimal.workers.dev";
 /** Every host a collection reaches. */
 export const COLLECTION_HOSTS = [GLOBALPASS_HOST, TURNSTILE_HOST, TURNSTILE_HELPER_HOST];
-const RELAY_HOSTS = new Set([...COLLECTION_HOSTS, PROBE_EGRESS_HOST]);
 const MAX_NDJSON_LINE_BYTES = 3 * 1024 * 1024;
-const CONTAINER_ID = "prestia-globalpass-read-only-v20";
-/** The Durable Object-managed container's name (`managed.ts`). */
-const MANAGED_CONTAINER_ID = "prestia-globalpass";
+/** The container's name (`managed.ts`). */
+const CONTAINER_ID = "prestia-globalpass";
 /** Its relay: a host that only the container's own Worker answers. */
 const INTERNAL_RELAY_URL = `ws://${MANAGED_RELAY_HOST}/tcp`;
 /**
@@ -84,64 +74,10 @@ const INTERNAL_RELAY_URL = `ws://${MANAGED_RELAY_HOST}/tcp`;
  * region constraint; this only asks for one.
  */
 function managedContainer(env: Env) {
-  return env.COLLECTOR.getByName(MANAGED_CONTAINER_ID, { locationHint: "apac-ne" });
-}
-/**
- * The container that collected before (application
- * `kogane-globalpass-collector-poc`). It only stands aside, until its removal.
- */
-export class GlobalPassCollectorContainer extends Container<Env> {
-  override defaultPort = 8080;
-  override requiredPorts = [8080];
-  override sleepAfter = "30s";
-  override enableInternet = true;
-  override envVars = { TZ: "Asia/Tokyo" };
-  readonly #owner = new ContainerRunOwner(this.ctx.storage, {
-    running: () => this.ctx.container?.running === true,
-    destroy: () => this.destroy(),
-    start: () => this.startAndWaitForPorts(),
-    reset: () => this.ctx.abort("container_destroy_stuck"),
-  });
-  /** Starts a fresh container for `run`, ending one an interrupted run left. */
-  async beginRun(run: ContainerRun): Promise<void> {
-    const { replaced } = await this.#owner.begin(run);
-    if (replaced)
-      logEvent(
-        "warn",
-        JSON.stringify({ event: "globalpass-container-replaced", runId: run.runId }),
-      );
-  }
-  /** Stops the container for a run, which collects through the managed one. */
-  async standAside(run: ContainerRun): Promise<void> {
-    await this.#owner.standAside(run);
-  }
-  /** Destroys the container unless another run has taken it over. */
-  async endRun(runId: string): Promise<{ destroyed: boolean }> {
-    return this.#owner.end(runId);
-  }
-  override async fetch(request: Request): Promise<Response> {
-    if (!(await this.#owner.owns(request.headers.get(CONTAINER_RUN_HEADER))))
-      return Response.json({ error: "container run superseded" }, { status: 409 });
-    return super.fetch(request);
-  }
-  override onStart(): void {
-    console.log(JSON.stringify({ event: "globalpass-container-start" }));
-  }
-  override onStop(): void {
-    console.log(JSON.stringify({ event: "globalpass-container-stop" }));
-  }
-  override onError(error: unknown): void {
-    logEvent(
-      "error",
-      JSON.stringify({
-        event: "globalpass-container-error",
-        ...safeErrorDetails(error),
-      }),
-    );
-  }
+  return env.COLLECTOR.getByName(CONTAINER_ID, { locationHint: "apac-ne" });
 }
 export default {
-  async fetch(request, env, ctx): Promise<Response> {
+  async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({
@@ -161,9 +97,6 @@ export default {
         },
         { headers: { "cache-control": "no-store" } },
       );
-    }
-    if (request.headers.get("upgrade")?.toLowerCase() === "websocket" && url.pathname === "/tcp") {
-      return relayTcp(request, env, ctx, url);
     }
     return Response.json({ error: "Not found" }, { status: 404 });
   },
@@ -315,22 +248,6 @@ async function collectWithContainer(
       signal,
     });
     await diagnostics.step("container-start", async () => {
-      // Never a browser in both containers: this fails the run before a login
-      // if the other one cannot be stopped (ADR 0085).
-      try {
-        await getContainer(env.COLLECTOR_CONTAINER, CONTAINER_ID).standAside({ runId, startedAt });
-      } catch (error) {
-        logEvent(
-          "error",
-          JSON.stringify({
-            event: "globalpass-container-stand-aside-failed",
-            runId,
-            ...safeErrorDetails(error),
-          }),
-        );
-        throw error;
-      }
-      signal.throwIfAborted();
       await container.beginRun({ runId, startedAt });
     });
     signal.throwIfAborted();
@@ -769,17 +686,6 @@ function parseContainerRecord(line: string): ContainerRecord {
   }
   throw new Error("GLOBAL PASS container returned an invalid record shape");
 }
-export async function relayTcp(
-  request: Request,
-  env: Env,
-  ctx: ExecutionContext,
-  url: URL,
-): Promise<Response> {
-  if (!(await validBearer(request, env.RELAY_TOKEN))) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  return openRelay(env, ctx, url, RELAY_HOSTS);
-}
 /** Opens the tunnel a relay request names, if it leads to one of `hosts`. */
 export function openRelay(
   env: Env,
@@ -900,11 +806,11 @@ export function openRelay(
 /** A relay host as a closed class, so a log line never carries a host name. */
 function relayHostClass(
   hostname: string,
-): "globalpass" | "turnstile" | "turnstile-helper" | "egress-probe" {
+): "globalpass" | "turnstile" | "turnstile-helper" | "other" {
   if (hostname === GLOBALPASS_HOST) return "globalpass";
   if (hostname === TURNSTILE_HOST) return "turnstile";
   if (hostname === TURNSTILE_HELPER_HOST) return "turnstile-helper";
-  return "egress-probe";
+  return "other";
 }
 
 export type RelayOutcome =
@@ -939,14 +845,6 @@ async function websocketBytes(data: string | ArrayBuffer | Blob): Promise<Uint8A
   if (typeof data === "string") return new TextEncoder().encode(data);
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
   return new Uint8Array(await data.arrayBuffer());
-}
-async function validBearer(request: Request, expected: string | undefined): Promise<boolean> {
-  if (!expected || expected.length < 32) return false;
-  const authorization = request.headers.get("authorization") ?? "";
-  const provided = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  const providedHash = createHash("sha256").update(provided).digest();
-  const expectedHash = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(providedHash, expectedHash);
 }
 interface VpcNetworkBinding extends Fetcher {
   connect(address: SocketAddress | string, options?: SocketOptions): Socket;

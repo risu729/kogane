@@ -213,8 +213,9 @@ affected.
   not referenced by the current app; remove them only when retiring this entire
   PoC.
 - Worker `kogane-globalpass-collector-poc` and workers.dev deployment.
-- Container app `kogane-globalpass-collector-poc-globalpasscollectorcontainer`
-  (app ID `a03ac341-52a7-4e81-9a7c-279a90cc4b0c`).
+- Container app `kogane-globalpass-collector`. The earlier app
+  `kogane-globalpass-collector-poc-globalpasscollectorcontainer` is deleted by a
+  release (ADR 0043, clean up).
 - Current Container image
   `sha256:195ebaa959f2676e08e8c6d40335b5984e64e36e905efc957a4061070835e6b1`
   (timezone collector v6), v5
@@ -241,7 +242,7 @@ affected.
   created; repository/Container-image removal removes it.
 - Private R2 bucket `kogane-globalpass-collector-poc`. Confirm failure manifests
   need not be retained before removal.
-- Worker secret `RELAY_TOKEN`.
+- Worker secret `RELAY_TOKEN`, which the Worker no longer reads.
 - Browser Run binding `BROWSER` and TAMIA VPC binding in Worker configuration.
   Remove bindings only, not the destination Tunnel itself.
 - Cloudflare-held PoC Worker version/deployment history. Leave it for

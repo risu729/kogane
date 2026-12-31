@@ -56,7 +56,7 @@ describe("collector admin retirement inventory", () => {
       }
     });
   test("non-admin secret boundaries remain explicit", () => {
-    for (const name of ["globalpass", "sbi-shinsei", "st-george"])
+    for (const name of ["sbi-shinsei", "st-george"])
       expect(read(`services/collector-${name}/src/worker.ts`)).toContain("env.RELAY_TOKEN");
     for (const name of ["sbi-vc-trade", "smbc-direct"])
       expect(read(`services/collector-${name}/cloudflare.config.ts`)).toContain(

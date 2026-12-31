@@ -295,7 +295,6 @@ overwrites the Worker's value with the one set there.
 
 | Environment secret | Worker | Worker secret |
 | --- | --- | --- |
-| `GLOBALPASS_RELAY_TOKEN` | `kogane-globalpass-collector-poc` | `RELAY_TOKEN` |
 | `SBI_SHINSEI_RELAY_TOKEN` | `kogane-sbi-shinsei-collector-poc` | `RELAY_TOKEN` |
 | `ST_GEORGE_RELAY_TOKEN` | `kogane-st-george-collector` | `RELAY_TOKEN` |
 

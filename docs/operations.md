@@ -599,8 +599,8 @@ next to its coarse `collector-diagnostic` stage lines. Today:
   (reading the page waits at most 2 s more), a failure outside every step one
   failed `collection` line, plus the page responses, failures and navigations
   on the GLOBAL PASS host (not the Turnstile hosts) as for SBI Shinsei, under
-  the step's stage. The login ID, password and relay token are registered
-  before the first line. The Worker itself logs the read of the login as
+  the step's stage. The login ID and password are registered before the first
+  line. The Worker itself logs the read of the login as
   `recludat-login`. A backfill walks many activity pages, so the cap is
   1,500 lines. The Turnstile probe (`/probe`) keeps its own bounded network
   list and is not traced;

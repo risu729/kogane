@@ -9,9 +9,14 @@ import {
 } from "./cf-container-release.mjs";
 
 // A cleaned-up collector has no application on the `default` policy to compare.
-const targets = CONTAINER_TARGETS.filter((target) => !managedOnly(target));
+const defaultTargets = CONTAINER_TARGETS.filter((target) => !managedOnly(target));
 
-export async function inspectContainers({ accountId, token, fetchImpl = fetch }) {
+export async function inspectContainers({
+  accountId,
+  token,
+  fetchImpl = fetch,
+  targets = defaultTargets,
+}) {
   if (!/^[a-f0-9]{32}$/u.test(accountId ?? "") || !token)
     throw new Error("container_preflight_credentials_missing");
   async function get(path, label) {
