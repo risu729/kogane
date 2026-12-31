@@ -213,9 +213,15 @@ export class World {
         query = sql.replaceAll("'now'", `'${now}'`);
       }
       const statement = this.sqlite.query(query);
+      // Bun keeps the previous bindings when called without arguments. Give
+      // every unbound parameter SQLite's initial NULL on a fresh D1 call.
+      const args =
+        values.length === 0 && statement.paramsCount > 0
+          ? Array<null>(statement.paramsCount).fill(null)
+          : values;
       if (/^\s*SELECT/iu.test(sql))
-        return { results: statement.all(...(values as never[])), meta: { changes: 0 } };
-      return { results: [], meta: { changes: statement.run(...(values as never[])).changes } };
+        return { results: statement.all(...(args as never[])), meta: { changes: 0 } };
+      return { results: [], meta: { changes: statement.run(...(args as never[])).changes } };
     };
     const prepare = (sql: string, values: unknown[] = []): Record<string, unknown> => ({
       sql,
