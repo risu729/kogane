@@ -925,7 +925,8 @@ at its end are lost without a word.
 
 ## Amendment 2027-01-01: the status view reads every source in one statement
 
-Status: proposed
+Status: accepted (merged 2027-01-01 in
+[#2507](https://github.com/risu729/kogane/pull/2507))
 
 ### Context
 
@@ -979,8 +980,11 @@ On a synthetic store of 60,000 captures in 12 sources (`bun:sqlite`), the
 statements took 1.2 s one per source and 0.7 s as one, with equal rows. On
 Miniflare's D1, with 15,840 captures in 12 sources, rows read fell from 3.48
 million to 1.02 million and the time from 1.7 s to 0.7 s. The statement still
-reads the whole history of its sources, so it grows with the store. Its
-production time is checked after the deploy.
+reads the whole history of its sources, so it grows with the store.
+
+In production the view answered again, but each statement took 4.7 s and read
+4.3 million rows, so two at once still met D1's refusal. The next section is
+what that led to.
 
 ### Verification
 
@@ -991,3 +995,30 @@ datasets, parsers and units, and one test gives two sources the same unit with
 no file, so a key that loses its source fails them. The plan check runs it with
 two sources. The application test checks that the view issues it once, accepts a
 source at its bound and refuses one cell more.
+
+### Snapshot rules for published captures only (2027-01-01)
+
+Status: proposed
+
+More than half of that cost was one step: for a cell whose newest capture has
+no publication, the read looks for an older capture that is still current. It
+ran the cell's snapshot rule for every such cell. Cells that were never
+published, such as the months of a closed card, are always among them, and
+their rule walked the whole stored history to find nothing. The synthetic store
+above had no such cell, which is why it did not show this.
+
+Every snapshot rule counts published captures only. So the read first keeps the
+captures of those cells that are published (`cq_gap_captures`), and only then
+asks the rules about them:
+
+- a cell that was never published reaches no rule;
+- the container rules rank only the sources that are left;
+- the Vpass rule ranks only the card-months that are left. Its text takes the
+  card-months as an argument; every other read still passes all of them.
+
+The cells are the same. Two variants of the synthetic store show the effect, on
+Miniflare's D1. Where some units were never published, the statement went from
+2.3 s and 4.7 million rows read to 0.9 s and 2.7 million. Where the newest
+Vpass, MyJCB, MoneyForward and SBI Securities captures failed after earlier ones
+were published, it went from 2.3 s to 1.3 s. What remains is the walk over every
+stored capture to find each cell's newest one.

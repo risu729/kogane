@@ -19,7 +19,12 @@ import {
   LEGACY_CELL_QUALITY_SQL,
   LEGACY_CELL_QUALITY_SQL_SHA256,
 } from "./collection-quality-cells-legacy-sql";
-import { byCell, expectedStatusCell, QualityStore } from "./collection-quality-fixture";
+import {
+  byCell,
+  expectedStatusCell,
+  type ParseSpec,
+  QualityStore,
+} from "./collection-quality-fixture";
 import { withoutSbiLegacySnapshotPartition } from "../../parsers/test/snapshot-partition-compatibility";
 import {
   ACCOUNT_COVERAGE_SQL,
@@ -744,6 +749,59 @@ function unboundedScans(steps: readonly PlanStep[]): string[] {
 
 const DAY_MS = 86_400_000;
 const START_MS = Date.parse("2099-01-01T00:00:00Z");
+
+test("the status read asks the snapshot rules only about unpublished cells with an older publication", () => {
+  const store = new QualityStore();
+  try {
+    const months = ["209901", "209902"] as const;
+    const capture = (day: number, state: (month: string) => ParseSpec) => {
+      const run = store.run({
+        source: "vpass",
+        at: new Date(Date.UTC(2099, 2, day)).toISOString(),
+        units: { "card-a": { outcome: "success" } },
+        artifacts: months.map((month) => ({
+          key: `months/${month}/top-001.json`,
+          dataset: "statement-page",
+          unit: "card-a",
+        })),
+      });
+      run.artifacts.forEach((artifact, index) =>
+        store.parse(artifact, "vpass-statement-page", state(months[index]!)),
+      );
+      return run.run;
+    };
+    const failed: ParseSpec = { kind: "failed", code: "parser_rejected" };
+    const reached = (relation: string) =>
+      store.all<{ n: number }>(
+        `${STATUS_CELLS_SQL.split("\nSELECT * FROM cq_result")[0]!} SELECT COUNT(*) AS n FROM ${relation} WHERE ?2 > 0`,
+        [JSON.stringify(["vpass"]), 1],
+      )[0]!.n;
+    const current = () =>
+      byCell(store.all<StatusCellRow>(STATUS_CELLS_SQL, [JSON.stringify(["vpass"]), 2_001])).map(
+        ({ period, current_run_id }) => [period, current_run_id],
+      );
+
+    // Never published: no capture can be current, so no rule runs.
+    capture(1, () => failed);
+    capture(2, () => failed);
+    expect(reached("cq_gap_captures")).toBe(0);
+    expect(reached("vpass_slot_heads")).toBe(0);
+    expect(current()).toEqual(months.map((month) => [month, null]));
+
+    // Both months published once; then one of them fails again. Only its
+    // card-month is ranked, and its published capture is the current one.
+    const published = capture(3, () => ({ kind: "published" }));
+    capture(4, (month) => (month === months[0] ? failed : { kind: "published" }));
+    expect(reached("cq_gap_captures")).toBe(1);
+    expect(reached("vpass_slot_heads")).toBe(1);
+    expect(current()).toEqual([
+      [months[0], published],
+      [months[1], null],
+    ]);
+  } finally {
+    store.db.close();
+  }
+}, 60_000);
 
 describe("collection quality on the complete CORE schema without statistics", () => {
   let scaled: QualityStore;

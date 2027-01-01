@@ -930,6 +930,8 @@ and this text is about 60 KB: one statement per source paid that for each of
 them, and on 2027-01-01 D1 refused the view as overloaded
 ([ADR 0045, amendment of 2027-01-01](adr/0045-collection-quality-read.md#amendment-2027-01-01-the-status-view-reads-every-source-in-one-statement)).
 It still reads the whole stored history of those sources, so it grows with it.
+Only a published capture can be current, so the snapshot rules are asked only
+about unpublished cells that have an older published capture.
 A newest capture with a publication supplies its own parsed time. A cell
 waiting for publication needs the same current-capture rule as the detail
 page. The status read skips the identity, observation and claim summaries.
