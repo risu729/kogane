@@ -692,6 +692,22 @@ describe("datasets that do not publish", () => {
     }
   });
 
+  /** `sql`, with `write` run once right after the first statement's answer. */
+  const writingBetween = (sql: SqlExecutor, write: () => void): SqlExecutor => {
+    let pending = true;
+    return {
+      ...sql,
+      all: async <T>(statement: string, params: readonly unknown[]) => {
+        const rows = await sql.all<T>(statement, params);
+        if (statement === STATUS_WAITING_CELLS_SQL && pending) {
+          pending = false;
+          write();
+        }
+        return rows;
+      },
+    };
+  };
+
   test("a cell published between the statements is not listed", async () => {
     const store = new QualityStore();
     const run = store.run({
@@ -711,26 +727,104 @@ describe("datasets that do not publish", () => {
       for (const artifact of run.artifacts)
         store.parse(artifact, "vpass-statement-page", { kind: "failed", code: "parse_error" });
       expect((await listed(sql)).map((entry) => entry.dataset)).toEqual(["statement-page"]);
-      let published = false;
-      const between: SqlExecutor = {
-        ...sql,
-        all: async <T>(statement: string, params: readonly unknown[]) => {
-          const rows = await sql.all<T>(statement, params);
-          if (statement === STATUS_WAITING_CELLS_SQL && !published) {
-            expect(rows).toHaveLength(1);
-            store.parse(run.artifacts[0]!, "vpass-statement-page", {
-              kind: "published",
-              version: "9.0.0",
-            });
-            published = true;
-          }
-          return rows;
-        },
-      };
+      const between = writingBetween(sql, () => {
+        store.parse(run.artifacts[0]!, "vpass-statement-page", {
+          kind: "published",
+          version: "9.0.0",
+        });
+      });
       expect(await listed(between)).toEqual([]);
-      expect(published).toBe(true);
       // The next request agrees.
       expect(await listed(sql)).toEqual([]);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  test("a capture published between the statements counts for its dataset's other cells", async () => {
+    const store = new QualityStore();
+    const run = store.run({
+      source: "vpass",
+      at: at(10),
+      units: { a: { outcome: "success" }, b: { outcome: "success" } },
+      artifacts: ["a", "b"].map((unit) => ({ key: `${unit}.json`, dataset: "card-list", unit })),
+    });
+    const sql = executor(store);
+    const vpass = async (db: SqlExecutor) => {
+      const answer = await queryCollectionQualityStatus(db, { asOf: AS_OF });
+      return answer.sources.find((row) => row.source === "vpass")!;
+    };
+    try {
+      store.parse(run.artifacts[0]!, "vpass-card-list", { kind: "failed", code: "parse_error" });
+      const between = await vpass(
+        writingBetween(sql, () => {
+          store.parse(run.artifacts[0]!, "vpass-card-list", {
+            kind: "published",
+            version: "9.0.0",
+          });
+        }),
+      );
+      expect(between.notPublishing).toMatchObject([
+        { dataset: "card-list", units: 1, newestParsedCapture: at(10) },
+      ]);
+      // The next request agrees.
+      expect(between).toEqual(await vpass(sql));
+    } finally {
+      store.db.close();
+    }
+  });
+
+  test("facts belong to their own cells when a run is excluded between the statements", async () => {
+    const store = new QualityStore();
+    const failed = (source: string, dataset: string, day: number, code: string) => {
+      const run = store.run({
+        source,
+        at: at(day),
+        artifacts: [{ key: `${dataset}.json`, dataset }],
+      });
+      store.parse(run.artifacts[0]!, `${source}-${dataset}`, { kind: "failed", code });
+      return run.run;
+    };
+    const sql = executor(store);
+    try {
+      const runs = new Map([
+        ["aaa", failed("vpass", "aaa", 15, "parser_rejected")],
+        ["bbb", failed("vpass", "bbb", 16, "parse_error")],
+      ]);
+      failed("sony-bank", "ccc", 17, "parser_rejected");
+      const listed = async (db: SqlExecutor) =>
+        new Map(
+          (await queryCollectionQualityStatus(db, { asOf: AS_OF })).sources.flatMap((row) =>
+            row.notPublishing.map((entry) => [entry.dataset, entry.reasons] as const),
+          ),
+        );
+      const before = await listed(sql);
+      expect([...before.keys()].sort()).toEqual(["aaa", "bbb", "ccc"]);
+      // Each source's own newest run has its cell.
+      expect(before.get("aaa")).toContain("not_in_latest_run");
+      expect(before.get("bbb")).not.toContain("not_in_latest_run");
+      expect(before.get("ccc")).not.toContain("not_in_latest_run");
+      // Whichever of the two comes first, the other one keeps its own reasons.
+      for (const [gone, kept] of [
+        ["aaa", "bbb"],
+        ["bbb", "aaa"],
+      ] as const) {
+        store.db.exec("SAVEPOINT excluded");
+        const between = await listed(
+          writingBetween(sql, () => {
+            store.db
+              .prepare(
+                "INSERT INTO fetch_run_annotations VALUES(?,'exclude_from_financial_views','synthetic',0)",
+              )
+              .run(runs.get(gone)!);
+          }),
+        );
+        store.db.exec("ROLLBACK TO excluded; RELEASE excluded");
+        expect([...between.keys()].sort()).toEqual([kept, "ccc"]);
+        const parse = (reasons: readonly string[]) =>
+          reasons.filter((reason) => reason.startsWith("parse"));
+        expect(parse(between.get(kept)!)).toEqual(parse(before.get(kept)!));
+      }
     } finally {
       store.db.close();
     }

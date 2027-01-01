@@ -1166,7 +1166,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
   test("the facts of the unpublished cells are read by key", () => {
     const steps = explain(scaled.db, STATUS_CELL_FACTS_SQL, ['["vpass","sony-bank"]', "[]"]);
     // The given cells and their artifacts, runs and states, each built once.
-    const own = new Set(["cq_newest", "newest", "n", "cq_latest_units", "cq_cells"]);
+    const own = new Set(["given", "cq_newest", "newest", "n", "cq_latest_units", "cq_cells"]);
     const index = /^SEARCH (?:f|producer|producer_unit|k) USING AUTOMATIC COVERING INDEX \(/u;
     expect(
       steps

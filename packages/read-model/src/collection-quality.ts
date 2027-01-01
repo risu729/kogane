@@ -643,10 +643,15 @@ const FACT_ARGUMENT = [
 ] as const;
 
 /** The head of `STATUS_CELL_FACTS_SQL`: the artifacts of the given cells' newest captures. */
-const STATUS_FACTS_HEAD = `cq_newest AS MATERIALIZED (
-  SELECT given.key AS cell, artifact.value AS id, ${FACT_ARGUMENT.map((column, index) => `json_extract(given.value, '$[${String(index)}]') AS ${column === "newest_run_id" ? "fetch_run_id" : column}`).join(", ")},
+const STATUS_FACTS_HEAD = `cq_given AS MATERIALIZED (
+  -- Once for each cell: the text of one also holds all of its artifact ids.
+  SELECT given.key AS cell, ${FACT_ARGUMENT.map((column, index) => `json_extract(given.value, '$[${String(index)}]') AS ${column === "newest_run_id" ? "fetch_run_id" : column}`).join(", ")},
+         json_extract(given.value, '$[${String(FACT_ARGUMENT.length)}]') AS artifact_ids
+    FROM json_each(?2) given
+), cq_newest AS MATERIALIZED (
+  SELECT given.*, artifact.value AS id,
          (SELECT stored.sha256 FROM fetch_artifacts stored WHERE stored.id = artifact.value) AS sha256
-    FROM json_each(?2) given CROSS JOIN json_each(given.value, '$[${String(FACT_ARGUMENT.length)}]') artifact
+    FROM cq_given given CROSS JOIN json_each(given.artifact_ids) artifact
 ), cq_newest_runs AS MATERIALIZED (
   SELECT run.* FROM (SELECT DISTINCT fetch_run_id FROM cq_newest) newest
     CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.id = newest.fetch_run_id
@@ -1055,8 +1060,9 @@ SELECT cell, fetch_run_id AS current_run_id, ${CAPTURED_AT("captured_ms")} AS cu
 /**
  * `rows` with their facts, and with the current captures answered for `asked`.
  * Two kinds of cell changed since the first statement ran and are left out: one
- * published meanwhile, because the view reads none of a publication's own facts,
- * and one whose run was excluded meanwhile, which has no facts.
+ * published meanwhile, whose capture is then the dataset's newest published one
+ * for its other cells, and one whose run was excluded meanwhile, which has no
+ * facts.
  */
 export function statusCellRows(
   rows: readonly StatusWaitingRow[],
@@ -1065,12 +1071,25 @@ export function statusCellRows(
   answers: readonly StatusCurrentCaptureRow[],
 ): StatusCellRow[] {
   const current = new Map(answers.map((answer) => [asked[answer.cell], answer]));
+  const dataset = (row: StatusWaitingRow): string => JSON.stringify([row.source_id, row.dataset]);
+  // The timestamps have one fixed-width UTC form, so text order is time order.
+  const published = new Map<string, string>();
+  for (const fact of facts) {
+    const row = rows[fact.cell]!;
+    if (fact.published > 0 && row.newest_captured_at > (published.get(dataset(row)) ?? ""))
+      published.set(dataset(row), row.newest_captured_at);
+  }
   return facts.flatMap(({ cell, ...fact }) => {
     if (fact.published > 0) return [];
     const row = rows[cell]!;
     const { ever_published: _looked, artifact_ids_json: _artifacts, ...waiting } = row;
+    const meanwhile = published.get(dataset(row)) ?? null;
     return {
       ...waiting,
+      dataset_published_at:
+        meanwhile !== null && meanwhile > (row.dataset_published_at ?? "")
+          ? meanwhile
+          : row.dataset_published_at,
       ...fact,
       current_run_id: current.get(row)?.current_run_id ?? null,
       current_captured_at: current.get(row)?.current_captured_at ?? null,

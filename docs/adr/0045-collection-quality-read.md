@@ -1234,8 +1234,17 @@ several times, and each time the whole walk was compiled again.
 - The first statement numbers the slots and groups by the number, instead of by
   the six columns of a slot.
 
-The statements are not one snapshot. A cell published, or whose run is excluded,
-between the first two is left out, as the next request would do.
+The statements are not one snapshot, so a write between the first two can show
+in one answer, until the next request:
+
+- A cell published meanwhile is left out, and its capture counts as its
+  dataset's newest published one, as in the next answer.
+- A cell whose run is excluded meanwhile is left out, although the next answer
+  may list its older capture. Excluding a run is a rare operator action.
+- A cell whose source has a newer run meanwhile can say `not_in_latest_run`.
+
+The cells are one bound value, which D1 limits to 2 MB: about 10,000 unpublished
+cells in all. Production has some 200.
 
 #### Consequences
 

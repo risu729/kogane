@@ -1,4 +1,4 @@
-// The status view's two statements against the detail cell page, row for row,
+// The status view's statements against the detail cell page, row for row,
 // on random stores of the shapes collection-quality-differential.test.ts has
 // not: several files in a cell, several parsers and versions of an artifact,
 // excluded runs, files with their own capture time, unadopted parses, and the
