@@ -141,7 +141,7 @@ or production credentials enter tests; no test/source deadline is weakened.
 
 ### A 503 is asked again (2027-01-01)
 
-- Status: proposed.
+- Status: accepted.
 
 The health route answers 503 while a store or the Processor does not answer, and
 for an unusable grant or Access configuration.
