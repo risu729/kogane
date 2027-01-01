@@ -126,6 +126,7 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
       now,
     );
     expect(collection.signoffFailed).toBe(false);
+    expect(collection.statementFullWalk).toBe(false);
     expect(collection.statementError).toBeUndefined();
     expect(calls).toBe(pages.length);
   });
@@ -205,7 +206,7 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
       "<html>signed off</html>",
     ];
     let calls = 0;
-    await collectPrestiaBank(
+    const collection = await collectPrestiaBank(
       {
         ...credentials,
         beforeLogin: async () => {
@@ -228,6 +229,9 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
       "/ib/portal/POSNIN1next.prst",
     ]);
     expect(order.filter((step) => step === "record")).toHaveLength(1);
+    expect(collection.statementError).toBeUndefined();
+    expect(collection.signoffFailed).toBe(false);
+    expect(order.at(-1)).toBe("/ib/top/TOMETOPportalsignoff.prst");
   });
   test("missing credentials or malformed bootstrap stop before any password submission", async () => {
     let calls = 0;
@@ -324,16 +328,21 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
   });
   test("signoff failure is recorded without discarding acquired balance evidence", async () => {
     let calls = 0;
+    let failedPath: string | undefined;
     const pages = [state("POSNIN1"), state("POMHTOP"), readPage(), ...afterBalance()];
     const collection = await collectPrestiaBank(
       credentials,
-      async () => {
+      async (url) => {
         calls++;
-        if (calls === pages.length + 1) throw Error("private-logout-error");
+        if (calls === pages.length + 1) {
+          failedPath = new URL(url).pathname;
+          throw Error("private-logout-error");
+        }
         return response(pages[calls - 1]!);
       },
       now,
     );
+    expect(failedPath).toBe("/ib/top/TOMETOPportalsignoff.prst");
     expect(collection.signoffFailed).toBe(true);
     expect(collection.statementError).toBeUndefined();
     expect(collection.accountCount).toBe(6);
