@@ -444,3 +444,25 @@ test("a container captured later without its dataset still replaces the older on
     store.db.close();
   }
 });
+
+test("a file one parser published is still unpublished for another that a job or only a recorded parse names", () => {
+  for (const other of [
+    { kind: "failed", code: "parse_error" },
+    { kind: "error-run", code: "parse_error" },
+  ] as const) {
+    const store = new QualityStore();
+    try {
+      const run = store.run({
+        source: "sony-bank",
+        at: "2099-01-02T10:00:00.000Z",
+        artifacts: [file("a.json", "synthetic-several")],
+      });
+      store.parse(run.artifacts[0]!, "synthetic-parser", { kind: "published" });
+      expect(currentRuns(store, "sony-bank")).toEqual([]);
+      store.parse(run.artifacts[0]!, "synthetic-other", other);
+      expect(currentRuns(store, "sony-bank")).toEqual([null]);
+    } finally {
+      store.db.close();
+    }
+  }
+});

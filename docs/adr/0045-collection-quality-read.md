@@ -1160,7 +1160,8 @@ about every one of those with a parser, though only one had ever been published.
   view only counted them, towards the limit of 2,000 cells for a source, which
   now counts unpublished cells.
 
-The answer of the view does not change.
+The answer of the view does not change, except that a source with more than
+2,000 published cells is no longer refused.
 
 #### Consequences
 
@@ -1174,9 +1175,17 @@ Timed on production with aggregate counts only, before the change was merged:
 | cells given to the second statement | not counted | 1      |
 
 The last step of the first statement built an index over every grouped artifact.
-It now gets only the runs it needs, which was not timed. A parser that fails for
-all its files opens all its slots, so the cost then returns towards the earlier
-one. The read still grows with the store, because every artifact is checked for
+It now gets only the runs it needs, which was not timed. A failure
+opens the slots of its files, so the gain shrinks with the number of failures.
+In `bun:sqlite` with 44,400 artifacts, both statements together took:
+
+| Newest captures                        | Before | After  |
+| -------------------------------------- | ------ | ------ |
+| all published                          | 0.36 s | 0.10 s |
+| one parser failing for three days      | 0.65 s | 0.61 s |
+| every source failing on its newest day | 1.14 s | 1.32 s |
+
+ The read still grows with the store, because every artifact is checked for
 a publication.
 
 #### Verification

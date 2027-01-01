@@ -963,7 +963,8 @@ artifacts that lack a publication, and groups the captures of their slots
 (dataset, unit and period) and no others. Of the published cells the view needs
 one time per dataset, the newest, which comes on the rows of that dataset's
 unpublished cells. Looking for the missing publications still passes every
-stored artifact once, by index, so the read grows with the history, but slower.
+stored artifact, parse job and recorded parse once, so the read grows with the
+history, but slower.
 It runs no snapshot rule. `STATUS_CURRENT_CAPTURES_SQL` then asks the rules
 about the unpublished cells with an older published capture, because no other
 can be current; most days there are none or a few. A cell waiting for

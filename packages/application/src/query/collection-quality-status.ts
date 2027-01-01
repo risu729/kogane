@@ -159,7 +159,7 @@ interface StatusCell {
   newestAt: string;
   /** The cell's own current capture. */
   parsedAt: string | null;
-  /** The newest published capture of the dataset's other cells. */
+  /** The newest published capture of the dataset's other cells, in the cell's own source: a job has one. */
   datasetParsedAt: string | null;
   reasons: readonly CellReason[];
 }
