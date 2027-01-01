@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { PrestiaStatementError, readStatementRows } from "../src/statements.ts";
+import { PrestiaStatementError, readStatementRows, statementPlan } from "../src/statements.ts";
+
+test("a daily plan selects exactly the current and previous issue months across year boundaries", () => {
+  const months = Array.from({ length: 36 }, (_, index) =>
+    new Date(Date.UTC(2039, index, 1)).toISOString().slice(0, 7),
+  );
+  for (let current = 12; current < 24; current++) {
+    const plan = statementPlan(months[current]!.replace("-", "/") + "/15");
+    expect(months.filter(plan.wanted)).toEqual(months.slice(current - 1, current + 1));
+  }
+});
 
 // Synthetic pages without provider values. The menu's list was observed; that an
 // empty year keeps it is inferred from the page sizes (docs/sources/prestia.md).
