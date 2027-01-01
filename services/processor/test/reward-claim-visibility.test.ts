@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket.ts";
 import { FIXTURES_ROOT } from "../../../packages/parsers/test/fixture-root.ts";
 import { pontaFixture } from "../../../packages/parsers/test/ponta-fixture.ts";
+import { westerFixture } from "../../../packages/parsers/test/wester-fixture.ts";
 import { yodobashiFixture } from "../../../packages/parsers/test/yodobashi-fixture.ts";
 import {
   createD1ObservationReader,
@@ -129,7 +130,7 @@ function rewardStore() {
     db.close();
     read.sqlite.close();
   }
-  return { db, env, seed, check, hide, close };
+  return { db, env, read, seed, build, check, hide, close };
 }
 
 test("excluding a promoted run reveals the previous visible claim or removes the slot", async () => {
@@ -162,6 +163,60 @@ test("excluding a promoted run reveals the previous visible claim or removes the
     await check([]);
     expect(db.query("SELECT count(*) AS n FROM published_parse_runs").get()).toEqual({ n: 4 });
     expect(db.query("SELECT count(*) AS n FROM reward_bucket_claims_v2").get()).toEqual({ n: 4 });
+  } finally {
+    close();
+  }
+});
+
+test("WESTER keeps both dated amounts when an equal-time split publishes late", async () => {
+  const { env, read, build, hide, close } = rewardStore();
+  try {
+    const publish = async (id: number, payload: ReturnType<typeof westerFixture>) => {
+      await seedUnitRun(env, {
+        id,
+        source: "wester",
+        dataset: "points-balance",
+        runOutcome: "success",
+        fetchedAtMs: Date.UTC(2096, 2, 1),
+        units: [
+          {
+            id: id * 10,
+            key: "points-balance",
+            outcome: "success",
+            artifacts: [{ id, key: "points-balance.json", payload }],
+          },
+        ],
+      });
+      expect(await sweep(env)).toMatchObject({ parsed: 1, error: 0 });
+      expect(await promoteRewardClaims(env.DB)).toMatchObject({ scanned: 1, promoted: 2 });
+    };
+    const estimates = async () => {
+      const result = await build();
+      expect(result.active).toBe(true);
+      return read.sqlite
+        .query(
+          `SELECT expires_on, amount_coefficient FROM reward_expiry_estimates_v2
+           WHERE snapshot_id=? AND program_id='program:wester' ORDER BY expires_on`,
+        )
+        .values(result.snapshotId!);
+    };
+
+    // The basic subtotal stays at 1,200. Both dated rows share one balance
+    // observation, so checking the subtotal or the winning fact alone misses a lost row.
+    const newer = westerFixture();
+    newer.sections[1]!.rows[1]![1] = "720ポイント";
+    newer.sections[1]!.rows[2]![1] = "480ポイント";
+    await publish(802, newer);
+    await publish(801, westerFixture());
+    expect(await estimates()).toEqual([
+      ["2096-03-31", "720"],
+      ["2097-03-31", "480"],
+    ]);
+    hide.run(802);
+    expect(await estimates()).toEqual([
+      ["2096-03-31", "480"],
+      ["2097-03-31", "720"],
+    ]);
   } finally {
     close();
   }
