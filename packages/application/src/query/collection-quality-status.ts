@@ -8,7 +8,7 @@
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source,
 //                 for a job that is the only one of its source;
-//   publication   the source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
+//   publication   every source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
 //   usage         the held answers of the source's usage checks
@@ -317,11 +317,32 @@ function uncollectedUse(
   });
 }
 
-/** Refuse a source above the account view's bound, including unit-only cells. */
-async function sourceCells(executor: SqlExecutor, sourceId: string): Promise<StatusCell[]> {
-  const rows = await executor.all<StatusCellRow>(STATUS_CELLS_SQL, [sourceId]);
-  if (rows.length > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
-  return rows.map((row) => ({
+/**
+ * The cells of every given source, in one statement. A source above the
+ * account view's bound, unit-only cells included, is refused. The row limit is
+ * one more than all of them may hold, so a cut answer has such a source too.
+ */
+async function sourceCells(
+  executor: SqlExecutor,
+  sourceIds: readonly string[],
+): Promise<Map<string, StatusCell[]>> {
+  const cells = new Map<string, StatusCell[]>(sourceIds.map((source) => [source, []]));
+  if (sourceIds.length === 0) return cells;
+  const limit = ACCOUNT_COVERAGE_CELL_BOUND * sourceIds.length + 1;
+  const rows = await executor.all<StatusCellRow>(STATUS_CELLS_SQL, [
+    JSON.stringify(sourceIds),
+    limit,
+  ]);
+  for (const row of rows) {
+    const own = cells.get(row.source_id)!;
+    own.push(statusCell(row));
+    if (own.length > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
+  }
+  return cells;
+}
+
+function statusCell(row: StatusCellRow): StatusCell {
+  return {
     dataset: row.dataset,
     parser: row.parser_name,
     unitKey: row.fetch_unit_key,
@@ -341,7 +362,7 @@ async function sourceCells(executor: SqlExecutor, sourceId: string): Promise<Sta
             incomplete_coverage: null,
             coverage_causes_json: null,
           }).reasons,
-  }));
+  };
 }
 
 /** One job's line, from its receipts (newest first), its source's successes and cells. */
@@ -470,8 +491,6 @@ export async function queryCollectionQualityStatus(
   const cellSources = [
     ...new Set(jobs.filter((job) => job.enabled === 1).flatMap((job) => jobCoreSources(job))),
   ].sort();
-  const cells = new Map<string, StatusCell[]>();
-  for (const source of cellSources) cells.set(source, await sourceCells(executor, source));
   const links = new Map<string, ProviderLinks>();
   for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))
     links.set(source, await providerLinks(executor, source, asOfDate, jobs));
@@ -481,6 +500,9 @@ export async function queryCollectionQualityStatus(
     checkedSources.length === 0
       ? []
       : await executor.all<UsageCheckRow>(USAGE_CHECKS_SQL, [JSON.stringify(checkedSources)]);
+  // The heaviest read goes last, so that the small reads above do not follow
+  // it into D1's limit on the work done within ten seconds.
+  const cells = await sourceCells(executor, cellSources);
   const usesOf = (
     own: readonly string[],
     enabled: boolean,

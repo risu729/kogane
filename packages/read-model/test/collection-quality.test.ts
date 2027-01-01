@@ -19,7 +19,7 @@ import {
   LEGACY_CELL_QUALITY_SQL,
   LEGACY_CELL_QUALITY_SQL_SHA256,
 } from "./collection-quality-cells-legacy-sql";
-import { QualityStore, expectedStatusCell } from "./collection-quality-fixture";
+import { byCell, expectedStatusCell, QualityStore } from "./collection-quality-fixture";
 import { withoutSbiLegacySnapshotPartition } from "../../parsers/test/snapshot-partition-compatibility";
 import {
   ACCOUNT_COVERAGE_SQL,
@@ -34,6 +34,7 @@ import {
   UNCOMPOSED_QUERY_RULE_PARSERS,
   UNREGISTERED_QUALITY_SQL,
   type CellQualityRow,
+  type StatusCellRow,
   type ScheduleQualityRow,
   type SourceQualityRow,
   type TerminalQualityRow,
@@ -895,7 +896,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
   test("all seven named capture rankings start from the parser index", () => {
     for (const plan of [
       explain(scaled.db, CELL_QUALITY_SQL, ["vpass", 0]),
-      explain(scaled.db, STATUS_CELLS_SQL, ["vpass"]),
+      explain(scaled.db, STATUS_CELLS_SQL, ['["vpass"]', 2_001]),
       explain(scaled.db, ACCOUNT_COVERAGE_SQL, ["vpass"]),
     ]) {
       expect(plan.filter((step) => step.detail === PUBLISHED_CAPTURE_SEARCH)).toHaveLength(6);
@@ -1009,6 +1010,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
 
   test("on the scaled store, the account read's cells are the shipped cell page's, row for row", () => {
     // The random stores' differential is collection-quality-differential.test.ts.
+    const expected: StatusCellRow[] = [];
     for (const source of [
       "global-pass",
       "vpass",
@@ -1027,7 +1029,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
         if (page.length <= 500) break;
       }
       expect(legacy.length).toBeGreaterThan(0);
-      expect(scaled.all(STATUS_CELLS_SQL, [source])).toEqual(legacy.map(expectedStatusCell));
+      expected.push(...legacy.map((row) => expectedStatusCell(source, row)));
       const accounts = scaled.all<CellQualityRow & { accounts_json: string }>(
         ACCOUNT_COVERAGE_SQL,
         [source],
@@ -1036,17 +1038,22 @@ describe("collection quality on the complete CORE schema without statistics", ()
       // The scaled store writes no identity rows: no cell names an account.
       expect(accounts.every((row) => row.accounts_json === "[]")).toBe(true);
     }
+    // The status view reads the same cells of every source in one statement.
+    const sources = [...new Set(expected.map((row) => row.source_id))];
+    const status = scaled.all<StatusCellRow>(STATUS_CELLS_SQL, [JSON.stringify(sources), 10_000]);
+    expect(byCell(status)).toEqual(byCell(expected));
   });
 
   test("status computes current membership only for gaps and omits the identity and product joins", () => {
-    const steps = explain(scaled.db, STATUS_CELLS_SQL, ["vpass"]);
-    // The two additional accesses are to cq_cells (gap) and cq_ordered
-    // (fa), both already scoped to this source. No change to the shared
-    // plan guard for detailed cells.
+    const steps = explain(scaled.db, STATUS_CELLS_SQL, ['["vpass","sony-bank"]', 4_001]);
+    // The additional accesses are to cq_cells (gap), cq_ordered (fa) and the
+    // ranking over it (ranked), all already scoped to these sources. No
+    // change to the shared plan guard for detailed cells.
     expect(
       unboundedScans(steps).filter(
         (step) =>
           step !== "SCAN gap" &&
+          step !== "SCAN ranked" &&
           !/^SEARCH fa USING AUTOMATIC (?:PARTIAL )?COVERING INDEX .*current_rule=/u.test(step),
       ),
     ).toEqual([]);
