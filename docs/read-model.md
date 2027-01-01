@@ -77,8 +77,8 @@ scope (`source`, `account`, `instrument`, `metric`, `from`/`to`, `q`,
 | `fetchRunCounts`        | `observation_fetch_runs` of the listed sources only (`SOURCE_FETCH_RUN_COUNTS_SQL`) | visible                                                                       | **Filter first, then group.** The listed sources are one bound JSON array applied before counting; one row per listed source with a run.                                                                                                       | source id                                           | one row per listed source           |
 | `parsingHealth`         | `observation_parse_jobs`, `parse_runs`; probes `observation_fetch_artifacts`        | job repaired by a newer published parse                                       | none                                                                                                                                                                                                                                           | —                                                   | —                                   |
 | `globalPassEmptyMonths` | the GLOBAL PASS snapshot CTEs, probing `transaction_observations` by run and month  | the month's current snapshot is empty and an older eligible snapshot had rows | none; a notice, not a visibility rule                                                                                                                                                                                                          | source, month desc                                  | 100 months, plus one for truncation |
-| `listTransactions`      | `transaction_observations` via `activeStateProjection`                              | published + successful run + per-source current page/container                | **Group first, then filter.** Duplicates within (source, account, parser family, external id; for St.George the row's facts, `ST_GEORGE_ROW`) are ranked over the whole active set and rank 1 kept; the filter applies to that derived result. | `COALESCE(as_of,'') DESC, id DESC`                  | 501                                 |
-| `undatedTransactions`   | the same derived set as `listTransactions`                                          | as `listTransactions`                                                         | **Group first, then filter**, as `listTransactions`, with `source`, `account` and `q` only, then the rows whose `as_of` starts with no calendar date, counted per source account.                                                              | `source_id, source_account`                         | 5,000 bound                         |
+| `listTransactions`      | `transaction_observations` via `activeStateProjection`                              | published + successful run + per-source current page/container                | **Source first, then group, then filter.** A `source` filter picks the captures. Duplicates within (source, account, parser family, external id; for St.George the row's facts, `ST_GEORGE_ROW`) are ranked over every row of those captures and rank 1 kept; the other filters apply to that derived result. | `COALESCE(as_of,'') DESC, id DESC`                  | 501                                 |
+| `undatedTransactions`   | the same derived set as `listTransactions`                                          | as `listTransactions`                                                         | **Source first, then group, then filter**, as `listTransactions`, with `source`, `account` and `q` only, then the rows whose `as_of` starts with no calendar date, counted per source account.                                                              | `source_id, source_account`                         | 5,000 bound                         |
 | `listLatestBalances`    | `balance_observations` via `activeStateProjection` + `completeSnapshotCandidates`   | as above, plus current complete snapshot, MyJCB and V Point windows           | **Group first, then filter.** Latest witness per (source, parser family, unit, account, metric, instrument) is ranked over the whole active set; the filter applies after.                                                                     | `source_id, source_account, metric, instrument, id` | 501, or 5001 for the candidate set  |
 | `listBalanceHistory`    | `balance_observations` via `visibleEvidence.parseRuns`                              | recorded: failed, superseded and partial-run rows included, marked            | No grouping; filter, order, page.                                                                                                                                                                                                              | `COALESCE(as_of, observed_at,'') DESC, id DESC`     | 501                                 |
 | `listPositions`         | `position_observations` via `activeStateProjection` + snapshot membership           | published + successful run + current complete snapshot                        | No grouping; filter, order, page, then valuations are matched for the first 500 positions of the page.                                                                                                                                         | `source_id, source_account, security_code, id`      | 501 positions; pairs bounded        |
@@ -272,13 +272,13 @@ outside the range. An instant, with or without a zone, starts with a date
 and is placed by it.
 
 `undatedTransactions` counts those rows. It reads the same derived set as
-`listTransactions` (`undatedTransactionsSql` wraps `TRANSACTIONS_SQL`),
+`listTransactions` (both wrap `currentTransactionsSql`),
 applies the same `source`, `account` and `q` predicates, and keeps the rows
 for which `(CALENDAR_DATED_AS_OF) IS NOT 1`, the exact complement of the
 window's date check, grouped per source account. The windowed SQL is the
 shipped text (the predicate moved into the constant unchanged; a test pins
 the frozen text). `test/undated-transactions.test.ts` checks that the
-count's derived set is `TRANSACTIONS_SQL`'s text byte for byte for every
+count's derived set is the list's text byte for byte for every
 scope, and, on five seeded random stores (about a quarter of their parses
 never published) and eleven scopes each, that the unwindowed rows of a scope
 are the rows the widest window places plus the counted ones, and that the
@@ -557,6 +557,33 @@ compose these CTEs. `vpass-statement-slots.test.ts` compares the ranking,
 Transactions and collection quality with the text that reads every published
 page, on random stores (`KOGANE_RANDOM_SEEDS`, 24 by default), and requires the
 stores to tell apart a start that lacks any one of its predicates.
+
+### Where Transactions starts
+
+`currentTransactionsSql` (`src/sql.ts`, both `listTransactions` and
+`undatedTransactions`) decides which captures it shows before it reads any of
+their rows
+([ADR 0129, amendment of 2027-01-01](adr/0129-d1-rows-read-latest-state.md#amendment-2027-01-01-transactions-starts-from-its-captures)):
+
+- `transaction_parses` is every published parse that wrote a transaction: one
+  covering-index step and one `idx_txn_obs_parse_run` probe per publication of
+  the store.
+- `transaction_captures` keeps the visible, eligible ones and applies every rule
+  about a capture: the current-capture memberships above, the excluded
+  `sony-bank-history-json`, and the `source` filter when there is one. Every
+  identity a row can have names its source, so that filter cannot change a
+  rank. An account, a date or a text is not in every identity, so those filters
+  still come after the ranking.
+- The captures' rows are then read by `idx_txn_obs_parse_run`, ranked and
+  filtered.
+
+The cost therefore follows the publications and the rows of the shown captures.
+Superseded parses and the captures a rule leaves out cost no row. It still grows
+with the publications and, for the parsers whose every capture takes part in the
+ranking (most histories with an external id), with their stored rows.
+`test/transaction-captures.test.ts` rebuilds the text that shipped before, pins
+it by SHA-256, compares both on random stores that draw every parser family
+with a rule, and checks that no step reads observations except by parse.
 
 ### Rows read by the latest-state reads
 

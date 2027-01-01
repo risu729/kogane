@@ -3,6 +3,7 @@ import {
   beforePrestiaDerivedKey,
   beforePublishedCaptureIndex,
   beforeStGeorgeRowKey,
+  beforeTransactionCaptures,
   beforeUnitCaptures,
 } from "./captures-before-index";
 import { createHash } from "node:crypto";
@@ -58,10 +59,16 @@ test("extraction retains the frozen base SQL apart from history gates and captur
   // services/processor/test/smart-ex-pipeline.test.ts proves that delta.
   // The St.George rows are known by their facts (2026-12-25);
   // services/processor/test/st-george-row-identity.test.ts proves that delta.
+  // ADR 0129 (amendment 2027-01-01) starts from the captures;
+  // transaction-captures.test.ts proves that delta.
   // ADR 0143 adds the unit-capture rule for parsers without a stable row id;
   // unit-captures.test.ts proves that delta.
   const renderedTransactions = beforePublishedCaptureIndex(
-    beforePrestiaDerivedKey(beforeUnitCaptures(beforeStGeorgeRowKey(transactionsSql({}, 0).sql))),
+    beforePrestiaDerivedKey(
+      beforeUnitCaptures(
+        beforeStGeorgeRowKey(beforeTransactionCaptures(transactionsSql({}, 0).sql)),
+      ),
+    ),
     6,
   );
   expect(renderedTransactions).toContain("                           'myjcb-debit-ledger',\n");

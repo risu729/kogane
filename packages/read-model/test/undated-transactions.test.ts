@@ -99,26 +99,23 @@ describe("the window's date check is unchanged", () => {
 });
 
 describe("the count reads the list's own row set", () => {
-  test("the derived set is TRANSACTIONS_SQL's text, byte for byte, for every scope", () => {
+  test("the derived set is the list's text, byte for byte, for every scope", () => {
     for (const scope of [
       {},
       { source: "paypay" },
       { account: "account-1" },
       { source: "paypay", account: "account-1", q: "alpha" },
-    ]) {
+    ] as CollectionScope[]) {
       const list = transactionsSql({ ...scope, from: "2026-01-01" }, 0);
       const count = undatedTransactionsSql(scope);
       expect(innerSet(count.sql)).toBe(innerSet(list.sql));
       expect(innerSet(count.sql).length).toBeGreaterThan(1000);
       // The same filters, in the same order, with the window's date check
       // turned into its complement and its bounds dropped.
-      const listWhere = scopePredicates({ ...scope, from: "2026-01-01" }, [
-        "source",
-        "account",
-        "from",
-        "q",
-      ]);
-      const countWhere = scopePredicates(scope, ["source", "account", "q"]);
+      // The source is inside the derived set, bound first.
+      const { source, ...rest } = scope;
+      const listWhere = scopePredicates({ ...rest, from: "2026-01-01" }, ["account", "from", "q"]);
+      const countWhere = scopePredicates(rest, ["account", "q"]);
       expect(listWhere.where).toBe(
         countWhere.where === "1"
           ? `${CALENDAR_DATED_AS_OF} AND substr(as_of,1,10) >= ?`
@@ -130,7 +127,9 @@ describe("the count reads the list's own row set", () => {
       expect(count.sql).toContain(
         `WHERE ${countWhere.where} AND (${CALENDAR_DATED_AS_OF}) IS NOT 1`,
       );
-      expect(count.args).toEqual(countWhere.args);
+      const bound = source === undefined ? [] : [source];
+      expect(count.args).toEqual([...bound, ...countWhere.args]);
+      expect(list.args).toEqual([...bound, ...listWhere.args, 0]);
     }
   });
 

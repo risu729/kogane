@@ -225,3 +225,60 @@ export function beforeUnitCaptures(sql: string): string {
   }
   return text;
 }
+
+// ADR 0129's amendment of 2027-01-01 gives Transactions a start: the captures
+// whose rows it shows, decided before any row is read. The rules about a
+// capture move there unchanged. Both sides are written out here, so a change to
+// the start fails the frozen comparisons; transaction-captures.test.ts proves
+// that the text rebuilt here is the one that shipped and that both return the
+// same rows.
+const TRANSACTION_ELIGIBLE = PUBLISHED_CAPTURE.slice(PUBLISHED_CAPTURE.indexOf("(f.status"));
+const TRANSACTION_START = `, transaction_parses AS MATERIALIZED (
+         SELECT published.parse_run_id
+         FROM published_parse_runs published
+         WHERE EXISTS (SELECT 1 FROM transaction_observations parse_row
+                       WHERE parse_row.parse_run_id = published.parse_run_id)
+       ), transaction_captures AS MATERIALIZED (
+         SELECT p.id AS parse_run_id, p.parser_name, p.parser_version, fa.source_id, fa.fetched_at
+         FROM transaction_parses published
+         CROSS JOIN parse_runs p ON p.id = published.parse_run_id
+         CROSS JOIN observation_fetch_artifacts fa ON fa.id = p.fetch_artifact_id
+         CROSS JOIN observation_fetch_runs f ON f.id = fa.fetch_run_id
+         WHERE ${TRANSACTION_ELIGIBLE}`;
+const TRANSACTION_SOURCE = "\n           AND fa.source_id = ?";
+const TRANSACTION_START_END = "       )\n       SELECT id, source_id, source_account, as_of,";
+const TRANSACTION_ROWS = `         FROM transaction_captures capture
+         CROSS JOIN transaction_observations t ON t.parse_run_id = capture.parse_run_id
+         LEFT JOIN st_george_occurrences sg ON sg.id = t.id
+`;
+const TRANSACTION_ROWS_BEFORE = `         FROM transaction_observations t
+    JOIN parse_runs p ON p.id = t.parse_run_id
+    JOIN observation_fetch_artifacts fa ON fa.id = p.fetch_artifact_id
+    JOIN observation_fetch_runs f ON f.id = fa.fetch_run_id
+         LEFT JOIN st_george_occurrences sg ON sg.id = t.id
+         WHERE EXISTS (SELECT 1 FROM published_parse_runs published WHERE published.parse_run_id = p.id) AND ${TRANSACTION_ELIGIBLE}`;
+
+/** The Transactions text that reads every stored observation, with the source filter outside. */
+export function beforeTransactionCaptures(sql: string): string {
+  const only = (text: string, fragment: string): [string, string] => {
+    const parts = text.split(fragment);
+    if (parts.length !== 2) throw new Error("Transactions start changed");
+    return parts as [string, string];
+  };
+  const [ctes, started] = only(sql, TRANSACTION_START);
+  const scoped = started.startsWith(TRANSACTION_SOURCE);
+  const [rules, listed] = only(
+    scoped ? started.slice(TRANSACTION_SOURCE.length) : started,
+    TRANSACTION_START_END,
+  );
+  const [ranked, rest] = only(listed, TRANSACTION_ROWS);
+  const columns = ranked
+    .replaceAll(/\bcapture\.(source_id|fetched_at)\b/gu, "fa.$1")
+    .replaceAll(/\bcapture\.(parser_name|parser_version)\b/gu, "p.$1");
+  const text = `${ctes}\n       SELECT id, source_id, source_account, as_of,${columns}${TRANSACTION_ROWS_BEFORE}${rules}${rest}`;
+  if (!scoped) return text;
+  const [inner, outer] = only(text, "WHERE rank_in_identity = 1)\n      WHERE ");
+  return `${inner}WHERE rank_in_identity = 1)\n      WHERE source_id = ?${
+    outer.startsWith("1") ? outer.slice(1) : ` AND ${outer}`
+  }`;
+}

@@ -1116,3 +1116,64 @@ independently and covers both an increase and a decrease. It checks the
 claim order, the live balance, the filtered and unfiltered buckets and
 the stored estimate, then excludes the winner. `reward-snapshot.test.ts`
 checks both query plans for the complete slot, instant and row ID bound.
+
+## Amendment 2027-01-01: Transactions starts from its captures
+
+- Status: proposed.
+
+### Context
+
+On 2027-01-01 between 09:20 and 09:30 UTC an MCP client paged through a date
+window with `kogane_financial_query`. D1's query metrics show about 3.7M rows
+read and 4 s for each run of the page (`transactionsSql`), and the same again
+for the count of the rows the window cannot place (`undatedTransactionsSql`),
+which runs once per page. At 09:27:50 the App's health route answered 503 and at
+09:27:53 a catalogue read failed as `overloaded`; the release that was being
+checked was marked failed.
+
+Without table statistics SQLite started from `transaction_observations`: it
+walked every stored row, 336,132 of them, superseded parses included, and looked
+up each row's parse, artifact and run through the sealed views before a rule
+could drop it. Only 189,391 of those rows belong to a published parse.
+
+### Options considered
+
+1. **Count the undated rows once per query, in the cursor.** It halves the cost
+   of the later pages and leaves the page itself as it is. The cursor would
+   carry a fact about the data that a publication can change.
+2. **Push the date window below the ranking.** The witnesses of one identity can
+   carry different `as_of` text, so a window could keep a row whose better
+   witness lies outside it. The result would change.
+3. **Store the current transactions.** ADR 0129's memo does this for the
+   scheduled lanes. The app and MCP reads never write, and a memo of this set
+   would need its own inputs.
+4. **Start from the captures.** Same rows, no migration.
+
+### Decision
+
+Option 4. The rules about a capture move, unchanged, from the row filter into a
+materialized list of captures, and a `source` filter moves with them. See
+[where Transactions starts](../read-model.md#where-transactions-starts). The
+undated count stays a second statement per page over the same set.
+
+### Consequences
+
+Measured once on production D1 with read-only aggregates over the old and the
+new join order, with the St.George numbering, the Money Forward rule and the
+ranking but without the other families' capture rules: the same 43,517 rows with
+the same sum of ids, 4.39M rows read before and 0.95M after. The join of one
+source (`sony-bank`), not ranked, read 0.13M. The shipped statements are
+to be measured after the release.
+
+The Transactions page, `kogane_observations_list` and the `activity` intent
+share the text, so all of them change together. The cost still grows with the
+publications and with the stored rows of the histories whose every capture takes
+part in the ranking.
+
+### Verification
+
+`transaction-captures.test.ts` rebuilds the shipped text from the new one and
+compares its SHA-256 for the page and the count, runs both on random stores over
+every source and several other scopes, and checks the plan without table
+statistics. The frozen comparisons of `collection-quality-currentness.test.ts`
+and `sony-csv-history.test.ts` run on the rebuilt text.
