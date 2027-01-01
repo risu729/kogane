@@ -44,12 +44,14 @@ const readPage = () =>
   );
 /**
  * A statement menu whose only statement is far older than any wanted month:
- * the walk reads it and downloads nothing, whatever the day.
+ * the walk reads it and downloads nothing.
  */
 const emptyStatementMenu = () =>
   `${state("ACESLST")}<select name="selectOutputYear"><option value=""></option><option value="2000">2000</option></select>` +
   `<table class="mc_table-normal__1"><tr><th>発行年月</th><th>取引明細書</th></tr>` +
   `<tr><td>2000/01</td><td><a href="javascript:doTransaction('/accountinfo/ACESLSTnext2','0','ACESLST','_blank');">閲覧する</a></td></tr></table>`;
+/** Mid-month: on the 1st (JST) a run also walks every statement year. */
+const now = () => Date.parse("2040-01-23T06:00:00.000Z");
 /** After the balance: home, statement menu, then home again for a fresh sign-off form. */
 const afterBalance = () => [state("POMHTOP"), emptyStatementMenu(), state("POMHTOP")];
 describe("bounded read-only PRESTIA bank app HTTP transport", () => {
@@ -105,20 +107,24 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
       "<html>signed off</html>",
     ];
     let calls = 0;
-    const collection = await collectPrestiaBank(credentials, async (_, init) => {
-      calls++;
-      if (calls === 3) expect(new Headers(init.headers).get("cookie")).not.toContain("co02=");
-      return response(
-        pages[calls - 1]!,
-        calls === 1
-          ? undefined
-          : calls === 2
-            ? ["co02=; Max-Age=0; Path=/"]
-            : calls === pages.length
-              ? ["JSESSIONID=; Max-Age=0; Path=/ib"]
-              : [],
-      );
-    });
+    const collection = await collectPrestiaBank(
+      credentials,
+      async (_, init) => {
+        calls++;
+        if (calls === 3) expect(new Headers(init.headers).get("cookie")).not.toContain("co02=");
+        return response(
+          pages[calls - 1]!,
+          calls === 1
+            ? undefined
+            : calls === 2
+              ? ["co02=; Max-Age=0; Path=/"]
+              : calls === pages.length
+                ? ["JSESSIONID=; Max-Age=0; Path=/ib"]
+                : [],
+        );
+      },
+      now,
+    );
     expect(collection.signoffFailed).toBe(false);
     expect(collection.statementError).toBeUndefined();
     expect(calls).toBe(pages.length);
@@ -132,21 +138,25 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
       ...afterBalance(),
       "<html>signed off</html>",
     ];
-    const collection = await collectPrestiaBank(credentials, async (url, init) => {
-      calls.push({ url, init });
-      return response(
-        pages[calls.length - 1]!,
-        calls.length === 2
-          ? ["JSESSIONID=rotated-cookie; Domain=smbctb.co.jp; Path=/ib"]
-          : calls.length === 1
-            ? [
-                "JSESSIONID=first-cookie; Domain=smbctb.co.jp; Path=/ib",
-                "co02=private-co02; Path=/",
-                "ak_bmsc=not-forwarded; Path=/",
-              ]
-            : [],
-      );
-    });
+    const collection = await collectPrestiaBank(
+      credentials,
+      async (url, init) => {
+        calls.push({ url, init });
+        return response(
+          pages[calls.length - 1]!,
+          calls.length === 2
+            ? ["JSESSIONID=rotated-cookie; Domain=smbctb.co.jp; Path=/ib"]
+            : calls.length === 1
+              ? [
+                  "JSESSIONID=first-cookie; Domain=smbctb.co.jp; Path=/ib",
+                  "co02=private-co02; Path=/",
+                  "ak_bmsc=not-forwarded; Path=/",
+                ]
+              : [],
+        );
+      },
+      now,
+    );
     expect(calls.map((c) => new URL(c.url).pathname)).toEqual([
       "/ib/portal/POSNIN1prestiatop.prst",
       "/ib/portal/POSNIN1next.prst",
@@ -210,6 +220,7 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
           calls === 1 ? ["JSESSIONID=first-cookie; Domain=smbctb.co.jp; Path=/ib"] : [],
         );
       },
+      now,
     );
     expect(order.slice(0, 3)).toEqual([
       "/ib/portal/POSNIN1prestiatop.prst",
@@ -314,12 +325,17 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
   test("signoff failure is recorded without discarding acquired balance evidence", async () => {
     let calls = 0;
     const pages = [state("POSNIN1"), state("POMHTOP"), readPage(), ...afterBalance()];
-    const collection = await collectPrestiaBank(credentials, async () => {
-      calls++;
-      if (calls === pages.length + 1) throw Error("private-logout-error");
-      return response(pages[calls - 1]!);
-    });
+    const collection = await collectPrestiaBank(
+      credentials,
+      async () => {
+        calls++;
+        if (calls === pages.length + 1) throw Error("private-logout-error");
+        return response(pages[calls - 1]!);
+      },
+      now,
+    );
     expect(collection.signoffFailed).toBe(true);
+    expect(collection.statementError).toBeUndefined();
     expect(collection.accountCount).toBe(6);
     expect(calls).toBe(pages.length + 1);
   });
