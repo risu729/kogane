@@ -565,6 +565,28 @@ describe("PRESTIA statement PDFs", () => {
     });
   });
 
+  // Immediately before and at each JST midnight. The latest statement
+  // is December's, still wanted on January 31 but outside February's daily run.
+  for (const [instant, yearLists, pdfs] of [
+    ["2040-01-31T14:59:59.999Z", 0, 1],
+    ["2040-01-31T15:00:00.000Z", 6, 72],
+    ["2040-02-01T14:59:59.999Z", 6, 72],
+    ["2040-02-01T15:00:00.000Z", 0, 0],
+  ] as const) {
+    test(`the statement walk follows the JST date at ${instant}`, async () => {
+      const { server, run } = collect(undefined, Date.parse(instant));
+      const collection = await run;
+      expect(collection.statementError).toBeUndefined();
+      expect(collection.statementFullWalk).toBe(yearLists > 0);
+      expect(server.calls.filter((call) => call.path.endsWith("ACESLSTnext1.prst"))).toHaveLength(
+        yearLists,
+      );
+      expect(collection.statements).toHaveLength(pdfs);
+      expect(server.calls.at(-1)?.path).toBe("/ib/top/TOMETOPportalsignoff.prst");
+      expect(collection.signoffFailed).toBe(false);
+    });
+  }
+
   test("the first JST day of a month walks every year once, with each list's own form", async () => {
     const { server, run } = collect(undefined, FIRST_OF_MONTH);
     const collection = await run;
