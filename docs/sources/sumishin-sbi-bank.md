@@ -335,11 +335,15 @@ values as text. Every answer seen has the customer number in
   is the main account's yen ordinary deposit), `scStartKey` and `procMethod=2`.
   The month shown when the page opens comes from `wpl020201/v2/doInit` instead;
   going back and forward once asks for it with `doMonthlyShow`.
-  The page seems to take that month from the browser's clock. In the run of
-  2027-01-01 07:40 JST, still December in UTC, no request for December followed
-  the first `前の月`, and no month was read. So the Worker sets the browser to
-  Japan time. The first run early on the 1st of a month with that setting is
-  still to be seen.
+  Early in January 2027 the page probably still opened with December. In the
+  runs of 2027-01-01 and 2027-01-02 JST no request for December followed the
+  first `前の月`, and no month was read. The browser's clock is not the reason:
+  on the second day it was January in UTC and in Japan. So the Worker takes the
+  month of the request after the first `前の月` to tell which month the page
+  opened with. When that is the month before, it reads the months up to it, and
+  only the current month fails. The trace count `opened-with-previous-month`
+  says so. How long the page stays on the old month, and whether other months
+  begin like this, is not known.
   `ttlNumOfTransDtl` is the number of rows and `scStartKey` looks like the key
   of a further page; paging is unverified. Two months asked for at the same
   moment made the page report a client error, so months have to be read one

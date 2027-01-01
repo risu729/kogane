@@ -136,10 +136,6 @@ await mock.module("@cloudflare/puppeteer", () => ({
           return Object.assign(page, {
             createCDPSession: () => context.newCDPSession(page),
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
-            emulateTimezone: async (timezoneId: string) =>
-              (await context.newCDPSession(page)).send("Emulation.setTimezoneOverride", {
-                timezoneId,
-              }),
             // Puppeteer reports the preflight too. Playwright does not.
             waitForResponse: (wanted: (response: Response) => boolean, options: object) =>
               waitForResponse((response) => {
@@ -742,16 +738,28 @@ test("a login page that does not open ends the run before a signature", async ()
   await session.close();
 });
 
-test("early on the first of a month in Japan the statement opens with that month", async () => {
-  // 07:40 on 1 February in Japan is still 31 January in UTC.
-  pages[STATEMENT] = STATEMENT_PAGE.replace(
-    "new Date(Date.UTC(2096, 1, 1))",
-    `(() => { const now = new Date("2096-01-31T22:40:00Z"); return new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)); })()`,
-  );
+test("a statement that opens with the month before loses only the current month", async () => {
+  pages[STATEMENT] = STATEMENT_PAGE.replace("Date.UTC(2096, 1, 1)", "Date.UTC(2096, 0, 1)");
   const session = await open();
   await session.signIn();
-  const months = await readMonths(session, ["2096-02", "2096-01"]);
-  expect(months.map(([month]) => month)).toEqual(["2096-02", "2096-01"]);
+  const read: string[] = [];
+  const reading = (async () => {
+    for await (const { month, answer } of session.months(["2096-02", "2096-01", "2095-12"])) {
+      expect(answer.query["dspYearMonth"]).toBe(month.replace("-", ""));
+      read.push(month);
+    }
+  })();
+  expect(await code(reading)).toBe("activity-unavailable");
+  expect(read).toEqual(["2096-01", "2095-12"]);
+  expect(counted("opened-with-previous-month")).toEqual([1]);
+  await session.close();
+}, 20_000);
+
+test("a statement that opens with any other month is not read", async () => {
+  pages[STATEMENT] = STATEMENT_PAGE.replace("Date.UTC(2096, 1, 1)", "Date.UTC(2096, 2, 1)");
+  const session = await open();
+  await session.signIn();
+  expect(await code(readMonths(session, ["2096-02", "2096-01"]))).toBe("activity-unavailable");
   await session.close();
 }, 20_000);
 
