@@ -47,8 +47,7 @@ function errorCode(error) {
 
 /**
  * A local HTTP CONNECT proxy for the browser that carries each allowed
- * tunnel over a WebSocket to the Worker's `/tcp` relay. The public relay needs
- * the token; the internal one (`relay-access.mjs`) has none.
+ * tunnel over a WebSocket to the Worker's `/tcp` relay (`relay-access.mjs`).
  *
  * Every socket and stream it owns has a permanent `error` listener: a browser
  * that resets a tunnel (or a refused CONNECT it never reads) must end that
@@ -60,7 +59,6 @@ function errorCode(error) {
  * code and bytes each way. No host, URL or payload.
  */
 export function startConnectRelay({
-  relayToken,
   relayUrl,
   allowedHosts,
   connectTimeoutMs = DEFAULT_CONNECT_TIMEOUT_MS,
@@ -112,9 +110,7 @@ export function startConnectRelay({
     const target = new URL(relayUrl);
     target.searchParams.set("host", address.hostname);
     target.searchParams.set("port", String(address.port));
-    const relay = new WebSocket(target, {
-      headers: relayToken === undefined ? {} : { authorization: `Bearer ${relayToken}` },
-    });
+    const relay = new WebSocket(target);
     let established = false;
     let responseSent = false;
     let relayStream;

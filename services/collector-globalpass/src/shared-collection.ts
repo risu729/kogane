@@ -11,8 +11,8 @@
 // before anything reached the staging bucket: the encrypted Nablarch state is
 // redacted, interactive attributes are canonicalized, and an unreviewed page
 // shape fails the run instead of being stored. Those are exactly the bytes the
-// importer re-derives and sends centrally today. The GLOBAL PASS id, password
-// and relay token are never part of a plan.
+// importer re-derives and sends centrally today. The GLOBAL PASS id and password
+// are never part of a plan.
 //
 // The account unit is `complete` on a `success` run and `partial` otherwise.
 // The container walks every page of a selected month and the Worker records a

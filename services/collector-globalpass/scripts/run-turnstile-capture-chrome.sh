@@ -29,7 +29,7 @@ google-chrome \
 	--remote-debugging-port="${cdp_port}" \
 	--remote-allow-origins='*' \
 	--window-size=1365,768 \
-	--proxy-server=socks5://127.0.0.1:11080 \
+	${KOGANE_CHROME_PROXY:+"--proxy-server=${KOGANE_CHROME_PROXY}"} \
 	--user-data-dir="${profile_dir}" \
 	about:blank >"${state_dir}/chrome.log" 2>&1 &
 chrome_pid=$!

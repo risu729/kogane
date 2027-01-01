@@ -47,11 +47,6 @@ export class GlobalPassCollector extends DurableObject<Env> {
       logEvent(level, JSON.stringify({ event: "globalpass-managed-container", ...record })),
   });
 
-  /** Stops this container for a run that collects through the other one. */
-  async standAside(run: ContainerRun): Promise<void> {
-    await this.#container.standAside(run);
-  }
-
   /** Starts a fresh container for `run`, ending one an interrupted run left. */
   async beginRun(run: ContainerRun): Promise<void> {
     await this.#container.beginRun(run);

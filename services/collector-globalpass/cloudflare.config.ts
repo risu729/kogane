@@ -1,26 +1,13 @@
 import { bindings, defineConfig, defineContainer, exports } from "cf/config";
 
 const collectorContainer = defineContainer({
-  name: "kogane-globalpass-collector-poc-globalpasscollectorcontainer",
-  image: { dockerfile: "./Dockerfile", buildContext: "." },
-  maxInstances: 2,
-  instanceType: "basic",
-  schedulingPolicy: "default",
-  constraints: { regions: ["APAC"] },
-  // Every release replaces the container. Leave one alone for its first 300
-  // seconds, while a usual collection runs (ADR 0085, amendment 2026-12-24).
-  rollout: { activeGracePeriod: 300 },
-});
-
-// Replaces the one above (ADR 0043, amendment of 2026-12-24).
-const managedContainer = defineContainer({
   name: "kogane-globalpass-collector",
   schedulingPolicy: "durable-object",
   images: { collector: { dockerfile: "./Dockerfile", buildContext: "." } },
 });
 
 export default defineConfig({
-  containers: [collectorContainer, managedContainer],
+  containers: [collectorContainer],
   accountId: "59ea63cc00914b30ca410b062ae2bb7f",
   worker: {
     name: "kogane-globalpass-collector-poc",
@@ -42,9 +29,6 @@ export default defineConfig({
     },
     env: {
       COLLECTOR_SCHEMA_VERSION: bindings.text("globalpass-browser-poc-v3"),
-      RELAY_PUBLIC_URL: bindings.text(
-        "wss://kogane-globalpass-collector-poc.takuanimal.workers.dev/tcp",
-      ),
       SCHEDULE_DB: bindings.d1({
         name: "kogane-raw-evidence",
         id: "b335a887-250d-45c9-bd72-af83f35fdc60",
@@ -63,10 +47,6 @@ export default defineConfig({
         dev: {
           remote: true,
         },
-      }),
-      COLLECTOR_CONTAINER: bindings.durableObject({
-        worker: "kogane-globalpass-collector-poc",
-        exportName: "GlobalPassCollectorContainer",
       }),
       COLLECTOR: bindings.durableObject({
         worker: "kogane-globalpass-collector-poc",
@@ -87,13 +67,10 @@ export default defineConfig({
     },
 
     exports: {
-      GlobalPassCollectorContainer: exports.durableObject({
-        storage: "sqlite",
-        container: collectorContainer,
-      }),
+      GlobalPassCollectorContainer: exports.durableObject({ storage: "sqlite" }),
       GlobalPassCollector: exports.durableObject({
         storage: "sqlite",
-        container: managedContainer,
+        container: collectorContainer,
       }),
     },
   },

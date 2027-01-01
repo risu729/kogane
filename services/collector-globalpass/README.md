@@ -58,7 +58,6 @@ HTTP server handles Chrome CONNECT requests through its `connect` event and
 connects them to a backpressured `ws.createWebSocketStream()`. Both Worker-side
 VPC relay and Container permit only port 443 on these 3 production hosts,
 without expanding to arbitrary request-specified hosts or a generic TCP proxy.
-(The earlier public relay also permits the Worker's own host.)
 
 - `www.debit.vpass.ne.jp`
 - `challenges.cloudflare.com`
@@ -258,14 +257,11 @@ is asked again once after 60 seconds, so the read can take up to 3 minutes. When
 the login cannot be read, no container starts, and the run's failure has the
 operation `login-read` and a `login-*` code.
 
-The one secret that the Worker reads is `RELAY_TOKEN`, for the WebSocket relay
-only. GitHub is
-its source ([Worker secrets](../../docs/ci-cd.md#worker-secrets)).
+The Worker reads no secret of its own.
 
 Session cookies, Turnstile tokens and Nablarch hidden state are neither stored
 nor reused; each run obtains them in a fresh browser context. Keep secrets and
-real data out of Git. The secret appears in neither `wrangler.jsonc` nor
-generated types, so `env.d.ts` adds its name.
+real data out of Git.
 
 <a id="デプロイ済みリソース"></a>
 
@@ -273,12 +269,7 @@ generated types, so `env.d.ts` adds its name.
 
 - Worker: `kogane-globalpass-collector-poc`
 - URL: `https://kogane-globalpass-collector-poc.takuanimal.workers.dev`
-- Earlier Container app, to be removed:
-  `kogane-globalpass-collector-poc-globalpasscollectorcontainer`
-- Container app ID: `a03ac341-52a7-4e81-9a7c-279a90cc4b0c`
-- Container limit of that app: 2 (1 fixed ID, 1 slot to set aside an old
-  instance during image rollout)
-- Collecting Container app, managed by its Durable Object:
+- Container app, managed by its Durable Object:
   `kogane-globalpass-collector` (class `GlobalPassCollector`); see
   [The managed container](#the-managed-container)
 - R2 binding: `DATA` → `kogane-raw-evidence` (shared by all collectors; the old
@@ -632,11 +623,13 @@ given it.
 image digest), exit and forced stop. A stored alarm stops a container that has
 run for 15 minutes, also when its Durable Object restarted in between.
 
-The container that collected before is still deployed, so that this release can
-be reverted. A run first makes it stand aside and fails without a login if that
-is not possible. Its removal takes the public `/tcp` route, `RELAY_PUBLIC_URL`
-and `RELAY_TOKEN` with it, and `POST /relay-check` in the container, which only
-the release before this one used.
+Until 2026-12-26 another application collected
+(`kogane-globalpass-collector-poc-globalpasscollectorcontainer`, class
+`GlobalPassCollectorContainer`), through a public `/tcp` route with a token. A
+release deletes the application after its postchecks. The class stays declared,
+unbound and without a container, until a later release deletes it
+([ADR 0043](../../docs/adr/0043-cf-container-deployment.md#clean-up)). The
+removal of the application cannot be reverted: the way back is a fix.
 
 ## Operational diagnostics
 

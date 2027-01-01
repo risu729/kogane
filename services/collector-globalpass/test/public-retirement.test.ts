@@ -1,12 +1,5 @@
-import { FakeContainer } from "../../../packages/collection/test/fake-container";
-import { expect, mock, test } from "bun:test";
-mock.module("@cloudflare/containers", () => ({
-  Container: FakeContainer,
-  getContainer: () => {
-    throw Error("must-not-access-container");
-  },
-}));
-const { default: worker } = await import("../src/worker");
+import { expect, test } from "bun:test";
+import worker from "../src/worker";
 
 const retired = [
   "/trigger",
@@ -63,16 +56,15 @@ for (const path of [...retired, "/runOperation", "/runScheduled", "/rpc", "/alar
   }
 }
 
-test("relay bearer remains separate from the retired admin token and targets remain restricted", async () => {
-  const relayToken = "synthetic-relay-token-".repeat(3);
-  let otherReads = 0;
+// Until its removal, this answered an upgrade request with the right token.
+test("the public relay is gone, also for an upgrade request with a token", async () => {
+  let reads = 0;
   const bindings = new Proxy(
-    { RELAY_TOKEN: relayToken },
+    {},
     {
-      get(target, key) {
-        if (key === "RELAY_TOKEN") return target.RELAY_TOKEN;
-        otherReads++;
-        throw Error("must-not-access-relay-network");
+      get() {
+        reads++;
+        throw Error("private-environment-must-not-be-read");
       },
     },
   );
@@ -81,15 +73,18 @@ test("relay bearer remains separate from the retired admin token and targets rem
     env: object,
     ctx: object,
   ) => Promise<Response>;
-  for (const bearer of [null, "wrong-token", "formerly-valid-token", relayToken]) {
-    const headers: Record<string, string> = { upgrade: "websocket" };
-    if (bearer) headers.authorization = `Bearer ${bearer}`;
+  for (const bearer of [undefined, "synthetic-relay-token-".repeat(3)]) {
     const response = await fetch(
-      new Request("https://collector.invalid/tcp?host=not-allowed.invalid&port=443", { headers }),
+      new Request("https://collector.invalid/tcp?host=www.debit.vpass.ne.jp&port=443", {
+        headers: {
+          upgrade: "websocket",
+          ...(bearer === undefined ? {} : { authorization: `Bearer ${bearer}` }),
+        },
+      }),
       bindings,
       {},
     );
-    expect(response.status).toBe(bearer === relayToken ? 403 : 401);
+    expect(response.status).toBe(404);
   }
-  expect(otherReads).toBe(0);
+  expect(reads).toBe(0);
 });

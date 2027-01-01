@@ -1,17 +1,7 @@
-/** The relay's host name inside a container that has no Internet access. */
+/** The relay's host name inside the container, which has no Internet access. */
 export const INTERNAL_RELAY_HOST = "relay.internal";
 
-/**
- * How a request says to reach the relay: the public URL with its token, or the
- * internal host, which nothing outside the container's own Worker can reach.
- */
-export function validRelayAccess(value) {
-  if (typeof value?.relayUrl !== "string") return false;
-  if (value.relayUrl.startsWith(`ws://${INTERNAL_RELAY_HOST}/`))
-    return value.relayToken === undefined;
-  return (
-    value.relayUrl.startsWith("wss://") &&
-    typeof value.relayToken === "string" &&
-    value.relayToken.length >= 32
-  );
+/** Whether a request names the relay that only the container's own Worker answers. */
+export function validRelayUrl(value) {
+  return typeof value === "string" && value.startsWith(`ws://${INTERNAL_RELAY_HOST}/`);
 }

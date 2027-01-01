@@ -316,6 +316,10 @@ would create the earlier application again. The publication of the clean-up is
 therefore the point of no return: a revert of its pull request is refused too,
 because the earlier class is no longer bound.
 
+GLOBAL PASS is the first, after its daily runs of 2026-12-26 to 2027-01-01 all
+succeeded in the new container. Its public `/tcp` relay route and
+`RELAY_PUBLIC_URL` are gone, and a release no longer sends its `RELAY_TOKEN`.
+
 ### Release guard
 
 `cf-container-release.mjs` assumed one `default` application with a known ID per

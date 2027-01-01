@@ -462,10 +462,6 @@
           "queueConsumers": [],
           "durableObjects": [
             {
-              "name": "COLLECTOR_CONTAINER",
-              "className": "GlobalPassCollectorContainer"
-            },
-            {
               "name": "COLLECTOR",
               "className": "GlobalPassCollector"
             }
@@ -488,12 +484,6 @@
             }
           ],
           "containers": [
-            {
-              "className": "GlobalPassCollectorContainer",
-              "image": "./Dockerfile",
-              "instanceType": "basic",
-              "maxInstances": 2
-            },
             {
               "className": "GlobalPassCollector",
               "image": "./Dockerfile",
@@ -524,8 +514,7 @@
             }
           ],
           "varNames": [
-            "COLLECTOR_SCHEMA_VERSION",
-            "RELAY_PUBLIC_URL"
+            "COLLECTOR_SCHEMA_VERSION"
           ],
           "requiredSecretNames": [],
           "unextractedKeys": []
@@ -2253,12 +2242,6 @@
         "worker": "kogane-globalpass-collector-poc",
         "className": "GlobalPassCollector",
         "tag": "v2",
-        "storage": "sqlite"
-      },
-      {
-        "worker": "kogane-globalpass-collector-poc",
-        "className": "GlobalPassCollectorContainer",
-        "tag": "v1",
         "storage": "sqlite"
       },
       {

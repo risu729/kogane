@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { relayTcp } from "../src/worker";
+import { COLLECTION_HOSTS, openRelay } from "../src/worker";
 
 const NativePair = WebSocketPair;
 const active: Array<() => Promise<void>> = [];
@@ -86,7 +86,6 @@ async function tunnel(
   };
   const connects: string[] = [];
   const env = {
-    RELAY_TOKEN: "private-".repeat(8),
     MESH: {
       connect() {
         connects.push("tamia");
@@ -100,21 +99,17 @@ async function tunnel(
       },
     },
   };
-  const request = new Request(
-    `https://private-worker.test/tcp?host=challenges.cloudflare.com&port=443&network=${options.network ?? "tamia"}`,
-    {
-      headers: { upgrade: "websocket", authorization: `Bearer ${env.RELAY_TOKEN}` },
-    },
-  );
-  const response = await relayTcp(
-    request,
+  const response = openRelay(
     env as unknown as Env,
     {
       waitUntil(promise: Promise<unknown>) {
         pending.push(promise);
       },
-    } as ExecutionContext,
-    new URL(request.url),
+    },
+    new URL(
+      `ws://relay.internal/tcp?host=challenges.cloudflare.com&port=443&network=${options.network ?? "tamia"}`,
+    ),
+    new Set(COLLECTION_HOSTS),
   );
   expect(response.status).toBe(101);
   expect(peer!.accepted).toBe(true);

@@ -4,25 +4,18 @@
 // The fixture is the same synthetic variant-B activity page the collection
 // suite builds, so the real sanitizer runs before anything is planned. No
 // provider is contacted and no real statement appears anywhere.
-import { FakeContainer } from "../../../packages/collection/test/fake-container";
-import { describe, expect, mock, spyOn, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { FakeR2Bucket } from "../../../packages/collection/test/fake-bucket";
 import { objectKey, readTerminal, terminalKey } from "../../../packages/collection/src/index";
 import { artifactFilename, GLOBALPASS_SCHEMA_VERSION } from "../src/model";
 import { LOGIN_BINDINGS } from "./login-fixture";
+import { runCollection } from "../src/worker";
 
 let container: {
   beginRun(): Promise<void>;
   fetch(request: Request): Promise<Response>;
   endRun(): Promise<{ destroyed: boolean }>;
 };
-/** The container that collected before. It only stands aside. */
-const previous = { standAside: async (): Promise<void> => undefined };
-mock.module("@cloudflare/containers", () => ({
-  Container: FakeContainer,
-  getContainer: () => previous,
-}));
-const { runCollection } = await import("../src/worker");
 
 function fixtureHtml(): string {
   return (
@@ -72,11 +65,8 @@ async function trigger(target: string | undefined) {
   try {
     const env = {
       ...LOGIN_BINDINGS,
-      RELAY_TOKEN: "private-relay-token",
-      RELAY_PUBLIC_URL: "wss://relay.test/tcp?network=tamia",
       COLLECTOR_SCHEMA_VERSION: GLOBALPASS_SCHEMA_VERSION,
       ...(target === undefined ? {} : { COLLECTION_TARGET: target }),
-      COLLECTOR_CONTAINER: {},
       COLLECTOR: { getByName: () => container },
       DATA: data,
       SNAPSHOTS: {

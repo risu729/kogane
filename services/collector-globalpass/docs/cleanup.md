@@ -188,8 +188,8 @@ runtimes, profiles, scripts and logs remain for comparisons.
 
 The localhost SOCKS adapter used for TAMIA comparison is stopped after
 verification; port 11080 is not listening. The relay token passed from stdin
-into memory, without storage in a `bots` file. Start that process only for
-reruns and stop it afterward.
+into memory, without storage in a `bots` file. The adapter and the Worker's
+public relay behind it have since been removed.
 
 Before removing these later, recheck absolute paths and Chrome processes on
 `bots`, ensuring no OCI workload outside `/opt/kogane-globalpass-probe` is
@@ -213,8 +213,9 @@ affected.
   not referenced by the current app; remove them only when retiring this entire
   PoC.
 - Worker `kogane-globalpass-collector-poc` and workers.dev deployment.
-- Container app `kogane-globalpass-collector-poc-globalpasscollectorcontainer`
-  (app ID `a03ac341-52a7-4e81-9a7c-279a90cc4b0c`).
+- Container app `kogane-globalpass-collector`. The earlier app
+  `kogane-globalpass-collector-poc-globalpasscollectorcontainer` is deleted by a
+  release (ADR 0043, clean up).
 - Current Container image
   `sha256:195ebaa959f2676e08e8c6d40335b5984e64e36e905efc957a4061070835e6b1`
   (timezone collector v6), v5
@@ -241,7 +242,8 @@ affected.
   created; repository/Container-image removal removes it.
 - Private R2 bucket `kogane-globalpass-collector-poc`. Confirm failure manifests
   need not be retained before removal.
-- Worker secret `RELAY_TOKEN`.
+- Worker secret `RELAY_TOKEN` and `GLOBALPASS_RELAY_TOKEN` in the GitHub
+  `production` environment. Nothing reads them any more.
 - Browser Run binding `BROWSER` and TAMIA VPC binding in Worker configuration.
   Remove bindings only, not the destination Tunnel itself.
 - Cloudflare-held PoC Worker version/deployment history. Leave it for

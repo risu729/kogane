@@ -2,9 +2,6 @@
   "name": "@kogane/poc-globalpass-worker",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "@cloudflare/containers": "0.3.7"
-  },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
     "@types/bun": "1.5.0",

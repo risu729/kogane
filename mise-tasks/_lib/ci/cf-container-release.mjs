@@ -38,12 +38,13 @@ export const CONTAINER_TARGETS = [
     name: "globalpass-worker",
     path: "services/collector-globalpass",
     worker: "kogane-globalpass-collector-poc",
-    className: "GlobalPassCollectorContainer",
-    classes: ["GlobalPassCollectorContainer"],
-    appName: "kogane-globalpass-collector-poc-globalpasscollectorcontainer",
-    appId: "a03ac341-52a7-4e81-9a7c-279a90cc4b0c",
-    maxInstances: 2,
+    classes: [],
     managed: { className: "GlobalPassCollector", appName: "kogane-globalpass-collector" },
+    retired: {
+      className: "GlobalPassCollectorContainer",
+      appId: "a03ac341-52a7-4e81-9a7c-279a90cc4b0c",
+      appName: "kogane-globalpass-collector-poc-globalpasscollectorcontainer",
+    },
   },
   {
     name: "sbi-shinsei-worker",

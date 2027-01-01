@@ -332,7 +332,6 @@ const ALLOWED_MODES = new Set(["dry-run", "production"]);
  * number or a login's email address (docs/ci-cd.md, "Worker secrets").
  */
 export const RELEASE_SECRETS: Readonly<Record<string, { name: string; source: string }>> = {
-  "globalpass-worker": { name: "RELAY_TOKEN", source: "GLOBALPASS_RELAY_TOKEN" },
   "sbi-shinsei-worker": { name: "RELAY_TOKEN", source: "SBI_SHINSEI_RELAY_TOKEN" },
   "st-george-worker": { name: "RELAY_TOKEN", source: "ST_GEORGE_RELAY_TOKEN" },
 };

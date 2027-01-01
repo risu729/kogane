@@ -869,10 +869,6 @@ jobs:
           deploy-triggers: 'true'
           cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          secrets-json: >-
-            ${{ secrets.GLOBALPASS_RELAY_TOKEN &&
-            format('{{"RELAY_TOKEN":{0}}}',
-            toJSON(secrets.GLOBALPASS_RELAY_TOKEN)) }}
       - name: Capture the exact GlobalPass publication before waiting
         if: >-
           ${{ steps.decide.outputs.proceed == 'true' &&
