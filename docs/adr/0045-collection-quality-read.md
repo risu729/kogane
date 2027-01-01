@@ -922,3 +922,67 @@ at its end are lost without a word.
   route, the agent route and `/mcp`, their refusals, the audit record and the
   size.
 - `apps/web/test/collection-quality.browser.test.ts`: the page asks for `full`.
+
+## Amendment 2027-01-01: the status view reads every source in one statement
+
+Status: accepted
+
+### Context
+
+From 07:02 to 07:43 UTC on 2027-01-01 every status request failed with
+`catalogue_read_failed`, class `overloaded`, on both of its attempts. The
+request ran `STATUS_CELLS_SQL` once per source, 19 times in a row. Run one at a
+time with a pause between them, through the D1 query API, the statements of the
+12 largest sources all succeeded: 0.2 to 1.2 s each, 5.9 s in total. D1's own
+metrics hold about nine successful statements per failed attempt. So no single
+statement fails; the sum does. This fits D1's refusal "Too many resources
+consumed within a 10 second window"
+([D1 errors](https://developers.cloudflare.com/d1/observability/debug-d1/)).
+The refusal's own text is not in the logs, so that is an inference.
+
+A source with 4 cells took 0.2 s, as did every other small one: D1 compiles the
+60 KB text on every call, which is over 3 s of the total for 19 sources. The
+rest grows with the stored captures. The
+[2026-12-21 decision](#status-cell-reads-2026-12-21) made each statement
+cheaper and kept one per source.
+
+### Options considered
+
+1. **Retry more, or wait between the sources.** The load stays, and the answer
+   takes longer than a client waits.
+2. **Keep the answer in a table the Processor maintains.** A read then costs
+   nothing, but a scheduled lane has to keep every cell state right. That is
+   the way to go if this read grows too heavy again.
+3. **One statement for every source (chosen).** It compiles once and returns
+   the same cells.
+
+### Decision
+
+- `STATUS_CELLS_SQL` takes a JSON array of source ids and a row limit. Every
+  cell key, producer and unit-only row is keyed by its source as well, because
+  one producer can serve several sources. The cell page and the account read
+  keep their text.
+- Two parts of the text are cheaper with the same result. The policy test of a
+  cell's rule looks up two sets built once instead of walking the policy list
+  for each capture, and an unpublished cell no parser names skips the current
+  lookup, which could only answer none.
+- The bound stays 2,000 cells per source. The row limit is 2,000 times the
+  number of sources plus one, so an answer cut at the limit always holds a
+  source above its bound, which is refused.
+- The view's small reads (provider links, usage checks) run before this one, so
+  they are not refused because of it.
+
+### Consequences
+
+On a synthetic store of 60,000 captures in 12 sources (`bun:sqlite`), the
+statements took 1.2 s one per source and 0.7 s as one, with equal rows. The
+statement still reads the whole history of its sources, so it grows with the
+store. Its production time is checked after the deploy.
+
+### Verification
+
+The frozen cell page stays the oracle: on the 90-day store and on the 24 random
+stores, the statement over every source at once returns the cells of each
+source's frozen pages. The plan check runs it with two sources. The application
+test checks that the view issues it once, accepts a source at its bound and
+refuses one cell more.

@@ -19,6 +19,7 @@ import {
   CELL_QUALITY_SQL,
   STATUS_CELLS_SQL,
   type CellQualityRow,
+  type StatusCellRow,
 } from "../src/collection-quality";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 import {
@@ -28,6 +29,7 @@ import {
 import {
   type ArtifactSpec,
   type ParseSpec,
+  byCell,
   expectedStatusCell,
   QualityStore,
 } from "./collection-quality-fixture";
@@ -294,6 +296,10 @@ function legacyCells(store: QualityStore, source: string): CellQualityRow[] {
   }
 }
 
+function statusCells(store: QualityStore, sources: readonly string[]): StatusCellRow[] {
+  return byCell(store.all<StatusCellRow>(STATUS_CELLS_SQL, [JSON.stringify(sources), 100_000]));
+}
+
 /** The account read's rows without the column it adds. */
 function cellsOf(rows: readonly AccountCoverageRow[]): CellQualityRow[] {
   return rows.map(({ accounts_json: _accounts, ...cell }) => cell);
@@ -312,6 +318,7 @@ describe("the cell page and the account read equal the shipped cell page on rand
     test(`seed ${String(seed)}`, () => {
       const world = new RandomQualityStore(seed);
       try {
+        const expected: StatusCellRow[] = [];
         for (const { source } of SHAPES) {
           const legacy = legacyCells(world.store, source);
           expect(legacy.length).toBeLessThan(ACCOUNT_COVERAGE_CELL_BOUND);
@@ -319,9 +326,10 @@ describe("the cell page and the account read equal the shipped cell page on rand
             expect(world.store.all<CellQualityRow>(CELL_QUALITY_SQL, [source, offset])).toEqual(
               world.store.all<CellQualityRow>(LEGACY_CELL_QUALITY_SQL, [source, offset]),
             );
-          expect(world.store.all(STATUS_CELLS_SQL, [source])).toEqual(
-            legacy.map(expectedStatusCell),
-          );
+          const status = legacy.map((row) => expectedStatusCell(source, row));
+          expected.push(...status);
+          // One source alone, then below every source at once.
+          expect(statusCells(world.store, [source])).toEqual(byCell(status));
           const accounts = world.store.all<AccountCoverageRow>(ACCOUNT_COVERAGE_SQL, [source]);
           expect(cellsOf(accounts)).toEqual(legacy);
           for (const row of accounts) {
@@ -356,6 +364,12 @@ describe("the cell page and the account read equal the shipped cell page on rand
             if (row.current_run_id === null) drawn.add("no-current");
           }
         }
+        expect(
+          statusCells(
+            world.store,
+            SHAPES.map(({ source }) => source),
+          ),
+        ).toEqual(byCell(expected));
       } finally {
         world.store.db.close();
       }

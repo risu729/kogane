@@ -291,7 +291,13 @@ export interface CellQualityRow {
  * `artifactContainerMatch` matches it), or else a published parse of an
  * eligible run. A capture no parser names is placed by its dataset alone.
  */
-const CURRENT_RULE = (fa: string, parser: string): string => `CASE
+const CURRENT_RULE = (
+  fa: string,
+  parser: string,
+  hasPolicy = `EXISTS (SELECT 1 FROM snapshot_policies policy
+                         WHERE policy.dataset = ${fa}.dataset
+                           AND coalesce(${parser}, policy.parser_name) = policy.parser_name)`,
+): string => `CASE
            WHEN ${fa}.dataset = 'globalpass-activity'
              AND coalesce(${parser}, 'global-pass-activity') = 'global-pass-activity'
              THEN 'global-pass-month'
@@ -314,9 +320,7 @@ const CURRENT_RULE = (fa: string, parser: string): string => `CASE
              AND ${fa}.source_id = 'v-point'
              AND (${parser} IS NULL OR ${parser} IN ('v-point-balance-info', 'v-point-smfg-point', 'v-point-history-page'))
              THEN 'v-point-complete-run'
-           WHEN EXISTS (SELECT 1 FROM snapshot_policies policy
-                         WHERE policy.dataset = ${fa}.dataset
-                           AND coalesce(${parser}, policy.parser_name) = policy.parser_name)
+           WHEN ${hasPolicy}
              OR EXISTS (SELECT 1 FROM artifact_container_policies container_policy
                          WHERE container_policy.source_id = ${fa}.source_id
                            AND container_policy.artifact_key = ${fa}.artifact_key
@@ -326,6 +330,16 @@ const CURRENT_RULE = (fa: string, parser: string): string => `CASE
              THEN 'container-snapshot'
            ELSE 'published-eligible'
          END`;
+
+/**
+ * The policy test of `CURRENT_RULE` as two sets built once, for the read over
+ * every source: the correlated form walks the whole policy list again for
+ * each artifact. Neither side is null where it is compared (the policy
+ * table's columns are NOT NULL, and a null dataset is in neither set).
+ */
+const POLICY_SETS = (fa: string, parser: string): string =>
+  `CASE WHEN ${parser} IS NULL THEN ${fa}.dataset IN (SELECT dataset FROM snapshot_policies)
+                ELSE (${fa}.dataset, ${parser}) IN (SELECT dataset, parser_name FROM snapshot_policies) END`;
 
 /** How the dataset names its period, and the period, by the expressions its snapshot CTE partitions on. */
 const PERIOD_KIND = (fa: string): string => `CASE ${fa}.dataset
@@ -356,13 +370,16 @@ const CELL_KEY = [
   "current_rule",
 ] as const;
 
+/** The cell key of a read over several sources. */
+const STATUS_CELL_KEY = ["source_id", ...CELL_KEY] as const;
+
 /** The cell key columns, qualified by `alias` when one is given. */
-const cellColumns = (alias?: string): string =>
-  CELL_KEY.map((column) => (alias ? `${alias}.${column}` : column)).join(", ");
+const cellColumns = (alias?: string, key: readonly string[] = CELL_KEY): string =>
+  key.map((column) => (alias ? `${alias}.${column}` : column)).join(", ");
 
 /** The cell key, as a join condition between two relations carrying it. */
-const SAME_CELL = (a: string, b: string): string =>
-  CELL_KEY.map((column) => `${a}.${column} IS ${b}.${column}`).join(" AND ");
+const SAME_CELL = (a: string, b: string, key: readonly string[] = CELL_KEY): string =>
+  key.map((column) => `${a}.${column} IS ${b}.${column}`).join(" AND ");
 
 /** The same slot (dataset, unit, period) whatever the parser. */
 const SAME_SLOT = (a: string, b: string): string =>
@@ -387,20 +404,34 @@ const SAME_SLOT = (a: string, b: string): string =>
  */
 function cellResultCtes(view: "detail" | "status"): string {
   const status = view === "status";
+  // The status view reads every source in one statement, so its cells and
+  // producers are keyed by source as well.
+  const key = status ? STATUS_CELL_KEY : CELL_KEY;
+  const columns = (alias?: string): string => cellColumns(alias, key);
+  const sameCell = (a: string, b: string): string => SAME_CELL(a, b, key);
+  const sourceOf = (alias: string): string => (status ? `${alias}.source_id, ` : "");
+  const sameSource = (a: string, b: string): string =>
+    status ? `${a}.source_id = ${b}.source_id AND ` : "";
+  const sourceColumn = status ? "source_id, " : "";
+  const fromSource = (relation: string, alias: string): string =>
+    status
+      ? `FROM json_each(?1) wanted
+    CROSS JOIN ${relation} ${alias} ON ${alias}.source_id = wanted.value`
+      : `FROM ${relation} ${alias}`;
   // The status caller uses current membership only when the newest
   // capture has no publication. A published newest capture already
   // supplies the dataset's newest possible parsed time for that cell.
   // Keep the exact null-safe cell key, including period and current rule.
   const members = status
-    ? `cq_cells gap CROSS JOIN cq_ordered fa ON ${SAME_CELL("gap", "fa")}
-      AND gap.dataset IS NOT NULL AND gap.published = 0`
+    ? `cq_cells gap CROSS JOIN cq_ordered fa ON ${sameCell("gap", "fa")}
+      AND gap.dataset IS NOT NULL AND gap.parser_name IS NOT NULL AND gap.published = 0`
     : "cq_ordered fa";
   // Both container partitions include the source. Restrict the full set
   // of artifacts, including those without a parser, before ranking them.
   const snapshots = status
     ? snapshotCtes({
         ...SNAPSHOT_RELATIONS,
-        fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id=?1)`,
+        fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id IN (SELECT value FROM json_each(?1)))`,
       })
     : completeSnapshotCandidates.ctes;
   // Status needs no observation or identity counts. The unused
@@ -426,13 +457,12 @@ ${ELIGIBLE_VPOINT_RUNS},
 ${myjcbPastMonthsSnapshotCtes("cq_")},
 cq_artifacts AS MATERIALIZED (
   SELECT fa.id, fa.fetch_run_id, fa.source_id, fa.dataset, fa.artifact_key, fa.fetch_unit_key,
-         fa.fetched_at, fa.sha256,
+         fa.fetched_at${status ? "" : ", fa.sha256"},
          ${PERIOD_KIND("fa")} AS period_kind,
          ${PERIOD("fa")} AS period,
          CASE WHEN fa.dataset = 'credit-ledger' THEN fa.statement_state END AS period_state
-    FROM ${visibleEvidence.fetchArtifacts} fa
-   WHERE fa.source_id = ?1
-     AND (fa.dataset IS NOT NULL
+    ${fromSource(visibleEvidence.fetchArtifacts, "fa")}
+   WHERE ${status ? "" : "fa.source_id = ?1\n     AND "}(fa.dataset IS NOT NULL
           OR EXISTS (SELECT 1 FROM observation_parse_jobs job WHERE job.fetch_artifact_id = fa.id)
           OR EXISTS (SELECT 1 FROM parse_runs attempt
                       WHERE attempt.fetch_artifact_id = fa.id AND ${recordedParses.predicate("attempt")}))
@@ -443,8 +473,8 @@ cq_artifacts AS MATERIALIZED (
   SELECT fa.id, attempt.parser_name
     FROM cq_artifacts fa CROSS JOIN parse_runs attempt ON attempt.fetch_artifact_id = fa.id
    WHERE ${recordedParses.predicate("attempt")}
-), cq_targets AS MATERIALIZED (
-  SELECT targeted.*, ${CURRENT_RULE("targeted", "targeted.parser_name")} AS current_rule
+), cq_targets AS ${status ? "" : "MATERIALIZED "}(
+  SELECT targeted.*, ${CURRENT_RULE("targeted", "targeted.parser_name", status ? POLICY_SETS("targeted", "targeted.parser_name") : undefined)} AS current_rule
     FROM (
       SELECT fa.*, k.parser_name FROM cq_artifacts fa JOIN cq_parsers k ON k.artifact_id = fa.id
       UNION ALL
@@ -456,15 +486,15 @@ cq_artifacts AS MATERIALIZED (
          MAX(fa.fetched_at) OVER capture AS run_captured_at,
          MAX(fa.id) OVER capture AS run_newest_id
     FROM cq_targets fa
-  WINDOW capture AS (PARTITION BY ${cellColumns()}, fetch_run_id)
+  WINDOW capture AS (PARTITION BY ${columns()}, fetch_run_id)
 ), cq_newest AS MATERIALIZED (
-  SELECT * FROM (
+  SELECT *${status ? ", (SELECT stored.sha256 FROM fetch_artifacts stored WHERE stored.id = ranked.id) AS sha256" : ""} FROM (
     SELECT ordered.*, DENSE_RANK() OVER (
-             PARTITION BY ${cellColumns()}
+             PARTITION BY ${columns()}
              ORDER BY run_captured_at DESC, run_newest_id DESC
            ) AS capture_rank
       FROM cq_ordered ordered
-  ) WHERE capture_rank = 1
+  )${status ? " ranked" : ""} WHERE capture_rank = 1
 ), cq_members AS MATERIALIZED (
   SELECT fa.*
     FROM ${members}
@@ -501,12 +531,12 @@ cq_artifacts AS MATERIALIZED (
      AND fa.parser_name IS NOT NULL
 ), cq_current AS (
   SELECT * FROM (
-    SELECT ${cellColumns()}, fetch_run_id, run_captured_at AS captured_at,
+    SELECT ${columns()}, fetch_run_id, run_captured_at AS captured_at,
            ROW_NUMBER() OVER (
-             PARTITION BY ${cellColumns()}
+             PARTITION BY ${columns()}
              ORDER BY run_captured_at DESC, run_newest_id DESC
            ) AS current_rank
-      FROM (SELECT DISTINCT ${cellColumns()}, fetch_run_id, run_captured_at, run_newest_id
+      FROM (SELECT DISTINCT ${columns()}, fetch_run_id, run_captured_at, run_newest_id
               FROM cq_members)
   ) WHERE current_rank = 1
 ), cq_states AS MATERIALIZED (
@@ -547,15 +577,14 @@ cq_artifacts AS MATERIALIZED (
   -- it declared: a collector that runs once per card or connection is
   -- compared with its own newest run of that unit, and a unit that failed
   -- with no artifact still counts as captured by that run.
-  SELECT latest.tool, unit.unit_key, MAX(latest.id) AS fetch_run_id
-    FROM ${visibleEvidence.fetchRuns} latest
-    LEFT JOIN fetch_units unit ON unit.fetch_run_id = latest.id
-   WHERE latest.source_id = ?1
-   GROUP BY latest.tool, unit.unit_key
+  SELECT ${sourceOf("latest")}latest.tool, unit.unit_key, MAX(latest.id) AS fetch_run_id
+    ${fromSource(visibleEvidence.fetchRuns, "latest")}
+    LEFT JOIN fetch_units unit ON unit.fetch_run_id = latest.id${status ? "" : "\n   WHERE latest.source_id = ?1"}
+   GROUP BY ${sourceOf("latest")}latest.tool, unit.unit_key
 ), cq_latest_runs AS MATERIALIZED (
-  SELECT tool, MAX(fetch_run_id) AS fetch_run_id FROM cq_latest_units GROUP BY tool
+  SELECT ${sourceColumn}tool, MAX(fetch_run_id) AS fetch_run_id FROM cq_latest_units GROUP BY ${sourceColumn}tool
 ), cq_cells AS MATERIALIZED (
-  SELECT ${cellColumns("n")}, n.fetch_run_id AS newest_run_id,
+  SELECT ${columns("n")}, n.fetch_run_id AS newest_run_id,
          MAX(n.run_captured_at) AS newest_captured_at,
          MAX(CASE WHEN ${successfulFetchRuns.predicate("f")} THEN 1 ELSE 0 END) AS newest_run_succeeded,
          MAX(CASE WHEN n.fetch_unit_key IS NULL THEN producer.fetch_run_id
@@ -587,11 +616,11 @@ cq_artifacts AS MATERIALIZED (
                WHERE unit.fetch_artifact_id = n.id)) AS unit_failure_code
     FROM cq_newest n
     JOIN ${visibleEvidence.fetchRuns} f ON f.id = n.fetch_run_id
-    LEFT JOIN cq_latest_runs producer ON producer.tool = f.tool
+    LEFT JOIN cq_latest_runs producer ON ${sameSource("producer", "f")}producer.tool = f.tool
     LEFT JOIN cq_latest_units producer_unit
-      ON producer_unit.tool = f.tool AND producer_unit.unit_key = n.fetch_unit_key
+      ON ${sameSource("producer_unit", "f")}producer_unit.tool = f.tool AND producer_unit.unit_key = n.fetch_unit_key
     LEFT JOIN cq_states k ON k.artifact_id = n.id AND k.parser_name = n.parser_name
-   GROUP BY ${cellColumns("n")}, n.fetch_run_id
+   GROUP BY ${columns("n")}, n.fetch_run_id
 ), cq_claims AS (
   SELECT ${cellColumns("n")}, COUNT(*) AS incomplete_coverage,
          json_group_array(DISTINCT claim.failure_cause) AS coverage_causes_json
@@ -624,10 +653,10 @@ cq_artifacts AS MATERIALIZED (
     JOIN published_parse_runs pub ON pub.fetch_artifact_id = n.id AND pub.parser_name = n.parser_name
    GROUP BY ${cellColumns("n")}
 ), cq_empty_units AS (
-  SELECT u.unit_key, f.id AS fetch_run_id, coalesce(f.completed_at, f.started_at) AS captured_at,
+  SELECT ${sourceOf("f")}u.unit_key, f.id AS fetch_run_id, coalesce(f.completed_at, f.started_at) AS captured_at,
          CASE WHEN ${successfulFetchRuns.predicate("f")} THEN 1 ELSE 0 END AS succeeded,
          report.normalized_outcome AS outcome, report.safe_failure_code AS failure_code,
-         ROW_NUMBER() OVER (PARTITION BY u.unit_key
+         ROW_NUMBER() OVER (PARTITION BY ${sourceOf("f")}u.unit_key
            ORDER BY coalesce(f.completed_at, f.started_at) DESC, f.id DESC) AS choice
     FROM cq_latest_units unit_latest
     CROSS JOIN ${visibleEvidence.fetchRuns} f ON f.id = unit_latest.fetch_run_id
@@ -636,7 +665,7 @@ cq_artifacts AS MATERIALIZED (
    WHERE NOT EXISTS (SELECT 1 FROM ${visibleEvidence.fetchArtifacts} a
                       WHERE a.fetch_run_id = f.id AND a.fetch_unit_key = u.unit_key)
 ), cq_result AS (
-SELECT c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind, c.period, c.period_state,
+SELECT ${sourceOf("c")}c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind, c.period, c.period_state,
        c.current_rule, c.newest_run_id, c.newest_captured_at, c.newest_run_succeeded,
        c.latest_producer_run_id, c.artifacts, c.raw_stored, c.not_queued, c.not_eligible,
        c.published, c.pending, c.failed, c.unpublished, c.failure_codes_json,
@@ -645,13 +674,13 @@ SELECT c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind, c.period, c.pe
        cur.fetch_run_id AS current_run_id, cur.captured_at AS current_captured_at,
 ${publicationColumns}       c.unit_outcome_unknown
   FROM cq_cells c
-${publicationJoins}  LEFT JOIN cq_current cur ON ${SAME_CELL("cur", "c")}
+${publicationJoins}  LEFT JOIN cq_current cur ON ${sameCell("cur", "c")}
  WHERE c.parser_name IS NOT NULL
     OR NOT EXISTS (SELECT 1 FROM cq_cells parsed
-                    WHERE parsed.parser_name IS NOT NULL AND ${SAME_SLOT("parsed", "c")}
+                    WHERE parsed.parser_name IS NOT NULL AND ${sameSource("parsed", "c")}${SAME_SLOT("parsed", "c")}
                       AND parsed.newest_captured_at > c.newest_captured_at)
  UNION ALL
- SELECT NULL, NULL, unit_key, 'latest', NULL, NULL, 'published-eligible',
+ SELECT ${sourceColumn}NULL, NULL, unit_key, 'latest', NULL, NULL, 'published-eligible',
         fetch_run_id, captured_at, succeeded, fetch_run_id,
         0, 0, 0, 0, 0, 0, 0, 0, '[]',
         CASE WHEN outcome IS NOT NULL AND (outcome <> 'success' OR failure_code IS NOT NULL)
@@ -685,7 +714,7 @@ export const ACCOUNT_COVERAGE_CELL_BOUND = 2_000;
  * coverage counts of published cells. Unit-only rows count towards the
  * same 2,000-cell limit as before.
  */
-export type StatusCellRow = Omit<
+export type StatusCellRow = { source_id: string } & Omit<
   CellQualityRow,
   | "observations"
   | "unresolved_identities"
@@ -693,10 +722,16 @@ export type StatusCellRow = Omit<
   | "incomplete_coverage"
   | "coverage_causes_json"
 >;
+/**
+ * The cells of every source in `?1` (a JSON array of distinct source ids), at
+ * most `?2` rows, in no order: one statement for the whole view. D1 compiles a
+ * statement on every call, and for this text that alone took about half of
+ * what a small source's read cost, so one statement per source spent more on
+ * compiling than on reading (ADR 0045, amendment 2027-01-01).
+ */
 export const STATUS_CELLS_SQL = `${cellResultCtes("status")}
 SELECT * FROM cq_result
-${CELL_ORDER}
- LIMIT ${ACCOUNT_COVERAGE_CELL_BOUND + 1}`;
+ LIMIT ?2`;
 
 export interface AccountCoverageRow extends CellQualityRow {
   /**

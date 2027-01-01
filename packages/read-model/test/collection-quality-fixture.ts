@@ -394,7 +394,7 @@ export class QualityStore {
 }
 
 /** The part of a frozen detailed cell consumed by the status view. */
-export function expectedStatusCell(row: CellQualityRow): StatusCellRow {
+export function expectedStatusCell(source_id: string, row: CellQualityRow): StatusCellRow {
   const {
     observations: _observations,
     unresolved_identities: _unresolved,
@@ -408,9 +408,25 @@ export function expectedStatusCell(row: CellQualityRow): StatusCellRow {
     // recent as its current capture. Null datasets are counted only.
     if (row.current_captured_at !== null && row.current_captured_at > row.newest_captured_at)
       throw new Error("current_after_newest");
-    return { ...status, current_captured_at: null, current_run_id: null };
+    return { source_id, ...status, current_captured_at: null, current_run_id: null };
   }
-  return status;
+  return { source_id, ...status };
+}
+
+/** Status cells in one fixed order: the read over every source states none. */
+export function byCell(rows: readonly StatusCellRow[]): StatusCellRow[] {
+  const key = (row: StatusCellRow) =>
+    JSON.stringify([
+      row.source_id,
+      row.dataset,
+      row.fetch_unit_key,
+      row.period_kind,
+      row.period,
+      row.period_state,
+      row.parser_name,
+      row.current_rule,
+    ]);
+  return [...rows].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 /** Store a synthetic confirmed institution review with a real direct evidence pin. */

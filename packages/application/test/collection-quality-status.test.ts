@@ -555,19 +555,37 @@ describe("datasets that do not publish", () => {
     expect(line.notPublishing[0]!.reasons).toContain("user_action_required");
   });
 
-  test("the status read refuses the extra cell before rendering any partial source", async () => {
+  test("the status read refuses one source's extra cell before rendering any partial source", async () => {
     const store = new QualityStore();
     const sql = executor(store);
     let reads = 0;
+    let extra = 0;
+    const cell = store.run({
+      source: "vpass",
+      at: at(17),
+      artifacts: [{ key: "months/209901/top-001.json", dataset: "statement-page" }],
+    });
+    store.parse(cell.artifacts[0]!, "vpass-statement-page", { kind: "published" });
     const db: SqlExecutor = {
       ...sql,
       all: async <T>(statement: string, params: readonly unknown[]) => {
         if (statement !== STATUS_CELLS_SQL) return sql.all<T>(statement, params);
         reads++;
-        return Array<T>(ACCOUNT_COVERAGE_CELL_BOUND + 1);
+        // All sources in one statement, with room for every one at its bound.
+        const sources = JSON.parse(String(params[0])) as string[];
+        expect(new Set(sources).size).toBe(sources.length);
+        expect(sources).toContain("vpass");
+        expect(params[1]).toBe(ACCOUNT_COVERAGE_CELL_BOUND * sources.length + 1);
+        const [only, ...others] = await sql.all<T>(statement, params);
+        expect(others).toEqual([]);
+        return Array.from({ length: ACCOUNT_COVERAGE_CELL_BOUND + extra }, () => only!);
       },
     };
     try {
+      expect((await queryCollectionQualityStatus(db, { asOf: AS_OF })).sources).not.toEqual([]);
+      expect(reads).toBe(1);
+      reads = 0;
+      extra = 1;
       await expect(queryCollectionQualityStatus(db, { asOf: AS_OF })).rejects.toBeInstanceOf(
         CollectionQualityLimitError,
       );
