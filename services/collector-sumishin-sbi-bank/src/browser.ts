@@ -202,13 +202,13 @@ const before = (month: string) =>
 /**
  * The page asks for a month only when its own link is pressed. It opens with a
  * month from another answer, so the first two steps go back and forward once.
- * Early in January it seems to open with December still: then the
- * months it has are read, and only the current one is missing. Months are read
- * one after another; the page fails when two are asked for at the same time.
+ * It may open with an older month than the current one, as seems to have
+ * happened in January 2027: then the newer months are missing and the others
+ * are read. Months are read one after another; the page fails when two are
+ * asked for at the same time.
  */
 async function* statements(page: Page, wanted: readonly string[], trace: Trace) {
-  const [current] = wanted;
-  if (current === undefined) return;
+  if (wanted.length === 0) return;
   const show = async (text: string, month?: string) => {
     await pause(DRAWN_MS);
     return answerTo(
@@ -220,15 +220,12 @@ async function* statements(page: Page, wanted: readonly string[], trace: Trace) 
   };
   await answerTo(page, "wpl020201/v2/doInit", () => page.goto(STATEMENT, NAV));
   const asked = (await show("前の月")).query["dspYearMonth"];
-  const opened = [current, before(current)].find(
-    (month) => before(month).replace("-", "") === asked,
-  );
-  trace.count("opened-with-previous-month", opened && opened !== current ? 1 : 0);
-  if (opened === undefined) throw new SbiBankFailure("activity-unavailable");
-  const shown = wanted.filter((month) => month <= opened);
-  for (const [index, month] of shown.entries())
+  const late = wanted.findIndex((month) => before(month).replace("-", "") === asked);
+  trace.count(late < 0 ? "opened-with-other-month" : "opened-months-late", Math.abs(late));
+  if (late < 0) throw new SbiBankFailure("activity-unavailable");
+  for (const [index, month] of wanted.slice(late).entries())
     yield { month, answer: await show(index === 0 ? "次の月" : "前の月", month) };
-  if (opened !== current) throw new SbiBankFailure("activity-unavailable");
+  if (late > 0) throw new SbiBankFailure("activity-unavailable");
 }
 
 export async function openSession(

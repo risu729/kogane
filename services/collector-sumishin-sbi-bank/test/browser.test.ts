@@ -751,7 +751,7 @@ test("a statement that opens with the month before loses only the current month"
   })();
   expect(await code(reading)).toBe("activity-unavailable");
   expect(read).toEqual(["2096-01", "2095-12"]);
-  expect(counted("opened-with-previous-month")).toEqual([1]);
+  expect(counted("opened-months-late")).toEqual([1]);
   await session.close();
 }, 20_000);
 
@@ -760,6 +760,7 @@ test("a statement that opens with any other month is not read", async () => {
   const session = await open();
   await session.signIn();
   expect(await code(readMonths(session, ["2096-02", "2096-01"]))).toBe("activity-unavailable");
+  expect(counted("opened-with-other-month")).toEqual([1]);
   await session.close();
 }, 20_000);
 
