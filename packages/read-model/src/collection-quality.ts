@@ -468,12 +468,12 @@ const SLOT_KEY = [
 ] as const;
 
 /**
- * The status view's captures, from `captured`: a FROM and WHERE that bind `a`
- * to artifacts of visible runs. The same artifacts, periods, parsers and rules
+ * The status view's captures, from `captured`: a FROM that binds `a` to
+ * artifacts of the visible runs in `cq_runs`. The same artifacts, periods, parsers and rules
  * as the detail read's `cq_artifacts` to `cq_ordered`, written to cost less
  * per artifact, because every source's whole history passes through here:
  *
- * - a run's visibility is decided once, by the caller, not per artifact;
+ * - a run's visibility is decided once, in `cq_runs`, not per artifact;
  * - an artifact named twice for one parser stays twice: only the newest time
  *   and id of each (cell, run) are kept, so nothing has to be made distinct;
  * - those are grouped, by the run first (an integer, and the order the
@@ -488,16 +488,13 @@ const statusCaptureCtes = (captured: string, wanted = ""): string => `cq_artifac
       SELECT a.id, a.fetch_run_id, a.source_id, a.dataset, a.artifact_key,
              (SELECT unit.unit_key FROM fetch_units unit WHERE unit.id = a.fetch_unit_id) AS fetch_unit_key,
              coalesce(a.fetched_at_ms, a.recorded_at_ms) AS captured_ms,
-             -- Only these datasets name their period by more than the key.
+             -- Only a credit ledger's period and state are not in its key.
              CASE WHEN a.dataset = 'credit-ledger'
                THEN ${CAPTURED_AT("coalesce(a.fetched_at_ms, a.recorded_at_ms)")} END AS fetched_at,
-             CASE WHEN a.dataset = 'credit-ledger' THEN (
-               SELECT m.statement_state FROM observation_artifact_metadata m
-                WHERE m.fetch_artifact_id = a.id) END AS statement_state,
-             CASE WHEN a.dataset IN ('credit-ledger', 'monthly-transactions') THEN (
-               SELECT m.period FROM observation_artifact_metadata m
-                WHERE m.fetch_artifact_id = a.id) END AS period
+             m.statement_state, m.period
         ${captured}
+        LEFT JOIN observation_artifact_metadata m
+          ON m.fetch_artifact_id = a.id AND a.dataset = 'credit-ledger'
     ) fa${wanted}
 ), cq_captures AS MATERIALIZED (
   SELECT ${cellColumns("target", STATUS_CELL_KEY)}, target.fetch_run_id,
@@ -520,6 +517,12 @@ const statusCaptureCtes = (captured: string, wanted = ""): string => `cq_artifac
             target.source_id, target.period_kind, target.period_state, target.current_rule
 )`;
 
+/** The visible runs of the sources in the `value` column of `sources`. */
+const visibleRunsCte = (sources: string): string => `cq_runs AS MATERIALIZED (
+  SELECT run.id FROM ${sources} wanted
+    CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.source_id = wanted.value
+)`;
+
 /** The artifacts `fa` of the `cq_captures` row `capture`. */
 const CAPTURE_ARTIFACT = `fa.fetch_run_id = capture.fetch_run_id
      AND ${SAME_CELL("capture", "fa", SLOT_KEY)}
@@ -529,10 +532,7 @@ const CAPTURE_ARTIFACT = `fa.fetch_run_id = capture.fetch_run_id
            ELSE ${PARSE_JOB("fa", "capture.parser_name")} OR ${RECORDED_PARSE("fa", "capture.parser_name")} END`;
 
 /** The status read up to `cq_newest`: no snapshot rule is asked here. */
-const STATUS_NEWEST_CTES = `${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")}, ${artifactContainerPoliciesCte("")}, cq_runs AS MATERIALIZED (
-  SELECT run.id FROM json_each(?1) wanted
-    CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.source_id = wanted.value
-), ${statusCaptureCtes(`FROM cq_runs run CROSS JOIN fetch_artifacts a ON a.fetch_run_id = run.id`)}, cq_heads AS MATERIALIZED (
+const STATUS_NEWEST_CTES = `${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")}, ${artifactContainerPoliciesCte("")}, ${visibleRunsCte("json_each(?1)")}, ${statusCaptureCtes(`FROM cq_runs run CROSS JOIN fetch_artifacts a ON a.fetch_run_id = run.id`)}, cq_heads AS MATERIALIZED (
   -- SQLite takes the other columns from the row that holds the MAX.
   SELECT ${cellColumns(undefined, STATUS_CELL_KEY)}, fetch_run_id, captured_ms, newest_id,
          MAX(printf('%015d%015d', captured_ms, newest_id)) AS newest
@@ -543,7 +543,6 @@ const STATUS_NEWEST_CTES = `${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")},
          ${CAPTURED_AT("capture.captured_ms")} AS run_captured_at,
          (SELECT stored.sha256 FROM fetch_artifacts stored WHERE stored.id = fa.id) AS sha256
     FROM cq_heads capture CROSS JOIN cq_artifacts fa ON ${CAPTURE_ARTIFACT}
-   ORDER BY fa.id DESC
 ), cq_newest_runs AS MATERIALIZED (
   SELECT run.* FROM (SELECT DISTINCT fetch_run_id FROM cq_newest) newest
     CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.id = newest.fetch_run_id
@@ -894,12 +893,12 @@ export const STATUS_CURRENT_CAPTURES_SQL = `WITH cq_asked AS MATERIALIZED (
            WHERE (source_id, unit_key, statement_month) IN (
              SELECT source_id, fetch_unit_key, period FROM cq_published_captures
               WHERE current_rule = 'vpass-card-month'))`),
-)}, ${statusCaptureCtes(
+)}, ${visibleRunsCte("(SELECT DISTINCT source_id AS value FROM cq_asked)")}, ${statusCaptureCtes(
   `FROM (SELECT DISTINCT source_id, dataset FROM cq_asked) asked
         CROSS JOIN fetch_artifacts a
            ON a.source_id = asked.source_id AND a.dataset = asked.dataset
           AND coalesce(a.fetched_at_ms, a.recorded_at_ms) IS NOT NULL
-       WHERE EXISTS (SELECT 1 FROM ${visibleEvidence.fetchRuns} run WHERE run.id = a.fetch_run_id)`,
+          AND a.fetch_run_id IN (SELECT id FROM cq_runs)`,
   `
    WHERE EXISTS (SELECT 1 FROM cq_asked asked
                   WHERE asked.source_id = fa.source_id AND asked.dataset = fa.dataset

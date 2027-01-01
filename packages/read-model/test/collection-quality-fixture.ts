@@ -282,7 +282,7 @@ export class QualityStore {
   }
 
   /** A coverage claim on `parse`, scoped to its artifact's container key. */
-  private claim(parse: number, artifact: number, spec: ClaimSpec): void {
+  claim(parse: number, artifact: number, spec: ClaimSpec): void {
     const row = this.db
       .query(
         "SELECT source_id, dataset, fetch_unit_key FROM observation_fetch_artifacts WHERE id = ?",

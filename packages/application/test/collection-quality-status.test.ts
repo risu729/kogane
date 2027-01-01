@@ -504,6 +504,59 @@ describe("datasets that do not publish", () => {
     expect(entry!.reasons).not.toContain("retention_not_assessed");
   });
 
+  test("a dataset whose newest capture failed to parse is dated by its older published capture", async () => {
+    const store = new QualityStore();
+    // card-b is published and is not looked up: the dataset's newest parsed
+    // time is its own.
+    for (const [day, unit, published] of [
+      [5, "card-a", true],
+      [6, "card-b", true],
+      [18, "card-a", false],
+    ] as const) {
+      const run = store.run({
+        source: "vpass",
+        at: at(day),
+        units: { [unit]: { outcome: "success" } },
+        artifacts: [
+          {
+            key: `months/20990${unit === "card-a" ? 1 : 2}/top-001.json`,
+            dataset: "statement-page",
+            unit,
+          },
+        ],
+      });
+      store.parse(
+        run.artifacts[0]!,
+        "vpass-statement-page",
+        published ? { kind: "published" } : { kind: "failed", code: "parse_error" },
+      );
+    }
+    // A second dataset with its own older publication, and one with none.
+    for (const [day, key, published] of [
+      [3, "one", true],
+      [18, "one", false],
+      [18, "two", false],
+    ] as const) {
+      const run = store.run({
+        source: "vpass",
+        at: at(day),
+        artifacts: [{ key: `${key}.json`, dataset: `synthetic-${key}` }],
+      });
+      store.parse(
+        run.artifacts[0]!,
+        "synthetic-parser",
+        published ? { kind: "published" } : { kind: "failed", code: "parse_error" },
+      );
+    }
+    store.occurrence("vpass", { nominalAt: at(18), status: "completed" });
+    const line = await row(store, "vpass");
+    expect(
+      Object.fromEntries(
+        line.notPublishing.map((entry) => [entry.dataset, entry.newestParsedCapture]),
+      ),
+    ).toEqual({ "statement-page": at(6), "synthetic-one": at(3), "synthetic-two": null });
+  });
+
   test("a recent unpublished capture is listed but not degraded; a dataset never parsed is aged from its capture", async () => {
     const store = new QualityStore();
     vpassCapture(store, 17, false);

@@ -1088,8 +1088,27 @@ view's other reads are separate statements too, and the next request agrees.
 
 #### Consequences
 
-On three variants of the synthetic store of 60,000 captures the cells are equal.
-Rows read on Miniflare's D1 fell from 2.7 and 3.9 million to 0.74 million for
-the first statement. In `bun:sqlite`, compiling included, the two statements
-take 0.37 s and at most 0.33 s, where the one took 0.8 to 1.2 s. The first still
-walks every stored capture once, so it grows with the store.
+The cells are equal on every store compared. Rows read and time on Miniflare's
+D1, 60,000 captures in the first three stores and 20,700 in the last:
+
+| Newest captures                             | One statement  | First         | Second        |
+| ------------------------------------------- | -------------- | ------------- | ------------- |
+| all published                               | 2.69 M, 0.78 s | 0.79 M, 0.36 s | not run       |
+| 19 cells failed, 1 with an older parse      | 2.75 M, 0.87 s | 0.79 M, 0.35 s | 0.15 M, 0.05 s |
+| 18 cells failed, 6 with an older parse      | 3.87 M, 1.25 s | 0.79 M, 0.36 s | 0.97 M, 0.31 s |
+| every MyJCB ledger and Vpass page for 3 days | 1.21 M, 0.89 s | 0.30 M, 0.28 s | 1.01 M, 0.99 s |
+
+In the last one the two together cost more than the one did: when whole parsers
+fail, the rules rank nearly all the history they ranked before. The first
+statement still walks every stored capture once, so it grows with the store.
+
+#### Verification
+
+`collection-quality-status-random.test.ts` compares the two statements with the
+detail page on random stores of the shapes the differential test has not:
+several files in a cell, several parsers and versions, excluded runs, files with
+their own time, unadopted parses, and the rules that read metadata, containers
+or unit aliases. Ties, a partly published run and a container stored without its
+dataset have their own cases. The application test checks that an older
+publication reaches `newestParsedCapture`. The order of a cell's failure codes
+can differ from the detail page's; the view only tests which are there.
