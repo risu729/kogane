@@ -40,6 +40,7 @@ import {
   SNAPSHOT_RELATIONS,
   completeSnapshotCandidates,
   evidenceExists,
+  publishedParses,
   recordedParses,
   successfulFetchRuns,
   unitParseable,
@@ -55,6 +56,7 @@ import {
   VPASS_SNAPSHOT_MEMBER,
   VPASS_STATEMENT_MONTH,
   VPASS_STATEMENT_SNAPSHOT_CTES,
+  vpassStatementSnapshotCtes,
 } from "./sql";
 import {
   ELIGIBLE_VPOINT_RUNS,
@@ -422,18 +424,37 @@ function cellResultCtes(view: "detail" | "status"): string {
   // capture has no publication. A published newest capture already
   // supplies the dataset's newest possible parsed time for that cell.
   // Keep the exact null-safe cell key, including period and current rule.
-  const members = status
-    ? `cq_cells gap CROSS JOIN cq_ordered fa ON ${sameCell("gap", "fa")}
-      AND gap.dataset IS NOT NULL AND gap.parser_name IS NOT NULL AND gap.published = 0`
-    : "cq_ordered fa";
+  // Every rule counts published captures only, so the others are left out
+  // before any rule runs: a cell that was never published, such as a closed
+  // card's, would otherwise make its rule walk the whole history to find
+  // nothing.
+  const gapCaptures = status
+    ? `cq_gap_captures AS MATERIALIZED (
+  SELECT fa.*
+    FROM cq_cells gap CROSS JOIN cq_ordered fa ON ${sameCell("gap", "fa")}
+   WHERE gap.dataset IS NOT NULL AND gap.parser_name IS NOT NULL AND gap.published = 0
+     AND EXISTS (SELECT 1 FROM ${publishedParses.relation} pub
+                  WHERE pub.fetch_artifact_id = fa.id AND pub.parser_name = fa.parser_name)
+), `
+    : "";
+  const members = status ? "cq_gap_captures fa" : "cq_ordered fa";
   // Both container partitions include the source. Restrict the full set
-  // of artifacts, including those without a parser, before ranking them.
+  // of artifacts, including those without a parser, before ranking them. Not
+  // to the sources of `cq_gap_captures`: SQLite expands a CTE's whole text at
+  // every reference, and that cost more to compile than it saved.
   const snapshots = status
     ? snapshotCtes({
         ...SNAPSHOT_RELATIONS,
         fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id IN (SELECT value FROM json_each(?1)))`,
       })
     : completeSnapshotCandidates.ctes;
+  // The Vpass rule walks the captures of each card-month it ranks.
+  const vpassSnapshots = status
+    ? vpassStatementSnapshotCtes(`(SELECT * FROM vpass_statement_slots
+           WHERE (source_id, unit_key, statement_month) IN (
+             SELECT source_id, fetch_unit_key, period FROM cq_gap_captures
+              WHERE current_rule = 'vpass-card-month'))`)
+    : VPASS_STATEMENT_SNAPSHOT_CTES;
   // Status needs no observation or identity counts. The unused
   // publication and claim CTEs have no plan steps in that read.
   const publicationColumns = status
@@ -449,7 +470,7 @@ function cellResultCtes(view: "detail" | "status"): string {
 `;
   return `WITH ${snapshots},
 ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES},
-${VPASS_STATEMENT_SNAPSHOT_CTES},
+${vpassSnapshots},
 ${MYJCB_LEDGER_SNAPSHOT_CTES},
 ${SMBC_DIRECT_SNAPSHOT_CTES},
 ${MONEYFORWARD_SNAPSHOT_CTES},
@@ -495,7 +516,7 @@ cq_artifacts AS MATERIALIZED (
            ) AS capture_rank
       FROM cq_ordered ordered
   )${status ? " ranked" : ""} WHERE capture_rank = 1
-), cq_members AS MATERIALIZED (
+), ${gapCaptures}cq_members AS MATERIALIZED (
   SELECT fa.*
     FROM ${members}
    WHERE CASE fa.current_rule

@@ -450,8 +450,14 @@ const VPASS_SLOT_PAGE = (artifact: string): string =>
  * run as their only indexed term: without table statistics SQLite otherwise
  * built an automatic index over every statement page ever stored inside the
  * stale-key read.
+ *
+ * `slots` is the card-months to rank. A read that needs only some of them
+ * passes a subquery over `vpass_statement_slots`; the sets then say nothing
+ * about any other card-month.
  */
-export const VPASS_STATEMENT_SNAPSHOT_CTES = `vpass_slot_heads AS MATERIALIZED (
+export const vpassStatementSnapshotCtes = (
+  slots = "vpass_statement_slots",
+): string => `vpass_slot_heads AS MATERIALIZED (
          SELECT slot.source_id, slot.unit_key, slot.statement_month, (
            SELECT ${CAPTURE_MS("page")}
            FROM fetch_artifacts page INDEXED BY idx_fetch_artifacts_statement_month
@@ -477,7 +483,7 @@ export const VPASS_STATEMENT_SNAPSHOT_CTES = `vpass_slot_heads AS MATERIALIZED (
            ORDER BY ${CAPTURE_MS("page")} DESC, page.id DESC
            LIMIT 1
          ) AS head_ms
-         FROM vpass_statement_slots slot
+         FROM ${slots} slot
        ), vpass_candidate_pages AS MATERIALIZED (
          SELECT run_page.id
          FROM (
@@ -523,6 +529,8 @@ export const VPASS_STATEMENT_SNAPSHOT_CTES = `vpass_slot_heads AS MATERIALIZED (
          FROM ranked_vpass_snapshots
          WHERE snapshot_rank = 1
        )`;
+
+export const VPASS_STATEMENT_SNAPSHOT_CTES = vpassStatementSnapshotCtes();
 
 /** The month an activity key names: `activity-YYYY-MM.html` or `activity-YYYY-MM-pN.html`. */
 const GLOBAL_PASS_MONTH = (alias: string): string => `substr(${alias}.artifact_key, 10, 7)`;
