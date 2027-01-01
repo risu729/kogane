@@ -998,7 +998,9 @@ source at its bound and refuses one cell more.
 
 ### Snapshot rules for published captures only (2027-01-01)
 
-Status: proposed
+Status: accepted (merged 2027-01-01 in
+[#2511](https://github.com/risu729/kogane/pull/2511)); its SQL is replaced by
+the next section, the rule stays
 
 More than half of that cost was one step: for a cell whose newest capture has
 no publication, the read looks for an older capture that is still current. It
@@ -1029,3 +1031,65 @@ and dropped. SQLite expands a CTE's whole text at every reference, so it took
 What remains is the walk over every stored capture to find each cell's newest
 one and, when a cell with an older publication is left, one ranking of the
 published captures of that cell's rule.
+
+In production the gain was small: 4.3 s and 3.4 million rows per statement. One
+of three reads at once was still refused.
+
+### Two statements: the newest captures, then the unpublished cells (2027-01-01)
+
+Status: proposed
+
+#### Context
+
+The estimates above came from a synthetic store whose time and rows did not
+follow production's. So the stages were timed on production itself, with
+aggregate counts only. Finding the newest captures took 1.9 s of the 4.3 s:
+
+| Stage, cumulative                     | Before | After  |
+| ------------------------------------- | ------ | ------ |
+| the sources' visible artifacts        | 0.42 s | 0.16 s |
+| with the parsers that name each       | 0.82 s | 0.34 s |
+| grouped by cell and run               | 1.74 s | 0.70 s |
+| the newest run of each of 1,124 cells | 1.90 s | 0.86 s |
+
+These probes leave out the current rule and shorten the period expressions, so
+the real statement takes somewhat longer. The rest of the 4.3 s was not timed by
+stage: it is the facts of the newest captures and the snapshot rules.
+
+#### Options considered
+
+1. **A table of cells kept by triggers or the Processor.** A read would no
+   longer grow with the history. It needs a migration, a backfill and a writer
+   that is right about visibility, parsers and rules. Still the way to go when
+   this read grows too heavy again.
+2. **Narrow every rule to the unpublished cells inside the one statement.**
+   Tried for #2511: SQLite expands a CTE's whole text at every reference, so it
+   cost more to compile than it saved.
+3. **Two statements (chosen).** What the first one finds is an argument of the
+   second, so nothing is expanded.
+
+#### Decision
+
+- `STATUS_CELLS_SQL` names each cell's newest capture and runs no snapshot rule.
+  It reads the artifacts of each visible run, so visibility is decided per run
+  and not per artifact; it groups them by cell and run instead of ranking every
+  one in a window; and its policy test no longer makes SQLite tell NULL from
+  false, which walked the whole policy list for each artifact.
+- `STATUS_CURRENT_CAPTURES_SQL` takes the unpublished cells by key and answers
+  the current capture of each. It composes the same rules. The container rules
+  get only the asked datasets, and the captures of their sources that state no
+  dataset, because a container can be one. It is not run when no cell is
+  unpublished.
+- The detail page and the account read keep their text.
+
+The two statements are not one snapshot. A parse published between them can
+give a cell a current capture newer than the one the first statement named; the
+view's other reads are separate statements too, and the next request agrees.
+
+#### Consequences
+
+On three variants of the synthetic store of 60,000 captures the cells are equal.
+Rows read on Miniflare's D1 fell from 2.7 and 3.9 million to 0.74 million for
+the first statement. In `bun:sqlite`, compiling included, the two statements
+take 0.37 s and at most 0.33 s, where the one took 0.8 to 1.2 s. The first still
+walks every stored capture once, so it grows with the store.

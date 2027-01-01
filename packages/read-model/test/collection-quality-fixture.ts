@@ -4,7 +4,17 @@
 // are the registered ids; every key, unit, run id and time is invented, and no
 // amount, merchant or provider text is written anywhere.
 import type { Database, SQLQueryBindings } from "bun:sqlite";
-import type { CellQualityRow, StatusCellRow } from "../src/collection-quality.ts";
+import {
+  needsCurrentCapture,
+  STATUS_CELLS_SQL,
+  STATUS_CURRENT_CAPTURES_SQL,
+  statusCellKeys,
+  withCurrentCaptures,
+  type CellQualityRow,
+  type StatusCellRow,
+  type StatusCurrentCaptureRow,
+  type StatusNewestRow,
+} from "../src/collection-quality.ts";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 
 const CLIENT = "synthetic-quality";
@@ -453,4 +463,14 @@ export function confirmedLink(
        'Synthetic','number-match','mf-connection-proof-v2',?,?,?,?)`,
     [unit, source, detail, direct.artifacts[0]!, JSON.stringify([ref]), time],
   );
+}
+
+/** The status view's cells of `sources`, read by its two statements as the application does. */
+export function statusCells(store: QualityStore, sources: readonly string[]): StatusCellRow[] {
+  const rows = store.all<StatusNewestRow>(STATUS_CELLS_SQL, [JSON.stringify(sources), 100_000]);
+  const asked = rows.filter(needsCurrentCapture);
+  const current = store.all<StatusCurrentCaptureRow>(STATUS_CURRENT_CAPTURES_SQL, [
+    statusCellKeys(asked),
+  ]);
+  return byCell(withCurrentCaptures(rows, asked, current));
 }
