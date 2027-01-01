@@ -121,7 +121,7 @@ not a postcheck (plan 11 §6, `services/app/src/health.ts`,
 | `status`       | `ok` (HTTP 200) or `degraded` (HTTP 503)                                                                                                                                                       |
 | `releaseSha`   | the commit the deploy stamped into `RELEASE_SHA`, or `""` outside a release                                                                                                                    |
 | `worker`       | `kogane-evidence-browser`                                                                                                                                                                      |
-| `core`         | `SELECT 1` against CORE, plus the applied migration file names in order                                                                                                                        |
+| `core`         | `SELECT 1` against CORE, plus the applied migration file names in order; an error in either, except a missing bookkeeping table, is `degraded`                                                 |
 | `read`         | the same for READ, with `required: true`. This deployment always requires READ. The retired `READ_PROJECTION_ENABLED` name is not read. A binding that does not answer is `degraded`           |
 | `data`         | one R2 `head` of the fixed key `health/release-marker`; `markerPresent` is reported, never required                                                                                            |
 | `capabilities` | this deployment's capability snapshot, the same object `/api/meta` serves                                                                                                                      |

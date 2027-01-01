@@ -151,7 +151,7 @@ export class World {
     this.calls = this.calls.filter((entry) => entry !== call);
     if (fate === "late") this.zombies.push(call);
     let value: unknown;
-    let error: unknown = new Error(`synthetic d1 ${fate}`);
+    let error: unknown = fate === "ok" ? undefined : new Error(`synthetic d1 ${fate}`);
     if (fate === "ok" || fate === "lost") {
       try {
         value = call.execute();
@@ -205,19 +205,23 @@ export class World {
     const send = (name: string, binds: unknown, execute: () => unknown) =>
       this.event(owner, name, execute, binds);
     const one = (sql: string, values: unknown[]) => {
-      // A statement that names the time is compiled for it; the rest are reused.
-      const timed = sql.includes("'now'");
-      const now = new REAL.Date(this.nowMs).toISOString().replace("T", " ").replace("Z", "");
-      const statement = timed
-        ? this.sqlite.prepare(sql.replaceAll("'now'", `'${now}'`))
-        : this.sqlite.query(sql);
-      try {
-        if (/^\s*SELECT/iu.test(sql))
-          return { results: statement.all(...(values as never[])), meta: { changes: 0 } };
-        return { results: [], meta: { changes: statement.run(...(values as never[])).changes } };
-      } finally {
-        if (timed) statement.finalize();
+      // Replays revisit the same instants. Use the connection's bounded cache
+      // after substituting D1's clock at execution, even for a late write.
+      let query = sql;
+      if (sql.includes("'now'")) {
+        const now = new REAL.Date(this.nowMs).toISOString().replace("T", " ").replace("Z", "");
+        query = sql.replaceAll("'now'", `'${now}'`);
       }
+      const statement = this.sqlite.query(query);
+      // Bun keeps the previous bindings when called without arguments. Give
+      // every unbound parameter SQLite's initial NULL on a fresh D1 call.
+      const args =
+        values.length === 0 && statement.paramsCount > 0
+          ? Array<null>(statement.paramsCount).fill(null)
+          : values;
+      if (/^\s*SELECT/iu.test(sql))
+        return { results: statement.all(...(args as never[])), meta: { changes: 0 } };
+      return { results: [], meta: { changes: statement.run(...(args as never[])).changes } };
     };
     const prepare = (sql: string, values: unknown[] = []): Record<string, unknown> => ({
       sql,

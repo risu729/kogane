@@ -35,9 +35,9 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install the pinned Node interpreter
-        uses: jdx/mise-action@v5.8.0
+        uses: jdx/mise-action@v5.9.0
         with:
-          version: 2026.12.21
+          version: 2026.12.23
           cache: false
         env:
           MISE_ENABLE_TOOLS: node

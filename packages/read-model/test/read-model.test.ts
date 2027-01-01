@@ -480,8 +480,18 @@ describe("named concepts in the final SQL", () => {
     expect(unitParseable.policyPredicate("f", "fa")).toBe(
       active.slice(active.indexOf(" AND (") + 5),
     );
-    for (const name of ["transactions", "latestBalances", "positions", "positionValuations"])
+    for (const name of ["latestBalances", "positions", "positionValuations"])
       expect(texts[name], name).toContain(active);
+    // Transactions starts from the publications, so a parse without one is not
+    // reached, and applies the same eligibility to each capture (ADR 0129).
+    expect(texts["transactions"]).toContain(
+      `FROM transaction_parses published
+         CROSS JOIN parse_runs p ON p.id = published.parse_run_id
+         CROSS JOIN observation_fetch_artifacts fa ON fa.id = p.fetch_artifact_id
+         CROSS JOIN observation_fetch_runs f ON f.id = fa.fetch_run_id
+         WHERE ${unitParseable.policyPredicate("f", "fa")}
+           AND p.parser_name <> 'sony-bank-history-json'`,
+    );
     for (const name of ["latestBalances", "positions", "positionValuations"]) {
       expect(texts[name], name).toContain(completeSnapshotCandidates.ctes);
       expect(texts[name], name).toContain(completeSnapshotCandidates.currentMember);
@@ -970,8 +980,15 @@ describe("named concepts in the final SQL", () => {
 
   test("the publication gate decides every current read and every recorded read", () => {
     // Current lists: the projection, never the legacy pointer rule.
+    // Transactions reads no parse but the ones the pointers name.
+    expect(texts["transactions"]).toContain(
+      `transaction_parses AS MATERIALIZED (
+         SELECT published.parse_run_id
+         FROM ${publishedParses.relation} published`,
+    );
     for (const name of ["transactions", "latestBalances", "positions", "positionValuations"]) {
-      expect(texts[name], name).toContain(publishedParses.predicate("p"));
+      if (name !== "transactions")
+        expect(texts[name], name).toContain(publishedParses.predicate("p"));
       expect(texts[name], name).not.toContain(legacyPublishedParses.predicate("p"));
     }
     // Recorded reads: an ok run that is neither published nor superseded (a
@@ -998,14 +1015,15 @@ describe("named concepts in the final SQL", () => {
 });
 
 describe("typed scope, ordering and paging", () => {
-  test("filters apply after ranking and before ordering and paging", () => {
+  test("filters apply after ranking and before ordering and paging, a source before both", () => {
     const page = sql.transactionsSql(
       { source: "s", account: "a", from: "2026-01-01", to: "2026-01-31", q: "cafe" },
       10,
     );
     expect(page.sql).toMatch(
-      /WHERE rank_in_identity = 1\)\s+WHERE source_id = \? AND source_account = \? AND date\(substr\(as_of,1,10\), '\+0 days'\) = substr\(as_of,1,10\) AND substr\(as_of,1,10\) >= \? AND substr\(as_of,1,10\) <= \? AND \(instr\(lower\(coalesce\(description,''\)\), lower\(\?\)\) > 0 OR .*\)\s+ORDER BY COALESCE\(as_of, ''\) DESC, id DESC LIMIT 501 OFFSET \?$/s,
+      /WHERE rank_in_identity = 1\)\s+WHERE source_account = \? AND date\(substr\(as_of,1,10\), '\+0 days'\) = substr\(as_of,1,10\) AND substr\(as_of,1,10\) >= \? AND substr\(as_of,1,10\) <= \? AND \(instr\(lower\(coalesce\(description,''\)\), lower\(\?\)\) > 0 OR .*\)\s+ORDER BY COALESCE\(as_of, ''\) DESC, id DESC LIMIT 501 OFFSET \?$/s,
     );
+    expect(page.sql.match(/fa\.source_id = \?/gu)).toHaveLength(1);
     expect(page.args).toEqual([
       "s",
       "a",

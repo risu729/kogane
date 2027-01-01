@@ -922,3 +922,346 @@ at its end are lost without a word.
   route, the agent route and `/mcp`, their refusals, the audit record and the
   size.
 - `apps/web/test/collection-quality.browser.test.ts`: the page asks for `full`.
+
+## Amendment 2027-01-01: the status view reads every source in one statement
+
+Status: accepted (merged 2027-01-01 in
+[#2507](https://github.com/risu729/kogane/pull/2507))
+
+### Context
+
+From 07:02 to 07:43 UTC on 2027-01-01 every status request failed with
+`catalogue_read_failed`, class `overloaded`, on both of its attempts. The
+request ran `STATUS_CELLS_SQL` once per source, 19 times in a row. Run one at a
+time with a pause between them, through the D1 query API, the statements of the
+12 largest sources all succeeded: 0.2 to 1.2 s each, 5.9 s in total. D1's own
+metrics hold about nine successful statements per failed attempt. So no single
+statement fails; the sum does. This fits D1's refusal "Too many resources
+consumed within a 10 second window"
+([D1 errors](https://developers.cloudflare.com/d1/observability/debug-d1/)).
+The refusal's own text is not in the logs, so that is an inference.
+
+A source with 4 cells took 0.2 s, as did every other small one: D1 compiles the
+60 KB text on every call, which is over 3 s of the total for 19 sources. The
+rest grows with the stored captures. The
+[2026-12-21 decision](#status-cell-reads-2026-12-21) made each statement
+cheaper and kept one per source.
+
+### Options considered
+
+1. **Retry more, or wait between the sources.** The load stays, and the answer
+   takes longer than a client waits.
+2. **Keep the answer in a table the Processor maintains.** A read then costs
+   nothing, but a scheduled lane has to keep every cell state right. That is
+   the way to go if this read grows too heavy again.
+3. **One statement for every source (chosen).** It compiles once and returns
+   the same cells.
+
+### Decision
+
+- `STATUS_CELLS_SQL` takes a JSON array of source ids and a row limit. Every
+  cell key, producer and unit-only row is keyed by its source as well, because
+  one producer can serve several sources. The cell page and the account read
+  keep their text.
+- The text is cheaper with the same result. The policy test of a cell's rule
+  looks up two sets built once instead of walking the policy list for each
+  capture. An unpublished cell no parser names skips the current lookup, which
+  could only answer none. The content hash is read for the newest captures
+  only, and the list of cells to look up is no longer materialized.
+- The bound stays 2,000 cells per source. The row limit is 2,000 times the
+  number of sources plus one, so an answer cut at the limit always holds a
+  source above its bound, which is refused.
+- The view's small reads (provider links, usage checks) run before this one, so
+  they are not refused because of it.
+
+### Consequences
+
+On a synthetic store of 60,000 captures in 12 sources (`bun:sqlite`), the
+statements took 1.2 s one per source and 0.7 s as one, with equal rows. On
+Miniflare's D1, with 15,840 captures in 12 sources, rows read fell from 3.48
+million to 1.02 million and the time from 1.7 s to 0.7 s. The statement still
+reads the whole history of its sources, so it grows with the store.
+
+In production the view answered again, but each statement took 4.7 s and read
+4.3 million rows, so two at once still met D1's refusal. The next section is
+what that led to.
+
+### Verification
+
+The frozen cell page stays the oracle: on the 90-day store and on the 24 random
+stores, the statement over every source at once returns the cells of each
+source's frozen pages. Two pairs of sources in the random stores share their
+datasets, parsers and units, and one test gives two sources the same unit with
+no file, so a key that loses its source fails them. The plan check runs it with
+two sources. The application test checks that the view issues it once, accepts a
+source at its bound and refuses one cell more.
+
+### Snapshot rules for published captures only (2027-01-01)
+
+Status: accepted (merged 2027-01-01 in
+[#2511](https://github.com/risu729/kogane/pull/2511)); its SQL is replaced by
+the next section, the rule stays
+
+More than half of that cost was one step: for a cell whose newest capture has
+no publication, the read looks for an older capture that is still current. It
+ran the cell's snapshot rule for every such cell. Cells that were never
+published, such as the months of a closed card, are always among them, and
+their rule walked the whole stored history to find nothing. The synthetic store
+above had no such cell, which is why it did not show this.
+
+Every snapshot rule counts published captures only. So the read first keeps the
+captures of those cells that are published (`cq_gap_captures`), and only then
+asks the rules about them:
+
+- a cell that was never published reaches no rule;
+- the Vpass rule ranks only the card-months that are left. Its text takes the
+  card-months as an argument; every other read still passes all of them.
+
+The cells are the same. Two variants of the synthetic store show the effect in
+`bun:sqlite`, compiling included. Where some units were never published, the
+statement went from 2.0 s to 0.8 s. Where the newest Vpass, MyJCB, MoneyForward
+and SBI Securities captures failed after earlier ones were published, it went
+from 2.1 s to 1.2 s. Where every newest capture is published it is a little
+slower, because the longer text takes 50 ms to compile instead of 30 ms.
+
+Ranking only the sources that are left in the container rules as well was tried
+and dropped. SQLite expands a CTE's whole text at every reference, so it took
+140 ms to compile and was slower in every variant.
+
+What remains is the walk over every stored capture to find each cell's newest
+one and, when a cell with an older publication is left, one ranking of the
+published captures of that cell's rule.
+
+In production the gain was small: 4.3 s and 3.4 million rows per statement. One
+of three reads at once was still refused.
+
+### Two statements: the newest captures, then the unpublished cells (2027-01-01)
+
+Status: accepted (merged 2027-01-01 in
+[#2514](https://github.com/risu729/kogane/pull/2514)); the next section replaces
+what the first statement walks and which cells the second is asked about
+
+#### Context
+
+The estimates above came from a synthetic store whose time and rows did not
+follow production's. So the stages were timed on production itself, with
+aggregate counts only. Finding the newest captures took 1.9 s of the 4.3 s:
+
+| Stage, cumulative                     | Before | After  |
+| ------------------------------------- | ------ | ------ |
+| the sources' visible artifacts        | 0.42 s | 0.16 s |
+| with the parsers that name each       | 0.82 s | 0.34 s |
+| grouped by cell and run               | 1.74 s | 0.70 s |
+| the newest run of each of 1,124 cells | 1.90 s | 0.86 s |
+
+These probes leave out the current rule and shorten the period expressions, so
+the real statement takes somewhat longer. The rest of the 4.3 s was not timed by
+stage: it is the facts of the newest captures and the snapshot rules.
+
+#### Options considered
+
+1. **A table of cells kept by triggers or the Processor.** A read would no
+   longer grow with the history. It needs a migration, a backfill and a writer
+   that is right about visibility, parsers and rules. Still the way to go when
+   this read grows too heavy again.
+2. **Narrow every rule to the unpublished cells inside the one statement.**
+   Tried for #2511: SQLite expands a CTE's whole text at every reference, so it
+   cost more to compile than it saved.
+3. **Two statements (chosen).** What the first one finds is an argument of the
+   second, so nothing is expanded.
+
+#### Decision
+
+- `STATUS_CELLS_SQL` names each cell's newest capture and runs no snapshot rule.
+  It reads the artifacts of each visible run, so visibility is decided per run
+  and not per artifact; it groups them by cell and run instead of ranking every
+  one in a window; and its policy test no longer makes SQLite tell NULL from
+  false, which walked the whole policy list for each artifact.
+- `STATUS_CURRENT_CAPTURES_SQL` takes the unpublished cells by key and answers
+  the current capture of each. It composes the same rules. The container rules
+  get only the asked datasets, and the captures of their sources that state no
+  dataset, because a container can be one. It is not run when no cell is
+  unpublished.
+- The detail page and the account read keep their text.
+
+The two statements are not one snapshot. A parse published between them can
+give a cell a current capture newer than the one the first statement named; the
+view's other reads are separate statements too, and the next request agrees.
+
+#### Consequences
+
+The cells are equal on every store compared. Rows read and time on Miniflare's
+D1, 60,000 captures in the first three stores and 20,700 in the last:
+
+| Newest captures                              | One statement  | First          | Second         |
+| -------------------------------------------- | -------------- | -------------- | -------------- |
+| all published                                | 2.69 M, 0.78 s | 0.79 M, 0.36 s | not run        |
+| 19 cells failed, 1 with an older parse       | 2.75 M, 0.87 s | 0.79 M, 0.35 s | 0.15 M, 0.05 s |
+| 18 cells failed, 6 with an older parse       | 3.87 M, 1.25 s | 0.79 M, 0.36 s | 0.97 M, 0.31 s |
+| every MyJCB ledger and Vpass page for 3 days | 1.21 M, 0.89 s | 0.30 M, 0.28 s | 1.01 M, 0.99 s |
+
+In the last one the two together cost more than the one did: when whole parsers
+fail, the rules rank nearly all the history they ranked before. The first
+statement still walks every stored capture once, so it grows with the store.
+
+In production a lone read took 6.0 s, and three at once were all refused. The
+first statement took 2.2 s to reach the newest captures: the current rule and
+the full period expressions, which the probes above left out, cost more than the
+rest of the walk.
+
+#### Verification
+
+`collection-quality-status-random.test.ts` compares the two statements with the
+detail page on random stores of the shapes the differential test has not:
+several files in a cell, several parsers and versions, excluded runs, files with
+their own time, unadopted parses, and the rules that read metadata, containers
+or unit aliases. Ties, a partly published run and a container stored without its
+dataset have their own cases. The application test checks that an older
+publication reaches `newestParsedCapture`. The order of a cell's failure codes
+can differ from the detail page's; the view only tests which are there.
+
+### Start from the unpublished captures (2027-01-01)
+
+Status: accepted (merged 2027-01-01 in
+[#2516](https://github.com/risu729/kogane/pull/2516)); the next section splits
+the first statement
+
+#### Context
+
+The view lists the datasets that do not publish. Of a published cell it uses one
+fact: when its newest capture was taken, and of those only the newest in each
+dataset. Yet the read grouped all 64,219 stored artifacts into 1,846 newest ones
+to answer about some 200 unpublished cells. It then asked the snapshot rules
+about every one of those with a parser, though only one had ever been published.
+
+#### Options considered
+
+1. **A table of cells kept by triggers or the Processor.** Still possible, and
+   still the only form that does not grow. The writer has to be right about
+   visibility, parsers and rules, and this read no longer needs it.
+2. **Keep the answer for a minute, and share it between requests.** It hides
+   simultaneous reads, but a lone one stays as slow and keeps growing.
+3. **Start from the artifacts without a publication (chosen).** There are 7,709
+   with a dataset, and finding them took 0.25 s.
+
+#### Decision
+
+- `STATUS_CELLS_SQL` returns only cells with a dataset whose newest capture has
+  no publication. It finds the artifacts no parser published, or that lack a
+  publication by a parser a job or a recorded parse names. Only their slots
+  (dataset, unit, period and state) can hold such a cell, so only the captures
+  of those slots are grouped.
+- Every artifact of the other slots is published by each parser that names it.
+  The newest of them, and of the published cells in the grouped slots, is the
+  dataset's newest published time. It is returned with each of the dataset's
+  cells as `dataset_published_at`.
+- `STATUS_CURRENT_CAPTURES_SQL` is asked only about cells with an older
+  published capture (`ever_published`). The rules count nothing else.
+- Cells without a dataset and units with no file are no longer returned. The
+  view only counted them, towards the limit of 2,000 cells for a source, which
+  now counts unpublished cells.
+
+The answer of the view does not change, except that a source with more than
+2,000 published cells is no longer refused.
+
+#### Consequences
+
+Timed on production with aggregate counts only, before the change was merged:
+
+| Stage, cumulative                   | Before      | After  |
+| ----------------------------------- | ----------- | ------ |
+| the artifacts to group              | 0.35 s      | 0.51 s |
+| grouped by cell and run             | 1.99 s      | 0.96 s |
+| the newest artifacts of the cells   | 2.19 s      | 1.38 s |
+| cells given to the second statement | not counted | 1      |
+
+The last step of the first statement built an index over every grouped artifact.
+It now gets only the runs it needs, which was not timed. A failure
+opens the slots of its files, so the gain shrinks with the number of failures.
+In `bun:sqlite` with 44,400 artifacts, both statements together took:
+
+| Newest captures                        | Before | After  |
+| -------------------------------------- | ------ | ------ |
+| all published                          | 0.36 s | 0.10 s |
+| one parser failing for three days      | 0.65 s | 0.61 s |
+| every source failing on its newest day | 1.14 s | 1.32 s |
+
+The read still grows with the store, because every artifact is checked for
+a publication.
+
+After the release a lone read took 5.8 s, and of three at once one answered and
+two were refused. D1's own metrics for those: the first statement 2.16 s and
+1.13 million rows, the second 0.26 s and 2,900 rows.
+
+#### Verification
+
+The frozen cell page stays the oracle. On every store of the differential and
+the random tests, the rows equal the detail page's cells that have a dataset and
+no publication, and `dataset_published_at` equals the newest capture of the
+dataset's published cells. The application tests check that a unit no parser
+named is listed once another unit of its dataset was published, and that a cell
+never published is not looked up.
+
+### Ask for the facts of the unpublished cells separately (2027-01-01)
+
+Status: accepted (merged 2027-01-01 in
+[#2521](https://github.com/risu729/kogane/pull/2521))
+
+#### Context
+
+The first statement took 2.16 s on production, while a probe of the same walk,
+without the facts of the cells it finds, took 1.4 s. The second one reads 2,900
+rows in 0.26 s, so nearly all of that is compiling its 65,000 characters. D1
+compiles a statement on every call, and SQLite expands a CTE's whole text at
+every reference. On an empty store in `bun:sqlite` the first statement took 48
+ms and the second 18 ms, and the facts were 29 ms of the 48: they name the cells
+several times, and each time the whole walk was compiled again.
+
+#### Options considered
+
+1. **Share one answer between simultaneous requests.** Worker isolates do not
+   share memory, so it needs a stored answer with an age, and a lone read stays
+   as slow.
+2. **Give the cells to a statement of their own (chosen).** It is what the
+   current captures already do.
+
+#### Decision
+
+- `STATUS_WAITING_CELLS_SQL` replaces `STATUS_CELLS_SQL`. It returns the
+  unpublished cells with the ids of their newest capture's artifacts.
+- `STATUS_CELL_FACTS_SQL` takes those cells and answers their parse states,
+  failure codes and unit outcome, by the same text as the detail page. It is not
+  run when no cell is unpublished.
+- The first statement numbers the slots and groups by the number, instead of by
+  the six columns of a slot.
+
+The statements are not one snapshot, so a write between the first two can show
+in one answer, until the next request:
+
+- A cell published meanwhile is left out, and its capture counts as its
+  dataset's newest published one, as in the next answer.
+- A cell whose run is excluded meanwhile is left out, although the next answer
+  may list its older capture. Excluding a run is a rare operator action.
+- A cell whose source has a newer run meanwhile can say `not_in_latest_run`.
+
+The cells are one bound value, which D1 limits to 2 MB: about 10,000 unpublished
+cells in all. Production has some 200.
+
+#### Consequences
+
+One more call to D1, which is about as long as the trip to the database. On an
+empty store the first statement takes 19 ms and the facts 1 ms. The facts of
+2,000 failed cells took 31 ms in `bun:sqlite`.
+
+After the release, D1's metrics gave the first statement 0.90 s on average, from
+2.16 s, with the same 1.1 million rows. The facts took 0.07 s and the current
+captures 0.17 s. Two lone reads took 5.4 s and 4.1 s, most of it outside these
+statements. Three rounds of three reads at once all answered; one of the nine
+was refused first and answered on the route's own repeat. So more reads at once
+can still be refused, and the time still grows with the store. A maintained
+table of cells remains the next step if that returns.
+
+#### Verification
+
+The same oracle as above, on 400 random stores. An application test publishes a
+cell between the statements. A plan test checks that the facts are read by key.

@@ -77,7 +77,7 @@ test("each connection's run publishes its own source only", async () => {
       .all(),
   ).toEqual([
     { parser_name: "ponta-balance", parser_version: "1.0.0" },
-    { parser_name: "recruit-point-balances", parser_version: "1.0.0" },
+    { parser_name: "recruit-point-balances", parser_version: "1.0.1" },
   ]);
   expect(await latest("recruit-point")).toHaveLength(6);
   expect(await latest("ponta")).toHaveLength(1);

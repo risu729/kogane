@@ -6,7 +6,7 @@ import worker from "../src/worker";
 import { queryEconomicRowReadiness } from "../../../packages/application/src/query/economic-row-readiness.ts";
 import { d1Executor } from "../../../packages/read-model/src/d1.ts";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 import { economicReadinessRequest } from "../src/economic-readiness-api";
 import { validEconomicReadinessResult } from "../../../packages/observation-shared/src/economic-readiness-contract.ts";
 
@@ -58,7 +58,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 async function send(mcp: boolean, body: unknown, authenticated = true) {
   const headers: Record<string, string> = mcp
-    ? { ...MCP_CLIENT_HEADERS, "mcp-protocol-version": "2025-11-25" }
+    ? mcpHeaders(body)
     : { "content-type": "application/json" };
   if (authenticated)
     headers["cf-access-jwt-assertion"] = await new SignJWT({ type: "app" })
@@ -73,7 +73,7 @@ async function send(mcp: boolean, body: unknown, authenticated = true) {
     new Request(`https://fixture.test${mcp ? "/mcp" : "/api/agent/v1/economic-readiness.read"}`, {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: mcp ? mcpBody(body) : JSON.stringify(body),
     }),
     {
       ...env,

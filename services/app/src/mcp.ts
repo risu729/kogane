@@ -1,10 +1,10 @@
 // The MCP adapter: the published tool definitions, and one function that
 // serves a POST to `/mcp` through the official MCP TypeScript SDK
 // (`@modelcontextprotocol/server`, ADR 0047). The SDK owns the protocol —
-// the initialize-based revisions (2025-11-25 and earlier) and the stateless
-// 2026-07-28 revision, version negotiation, JSON-RPC framing, notifications,
-// the MCP-Protocol-Version and Content-Type rules. This file owns nothing but
-// what this deployment publishes and how a tool call reaches `callTool`.
+// the stateless 2026-07-28 revision, the refusal of every older one, JSON-RPC
+// framing, notifications, the MCP-Protocol-Version and Content-Type rules.
+// This file owns nothing but what this deployment publishes and how a tool
+// call reaches `callTool`.
 //
 // The MCP layer is a transport. It does not authenticate (the Access gate
 // already ran), it does not authorise (the grant already resolved), and it
@@ -18,16 +18,13 @@
 // URL, a host, a table name, an ordering or SQL text.
 import {
   createMcpHandler,
-  isLegacyRequest,
   type JSONRPCRequest,
   ProtocolError,
   ProtocolErrorCode,
   readRequestBody,
-  type RequestId,
   type Result,
   Server,
   type ServerContext,
-  WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import {
   MAX_QUERY_LIMIT,
@@ -322,10 +319,8 @@ function querySpecSchema(): Record<string, unknown> {
 
 type PublishedTools = readonly { name: string }[] | (() => Promise<readonly { name: string }[]>);
 type Dispatch = (name: string, body: unknown) => Promise<ToolResult | null>;
-/** The arguments a call runs with, from the SDK's id, tool name and arguments. */
+/** The arguments a call runs with, from the SDK's arguments. */
 type SentArguments = (
-  id: RequestId,
-  name: string,
   parsed: Record<string, unknown> | undefined,
 ) => Promise<Record<string, unknown> | undefined>;
 
@@ -351,59 +346,40 @@ function withoutProto(args: unknown): string | undefined {
  * `tools/call` handler asks, which is after the SDK accepted the body as JSON
  * within `MAX_REQUEST_BYTES`.
  *
- * A call's sent arguments are those of a `tools/call` message with the same
- * id and tool name whose keys and values, without a top-level `__proto__`,
- * are the SDK's arguments. When such a message's arguments have an own
- * `__proto__` key, the call runs with them, so the only difference from the
- * SDK's is that key, and the tool refuses it as any unknown key. A batch that
- * repeats an id and a name runs each call with its own arguments, and a call
- * that cannot be told from one with a `__proto__` key is refused with it.
- * Every other call keeps the SDK's arguments.
+ * A POST carries one message (the SDK refuses a batch), so the call's sent
+ * arguments are that message's. When they have an own `__proto__` key, the
+ * call runs with them, so the only difference from the SDK's is that key, and
+ * the tool refuses it as any unknown key. Every other call keeps the SDK's
+ * arguments.
  *
- * It fails closed: a copy that cannot be read or parsed, an id that is not a
- * JSON-RPC one, or a call that no sent message matches (the SDK's view and
- * this copy disagree) throws, and the call is answered `internal_error`
- * rather than run as if a key were absent.
+ * It fails closed: a copy that cannot be read or parsed, or whose arguments
+ * without a top-level `__proto__` are not the SDK's (the SDK's view and this
+ * copy disagree) throws, and the call is answered `internal_error` rather than
+ * run as if a key were absent.
  */
 function sentArgumentsOf(copy: Request): { sent: SentArguments; release: () => void } {
-  let body: Promise<unknown> | undefined;
+  let asked = false;
   let released = false;
-  const read = async (): Promise<unknown> => {
-    if (released) throw new Error("mcp_sent_body_released");
-    const outcome = await readRequestBody(copy, MAX_REQUEST_BYTES);
-    if (outcome.tooLarge) throw new Error("mcp_sent_body_too_large");
-    return JSON.parse(outcome.text) as unknown;
-  };
   return {
-    sent: async (id, name, parsed) => {
-      if (typeof id !== "string" && typeof id !== "number") throw new Error("mcp_sent_id_invalid");
-      const messages = await (body ??= read());
-      const expected = withoutProto(parsed);
-      let matched = false;
-      for (const message of Array.isArray(messages) ? messages : [messages]) {
-        if (!isRecord(message) || message["method"] !== "tools/call" || message["id"] !== id)
-          continue;
-        const params = message["params"];
-        if (!isRecord(params) || params["name"] !== name) continue;
-        const args = params["arguments"];
-        if (withoutProto(args) !== expected) continue;
-        if (isRecord(args) && Object.hasOwn(args, "__proto__")) return args;
-        matched = true;
-      }
-      if (!matched) throw new Error("mcp_sent_call_unmatched");
-      return parsed;
+    sent: async (parsed) => {
+      if (released) throw new Error("mcp_sent_body_released");
+      asked = true;
+      const outcome = await readRequestBody(copy, MAX_REQUEST_BYTES);
+      if (outcome.tooLarge) throw new Error("mcp_sent_body_too_large");
+      const message = JSON.parse(outcome.text) as unknown;
+      const params = isRecord(message) ? message["params"] : undefined;
+      const args = isRecord(params) ? params["arguments"] : undefined;
+      if (withoutProto(args) !== withoutProto(parsed)) throw new Error("mcp_sent_call_unmatched");
+      return isRecord(args) && Object.hasOwn(args, "__proto__") ? args : parsed;
     },
     // A copy nobody asked for is cancelled, so its buffered half of the body
     // is not held to the end of the request; a later ask then fails closed.
     release: () => {
       released = true;
-      if (body === undefined) void copy.body?.cancel().catch(() => undefined);
+      if (!asked) void copy.body?.cancel().catch(() => undefined);
     },
   };
 }
-
-/** The methods whose malformed params are answered `-32602 invalid_params` (issue #1628). */
-const CLOSED_PARAMS_METHODS: ReadonlySet<string> = new Set(["initialize", "tools/list"]);
 
 type RequestHandler = (request: JSONRPCRequest, ctx: ServerContext) => Promise<Result>;
 
@@ -411,10 +387,9 @@ type RequestHandler = (request: JSONRPCRequest, ctx: ServerContext) => Promise<R
  * Whether a handler's failure is the SDK's own check of the request's params.
  * The SDK checks a spec method's params with its wire schema before the
  * handler runs, and throws a plain `Error` whose message is the validator's
- * issue list; it answers that `-32603` with the list as the message. Neither
- * handler these methods run throws a plain `Error`: `tools/list` here clones a
- * fixed list or asks a function whose failure is a `ProtocolError`
- * (`contained`), and the SDK's `initialize` reads the checked params. An
+ * issue list; it answers that `-32603` with the list as the message. The
+ * `tools/list` handler throws no plain `Error` itself: it clones a fixed list
+ * or asks a function whose failure is a `ProtocolError` (`contained`). An
  * invalid-params `ProtocolError` is taken as such a check too, should a later
  * SDK throw that instead.
  */
@@ -424,18 +399,17 @@ function isParamsCheck(error: unknown): boolean {
 }
 
 /**
- * The SDK server with one change: malformed params of `initialize` and
- * `tools/list` are JSON-RPC `-32602` with the closed message `invalid_params`,
- * not `-32603` with the validator's text. `_wrapHandler` is the SDK's hook for
- * a subclass to wrap every registered handler, `initialize`'s included, which
- * the SDK registers itself, so the 3-argument `setRequestHandler` form (which
- * would answer `-32602` with the validator's text in its message) is not
- * needed.
+ * The SDK server with one change: malformed params of `tools/list` are
+ * JSON-RPC `-32602` with the closed message `invalid_params`, not `-32603`
+ * with the validator's text (issue #1628). `_wrapHandler` is the SDK's hook
+ * for a subclass to wrap a registered handler; the 3-argument
+ * `setRequestHandler` form would answer `-32602` with the validator's text in
+ * its message.
  */
 class KoganeServer extends Server {
   protected override _wrapHandler(method: string, handler: RequestHandler): RequestHandler {
     const wrapped = super._wrapHandler(method, handler);
-    if (!CLOSED_PARAMS_METHODS.has(method)) return wrapped;
+    if (method !== "tools/list") return wrapped;
     return async (request, ctx) => {
       try {
         return await wrapped(request, ctx);
@@ -451,7 +425,7 @@ class KoganeServer extends Server {
 /**
  * One SDK server for one request. It declares the tools capability and
  * answers exactly `tools/list` and `tools/call`; every other method is the
- * SDK's (`initialize`, `ping`, `server/discover`, notifications) or its
+ * SDK's (`server/discover`, `subscriptions/listen`, notifications) or its
  * `-32601`. `tools/list` answers the whole list as one page: a `cursor` it is
  * sent is ignored.
  */
@@ -465,12 +439,9 @@ function serverFor(run: Dispatch, tools: PublishedTools, sent: SentArguments): S
     // carries them as they are.
     tools: structuredClone(typeof tools === "function" ? await tools() : tools) as never,
   }));
-  server.setRequestHandler("tools/call", async (request, ctx) => {
+  server.setRequestHandler("tools/call", async (request) => {
     const { name } = request.params;
-    const outcome = await run(
-      name,
-      (await sent(ctx.mcpReq.id, name, request.params.arguments)) ?? {},
-    );
+    const outcome = await run(name, (await sent(request.params.arguments)) ?? {});
     // A name the dispatcher does not know is a protocol error, not a tool's.
     if (outcome === null) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "unknown_tool");
     return {
@@ -489,14 +460,15 @@ function serverFor(run: Dispatch, tools: PublishedTools, sent: SentArguments): S
 /**
  * Serve one POST to `/mcp` through the SDK.
  *
- * A request of an initialize-based revision is answered by the SDK's
- * stateless Streamable HTTP transport with a JSON response (no session, no
- * SSE); a request of the stateless 2026-07-28 revision by `createMcpHandler`
- * in its default response mode, which answers one JSON object because no
- * handler here sends anything before its result (the explicit `json` mode
- * would only add a free-text `console.warn` to every request's log). Both use
- * the same server definition, so the two eras publish and dispatch
- * identically. The body bound is the agent API's (`MAX_REQUEST_BYTES`).
+ * Only the stateless 2026-07-28 revision is served (ADR 0047, amendment of
+ * 2027-01-01), by `createMcpHandler` in its default response mode, which
+ * answers one JSON object because no handler here sends anything before its
+ * result (the explicit `json` mode would only add a free-text `console.warn`
+ * to every request's log). Only the SDK's own `subscriptions/listen`, which
+ * has nothing to announce here, is answered as a short event stream. A request
+ * of an initialize-based revision is refused `400` with the served revision;
+ * its notification is accepted and dropped. The body bound is the agent API's
+ * (`MAX_REQUEST_BYTES`).
  *
  * An exception from the dispatcher or the tool list is not the SDK's to
  * answer: it would put the exception's message into a JSON-RPC error with
@@ -544,18 +516,22 @@ export async function handleMcp(
     serverFor(
       (name, body) => contained(() => run(name, body)),
       typeof tools === "function" ? () => contained(tools) : tools,
-      (id, name, parsed) => contained(() => sent(id, name, parsed)),
+      (parsed) => contained(() => sent(parsed)),
     );
+  const handler = createMcpHandler(factory, {
+    legacy: "reject",
+    maxRequestBodySize: MAX_REQUEST_BYTES,
+  });
   let response: Response;
   try {
-    response = await serve(request, factory);
-    // The SDK answers a batch once per id, so a batch that repeats an id is
-    // answered as soon as one of its calls is; the others still run, and a
-    // tool records its call, so the response waits for every call it started.
+    response = await handler.fetch(request);
+    // The SDK answers a request whose client disconnects at once; its call
+    // still runs, and a tool records its call, so the response waits for it.
     for (let settled = 0; settled < started.length; settled = started.length)
       await Promise.all(started.slice(settled));
   } finally {
     release();
+    await handler.close();
   }
   if (failure !== undefined) throw failure.error;
   return response;
@@ -571,51 +547,14 @@ const LOGGED_REVISIONS = [
   "2026-07-28",
 ] as const;
 
-/** What the request log says of one `/mcp` request's protocol: closed values only. */
-interface McpLogFields {
-  /** Which of the two paths of `serve` answered it. */
-  mcpEra: "legacy" | "stateless";
-  /** Its `MCP-Protocol-Version` header; `none` without one, as an `initialize` usually is. */
-  mcpVersion: (typeof LOGGED_REVISIONS)[number] | "none" | "other";
-}
-const logged = new WeakMap<Request, McpLogFields>();
-
-/** The protocol fields of a `/mcp` request that reached the SDK; nothing on any other request. */
-export function mcpLogFields(request: Request): McpLogFields | Record<string, never> {
-  return logged.get(request) ?? {};
-}
-
-async function serve(request: Request, factory: () => Server): Promise<Response> {
-  const legacy = await isLegacyRequest(request, undefined, {
-    maxRequestBodySize: MAX_REQUEST_BYTES,
-  });
+/**
+ * What the request log says of a `/mcp` request's `MCP-Protocol-Version`
+ * header: a closed value, `none` without the header (an `initialize` usually
+ * has none), so a refused older client shows in the log (#2142).
+ */
+export function loggedRevision(
+  request: Request,
+): (typeof LOGGED_REVISIONS)[number] | "none" | "other" {
   const header = request.headers.get("mcp-protocol-version");
-  logged.set(request, {
-    mcpEra: legacy ? "legacy" : "stateless",
-    mcpVersion:
-      header === null ? "none" : (LOGGED_REVISIONS.find((known) => known === header) ?? "other"),
-  });
-  if (legacy) {
-    const server = factory();
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-      maxRequestBodySize: MAX_REQUEST_BYTES,
-    });
-    await server.connect(transport);
-    try {
-      return await transport.handleRequest(request);
-    } finally {
-      await server.close();
-    }
-  }
-  const modern = createMcpHandler(factory, {
-    legacy: "reject",
-    maxRequestBodySize: MAX_REQUEST_BYTES,
-  });
-  try {
-    return await modern.fetch(request);
-  } finally {
-    await modern.close();
-  }
+  return header === null ? "none" : (LOGGED_REVISIONS.find((known) => known === header) ?? "other");
 }

@@ -19,7 +19,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import worker from "../src/worker";
 import { evidenceReader } from "../src/observations";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 import {
   explain,
   fullGrant,
@@ -74,9 +74,11 @@ async function call(path: string, body?: unknown): Promise<Response> {
       method: body === undefined ? "GET" : "POST",
       headers: {
         "cf-access-jwt-assertion": jwt,
-        ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+        ...(path === "/mcp" ? mcpHeaders(body) : {}),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined
+        ? {}
+        : { body: path === "/mcp" ? mcpBody(body) : JSON.stringify(body) }),
     }),
     {
       ...env,

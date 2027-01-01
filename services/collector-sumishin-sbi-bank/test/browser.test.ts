@@ -136,6 +136,10 @@ await mock.module("@cloudflare/puppeteer", () => ({
           return Object.assign(page, {
             createCDPSession: () => context.newCDPSession(page),
             setViewport: (size: { width: number; height: number }) => page.setViewportSize(size),
+            emulateTimezone: async (timezoneId: string) =>
+              (await context.newCDPSession(page)).send("Emulation.setTimezoneOverride", {
+                timezoneId,
+              }),
             // Puppeteer reports the preflight too. Playwright does not.
             waitForResponse: (wanted: (response: Response) => boolean, options: object) =>
               waitForResponse((response) => {
@@ -737,6 +741,19 @@ test("a login page that does not open ends the run before a signature", async ()
   expect(asked).toEqual([]);
   await session.close();
 });
+
+test("early on the first of a month in Japan the statement opens with that month", async () => {
+  // 07:40 on 1 February in Japan is still 31 January in UTC.
+  pages[STATEMENT] = STATEMENT_PAGE.replace(
+    "new Date(Date.UTC(2096, 1, 1))",
+    `(() => { const now = new Date("2096-01-31T22:40:00Z"); return new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)); })()`,
+  );
+  const session = await open();
+  await session.signIn();
+  const months = await readMonths(session, ["2096-02", "2096-01"]);
+  expect(months.map(([month]) => month)).toEqual(["2096-02", "2096-01"]);
+  await session.close();
+}, 20_000);
 
 test("an answer the bank refuses costs only its own page", async () => {
   const session = await open();

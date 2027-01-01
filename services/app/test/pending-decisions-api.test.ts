@@ -17,7 +17,7 @@ import worker from "../src/worker";
 import { callTool, toolContext } from "../src/agent-service";
 import { pendingDecisionsFor } from "../src/pending-decisions-api";
 import { readMcpTools } from "../src/read-tools";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/v2/decisions/pending";
 const AGENT_PATH = "/api/agent/v1/decisions.pending";
@@ -92,10 +92,11 @@ async function call(path: string, options: CallOptions = {}) {
     method: options.method ?? (options.body === undefined ? "GET" : "POST"),
     headers: {
       ...(token ? { "cf-access-jwt-assertion": token } : {}),
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   return worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     ACCESS_ISSUER: issuer,

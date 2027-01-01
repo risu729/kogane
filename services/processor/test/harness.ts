@@ -78,11 +78,22 @@ export async function applyMigration(db: D1Database, name: string): Promise<void
 
 /** `migrations` defaults to every Layer B migration; an upgrade test passes
  * the subset that represents the deployed schema and applies the rest later.
- * `vars` are Worker configuration variables. */
+ * `vars` are Worker configuration variables. `extraCores` names independent
+ * copies of the same CORE schema for cases that share only the runtime. */
 export async function startPipeline(
   migrations: readonly string[] = layerBMigrations(),
   vars: Record<string, string> = {},
+  extraCores: readonly string[] = [],
 ): Promise<{ mf: Miniflare; env: Env }> {
+  const core = harnessScripts(migrations);
+  const databases: Record<string, readonly string[]> = { DB: core, READ: readScripts() };
+  const r2Buckets = ["EVIDENCE", "DATA"];
+  // Miniflare resolves D1, R2 and Worker variables in one binding namespace.
+  for (const name of extraCores) {
+    if (name in databases || r2Buckets.includes(name) || Object.hasOwn(vars, name))
+      throw new Error("duplicate pipeline binding: " + name);
+    databases[name] = core;
+  }
   const bundle = await Bun.build({
     entrypoints: [new URL("../src/worker.ts", import.meta.url).pathname],
     target: "node",
@@ -98,14 +109,14 @@ export async function startPipeline(
       // READ is the second physical database of plan 04 §1. Every test binds
       // it with the read migrations applied, so the flag decides whether the
       // projection writes there, never whether the binding exists.
-      d1Databases: ["DB", "READ"],
+      d1Databases: Object.keys(databases),
       // DATA is the shared collection bucket of plan 03 §1; in production it
       // is the same physical bucket as EVIDENCE, and the fixed projection
       // inputs of migration 0038 are written through it.
-      r2Buckets: ["EVIDENCE", "DATA"],
+      r2Buckets,
       bindings: vars,
     },
-    { DB: harnessScripts(migrations), READ: readScripts() },
+    databases,
   );
   const db = await mf.getD1Database("DB");
   const read = await mf.getD1Database("READ");
@@ -118,7 +129,7 @@ export async function startPipeline(
   return { mf, env: bindings };
 }
 
-function assertBindings(value: unknown): asserts value is Env {
+export function assertBindings(value: unknown): asserts value is Env {
   if (
     !value ||
     typeof value !== "object" ||

@@ -3,8 +3,9 @@
 // answers "which view does this query read, and when is the filter applied".
 //
 // Filter/grouping order, per query:
-//   listTransactions   rank duplicates within (source, account, parser, external id)
-//                      over the whole active set, keep rank 1, THEN filter, order, page.
+//   listTransactions   pick the current captures (of the asked source), rank duplicates
+//                      within (source, account, parser, external id) over all their rows,
+//                      keep rank 1, THEN filter by the rest, order, page.
 //   listLatestBalances rank witnesses within (source, parser family, unit, account,
 //                      metric, instrument) over the whole active set, keep rank 1,
 //                      THEN filter, order, page. Callers group again on the page.
@@ -287,7 +288,7 @@ const VPASS_STATEMENT_MONTH = (artifact: string): string =>
 // ── Card snapshot currentness ────────────────────────────────────────────
 //
 // Which card-usage capture is current is defined here once. The Transactions
-// page (TRANSACTIONS_SQL below) and the current card usage read
+// page (currentTransactionsSql below) and the current card usage read
 // (card-usage.ts) compose these same CTEs, so the two can never disagree on
 // which Vpass or MyJCB rows are the latest complete capture.
 
@@ -449,8 +450,14 @@ const VPASS_SLOT_PAGE = (artifact: string): string =>
  * run as their only indexed term: without table statistics SQLite otherwise
  * built an automatic index over every statement page ever stored inside the
  * stale-key read.
+ *
+ * `slots` is the card-months to rank. A read that needs only some of them
+ * passes a subquery over `vpass_statement_slots`; the sets then say nothing
+ * about any other card-month.
  */
-export const VPASS_STATEMENT_SNAPSHOT_CTES = `vpass_slot_heads AS MATERIALIZED (
+export const vpassStatementSnapshotCtes = (
+  slots = "vpass_statement_slots",
+): string => `vpass_slot_heads AS MATERIALIZED (
          SELECT slot.source_id, slot.unit_key, slot.statement_month, (
            SELECT ${CAPTURE_MS("page")}
            FROM fetch_artifacts page INDEXED BY idx_fetch_artifacts_statement_month
@@ -476,7 +483,7 @@ export const VPASS_STATEMENT_SNAPSHOT_CTES = `vpass_slot_heads AS MATERIALIZED (
            ORDER BY ${CAPTURE_MS("page")} DESC, page.id DESC
            LIMIT 1
          ) AS head_ms
-         FROM vpass_statement_slots slot
+         FROM ${slots} slot
        ), vpass_candidate_pages AS MATERIALIZED (
          SELECT run_page.id
          FROM (
@@ -522,6 +529,8 @@ export const VPASS_STATEMENT_SNAPSHOT_CTES = `vpass_slot_heads AS MATERIALIZED (
          FROM ranked_vpass_snapshots
          WHERE snapshot_rank = 1
        )`;
+
+export const VPASS_STATEMENT_SNAPSHOT_CTES = vpassStatementSnapshotCtes();
 
 /** The month an activity key names: `activity-YYYY-MM.html` or `activity-YYYY-MM-pN.html`. */
 const GLOBAL_PASS_MONTH = (alias: string): string => `substr(${alias}.artifact_key, 10, 7)`;
@@ -680,81 +689,40 @@ const ST_GEORGE_OCCURRENCES = `st_george_occurrences AS (
          WHERE coalesce(published.parser_name, published.parse_run_id) IS NOT NULL
            AND published.parser_name = 'st-george-transactions'
        )`;
-const ST_GEORGE_ROW = `json_array(fa.source_id, p.parser_name, ${ST_GEORGE_FACTS}, sg.occurrence)`;
+const ST_GEORGE_ROW = `json_array(capture.source_id, capture.parser_name, ${ST_GEORGE_FACTS}, sg.occurrence)`;
 
 /**
- * Current transactions: one row per provider transaction identity. Sources
- * whose exports overlap are ranked so the historical/official witness wins;
- * container datasets keep only their latest complete capture, and
- * `UNIT_CAPTURE_PARSERS` only the newest capture with rows of each unit.
+ * The published captures whose rows Transactions shows, one row per parse:
+ * visible, eligible and, for the parsers that restate a container, current.
+ * Every rule here is about the capture, so it is decided once per capture, and
+ * only then are the capture's rows read by `idx_txn_obs_parse_run`. Without
+ * this start SQLite, which has no table statistics on D1, walked every
+ * observation ever stored, superseded parses included, and looked up its
+ * parse, artifact and run each time (docs/read-model.md, "Transactions").
+ *
+ * The identity of a row names its source or is the row's own id, so a `source`
+ * scope (bound first) is applied here, before the ranking. An account, a date or a text is
+ * not part of every identity and still filters the ranked rows.
  */
-const TRANSACTIONS_SQL = `WITH ${ST_GEORGE_OCCURRENCES}, ${TRANSACTION_CTES}
-       SELECT id, source_id, source_account, as_of, amount_minor, amount_text,
-              currency, description, counterparty, external_id, status, parser
-       FROM (
-         SELECT t.id, fa.source_id, t.source_account, t.as_of,
-                CAST(t.amount_minor AS TEXT) AS amount_minor, t.amount_text,
-                t.currency, t.description, t.counterparty, t.external_id, t.status,
-                p.parser_name || '@' || p.parser_version AS parser,
-                ROW_NUMBER() OVER (
-                  PARTITION BY CASE
-                    WHEN p.parser_name IN ('prestia-bank-activity', 'prestia-bank-statement')
-                         AND json_extract(t.extra_json, '$._kogane.movementKey') IS NOT NULL
-                      THEN json_array(fa.source_id, 'prestia-deposit-movement',
-                        json_extract(t.extra_json, '$._kogane.movementKey'))
-                    WHEN p.parser_name = 'prestia-bank-activity' AND p.parser_version = '1.0.0'
-                      THEN json_array(fa.source_id, 'prestia-deposit-movement', ${PRESTIA_KEY_OF_1_0_0})
-                    WHEN p.parser_name = 'st-george-transactions'
-                      THEN ${ST_GEORGE_ROW}
-                    WHEN p.parser_name IN (
-                           'sbi-vc-executions',
-                           'sbi-vc-cashflows',
-                           'mobile-suica-sf-history',
-                           'sbi-yen-detail-history',
-                           'sbi-foreign-cash-history',
-                           'sbi-foreign-trade-records',
-                           'sbi-domestic-trade-records',
-                           'myjcb-credit-ledger',
-                           'myjcb-debit-ledger',
-                           'sony-bank-history-json',
-                           'sony-bank-history-csv',
-                           'sony-bank-wallet-history',
-                           'smbc-direct-transactions',
-                           'prestia-bank-activity',
-                           'sbi-shinsei-top-balances-and-activity',
-                           'sbi-shinsei-savings-activity',
-                           'epos-payment-history',
-                           'mizuho-ordinary-history',
-                           'sumishin-sbi-bank-activity',
-                           'v-point-pay-notification-event',
-                           'mercari-sales-history',
-                           'prestia-bank-statement',
-                           'smart-ex-usage-history'
-                         ) AND t.external_id IS NOT NULL
-                      THEN json_array(fa.source_id, t.source_account,
-                        CASE WHEN p.parser_name IN (
-                          'sony-bank-history-json', 'sony-bank-history-csv'
-                        ) THEN 'sony-bank-deposit-history'
-                        WHEN p.parser_name = 'sbi-shinsei-savings-activity' THEN 'sbi-shinsei-top-balances-and-activity' ELSE p.parser_name END,
-                        t.external_id)
-                    ELSE json_array('observation-row', t.id)
-                  END
-                  ORDER BY CASE WHEN p.parser_name IN ('sbi-shinsei-top-balances-and-activity','sbi-shinsei-savings-activity') THEN fa.fetched_at END DESC,
-                  CASE coalesce(json_extract(t.extra_json, '$._kogane.sourceView'),
-                    CASE WHEN p.parser_name = 'prestia-bank-activity' THEN 'recent' END)
-                    WHEN 'historical' THEN 0
-                    WHEN 'official-csv' THEN 0
-                    WHEN 'wallet-monthly-html' THEN 0
-                    WHEN 'provider-json' THEN 1
-                    WHEN 'recent' THEN 1
-                    ELSE 2
-                  END,
-                  fa.fetched_at DESC,
-                  t.id DESC
-                ) AS rank_in_identity
-         FROM ${activeStateProjection.observationChain("transaction_observations", "t")}
-         LEFT JOIN st_george_occurrences sg ON sg.id = t.id
-         WHERE ${ACTIVE}
+const transactionCaptures = (
+  source: string | undefined,
+): string => `transaction_parses AS MATERIALIZED (
+         SELECT published.parse_run_id
+         FROM ${publishedParses.relation} published
+         WHERE EXISTS (SELECT 1 FROM transaction_observations parse_row
+                       WHERE parse_row.parse_run_id = published.parse_run_id)
+       ), transaction_captures AS MATERIALIZED (
+         SELECT p.id AS parse_run_id, p.parser_name, p.parser_version, fa.source_id, fa.fetched_at
+         FROM transaction_parses published
+         CROSS JOIN parse_runs p ON p.id = published.parse_run_id
+         CROSS JOIN ${visibleEvidence.fetchArtifacts} fa ON fa.id = p.fetch_artifact_id
+         CROSS JOIN ${visibleEvidence.fetchRuns} f ON f.id = fa.fetch_run_id
+         WHERE ${unitParseable.policyPredicate("f", "fa")}${
+           source === undefined
+             ? ""
+             : `
+           AND fa.source_id = ?`
+         }
            AND p.parser_name <> 'sony-bank-history-json'
            AND (
              p.parser_name <> 'myjcb-credit-ledger'
@@ -788,25 +756,120 @@ const TRANSACTIONS_SQL = `WITH ${ST_GEORGE_OCCURRENCES}, ${TRANSACTION_CTES}
              p.parser_name NOT IN (${UNIT_CAPTURE_PARSER_LIST})
              OR ${UNIT_CAPTURE_MEMBER}
            )
+       )`;
+
+/**
+ * Current transactions: one row per provider transaction identity. Sources
+ * whose exports overlap are ranked so the historical/official witness wins;
+ * container datasets keep only their latest complete capture, and
+ * `UNIT_CAPTURE_PARSERS` only the newest capture with rows of each unit.
+ */
+const currentTransactionsSql = (
+  source: string | undefined,
+): string => `WITH ${ST_GEORGE_OCCURRENCES}, ${TRANSACTION_CTES}, ${transactionCaptures(source)}
+       SELECT id, source_id, source_account, as_of, amount_minor, amount_text,
+              currency, description, counterparty, external_id, status, parser
+       FROM (
+         SELECT t.id, capture.source_id, t.source_account, t.as_of,
+                CAST(t.amount_minor AS TEXT) AS amount_minor, t.amount_text,
+                t.currency, t.description, t.counterparty, t.external_id, t.status,
+                capture.parser_name || '@' || capture.parser_version AS parser,
+                ROW_NUMBER() OVER (
+                  PARTITION BY CASE
+                    WHEN capture.parser_name IN ('prestia-bank-activity', 'prestia-bank-statement')
+                         AND json_extract(t.extra_json, '$._kogane.movementKey') IS NOT NULL
+                      THEN json_array(capture.source_id, 'prestia-deposit-movement',
+                        json_extract(t.extra_json, '$._kogane.movementKey'))
+                    WHEN capture.parser_name = 'prestia-bank-activity' AND capture.parser_version = '1.0.0'
+                      THEN json_array(capture.source_id, 'prestia-deposit-movement', ${PRESTIA_KEY_OF_1_0_0})
+                    WHEN capture.parser_name = 'st-george-transactions'
+                      THEN ${ST_GEORGE_ROW}
+                    WHEN capture.parser_name IN (
+                           'sbi-vc-executions',
+                           'sbi-vc-cashflows',
+                           'mobile-suica-sf-history',
+                           'sbi-yen-detail-history',
+                           'sbi-foreign-cash-history',
+                           'sbi-foreign-trade-records',
+                           'sbi-domestic-trade-records',
+                           'myjcb-credit-ledger',
+                           'myjcb-debit-ledger',
+                           'sony-bank-history-json',
+                           'sony-bank-history-csv',
+                           'sony-bank-wallet-history',
+                           'smbc-direct-transactions',
+                           'prestia-bank-activity',
+                           'sbi-shinsei-top-balances-and-activity',
+                           'sbi-shinsei-savings-activity',
+                           'epos-payment-history',
+                           'mizuho-ordinary-history',
+                           'sumishin-sbi-bank-activity',
+                           'v-point-pay-notification-event',
+                           'mercari-sales-history',
+                           'prestia-bank-statement',
+                           'smart-ex-usage-history'
+                         ) AND t.external_id IS NOT NULL
+                      THEN json_array(capture.source_id, t.source_account,
+                        CASE WHEN capture.parser_name IN (
+                          'sony-bank-history-json', 'sony-bank-history-csv'
+                        ) THEN 'sony-bank-deposit-history'
+                        WHEN capture.parser_name = 'sbi-shinsei-savings-activity' THEN 'sbi-shinsei-top-balances-and-activity' ELSE capture.parser_name END,
+                        t.external_id)
+                    ELSE json_array('observation-row', t.id)
+                  END
+                  ORDER BY CASE WHEN capture.parser_name IN ('sbi-shinsei-top-balances-and-activity','sbi-shinsei-savings-activity') THEN capture.fetched_at END DESC,
+                  CASE coalesce(json_extract(t.extra_json, '$._kogane.sourceView'),
+                    CASE WHEN capture.parser_name = 'prestia-bank-activity' THEN 'recent' END)
+                    WHEN 'historical' THEN 0
+                    WHEN 'official-csv' THEN 0
+                    WHEN 'wallet-monthly-html' THEN 0
+                    WHEN 'provider-json' THEN 1
+                    WHEN 'recent' THEN 1
+                    ELSE 2
+                  END,
+                  capture.fetched_at DESC,
+                  t.id DESC
+                ) AS rank_in_identity
+         FROM transaction_captures capture
+         CROSS JOIN transaction_observations t ON t.parse_run_id = capture.parse_run_id
+         LEFT JOIN st_george_occurrences sg ON sg.id = t.id
        )
        WHERE rank_in_identity = 1`;
 
+/**
+ * The current transactions of `scope`'s source, and the rest of the scope. The
+ * inner text binds the source before the query around it binds anything, so
+ * the arguments keep their order: source first.
+ */
+function scopedTransactions<T extends Pick<CollectionScope, "source">>(
+  scope: T,
+): { inner: string; rest: Omit<T, "source">; args: unknown[] } {
+  const { source, ...rest } = scope;
+  return {
+    inner: currentTransactionsSql(source),
+    rest,
+    args: source === undefined ? [] : [source],
+  };
+}
+
 export function transactionsSql(scope: CollectionScope, offset: number): PageSql {
-  return pagedCollection(
-    TRANSACTIONS_SQL,
-    scope,
-    ["source", "account", "from", "to", "q"],
+  const { inner, rest, args } = scopedTransactions(scope);
+  const page = pagedCollection(
+    inner,
+    rest,
+    ["account", "from", "to", "q"],
     "transactionsByDateDesc",
     PAGE_LIMIT,
     offset,
   );
+  return { ...page, args: [...args, ...page.args] };
 }
 
 /**
  * The current transactions in `scope` (source, account, `q`) whose `as_of`
  * does not start with a calendar date, counted per source account: the rows a
  * `from`/`to` window leaves out because it cannot place them, not because
- * they lie outside it. The row set is `TRANSACTIONS_SQL`'s and the predicate
+ * they lie outside it. The row set is `currentTransactionsSql`'s and the predicate
  * is the exact complement of the window's own date check, so
  * `transactionsSql` without a window equals the rows any window can place
  * plus these.
@@ -814,13 +877,14 @@ export function transactionsSql(scope: CollectionScope, offset: number): PageSql
 export function undatedTransactionsSql(
   scope: Pick<CollectionScope, "source" | "account" | "q">,
 ): PageSql {
-  const { where, args } = scopePredicates(scope, ["source", "account", "q"]);
+  const { inner, rest, args } = scopedTransactions(scope);
+  const predicates = scopePredicates(rest, ["account", "q"]);
   return {
-    sql: `SELECT source_id, source_account, COUNT(*) AS row_count FROM (${TRANSACTIONS_SQL})
-      WHERE ${where} AND (${CALENDAR_DATED_AS_OF}) IS NOT 1
+    sql: `SELECT source_id, source_account, COUNT(*) AS row_count FROM (${inner})
+      WHERE ${predicates.where} AND (${CALENDAR_DATED_AS_OF}) IS NOT 1
       GROUP BY source_id, source_account
       ORDER BY source_id, source_account`,
-    args,
+    args: [...args, ...predicates.args],
   };
 }
 

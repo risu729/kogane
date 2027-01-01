@@ -13,7 +13,7 @@ import {
 import { changeCommandRoute } from "../../processor/src/change-commands";
 import { mcpDelegationCapabilities } from "../src/delegation";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const OWNER = "owner-delegation-synthetic";
 const PRINCIPAL = `mcp-client:${OWNER}`;
@@ -113,9 +113,7 @@ async function send(
   authenticated = true,
 ) {
   const headers: Record<string, string> =
-    path === "/mcp"
-      ? { ...MCP_CLIENT_HEADERS, "mcp-protocol-version": "2025-11-25" }
-      : { "content-type": "application/json" };
+    path === "/mcp" ? mcpHeaders(body) : { "content-type": "application/json" };
   if (authenticated)
     headers["cf-access-jwt-assertion"] = await new SignJWT({ type: "app" })
       .setProtectedHeader({ alg: "RS256", kid: "fixture" })
@@ -128,7 +126,7 @@ async function send(
   const request = new Request(`https://fixture.test${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: path === "/mcp" ? mcpBody(body) : JSON.stringify(body) }),
   });
   return worker.fetch(request, {
     ...env,

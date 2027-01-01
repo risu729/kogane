@@ -79,7 +79,7 @@ export function readRecruitPoints(known: { url: string; sites: string[] }): Read
       common: {
         label: text(one(common, ".list-left .list-point-type"), "リクルートポイント"),
         points: text(one(common, ".list-right .pt-val-s"), numbers),
-        expiry: text(one(common, ".list-limit"), /^（\d{4}\/\d{2}\/\d{2}まで）$/u),
+        expiry: text(one(common, ".list-limit"), /^（\d{4}\/\d{1,2}\/\d{1,2}まで）$/u),
       },
       limited: {
         label: text(one(limited, ".list-left .list-point-type"), "期間限定ポイント合計"),
@@ -92,7 +92,7 @@ export function readRecruitPoints(known: { url: string; sites: string[] }): Read
         return {
           site: siteOf(row),
           points: text(one(row, ".limited-point .pt-val-s"), numbers),
-          earliestExpiry: text(one(row, ".date-shortest"), /^(?:\d{4}\/\d{2}\/\d{2})?$/u),
+          earliestExpiry: text(one(row, ".date-shortest"), /^(?:\d{4}\/\d{1,2}\/\d{1,2})?$/u),
           noPoint: row.classList.contains("no-point"),
         };
       }),

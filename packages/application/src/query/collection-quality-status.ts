@@ -8,7 +8,10 @@
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source,
 //                 for a job that is the only one of its source;
-//   publication   the source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
+//   publication   every source's unpublished cells (STATUS_WAITING_CELLS_SQL),
+//                 their facts (STATUS_CELL_FACTS_SQL, with `cell` for waiting
+//                 reasons) and the current captures of those once published
+//                 (STATUS_CURRENT_CAPTURES_SQL);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
 //   usage         the held answers of the source's usage checks
@@ -20,7 +23,13 @@ import { coreSourceId } from "../collection/descriptors.ts";
 import { usageChecks, type UsageCheck } from "../collection/usage-checks.ts";
 import {
   ACCOUNT_COVERAGE_CELL_BOUND,
-  STATUS_CELLS_SQL,
+  needsCurrentCapture,
+  STATUS_CELL_FACTS_SQL,
+  STATUS_CURRENT_CAPTURES_SQL,
+  STATUS_WAITING_CELLS_SQL,
+  statusCellKeys,
+  statusCellRows,
+  statusFactCells,
   COLLECTION_QUALITY_ROW_BOUND,
   PROVIDER_LINKS_SQL,
   SCHEDULE_QUALITY_SQL,
@@ -29,6 +38,9 @@ import {
   STATUS_RUNS_SQL,
   USAGE_CHECKS_SQL,
   type StatusCellRow,
+  type StatusCurrentCaptureRow,
+  type StatusFactsRow,
+  type StatusWaitingRow,
   type ProviderLinkRow,
   type ScheduleQualityRow,
   type StatusOccurrenceRow,
@@ -143,25 +155,28 @@ function newestOf(values: readonly (string | null)[]): string | undefined {
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
 }
 
+/** A cell whose newest capture has no published parse. */
 interface StatusCell {
-  dataset: string | null;
+  dataset: string;
   parser: string | null;
   unitKey: string | null;
-  published: boolean;
   newestAt: string;
+  /** The cell's own current capture. */
   parsedAt: string | null;
+  /** The newest published capture of the dataset's other cells, in the cell's own source: a job has one. */
+  datasetParsedAt: string | null;
   reasons: readonly CellReason[];
 }
 
 /**
  * The source's datasets with a cell whose newest capture has no published
- * parse, from its cells: per dataset, the units of those cells, the newest
- * capture of the dataset that is parsed (a cell's current capture, or a
- * newest capture with a published parse), its age and those cells' reasons.
- * Only a dataset some parser names (a parse job or a recorded parse of any of
- * its cells) is listed: a capture no parser is meant to read is not a stop.
- * When no capture of a listed dataset was ever published, the age is that of
- * its oldest unpublished newest capture.
+ * parse, from those cells: per dataset, their units, the newest capture of the
+ * dataset that is parsed (a cell's current capture, or a newest capture with a
+ * published parse), its age and the cells' reasons. Only a dataset some parser
+ * names (a parse job or a recorded parse of any of its cells) is listed: a
+ * capture no parser is meant to read is not a stop. When no capture of a
+ * listed dataset was ever published, the age is that of its oldest unpublished
+ * newest capture.
  */
 function notPublishing(
   cells: readonly StatusCell[],
@@ -169,17 +184,15 @@ function notPublishing(
 ): CollectionStatusNotPublishing[] {
   const groups = new Map<string, StatusCell[]>();
   for (const value of cells)
-    if (value.dataset !== null)
-      groups.set(value.dataset, [...(groups.get(value.dataset) ?? []), value]);
+    groups.set(value.dataset, [...(groups.get(value.dataset) ?? []), value]);
   return [...groups.entries()]
-    .filter(
-      ([, all]) =>
-        all.some((value) => value.parser !== null) && all.some((value) => !value.published),
+    .filter(([, members]) =>
+      // A published cell of the dataset had a parser too.
+      members.some((value) => value.parser !== null || value.datasetParsedAt !== null),
     )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([dataset, all]) => {
-      const members = all.filter((value) => !value.published);
-      const parsed = newestOf(all.map((value) => value.parsedAt));
+    .map(([dataset, members]) => {
+      const parsed = newestOf(members.flatMap((value) => [value.parsedAt, value.datasetParsedAt]));
       const waiting = members
         .map((member) => member.newestAt)
         .sort((a, b) => Date.parse(a) - Date.parse(b))[0]!;
@@ -317,31 +330,66 @@ function uncollectedUse(
   });
 }
 
-/** Refuse a source above the account view's bound, including unit-only cells. */
-async function sourceCells(executor: SqlExecutor, sourceId: string): Promise<StatusCell[]> {
-  const rows = await executor.all<StatusCellRow>(STATUS_CELLS_SQL, [sourceId]);
-  if (rows.length > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
-  return rows.map((row) => ({
-    dataset: row.dataset,
+/**
+ * The unpublished cells of every given source, in one statement, then what the
+ * view says about them and the current captures of those that were ever
+ * published, each in one more when there is a cell to ask about. A source with
+ * more unpublished cells than the account view's bound is refused. The row
+ * limit is one more than all of them may hold, so a cut answer has such a
+ * source too.
+ */
+async function sourceCells(
+  executor: SqlExecutor,
+  sourceIds: readonly string[],
+): Promise<Map<string, StatusCell[]>> {
+  const cells = new Map<string, StatusCell[]>(sourceIds.map((source) => [source, []]));
+  if (sourceIds.length === 0) return cells;
+  const limit = ACCOUNT_COVERAGE_CELL_BOUND * sourceIds.length + 1;
+  const rows = await executor.all<StatusWaitingRow>(STATUS_WAITING_CELLS_SQL, [
+    JSON.stringify(sourceIds),
+    limit,
+  ]);
+  const counts = new Map<string, number>();
+  for (const { source_id } of rows) {
+    const count = (counts.get(source_id) ?? 0) + 1;
+    if (count > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
+    counts.set(source_id, count);
+  }
+  if (rows.length === 0) return cells;
+  const facts = await executor.all<StatusFactsRow>(STATUS_CELL_FACTS_SQL, [
+    JSON.stringify(sourceIds),
+    statusFactCells(rows),
+  ]);
+  const asked = rows.filter(needsCurrentCapture);
+  const current =
+    asked.length === 0
+      ? []
+      : await executor.all<StatusCurrentCaptureRow>(STATUS_CURRENT_CAPTURES_SQL, [
+          statusCellKeys(asked),
+        ]);
+  for (const row of statusCellRows(rows, facts, asked, current))
+    cells.get(row.source_id)!.push(statusCell(row));
+  return cells;
+}
+
+function statusCell(row: StatusCellRow): StatusCell {
+  return {
+    dataset: row.dataset!,
     parser: row.parser_name,
     unitKey: row.fetch_unit_key,
-    published: row.published > 0,
     newestAt: row.newest_captured_at,
-    parsedAt: row.published > 0 ? row.newest_captured_at : row.current_captured_at,
-    // Reasons are consumed only for unpublished cells. No publication
-    // means the publication joins in the detailed read have no rows.
-    reasons:
-      row.published > 0
-        ? []
-        : cell({
-            ...row,
-            observations: 0,
-            unresolved_identities: 0,
-            identity_missing: 0,
-            incomplete_coverage: null,
-            coverage_causes_json: null,
-          }).reasons,
-  }));
+    parsedAt: row.current_captured_at,
+    datasetParsedAt: row.dataset_published_at,
+    // No publication means the publication joins in the detailed read have no rows.
+    reasons: cell({
+      ...row,
+      observations: 0,
+      unresolved_identities: 0,
+      identity_missing: 0,
+      incomplete_coverage: null,
+      coverage_causes_json: null,
+    }).reasons,
+  };
 }
 
 /** One job's line, from its receipts (newest first), its source's successes and cells. */
@@ -470,8 +518,6 @@ export async function queryCollectionQualityStatus(
   const cellSources = [
     ...new Set(jobs.filter((job) => job.enabled === 1).flatMap((job) => jobCoreSources(job))),
   ].sort();
-  const cells = new Map<string, StatusCell[]>();
-  for (const source of cellSources) cells.set(source, await sourceCells(executor, source));
   const links = new Map<string, ProviderLinks>();
   for (const source of cellSources.filter((source) => LINK_STATUS_SOURCES.includes(source)))
     links.set(source, await providerLinks(executor, source, asOfDate, jobs));
@@ -481,6 +527,9 @@ export async function queryCollectionQualityStatus(
     checkedSources.length === 0
       ? []
       : await executor.all<UsageCheckRow>(USAGE_CHECKS_SQL, [JSON.stringify(checkedSources)]);
+  // The heaviest read goes last, so that the small reads above do not follow
+  // it into D1's limit on the work done within ten seconds.
+  const cells = await sourceCells(executor, cellSources);
   const usesOf = (
     own: readonly string[],
     enabled: boolean,

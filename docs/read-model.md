@@ -42,7 +42,7 @@ is a complete SQL fragment that states the view it reads.
 | `visibleEvidence.parseRuns`  | Recorded parse results over visible artifacts: `ok` or `error`. A `pending` run is not a result and is never visible anywhere.                                                                                                                                                                                                                                                                                                                 | `parse_runs` joined to `observation_fetch_artifacts`, `status <> 'pending'`.                                                                                                                             |
 | `successfulParses`           | The parser ran to completion.                                                                                                                                                                                                                                                                                                                                                                                                                  | `p.status = 'ok'`                                                                                                                                                                                        |
 | `publishedParses`            | Adopted for normal display: the run named by the publication projection of its (artifact, parser), maintained by the pipeline writer in the transaction that marks a run `ok` (PR-05, `docs/publication-gate.md`). A successful run outside the projection is not current.                                                                                                                                                                     | `EXISTS (SELECT 1 FROM published_parse_runs published WHERE published.parse_run_id = p.id)` (migration 0026)                                                                                             |
-| `legacyPublishedParses`      | The rule readers used before the gate. Exported only so the consistency check and tests can compare against it; no query composes it (`mise-tasks/_lib/publication-gate-predicates.test.ts`).                                                                                                                                                                                                                                                       | `p.superseded_by_parse_run_id IS NULL AND p.status = 'ok'`                                                                                                                                               |
+| `legacyPublishedParses`      | The rule readers used before the gate. Exported only so the consistency check and tests can compare against it; no query composes it (`mise-tasks/_lib/publication-gate-predicates.test.ts`).                                                                                                                                                                                                                                                  | `p.superseded_by_parse_run_id IS NULL AND p.status = 'ok'`                                                                                                                                               |
 | `recordedParses`             | A result a reader may see at all, current or historical: published, replaced by a later publication (superseded), or failed. An unadopted successful run (a future candidate) is not visible anywhere, ids included. `visibleEvidence.parseRuns/observations` apply it.                                                                                                                                                                        | `p.status <> 'pending' AND (p.status = 'error' OR p.superseded_by_parse_run_id IS NOT NULL OR publishedParses)`                                                                                          |
 | `successfulFetchRuns`        | The collector reported complete success with no failure evidence.                                                                                                                                                                                                                                                                                                                                                                              | `f.status = 'success' AND f.failure_count = 0`                                                                                                                                                           |
 | `completeSnapshotCandidates` | Container datasets whose latest complete capture defines the current snapshot; an empty successful capture is a complete snapshot that means "nothing". A capture is complete only through published parses. Which parses are complete is decided per dataset by its `dataset_snapshot_policies` row (migration 0025): `coverage-v1` reads the stored claim, `legacy-warning-compat-v1` (seeded everywhere) the confined warning-text adapter. | `snapshotCtes({observation_fetch_artifacts, observation_fetch_runs, parse_runs, published_parse_runs})` from `packages/parsers/src/snapshot-query.ts`, plus the `CURRENT_SNAPSHOT` membership predicate. |
@@ -69,25 +69,25 @@ Every method of `ObservationReader` and what it does. "Filter" is the typed
 scope (`source`, `account`, `instrument`, `metric`, `from`/`to`, `q`,
 `measureView`); each query declares which keys it accepts and refuses others.
 
-| Method                  | Reads                                                                               | Current means                                                                 | Filter vs grouping                                                                                                                                                                             | Order                                               | Limit                               |
-| ----------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- |
-| `overview`              | every `visibleEvidence` relation, counted under the contract table names            | recorded (parse runs list includes failed and superseded)                     | none                                                                                                                                                                                           | fetch runs / parse runs by id desc                  | 501 each                            |
-| `contextRecords`        | `overview`'s source ids and parse runs, none of its counts                          | as `overview`                                                                 | none                                                                                                                                                                                           | sources by id; parse runs by id desc                | 501 parse runs                      |
-| `countedSources`        | `overview`'s sources, each with its number of visible fetch artifacts               | visible                                                                       | none                                                                                                                                                                                           | source id                                           | one row per source                  |
-| `fetchRunCounts`        | `observation_fetch_runs` of the listed sources only (`SOURCE_FETCH_RUN_COUNTS_SQL`) | visible                                                                       | **Filter first, then group.** The listed sources are one bound JSON array applied before counting; one row per listed source with a run.                                                       | source id                                           | one row per listed source           |
-| `parsingHealth`         | `observation_parse_jobs`, `parse_runs`; probes `observation_fetch_artifacts`        | job repaired by a newer published parse                                       | none                                                                                                                                                                                           | —                                                   | —                                   |
-| `globalPassEmptyMonths` | the GLOBAL PASS snapshot CTEs, probing `transaction_observations` by run and month  | the month's current snapshot is empty and an older eligible snapshot had rows | none; a notice, not a visibility rule                                                                                                                                                          | source, month desc                                  | 100 months, plus one for truncation |
-| `listTransactions`      | `transaction_observations` via `activeStateProjection`                              | published + successful run + per-source current page/container                | **Group first, then filter.** Duplicates within (source, account, parser family, external id; for St.George the row's facts, `ST_GEORGE_ROW`) are ranked over the whole active set and rank 1 kept; the filter applies to that derived result. | `COALESCE(as_of,'') DESC, id DESC`                  | 501                                 |
-| `undatedTransactions`   | the same derived set as `listTransactions`                                          | as `listTransactions`                                                         | **Group first, then filter**, as `listTransactions`, with `source`, `account` and `q` only, then the rows whose `as_of` starts with no calendar date, counted per source account.              | `source_id, source_account`                         | 5,000 bound                         |
-| `listLatestBalances`    | `balance_observations` via `activeStateProjection` + `completeSnapshotCandidates`   | as above, plus current complete snapshot, MyJCB and V Point windows           | **Group first, then filter.** Latest witness per (source, parser family, unit, account, metric, instrument) is ranked over the whole active set; the filter applies after.                     | `source_id, source_account, metric, instrument, id` | 501, or 5001 for the candidate set  |
-| `listBalanceHistory`    | `balance_observations` via `visibleEvidence.parseRuns`                              | recorded: failed, superseded and partial-run rows included, marked            | No grouping; filter, order, page.                                                                                                                                                              | `COALESCE(as_of, observed_at,'') DESC, id DESC`     | 501                                 |
-| `listPositions`         | `position_observations` via `activeStateProjection` + snapshot membership           | published + successful run + current complete snapshot                        | No grouping; filter, order, page, then valuations are matched for the first 500 positions of the page.                                                                                         | `source_id, source_account, security_code, id`      | 501 positions; pairs bounded        |
-| `listArtifacts`         | `observation_fetch_artifacts`; counts via `visibleEvidence.parseRuns`               | recorded (counts include failed and superseded parses)                        | Cursor and source inside the query.                                                                                                                                                            | `a.id DESC`                                         | 501                                 |
-| `filterOptions`         | per kind; balances read recorded results so superseded rows stay filterable         | transactions/positions: active; balances: recorded, by measure view           | Distinct values; no paging.                                                                                                                                                                    | by source, account                                  | 5,000 bound                         |
-| `getArtifact`           | `observation_fetch_artifacts` + reachable raw object + `observation_fetch_runs`     | recorded: every non-pending parse run of the artifact                         | —                                                                                                                                                                                              | parse runs by id                                    | 5,000 bound per list                |
-| `getObservation`        | the observation table via `visibleEvidence.observations`                            | recorded: failed and superseded results are shown with provenance             | —                                                                                                                                                                                              | —                                                   | —                                   |
-| `getRawDownload`        | `raw_objects` joined to `observation_fetch_artifacts`                               | reachable through a visible artifact                                          | —                                                                                                                                                                                              | lowest artifact id                                  | 1                                   |
-| collection quality      | `src/collection-quality.ts`; see [Collection quality](#collection-quality)          | per cell, by the composed snapshot rules                                      | Cells per (dataset, parser, unit, period) of one source, ranked whole, then paged.                                                                                                             | dataset, unit, period desc, parser                  | 501 cells; 200 jobs and sources     |
+| Method                  | Reads                                                                               | Current means                                                                 | Filter vs grouping                                                                                                                                                                                                                                                                                            | Order                                               | Limit                               |
+| ----------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- |
+| `overview`              | every `visibleEvidence` relation, counted under the contract table names            | recorded (parse runs list includes failed and superseded)                     | none                                                                                                                                                                                                                                                                                                          | fetch runs / parse runs by id desc                  | 501 each                            |
+| `contextRecords`        | `overview`'s source ids and parse runs, none of its counts                          | as `overview`                                                                 | none                                                                                                                                                                                                                                                                                                          | sources by id; parse runs by id desc                | 501 parse runs                      |
+| `countedSources`        | `overview`'s sources, each with its number of visible fetch artifacts               | visible                                                                       | none                                                                                                                                                                                                                                                                                                          | source id                                           | one row per source                  |
+| `fetchRunCounts`        | `observation_fetch_runs` of the listed sources only (`SOURCE_FETCH_RUN_COUNTS_SQL`) | visible                                                                       | **Filter first, then group.** The listed sources are one bound JSON array applied before counting; one row per listed source with a run.                                                                                                                                                                      | source id                                           | one row per listed source           |
+| `parsingHealth`         | `observation_parse_jobs`, `parse_runs`; probes `observation_fetch_artifacts`        | job repaired by a newer published parse                                       | none                                                                                                                                                                                                                                                                                                          | —                                                   | —                                   |
+| `globalPassEmptyMonths` | the GLOBAL PASS snapshot CTEs, probing `transaction_observations` by run and month  | the month's current snapshot is empty and an older eligible snapshot had rows | none; a notice, not a visibility rule                                                                                                                                                                                                                                                                         | source, month desc                                  | 100 months, plus one for truncation |
+| `listTransactions`      | `transaction_observations` via `activeStateProjection`                              | published + successful run + per-source current page/container                | **Source first, then group, then filter.** A `source` filter picks the captures. Duplicates within (source, account, parser family, external id; for St.George the row's facts, `ST_GEORGE_ROW`) are ranked over every row of those captures and rank 1 kept; the other filters apply to that derived result. | `COALESCE(as_of,'') DESC, id DESC`                  | 501                                 |
+| `undatedTransactions`   | the same derived set as `listTransactions`                                          | as `listTransactions`                                                         | **Source first, then group, then filter**, as `listTransactions`, with `source`, `account` and `q` only, then the rows whose `as_of` starts with no calendar date, counted per source account.                                                                                                                | `source_id, source_account`                         | 5,000 bound                         |
+| `listLatestBalances`    | `balance_observations` via `activeStateProjection` + `completeSnapshotCandidates`   | as above, plus current complete snapshot, MyJCB and V Point windows           | **Group first, then filter.** Latest witness per (source, parser family, unit, account, metric, instrument) is ranked over the whole active set; the filter applies after.                                                                                                                                    | `source_id, source_account, metric, instrument, id` | 501, or 5001 for the candidate set  |
+| `listBalanceHistory`    | `balance_observations` via `visibleEvidence.parseRuns`                              | recorded: failed, superseded and partial-run rows included, marked            | No grouping; filter, order, page.                                                                                                                                                                                                                                                                             | `COALESCE(as_of, observed_at,'') DESC, id DESC`     | 501                                 |
+| `listPositions`         | `position_observations` via `activeStateProjection` + snapshot membership           | published + successful run + current complete snapshot                        | No grouping; filter, order, page, then valuations are matched for the first 500 positions of the page.                                                                                                                                                                                                        | `source_id, source_account, security_code, id`      | 501 positions; pairs bounded        |
+| `listArtifacts`         | `observation_fetch_artifacts`; counts via `visibleEvidence.parseRuns`               | recorded (counts include failed and superseded parses)                        | Cursor and source inside the query.                                                                                                                                                                                                                                                                           | `a.id DESC`                                         | 501                                 |
+| `filterOptions`         | per kind; balances read recorded results so superseded rows stay filterable         | transactions/positions: active; balances: recorded, by measure view           | Distinct values; no paging.                                                                                                                                                                                                                                                                                   | by source, account                                  | 5,000 bound                         |
+| `getArtifact`           | `observation_fetch_artifacts` + reachable raw object + `observation_fetch_runs`     | recorded: every non-pending parse run of the artifact                         | —                                                                                                                                                                                                                                                                                                             | parse runs by id                                    | 5,000 bound per list                |
+| `getObservation`        | the observation table via `visibleEvidence.observations`                            | recorded: failed and superseded results are shown with provenance             | —                                                                                                                                                                                                                                                                                                             | —                                                   | —                                   |
+| `getRawDownload`        | `raw_objects` joined to `observation_fetch_artifacts`                               | reachable through a visible artifact                                          | —                                                                                                                                                                                                                                                                                                             | lowest artifact id                                  | 1                                   |
+| collection quality      | `src/collection-quality.ts`; see [Collection quality](#collection-quality)          | per cell, by the composed snapshot rules                                      | Cells per (dataset, parser, unit, period) of one source, ranked whole, then paged.                                                                                                                                                                                                                            | dataset, unit, period desc, parser                  | 501 cells; 200 jobs and sources     |
 
 ### Limits
 
@@ -272,13 +272,13 @@ outside the range. An instant, with or without a zone, starts with a date
 and is placed by it.
 
 `undatedTransactions` counts those rows. It reads the same derived set as
-`listTransactions` (`undatedTransactionsSql` wraps `TRANSACTIONS_SQL`),
+`listTransactions` (both wrap `currentTransactionsSql`),
 applies the same `source`, `account` and `q` predicates, and keeps the rows
 for which `(CALENDAR_DATED_AS_OF) IS NOT 1`, the exact complement of the
 window's date check, grouped per source account. The windowed SQL is the
 shipped text (the predicate moved into the constant unchanged; a test pins
 the frozen text). `test/undated-transactions.test.ts` checks that the
-count's derived set is `TRANSACTIONS_SQL`'s text byte for byte for every
+count's derived set is the list's text byte for byte for every
 scope, and, on five seeded random stores (about a quarter of their parses
 never published) and eleven scopes each, that the unwindowed rows of a scope
 are the rows the widest window places plus the counted ones, and that the
@@ -558,6 +558,33 @@ Transactions and collection quality with the text that reads every published
 page, on random stores (`KOGANE_RANDOM_SEEDS`, 24 by default), and requires the
 stores to tell apart a start that lacks any one of its predicates.
 
+### Where Transactions starts
+
+`currentTransactionsSql` (`src/sql.ts`, both `listTransactions` and
+`undatedTransactions`) decides which captures it shows before it reads any of
+their rows
+([ADR 0129, amendment of 2027-01-01](adr/0129-d1-rows-read-latest-state.md#amendment-2027-01-01-transactions-starts-from-its-captures)):
+
+- `transaction_parses` is every published parse that wrote a transaction: one
+  covering-index step and one `idx_txn_obs_parse_run` probe per publication of
+  the store.
+- `transaction_captures` keeps the visible, eligible ones and applies every rule
+  about a capture: the current-capture memberships above, the excluded
+  `sony-bank-history-json`, and the `source` filter when there is one. An
+  identity names its source or is the row's own id, so that filter cannot change
+  a rank. An account, a date or a text is not in every identity, so those
+  filters still come after the ranking.
+- The captures' rows are then read by `idx_txn_obs_parse_run`, ranked and
+  filtered.
+
+The cost therefore follows the publications and the rows of the shown captures.
+Superseded parses and the captures a rule leaves out cost no row. It still grows
+with the publications and, for the parsers whose every capture takes part in the
+ranking (most histories with an external id), with their stored rows.
+`test/transaction-captures.test.ts` rebuilds the text that shipped before, pins
+it by SHA-256, compares both on random stores that draw every kind of rule, and
+checks that no step reads observations except by parse.
+
 ### Rows read by the latest-state reads
 
 The shipped latest-state reads (`listLatestBalances`, `listPositions`, the
@@ -615,17 +642,17 @@ stale keys over 30 and 60 capture days
 `STATEMENT_CI_SCALE`, plus a V Point run, an SBI Securities positions run and
 their reward claims per day), copied into Miniflare D1:
 
-| Statement                            | Caller               |        30 days |         60 days | Growth | Rows returned |
-| ------------------------------------ | -------------------- | -------------: | --------------: | -----: | ------------- |
-| `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  |   861 (37,703) |    861 (74,953) |   1.00 | 20 / 20       |
-| `listPositions` on the memo          | `runReportJob`       |   385 (20,041) |    385 (39,791) |   1.00 | 3 / 3         |
-| `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |     79 (24,401) |   1.00 | 3 / 3         |
-| `currentRewardBucketsSql("memo")`    | `captureRewardInput` |     60 (8,571) |     60 (17,101) |   1.00 | 2 / 2         |
-| the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |           1,448 |   1.50 | (insert)      |
-| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  | 6,279 (13,516) |  9,248 (24,089) |   1.47 | 5 / 5         |
-| `currentCardUsageSql` page           | `cardPurchaseSweep`  | 5,755 (12,725) |  8,626 (23,137) |   1.50 | 68 / 85       |
-| `BALANCE_COVERAGE_SQL`               | `captureFixedInput`  |            224 |             224 |   1.00 | 2 / 2         |
-| Vpass binding insert                 | `identitySweep`      |     3 (75,890) |     3 (283,740) |   1.00 | (insert)      |
+| Statement                            | Caller               |        30 days |        60 days | Growth | Rows returned |
+| ------------------------------------ | -------------------- | -------------: | -------------: | -----: | ------------- |
+| `latestBalanceCandidatesSql("memo")` | `captureFixedInput`  |   861 (37,703) |   861 (74,953) |   1.00 | 20 / 20       |
+| `listPositions` on the memo          | `runReportJob`       |   385 (20,041) |   385 (39,791) |   1.00 | 3 / 3         |
+| `positionValuationsSql("memo")`      | `runReportJob`       |    79 (12,371) |    79 (24,401) |   1.00 | 3 / 3         |
+| `currentRewardBucketsSql("memo")`    | `captureRewardInput` |     60 (8,571) |    60 (17,101) |   1.00 | 2 / 2         |
+| the memo walk (`insertMembers`)      | `ensureSnapshotMemo` |            968 |          1,448 |   1.50 | (insert)      |
+| `STALE_CARD_PURCHASE_KEYS_SQL`       | `cardPurchaseSweep`  | 6,279 (13,516) | 9,248 (24,089) |   1.47 | 5 / 5         |
+| `currentCardUsageSql` page           | `cardPurchaseSweep`  | 5,755 (12,725) | 8,626 (23,137) |   1.50 | 68 / 85       |
+| `BALANCE_COVERAGE_SQL`               | `captureFixedInput`  |            224 |            224 |   1.00 | 2 / 2         |
+| Vpass binding insert                 | `identitySweep`      |     3 (75,890) |    3 (283,740) |   1.00 | (insert)      |
 
 Rows read are per call; in brackets, the shipped inline read the lane made
 before ADR 0129's second slice, and for the two card reads the text before
@@ -790,7 +817,8 @@ migrations to an in-memory SQLite, runs every read through a plain SQLite
 executor (proving the reader is not tied to D1), and checks that every SQL
 text names a sealed `observation_*` view, contains no bare Layer A table,
 excludes pending parses wherever recorded results are shown, applies the
-filter after ranking and before paging, and treats source data that looks like
+filter after ranking and before paging (for Transactions every filter but the
+source), and treats source data that looks like
 SQL as a bound argument.
 
 ## Deploy order and rollback
@@ -838,21 +866,24 @@ reads of the status view `GET /api/collection-quality?view=status`
 fetch runs per source, by `idx_fetch_runs_source`, with whether each succeeded),
 whose plans `test/collection-quality-status.test.ts` checks without statistics.
 `packages/application/src/query/collection-quality-status.ts` composes them with
-`SCHEDULE_QUALITY_SQL` and `STATUS_CELLS_SQL`.
+`SCHEDULE_QUALITY_SQL`, `STATUS_WAITING_CELLS_SQL`, `STATUS_CELL_FACTS_SQL` and
+`STATUS_CURRENT_CAPTURES_SQL`.
 `packages/application/src/query/collection-quality.ts` maps its rows to the
 contract and the closed reason codes. It is not an `ObservationReader` method:
 like the dated reads it is composed by an application query over an executor.
 
-| Text                       | Reads                                                                                                                                                        | Bound                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `SCHEDULE_QUALITY_SQL`     | every `collection_schedules` row, its newest receipt by `nominal_at` (the unique index) and its held lease                                                   | 201 rows; more is refused                                               |
-| `SOURCE_JOBS_SQL`          | the `collection_schedules` rows of the given job sources (one CORE source's jobs) and the failure code of each one's newest receipt                          | scans the configured jobs by primary key; one row per job of the source |
-| `TERMINAL_QUALITY_SQL`     | the `collection_runs` rows of exactly the (collector, run id) pairs a receipt names, with the newest `registered` stage and the visible fetch run            | the pairs given                                                         |
-| `UNREGISTERED_QUALITY_SQL` | never-registered terminals of the given collectors, once per run by its newest row, grouped by code                                                          | every row of those sources, by index; grows with history                |
-| `SOURCE_QUALITY_SQL`       | every visible source and its newest visible fetch run, read by id                                                                                            | 201 rows; more is refused                                               |
-| `CELL_QUALITY_SQL`         | one source's visible artifacts named by a dataset, a job or a recorded parse; their jobs, parses, publications, claims and unit outcomes; current membership | 501 cells from an offset                                                |
-| `ACCOUNT_COVERAGE_SQL`     | the cell read's CTEs unchanged, plus the accounts the newest and current captures' sealed identity observations map to                                       | 2,001 cells, unpaged; more is refused                                   |
-| `STATUS_CELLS_SQL` | the same cell keys and newest captures for one source, plus current membership for unpublished cells with a dataset | 2,001 cells, unpaged, with more than 2,000 refused |
+| Text                          | Reads                                                                                                                                                                          | Bound                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `SCHEDULE_QUALITY_SQL`        | every `collection_schedules` row, its newest receipt by `nominal_at` (the unique index) and its held lease                                                                     | 201 rows; more is refused                                               |
+| `SOURCE_JOBS_SQL`             | the `collection_schedules` rows of the given job sources (one CORE source's jobs) and the failure code of each one's newest receipt                                            | scans the configured jobs by primary key; one row per job of the source |
+| `TERMINAL_QUALITY_SQL`        | the `collection_runs` rows of exactly the (collector, run id) pairs a receipt names, with the newest `registered` stage and the visible fetch run                              | the pairs given                                                         |
+| `UNREGISTERED_QUALITY_SQL`    | never-registered terminals of the given collectors, once per run by its newest row, grouped by code                                                                            | every row of those sources, by index; grows with history                |
+| `SOURCE_QUALITY_SQL`          | every visible source and its newest visible fetch run, read by id                                                                                                              | 201 rows; more is refused                                               |
+| `CELL_QUALITY_SQL`            | one source's visible artifacts named by a dataset, a job or a recorded parse; their jobs, parses, publications, claims and unit outcomes; current membership                   | 501 cells from an offset                                                |
+| `ACCOUNT_COVERAGE_SQL`        | the cell read's CTEs unchanged, plus the accounts the newest and current captures' sealed identity observations map to                                                         | 2,001 cells, unpaged; more is refused                                   |
+| `STATUS_WAITING_CELLS_SQL`    | for every given source in one statement, the cells with a dataset whose newest capture has no publication, each with the newest published capture of the dataset's other cells | 2,000 cells per source, unpaged; a source with more is refused          |
+| `STATUS_CELL_FACTS_SQL`       | what the view says about the newest capture of each given cell: parse states, failure codes, unit outcome and whether its source's newest run has it                           | the cells given, and the runs of the given sources                      |
+| `STATUS_CURRENT_CAPTURES_SQL` | the current capture of each given cell, for the unpublished cells that were once published                                                                                     | the cells given                                                         |
 
 The summary and cell contract is version 5. Latest receipt terminals and
 unregistered-run groups expose nullable `failureCode` from the validated failed
@@ -924,11 +955,26 @@ carry their newest named capture's freshness
 
 ### Cost
 
-For the status view, `STATUS_CELLS_SQL` reads each enabled source once.
-A newest capture with a publication supplies its own parsed time. A cell
-waiting for publication needs the same current-capture rule as the detail
-page. The status read skips the identity, observation and claim summaries.
-The source's unit-only rows still count towards the same limit.
+For the status view, `STATUS_WAITING_CELLS_SQL` reads every enabled source in
+one statement, after the view's small reads. D1 compiles a statement on every
+call: one statement per source paid that for each of them, and on 2027-01-01 D1
+refused the view as overloaded
+([ADR 0045, amendment of 2027-01-01](adr/0045-collection-quality-read.md#amendment-2027-01-01-the-status-view-reads-every-source-in-one-statement)).
+It answers the unpublished cells only and starts from them: it looks for the
+artifacts that lack a publication, and groups the captures of their slots
+(dataset, unit and period) and no others. Of the published cells the view needs
+one time per dataset, the newest, which comes on the rows of that dataset's
+unpublished cells. Looking for the missing publications still passes every
+stored artifact, parse job and recorded parse once, so the read grows with the
+history, but slower. It runs no snapshot rule. `STATUS_CELL_FACTS_SQL` is given
+the cells it found and reads their states by key. The two are separate because
+SQLite expands a CTE's whole text at every reference: in one statement the facts
+cost more to compile than to run. `STATUS_CURRENT_CAPTURES_SQL` then asks the
+rules about the unpublished cells with an older published capture, because no
+other can be current; most days there are none or a few. A cell waiting for
+publication needs the same current-capture rule as the detail page. The status
+read skips the identity, observation and claim summaries, and units with no
+file.
 [ADR 0045](adr/0045-collection-quality-read.md#status-cell-reads-2026-12-21)
 records the equivalence and D1 measurements.
 
