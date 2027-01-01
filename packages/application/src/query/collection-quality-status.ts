@@ -8,9 +8,9 @@
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source,
 //                 for a job that is the only one of its source;
-//   publication   every source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons),
-//                 then the current captures of the unpublished ones
-//                 (STATUS_CURRENT_CAPTURES_SQL);
+//   publication   every source's unpublished cells (STATUS_CELLS_SQL, with `cell`
+//                 for waiting reasons), then the current captures of those once
+//                 published (STATUS_CURRENT_CAPTURES_SQL);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
 //   usage         the held answers of the source's usage checks
@@ -151,25 +151,28 @@ function newestOf(values: readonly (string | null)[]): string | undefined {
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
 }
 
+/** A cell whose newest capture has no published parse. */
 interface StatusCell {
-  dataset: string | null;
+  dataset: string;
   parser: string | null;
   unitKey: string | null;
-  published: boolean;
   newestAt: string;
+  /** The cell's own current capture. */
   parsedAt: string | null;
+  /** The newest published capture of the dataset's other cells, in the cell's own source: a job has one. */
+  datasetParsedAt: string | null;
   reasons: readonly CellReason[];
 }
 
 /**
  * The source's datasets with a cell whose newest capture has no published
- * parse, from its cells: per dataset, the units of those cells, the newest
- * capture of the dataset that is parsed (a cell's current capture, or a
- * newest capture with a published parse), its age and those cells' reasons.
- * Only a dataset some parser names (a parse job or a recorded parse of any of
- * its cells) is listed: a capture no parser is meant to read is not a stop.
- * When no capture of a listed dataset was ever published, the age is that of
- * its oldest unpublished newest capture.
+ * parse, from those cells: per dataset, their units, the newest capture of the
+ * dataset that is parsed (a cell's current capture, or a newest capture with a
+ * published parse), its age and the cells' reasons. Only a dataset some parser
+ * names (a parse job or a recorded parse of any of its cells) is listed: a
+ * capture no parser is meant to read is not a stop. When no capture of a
+ * listed dataset was ever published, the age is that of its oldest unpublished
+ * newest capture.
  */
 function notPublishing(
   cells: readonly StatusCell[],
@@ -177,17 +180,15 @@ function notPublishing(
 ): CollectionStatusNotPublishing[] {
   const groups = new Map<string, StatusCell[]>();
   for (const value of cells)
-    if (value.dataset !== null)
-      groups.set(value.dataset, [...(groups.get(value.dataset) ?? []), value]);
+    groups.set(value.dataset, [...(groups.get(value.dataset) ?? []), value]);
   return [...groups.entries()]
-    .filter(
-      ([, all]) =>
-        all.some((value) => value.parser !== null) && all.some((value) => !value.published),
+    .filter(([, members]) =>
+      // A published cell of the dataset had a parser too.
+      members.some((value) => value.parser !== null || value.datasetParsedAt !== null),
     )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([dataset, all]) => {
-      const members = all.filter((value) => !value.published);
-      const parsed = newestOf(all.map((value) => value.parsedAt));
+    .map(([dataset, members]) => {
+      const parsed = newestOf(members.flatMap((value) => [value.parsedAt, value.datasetParsedAt]));
       const waiting = members
         .map((member) => member.newestAt)
         .sort((a, b) => Date.parse(a) - Date.parse(b))[0]!;
@@ -326,10 +327,11 @@ function uncollectedUse(
 }
 
 /**
- * The cells of every given source, in one statement, then the current captures
- * of the unpublished ones in a second. A source above the account view's
- * bound, unit-only cells included, is refused. The row limit is one more than
- * all of them may hold, so a cut answer has such a source too.
+ * The unpublished cells of every given source, in one statement, then the
+ * current captures of those that were ever published in a second. A source with
+ * more unpublished cells than the account view's bound is refused. The row
+ * limit is one more than all of them may hold, so a cut answer has such a
+ * source too.
  */
 async function sourceCells(
   executor: SqlExecutor,
@@ -362,25 +364,21 @@ async function sourceCells(
 
 function statusCell(row: StatusCellRow): StatusCell {
   return {
-    dataset: row.dataset,
+    dataset: row.dataset!,
     parser: row.parser_name,
     unitKey: row.fetch_unit_key,
-    published: row.published > 0,
     newestAt: row.newest_captured_at,
-    parsedAt: row.published > 0 ? row.newest_captured_at : row.current_captured_at,
-    // Reasons are consumed only for unpublished cells. No publication
-    // means the publication joins in the detailed read have no rows.
-    reasons:
-      row.published > 0
-        ? []
-        : cell({
-            ...row,
-            observations: 0,
-            unresolved_identities: 0,
-            identity_missing: 0,
-            incomplete_coverage: null,
-            coverage_causes_json: null,
-          }).reasons,
+    parsedAt: row.current_captured_at,
+    datasetParsedAt: row.dataset_published_at,
+    // No publication means the publication joins in the detailed read have no rows.
+    reasons: cell({
+      ...row,
+      observations: 0,
+      unresolved_identities: 0,
+      identity_missing: 0,
+      incomplete_coverage: null,
+      coverage_causes_json: null,
+    }).reasons,
   };
 }
 

@@ -871,17 +871,17 @@ whose plans `test/collection-quality-status.test.ts` checks without statistics.
 contract and the closed reason codes. It is not an `ObservationReader` method:
 like the dated reads it is composed by an application query over an executor.
 
-| Text                          | Reads                                                                                                                                                        | Bound                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `SCHEDULE_QUALITY_SQL`        | every `collection_schedules` row, its newest receipt by `nominal_at` (the unique index) and its held lease                                                   | 201 rows; more is refused                                               |
-| `SOURCE_JOBS_SQL`             | the `collection_schedules` rows of the given job sources (one CORE source's jobs) and the failure code of each one's newest receipt                          | scans the configured jobs by primary key; one row per job of the source |
-| `TERMINAL_QUALITY_SQL`        | the `collection_runs` rows of exactly the (collector, run id) pairs a receipt names, with the newest `registered` stage and the visible fetch run            | the pairs given                                                         |
-| `UNREGISTERED_QUALITY_SQL`    | never-registered terminals of the given collectors, once per run by its newest row, grouped by code                                                          | every row of those sources, by index; grows with history                |
-| `SOURCE_QUALITY_SQL`          | every visible source and its newest visible fetch run, read by id                                                                                            | 201 rows; more is refused                                               |
-| `CELL_QUALITY_SQL`            | one source's visible artifacts named by a dataset, a job or a recorded parse; their jobs, parses, publications, claims and unit outcomes; current membership | 501 cells from an offset                                                |
-| `ACCOUNT_COVERAGE_SQL`        | the cell read's CTEs unchanged, plus the accounts the newest and current captures' sealed identity observations map to                                       | 2,001 cells, unpaged; more is refused                                   |
-| `STATUS_CELLS_SQL`            | the same cell keys and newest captures for every given source in one statement                                                                               | 2,000 cells per source, unpaged; a source with more is refused          |
-| `STATUS_CURRENT_CAPTURES_SQL` | the current capture of each given cell, for the unpublished cells with a dataset and a parser                                                                | the cells given                                                         |
+| Text                          | Reads                                                                                                                                                                          | Bound                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `SCHEDULE_QUALITY_SQL`        | every `collection_schedules` row, its newest receipt by `nominal_at` (the unique index) and its held lease                                                                     | 201 rows; more is refused                                               |
+| `SOURCE_JOBS_SQL`             | the `collection_schedules` rows of the given job sources (one CORE source's jobs) and the failure code of each one's newest receipt                                            | scans the configured jobs by primary key; one row per job of the source |
+| `TERMINAL_QUALITY_SQL`        | the `collection_runs` rows of exactly the (collector, run id) pairs a receipt names, with the newest `registered` stage and the visible fetch run                              | the pairs given                                                         |
+| `UNREGISTERED_QUALITY_SQL`    | never-registered terminals of the given collectors, once per run by its newest row, grouped by code                                                                            | every row of those sources, by index; grows with history                |
+| `SOURCE_QUALITY_SQL`          | every visible source and its newest visible fetch run, read by id                                                                                                              | 201 rows; more is refused                                               |
+| `CELL_QUALITY_SQL`            | one source's visible artifacts named by a dataset, a job or a recorded parse; their jobs, parses, publications, claims and unit outcomes; current membership                   | 501 cells from an offset                                                |
+| `ACCOUNT_COVERAGE_SQL`        | the cell read's CTEs unchanged, plus the accounts the newest and current captures' sealed identity observations map to                                                         | 2,001 cells, unpaged; more is refused                                   |
+| `STATUS_CELLS_SQL`            | for every given source in one statement, the cells with a dataset whose newest capture has no publication, each with the newest published capture of the dataset's other cells | 2,000 cells per source, unpaged; a source with more is refused          |
+| `STATUS_CURRENT_CAPTURES_SQL` | the current capture of each given cell, for the unpublished cells that were once published                                                                                     | the cells given                                                         |
 
 The summary and cell contract is version 5. Latest receipt terminals and
 unregistered-run groups expose nullable `failureCode` from the validated failed
@@ -958,14 +958,19 @@ statement, after the view's small reads. D1 compiles a statement on every call:
 one statement per source paid that for each of them, and on 2027-01-01 D1
 refused the view as overloaded
 ([ADR 0045, amendment of 2027-01-01](adr/0045-collection-quality-read.md#amendment-2027-01-01-the-status-view-reads-every-source-in-one-statement)).
-It still reads the whole stored history of those sources, so it grows with it.
+It answers the unpublished cells only and starts from them: it looks for the
+artifacts that lack a publication, and groups the captures of their slots
+(dataset, unit and period) and no others. Of the published cells the view needs
+one time per dataset, the newest, which comes on the rows of that dataset's
+unpublished cells. Looking for the missing publications still passes every
+stored artifact, parse job and recorded parse once, so the read grows with the
+history, but slower.
 It runs no snapshot rule. `STATUS_CURRENT_CAPTURES_SQL` then asks the rules
-about the unpublished cells only, and among them only about those with an older
-published capture, because no other can be current. A newest capture with a
-publication supplies its own parsed time. A cell waiting for publication needs
-the same current-capture rule as the detail page. The status read skips the
-identity, observation and claim summaries. The source's unit-only rows still
-count towards the same limit.
+about the unpublished cells with an older published capture, because no other
+can be current; most days there are none or a few. A cell waiting for
+publication needs the same current-capture rule as the detail page. The status
+read skips the identity, observation and claim summaries, and units with no
+file.
 [ADR 0045](adr/0045-collection-quality-read.md#status-cell-reads-2026-12-21)
 records the equivalence and D1 measurements.
 

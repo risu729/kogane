@@ -14,7 +14,7 @@ import { fullCoreSchema } from "./card-usage-scale-fixture";
 import {
   type ArtifactSpec,
   byCell,
-  expectedStatusCell,
+  expectedStatusCells,
   QualityStore,
   type RunSpec,
   statusCells,
@@ -320,9 +320,7 @@ for (const seed of SEEDS)
     try {
       const sources = SHAPES.map(({ source }) => source);
       const expected = sources.flatMap((source) =>
-        store
-          .all<CellQualityRow>(CELL_QUALITY_SQL, [source, 0])
-          .map((row) => expectedStatusCell(source, row)),
+        expectedStatusCells(source, store.all<CellQualityRow>(CELL_QUALITY_SQL, [source, 0])),
       );
       for (const row of expected)
         if (row.published === 0 && row.current_run_id !== null)
@@ -370,9 +368,7 @@ function currentRuns(store: QualityStore, source: string): (number | null)[] {
   const status = statusCells(store, [source]);
   expect(comparable(status)).toEqual(
     comparable(
-      store
-        .all<CellQualityRow>(CELL_QUALITY_SQL, [source, 0])
-        .map((row) => expectedStatusCell(source, row)),
+      expectedStatusCells(source, store.all<CellQualityRow>(CELL_QUALITY_SQL, [source, 0])),
     ),
   );
   return status
@@ -446,5 +442,27 @@ test("a container captured later without its dataset still replaces the older on
     expect(currentRuns(store, "mizuho-bank")).toEqual([null]);
   } finally {
     store.db.close();
+  }
+});
+
+test("a file one parser published is still unpublished for another that a job or only a recorded parse names", () => {
+  for (const other of [
+    { kind: "failed", code: "parse_error" },
+    { kind: "error-run", code: "parse_error" },
+  ] as const) {
+    const store = new QualityStore();
+    try {
+      const run = store.run({
+        source: "sony-bank",
+        at: "2099-01-02T10:00:00.000Z",
+        artifacts: [file("a.json", "synthetic-several")],
+      });
+      store.parse(run.artifacts[0]!, "synthetic-parser", { kind: "published" });
+      expect(currentRuns(store, "sony-bank")).toEqual([]);
+      store.parse(run.artifacts[0]!, "synthetic-other", other);
+      expect(currentRuns(store, "sony-bank")).toEqual([null]);
+    } finally {
+      store.db.close();
+    }
   }
 });

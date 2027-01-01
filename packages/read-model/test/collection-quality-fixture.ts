@@ -403,24 +403,35 @@ export class QualityStore {
   }
 }
 
-/** The part of a frozen detailed cell consumed by the status view. */
-export function expectedStatusCell(source_id: string, row: CellQualityRow): StatusCellRow {
-  const {
-    observations: _observations,
-    unresolved_identities: _unresolved,
-    identity_missing: _missing,
-    incomplete_coverage: _incomplete,
-    coverage_causes_json: _causes,
-    ...status
-  } = row;
-  if (row.published > 0 || row.dataset === null) {
-    // A published newest capture always supplies a time at least as
-    // recent as its current capture. Null datasets are counted only.
-    if (row.current_captured_at !== null && row.current_captured_at > row.newest_captured_at)
+/**
+ * What the status view reads of a source's detail cells: those with a dataset
+ * and no publication of their newest capture, each with the newest capture of
+ * the dataset's other cells.
+ */
+export function expectedStatusCells(
+  source_id: string,
+  rows: readonly CellQualityRow[],
+): StatusCellRow[] {
+  const published = new Map<string, string>();
+  for (const { dataset, newest_captured_at: at, ...row } of rows) {
+    if (row.published === 0 || dataset === null) continue;
+    // A published newest capture is at least as recent as the current one.
+    if (row.current_captured_at !== null && row.current_captured_at > at)
       throw new Error("current_after_newest");
-    return { source_id, ...status, current_captured_at: null, current_run_id: null };
+    if (at > (published.get(dataset) ?? "")) published.set(dataset, at);
   }
-  return { source_id, ...status };
+  return rows.flatMap((row) => {
+    if (row.published > 0 || row.dataset === null) return [];
+    const {
+      observations: _observations,
+      unresolved_identities: _unresolved,
+      identity_missing: _missing,
+      incomplete_coverage: _incomplete,
+      coverage_causes_json: _causes,
+      ...status
+    } = row;
+    return [{ source_id, dataset_published_at: published.get(row.dataset) ?? null, ...status }];
+  });
 }
 
 /** Status cells in one fixed order: the read over every source states none. */

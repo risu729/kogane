@@ -1037,7 +1037,9 @@ of three reads at once was still refused.
 
 ### Two statements: the newest captures, then the unpublished cells (2027-01-01)
 
-Status: proposed
+Status: accepted (merged 2027-01-01 in
+[#2514](https://github.com/risu729/kogane/pull/2514)); the next section replaces
+what the first statement walks and which cells the second is asked about
 
 #### Context
 
@@ -1091,16 +1093,22 @@ view's other reads are separate statements too, and the next request agrees.
 The cells are equal on every store compared. Rows read and time on Miniflare's
 D1, 60,000 captures in the first three stores and 20,700 in the last:
 
-| Newest captures                             | One statement  | First         | Second        |
-| ------------------------------------------- | -------------- | ------------- | ------------- |
-| all published                               | 2.69 M, 0.78 s | 0.79 M, 0.36 s | not run       |
-| 19 cells failed, 1 with an older parse      | 2.75 M, 0.87 s | 0.79 M, 0.35 s | 0.15 M, 0.05 s |
-| 18 cells failed, 6 with an older parse      | 3.87 M, 1.25 s | 0.79 M, 0.36 s | 0.97 M, 0.31 s |
+| Newest captures                              | One statement  | First          | Second         |
+| -------------------------------------------- | -------------- | -------------- | -------------- |
+| all published                                | 2.69 M, 0.78 s | 0.79 M, 0.36 s | not run        |
+| 19 cells failed, 1 with an older parse       | 2.75 M, 0.87 s | 0.79 M, 0.35 s | 0.15 M, 0.05 s |
+| 18 cells failed, 6 with an older parse       | 3.87 M, 1.25 s | 0.79 M, 0.36 s | 0.97 M, 0.31 s |
 | every MyJCB ledger and Vpass page for 3 days | 1.21 M, 0.89 s | 0.30 M, 0.28 s | 1.01 M, 0.99 s |
 
 In the last one the two together cost more than the one did: when whole parsers
 fail, the rules rank nearly all the history they ranked before. The first
 statement still walks every stored capture once, so it grows with the store.
+
+In production a lone read took 6.0 s, and three at once were all refused. The
+first statement took 2.2 s to reach the newest captures: the current rule and
+the full period expressions, which the probes above left out, cost more than the
+rest of the walk. The time left points to the second statement, which was not
+timed on its own.
 
 #### Verification
 
@@ -1112,3 +1120,79 @@ or unit aliases. Ties, a partly published run and a container stored without its
 dataset have their own cases. The application test checks that an older
 publication reaches `newestParsedCapture`. The order of a cell's failure codes
 can differ from the detail page's; the view only tests which are there.
+
+### Start from the unpublished captures (2027-01-01)
+
+Status: proposed
+
+#### Context
+
+The view lists the datasets that do not publish. Of a published cell it uses one
+fact: when its newest capture was taken, and of those only the newest in each
+dataset. Yet the read grouped all 64,219 stored artifacts into 1,846 newest ones
+to answer about some 200 unpublished cells. It then asked the snapshot rules
+about every one of those with a parser, though only one had ever been published.
+
+#### Options considered
+
+1. **A table of cells kept by triggers or the Processor.** Still possible, and
+   still the only form that does not grow. The writer has to be right about
+   visibility, parsers and rules, and this read no longer needs it.
+2. **Keep the answer for a minute, and share it between requests.** It hides
+   simultaneous reads, but a lone one stays as slow and keeps growing.
+3. **Start from the artifacts without a publication (chosen).** There are 7,709
+   with a dataset, and finding them took 0.25 s.
+
+#### Decision
+
+- `STATUS_CELLS_SQL` returns only cells with a dataset whose newest capture has
+  no publication. It finds the artifacts no parser published, or that lack a
+  publication by a parser a job or a recorded parse names. Only their slots
+  (dataset, unit, period and state) can hold such a cell, so only the captures
+  of those slots are grouped.
+- Every artifact of the other slots is published by each parser that names it.
+  The newest of them, and of the published cells in the grouped slots, is the
+  dataset's newest published time. It is returned with each of the dataset's
+  cells as `dataset_published_at`.
+- `STATUS_CURRENT_CAPTURES_SQL` is asked only about cells with an older
+  published capture (`ever_published`). The rules count nothing else.
+- Cells without a dataset and units with no file are no longer returned. The
+  view only counted them, towards the limit of 2,000 cells for a source, which
+  now counts unpublished cells.
+
+The answer of the view does not change, except that a source with more than
+2,000 published cells is no longer refused.
+
+#### Consequences
+
+Timed on production with aggregate counts only, before the change was merged:
+
+| Stage, cumulative                   | Before      | After  |
+| ----------------------------------- | ----------- | ------ |
+| the artifacts to group              | 0.35 s      | 0.51 s |
+| grouped by cell and run             | 1.99 s      | 0.96 s |
+| the newest artifacts of the cells   | 2.19 s      | 1.38 s |
+| cells given to the second statement | not counted | 1      |
+
+The last step of the first statement built an index over every grouped artifact.
+It now gets only the runs it needs, which was not timed. A failure
+opens the slots of its files, so the gain shrinks with the number of failures.
+In `bun:sqlite` with 44,400 artifacts, both statements together took:
+
+| Newest captures                        | Before | After  |
+| -------------------------------------- | ------ | ------ |
+| all published                          | 0.36 s | 0.10 s |
+| one parser failing for three days      | 0.65 s | 0.61 s |
+| every source failing on its newest day | 1.14 s | 1.32 s |
+
+The read still grows with the store, because every artifact is checked for
+a publication.
+
+#### Verification
+
+The frozen cell page stays the oracle. On every store of the differential and
+the random tests, the rows equal the detail page's cells that have a dataset and
+no publication, and `dataset_published_at` equals the newest capture of the
+dataset's published cells. The application tests check that a unit no parser
+named is listed once another unit of its dataset was published, and that a cell
+never published is not looked up.
