@@ -207,6 +207,27 @@ describe("authenticated release readiness keeps exact target and health checks",
       expect(reads).toBe(expected ?? 6);
     }
   });
+  test("after mixed failures the last read names the error", async () => {
+    const stale = { ...healthy(), releaseSha: old };
+    for (const [answers, code] of [
+      [[503, 503, 503, 503, 503, stale], "health_identity_pending"],
+      [[stale, stale, stale, stale, stale, 503], "health_service_unavailable"],
+      [[503, 500], "health_http_rejected"],
+    ] as const) {
+      let reads = 0;
+      await withServer(
+        (_request: any, response: any) => {
+          const answer = answers[reads++]!;
+          if (typeof answer === "number") response.statusCode = answer;
+          response.end(typeof answer === "number" ? "" : JSON.stringify(answer));
+        },
+        async (url: string) => {
+          await expect(pollReleaseHealth({ ...input, url, policy: short })).rejects.toThrow(code);
+        },
+      );
+      expect(reads).toBe(answers.length);
+    }
+  });
   test("malformed JSON/HTML, auth rejection, redirect and every other HTTP failure fail once", async () => {
     for (const [status, body] of [
       [200, "<html>login</html>"],

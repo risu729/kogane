@@ -783,7 +783,8 @@ synthetic is written to a financial view.
 The check reads the route at most six times, 5 s apart, inside one 205 s limit.
 It asks again after a broken connection, after a healthy answer from the
 previous release and, since 2027-01-01, after a 503: the route answers 503 while
-a store or the Processor does not answer, and a busy D1 causes that for a moment
+a store or the Processor does not answer (and for an unusable configuration,
+which then fails on the last read), and a busy D1 causes that for a moment
 ([the run of 09:13 UTC that day](https://github.com/risu729/kogane/actions/runs/53117798957)
 had deployed everything and failed on one such answer). A deployment that stays
 degraded still fails, with `health_service_unavailable`. Every other status, a
