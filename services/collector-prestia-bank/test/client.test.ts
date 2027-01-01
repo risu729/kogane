@@ -325,12 +325,17 @@ describe("bounded read-only PRESTIA bank app HTTP transport", () => {
   test("signoff failure is recorded without discarding acquired balance evidence", async () => {
     let calls = 0;
     const pages = [state("POSNIN1"), state("POMHTOP"), readPage(), ...afterBalance()];
-    const collection = await collectPrestiaBank(credentials, async () => {
-      calls++;
-      if (calls === pages.length + 1) throw Error("private-logout-error");
-      return response(pages[calls - 1]!);
-    });
+    const collection = await collectPrestiaBank(
+      credentials,
+      async () => {
+        calls++;
+        if (calls === pages.length + 1) throw Error("private-logout-error");
+        return response(pages[calls - 1]!);
+      },
+      now,
+    );
     expect(collection.signoffFailed).toBe(true);
+    expect(collection.statementError).toBeUndefined();
     expect(collection.accountCount).toBe(6);
     expect(calls).toBe(pages.length + 1);
   });
