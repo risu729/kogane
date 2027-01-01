@@ -270,6 +270,8 @@ export async function openSession(
       async () => {
         const page = await browser.newPage();
         await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
+        // The statement seems to open with the month of the browser's clock.
+        await page.emulateTimezone("Asia/Tokyo");
         const { tab, onSignature, onlyReads } = await limitRequests(browser, page, trace);
         if (visit.cookies) await tab.send("Network.setCookies", { cookies: visit.cookies });
         const answer: SignPasskey = async (request) => {
