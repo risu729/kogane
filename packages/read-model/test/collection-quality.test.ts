@@ -31,8 +31,9 @@ import {
   ACCOUNT_COVERAGE_SQL,
   CELL_QUALITY_SQL,
   needsCurrentCapture,
-  STATUS_CELLS_SQL,
+  STATUS_CELL_FACTS_SQL,
   STATUS_CURRENT_CAPTURES_SQL,
+  STATUS_WAITING_CELLS_SQL,
   statusCellKeys,
   COLLECTION_QUALITY_ROW_BOUND,
   ONE_SOURCE_QUALITY_SQL,
@@ -44,7 +45,7 @@ import {
   UNREGISTERED_QUALITY_SQL,
   type CellQualityRow,
   type StatusCellRow,
-  type StatusNewestRow,
+  type StatusWaitingRow,
   type ScheduleQualityRow,
   type SourceQualityRow,
   type TerminalQualityRow,
@@ -778,7 +779,7 @@ test("the status read asks the snapshot rules only about unpublished cells with 
     const failed: ParseSpec = { kind: "failed", code: "parser_rejected" };
     const reached = (relation: string) => {
       const asked = store
-        .all<StatusNewestRow>(STATUS_CELLS_SQL, [JSON.stringify(["vpass"]), 2_001])
+        .all<StatusWaitingRow>(STATUS_WAITING_CELLS_SQL, [JSON.stringify(["vpass"]), 2_001])
         .filter(needsCurrentCapture);
       return store.all<{ n: number }>(
         `${STATUS_CURRENT_CAPTURES_SQL.split("\nSELECT cell, fetch_run_id AS current_run_id")[0]!}
@@ -788,7 +789,7 @@ test("the status read asks the snapshot rules only about unpublished cells with 
     };
     const askedCells = () =>
       store
-        .all<StatusNewestRow>(STATUS_CELLS_SQL, [JSON.stringify(["vpass"]), 2_001])
+        .all<StatusWaitingRow>(STATUS_WAITING_CELLS_SQL, [JSON.stringify(["vpass"]), 2_001])
         .filter(needsCurrentCapture)
         .map(({ period }) => period);
     const current = () =>
@@ -1122,12 +1123,12 @@ describe("collection quality on the complete CORE schema without statistics", ()
   });
 
   test("the status cells read starts from the unpublished artifacts and asks no snapshot rule", () => {
-    const steps = explain(scaled.db, STATUS_CELLS_SQL, ['["vpass","sony-bank"]', 4_001]);
-    // Its own relations, each built once: the runs, the unpublished artifacts
-    // and their datasets, the newest run of each cell and those runs' own facts.
+    const steps = explain(scaled.db, STATUS_WAITING_CELLS_SQL, ['["vpass","sony-bank"]', 4_001]);
+    // Its own relations, each built once: the runs, the unpublished artifacts,
+    // those of their datasets, and the newest capture of each cell.
     const own = new Set([
       ...["run", "cq_runs", "cq_open", "opened", "cq_captures", "cq_heads", "head"],
-      ...["cq_waiting", "capture", "cq_artifacts", "cq_newest", "newest"],
+      ...["cq_waiting", "capture", "cq_placed"],
     ]);
     // Every parse job and recorded parse is read once for a missing
     // publication, which costs less than one lookup for each artifact.
@@ -1142,8 +1143,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
           return !(whole.has(detail) || (own.has(name) && !detail.includes(" USING ")));
         return !(
           /^SEARCH fa USING AUTOMATIC COVERING INDEX \((?:fetch_run_id|id)=\?/u.test(detail) ||
-          detail.startsWith("SEARCH slot USING AUTOMATIC COVERING INDEX (source_id=?") ||
-          detail === "SEARCH f USING AUTOMATIC COVERING INDEX (id=?)"
+          /^SEARCH slot USING AUTOMATIC COVERING INDEX \((?:source_id|slot)=\?/u.test(detail)
         );
       }),
     ).toEqual([]);
@@ -1160,6 +1160,23 @@ describe("collection quality on the complete CORE schema without statistics", ()
           step,
         ),
       ),
+    ).toEqual([]);
+  });
+
+  test("the facts of the unpublished cells are read by key", () => {
+    const steps = explain(scaled.db, STATUS_CELL_FACTS_SQL, ['["vpass","sony-bank"]', "[]"]);
+    // The given cells and their artifacts, runs and states, each built once.
+    const own = new Set(["cq_newest", "newest", "n", "cq_latest_units", "cq_cells"]);
+    const index = /^SEARCH (?:f|producer|producer_unit|k) USING AUTOMATIC COVERING INDEX \(/u;
+    expect(
+      steps
+        .map((step) => step.detail)
+        .filter((detail) =>
+          detail.startsWith("SCAN ")
+            ? !(own.has(detail.split(" ")[1]!) && !detail.includes(" USING ")) &&
+              !detail.includes(" VIRTUAL TABLE ")
+            : detail.includes(" USING AUTOMATIC ") && !index.test(detail),
+        ),
     ).toEqual([]);
   });
 

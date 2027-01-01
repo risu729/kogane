@@ -1107,8 +1107,7 @@ statement still walks every stored capture once, so it grows with the store.
 In production a lone read took 6.0 s, and three at once were all refused. The
 first statement took 2.2 s to reach the newest captures: the current rule and
 the full period expressions, which the probes above left out, cost more than the
-rest of the walk. The time left points to the second statement, which was not
-timed on its own.
+rest of the walk.
 
 #### Verification
 
@@ -1123,7 +1122,9 @@ can differ from the detail page's; the view only tests which are there.
 
 ### Start from the unpublished captures (2027-01-01)
 
-Status: proposed
+Status: accepted (merged 2027-01-01 in
+[#2516](https://github.com/risu729/kogane/pull/2516)); the next section splits
+the first statement
 
 #### Context
 
@@ -1188,6 +1189,10 @@ In `bun:sqlite` with 44,400 artifacts, both statements together took:
 The read still grows with the store, because every artifact is checked for
 a publication.
 
+After the release a lone read took 5.8 s, and of three at once one answered and
+two were refused. D1's own metrics for those: the first statement 2.16 s and
+1.13 million rows, the second 0.26 s and 2,900 rows.
+
 #### Verification
 
 The frozen cell page stays the oracle. On every store of the differential and
@@ -1196,3 +1201,49 @@ no publication, and `dataset_published_at` equals the newest capture of the
 dataset's published cells. The application tests check that a unit no parser
 named is listed once another unit of its dataset was published, and that a cell
 never published is not looked up.
+
+### Ask for the facts of the unpublished cells separately (2027-01-01)
+
+Status: proposed
+
+#### Context
+
+The first statement took 2.16 s on production, while a probe of the same walk,
+without the facts of the cells it finds, took 1.4 s. The second one reads 2,900
+rows in 0.26 s, so nearly all of that is compiling its 65,000 characters. D1
+compiles a statement on every call, and SQLite expands a CTE's whole text at
+every reference. On an empty store in `bun:sqlite` the first statement took 48
+ms and the second 18 ms, and the facts were 29 ms of the 48: they name the cells
+several times, and each time the whole walk was compiled again.
+
+#### Options considered
+
+1. **Share one answer between simultaneous requests.** Worker isolates do not
+   share memory, so it needs a stored answer with an age, and a lone read stays
+   as slow.
+2. **Give the cells to a statement of their own (chosen).** It is what the
+   current captures already do.
+
+#### Decision
+
+- `STATUS_WAITING_CELLS_SQL` replaces `STATUS_CELLS_SQL`. It returns the
+  unpublished cells with the ids of their newest capture's artifacts.
+- `STATUS_CELL_FACTS_SQL` takes those cells and answers their parse states,
+  failure codes and unit outcome, by the same text as the detail page. It is not
+  run when no cell is unpublished.
+- The first statement numbers the slots and groups by the number, instead of by
+  the six columns of a slot.
+
+The statements are not one snapshot. A cell published, or whose run is excluded,
+between the first two is left out, as the next request would do.
+
+#### Consequences
+
+One more call to D1, which is about as long as the trip to the database. On an
+empty store the first statement takes 19 ms and the facts 1 ms. The facts of
+2,000 failed cells took 31 ms in `bun:sqlite`.
+
+#### Verification
+
+The same oracle as above, on 400 random stores. An application test publishes a
+cell between the statements. A plan test checks that the facts are read by key.

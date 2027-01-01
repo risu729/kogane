@@ -21,7 +21,7 @@ import {
 import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import {
   ACCOUNT_COVERAGE_CELL_BOUND,
-  STATUS_CELLS_SQL,
+  STATUS_WAITING_CELLS_SQL,
   STATUS_CURRENT_CAPTURES_SQL,
   STATUS_OCCURRENCE_WINDOW,
   USAGE_CHECKS_SQL,
@@ -662,7 +662,7 @@ describe("datasets that do not publish", () => {
     const db: SqlExecutor = {
       ...sql,
       all: async <T>(statement: string, params: readonly unknown[]) => {
-        if (statement !== STATUS_CELLS_SQL) return sql.all<T>(statement, params);
+        if (statement !== STATUS_WAITING_CELLS_SQL) return sql.all<T>(statement, params);
         reads++;
         // All sources in one statement, with room for every one at its bound.
         const sources = JSON.parse(String(params[0])) as string[];
@@ -671,7 +671,11 @@ describe("datasets that do not publish", () => {
         expect(params[1]).toBe(ACCOUNT_COVERAGE_CELL_BOUND * sources.length + 1);
         const [only, ...others] = await sql.all<T>(statement, params);
         expect(others).toEqual([]);
-        return Array.from({ length: ACCOUNT_COVERAGE_CELL_BOUND + extra }, () => only!);
+        // No two cells of one parser share an artifact.
+        return Array.from({ length: ACCOUNT_COVERAGE_CELL_BOUND + extra }, (_, index) => ({
+          ...only!,
+          artifact_ids_json: JSON.stringify([1_000_000 + index]),
+        }));
       },
     };
     try {
@@ -683,6 +687,50 @@ describe("datasets that do not publish", () => {
         CollectionQualityLimitError,
       );
       expect(reads).toBe(1);
+    } finally {
+      store.db.close();
+    }
+  });
+
+  test("a cell published between the statements is not listed", async () => {
+    const store = new QualityStore();
+    const run = store.run({
+      source: "vpass",
+      at: at(17),
+      artifacts: ["001", "002"].map((page) => ({
+        key: `months/209901/top-${page}.json`,
+        dataset: "statement-page",
+      })),
+    });
+    const sql = executor(store);
+    const listed = async (db: SqlExecutor) =>
+      (await queryCollectionQualityStatus(db, { asOf: AS_OF })).sources.find(
+        (row) => row.source === "vpass",
+      )!.notPublishing;
+    try {
+      for (const artifact of run.artifacts)
+        store.parse(artifact, "vpass-statement-page", { kind: "failed", code: "parse_error" });
+      expect((await listed(sql)).map((entry) => entry.dataset)).toEqual(["statement-page"]);
+      let published = false;
+      const between: SqlExecutor = {
+        ...sql,
+        all: async <T>(statement: string, params: readonly unknown[]) => {
+          const rows = await sql.all<T>(statement, params);
+          if (statement === STATUS_WAITING_CELLS_SQL && !published) {
+            expect(rows).toHaveLength(1);
+            store.parse(run.artifacts[0]!, "vpass-statement-page", {
+              kind: "published",
+              version: "9.0.0",
+            });
+            published = true;
+          }
+          return rows;
+        },
+      };
+      expect(await listed(between)).toEqual([]);
+      expect(published).toBe(true);
+      // The next request agrees.
+      expect(await listed(sql)).toEqual([]);
     } finally {
       store.db.close();
     }

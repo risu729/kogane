@@ -866,7 +866,8 @@ reads of the status view `GET /api/collection-quality?view=status`
 fetch runs per source, by `idx_fetch_runs_source`, with whether each succeeded),
 whose plans `test/collection-quality-status.test.ts` checks without statistics.
 `packages/application/src/query/collection-quality-status.ts` composes them with
-`SCHEDULE_QUALITY_SQL`, `STATUS_CELLS_SQL` and `STATUS_CURRENT_CAPTURES_SQL`.
+`SCHEDULE_QUALITY_SQL`, `STATUS_WAITING_CELLS_SQL`, `STATUS_CELL_FACTS_SQL` and
+`STATUS_CURRENT_CAPTURES_SQL`.
 `packages/application/src/query/collection-quality.ts` maps its rows to the
 contract and the closed reason codes. It is not an `ObservationReader` method:
 like the dated reads it is composed by an application query over an executor.
@@ -880,7 +881,8 @@ like the dated reads it is composed by an application query over an executor.
 | `SOURCE_QUALITY_SQL`          | every visible source and its newest visible fetch run, read by id                                                                                                              | 201 rows; more is refused                                               |
 | `CELL_QUALITY_SQL`            | one source's visible artifacts named by a dataset, a job or a recorded parse; their jobs, parses, publications, claims and unit outcomes; current membership                   | 501 cells from an offset                                                |
 | `ACCOUNT_COVERAGE_SQL`        | the cell read's CTEs unchanged, plus the accounts the newest and current captures' sealed identity observations map to                                                         | 2,001 cells, unpaged; more is refused                                   |
-| `STATUS_CELLS_SQL`            | for every given source in one statement, the cells with a dataset whose newest capture has no publication, each with the newest published capture of the dataset's other cells | 2,000 cells per source, unpaged; a source with more is refused          |
+| `STATUS_WAITING_CELLS_SQL`    | for every given source in one statement, the cells with a dataset whose newest capture has no publication, each with the newest published capture of the dataset's other cells | 2,000 cells per source, unpaged; a source with more is refused          |
+| `STATUS_CELL_FACTS_SQL`       | what the view says about the newest capture of each given cell: parse states, failure codes, unit outcome and whether its source's newest run has it                           | the cells given, and the runs of the given sources                      |
 | `STATUS_CURRENT_CAPTURES_SQL` | the current capture of each given cell, for the unpublished cells that were once published                                                                                     | the cells given                                                         |
 
 The summary and cell contract is version 5. Latest receipt terminals and
@@ -953,9 +955,9 @@ carry their newest named capture's freshness
 
 ### Cost
 
-For the status view, `STATUS_CELLS_SQL` reads every enabled source in one
-statement, after the view's small reads. D1 compiles a statement on every call:
-one statement per source paid that for each of them, and on 2027-01-01 D1
+For the status view, `STATUS_WAITING_CELLS_SQL` reads every enabled source in
+one statement, after the view's small reads. D1 compiles a statement on every
+call: one statement per source paid that for each of them, and on 2027-01-01 D1
 refused the view as overloaded
 ([ADR 0045, amendment of 2027-01-01](adr/0045-collection-quality-read.md#amendment-2027-01-01-the-status-view-reads-every-source-in-one-statement)).
 It answers the unpublished cells only and starts from them: it looks for the
@@ -964,10 +966,12 @@ artifacts that lack a publication, and groups the captures of their slots
 one time per dataset, the newest, which comes on the rows of that dataset's
 unpublished cells. Looking for the missing publications still passes every
 stored artifact, parse job and recorded parse once, so the read grows with the
-history, but slower.
-It runs no snapshot rule. `STATUS_CURRENT_CAPTURES_SQL` then asks the rules
-about the unpublished cells with an older published capture, because no other
-can be current; most days there are none or a few. A cell waiting for
+history, but slower. It runs no snapshot rule. `STATUS_CELL_FACTS_SQL` is given
+the cells it found and reads their states by key. The two are separate because
+SQLite expands a CTE's whole text at every reference: in one statement the facts
+cost more to compile than to run. `STATUS_CURRENT_CAPTURES_SQL` then asks the
+rules about the unpublished cells with an older published capture, because no
+other can be current; most days there are none or a few. A cell waiting for
 publication needs the same current-capture rule as the detail page. The status
 read skips the identity, observation and claim summaries, and units with no
 file.

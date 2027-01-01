@@ -8,9 +8,10 @@
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source,
 //                 for a job that is the only one of its source;
-//   publication   every source's unpublished cells (STATUS_CELLS_SQL, with `cell`
-//                 for waiting reasons), then the current captures of those once
-//                 published (STATUS_CURRENT_CAPTURES_SQL);
+//   publication   every source's unpublished cells (STATUS_WAITING_CELLS_SQL),
+//                 their facts (STATUS_CELL_FACTS_SQL, with `cell` for waiting
+//                 reasons) and the current captures of those once published
+//                 (STATUS_CURRENT_CAPTURES_SQL);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
 //   usage         the held answers of the source's usage checks
@@ -23,10 +24,12 @@ import { usageChecks, type UsageCheck } from "../collection/usage-checks.ts";
 import {
   ACCOUNT_COVERAGE_CELL_BOUND,
   needsCurrentCapture,
-  STATUS_CELLS_SQL,
+  STATUS_CELL_FACTS_SQL,
   STATUS_CURRENT_CAPTURES_SQL,
+  STATUS_WAITING_CELLS_SQL,
   statusCellKeys,
-  withCurrentCaptures,
+  statusCellRows,
+  statusFactCells,
   COLLECTION_QUALITY_ROW_BOUND,
   PROVIDER_LINKS_SQL,
   SCHEDULE_QUALITY_SQL,
@@ -36,7 +39,8 @@ import {
   USAGE_CHECKS_SQL,
   type StatusCellRow,
   type StatusCurrentCaptureRow,
-  type StatusNewestRow,
+  type StatusFactsRow,
+  type StatusWaitingRow,
   type ProviderLinkRow,
   type ScheduleQualityRow,
   type StatusOccurrenceRow,
@@ -327,8 +331,9 @@ function uncollectedUse(
 }
 
 /**
- * The unpublished cells of every given source, in one statement, then the
- * current captures of those that were ever published in a second. A source with
+ * The unpublished cells of every given source, in one statement, then what the
+ * view says about them and the current captures of those that were ever
+ * published, each in one more when there is a cell to ask about. A source with
  * more unpublished cells than the account view's bound is refused. The row
  * limit is one more than all of them may hold, so a cut answer has such a
  * source too.
@@ -340,7 +345,7 @@ async function sourceCells(
   const cells = new Map<string, StatusCell[]>(sourceIds.map((source) => [source, []]));
   if (sourceIds.length === 0) return cells;
   const limit = ACCOUNT_COVERAGE_CELL_BOUND * sourceIds.length + 1;
-  const rows = await executor.all<StatusNewestRow>(STATUS_CELLS_SQL, [
+  const rows = await executor.all<StatusWaitingRow>(STATUS_WAITING_CELLS_SQL, [
     JSON.stringify(sourceIds),
     limit,
   ]);
@@ -350,6 +355,11 @@ async function sourceCells(
     if (count > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
     counts.set(source_id, count);
   }
+  if (rows.length === 0) return cells;
+  const facts = await executor.all<StatusFactsRow>(STATUS_CELL_FACTS_SQL, [
+    JSON.stringify(sourceIds),
+    statusFactCells(rows),
+  ]);
   const asked = rows.filter(needsCurrentCapture);
   const current =
     asked.length === 0
@@ -357,7 +367,7 @@ async function sourceCells(
       : await executor.all<StatusCurrentCaptureRow>(STATUS_CURRENT_CAPTURES_SQL, [
           statusCellKeys(asked),
         ]);
-  for (const row of withCurrentCaptures(rows, asked, current))
+  for (const row of statusCellRows(rows, facts, asked, current))
     cells.get(row.source_id)!.push(statusCell(row));
   return cells;
 }
