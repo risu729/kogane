@@ -313,6 +313,12 @@ export class CardStore {
     return artifact;
   }
 
+  // A window can need hundreds of published parses. Reuse the prepared
+  // writes, including their CORE triggers, for each row on this connection.
+  private writeCached(sql: string, bindings: (number | string | null)[]) {
+    return this.db.query(sql).run(...bindings);
+  }
+
   private artifact(input: {
     run: number;
     source: string;
@@ -324,7 +330,7 @@ export class CardStore {
     period?: string;
   }): number {
     const id = this.id();
-    this.db.run(
+    this.writeCached(
       `INSERT INTO fetch_artifacts(id,fetch_run_id,source_id,dataset,artifact_key,fetch_unit_id,declared_media_type,fetched_at_ms,recorded_at_ms,sha256,artifact_role)
        VALUES(?,?,?,?,?,?,'application/json',?,?,?,'provider_response')`,
       [
@@ -355,14 +361,14 @@ export class CardStore {
     publication: Publication,
   ): Parsed {
     const parse = this.id();
-    this.db.run(
+    this.writeCached(
       "INSERT INTO parse_runs(id,fetch_artifact_id,parser_name,parser_version,parsed_at,status,warnings_json) VALUES(?,?,?,?,'2026-09-01','pending','[]')",
       [parse, artifact, parser.name, parser.version],
     );
     const ids: number[] = [];
     for (const row of observations) {
       if (row.kind !== "transaction") throw new Error(`unexpected ${row.kind} observation`);
-      const result = this.db.run(
+      const result = this.writeCached(
         `INSERT INTO transaction_observations(parse_run_id,source_account,external_id,status,amount_minor,amount_text,amount_scale,currency,description,counterparty,as_of,observed_at,raw_locator,extra_json)
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
@@ -384,13 +390,13 @@ export class CardStore {
       );
       ids.push(Number(result.lastInsertRowid));
     }
-    this.db.run("UPDATE parse_runs SET status='ok' WHERE id=?", [parse]);
+    this.writeCached("UPDATE parse_runs SET status='ok' WHERE id=?", [parse]);
     if (publication === "published") {
-      this.db.run(
+      this.writeCached(
         "INSERT INTO publication_events(fetch_artifact_id,parser_name,previous_parse_run_id,new_parse_run_id,kind,actor,reason,occurred_at) VALUES(?,?,NULL,?,'normal','pipeline','parse_ok','2026-09-01')",
         [artifact, parser.name, parse],
       );
-      this.db.run(
+      this.writeCached(
         "INSERT INTO published_parse_runs(fetch_artifact_id,parser_name,parse_run_id,parser_version,published_at,publication_kind) VALUES(?,?,?,?,'2026-09-01','normal')",
         [artifact, parser.name, parse, parser.version],
       );
