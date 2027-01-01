@@ -526,6 +526,27 @@ describe("PRESTIA deposit-account activity walk", () => {
 });
 
 describe("PRESTIA statement PDFs", () => {
+  test("a future menu entry cannot stop the daily downloads or change their form indexes", async () => {
+    // The menu starts in December, one month ahead of the collector's JST clock.
+    const { server, run } = collect(
+      (path, _fields, month) =>
+        path.endsWith("ACESLSTnext2.prst") && month === "2039/12"
+          ? new Response(null, { status: 503 })
+          : undefined,
+      Date.parse("2039-11-30T14:59:59.999Z"),
+    );
+    const collection = await run;
+    const downloads = server.calls.filter((call) => call.path.endsWith("ACESLSTnext2.prst"));
+    expect(downloads.map((call) => call.fields.get("_SUBINDEX"))).toEqual(["1", "2"]);
+    expect(collection.statementError).toBeUndefined();
+    expect(collection.statementListedCount).toBe(12);
+    expect(collection.statements).toEqual([
+      { issueMonth: "2039-11", bytes: statementPdf("2039/11") },
+      { issueMonth: "2039-10", bytes: statementPdf("2039/10") },
+    ]);
+    expect(collection.signoffFailed).toBe(false);
+  });
+
   test("a daily run keeps the current and previous months from the menu, after the activity", async () => {
     const { server, run } = collect();
     const collection = await run;
