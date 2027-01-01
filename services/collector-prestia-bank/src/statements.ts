@@ -207,6 +207,7 @@ export function statementPlan(
   const year = Number(today.slice(0, 4)),
     month = Number(today.slice(5, 7));
   const full = everyStatement || today.slice(8, 10) === "01";
+  const current = today.slice(0, 7).replace("/", "-");
   const previous = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
   return {
     full,
@@ -215,6 +216,6 @@ export function statementPlan(
       const newest = Math.max(...menuMonths.map((m) => Number(m.slice(0, 4))));
       return offered.filter((y) => y <= newest);
     },
-    wanted: (issueMonth) => issueMonth >= previous,
+    wanted: (issueMonth) => issueMonth === current || issueMonth === previous,
   };
 }
