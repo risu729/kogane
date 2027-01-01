@@ -22,6 +22,7 @@ import type { SqlExecutor } from "../../read-model/src/reader.ts";
 import {
   ACCOUNT_COVERAGE_CELL_BOUND,
   STATUS_CELLS_SQL,
+  STATUS_CURRENT_CAPTURES_SQL,
   STATUS_OCCURRENCE_WINDOW,
   USAGE_CHECKS_SQL,
   type ProviderLinkRow,
@@ -557,6 +558,42 @@ describe("datasets that do not publish", () => {
     ).toEqual({ "statement-page": at(6), "synthetic-one": at(3), "synthetic-two": null });
   });
 
+  test("a unit no parser ever named is listed once another unit of its dataset was published", async () => {
+    const store = new QualityStore();
+    vpassCapture(store, 18, true, "card-a");
+    store.occurrence("vpass", { nominalAt: at(18), status: "completed" });
+    expect((await row(store, "vpass")).notPublishing).toEqual([]);
+    vpassCapture(store, 6, false, "card-b");
+    expect((await row(store, "vpass")).notPublishing).toMatchObject([
+      { dataset: "statement-page", units: 1, newestParsedCapture: at(6) },
+    ]);
+  });
+
+  test("current captures are looked up only for unpublished cells that were once published", async () => {
+    const store = new QualityStore();
+    const sql = executor(store);
+    const asked: unknown[] = [];
+    const db: SqlExecutor = {
+      ...sql,
+      all: async <T>(statement: string, params: readonly unknown[]) => {
+        if (statement === STATUS_CURRENT_CAPTURES_SQL) asked.push(JSON.parse(String(params[0])));
+        return sql.all<T>(statement, params);
+      },
+    };
+    vpassCapture(store, 5, false, "card-a");
+    const failed = (day: number, unit: string) =>
+      store.parse(vpassCapture(store, day, true, unit).artifacts[0]!, "vpass-statement-page", {
+        kind: "failed",
+        code: "parse_error",
+      });
+    failed(18, "card-b");
+    await queryCollectionQualityStatus(db, { asOf: AS_OF });
+    expect(asked).toEqual([]);
+    failed(18, "card-a");
+    await queryCollectionQualityStatus(db, { asOf: AS_OF });
+    expect(asked).toEqual([[expect.arrayContaining(["vpass", "statement-page", "card-a"])]]);
+  });
+
   test("a recent unpublished capture is listed but not degraded; a dataset never parsed is aged from its capture", async () => {
     const store = new QualityStore();
     vpassCapture(store, 17, false);
@@ -618,7 +655,10 @@ describe("datasets that do not publish", () => {
       at: at(17),
       artifacts: [{ key: "months/209901/top-001.json", dataset: "statement-page" }],
     });
-    store.parse(cell.artifacts[0]!, "vpass-statement-page", { kind: "published" });
+    store.parse(cell.artifacts[0]!, "vpass-statement-page", {
+      kind: "failed",
+      code: "parse_error",
+    });
     const db: SqlExecutor = {
       ...sql,
       all: async <T>(statement: string, params: readonly unknown[]) => {

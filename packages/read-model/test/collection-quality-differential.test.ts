@@ -29,7 +29,7 @@ import {
   type ArtifactSpec,
   type ParseSpec,
   byCell,
-  expectedStatusCell,
+  expectedStatusCells,
   QualityStore,
   statusCells,
 } from "./collection-quality-fixture";
@@ -325,32 +325,6 @@ test("the frozen cell page differs only in the SBI partition and published captu
   ).toBe(LEGACY_CELL_QUALITY_SQL_SHA256);
 });
 
-test("sources whose newest runs name the same unit with no file each keep their unit-only cell", () => {
-  const store = new QualityStore();
-  try {
-    const sources = ["vpass", "epos"] as const;
-    sources.forEach((source, index) =>
-      store.run({
-        source,
-        at: `2099-01-0${String(index + 1)}T00:00:00.000Z`,
-        outcome: "partial",
-        units: { "card-a": { outcome: "failed", code: "provider_error" } },
-        artifacts: [{ key: "months/209901/top-002.json", dataset: "statement-page" }],
-      }),
-    );
-    const expected = sources.flatMap((source) =>
-      legacyCells(store, source).map((row) => expectedStatusCell(source, row)),
-    );
-    const unitOnly = expected.filter(
-      ({ fetch_unit_key, artifacts }) => fetch_unit_key === "card-a" && artifacts === 0,
-    );
-    expect(unitOnly.map(({ source_id }) => source_id)).toEqual([...sources]);
-    expect(statusCells(store, sources)).toEqual(byCell(expected));
-  } finally {
-    store.db.close();
-  }
-}, 60_000);
-
 describe("the cell page and the account read equal the shipped cell page on random stores", () => {
   for (const seed of SEEDS)
     test(`seed ${String(seed)}`, () => {
@@ -364,7 +338,7 @@ describe("the cell page and the account read equal the shipped cell page on rand
             expect(world.store.all<CellQualityRow>(CELL_QUALITY_SQL, [source, offset])).toEqual(
               world.store.all<CellQualityRow>(LEGACY_CELL_QUALITY_SQL, [source, offset]),
             );
-          const status = legacy.map((row) => expectedStatusCell(source, row));
+          const status = expectedStatusCells(source, legacy);
           expected.push(...status);
           // One source alone, then below every source at once.
           expect(statusCells(world.store, [source])).toEqual(byCell(status));

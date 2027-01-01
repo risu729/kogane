@@ -21,7 +21,7 @@ import {
 } from "./collection-quality-cells-legacy-sql";
 import {
   byCell,
-  expectedStatusCell,
+  expectedStatusCells,
   type ParseSpec,
   QualityStore,
   statusCells,
@@ -786,13 +786,18 @@ test("the status read asks the snapshot rules only about unpublished cells with 
         [statusCellKeys(asked)],
       )[0]!.n;
     };
+    const askedCells = () =>
+      store
+        .all<StatusNewestRow>(STATUS_CELLS_SQL, [JSON.stringify(["vpass"]), 2_001])
+        .filter(needsCurrentCapture)
+        .map(({ period }) => period);
     const current = () =>
       statusCells(store, ["vpass"]).map(({ period, current_run_id }) => [period, current_run_id]);
 
-    // Never published: no capture can be current, so no rule runs.
+    // Never published: no capture can be current, so no cell is asked about.
     capture(1, () => failed);
     capture(2, () => failed);
-    expect(reached("cq_published_captures")).toBe(0);
+    expect(askedCells()).toEqual([]);
     expect(current()).toEqual(months.map((month) => [month, null]));
 
     // Both months published once; then one of them fails again. Only its
@@ -801,10 +806,8 @@ test("the status read asks the snapshot rules only about unpublished cells with 
     const half = capture(4, (month) => (month === months[0] ? failed : { kind: "published" }));
     expect(reached("cq_published_captures")).toBe(1);
     expect(reached("vpass_slot_heads")).toBe(1);
-    expect(current()).toEqual([
-      [months[0], published],
-      [months[1], null],
-    ]);
+    expect(askedCells()).toEqual([months[0]]);
+    expect(current()).toEqual([[months[0], published]]);
 
     // Both fail: both card-months are ranked, each with its own current run.
     capture(5, () => failed);
@@ -1085,7 +1088,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
   test("on the scaled store, the account read's cells are the shipped cell page's, row for row", () => {
     // The random stores' differential is collection-quality-differential.test.ts.
     const expected: StatusCellRow[] = [];
-    for (const source of [
+    const sources = [
       "global-pass",
       "vpass",
       "sony-bank",
@@ -1094,7 +1097,8 @@ describe("collection quality on the complete CORE schema without statistics", ()
       "moneyforward-me",
       "myjcb",
       "v-point",
-    ]) {
+    ];
+    for (const source of sources) {
       const legacy: CellQualityRow[] = [];
       for (let offset = 0; ; offset += 500) {
         const page = scaled.all<CellQualityRow>(LEGACY_CELL_QUALITY_SQL, [source, offset]);
@@ -1103,7 +1107,7 @@ describe("collection quality on the complete CORE schema without statistics", ()
         if (page.length <= 500) break;
       }
       expect(legacy.length).toBeGreaterThan(0);
-      expected.push(...legacy.map((row) => expectedStatusCell(source, row)));
+      expected.push(...expectedStatusCells(source, legacy));
       const accounts = scaled.all<CellQualityRow & { accounts_json: string }>(
         ACCOUNT_COVERAGE_SQL,
         [source],
@@ -1112,29 +1116,44 @@ describe("collection quality on the complete CORE schema without statistics", ()
       // The scaled store writes no identity rows: no cell names an account.
       expect(accounts.every((row) => row.accounts_json === "[]")).toBe(true);
     }
-    // The status view reads the same cells of every source in one statement.
-    const sources = [...new Set(expected.map((row) => row.source_id))];
+    // The status view reads the unpublished ones of every source in one statement: none here.
+    expect(expected).toEqual([]);
     expect(statusCells(scaled, sources)).toEqual(byCell(expected));
   });
 
-  test("the status cells read walks each source once, by run, and asks no snapshot rule", () => {
+  test("the status cells read starts from the unpublished artifacts and asks no snapshot rule", () => {
     const steps = explain(scaled.db, STATUS_CELLS_SQL, ['["vpass","sony-bank"]', 4_001]);
-    // Its own relations, each built once: the runs (run), the newest run of
-    // each cell (cq_captures, then capture) and those runs' own facts.
-    const own = new Set(["run", "cq_captures", "capture", "cq_newest", "newest"]);
+    // Its own relations, each built once: the runs, the unpublished artifacts
+    // and their datasets, the newest run of each cell and those runs' own facts.
+    const own = new Set([
+      ...["run", "cq_runs", "cq_open", "opened", "cq_captures", "cq_heads", "head"],
+      ...["cq_waiting", "capture", "cq_artifacts", "cq_newest", "newest"],
+    ]);
+    // Every parse job and recorded parse is read once for a missing
+    // publication, which costs less than one lookup for each artifact.
+    const whole = new Set([
+      "SCAN job USING COVERING INDEX sqlite_autoindex_observation_parse_jobs_1",
+      "SCAN attempt",
+    ]);
     expect(
       unboundedScans(steps).filter((detail) => {
         const name = detail.split(" ")[1]!;
-        if (detail.startsWith("SCAN ")) return !(own.has(name) && !detail.includes(" USING "));
+        if (detail.startsWith("SCAN "))
+          return !(whole.has(detail) || (own.has(name) && !detail.includes(" USING ")));
         return !(
-          /^SEARCH fa USING AUTOMATIC COVERING INDEX \(fetch_run_id=\?/u.test(detail) ||
+          /^SEARCH fa USING AUTOMATIC COVERING INDEX \((?:fetch_run_id|id)=\?/u.test(detail) ||
+          detail.startsWith("SEARCH slot USING AUTOMATIC COVERING INDEX (source_id=?") ||
           detail === "SEARCH f USING AUTOMATIC COVERING INDEX (id=?)"
         );
       }),
     ).toEqual([]);
     const details = steps.map((step) => step.detail);
-    // Artifacts come from their runs, whose visibility is decided once each.
+    // Artifacts come from their runs, whose visibility is decided once each,
+    // and then from the datasets of the unpublished ones.
     expect(details).toContain("SEARCH a USING INDEX idx_fetch_artifacts_run_role (fetch_run_id=?)");
+    expect(details).toContain(
+      "SEARCH a USING INDEX idx_fetch_artifacts_source_dataset_capture (source_id=? AND dataset=?)",
+    );
     expect(
       details.filter((step) =>
         /ranked_|current_(?:vpass|myjcb|snapshots|artifact)|cq_publication|cq_claims|(?:transaction|balance|position|valuation|identity)_observations/u.test(
