@@ -16,7 +16,7 @@ function accepts(artifact: ArtifactMeta): boolean {
 
 export const recruitPointBalances: Parser = {
   name: "recruit-point-balances",
-  version: "1.0.0",
+  version: "1.0.1",
   accepts,
   parse(bytes, artifact) {
     // The one balance view is indivisible. A failed or partial run cannot

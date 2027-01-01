@@ -29,9 +29,11 @@ function quantity(value: unknown): string {
   return digits;
 }
 
+// A site row shows a month below 10 with one digit.
 function expiry(value: unknown): string {
-  requireShape(typeof value === "string" && /^\d{4}\/\d{2}\/\d{2}$/u.test(value));
-  const date = value.replaceAll("/", "-");
+  const parts = typeof value === "string" && /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/u.exec(value);
+  requireShape(parts);
+  const date = [parts[1], parts[2]!.padStart(2, "0"), parts[3]!.padStart(2, "0")].join("-");
   requireShape(parseLocalDate(date) !== null);
   return date;
 }
@@ -62,7 +64,7 @@ export function readRecruitPointBalances(value: unknown) {
       typeof common.expiry === "string",
   );
   const points = quantity(common.points);
-  const displayedExpiry = expiry(/^（(\d{4}\/\d{2}\/\d{2})まで）$/u.exec(common.expiry)?.[1]);
+  const displayedExpiry = expiry(/^（(\d{4}\/\d{1,2}\/\d{1,2})まで）$/u.exec(common.expiry)?.[1]);
   const total = subtotal(value.total, "ポイント合計");
   const limited = subtotal(value.limited, "期間限定ポイント合計");
   requireShape(total === BigInt(points) + limited);

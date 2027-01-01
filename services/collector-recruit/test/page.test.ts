@@ -4,6 +4,7 @@ import { afterAll, expect } from "bun:test";
 import { chromium } from "playwright";
 import { settledTest } from "../../../apps/web/test/settle";
 import { RECRUIT_LIMITED_SITES } from "../../../packages/domain/src/recruit-point";
+import { recruitBalancesFixture } from "../../../packages/parsers/test/recruit-point-fixture";
 import { capture } from "../src/collection";
 import { INQUIRIES, ORIGIN, type Source } from "../src/inquiry";
 import { loginForm, memberState } from "../src/page-controls";
@@ -143,6 +144,18 @@ test("a site or a kind of point outside the known ones is reported as unlisted",
       html.replace('<ul class="list-body">', '<ul class="list-body">' + empty),
     ),
   ).toEqual(sample("recruit-point"));
+});
+
+test("dates without leading zeros are kept as shown", async () => {
+  const html = render("recruit-point")
+    .replace("2099/08/24", "2099/8/4")
+    .replace("（2099/12/31まで）", "（2100/2/1まで）");
+  const cells = await readHtml("recruit-point", html);
+  const shown = recruitBalancesFixture();
+  shown.common.expiry = "（2100/2/1まで）";
+  shown.sites[0]!.earliestExpiry = "2099/8/4";
+  expect(cells).toEqual(shown);
+  expect(() => capture("recruit-point", cells)).not.toThrow();
 });
 
 test("an invisible, relabelled, duplicate or inconsistent cell invalidates the page", async () => {
