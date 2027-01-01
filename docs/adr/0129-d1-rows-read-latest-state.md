@@ -1164,17 +1164,16 @@ ranking but without the other families' capture rules: the same 43,517 rows with
 the same sum of ids, 4.39M rows read before and 0.95M after. These
 compare the two orders and are not what the shipped statements read.
 
-D1's query metrics after the release of #2512, from a few calls at 11:22 and
-11:29 UTC on 2027-01-01 (the metrics are sampled and cut the text before the two
-statements differ, so the returned rows tell them apart):
+D1's query metrics, which are sampled, after the release of #2512, from a few
+calls at 11:22 and 11:29 UTC on 2027-01-01:
 
 | Read | Rows read before | Rows read after | Time before | Time after |
 | --- | --- | --- | --- | --- |
 | a page over every source | about 3.7M | 0.69M to 0.70M | about 4 s | 1.2 to 1.8 s |
 | the count for `sony-bank` | not measured | 0.19M | not measured | 0.25 s |
 
-The count over every source did not fall into a sample of its own. It reads the
-same captures as the page.
+No sample held the count over every source. It reads the same captures as the
+page.
 
 The Transactions page, `kogane_observations_list` and the `activity` intent
 share the text, so all of them change together. The cost still grows with the
