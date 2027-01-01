@@ -8,6 +8,7 @@ import {
   beforeUnitCaptures,
   beforePrestiaDerivedKey,
   beforeStGeorgeRowKey,
+  beforeTransactionCaptures,
   beforeVpassSlotStart,
   withPublishedCaptureIndex,
 } from "./captures-before-index";
@@ -218,6 +219,8 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
       store.db.query("SELECT name FROM sqlite_master WHERE name='sqlite_stat1'").all(),
     ).toEqual([]);
     const page = transactionsSql({}, 0);
+    // transaction-captures.test.ts checks the plan of the start removed here.
+    const shipped = beforeTransactionCaptures(page.sql);
     // Compare every plan step after the six explicit capture lookups in
     // ADR 0129. The row comparison above still uses the original SQL.
     // unit-captures.test.ts and vpass-statement-slots.test.ts check the plans
@@ -235,7 +238,7 @@ describe("Sony CSV differential on a scaled random CORE store", () => {
     const currentPlan = explain(
       store.db,
       beforePrestiaDerivedKey(
-        beforeVpassSlotStart(beforeUnitCaptures(beforeStGeorgeRowKey(page.sql))),
+        beforeVpassSlotStart(beforeUnitCaptures(beforeStGeorgeRowKey(shipped))),
       ),
       page.args,
     ).map((step) => step.detail);

@@ -287,8 +287,9 @@ year's list was refused (`statement-list-unknown`), so the run was `partial`.
 - Carried by: `packages/parsers/src/pdf-text.ts`,
   `packages/parsers/src/parsers/prestia-bank-statement.ts`,
   `prestiaMovementKeys` in
-  `packages/parsers/src/parsers/prestia-bank-activity.ts`, `TRANSACTIONS_SQL` in
-  `packages/read-model/src/sql.ts`, migration 0166, `terminal-registration-v13`
+  `packages/parsers/src/parsers/prestia-bank-activity.ts`,
+  `currentTransactionsSql` in `packages/read-model/src/sql.ts`, migration 0166,
+  `terminal-registration-v13`
 - Related:
   [Statement PDF contents](../sources/prestia.md#statement-pdf-contents-2026-12-24)
 
