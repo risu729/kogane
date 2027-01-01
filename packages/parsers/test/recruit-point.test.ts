@@ -73,6 +73,15 @@ describe("one desktop Recruit Point balance inquiry", () => {
     });
   });
 
+  test("a date reads the same with and without leading zeros", () => {
+    const view = recruitBalancesFixture();
+    view.common.expiry = "（2100/2/1まで）";
+    view.sites[0]!.earliestExpiry = "2099/8/4";
+    const { observations } = parse(view);
+    expect(observations[0]?.extra).toEqual({ _kogane: { displayedExpiry: "2100-02-01" } });
+    expect(observations[1]?.extra).toMatchObject({ _kogane: { earliestExpiry: "2099-08-04" } });
+  });
+
   test("even above the safe integer range both subtotals must match exactly", () => {
     const view = recruitBalancesFixture();
     view.sites[0]!.points = "9,007,199,254,740,993";
@@ -122,6 +131,9 @@ describe("one desktop Recruit Point balance inquiry", () => {
       withSite(0, { earliestExpiry: "" }),
       withSite(0, { earliestExpiry: "2099/02/29" }),
       withSite(0, { earliestExpiry: "2099-02-28" }),
+      withSite(0, { earliestExpiry: "2099/2/29" }),
+      withSite(0, { earliestExpiry: "2099/0/1" }),
+      withSite(0, { earliestExpiry: "2099/008/24" }),
       withSite(2, { noPoint: false }),
       withSite(2, { earliestExpiry: "2099/02/28" }),
       withCommon({ label: "Ponta" }),

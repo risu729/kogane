@@ -50,6 +50,13 @@ visible `ul.list-body > li.list-item` rows identified the site by its logo's
 An explicit `.no-point` row showed a numeric zero and a blank expiry.
 A missing amount, row or date on a positive row is unverified.
 
+A site row shows a month below 10 with one digit (`YYYY/M/DD`, seen in a
+signed-in browser on 2027-01-01 UTC). The reader and the parser asked for two
+digits, so the run of 2026-12-31 22:50 UTC failed with `inquiry-unsupported`.
+Both now accept one or two digits for the month and the day, also in the expiry
+of the Recruit balance. A one-digit day, and a one-digit month in that expiry,
+are not seen yet.
+
 | Logo label | Site-limited balance |
 | --- | --- |
 | じゃらんnet | Jalan travel |

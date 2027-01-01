@@ -55,7 +55,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "packages/domain/src/ponta.ts":
       "ce7fc4ac1f3b12d12eafecabfaa8a5761ae328f5d59d4dec533e1005886493ae",
     "packages/domain/src/recruit-point.ts":
-      "3b1ae56533fb54ddd35f1d8f9f11ab66203896ea331e8fe371532b34e240a04f",
+      "60ac9455b2b08d300ff802a573193bd570e7deb8ef4227fb6b62e7a59d4a0185",
     "packages/domain/src/reward-expiry-observations.ts":
       "975495c7701f055d355bfa0ea2d625149d9ff328174296d71c76541cb6210024",
     "packages/domain/src/smart-ex-usage.ts":
@@ -151,7 +151,7 @@ export const PARSER_DIGESTS: ParserDigests = {
     "poc/observation-pipeline/src/parsers/prestia-bank-statement.ts":
       "c06f36f0fe85eb644807c95bc41965d47474821a0c6f825390c778078bc5770b",
     "poc/observation-pipeline/src/parsers/recruit-point.ts":
-      "dc91eafac222daa50b0383ce5a15a2c06ac0fa9ceb78957b5f708d4e4a40c0bf",
+      "248578e7adb99463e2cc6b26f91bcb592596f717f5c86b13db391422f656f670",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-current.ts":
       "7ab988c41f52eece2d71b046ce27885bb73456d08782a2037fe9ecafdee73405",
     "poc/observation-pipeline/src/parsers/sbi-account-assets-history.ts":
@@ -924,8 +924,8 @@ export const PARSER_DIGESTS: ParserDigests = {
       ],
     },
     "recruit-point-balances": {
-      version: "1.0.0",
-      codeDigest: "0260dc2c1b79e13ae1464978f83f970904454b19349859ef815890bd9d3224f4",
+      version: "1.0.1",
+      codeDigest: "dd8a6fade21b5d55f8efa7fcb8e353112beddb9d6a2784ef12ffe14c5281a720",
       sources: [
         "packages/domain/src/coverage.ts",
         "packages/domain/src/guards.ts",

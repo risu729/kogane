@@ -142,7 +142,7 @@ events without provenance, read exactly as under 1.1.0; the frozen 1.0.1 and
 ## Recruit Point balance inquiry
 
 [ADR 0142](adr/0142-recruit-point-balances.md) covers one current member
-view. The JSON projection for `recruit-point-balances` 1.0.0 keeps the
+view. The JSON projection for `recruit-point-balances` 1.0.1 keeps the
 three labeled summary cells, site header and five limited balances with
 their displayed dates and explicit zero markers. Only the
 `balances.json` artifact of the `balances` unit in a successful run is
