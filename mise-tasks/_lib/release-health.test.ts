@@ -213,18 +213,23 @@ describe("authenticated release readiness keeps exact target and health checks",
       [[503, 503, 503, 503, 503, stale], "health_identity_pending"],
       [[stale, stale, stale, stale, stale, 503], "health_service_unavailable"],
       [[503, 500], "health_http_rejected"],
+      [[503, 503, 503, 503, 503, "lost"], "health_transport_unavailable"],
+      [["lost", "lost", "lost", "lost", "lost", 503], "health_service_unavailable"],
     ] as const) {
       let reads = 0;
-      await withServer(
-        (_request: any, response: any) => {
-          const answer = answers[reads++]!;
-          if (typeof answer === "number") response.statusCode = answer;
-          response.end(typeof answer === "number" ? "" : JSON.stringify(answer));
-        },
-        async (url: string) => {
-          await expect(pollReleaseHealth({ ...input, url, policy: short })).rejects.toThrow(code);
-        },
-      );
+      await expect(
+        pollReleaseHealth({
+          ...input,
+          policy: short,
+          fetchImpl: async () => {
+            const answer = answers[reads++]!;
+            if (answer === "lost") throw new TypeError("fetch failed");
+            return typeof answer === "number"
+              ? new Response(null, { status: answer })
+              : Response.json(answer);
+          },
+        }),
+      ).rejects.toThrow(code);
       expect(reads).toBe(answers.length);
     }
   });
