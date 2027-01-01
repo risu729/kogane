@@ -14,7 +14,7 @@ import { validInstrumentCandidateReview } from "../../../packages/observation-sh
 import { identifyParse } from "../../processor/src/identity-store";
 import worker from "../src/worker";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/identity/instrument-candidates";
 const AGENT_PATH = "/api/agent/v1/instruments.candidates";
@@ -114,10 +114,11 @@ async function call(path: string, options: CallOptions = {}) {
     headers: {
       ...(token ? { "cf-access-jwt-assertion": token } : {}),
       // What an MCP client sends on every POST (Streamable HTTP).
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   return worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     ACCESS_ISSUER: issuer,

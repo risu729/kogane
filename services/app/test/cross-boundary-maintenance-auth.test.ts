@@ -3,7 +3,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import worker from "../src/worker";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 import { delegatedMaintenanceRoute } from "../../processor/src/delegated-maintenance";
 
 const OWNER = "maintenance-cross-auth-owner",
@@ -84,20 +84,18 @@ async function invoke(
     .setExpirationTime("5m")
     .sign(signing.privateKey);
   const response = await worker.fetch(
-    new Request("https://fixture.test/mcp", {
-      method: "POST",
-      headers: {
-        ...MCP_CLIENT_HEADERS,
-        "mcp-protocol-version": "2025-11-25",
-        "cf-access-jwt-assertion": token,
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: ++rpcId,
-        method: "tools/call",
-        params: { name, arguments: args },
-      }),
-    }),
+    new Request(
+      "https://fixture.test/mcp",
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: ++rpcId,
+          method: "tools/call",
+          params: { name, arguments: args },
+        },
+        { "cf-access-jwt-assertion": token },
+      ),
+    ),
     configuration as unknown as Env,
   );
   if (response.status !== 200)

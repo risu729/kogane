@@ -25,7 +25,7 @@ import {
   PURCHASES_TOOL_NAME,
   RECONSTRUCTED_STATE_TOOL_NAME,
 } from "../src/agent-service";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 import { maskRandomTokens } from "../../../packages/application/test/random-tokens";
 import { validAuditPage } from "../../../packages/observation-shared/src/audit-contract";
 import { OPS_MCP_TOOLS } from "../src/ops-tools";
@@ -89,8 +89,6 @@ const APP_AUD = "fixture-audience";
 const MCP_AUD = "fixture-mcp-audience";
 /** What the MCP boundary makes of the agent's subject. */
 const MCP_AGENT = `mcp-client:${AGENT}`;
-/** The headers an MCP client of the 2025-11-25 transport sends. */
-const MCP_HEADERS = { ...MCP_CLIENT_HEADERS, "mcp-protocol-version": "2025-11-25" };
 
 async function token(subject: string, audience = APP_AUD) {
   return new SignJWT({ type: "app" })
@@ -125,11 +123,13 @@ async function call(path: string, options: Call = {}) {
         options.via === "mcp" ? MCP_AUD : APP_AUD,
       ),
       ...(hasBody ? { "content-type": "application/json" } : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
       ...options.headers,
     },
   };
   if (options.rawBody !== undefined) init.body = options.rawBody;
-  else if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  else if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   const response = await worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     ACCESS_ISSUER: issuer,
@@ -142,6 +142,23 @@ async function call(path: string, options: Call = {}) {
     ...options.environment,
   } as Env);
   return { response, requestId: response.headers.get("x-request-id")! };
+}
+
+/** A `tools/call` whose arguments are this JSON text as it is, so a `__proto__` key stays. */
+function rawToolCall(
+  name: string,
+  args: string,
+): { headers: Record<string, string>; rawBody: string } {
+  const message = (value: unknown) => ({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name, arguments: value },
+  });
+  return {
+    headers: mcpHeaders(message({})),
+    rawBody: mcpBody(message("sent-arguments")).replace('"sent-arguments"', () => args),
+  };
 }
 
 async function recordsOf(correlationId: string) {
@@ -689,20 +706,27 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
         via: "mcp",
         subject: AGENT,
         body: { jsonrpc: "2.0", id: ++id, ...message },
-        headers: MCP_HEADERS,
         ...options,
       });
-    for (const method of ["tools/list", "ping", "resources/list"]) {
+    // A method the server does not serve (`ping` among them: the protocol has
+    // none since 2026-07-28) is answered -32601 under HTTP 404.
+    for (const [method, status] of [
+      ["server/discover", 200],
+      ["tools/list", 200],
+      ["resources/list", 404],
+      ["ping", 404],
+    ] as const) {
       const quiet = await mcp({ method });
-      expect(quiet.response.status).toBe(200);
-      expect(await recordsOf(quiet.requestId)).toEqual([]);
+      expect(quiet.response.status, method).toBe(status);
+      const message = (await quiet.response.json()) as { error?: { code: number } };
+      expect(message.error?.code, method).toBe(status === 404 ? -32601 : undefined);
+      expect(await recordsOf(quiet.requestId), method).toEqual([]);
     }
     // A notification (no id) is accepted and runs nothing.
     const notification = await call("/mcp", {
       via: "mcp",
       subject: AGENT,
-      body: { jsonrpc: "2.0", method: "notifications/initialized" },
-      headers: MCP_HEADERS,
+      body: { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } },
     });
     expect(notification.response.status).toBe(202);
     expect(await recordsOf(notification.requestId)).toEqual([]);
@@ -771,32 +795,25 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
   });
 
   it("records the MCP transport's own HTTP refusals once, as mcp.request", async () => {
-    const send = (options: Call) =>
-      call("/mcp", { via: "mcp", subject: AGENT, headers: MCP_HEADERS, ...options });
+    const send = (options: Call) => call("/mcp", { via: "mcp", subject: AGENT, ...options });
     const message = { jsonrpc: "2.0", id: 1, method: "tools/list" };
     const oversized = JSON.stringify({ ...message, params: { pad: "x".repeat(70_000) } });
     for (const [options, status, code] of [
       [{ rawBody: "{" }, 400, "invalid_body"],
       [{ body: { hello: 1 } }, 400, "invalid_body"],
+      [{ body: [message] }, 400, "invalid_body"],
+      // An older revision, and one that does not exist (#2142).
       [
-        { body: message, headers: { ...MCP_HEADERS, "mcp-protocol-version": "1900-01-01" } },
+        { rawBody: JSON.stringify(message), headers: { "mcp-protocol-version": "2025-11-25" } },
         400,
         "invalid_body",
       ],
+      [{ body: message, headers: { "mcp-protocol-version": "1900-01-01" } }, 400, "invalid_body"],
       [{ rawBody: oversized }, 413, "request_too_large"],
-      [
-        { body: message, headers: { ...MCP_HEADERS, "content-type": "text/plain" } },
-        415,
-        "unsupported_media_type",
-      ],
-      [
-        { body: message, headers: { ...MCP_HEADERS, accept: "application/json" } },
-        406,
-        "not_acceptable",
-      ],
+      [{ body: message, headers: { "content-type": "text/plain" } }, 415, "unsupported_media_type"],
       [{ method: "GET", headers: { accept: "text/event-stream" } }, 405, "method_not_allowed"],
       [
-        { body: message, headers: { ...MCP_HEADERS, origin: "https://elsewhere.invalid" } },
+        { body: message, headers: { origin: "https://elsewhere.invalid" } },
         403,
         "origin_not_allowed",
       ],
@@ -813,51 +830,6 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
         ]),
         code,
       ).toEqual([["mcp", MCP_AGENT, "mcp.request", "refused", code]]);
-    }
-  });
-
-  it("records nothing for the protocol's own answers in the 2026-07-28 revision either", async () => {
-    // The 2026-07-28 revision answers a method the server does not serve
-    // (`ping` among them: that revision has no `ping`) with -32601 under
-    // HTTP 404, where the initialize-based revisions answer it inside a 200.
-    // It is the same JSON-RPC answer, so it is recorded as there: not at all.
-    let id = 0;
-    const modern = (method: string, params: Record<string, unknown> = {}) =>
-      call("/mcp", {
-        via: "mcp",
-        subject: AGENT,
-        body: {
-          jsonrpc: "2.0",
-          id: ++id,
-          method,
-          params: {
-            ...params,
-            _meta: {
-              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-              "io.modelcontextprotocol/clientInfo": { name: "synthetic-client", version: "0" },
-              "io.modelcontextprotocol/clientCapabilities": {},
-            },
-          },
-        },
-        headers: {
-          ...MCP_CLIENT_HEADERS,
-          "mcp-protocol-version": "2026-07-28",
-          "mcp-method": method,
-          ...(typeof params["name"] === "string" ? { "mcp-name": params["name"] } : {}),
-        },
-      });
-    for (const [method, params, status] of [
-      ["server/discover", {}, 200],
-      ["tools/list", {}, 200],
-      ["tools/call", { name: "kogane_nothing", arguments: {} }, 200],
-      ["resources/list", {}, 404],
-      ["ping", {}, 404],
-    ] as const) {
-      const answered = await modern(method, params);
-      expect(answered.response.status, method).toBe(status);
-      const message = (await answered.response.json()) as { error?: { code: number } };
-      if (status === 404) expect(message.error?.code, method).toBe(-32601);
-      expect(await recordsOf(answered.requestId), method).toEqual([]);
     }
   });
 
@@ -896,7 +868,6 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
           },
         },
       },
-      headers: MCP_HEADERS,
       environment: { DB: failing },
     });
     expect(thrown.response.status).toBe(500);
@@ -922,7 +893,6 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
         method: "tools/call",
         params: { name: "kogane_financial_query", arguments: { intent: "activity" } },
       },
-      headers: MCP_HEADERS,
       environment: { DB: failing },
     });
     expect(read.response.status).toBe(200);
@@ -1033,7 +1003,6 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
       const mcp = await call("/mcp", {
         via: "mcp",
         subject: AGENT,
-        headers: MCP_HEADERS,
         body: {
           jsonrpc: "2.0",
           id: 1,
@@ -1185,8 +1154,7 @@ describe("the operator's read and the never-recorded list", () => {
       });
       const tool = await call("/mcp", {
         via: "mcp",
-        headers: MCP_HEADERS,
-        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${sent}}}`,
+        ...rawToolCall("kogane_audit_search", sent),
       });
       const message = (await tool.response.json()) as {
         result: { isError?: boolean; structuredContent: unknown };
@@ -1211,8 +1179,7 @@ describe("the operator's read and the never-recorded list", () => {
       expect(refused).toMatchObject({ error: "invalid_request" });
       const tool = await call("/mcp", {
         via: "mcp",
-        headers: MCP_HEADERS,
-        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${sent}}}`,
+        ...rawToolCall("kogane_audit_search", sent),
       });
       const message = (await tool.response.json()) as {
         result: { isError?: boolean; structuredContent: unknown };
@@ -1275,13 +1242,12 @@ describe("the operator's read and the never-recorded list", () => {
     expect(recorded(answer)).toEqual(inside);
     const tool = await call("/mcp", {
       via: "mcp",
-      headers: MCP_HEADERS,
-      rawBody: JSON.stringify({
+      body: {
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
         params: { name: "kogane_audit_search", arguments: filters },
-      }),
+      },
     });
     const message = (await tool.response.json()) as {
       result: { isError?: boolean; structuredContent: unknown };
@@ -1299,90 +1265,36 @@ describe("the operator's read and the never-recorded list", () => {
   // The SDK reads `params.arguments` as a record, which drops a top-level
   // `__proto__` key; `handleMcp` hands the tool the arguments as sent.
   it("refuses a top-level `__proto__` argument on /mcp as the agent route and any unknown key", async () => {
-    const message = (id: number, args: string) =>
-      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${args}}}`;
-    const modern = (id: number, args: string) =>
-      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"kogane_audit_search","arguments":${args},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"synthetic-client","version":"0"},"io.modelcontextprotocol/clientCapabilities":{}}}}`;
-    const MODERN_HEADERS = {
-      ...MCP_CLIENT_HEADERS,
-      "mcp-protocol-version": "2026-07-28",
-      "mcp-method": "tools/call",
-      "mcp-name": "kogane_audit_search",
-    };
     type Answer = { id: number; result: { isError?: boolean; structuredContent: unknown } };
-    const mcpCall = async (rawBody: string, headers: Record<string, string> = MCP_HEADERS) => {
-      const tool = await call("/mcp", { via: "mcp", headers, rawBody });
+    const mcpCall = async (args: string) => {
+      const tool = await call("/mcp", {
+        via: "mcp",
+        ...rawToolCall("kogane_audit_search", args),
+      });
       expect(tool.response.status).toBe(200);
       return {
-        answer: (await tool.response.json()) as Answer | Answer[],
+        answer: (await tool.response.json()) as Answer,
         records: (await recordsOf(tool.requestId)).map(brief),
       };
     };
-    // Any other unknown key, in each revision: what the tool answers on /mcp,
-    // and what it records.
-    const eras = [
-      [message, MCP_HEADERS],
-      [modern, MODERN_HEADERS],
-    ] as const;
-    const unknown = [];
-    for (const [frame, headers] of eras)
-      unknown.push(await mcpCall(frame(1, '{"unknown":"x"}'), headers));
-    const refused = (unknown[0]!.answer as Answer).result;
+    // Any other unknown key: what the tool answers on /mcp, and what it records.
+    const unknown = await mcpCall('{"unknown":"x"}');
+    const refused = unknown.answer.result;
     expect(refused.isError).toBe(true);
-    expect(unknown[0]!.records.length).toBeGreaterThan(0);
-    for (const era of unknown) {
-      expect((era.answer as Answer).result.isError).toBe(true);
-      expect((era.answer as Answer).result.structuredContent).toEqual(refused.structuredContent);
-      expect(era.records).toEqual(unknown[0]!.records);
-    }
+    expect(unknown.records.length).toBeGreaterThan(0);
     for (const args of ['{"__proto__":"x"}', '{"__proto__":{"cursor":"x"}}']) {
       const agent = await call("/api/agent/v1/audit.search", { rawBody: args });
       expect({ args, status: agent.response.status }).toEqual({ args, status: 400 });
       expect(refused.structuredContent).toEqual(await agent.response.json());
-      for (const [index, [frame, headers]] of eras.entries()) {
-        const proto = await mcpCall(frame(1, args), headers);
-        expect({ args, headers, answer: proto.answer }).toEqual({
-          args,
-          headers,
-          answer: unknown[index]!.answer,
-        });
-        expect(proto.records).toEqual(unknown[index]!.records);
-      }
+      expect({ args, ...(await mcpCall(args)) }).toEqual({ args, ...unknown });
     }
-    // In a batch, the guarded call is refused and its neighbour answered as alone.
-    const alone = ((await mcpCall(message(2, "{}"))).answer as Answer).result;
-    expect(alone.isError).not.toBe(true);
-    const batch = (await mcpCall(`[${message(1, '{"__proto__":"x"}')},${message(2, "{}")}]`))
-      .answer as Answer[];
-    expect(Object.fromEntries(batch.map((answer) => [answer.id, answer.result.isError]))).toEqual({
-      1: true,
-      2: alone.isError,
-    });
-    // A batch repeating the guarded call's id and tool runs neither as if the
-    // key were absent: both are refused, each recorded as any unknown key is.
-    const repeated = await mcpCall(`[${message(3, '{"__proto__":"x"}')},${message(3, "{}")}]`);
-    expect(repeated.records).toEqual([...unknown[0]!.records, ...unknown[0]!.records]);
-    // A call is never run with another call's arguments: a repeated id and
-    // tool whose other arguments differ runs with its own, and a string id
-    // is not the number it spells.
-    const sorted = (records: unknown[]) => records.map((row) => JSON.stringify(row)).sort();
-    const own = await mcpCall(message(5, '{"cursor":null}'));
-    expect(((own.answer as Answer).result as { isError?: boolean }).isError).not.toBe(true);
-    for (const rawBody of [
-      `[${message(5, '{"__proto__":"x"}')},${message(5, '{"cursor":null}')}]`,
-      `[${message(5, '{"cursor":null}')},${message(5, '{"__proto__":"x"}')}]`,
-      `[${message(5, '{"cursor":null}').replace('"id":5', '"id":"5"')},${message(5, '{"__proto__":"x"}')}]`,
-      `[${message(5, '{"__proto__":"x"}').replace('"id":5', '"id":"5"')},${message(5, '{"cursor":null}')}]`,
-    ])
-      expect({ rawBody, records: sorted((await mcpCall(rawBody)).records) }).toEqual({
-        rawBody,
-        records: sorted([...unknown[0]!.records, ...own.records]),
-      });
+    // A call without the key runs as sent.
+    expect((await mcpCall('{"cursor":null}')).answer.result.isError).not.toBe(true);
     // A prototype member's name was never dropped, and stays refused.
     for (const key of ["constructor", "toString"])
       expect({
         key,
-        result: ((await mcpCall(message(1, `{"${key}":"x"}`))).answer as Answer).result,
+        result: (await mcpCall(`{"${key}":"x"}`)).answer.result,
       }).toEqual({ key, result: refused });
     // The guard compares each call's arguments as JSON text, so a shape that
     // parses or prints unusually still answers as on the agent route, never
@@ -1407,7 +1319,7 @@ describe("the operator's read and the never-recorded list", () => {
       `{"__proto__":"x","unknown":${deep}}`,
     ]) {
       const agent = await call("/api/agent/v1/audit.search", { rawBody: args });
-      const { result } = (await mcpCall(message(7, args))).answer as Answer;
+      const { result } = (await mcpCall(args)).answer;
       expect({
         args: args.slice(0, 48),
         isError: result.isError === true,
@@ -1425,7 +1337,6 @@ describe("the operator's read and the never-recorded list", () => {
     // covered without naming it here.
     const listing = await call("/mcp", {
       via: "mcp",
-      headers: MCP_HEADERS,
       body: { jsonrpc: "2.0", id: 1, method: "tools/list" },
     });
     const names = (
@@ -1442,8 +1353,7 @@ describe("the operator's read and the never-recorded list", () => {
     const answer = async (name: string, args: string) => {
       const tool = await call("/mcp", {
         via: "mcp",
-        headers: MCP_HEADERS,
-        rawBody: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":${JSON.stringify(name)},"arguments":${args}}}`,
+        ...rawToolCall(name, args),
       });
       const message = (await tool.response.json()) as {
         result?: { isError?: boolean; structuredContent: unknown };

@@ -24,7 +24,7 @@ import {
   MAINTENANCE_SUMMARY_LINES,
   maintenanceReadSummary,
 } from "../../../packages/collection/src/schedule-model";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 import { maskRandomTokens } from "../../../packages/application/test/random-tokens";
 
 const OWNER = "maintenance-owner-synthetic";
@@ -142,8 +142,14 @@ async function request(
   return worker.fetch(
     new Request(`https://fixture.test${path}`, {
       method: options.method ?? (options.body === undefined ? "GET" : "POST"),
-      headers: { "cf-access-jwt-assertion": jwt, ...options.headers },
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      headers: {
+        "cf-access-jwt-assertion": jwt,
+        ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
+        ...options.headers,
+      },
+      ...(options.body === undefined
+        ? {}
+        : { body: path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body) }),
     }),
     {
       ...env,
@@ -170,7 +176,6 @@ async function mcp(
     subject,
     audience: MCP_AUD,
     body: { jsonrpc: "2.0", id: ++rpc, method, params },
-    headers: { ...MCP_CLIENT_HEADERS, "mcp-protocol-version": "2025-11-25" },
     ...(environment ? { environment } : {}),
   });
   expect(response.status).toBe(200);

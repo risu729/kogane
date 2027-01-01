@@ -9,7 +9,7 @@ import worker from "../src/worker";
 import { callTool, toolContext } from "../src/agent-service";
 import type { Grant } from "../../../packages/application/src/index";
 import { operationOfTool } from "../../../packages/application/src/index";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 
 /** The UI's authority over these pages: records over the whole store. */
 export const RECORDS_GRANT = {
@@ -125,14 +125,13 @@ export function pageReadHarness(label: string, extraEnv: Record<string, unknown>
   /** The Worker's response to one `/mcp` JSON-RPC message as `mcp-client:synthetic-agent`. */
   async function mcpResponse(message: Record<string, unknown>): Promise<Response> {
     return worker.fetch(
-      new Request("https://fixture.test/mcp", {
-        method: "POST",
-        headers: {
-          "cf-access-jwt-assertion": await token("synthetic-agent", MCP_AUDIENCE),
-          ...MCP_CLIENT_HEADERS,
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...message }),
-      }),
+      new Request(
+        "https://fixture.test/mcp",
+        mcpPost(
+          { jsonrpc: "2.0", id: 1, ...message },
+          { "cf-access-jwt-assertion": await token("synthetic-agent", MCP_AUDIENCE) },
+        ),
+      ),
       environment(),
     );
   }

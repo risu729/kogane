@@ -11,7 +11,7 @@ import { READ_MCP_TOOLS, REPORTED_STATE_TOOL_NAME } from "../src/read-tools";
 import { reportedStateAvailable } from "../src/reported-state-api";
 import worker from "../src/worker";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/v2/reported-state";
 const TOOL_PATH = "/api/agent/v1/reported-state.read";
@@ -130,10 +130,11 @@ async function call(
     headers: {
       ...(token ? { "cf-access-jwt-assertion": token } : {}),
       // What an MCP client sends on every POST (Streamable HTTP).
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   return worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     DB: options.schema === false ? withoutViews(env.DB) : options.full ? overfull(env.DB) : env.DB,

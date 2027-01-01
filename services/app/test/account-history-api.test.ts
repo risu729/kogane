@@ -13,7 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { validApiResponse } from "../../../packages/observation-shared/src/api-validation.ts";
 import worker from "../src/worker";
 import { seedRegistry } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/identity/account-history";
 const AGENT_PATH = "/api/agent/v1/accounts.history";
@@ -98,10 +98,11 @@ async function call(path: string, options: CallOptions = {}) {
     method: options.method ?? (options.body === undefined ? "GET" : "POST"),
     headers: {
       ...(token ? { "cf-access-jwt-assertion": token } : {}),
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   return worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     ACCESS_ISSUER: issuer,

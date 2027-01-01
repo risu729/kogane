@@ -11,7 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { validUnmatchedCardStatementsReview } from "../../../packages/observation-shared/src/card-statements-unmatched-contract";
 import worker from "../src/worker";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/v2/reconciliation/card-statements-unmatched";
 const AGENT_PATH = "/api/agent/v1/card-settlements.unmatched";
@@ -145,10 +145,11 @@ async function call(path: string, options: { body?: unknown; subject?: string } 
     method: options.body === undefined ? "GET" : "POST",
     headers: {
       "cf-access-jwt-assertion": token,
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   return worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     ACCESS_ISSUER: issuer,

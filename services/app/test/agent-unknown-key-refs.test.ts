@@ -8,7 +8,7 @@ import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const APP_AUDIENCE = "fixture-audience";
 const MCP_AUDIENCE = "fixture-mcp-audience";
@@ -47,9 +47,9 @@ async function post(path: string, body: unknown): Promise<Response> {
       method: "POST",
       headers: {
         "cf-access-jwt-assertion": jwt,
-        ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+        ...(path === "/mcp" ? mcpHeaders(body) : {}),
       },
-      body: JSON.stringify(body),
+      body: path === "/mcp" ? mcpBody(body) : JSON.stringify(body),
     }),
     {
       ...env,

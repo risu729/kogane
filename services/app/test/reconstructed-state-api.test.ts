@@ -15,7 +15,7 @@ import { RECONSTRUCTED_STATE_TOOL_NAME } from "../src/agent-service";
 import { RECONSTRUCTED_STATE_MCP_TOOLS } from "../src/mcp";
 import { reconstructedStateAvailable } from "../src/reconstructed-state-api";
 import worker from "../src/worker";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/v2/reconstructed-state";
 const ACCOUNT = "acct-reconstructed-synthetic";
@@ -113,10 +113,11 @@ async function call(
     headers: {
       ...(token ? { "cf-access-jwt-assertion": token } : {}),
       // What an MCP client sends on every POST (Streamable HTTP).
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   return worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     DB: options.rewrite ? rewritten(env.DB, options.rewrite) : env.DB,

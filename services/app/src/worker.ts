@@ -36,7 +36,7 @@ import { reconstructedStateApi, RECONSTRUCTED_STATE_PATH } from "./reconstructed
 import { economicReadinessApi, ECONOMIC_READINESS_PATH } from "./economic-readiness-api";
 import { collectionQualityApi } from "./collection-quality-api";
 import { identityApi } from "./identity-api";
-import { mcpLogFields } from "./mcp";
+import { loggedRevision } from "./mcp";
 import { accountCandidatesApi } from "./account-candidates-api";
 import {
   CARD_STATEMENTS_UNMATCHED_PATH,
@@ -264,8 +264,7 @@ export default {
           requestId,
           durationMs: Date.now() - started,
           errorCode,
-          // Which MCP revision a client still needs (#2142).
-          ...mcpLogFields(request),
+          ...(url.pathname === MCP_PATH ? { mcpVersion: loggedRevision(request) } : {}),
           // A record of this request could not be written; the answer stands.
           ...(auditLogCode(request) ? { auditError: auditLogCode(request) } : {}),
         }),

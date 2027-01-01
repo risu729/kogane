@@ -6,9 +6,9 @@
 // application: Access turns the client's opaque token into a signed assertion
 // for that application's audience, and the Worker only verifies it. These
 // checks pin:
-//   * the connection a client of either protocol era makes works end to end
-//     through the official SDK (initialize/notifications/tools on 2025-11-25,
-//     server/discover and tools on 2026-07-28);
+//   * the connection a client makes works end to end through the official SDK
+//     (server/discover and tools on 2026-07-28), and a request of an older,
+//     initialize-based revision is refused and runs nothing;
 //   * whoever signs in through the MCP application — the operator included —
 //     is the agent-only principal `mcp-client:<sub>`: it reads and proposes
 //     with the whole-store grant (ADR 0084, nothing configures it), is never
@@ -18,8 +18,8 @@
 //   * tools/list, tools/call and the refusals a client sees. How a narrower
 //     grant hides what it cannot see (matrix 5, 6) is the shared services',
 //     tested in packages/application (query, explain-propose, context).
-//   * the UI's query route, the HTTP agent route and MCP (both eras) return
-//     one result object with the same gap reasons.
+//   * the UI's query route, the HTTP agent route and MCP return one
+//     result object with the same gap reasons.
 import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,7 +40,7 @@ import {
   toolName,
 } from "../../../packages/application/src/index";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 /** The browser application's audience, and the MCP application's. */
 const APP_AUD = "fixture-app-audience";
@@ -50,7 +50,6 @@ const OWNER = "00000000-0000-4000-8000-0000000000aa";
 const OTHER = "00000000-0000-4000-8000-0000000000bb";
 const AGENT = `mcp-client:${OWNER}`;
 const ORIGIN = "https://fixture.test";
-const MODERN = "2026-07-28";
 const COLLECTION = {
   source: "sony-bank",
   requestedScope: { from: "2026-01-01", to: "2026-01-31" },
@@ -228,51 +227,26 @@ async function send(path: string, body: unknown, options: Options = {}): Promise
   } as Env);
 }
 
-/** The headers a client of the 2025-11-25 transport sends after `initialize`. */
-const LEGACY = { ...MCP_CLIENT_HEADERS, "mcp-protocol-version": "2025-11-25" };
+/** What a client of the 2025-11-25 revision sends after `initialize`. */
+const OLDER = {
+  accept: "application/json, text/event-stream",
+  "content-type": "application/json",
+  "mcp-protocol-version": "2025-11-25",
+};
 let rpcId = 0;
 
-async function rpc(method: string, params: unknown, options: Options = {}): Promise<Response> {
-  return send(
-    "/mcp",
-    { jsonrpc: "2.0", id: ++rpcId, method, ...(params === undefined ? {} : { params }) },
-    { ...options, headers: { ...LEGACY, ...options.headers } },
-  );
+/** One message on `/mcp`, as a client of the 2026-07-28 revision sends it. */
+async function post(message: Record<string, unknown>, options: Options = {}): Promise<Response> {
+  return send("/mcp", undefined, {
+    method: "POST",
+    rawBody: mcpBody(message),
+    ...options,
+    headers: { ...mcpHeaders(message), ...options.headers },
+  });
 }
 
-/** A request of the stateless 2026-07-28 revision: version in `_meta` and in the headers. */
-async function modern(
-  method: string,
-  params: Record<string, unknown>,
-  options: Options = {},
-): Promise<Response> {
-  const name = typeof params["name"] === "string" ? { "mcp-name": params["name"] } : {};
-  return send(
-    "/mcp",
-    {
-      jsonrpc: "2.0",
-      id: ++rpcId,
-      method,
-      params: {
-        ...params,
-        _meta: {
-          "io.modelcontextprotocol/protocolVersion": MODERN,
-          "io.modelcontextprotocol/clientInfo": { name: "synthetic-client", version: "0" },
-          "io.modelcontextprotocol/clientCapabilities": {},
-        },
-      },
-    },
-    {
-      ...options,
-      headers: {
-        ...MCP_CLIENT_HEADERS,
-        "mcp-protocol-version": MODERN,
-        "mcp-method": method,
-        ...name,
-        ...options.headers,
-      },
-    },
-  );
+async function rpc(method: string, params: unknown, options: Options = {}): Promise<Response> {
+  return post({ jsonrpc: "2.0", id: ++rpcId, method, params }, options);
 }
 
 interface ToolCall {
@@ -327,38 +301,20 @@ function proposal(extraEvidence = 0, reason = "synthetic proposal from an MCP cl
   };
 }
 
-describe("a client connects through the MCP application, in either protocol era", () => {
-  it("initializes, acknowledges, lists and calls on the 2025-11-25 transport", async () => {
+describe("a client connects through the MCP application", () => {
+  it("discovers, acknowledges, lists and calls", async () => {
     const environment = {};
-    // The first request carries no protocol header: the version is in the body.
-    const opened = await send(
-      "/mcp",
-      {
-        jsonrpc: "2.0",
-        id: 0,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-11-25",
-          capabilities: {},
-          clientInfo: { name: "synthetic-client", version: "0" },
-        },
-      },
-      { environment, headers: MCP_CLIENT_HEADERS },
-    );
+    const opened = await rpc("server/discover", {}, { environment });
     // Stateless: no session is minted, so a client sends none back.
     expect(opened.headers.get("mcp-session-id")).toBeNull();
-    const init = await result(opened);
-    expect(init).toMatchObject({
-      protocolVersion: "2025-11-25",
-      capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "kogane-evidence-browser", version: "1" },
-    });
-    expect(typeof init["instructions"]).toBe("string");
+    const discovered = await result(opened);
+    expect(discovered["supportedVersions"]).toEqual(["2026-07-28"]);
+    expect(discovered["capabilities"]).toMatchObject({ tools: {} });
+    expect(typeof discovered["instructions"]).toBe("string");
 
-    const acknowledged = await send(
-      "/mcp",
-      { jsonrpc: "2.0", method: "notifications/initialized" },
-      { environment, headers: LEGACY },
+    const acknowledged = await post(
+      { jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } },
+      { environment },
     );
     expect(acknowledged.status).toBe(202);
     expect(await acknowledged.text()).toBe("");
@@ -376,50 +332,57 @@ describe("a client connects through the MCP application, in either protocol era"
     ]);
   });
 
-  it("negotiates the revision the client asks for when the SDK speaks it", async () => {
-    const environment = {};
-    for (const requested of ["2025-11-25", "2025-06-18", "2025-03-26"]) {
-      const response = await send(
-        "/mcp",
-        {
-          jsonrpc: "2.0",
-          id: 1,
-          method: "initialize",
-          params: {
-            protocolVersion: requested,
-            capabilities: {},
-            clientInfo: { name: "synthetic-client", version: "0" },
-          },
-        },
-        { environment, headers: MCP_CLIENT_HEADERS },
-      );
-      expect((await result(response))["protocolVersion"], requested).toBe(requested);
+  it("refuses every older revision with the one it serves, and runs nothing (#2142)", async () => {
+    const before = await relationCount();
+    const initialize = (protocolVersion: string) => ({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion,
+        capabilities: {},
+        clientInfo: { name: "synthetic-client", version: "0" },
+      },
+    });
+    const propose = {
+      jsonrpc: "2.0",
+      method: "tools/call",
+      params: { name: "kogane_reconcile_propose", arguments: proposal() },
+    };
+    // The first request of an older client carries no protocol header.
+    const { "mcp-protocol-version": _, ...opening } = OLDER;
+    for (const [message, headers] of [
+      [initialize("2025-11-25"), opening],
+      [initialize("2025-06-18"), opening],
+      [initialize("2025-03-26"), opening],
+      [{ jsonrpc: "2.0", id: 1, method: "tools/list" }, OLDER],
+      [{ ...propose, id: 1 }, OLDER],
+    ] as const) {
+      const refused = await send("/mcp", message, { headers });
+      expect(refused.status, JSON.stringify(message)).toBe(400);
+      expect(await refused.json(), JSON.stringify(message)).toMatchObject({
+        id: 1,
+        error: { code: -32022, data: { supported: ["2026-07-28"] } },
+      });
     }
-  });
-
-  it("serves the stateless 2026-07-28 revision with the same tools and the same answers", async () => {
-    const environment = {};
-    const discovered = await result(await modern("server/discover", {}, { environment }));
-    expect(discovered["supportedVersions"]).toContain(MODERN);
-    expect(discovered["capabilities"]).toMatchObject({ tools: {} });
-    const listed = await result(await modern("tools/list", {}, { environment }));
-    expect((listed["tools"] as { name: string }[]).map((tool) => tool.name)).toEqual(PUBLISHED);
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date());
-    const current = (await result(
-      await modern(
-        "tools/call",
-        { name: "kogane_financial_query", arguments: { intent: "coverage" } },
-        { environment },
-      ),
-    )) as ToolCall;
-    const legacy = await callTool(
-      "kogane_financial_query",
-      { intent: "coverage" },
-      { environment },
-    );
-    expect(current.isError).toBe(false);
-    expect(current.structuredContent).toEqual(legacy.structuredContent);
+    // A notification has no answer to carry the refusal: accepted and dropped.
+    for (const message of [{ jsonrpc: "2.0", method: "notifications/initialized" }, propose]) {
+      const dropped = await send("/mcp", message, { headers: OLDER });
+      expect(dropped.status).toBe(202);
+      expect(await dropped.text()).toBe("");
+    }
+    // A batch is refused whole, whichever revision its messages are of.
+    const current = JSON.parse(mcpBody({ ...propose, id: 1 })) as unknown;
+    for (const [batch, headers] of [
+      [[{ ...propose, id: 1 }], OLDER],
+      [[current], mcpHeaders({ ...propose, id: 1 })],
+      [[current, { ...propose, id: 2 }], mcpHeaders({ ...propose, id: 1 })],
+    ] as const) {
+      const refused = await send("/mcp", batch, { headers });
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ error: { code: -32600 } });
+    }
+    expect(await relationCount()).toBe(before);
   });
 
   it("offers no GET stream and no session to delete", async () => {
@@ -463,43 +426,33 @@ describe("a client connects through the MCP application, in either protocol era"
     const environment = {};
     const before = await relationCount();
     // A tools/call without an id is a notification: accepted, never executed.
-    const notification = await send(
-      "/mcp",
+    const notification = await post(
       {
         jsonrpc: "2.0",
         method: "tools/call",
         params: { name: "kogane_reconcile_propose", arguments: proposal() },
       },
-      { environment, headers: LEGACY },
+      { environment },
     );
     expect(notification.status).toBe(202);
     expect(await relationCount()).toBe(before);
     // The transport's own refusals: media types, protocol header, body, bound.
-    const oversized = JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/list",
-      params: { pad: "x".repeat(70_000) },
-    });
-    const refusals: [Record<string, string>, string | undefined, number][] = [
-      [{ ...LEGACY, "content-type": "text/plain" }, undefined, 415],
-      [{ ...LEGACY, accept: "application/json" }, undefined, 406],
-      [{ ...LEGACY, "mcp-protocol-version": "1900-01-01" }, undefined, 400],
-      [LEGACY, "{", 400],
-      [LEGACY, oversized, 413],
-    ];
-    for (const [headers, rawBody, status] of refusals) {
-      const response = await send(
-        "/mcp",
-        { jsonrpc: "2.0", id: 1, method: "tools/list" },
-        { headers, environment, ...(rawBody === undefined ? {} : { rawBody }) },
-      );
-      expect(response.status, `${JSON.stringify(headers)} ${String(rawBody?.length)}`).toBe(status);
+    const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+    const oversized = mcpBody({ ...list, params: { pad: "x".repeat(70_000) } });
+    for (const [options, status] of [
+      [{ headers: { "content-type": "text/plain" } }, 415],
+      [{ headers: { "mcp-protocol-version": "1900-01-01" } }, 400],
+      [{ headers: { "mcp-method": "tools/call" } }, 400],
+      [{ rawBody: "{" }, 400],
+      [{ rawBody: oversized }, 413],
+    ] as [Options, number][]) {
+      const response = await post(list, { environment, ...options });
+      expect(response.status, JSON.stringify(options).slice(0, 80)).toBe(status);
     }
-    // A method this server does not have is a JSON-RPC error, not an HTTP one.
-    const missing = (await (await rpc("resources/list", {}, { environment })).json()) as {
-      error: { code: number };
-    };
+    // A method this server does not have: the protocol's own error, under 404.
+    const absent = await rpc("resources/list", {}, { environment });
+    expect(absent.status).toBe(404);
+    const missing = (await absent.json()) as { error: { code: number } };
     expect(missing.error.code).toBe(-32601);
     const unknown = (await (
       await rpc("tools/call", { name: "kogane_change_commit", arguments: {} }, { environment })
@@ -507,40 +460,15 @@ describe("a client connects through the MCP application, in either protocol era"
     expect(unknown.error).toMatchObject({ code: -32602, message: "unknown_tool" });
   });
 
-  it("answers malformed initialize and tools/list params -32602 invalid_params, with no validator text (issue #1628)", async () => {
-    const environment = {};
-    const INVALID = { code: -32602, message: "invalid_params" };
-    const errorOf = async (response: Response) => {
-      expect(response.status).toBe(200);
-      const message = (await response.json()) as { result?: unknown; error?: unknown };
-      expect(message.result).toBeUndefined();
-      return message.error;
-    };
-    const initialize = (params: Record<string, unknown>) =>
-      send(
-        "/mcp",
-        { jsonrpc: "2.0", id: 1, method: "initialize", params },
-        { environment, headers: MCP_CLIENT_HEADERS },
-      );
-    const valid = {
-      protocolVersion: "2025-11-25",
-      capabilities: {},
-      clientInfo: { name: "synthetic-client", version: "0" },
-    };
-    for (const params of [
-      { protocolVersion: "2025-11-25", capabilities: {} },
-      { ...valid, protocolVersion: 5 },
-      { ...valid, capabilities: "none" },
-    ])
-      expect(await errorOf(await initialize(params)), JSON.stringify(params)).toEqual(INVALID);
-    expect(await errorOf(await rpc("tools/list", { cursor: 5 }, { environment }))).toEqual(INVALID);
-    expect(await errorOf(await modern("tools/list", { cursor: 5 }, { environment }))).toEqual(
-      INVALID,
-    );
+  it("answers malformed tools/list params -32602 invalid_params, with no validator text (issue #1628)", async () => {
+    const malformed = await rpc("tools/list", { cursor: 5 });
+    expect(malformed.status).toBe(200);
+    const message = (await malformed.json()) as { result?: unknown; error?: unknown };
+    expect(message.result).toBeUndefined();
+    expect(message.error).toEqual({ code: -32602, message: "invalid_params" });
     // Well-formed params still answer, and a cursor is ignored: the list is one page.
-    expect(await result(await initialize(valid))).toMatchObject({ protocolVersion: "2025-11-25" });
-    const whole = await result(await rpc("tools/list", {}, { environment }));
-    const withCursor = await result(await rpc("tools/list", { cursor: "page-2" }, { environment }));
+    const whole = await result(await rpc("tools/list", {}));
+    const withCursor = await result(await rpc("tools/list", { cursor: "page-2" }));
     expect(withCursor).toEqual(whole);
     expect(whole["nextCursor"]).toBeUndefined();
   });
@@ -965,7 +893,7 @@ describe("refusals a client sees", () => {
 });
 
 describe("the UI, HTTP and MCP return one result (AT72)", () => {
-  it("returns the same object and the same gap reasons on every path and era", async () => {
+  it("returns the same object and the same gap reasons on every path", async () => {
     // Every answer is evaluated at one instant.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date());
@@ -982,27 +910,19 @@ describe("the UI, HTTP and MCP return one result (AT72)", () => {
         { intent },
         { environment, identity: browser },
       );
-      const legacy = await callTool("kogane_financial_query", { intent }, { environment });
-      const current = (await result(
-        await modern(
-          "tools/call",
-          { name: "kogane_financial_query", arguments: { intent } },
-          { environment },
-        ),
-      )) as ToolCall;
+      const viaMcp = await callTool("kogane_financial_query", { intent }, { environment });
       expect(ui.status, intent).toBe(200);
       expect(http.status, intent).toBe(200);
       const uiBody = (await ui.json()) as Record<string, any>;
       const httpBody = (await http.json()) as Record<string, any>;
-      expect(legacy.isError).toBe(false);
-      expect(legacy.structuredContent, intent).toEqual(httpBody);
-      expect(current.structuredContent, intent).toEqual(httpBody);
+      expect(viaMcp.isError).toBe(false);
+      expect(viaMcp.structuredContent, intent).toEqual(httpBody);
       expect(uiBody, intent).toEqual(httpBody);
       const reasons = (body: Record<string, any>) =>
         (body["result"]["coverage"]["gaps"] as { reasonCode: string }[]).map(
           (gap) => gap.reasonCode,
         );
-      expect(reasons(legacy.structuredContent), intent).toEqual(reasons(uiBody));
+      expect(reasons(viaMcp.structuredContent), intent).toEqual(reasons(uiBody));
     }
     // `holdings` has no projection in this store: the reason is named, never a zero.
     const holdings = await callTool(
@@ -1065,13 +985,11 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
     // request; a read tool's is its route's 503, answered as its result (below).
     const propose = { name: "kogane_reconcile_propose", arguments: proposal() };
     const answers: [string, Response][] = [
-      ["2025-11-25 tools/call", await rpc("tools/call", propose, { environment })],
-      ["2026-07-28 tools/call", await modern("tools/call", propose, { environment })],
+      ["tools/call", await rpc("tools/call", propose, { environment })],
       // The tool list's store reads are the availability checks (the
       // reported state, card settlements, the page reads, card purchases),
       // each one its route makes too: the route's 503 catalogue_read_failed.
-      ["2025-11-25 tools/list", await rpc("tools/list", {}, { environment })],
-      ["2026-07-28 tools/list", await modern("tools/list", {}, { environment })],
+      ["tools/list", await rpc("tools/list", {}, { environment })],
       [
         "HTTP agent route",
         await send("/api/agent/v1/reconcile.propose", proposal(), {
@@ -1082,7 +1000,7 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
       ],
     ];
     for (const [label, response] of answers) {
-      const probe = label.endsWith("tools/list");
+      const probe = label === "tools/list";
       expect(response.status, label).toBe(probe ? 503 : 500);
       const text = await response.text();
       expect(text, label).not.toContain(DETAIL);
@@ -1094,91 +1012,57 @@ describe("an internal failure leaves only a closed code (G3-08)", () => {
     const lines = log.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, any>);
     expect(lines.map((line) => [line["route"], line["status"], line["errorCode"]])).toEqual([
       ["mcp", 500, "internal_error"],
-      ["mcp", 500, "internal_error"],
-      ["mcp", 503, "catalogue_read_failed"],
       ["mcp", 503, "catalogue_read_failed"],
       ["agent_reconcile_propose", 500, "internal_error"],
-    ]);
-    // The protocol fields (#2142) stay on the line of a request that failed.
-    expect(lines.map((line) => [line["mcpEra"], line["mcpVersion"]])).toEqual([
-      ["legacy", "2025-11-25"],
-      ["stateless", "2026-07-28"],
-      ["legacy", "2025-11-25"],
-      ["stateless", "2026-07-28"],
-      [undefined, undefined],
     ]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(DETAIL);
   });
 
-  it("answers a read tool's store failure as its result, in either era", async () => {
+  it("answers a read tool's store failure as its result", async () => {
     const environment = { DB: failing() };
     const read = { name: "kogane_context_open", arguments: {} };
-    for (const [label, response] of [
-      ["2025-11-25", await rpc("tools/call", read, { environment })],
-      ["2026-07-28", await modern("tools/call", read, { environment })],
-    ] as const) {
-      expect(response.status, label).toBe(200);
-      const text = await response.text();
-      expect(text, label).not.toContain(DETAIL);
-      expect((JSON.parse(text) as { result: unknown }).result, label).toMatchObject({
-        isError: true,
-        structuredContent: { error: "catalogue_read_failed" },
-      });
-    }
+    const response = await rpc("tools/call", read, { environment });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).not.toContain(DETAIL);
+    expect((JSON.parse(text) as { result: unknown }).result).toMatchObject({
+      isError: true,
+      structuredContent: { error: "catalogue_read_failed" },
+    });
   });
 
-  it("logs which revision each request used, from a closed list (#2142)", async () => {
-    const environment = {};
+  it("logs the revision each request names, from a closed list (#2142)", async () => {
     const log = vi.spyOn(console, "log");
-    await rpc("tools/list", {}, { environment });
-    await modern("tools/list", {}, { environment });
-    await send(
-      "/mcp",
-      {
-        jsonrpc: "2.0",
-        id: ++rpcId,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-11-25",
-          capabilities: {},
-          clientInfo: { name: "synthetic-client", version: "0" },
-        },
-      },
-      { environment, headers: MCP_CLIENT_HEADERS },
-    );
-    await rpc("tools/list", {}, { environment, headers: { "mcp-protocol-version": "synthetic" } });
-    // Refused before the SDK, and another route: no protocol fields.
-    await rpc("tools/list", {}, { environment, identity: null });
-    await send("/api/meta", undefined, {
-      environment,
-      identity: { via: "app", subject: OWNER },
-    });
+    const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+    const { "mcp-protocol-version": _, ...opening } = OLDER;
+    await rpc("tools/list", {});
+    await send("/mcp", list, { headers: OLDER });
+    await send("/mcp", { ...list, method: "initialize" }, { headers: opening });
+    await send("/mcp", list, { headers: { ...OLDER, "mcp-protocol-version": "synthetic" } });
+    // Another route has no such field.
+    await send("/api/meta", undefined, { identity: { via: "app", subject: OWNER } });
     const lines = log.mock.calls.map(([line]) => JSON.parse(String(line)));
-    expect(lines.map((line) => [line.route, line.mcpEra, line.mcpVersion])).toEqual([
-      ["mcp", "legacy", "2025-11-25"],
-      ["mcp", "stateless", "2026-07-28"],
-      ["mcp", "legacy", "none"],
-      ["mcp", "stateless", "other"],
-      ["mcp", undefined, undefined],
-      ["unknown_api", undefined, undefined],
+    expect(lines.map((line) => [line.route, line.status, line.mcpVersion])).toEqual([
+      ["mcp", 200, "2026-07-28"],
+      ["mcp", 400, "2025-11-25"],
+      ["mcp", 400, "none"],
+      ["mcp", 400, "other"],
+      ["unknown_api", 200, undefined],
     ]);
     expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic");
   });
 
-  it("writes nothing to the log but the request line, in either era", async () => {
+  it("writes nothing to the log but the request line", async () => {
     const environment = {};
     const log = vi.spyOn(console, "log");
     const warn = vi.spyOn(console, "warn");
     const error = vi.spyOn(console, "error");
     await callTool("kogane_capabilities", {}, { environment });
-    await result(
-      await modern("tools/call", { name: "kogane_capabilities", arguments: {} }, { environment }),
-    );
-    await result(await modern("tools/list", {}, { environment }));
+    await result(await rpc("tools/list", {}, { environment }));
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
     expect(
       log.mock.calls.map(([line]) => (JSON.parse(String(line)) as { event: string }).event),
-    ).toEqual(["evidence_request", "evidence_request", "evidence_request"]);
+    ).toEqual(["evidence_request", "evidence_request"]);
   });
 });

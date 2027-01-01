@@ -241,12 +241,12 @@ and the reward and balance read models, which depend on a served snapshot;
 never told about a route this store cannot serve, and a page and an agent read
 one description of the deployment.
 
-`POST /mcp` is a Streamable-HTTP JSON-RPC 2.0 endpoint (`initialize`, `ping`,
+`POST /mcp` is a Streamable-HTTP JSON-RPC 2.0 endpoint (`server/discover`,
 `tools/list`, `tools/call`, notifications), served by the official MCP
-TypeScript SDK (`@modelcontextprotocol/server`) for the initialize-based
-revisions and the stateless 2026-07-28 revision alike; what a client meets on it
-is in [Connecting an MCP client](#connecting-an-mcp-client). It holds no logic,
-no session state and no authorization of its own — including which tools exist:
+TypeScript SDK (`@modelcontextprotocol/server`) for the stateless 2026-07-28
+revision only; what a client meets on it is in [Connecting an MCP
+client](#connecting-an-mcp-client). It holds no logic, no session state and no
+authorization of its own — including which tools exist:
 the adapter publishes the list it is handed and dispatches by name. A tool set
 that is off is not listed; most are not callable either, but the delegated
 command, decision and schedule-job tools answer a refusal
@@ -2679,43 +2679,39 @@ are unchanged.
   Worker, if the gaps below require one). Clients register the Portal URL
   `https://mcp.takuk.me/mcp` instead ([route](#which-client-connects-and-how)).
 - Served by the official MCP TypeScript SDK, `@modelcontextprotocol/server`
-  (pinned): the initialize-based revisions through its stateless Streamable
-  HTTP transport and the stateless 2026-07-28 revision through
-  `createMcpHandler`, both answering one JSON object per request from one
-  server definition. No session (`Mcp-Session-Id` is never minted), no SSE
-  stream; `GET`, `HEAD` and `DELETE` are `405`, with `Allow: POST`.
-- The `evidence_request` log line of a request that reaches the SDK says which
-  path answered it (`mcpEra`: `legacy` or `stateless`) and its
-  `MCP-Protocol-Version` header (`mcpVersion`: a revision from a closed list,
-  `none` for a request without the header, as an `initialize` usually is, or
-  `other`), never another header or the client's name. The version an
-  `initialize` body asks for is not logged. The line shows whether requests on
-  the initialize-based revisions still arrive
-  ([#2142](https://github.com/risu729/kogane/issues/2142)), not who sends them:
-  traffic through the Portal shows what the Portal sends, not what its clients
-  use. Count answered requests only (`status` 200 or 202), because a refused
-  body can log either path.
-- A client must send `Accept: application/json, text/event-stream` and
-  `Content-Type: application/json` (the SDK answers `406` / `415`
-  otherwise), as every MCP client does.
+  (pinned) through `createMcpHandler`, which answers one JSON object per
+  request. No session (`Mcp-Session-Id` is never minted), no SSE stream;
+  `GET`, `HEAD` and `DELETE` are `405`, with `Allow: POST`.
+- Only the stateless revision 2026-07-28 is served
+  ([ADR 0047, amendment 2027-01-01](adr/0047-mcp-client-connection.md#amendment-only-mcp-2026-07-28-2027-01-01)).
+  A request of an older revision (an `initialize`, or any request with an older
+  header or none and without the `_meta` envelope) is refused `400` with
+  JSON-RPC `-32022`, whose `data.supported` names the served revision; an older
+  notification is answered `202` and dropped.
+- The `evidence_request` log line of every `/mcp` request has its
+  `MCP-Protocol-Version` header as `mcpVersion`: a revision from a closed
+  list, `none` for a request without the header (an `initialize` usually has
+  none), or `other`; never another header or the client's name. A `400` with
+  an older revision or `none` can be an older client that was refused. The
+  line does not say who sent it, and traffic through the Portal shows what the
+  Portal sends, not what its clients use.
+- A client must send `Content-Type: application/json` (the SDK answers `415`
+  otherwise), as every MCP client does. `Accept` is not checked.
 - An `Origin` that is present and not the Worker's own is
   `403 origin_not_allowed` on every agent path, before the body or the grant
   is read. Bodies are bounded at 64 KiB (`413`).
-- JSON-RPC batches are not supported: the protocol dropped them after the
-  2025-03-26 revision, and a client sends one message per POST. The SDK still
-  answers a batch, in a shape this server does not promise (a batch with one
-  response is answered as a bare object, and requests that repeat an id get
-  one answer between them); it is left as the SDK answers it (issue
-  [#1628](https://github.com/risu729/kogane/issues/1628), 2026-12-01 UTC).
+- A JSON-RPC batch is refused whole with `400` (`-32600`): the protocol
+  dropped batches after the 2025-03-26 revision, and a client sends one
+  message per POST.
 - `tools/list` answers the whole tool list as one page, with no `nextCursor`.
   A `cursor` it is sent is ignored and the same whole list is answered
   ([#1628](https://github.com/risu729/kogane/issues/1628)).
-- Params of `initialize` or `tools/list` that the method's schema refuses (an
-  `initialize` without `clientInfo`, a `cursor` that is not a string) are
-  JSON-RPC `-32602` with the closed message `invalid_params` inside an HTTP
-  200, never the validator's text: the server wraps the SDK's handlers for
-  those two methods through the SDK's `_wrapHandler` hook (`KoganeServer` in
-  `services/app/src/mcp.ts`), because the SDK answers its own params check
+- Params of `tools/list` that the method's schema refuses (a `cursor` that is
+  not a string) are JSON-RPC `-32602` with the closed message
+  `invalid_params` inside an HTTP 200, never the validator's text: the server
+  wraps the SDK's handler for that method through the SDK's `_wrapHandler`
+  hook (`KoganeServer` in `services/app/src/mcp.ts`), because the SDK answers
+  its own params check
   `-32603` with the validator's issue list
   ([#1628](https://github.com/risu729/kogane/issues/1628)). Malformed
   `tools/call` params (a `name` that is not a string) are still the SDK's
@@ -2735,9 +2731,9 @@ are unchanged.
 | a store failure (or a bug) inside a read tool's own read, page reads included                                                                                     | tool                                        | `isError: true`, `{"error":"catalogue_read_failed"}`, as its route answers (economic readiness: its own `503` body, as its route answers); an overloaded store is first asked again, once (ADR 0081, amendment of 2026-12-25) |
 | `Origin` of another site                                                                                                                                          | Worker                                      | `403 origin_not_allowed`                                                                                                                                                                                                      |
 | `GET` / `HEAD` / `DELETE`; a query string                                                                                                                         | Worker                                      | `405 method_not_allowed` with `Allow: POST` / `400 invalid_query`                                                                                                                                                             |
-| media type, `Accept`, protocol version header, malformed JSON, body bound                                                                                         | SDK                                         | `415` / `406` / `400` / `400` / `413`                                                                                                                                                                                         |
-| unknown method; unknown or unpublished tool                                                                                                                       | SDK / dispatcher                            | JSON-RPC `-32601` (under HTTP `404` in the 2026-07-28 revision, whose methods do not include `ping`); `-32602 unknown_tool`                                                                                                   |
-| `initialize` or `tools/list` params their schema refuses                                                                                                          | SDK, wrapped by `KoganeServer`              | JSON-RPC `-32602 invalid_params` under HTTP 200, without the validator's text                                                                                                                                                 |
+| media type; older or unknown protocol revision; malformed JSON or a batch; body bound                                                                                         | SDK                                         | `415` / `400` / `400` / `413`                                                                                                                                                                                                    |
+| unknown method; unknown or unpublished tool                                                                                                                       | SDK / dispatcher                            | JSON-RPC `-32601` under HTTP `404` (the revision has no `ping`); `-32602 unknown_tool`                                                                                                   |
+| `tools/list` params its schema refuses                                                                                                          | SDK, wrapped by `KoganeServer`              | JSON-RPC `-32602 invalid_params` under HTTP 200, without the validator's text                                                                                                                                                 |
 | an operations tool whose principal does not resolve (a malformed subject, a bad clock)                                                                            | `callDelegatedOpsTool`, from the resolution | `isError: true`, `{"error":"delegation_not_mcp_client"}` (or the resolution's other closed code); only the refusal record                                                                                                     |
 | a delegated command or schedule write that is not published but still dispatched ([which, and when](#contract-for-tools-on-mcp))                                  | tool                                        | `isError: true`, `{"error":"commands_disabled"}`, `schedules_disabled` or `command_executor_unavailable`; one audit record                                                                                                    |
 | capability not granted                                                                                                                                            | tool                                        | `isError: true`, `code: unauthorized`, `refs: ["capability:<name>"]`                                                                                                                                                          |
@@ -3096,14 +3092,15 @@ that a body or header cannot change, and adopted answers identical before and
 after a proposal; unpublished tools; a store failure inside a proposal answered
 `500 internal_error`, inside a read tool's read answered as an `isError` result
 `catalogue_read_failed`, and inside the tool list (whose store reads are the
-availability checks) `503 catalogue_read_failed`, in both eras with no exception
-text in the answer or the log; the connection in both eras; the SDK's transport
-refusals; tool definitions against SEP-986 and Claude Code's load-time checks;
-and the UI's `GET /api/v2/query`, `POST /api/agent/v1/financial.query` and MCP
-in both eras returning deep-equal objects with the same gap reasons.
+availability checks) `503 catalogue_read_failed`, with no exception text in the
+answer or the log; the connection; the refusal of older revisions and batches,
+which runs nothing; the SDK's transport refusals; tool definitions against
+SEP-986 and Claude Code's load-time checks; and the UI's `GET /api/v2/query`,
+`POST /api/agent/v1/financial.query` and MCP returning deep-equal objects with
+the same gap reasons.
 `test/mcp-sdk-client.test.ts` drives `/mcp` with the official
-`@modelcontextprotocol/client` in `legacy` (2025-11-25) and `auto` (2026-07-28)
-negotiation.
+`@modelcontextprotocol/client` in `auto` negotiation (2026-07-28), and checks
+that a client that speaks only 2025-11-25 cannot connect.
 
 These synthetic component checks do not verify a deployed instance, the MCP
 Access application, Managed OAuth settings or policy, real provider data or a

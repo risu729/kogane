@@ -25,7 +25,7 @@ import { d1Executor } from "../../../packages/read-model/src/d1";
 import { cardPurchaseRecognitionWrites } from "../../../packages/storage-d1/src/atomic/card-purchase-recognition";
 import worker from "../src/worker";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { INITIALIZE_PARAMS, MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 import { walkPages } from "../../../packages/observation-shared/test-support/paging-walk";
 
 const PATH = "/api/agent/v1/purchases.explain";
@@ -266,10 +266,11 @@ async function call(path: string, options: CallOptions = {}) {
         ? { "cf-access-jwt-assertion": token, "x-kogane-verified-actor": "synthetic-operator" }
         : {}),
       // What an MCP client sends on every POST (Streamable HTTP).
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   const store =
     options.schema === false
       ? withoutPurchaseSchema(env.DB)
@@ -469,16 +470,11 @@ describe("served only while card purchase recognition is", () => {
   });
 
   it("is asked of the store only by a message that depends on it", async () => {
-    // `initialize` and `ping` show no tool list, so they prepare no statement.
-    for (const [method, params] of [
-      ["initialize", INITIALIZE_PARAMS],
-      ["ping", undefined],
-    ] as const) {
-      const statements: string[] = [];
-      const message = params === undefined ? { method } : { method, params };
-      expect((await mcp(message, { statements }))["result"], method).toBeDefined();
-      expect(statements, method).toEqual([]);
-    }
+    // `server/discover` shows no tool list, so it prepares no statement.
+    const discovery: string[] = [];
+    const discovered = await mcp({ method: "server/discover" }, { statements: discovery });
+    expect(discovered["result"]).toBeDefined();
+    expect(discovery).toEqual([]);
     // A tool list asks once for each part of the store a listed tool depends
     // on: this tool's table; the reported state's views, which decide the
     // reported and reconstructed state's reads and the holdings change (asked

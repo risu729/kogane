@@ -66,7 +66,7 @@ import {
   decisionCapabilityFor,
   EXECUTABLE_DECISION_CAPABILITIES,
 } from "../src/delegated-decision-tools";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 import { routeServes, uiApiPatterns } from "./ui-routes";
 import { READ_MCP_TOOLS } from "../src/read-tools";
 import {
@@ -260,15 +260,13 @@ async function publishedDefinitions(): Promise<{ name: string; description: stri
     .setExpirationTime("5m")
     .sign(keys.privateKey);
   const response = await worker.fetch(
-    new Request("https://fixture.test/mcp", {
-      method: "POST",
-      headers: {
-        ...MCP_CLIENT_HEADERS,
-        "mcp-protocol-version": "2025-11-25",
-        "cf-access-jwt-assertion": assertion,
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-    }),
+    new Request(
+      "https://fixture.test/mcp",
+      mcpPost(
+        { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+        { "cf-access-jwt-assertion": assertion },
+      ),
+    ),
     { ...env, ...widestConfiguration() } as Env,
   );
   expect(response.status).toBe(200);

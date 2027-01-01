@@ -578,3 +578,34 @@ had `.`, so `kogane.context.open` is `kogane_context_open`.
   answered `-32602` until it loads the list again (seen 2026-12-27 12:56 UTC).
 - ADRs, plans, `docs/history/` and applied migrations written before this
   amendment keep the dotted names. Read `kogane.a.b` there as `kogane_a_b`.
+
+## Amendment: only MCP 2026-07-28 (2027-01-01)
+
+- Status: accepted (owner decision 2027-01-01 13:54 UTC)
+- Date: 2027-01-01
+- Supersedes: decision 7's second transport, and the statements above about
+  both eras
+
+`/mcp` serves the stateless revision 2026-07-28 and refuses every older one
+([#2142](https://github.com/risu729/kogane/issues/2142)), as the
+[shared policy](https://github.com/risu729/handbook/blob/main/development/mcp-version.md)
+asks once no client needs the older ones.
+
+- Evidence: from 2026-12-25 13:46 to 2027-01-01 13:45 UTC the request log has
+  1,682 `/mcp` requests, all of 2026-07-28. Since 2026-11-07 the Portal is the
+  origin's only OAuth client, and nothing in this repository calls `/mcp` with
+  an older revision. The log does not show which revision clients use towards
+  the Portal, which negotiates its two sides separately, and a client used
+  less than weekly would not appear.
+- Considered: keep both (two transports and every protocol test twice, for no
+  known client), or serve older requests through the SDK's own fallback
+  (`legacy: "stateless"`; less code, but the same older surface). Chosen:
+  `createMcpHandler` with `legacy: "reject"`.
+- An older request is answered `400` with JSON-RPC `-32022` and the served
+  revision, an older notification `202` without effect, and a batch `400`.
+- The audit log records such a `400` as `mcp.request` refused `invalid_body`,
+  like any other `400` of the transport. A code of its own was considered and
+  left out: the request log names the revision (`mcpVersion`), which is what
+  finds a client that still needs an older one.
+- The log's `mcpEra` field is gone, since one path answers every request.
+- Way back: revert the change. Nothing stored depends on it.

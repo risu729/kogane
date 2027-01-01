@@ -28,7 +28,7 @@ import { cardSettlementSweep } from "../../processor/src/card-settlement-job";
 import { changeCommandRoute } from "../../processor/src/change-commands";
 import worker from "../src/worker";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 
 const OWNER = "owner-settlement-parity-synthetic";
 const MCP_PRINCIPAL = `mcp-client:${OWNER}`;
@@ -100,16 +100,12 @@ async function http(operation: string, body: unknown): Promise<Answer> {
 async function mcp(name: string, args: unknown): Promise<Answer> {
   const response = await send(
     "/mcp",
-    {
-      method: "POST",
-      headers: { ...MCP_CLIENT_HEADERS, "mcp-protocol-version": "2025-11-25" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: ++rpc,
-        method: "tools/call",
-        params: { name, arguments: args },
-      }),
-    },
+    mcpPost({
+      jsonrpc: "2.0",
+      id: ++rpc,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
     MCP_AUD,
   );
   expect(response.status).toBe(200);

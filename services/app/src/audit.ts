@@ -516,15 +516,13 @@ export async function recordThrown(
 
 /**
  * The closed code of an HTTP refusal the MCP transport answers itself, before
- * any message reaches a tool: a body that is not JSON or a bad protocol
- * header (400), a method it does not serve (405), a client that does not
- * accept JSON (406), a body over the bound (413), a body that is not JSON by
- * its media type (415).
+ * any message reaches a tool: a body that is not JSON, a batch or a protocol
+ * revision it does not serve (400), a method it does not serve (405), a body
+ * over the bound (413), a body that is not JSON by its media type (415).
  */
 const MCP_TRANSPORT_CODES: Readonly<Record<number, string>> = {
   400: "invalid_body",
   405: "method_not_allowed",
-  406: "not_acceptable",
   413: "request_too_large",
   415: "unsupported_media_type",
 };
@@ -534,11 +532,10 @@ const MCP_TRANSPORT_CODES: Readonly<Record<number, string>> = {
  * than a JSON-RPC message, once, as `mcp.request`; never throws. JSON-RPC
  * answers (`200`, an unknown method or tool inside the envelope) and an
  * accepted notification (`202`) are the protocol's own and not recorded.
- * So is `404`: the 2026-07-28 revision answers a method the server does not
- * serve (an unknown one, or `ping`, which that revision does not have) with
- * the same `-32601` under that status, where the initialize-based revisions
- * answer it inside a `200`; no other `/mcp` answer is a `404`, as neither
- * transport keeps a session that could be missing.
+ * So is `404`: the protocol answers a method the server does not serve (an
+ * unknown one, or `ping`, which the 2026-07-28 revision does not have) with
+ * `-32601` under that status; no other `/mcp` answer is a `404`, as there is
+ * no session that could be missing.
  */
 export async function recordTransportStatus(
   context: ExecuteContext,
