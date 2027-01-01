@@ -6,14 +6,17 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import {
   needsCurrentCapture,
-  STATUS_CELLS_SQL,
+  STATUS_CELL_FACTS_SQL,
   STATUS_CURRENT_CAPTURES_SQL,
+  STATUS_WAITING_CELLS_SQL,
   statusCellKeys,
-  withCurrentCaptures,
+  statusCellRows,
+  statusFactCells,
   type CellQualityRow,
   type StatusCellRow,
   type StatusCurrentCaptureRow,
-  type StatusNewestRow,
+  type StatusFactsRow,
+  type StatusWaitingRow,
 } from "../src/collection-quality.ts";
 import { fullCoreSchema } from "./card-usage-scale-fixture";
 
@@ -476,12 +479,14 @@ export function confirmedLink(
   );
 }
 
-/** The status view's cells of `sources`, read by its two statements as the application does. */
+/** The status view's cells of `sources`, read by its statements as the application does. */
 export function statusCells(store: QualityStore, sources: readonly string[]): StatusCellRow[] {
-  const rows = store.all<StatusNewestRow>(STATUS_CELLS_SQL, [JSON.stringify(sources), 100_000]);
+  const given = JSON.stringify(sources);
+  const rows = store.all<StatusWaitingRow>(STATUS_WAITING_CELLS_SQL, [given, 100_000]);
+  const facts = store.all<StatusFactsRow>(STATUS_CELL_FACTS_SQL, [given, statusFactCells(rows)]);
   const asked = rows.filter(needsCurrentCapture);
   const current = store.all<StatusCurrentCaptureRow>(STATUS_CURRENT_CAPTURES_SQL, [
     statusCellKeys(asked),
   ]);
-  return byCell(withCurrentCaptures(rows, asked, current));
+  return byCell(statusCellRows(rows, facts, asked, current));
 }

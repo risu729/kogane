@@ -502,8 +502,11 @@ const statusArtifactsCte = (
           ON m.fetch_artifact_id = a.id AND a.dataset = 'credit-ledger'
     ) fa${wanted}
 )`;
-const STATUS_CAPTURES_CTE = `cq_captures AS MATERIALIZED (
-  SELECT ${cellColumns("target", STATUS_CELL_KEY)}, target.fetch_run_id,
+const statusCapturesCte = (
+  key: readonly string[],
+  groups: readonly string[],
+): string => `cq_captures AS MATERIALIZED (
+  SELECT ${cellColumns("target", key)}, target.fetch_run_id,
          MAX(target.captured_ms) AS captured_ms, MAX(target.id) AS newest_id,
          MAX(EXISTS (SELECT 1 FROM ${publishedParses.relation} pub
                       WHERE pub.fetch_artifact_id = target.id
@@ -522,8 +525,7 @@ const STATUS_CAPTURES_CTE = `cq_captures AS MATERIALIZED (
              AND ${recordedParses.predicate("attempt")}
         ) targeted
     ) target
-   GROUP BY target.fetch_run_id, target.period, target.fetch_unit_key, target.parser_name, target.dataset,
-            target.source_id, target.period_kind, target.period_state, target.current_rule
+   GROUP BY target.fetch_run_id, ${cellColumns("target", groups)}
 )`;
 
 /** The visible runs of the sources in the `value` column of `sources`. */
@@ -532,9 +534,9 @@ const visibleRunsCte = (sources: string): string => `cq_runs AS MATERIALIZED (
     CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.source_id = wanted.value
 )`;
 
-/** The artifacts `fa` of the `cq_captures` row `capture`. */
-const CAPTURE_ARTIFACT = `fa.fetch_run_id = capture.fetch_run_id
-     AND ${SAME_CELL("capture", "fa", SLOT_KEY)}
+/** The artifacts `fa` of the `cq_captures` row `capture`, in the same slot by `sameSlot`. */
+const captureArtifact = (sameSlot: string): string => `fa.fetch_run_id = capture.fetch_run_id
+     AND ${sameSlot}
    WHERE ${CURRENT_RULE("fa", "capture.parser_name", POLICY_SETS("fa", "capture.parser_name"))} = capture.current_rule
      AND CASE WHEN capture.parser_name IS NULL
            THEN fa.dataset IS NOT NULL AND NOT ${PARSE_JOB("fa")} AND NOT ${RECORDED_PARSE("fa")}
@@ -545,12 +547,13 @@ const UNPUBLISHED = (artifact: string, parser = ""): string => `NOT EXISTS (
            SELECT 1 FROM ${publishedParses.relation} pub
             WHERE pub.fetch_artifact_id = ${artifact}${parser && ` AND pub.parser_name = ${parser}`})`;
 
-/** The slots of `cq_open`'s artifacts hold the capture `fa`. */
-const IN_OPEN_SLOT = `EXISTS (SELECT 1 FROM cq_slots slot WHERE ${SAME_CELL("slot", "fa", SLOT_KEY)})`;
+/** A cell's key in `STATUS_WAITING_CELLS_SQL`: its slot by number, which is cheap to group by. */
+const SLOT_CELL_KEY = ["slot", "parser_name", "current_rule"] as const;
 
 /**
- * The status read up to `cq_newest`, which holds only cells whose newest
- * capture has no publication. No snapshot rule is asked here.
+ * The unpublished cells of every source in `?1` (a JSON array of distinct
+ * source ids), at most `?2` rows, in no order: the cells with a dataset whose
+ * newest capture has no publication, each with the artifacts of that capture.
  *
  * It starts from the artifacts that lack a publication (`cq_open`): by any
  * parser, or by one that a job or a recorded parse names. Only their slots can
@@ -558,8 +561,14 @@ const IN_OPEN_SLOT = `EXISTS (SELECT 1 FROM cq_slots slot WHERE ${SAME_CELL("slo
  * grouped. All of those are published by every parser that names them, so the
  * newest of them is the newest time at which a cell there was published
  * (`cq_published_datasets`), and that is all the view reads of them.
+ *
+ * What the view needs to know about each cell is asked by
+ * `STATUS_CELL_FACTS_SQL` and `STATUS_CURRENT_CAPTURES_SQL`, which take the
+ * cells as an argument. SQLite expands a CTE's whole text at every reference,
+ * so as further CTEs of this statement they cost more to compile than to run,
+ * and D1 compiles a statement on every call.
  */
-const STATUS_NEWEST_CTES = `${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")}, ${artifactContainerPoliciesCte("")}, ${visibleRunsCte("json_each(?1)")}, cq_open AS MATERIALIZED (
+export const STATUS_WAITING_CELLS_SQL = `WITH ${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")}, ${artifactContainerPoliciesCte("")}, ${visibleRunsCte("json_each(?1)")}, cq_open AS MATERIALIZED (
   SELECT a.id, a.source_id, a.dataset
     FROM cq_runs run CROSS JOIN fetch_artifacts a ON a.fetch_run_id = run.id
    WHERE a.dataset IS NOT NULL
@@ -577,39 +586,72 @@ const STATUS_NEWEST_CTES = `${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")},
           AND coalesce(a.fetched_at_ms, a.recorded_at_ms) IS NOT NULL
           AND a.fetch_run_id IN (SELECT id FROM cq_runs)`,
 )}, cq_slots AS MATERIALIZED (
-  SELECT DISTINCT ${cellColumns("fa", SLOT_KEY)}
-    FROM cq_open opened CROSS JOIN cq_dataset_artifacts fa ON fa.id = opened.id
-), cq_artifacts AS MATERIALIZED (
-  SELECT fa.* FROM cq_dataset_artifacts fa WHERE ${IN_OPEN_SLOT}
-), ${STATUS_CAPTURES_CTE}, cq_heads AS MATERIALIZED (
+  SELECT ROW_NUMBER() OVER () AS slot, ${cellColumns(undefined, SLOT_KEY)}
+    FROM (SELECT DISTINCT ${cellColumns("fa", SLOT_KEY)}
+            FROM cq_open opened CROSS JOIN cq_dataset_artifacts fa ON fa.id = opened.id)
+), cq_placed AS MATERIALIZED (
+  -- The slot is null when every artifact of it is published.
+  SELECT fa.id, fa.fetch_run_id, fa.source_id, fa.dataset, fa.artifact_key, fa.fetch_unit_key,
+         fa.captured_ms, slot.slot
+    FROM cq_dataset_artifacts fa LEFT JOIN cq_slots slot ON ${SAME_CELL("slot", "fa", SLOT_KEY)}
+), cq_artifacts AS (
+  SELECT * FROM cq_placed WHERE slot IS NOT NULL
+), ${statusCapturesCte(SLOT_CELL_KEY, SLOT_CELL_KEY)}, cq_heads AS MATERIALIZED (
   -- SQLite takes the other columns from the row that holds the MAX.
-  SELECT ${cellColumns(undefined, STATUS_CELL_KEY)}, fetch_run_id, captured_ms, newest_id, published,
+  SELECT ${cellColumns(undefined, SLOT_CELL_KEY)}, fetch_run_id, captured_ms, newest_id, published,
          SUM(published) > 0 AS ever_published,
          MAX(printf('%015d%015d', captured_ms, newest_id)) AS newest
     FROM cq_captures
-   GROUP BY period, fetch_unit_key, parser_name, dataset, source_id, period_kind, period_state, current_rule
-), cq_published_datasets AS MATERIALIZED (
-  SELECT source_id, dataset, MAX(captured_ms) AS captured_ms
-    FROM (SELECT source_id, dataset, captured_ms FROM cq_heads WHERE published = 1
-          UNION ALL
-          SELECT fa.source_id, fa.dataset, fa.captured_ms FROM cq_dataset_artifacts fa
-           WHERE NOT ${IN_OPEN_SLOT})
-   GROUP BY source_id, dataset
+   GROUP BY ${cellColumns(undefined, SLOT_CELL_KEY)}
 ), cq_waiting AS MATERIALIZED (
   SELECT * FROM cq_heads head
    WHERE published = 0
      AND (parser_name IS NOT NULL
           OR NOT EXISTS (SELECT 1 FROM cq_heads parsed
-                          WHERE parsed.parser_name IS NOT NULL AND ${SAME_CELL("parsed", "head", SLOT_KEY)}
+                          WHERE parsed.parser_name IS NOT NULL AND parsed.slot = head.slot
                             AND parsed.captured_ms > head.captured_ms))
 ), cq_waiting_artifacts AS MATERIALIZED (
   -- The join below indexes what it reads, so it gets these runs' files only.
   SELECT * FROM cq_artifacts WHERE fetch_run_id IN (SELECT fetch_run_id FROM cq_waiting)
+), cq_published_datasets AS MATERIALIZED (
+  SELECT source_id, dataset, MAX(captured_ms) AS captured_ms
+    FROM (SELECT slot.source_id, slot.dataset, head.captured_ms
+            FROM cq_heads head JOIN cq_slots slot ON slot.slot = head.slot
+           WHERE head.published = 1
+          UNION ALL
+          SELECT source_id, dataset, captured_ms FROM cq_placed WHERE slot IS NULL)
+   GROUP BY source_id, dataset
+)
+SELECT ${STATUS_CELL_KEY.map((column) => (column === "parser_name" || column === "current_rule" ? `capture.${column}` : `slot.${column}`)).join(", ")},
+       capture.fetch_run_id AS newest_run_id, ${CAPTURED_AT("capture.captured_ms")} AS newest_captured_at,
+       capture.ever_published, ${CAPTURED_AT("parsed.captured_ms")} AS dataset_published_at,
+       json_group_array(fa.id) AS artifact_ids_json
+  FROM cq_waiting capture
+  CROSS JOIN cq_slots slot ON slot.slot = capture.slot
+  LEFT JOIN cq_published_datasets parsed ON parsed.source_id = slot.source_id AND parsed.dataset = slot.dataset
+  CROSS JOIN cq_waiting_artifacts fa ON ${captureArtifact("fa.slot = capture.slot")}
+ GROUP BY ${cellColumns("capture", SLOT_CELL_KEY)}
+ LIMIT ?2`;
+
+/** `?2` of `STATUS_CELL_FACTS_SQL`: the cells, answered by their place in the array. */
+const FACT_ARGUMENT = [
+  "source_id",
+  "dataset",
+  "parser_name",
+  "fetch_unit_key",
+  "newest_run_id",
+] as const;
+
+/** The head of `STATUS_CELL_FACTS_SQL`: the artifacts of the given cells' newest captures. */
+const STATUS_FACTS_HEAD = `cq_given AS MATERIALIZED (
+  -- Once for each cell: the text of one also holds all of its artifact ids.
+  SELECT given.key AS cell, ${FACT_ARGUMENT.map((column, index) => `json_extract(given.value, '$[${String(index)}]') AS ${column === "newest_run_id" ? "fetch_run_id" : column}`).join(", ")},
+         json_extract(given.value, '$[${String(FACT_ARGUMENT.length)}]') AS artifact_ids
+    FROM json_each(?2) given
 ), cq_newest AS MATERIALIZED (
-  SELECT fa.id, fa.fetch_run_id, ${cellColumns("capture", STATUS_CELL_KEY)},
-         ${CAPTURED_AT("capture.captured_ms")} AS run_captured_at, capture.ever_published,
-         (SELECT stored.sha256 FROM fetch_artifacts stored WHERE stored.id = fa.id) AS sha256
-    FROM cq_waiting capture CROSS JOIN cq_waiting_artifacts fa ON ${CAPTURE_ARTIFACT}
+  SELECT given.*, artifact.value AS id,
+         (SELECT stored.sha256 FROM fetch_artifacts stored WHERE stored.id = artifact.value) AS sha256
+    FROM cq_given given CROSS JOIN json_each(given.artifact_ids) artifact
 ), cq_newest_runs AS MATERIALIZED (
   SELECT run.* FROM (SELECT DISTINCT fetch_run_id FROM cq_newest) newest
     CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.id = newest.fetch_run_id
@@ -632,9 +674,9 @@ const STATUS_NEWEST_CTES = `${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")},
  */
 function cellResultCtes(view: "detail" | "status"): string {
   const status = view === "status";
-  // The status view reads every source in one statement, so its cells and
-  // producers are keyed by source as well.
-  const key = status ? STATUS_CELL_KEY : CELL_KEY;
+  // The status view is given its cells, of every source, so they are keyed by
+  // number and the producers by source as well.
+  const key = status ? ["cell"] : CELL_KEY;
   const columns = (alias?: string): string => cellColumns(alias, key);
   const sourceOf = (alias: string): string => (status ? `${alias}.source_id, ` : "");
   const sameSource = (a: string, b: string): string =>
@@ -727,19 +769,8 @@ ${detailJoins} WHERE c.parser_name IS NOT NULL
         CASE WHEN outcome IS NULL OR outcome = 'unknown' THEN 1 ELSE 0 END
    FROM cq_empty_units WHERE choice = 1
 )`;
-  // Every status cell is unpublished and has a dataset; a unit with no file is
-  // not one. The parserless cells a newer parse replaced are gone already.
-  const statusResult = `), cq_result AS (
-SELECT ${columns("c")}, c.newest_run_id, c.newest_captured_at, c.newest_run_succeeded,
-       c.latest_producer_run_id, c.artifacts, c.raw_stored, c.not_queued, c.not_eligible,
-       c.published, c.pending, c.failed, c.unpublished, c.failure_codes_json,
-       c.unit_failed, c.unit_failure_code, c.unreported_coverage, c.unit_outcome_unknown,
-       c.ever_published, ${CAPTURED_AT("parsed.captured_ms")} AS dataset_published_at
-  FROM cq_cells c
-  LEFT JOIN cq_published_datasets parsed ON parsed.source_id = c.source_id AND parsed.dataset = c.dataset
-)`;
   const head = status
-    ? STATUS_NEWEST_CTES
+    ? STATUS_FACTS_HEAD
     : `${currentRuleCtes(completeSnapshotCandidates.ctes, VPASS_STATEMENT_SNAPSHOT_CTES)},
 cq_artifacts AS MATERIALIZED (
   SELECT fa.id, fa.fetch_run_id, fa.source_id, fa.dataset, fa.artifact_key, fa.fetch_unit_key,
@@ -839,8 +870,7 @@ cq_artifacts AS MATERIALIZED (
   SELECT ${sourceColumn}tool, MAX(fetch_run_id) AS fetch_run_id FROM cq_latest_units GROUP BY ${sourceColumn}tool
 ), cq_cells AS MATERIALIZED (
   SELECT ${columns("n")}, n.fetch_run_id AS newest_run_id,
-         MAX(n.run_captured_at) AS newest_captured_at,
-         MAX(CASE WHEN ${successfulFetchRuns.predicate("f")} THEN 1 ELSE 0 END) AS newest_run_succeeded,
+${status ? "" : "         MAX(n.run_captured_at) AS newest_captured_at,\n"}         MAX(CASE WHEN ${successfulFetchRuns.predicate("f")} THEN 1 ELSE 0 END) AS newest_run_succeeded,
          MAX(CASE WHEN n.fetch_unit_key IS NULL THEN producer.fetch_run_id
                   ELSE producer_unit.fetch_run_id END) AS latest_producer_run_id,
          COUNT(*) AS artifacts,
@@ -867,7 +897,7 @@ cq_artifacts AS MATERIALIZED (
          MAX(CASE WHEN (SELECT unit.unit_status FROM observation_fetch_artifact_units unit
                          WHERE unit.fetch_artifact_id = n.id) = 'failed' THEN 1 ELSE 0 END) AS unit_failed,
          MAX((SELECT unit.unit_failure_code FROM observation_fetch_artifact_units unit
-               WHERE unit.fetch_artifact_id = n.id)) AS unit_failure_code${status ? ",\n         MAX(n.ever_published) AS ever_published" : ""}
+               WHERE unit.fetch_artifact_id = n.id)) AS unit_failure_code
     FROM cq_newest n
     JOIN ${newestRuns} f ON f.id = n.fetch_run_id
     LEFT JOIN cq_latest_runs producer ON ${sameSource("producer", "f")}producer.tool = f.tool
@@ -875,7 +905,7 @@ cq_artifacts AS MATERIALIZED (
       ON ${sameSource("producer_unit", "f")}producer_unit.tool = f.tool AND producer_unit.unit_key = n.fetch_unit_key
     LEFT JOIN cq_states k ON k.artifact_id = n.id AND k.parser_name = n.parser_name
    GROUP BY ${columns("n")}, n.fetch_run_id
-${status ? statusResult : detailResult}`;
+${status ? ")" : detailResult}`;
 }
 
 const CELL_RESULT_CTES = cellResultCtes("detail");
@@ -909,32 +939,51 @@ export type StatusCellRow = { source_id: string; dataset_published_at: string | 
   | "incomplete_coverage"
   | "coverage_causes_json"
 >;
-/** A cell of `STATUS_CELLS_SQL`, before `STATUS_CURRENT_CAPTURES_SQL` names its current capture. */
-export type StatusNewestRow = Omit<StatusCellRow, "current_run_id" | "current_captured_at"> & {
+/** A cell of `STATUS_WAITING_CELLS_SQL`. */
+export type StatusWaitingRow = Pick<
+  StatusCellRow,
+  (typeof STATUS_CELL_KEY)[number] | "newest_run_id" | "newest_captured_at" | "dataset_published_at"
+> & {
   /** 1 when an older capture of the cell has a publication. */
   ever_published: number;
+  /** JSON array of the newest capture's artifact ids. */
+  artifact_ids_json: string;
 };
+
 /**
- * The unpublished cells of every source in `?1` (a JSON array of distinct
- * source ids), at most `?2` rows, in no order: one statement for the whole
- * view. D1 compiles a statement on every call, and for a small source that
- * took most of the read, so one statement per source paid it once for each
- * (ADR 0045, amendment 2027-01-01). It names each cell's newest capture and
- * runs no snapshot rule.
+ * What the status view reads about the newest capture of each cell in `?2`
+ * (`statusFactCells`), by the same text as the detail read. `?1` is the JSON
+ * array of the sources, whose newest runs tell whether a cell is in them.
  */
-export const STATUS_CELLS_SQL = `${cellResultCtes("status")}
-SELECT * FROM cq_result
- LIMIT ?2`;
+export const STATUS_CELL_FACTS_SQL = `${cellResultCtes("status")}
+SELECT cell, newest_run_succeeded, latest_producer_run_id, artifacts, raw_stored, not_queued,
+       not_eligible, published, unreported_coverage, pending, failed, unpublished,
+       failure_codes_json, unit_outcome_unknown, unit_failed, unit_failure_code
+  FROM cq_cells`;
+
+export const statusFactCells = (rows: readonly StatusWaitingRow[]): string =>
+  JSON.stringify(
+    rows.map((row) => [
+      ...FACT_ARGUMENT.map((column) => row[column]),
+      JSON.parse(row.artifact_ids_json) as number[],
+    ]),
+  );
+
+/** One cell's facts. A cell has none only when its run is not visible. */
+export type StatusFactsRow = { cell: number } & Omit<
+  StatusCellRow,
+  keyof StatusWaitingRow | "current_run_id" | "current_captured_at"
+>;
 
 /**
  * The cells whose current capture the status view has to look up. Every rule
  * counts published captures only, so a cell that never had one has none, and
  * its rule would walk the history to find that.
  */
-export const needsCurrentCapture = (row: StatusNewestRow): boolean => row.ever_published === 1;
+export const needsCurrentCapture = (row: StatusWaitingRow): boolean => row.ever_published === 1;
 
 /** `?1` of `STATUS_CURRENT_CAPTURES_SQL`: the cells by key, answered by their place in the array. */
-export const statusCellKeys = (rows: readonly StatusNewestRow[]): string =>
+export const statusCellKeys = (rows: readonly StatusWaitingRow[]): string =>
   JSON.stringify(rows.map((row) => STATUS_CELL_KEY.map((column) => row[column])));
 
 export interface StatusCurrentCaptureRow {
@@ -951,7 +1000,7 @@ const ASKED_DATASET = (relation: string): string =>
 /**
  * The current capture of each cell in `?1` (`statusCellKeys`), by the same
  * rules and ranking as the detail read. The cells are an argument and not a
- * CTE of `STATUS_CELLS_SQL` because SQLite expands a CTE's whole text at every
+ * CTE of `STATUS_WAITING_CELLS_SQL` because SQLite expands a CTE's whole text at every
  * reference, so narrowing each rule to them cost more to compile than it saved.
  *
  * Every rule counts published captures only, so the others are left out before
@@ -989,12 +1038,16 @@ export const STATUS_CURRENT_CAPTURES_SQL = `WITH cq_asked AS MATERIALIZED (
                     AND asked.period_kind = ${PERIOD_KIND("fa")}
                     AND asked.period IS ${PERIOD("fa")}
                     AND asked.period_state IS fa.statement_state)`,
-)}, ${STATUS_CAPTURES_CTE}, cq_published_captures AS MATERIALIZED (
+)}, ${statusCapturesCte(STATUS_CELL_KEY, [
+  // The widest columns that differ most come first.
+  ...["period", "fetch_unit_key", "parser_name", "dataset", "source_id"],
+  ...["period_kind", "period_state", "current_rule"],
+])}, cq_published_captures AS MATERIALIZED (
   SELECT asked.cell, fa.id, fa.fetch_run_id, fa.artifact_key, ${cellColumns("capture", STATUS_CELL_KEY)},
          capture.captured_ms, capture.newest_id
     FROM cq_asked asked
     CROSS JOIN cq_captures capture ON ${SAME_CELL("asked", "capture", STATUS_CELL_KEY)}
-    CROSS JOIN cq_artifacts fa ON ${CAPTURE_ARTIFACT}
+    CROSS JOIN cq_artifacts fa ON ${captureArtifact(SAME_CELL("capture", "fa", SLOT_KEY))}
      AND EXISTS (SELECT 1 FROM ${publishedParses.relation} pub
                   WHERE pub.fetch_artifact_id = fa.id AND pub.parser_name = capture.parser_name)
 ), ${currentMembersCte("cq_published_captures")}
@@ -1004,17 +1057,40 @@ SELECT cell, fetch_run_id AS current_run_id, ${CAPTURED_AT("captured_ms")} AS cu
           FROM cq_members)
  WHERE current_rank = 1`;
 
-/** `rows` with the current captures `STATUS_CURRENT_CAPTURES_SQL` answered for `asked`. */
-export function withCurrentCaptures(
-  rows: readonly StatusNewestRow[],
-  asked: readonly StatusNewestRow[],
+/**
+ * `rows` with their facts, and with the current captures answered for `asked`.
+ * Two kinds of cell changed since the first statement ran and are left out: one
+ * published meanwhile, whose capture is then the dataset's newest published one
+ * for its other cells, and one whose run was excluded meanwhile, which has no
+ * facts.
+ */
+export function statusCellRows(
+  rows: readonly StatusWaitingRow[],
+  facts: readonly StatusFactsRow[],
+  asked: readonly StatusWaitingRow[],
   answers: readonly StatusCurrentCaptureRow[],
 ): StatusCellRow[] {
   const current = new Map(answers.map((answer) => [asked[answer.cell], answer]));
-  return rows.map((row) => {
-    const { ever_published: _looked, ...cell } = row;
+  const dataset = (row: StatusWaitingRow): string => JSON.stringify([row.source_id, row.dataset]);
+  // The timestamps have one fixed-width UTC form, so text order is time order.
+  const published = new Map<string, string>();
+  for (const fact of facts) {
+    const row = rows[fact.cell]!;
+    if (fact.published > 0 && row.newest_captured_at > (published.get(dataset(row)) ?? ""))
+      published.set(dataset(row), row.newest_captured_at);
+  }
+  return facts.flatMap(({ cell, ...fact }) => {
+    if (fact.published > 0) return [];
+    const row = rows[cell]!;
+    const { ever_published: _looked, artifact_ids_json: _artifacts, ...waiting } = row;
+    const meanwhile = published.get(dataset(row)) ?? null;
     return {
-      ...cell,
+      ...waiting,
+      dataset_published_at:
+        meanwhile !== null && meanwhile > (row.dataset_published_at ?? "")
+          ? meanwhile
+          : row.dataset_published_at,
+      ...fact,
       current_run_id: current.get(row)?.current_run_id ?? null,
       current_captured_at: current.get(row)?.current_captured_at ?? null,
     };
