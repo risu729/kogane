@@ -139,6 +139,24 @@ retry cap, strict health/schema refusals and late-response non-acceptance.
 Target mutation never changes the captured expected SHA. No financial values
 or production credentials enter tests; no test/source deadline is weakened.
 
+### A 503 is asked again (2027-01-01)
+
+- Status: proposed.
+
+The health route answers 503 while a store or the Processor does not answer, and
+for an unusable grant or Access configuration.
+[The run of 09:13 UTC on 2027-01-01](https://github.com/risu729/kogane/actions/runs/53117798957)
+had deployed everything when D1 was overloaded for a few seconds and one health
+read got a 503, so the release was marked failed. A 503 therefore joins
+transport interruption: it may use the remaining of the same six attempts inside
+the same deadline, and acceptance still needs a healthy body with both target
+SHAs. A deployment that stays degraded fails with `health_service_unavailable`,
+about 25 seconds later than before when it answers at once. Every other non-200
+status still fails immediately. A migration list a store did not answer for is
+now also a 503: it used to be an empty list, which reads as a missing migration.
+Retrying 429, 500, 502 or 504 was not chosen, because the route itself never
+answers them for a store that is busy.
+
 ### Amendment scope: authenticated future-alarm bootstrap
 
 The next ordinary deployment passed authenticated GET health, but its POST

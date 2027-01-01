@@ -780,6 +780,16 @@ service-binding call. **No bank login, no collection, no credential rotation
 and no backfill are part of a normal smoke check** (plan 11 §6), and nothing
 synthetic is written to a financial view.
 
+The check reads the route at most six times, 5 s apart, inside one 205 s limit.
+It asks again after a broken connection, after a healthy answer from the
+previous release and, since 2027-01-01, after a 503: the route answers 503 while
+a store or the Processor does not answer (and for an unusable configuration,
+which then fails on the last read), and a busy D1 causes that for a moment
+([the run of 09:13 UTC that day](https://github.com/risu729/kogane/actions/runs/53117798957)
+had deployed everything and failed on one such answer). A deployment that stays
+degraded still fails, with `health_service_unavailable`. Every other status, a
+redirect, an unreadable body and a failed assertion fail at once.
+
 **How the sha gets in.** A Worker cannot know its own commit: the value comes
 from the variable `RELEASE_SHA`, which is empty in the repository and stamped
 into the App's and the Processor's configuration by

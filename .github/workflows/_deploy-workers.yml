@@ -1925,7 +1925,8 @@ jobs:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         # One read-only 205s deadline: up to six 30s requests and five 5s waits.
-        # Only transport failures or a structurally healthy old SHA are retried.
+        # Only transport failures, a 503 or a structurally healthy old SHA are
+        # retried.
         # This trusted helper also serves older compatible rollback checkouts.
         run: node "${RELEASE_HEALTH}"
       - name: Reconcile future schedule alarms

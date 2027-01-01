@@ -375,6 +375,37 @@ describe("a half-deployed pair fails the release", () => {
 });
 
 describe("the route's own boundary", () => {
+  it("is degraded with 503 when a database stops answering after its first read", async () => {
+    // The migration list of a busy D1 is unknown, never empty: an empty one
+    // would read as a release whose migration is missing.
+    for (const binding of ["DB", "READ"] as const) {
+      const read = async (message: string) => {
+        const database = new Proxy(env[binding], {
+          get(target, key) {
+            if (key === "prepare")
+              return (sql: string) => {
+                if (sql.includes("FROM d1_migrations")) throw new Error(message);
+                return target.prepare(sql);
+              };
+            const value: unknown = Reflect.get(target, key);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+        return call({ environment: { PIPELINE: pipeline().binding, [binding]: database } });
+      };
+      const busy = await read("D1_ERROR: D1 DB is overloaded. Requests queued for too long.");
+      expect(busy.status).toBe(503);
+      expect(busy.json.status).toBe("degraded");
+      // A database no migration was ever applied to is a state, not a failure.
+      const empty = await read("D1_ERROR: no such table: d1_migrations: SQLITE_ERROR");
+      expect(empty.status).toBe(200);
+      expect(empty.json[binding === "DB" ? "core" : "read"]).toMatchObject({
+        ok: true,
+        migrationsTable: false,
+      });
+    }
+  });
+
   it("does not depend on the operations API flag", async () => {
     for (const value of ["", "true", "no"]) {
       const response = await call({

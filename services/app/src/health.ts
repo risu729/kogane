@@ -71,7 +71,7 @@ function healthProbeTokens(env: { HEALTH_PROBE_TOKENS?: string }): string[] | nu
 interface D1Health {
   /** Whether this Worker has the binding at all. */
   bound: boolean;
-  /** Whether `SELECT 1` answered. */
+  /** Whether `SELECT 1` answered, and the migration list too when its table exists. */
   ok: boolean;
   /** Whether `d1_migrations` exists — an empty database is not a broken one. */
   migrationsTable: boolean;
@@ -107,8 +107,10 @@ async function d1Health(database: D1Database | undefined): Promise<D1Health> {
     health.migrationsTable = true;
     health.migrationsApplied = applied.results.map((row) => row.name);
     health.latestMigration = health.migrationsApplied.at(-1) ?? null;
-  } catch {
-    /* No migration bookkeeping; `migrationsTable` stays false. */
+  } catch (error) {
+    // No migration bookkeeping: `migrationsTable` stays false. Any other error
+    // (a busy D1) is a database that did not answer, not one without migrations.
+    if (!/no such table/iu.test(String(error))) health.ok = false;
   }
   return health;
 }

@@ -7,6 +7,8 @@ export const HEALTH_POLICY = Object.freeze({
   delayMs: 5000,
   maxAttempts: 6,
 });
+/** No usable answer yet: asked again inside the same attempts and total deadline. */
+const RETRYABLE = new Set(["health_transport_unavailable", "health_service_unavailable"]);
 const SHA = /^[0-9a-f]{40}$/u;
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const fail = (code) => {
@@ -126,7 +128,13 @@ async function readHealth({ url, clientId, clientSecret, fetchImpl, now, deadlin
     }
     if (response.redirected || response.status !== 200) {
       void response.body?.cancel().catch(() => {});
-      fail("health_http_rejected");
+      // 503 is the route's "a store or the Processor did not answer", which a
+      // busy D1 causes for a moment. Every other status is an answer.
+      fail(
+        !response.redirected && response.status === 503
+          ? "health_service_unavailable"
+          : "health_http_rejected",
+      );
     }
     let body;
     try {
@@ -197,8 +205,7 @@ export async function pollReleaseHealth({
     fail("health_url_invalid");
   for (let attempt = 1; attempt <= policy.maxAttempts; attempt++) {
     if (now() >= deadline) fail("health_deadline_exceeded");
-    let body,
-      outcome = "transport_pending";
+    let body, outcome;
     try {
       body = await readHealth({
         url: endpoint.href,
@@ -212,7 +219,8 @@ export async function pollReleaseHealth({
       outcome = assessReleaseHealth(body, targetSha, migration);
     } catch (error) {
       if (now() >= deadline) fail("health_deadline_exceeded");
-      if (error?.message !== "health_transport_unavailable") throw error;
+      if (!RETRYABLE.has(error?.message)) throw error;
+      outcome = error.message;
     }
     // Parsing, semantic checks and final acceptance share the original total deadline.
     if (now() >= deadline) fail("health_deadline_exceeded");
@@ -226,9 +234,7 @@ export async function pollReleaseHealth({
         deadline,
       });
     if (attempt === policy.maxAttempts)
-      fail(
-        outcome === "identity_pending" ? "health_identity_pending" : "health_transport_unavailable",
-      );
+      fail(outcome === "identity_pending" ? "health_identity_pending" : outcome);
     const waitMs = Math.min(policy.delayMs, deadline - now());
     if (waitMs <= 0) fail("health_deadline_exceeded");
     await new Promise((resolve) => setTimeout(resolve, waitMs));

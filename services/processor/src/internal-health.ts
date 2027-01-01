@@ -87,9 +87,10 @@ const ABSENT: D1Health = {
 };
 
 /**
- * `SELECT 1` and the applied-migration list of one database. The App has the
- * same few lines (`services/app/src/health.ts`) on purpose: the two Workers
- * share no runtime, and a health probe that imported a package to ask "can I
+ * `SELECT 1` and the applied-migration list of one database. The App has its
+ * own copy (`services/app/src/health.ts`) on purpose, which also degrades when
+ * the list can't be read, because a release reads it: the two Workers share no
+ * runtime, and a health probe that imported a package to ask "can I
  * reach my own database" would be reporting on the import as much as on the
  * binding.
  */
