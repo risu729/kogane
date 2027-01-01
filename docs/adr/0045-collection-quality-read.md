@@ -1204,7 +1204,8 @@ never published is not looked up.
 
 ### Ask for the facts of the unpublished cells separately (2027-01-01)
 
-Status: proposed
+Status: accepted (merged 2027-01-01 in
+[#2521](https://github.com/risu729/kogane/pull/2521))
 
 #### Context
 
@@ -1251,6 +1252,14 @@ cells in all. Production has some 200.
 One more call to D1, which is about as long as the trip to the database. On an
 empty store the first statement takes 19 ms and the facts 1 ms. The facts of
 2,000 failed cells took 31 ms in `bun:sqlite`.
+
+After the release, D1's metrics gave the first statement 0.90 s on average, from
+2.16 s, with the same 1.1 million rows. The facts took 0.07 s and the current
+captures 0.17 s. Two lone reads took 5.4 s and 4.1 s, most of it outside these
+statements. Three rounds of three reads at once all answered; one of the nine
+was refused first and answered on the route's own repeat. So more reads at once
+can still be refused, and the time still grows with the store. A maintained
+table of cells remains the next step if that returns.
 
 #### Verification
 
