@@ -1012,13 +1012,20 @@ captures of those cells that are published (`cq_gap_captures`), and only then
 asks the rules about them:
 
 - a cell that was never published reaches no rule;
-- the container rules rank only the sources that are left;
 - the Vpass rule ranks only the card-months that are left. Its text takes the
   card-months as an argument; every other read still passes all of them.
 
-The cells are the same. Two variants of the synthetic store show the effect, on
-Miniflare's D1. Where some units were never published, the statement went from
-2.3 s and 4.7 million rows read to 0.9 s and 2.7 million. Where the newest
-Vpass, MyJCB, MoneyForward and SBI Securities captures failed after earlier ones
-were published, it went from 2.3 s to 1.3 s. What remains is the walk over every
-stored capture to find each cell's newest one.
+The cells are the same. Two variants of the synthetic store show the effect in
+`bun:sqlite`, compiling included. Where some units were never published, the
+statement went from 2.0 s to 0.8 s. Where the newest Vpass, MyJCB, MoneyForward
+and SBI Securities captures failed after earlier ones were published, it went
+from 2.1 s to 1.2 s. Where every newest capture is published it is a little
+slower, because the longer text takes 50 ms to compile instead of 30 ms.
+
+Ranking only the sources that are left in the container rules as well was tried
+and dropped. SQLite expands a CTE's whole text at every reference, so it took
+140 ms to compile and was slower in every variant.
+
+What remains is the walk over every stored capture to find each cell's newest
+one and, when a cell with an older publication is left, one ranking of the
+published captures of that cell's rule.

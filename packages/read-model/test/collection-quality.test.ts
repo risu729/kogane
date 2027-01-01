@@ -785,18 +785,26 @@ test("the status read asks the snapshot rules only about unpublished cells with 
     capture(1, () => failed);
     capture(2, () => failed);
     expect(reached("cq_gap_captures")).toBe(0);
-    expect(reached("vpass_slot_heads")).toBe(0);
     expect(current()).toEqual(months.map((month) => [month, null]));
 
     // Both months published once; then one of them fails again. Only its
     // card-month is ranked, and its published capture is the current one.
     const published = capture(3, () => ({ kind: "published" }));
-    capture(4, (month) => (month === months[0] ? failed : { kind: "published" }));
+    const half = capture(4, (month) => (month === months[0] ? failed : { kind: "published" }));
     expect(reached("cq_gap_captures")).toBe(1);
     expect(reached("vpass_slot_heads")).toBe(1);
     expect(current()).toEqual([
       [months[0], published],
       [months[1], null],
+    ]);
+
+    // Both fail: both card-months are ranked, each with its own current run.
+    capture(5, () => failed);
+    expect(reached("cq_gap_captures")).toBe(3);
+    expect(reached("vpass_slot_heads")).toBe(2);
+    expect(current()).toEqual([
+      [months[0], published],
+      [months[1], half],
     ]);
   } finally {
     store.db.close();

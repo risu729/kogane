@@ -438,15 +438,17 @@ function cellResultCtes(view: "detail" | "status"): string {
 ), `
     : "";
   const members = status ? "cq_gap_captures fa" : "cq_ordered fa";
-  // The snapshot rules need only what those captures can belong to. Both
-  // container partitions include the source, so whole sources are kept and
-  // every artifact of them is ranked, including those without a parser.
+  // Both container partitions include the source. Restrict the full set
+  // of artifacts, including those without a parser, before ranking them. Not
+  // to the sources of `cq_gap_captures`: SQLite expands a CTE's whole text at
+  // every reference, and that cost more to compile than it saved.
   const snapshots = status
     ? snapshotCtes({
         ...SNAPSHOT_RELATIONS,
-        fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id IN (SELECT source_id FROM cq_gap_captures))`,
+        fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id IN (SELECT value FROM json_each(?1)))`,
       })
     : completeSnapshotCandidates.ctes;
+  // The Vpass rule walks the captures of each card-month it ranks.
   const vpassSnapshots = status
     ? vpassStatementSnapshotCtes(`(SELECT * FROM vpass_statement_slots
            WHERE (source_id, unit_key, statement_month) IN (
