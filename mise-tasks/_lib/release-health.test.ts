@@ -183,7 +183,31 @@ describe("authenticated release readiness keeps exact target and health checks",
     );
     expect(reads).toBe(2);
   });
-  test("malformed JSON/HTML, auth rejection, redirect and every HTTP failure fail once", async () => {
+  test("a 503 is asked again inside the same six reads, and a lasting one fails the release", async () => {
+    for (const [failures, expected] of [
+      [1, 2],
+      [5, 6],
+      [6, null],
+    ] as const) {
+      let reads = 0;
+      await withServer(
+        (_request: any, response: any) => {
+          reads++;
+          if (reads <= failures) {
+            response.statusCode = 503;
+            response.end(JSON.stringify({ ...healthy(), status: "degraded" }));
+          } else response.end(JSON.stringify(healthy()));
+        },
+        async (url: string) => {
+          const poll = pollReleaseHealth({ ...input, url, policy: short });
+          if (expected === null) await expect(poll).rejects.toThrow("health_service_unavailable");
+          else expect((await poll).attempts).toBe(expected);
+        },
+      );
+      expect(reads).toBe(expected ?? 6);
+    }
+  });
+  test("malformed JSON/HTML, auth rejection, redirect and every other HTTP failure fail once", async () => {
     for (const [status, body] of [
       [200, "<html>login</html>"],
       [200, "{} {}"],
@@ -193,7 +217,8 @@ describe("authenticated release readiness keeps exact target and health checks",
       [403, "private rejection"],
       [429, ""],
       [500, ""],
-      [503, ""],
+      [502, ""],
+      [504, ""],
     ] as const) {
       let reads = 0;
       await withServer(
