@@ -15,7 +15,7 @@ import { callTool, toolContext } from "../src/agent-service";
 import { changesSinceFor } from "../src/changes-since-api";
 import { readMcpTools } from "../src/read-tools";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/v2/changes";
 const AGENT_PATH = "/api/agent/v1/changes.since";
@@ -93,10 +93,11 @@ async function call(path: string, options: CallOptions = {}) {
     method: options.method ?? (options.body === undefined ? "GET" : "POST"),
     headers: {
       ...(token ? { "cf-access-jwt-assertion": token } : {}),
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   return worker.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
     ACCESS_ISSUER: issuer,

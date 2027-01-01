@@ -26,7 +26,7 @@ import { RECONSTRUCTED_STATE_PATH } from "../src/reconstructed-state-api";
 import { REPORTED_STATE_PATH } from "../src/reported-state-api";
 import { SCHEDULES_PATH } from "../src/schedules-api";
 import { seedRegistry } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpHeaders } from "./mcp-headers";
 
 const SHA = "b".repeat(40);
 const OPERATOR = "method-operator";
@@ -106,7 +106,7 @@ async function call(
       method,
       headers: {
         ...(jwt ? { "cf-access-jwt-assertion": jwt } : {}),
-        ...(path === MCP_PATH ? MCP_CLIENT_HEADERS : {}),
+        ...(path === MCP_PATH ? mcpHeaders() : {}),
       },
     }),
     {

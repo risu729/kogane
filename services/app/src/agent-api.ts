@@ -251,7 +251,7 @@ export async function agentApi(
     // The purchase explanation exists exactly while the operator route does
     // (`cardPurchaseRecognition`): otherwise it is neither listed nor callable.
     // That needs the store's schema, so it is asked once, and only by a message
-    // that depends on it: `initialize`, `ping` and notifications touch no table.
+    // that depends on it: `server/discover` and notifications touch no table.
     // Each probe, like its route's (which the Worker wraps in `catalogue`), is
     // `503 catalogue_read_failed` when the store cannot be read.
     let served: Promise<boolean> | undefined;

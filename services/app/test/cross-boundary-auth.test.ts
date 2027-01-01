@@ -16,7 +16,7 @@ import { d1Executor } from "../../../packages/read-model/src/d1";
 import type { DelegatedDecisionTool } from "../src/delegated-decision-tools";
 import worker from "../src/worker";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 import { changeCommandRoute } from "../../processor/src/change-commands";
 
 const OWNER = "cross-auth-owner";
@@ -337,20 +337,18 @@ it("a real delegated identity assignment and audit-linked reversal retain immuta
       .setExpirationTime("5m")
       .sign(signing.privateKey);
     const response = await worker.fetch(
-      new Request("https://fixture.test/mcp", {
-        method: "POST",
-        headers: {
-          ...MCP_CLIENT_HEADERS,
-          "mcp-protocol-version": "2025-11-25",
-          "cf-access-jwt-assertion": token,
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: ++rpcId,
-          method: "tools/call",
-          params: { name, arguments: body },
-        }),
-      }),
+      new Request(
+        "https://fixture.test/mcp",
+        mcpPost(
+          {
+            jsonrpc: "2.0",
+            id: ++rpcId,
+            method: "tools/call",
+            params: { name, arguments: body },
+          },
+          { "cf-access-jwt-assertion": token },
+        ),
+      ),
       configuration,
     );
     if (response.status !== 200) return { status: response.status, body: await response.json() };

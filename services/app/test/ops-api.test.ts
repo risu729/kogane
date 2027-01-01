@@ -46,7 +46,7 @@ import {
   SELECT_STAGES_OF_PAGE,
   trackCollectorPublication,
 } from "../../../packages/application/src/index";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders, mcpPost } from "./mcp-headers";
 
 const OPS = "/api/ops/v1";
 const OPERATOR = "ops-operator";
@@ -128,11 +128,12 @@ async function call(
     headers: {
       "cf-access-jwt-assertion": jwt,
       // What an MCP client sends on every POST (Streamable HTTP).
-      ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+      ...(path === "/mcp" ? mcpHeaders(options.body) : {}),
       ...options.headers,
     },
   };
-  if (options.body !== undefined) init.body = JSON.stringify(options.body);
+  if (options.body !== undefined)
+    init.body = path === "/mcp" ? mcpBody(options.body) : JSON.stringify(options.body);
   const handler = options.target ?? worker;
   return handler.fetch(new Request(`https://fixture.test${path}`, init), {
     ...env,
@@ -899,11 +900,13 @@ describe("operations over /mcp: every MCP client, as itself (ADR 0047, ADR 0084)
 
   it("refuses a token minted for the browser application on /mcp", async () => {
     const response = await worker.fetch(
-      new Request("https://fixture.test/mcp", {
-        method: "POST",
-        headers: { "cf-access-jwt-assertion": await token(OPERATOR), ...MCP_CLIENT_HEADERS },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-      }),
+      new Request(
+        "https://fixture.test/mcp",
+        mcpPost(
+          { jsonrpc: "2.0", id: 1, method: "tools/list" },
+          { "cf-access-jwt-assertion": await token(OPERATOR) },
+        ),
+      ),
       {
         ...env,
         ...THROUGH_MCP,

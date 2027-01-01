@@ -13,7 +13,7 @@ import { env } from "cloudflare:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 
 const APP_AUDIENCE = "fixture-audience";
 const MCP_AUDIENCE = "fixture-mcp-audience";
@@ -86,15 +86,10 @@ async function rpc(method: string, params: unknown, configuration: Record<string
     .setExpirationTime("5m")
     .sign(keys.privateKey);
   const response = await worker.fetch(
-    new Request("https://fixture.test/mcp", {
-      method: "POST",
-      headers: {
-        "cf-access-jwt-assertion": jwt,
-        "mcp-protocol-version": "2025-11-25",
-        ...MCP_CLIENT_HEADERS,
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
-    }),
+    new Request(
+      "https://fixture.test/mcp",
+      mcpPost({ jsonrpc: "2.0", id: ++id, method, params }, { "cf-access-jwt-assertion": jwt }),
+    ),
     {
       ...env,
       ACCESS_ISSUER: issuer,

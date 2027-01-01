@@ -16,7 +16,7 @@ import { identifyParse } from "../../processor/src/identity-store";
 import { readMcpTools } from "../src/read-tools";
 import worker from "../src/worker";
 import { publishParse, seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const PATH = "/api/identity/instrument-coverage";
 const AGENT_PATH = "/api/agent/v1/instruments.coverage";
@@ -136,9 +136,9 @@ async function agentCall(path: string, body: unknown) {
       method: "POST",
       headers: {
         "cf-access-jwt-assertion": token,
-        ...(path === "/mcp" ? MCP_CLIENT_HEADERS : {}),
+        ...(path === "/mcp" ? mcpHeaders(body) : {}),
       },
-      body: JSON.stringify(body),
+      body: path === "/mcp" ? mcpBody(body) : JSON.stringify(body),
     }),
     {
       ...env,

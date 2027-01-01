@@ -6,7 +6,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { settlementFacts } from "../../../packages/application/test/card-settlement-fixture";
 import { seedRegistry, seedRun, publishParse } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 import worker from "../src/worker";
 import { callTool, toolContext } from "../src/agent-service";
 import { readMcpTools } from "../src/read-tools";
@@ -199,15 +199,10 @@ async function http(tool: string, body: unknown, grant: unknown = GRANT) {
 }
 async function mcp(body: unknown, grant: unknown = GRANT) {
   const response = await worker.fetch(
-    new Request("https://fixture.test/mcp", {
-      method: "POST",
-      headers: {
-        ...MCP_CLIENT_HEADERS,
-        "mcp-protocol-version": "2025-11-25",
-        "cf-access-jwt-assertion": await token(MCP_AUD),
-      },
-      body: JSON.stringify(body),
-    }),
+    new Request(
+      "https://fixture.test/mcp",
+      mcpPost(body, { "cf-access-jwt-assertion": await token(MCP_AUD) }),
+    ),
     environment(grant),
   );
   expect(response.status).toBe(200);

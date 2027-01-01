@@ -464,18 +464,18 @@ occurrence of that job.
   not serve (`404 not_found`, MCP `unknown_tool`; under `/api/ops/v1` that
   includes a percent-encoded spelling of a route's fixed segments, which is
   never served, so no operations request is accepted unrecorded), and the MCP
-  protocol's own messages (`initialize`, `tools/list`, `ping`, an accepted
-  notification) —
-  including a JSON-RPC error `/mcp` answers inside a `200` (an unknown method,
-  `-32601`), and the same `-32601` the 2026-07-28 revision answers under
-  `404` for a method the server does not serve (`ping` among them: that
+  protocol's own messages (`server/discover`, `tools/list`, an accepted
+  notification) — including a JSON-RPC error `/mcp` answers inside a `200`
+  (malformed `tools/list` params), and the `-32601` it answers under `404` for
+  a method the server does not serve (`ping` among them: the 2026-07-28
   revision has no `ping`); no other `/mcp` answer is a `404`.
   Everything `/mcp` refuses with an HTTP status before a message
   reaches a tool is recorded once as `mcp.request`: the App's own refusals (a
   method other than POST, a query string, a cross-origin request, no grant)
-  and the MCP SDK's (`400 invalid_body` for a body that is not JSON, not a
-  JSON-RPC message or carries an unsupported protocol header,
-  `406 not_acceptable`, `413 request_too_large`, `415 unsupported_media_type`).
+  and the MCP SDK's (`400 invalid_body` for a body that is not JSON, not one
+  JSON-RPC message or of a protocol revision the App does not serve, such as an
+  older client's `initialize`; `413 request_too_large`,
+  `415 unsupported_media_type`).
   A tool that throws is recorded `failed` by its own call and not again by the
   transport.
 - A subject outside the actor shape (`actor_not_supported` for a subject

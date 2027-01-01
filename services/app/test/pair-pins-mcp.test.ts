@@ -12,7 +12,7 @@ import worker from "../src/worker";
 import { createPlan, d1CommandStore } from "../../../packages/application/src/index";
 import { changeCommandRoute } from "../../processor/src/change-commands";
 import { seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpPost } from "./mcp-headers";
 
 const OWNER = "owner-pair-pins-synthetic";
 const APP_AUD = "fixture-browser-audience";
@@ -104,20 +104,18 @@ async function invoke(name: string, args: unknown) {
     .setExpirationTime("5m")
     .sign(keys.privateKey);
   const response = await worker.fetch(
-    new Request("https://fixture.test/mcp", {
-      method: "POST",
-      headers: {
-        ...MCP_CLIENT_HEADERS,
-        "mcp-protocol-version": "2025-11-25",
-        "cf-access-jwt-assertion": token,
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: ++id,
-        method: "tools/call",
-        params: { name, arguments: args },
-      }),
-    }),
+    new Request(
+      "https://fixture.test/mcp",
+      mcpPost(
+        {
+          jsonrpc: "2.0",
+          id: ++id,
+          method: "tools/call",
+          params: { name, arguments: args },
+        },
+        { "cf-access-jwt-assertion": token },
+      ),
+    ),
     {
       ...env,
       ACCESS_ISSUER: ISSUER,

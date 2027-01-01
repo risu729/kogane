@@ -22,7 +22,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
 import { seedRegistry, seedRun } from "./fixtures";
-import { MCP_CLIENT_HEADERS } from "./mcp-headers";
+import { mcpBody, mcpHeaders } from "./mcp-headers";
 
 const APP_AUD = "fixture-app-audience";
 const MCP_AUD = "fixture-mcp-audience";
@@ -84,7 +84,7 @@ async function post(
     new Request(`https://fixture.test${path}`, {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: path === "/mcp" ? mcpBody(body) : JSON.stringify(body),
     }),
     {
       ...env,
@@ -108,30 +108,30 @@ async function overHttp(query: unknown, environment: Record<string, string>): Pr
   return response.text();
 }
 
-/** The coverage answer over `/mcp` (2025-11-25 transport), as the tool's exact JSON text. */
+/** The coverage answer over `/mcp`, as the tool's exact JSON text. */
 async function overMcp(query: unknown, environment: Record<string, string>): Promise<string> {
+  const message = {
+    jsonrpc: "2.0",
+    id: ++rpcId,
+    method: "tools/call",
+    params: { name: "kogane_financial_query", arguments: query },
+  };
   const response = await post(
     "/mcp",
+    message,
     {
-      jsonrpc: "2.0",
-      id: ++rpcId,
-      method: "tools/call",
-      params: { name: "kogane_financial_query", arguments: query },
-    },
-    {
-      ...MCP_CLIENT_HEADERS,
-      "mcp-protocol-version": "2025-11-25",
+      ...mcpHeaders(message),
       "cf-access-jwt-assertion": await assertion(MCP_AUD),
     },
     environment,
   );
   expect(response.status).toBe(200);
-  const message = (await response.json()) as {
+  const { result } = (await response.json()) as {
     result: { isError: boolean; structuredContent: unknown; content: { text: string }[] };
   };
-  expect(message.result.isError).toBe(false);
-  expect(message.result.content[0]!.text).toBe(JSON.stringify(message.result.structuredContent));
-  return message.result.content[0]!.text;
+  expect(result.isError).toBe(false);
+  expect(result.content[0]!.text).toBe(JSON.stringify(result.structuredContent));
+  return result.content[0]!.text;
 }
 
 /**
