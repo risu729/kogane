@@ -70,7 +70,7 @@ interface Shape {
   onePolicy?: true;
 }
 
-const SHAPES: readonly Shape[] = [
+const OWN_SHAPES: readonly Shape[] = [
   {
     source: "global-pass",
     parser: "global-pass-activity",
@@ -112,6 +112,22 @@ const SHAPES: readonly Shape[] = [
       { key: "yen-history-page-0002.json", dataset: "yen-history-page-0002" },
     ],
   },
+];
+
+/**
+ * Two shapes again under other sources, so that cells of different sources
+ * share every key but the source: the read over every source must keep them
+ * apart.
+ */
+const SHAPES: readonly Shape[] = [
+  ...OWN_SHAPES,
+  ...OWN_SHAPES.flatMap((shape) =>
+    shape.source === "vpass"
+      ? [{ ...shape, source: "epos" }]
+      : shape.source === "sony-bank"
+        ? [{ ...shape, source: "mufg-bank" }]
+        : [],
+  ),
 ];
 
 /** A random store over every shape, with the identity layer written as the sweep writes it. */
@@ -312,6 +328,32 @@ test("the frozen cell page differs only in the SBI partition and published captu
     hash(withoutSbiLegacySnapshotPartition(beforePublishedCaptureIndex(CELL_QUALITY_SQL, 7))),
   ).toBe(LEGACY_CELL_QUALITY_SQL_SHA256);
 });
+
+test("sources whose newest runs name the same unit with no file each keep their unit-only cell", () => {
+  const store = new QualityStore();
+  try {
+    const sources = ["vpass", "epos"] as const;
+    sources.forEach((source, index) =>
+      store.run({
+        source,
+        at: `2099-01-0${String(index + 1)}T00:00:00.000Z`,
+        outcome: "partial",
+        units: { "card-a": { outcome: "failed", code: "provider_error" } },
+        artifacts: [{ key: "months/209901/top-002.json", dataset: "statement-page" }],
+      }),
+    );
+    const expected = sources.flatMap((source) =>
+      legacyCells(store, source).map((row) => expectedStatusCell(source, row)),
+    );
+    const unitOnly = expected.filter(
+      ({ fetch_unit_key, artifacts }) => fetch_unit_key === "card-a" && artifacts === 0,
+    );
+    expect(unitOnly.map(({ source_id }) => source_id)).toEqual([...sources]);
+    expect(statusCells(store, sources)).toEqual(byCell(expected));
+  } finally {
+    store.db.close();
+  }
+}, 60_000);
 
 describe("the cell page and the account read equal the shipped cell page on random stores", () => {
   for (const seed of SEEDS)

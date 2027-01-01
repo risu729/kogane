@@ -925,7 +925,7 @@ at its end are lost without a word.
 
 ## Amendment 2027-01-01: the status view reads every source in one statement
 
-Status: accepted
+Status: proposed
 
 ### Context
 
@@ -962,10 +962,11 @@ cheaper and kept one per source.
   cell key, producer and unit-only row is keyed by its source as well, because
   one producer can serve several sources. The cell page and the account read
   keep their text.
-- Two parts of the text are cheaper with the same result. The policy test of a
-  cell's rule looks up two sets built once instead of walking the policy list
-  for each capture, and an unpublished cell no parser names skips the current
-  lookup, which could only answer none.
+- The text is cheaper with the same result. The policy test of a cell's rule
+  looks up two sets built once instead of walking the policy list for each
+  capture. An unpublished cell no parser names skips the current lookup, which
+  could only answer none. The content hash is read for the newest captures
+  only, and the list of cells to look up is no longer materialized.
 - The bound stays 2,000 cells per source. The row limit is 2,000 times the
   number of sources plus one, so an answer cut at the limit always holds a
   source above its bound, which is refused.
@@ -975,14 +976,18 @@ cheaper and kept one per source.
 ### Consequences
 
 On a synthetic store of 60,000 captures in 12 sources (`bun:sqlite`), the
-statements took 1.2 s one per source and 0.7 s as one, with equal rows. The
-statement still reads the whole history of its sources, so it grows with the
-store. Its production time is checked after the deploy.
+statements took 1.2 s one per source and 0.7 s as one, with equal rows. On
+Miniflare's D1, with 15,840 captures in 12 sources, rows read fell from 3.48
+million to 1.02 million and the time from 1.7 s to 0.7 s. The statement still
+reads the whole history of its sources, so it grows with the store. Its
+production time is checked after the deploy.
 
 ### Verification
 
 The frozen cell page stays the oracle: on the 90-day store and on the 24 random
 stores, the statement over every source at once returns the cells of each
-source's frozen pages. The plan check runs it with two sources. The application
-test checks that the view issues it once, accepts a source at its bound and
-refuses one cell more.
+source's frozen pages. Two pairs of sources in the random stores share their
+datasets, parsers and units, and one test gives two sources the same unit with
+no file, so a key that loses its source fails them. The plan check runs it with
+two sources. The application test checks that the view issues it once, accepts a
+source at its bound and refuses one cell more.

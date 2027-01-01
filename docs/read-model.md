@@ -926,8 +926,8 @@ carry their newest named capture's freshness
 
 For the status view, `STATUS_CELLS_SQL` reads every enabled source in one
 statement, after the view's small reads. D1 compiles a statement on every call,
-and this text is about 60 KB: one statement per source cost more than D1 accepts
-within ten seconds
+and this text is about 60 KB: one statement per source paid that for each of
+them, and on 2027-01-01 D1 refused the view as overloaded
 ([ADR 0045, amendment of 2027-01-01](adr/0045-collection-quality-read.md#amendment-2027-01-01-the-status-view-reads-every-source-in-one-statement)).
 It still reads the whole stored history of those sources, so it grows with it.
 A newest capture with a publication supplies its own parsed time. A cell

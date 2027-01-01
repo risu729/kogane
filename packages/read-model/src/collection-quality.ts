@@ -725,9 +725,9 @@ export type StatusCellRow = { source_id: string } & Omit<
 /**
  * The cells of every source in `?1` (a JSON array of distinct source ids), at
  * most `?2` rows, in no order: one statement for the whole view. D1 compiles a
- * statement on every call, and for this text that alone took about half of
- * what a small source's read cost, so one statement per source spent more on
- * compiling than on reading (ADR 0045, amendment 2027-01-01).
+ * statement on every call, and for a small source that took most of the read,
+ * so one statement per source paid it once for each (ADR 0045, amendment
+ * 2027-01-01).
  */
 export const STATUS_CELLS_SQL = `${cellResultCtes("status")}
 SELECT * FROM cq_result

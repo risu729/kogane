@@ -500,8 +500,8 @@ export async function queryCollectionQualityStatus(
     checkedSources.length === 0
       ? []
       : await executor.all<UsageCheckRow>(USAGE_CHECKS_SQL, [JSON.stringify(checkedSources)]);
-  // The heaviest read goes last: D1 refuses statements that follow too much
-  // work within ten seconds, so the small reads above are not behind it.
+  // The heaviest read goes last, so that the small reads above do not follow
+  // it into D1's limit on the work done within ten seconds.
   const cells = await sourceCells(executor, cellSources);
   const usesOf = (
     own: readonly string[],
