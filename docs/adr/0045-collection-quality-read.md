@@ -1185,7 +1185,7 @@ In `bun:sqlite` with 44,400 artifacts, both statements together took:
 | one parser failing for three days      | 0.65 s | 0.61 s |
 | every source failing on its newest day | 1.14 s | 1.32 s |
 
- The read still grows with the store, because every artifact is checked for
+The read still grows with the store, because every artifact is checked for
 a publication.
 
 #### Verification
