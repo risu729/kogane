@@ -425,8 +425,9 @@ class KoganeServer extends Server {
 /**
  * One SDK server for one request. It declares the tools capability and
  * answers exactly `tools/list` and `tools/call`; every other method is the
- * SDK's (`server/discover`, notifications) or its `-32601`. `tools/list`
- * answers the whole list as one page: a `cursor` it is sent is ignored.
+ * SDK's (`server/discover`, `subscriptions/listen`, notifications) or its
+ * `-32601`. `tools/list` answers the whole list as one page: a `cursor` it is
+ * sent is ignored.
  */
 function serverFor(run: Dispatch, tools: PublishedTools, sent: SentArguments): Server {
   const server = new KoganeServer(MCP_SERVER_INFO, {
@@ -463,9 +464,11 @@ function serverFor(run: Dispatch, tools: PublishedTools, sent: SentArguments): S
  * 2027-01-01), by `createMcpHandler` in its default response mode, which
  * answers one JSON object because no handler here sends anything before its
  * result (the explicit `json` mode would only add a free-text `console.warn`
- * to every request's log). A request of an initialize-based revision is
- * refused `400` with the served revision; its notification is accepted and
- * dropped. The body bound is the agent API's (`MAX_REQUEST_BYTES`).
+ * to every request's log). Only the SDK's own `subscriptions/listen`, which
+ * has nothing to announce here, is answered as a short event stream. A request
+ * of an initialize-based revision is refused `400` with the served revision;
+ * its notification is accepted and dropped. The body bound is the agent API's
+ * (`MAX_REQUEST_BYTES`).
  *
  * An exception from the dispatcher or the tool list is not the SDK's to
  * answer: it would put the exception's message into a JSON-RPC error with

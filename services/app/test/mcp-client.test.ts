@@ -31,6 +31,7 @@ import {
 } from "../src/agent-service";
 import { principalFor } from "../src/grants";
 import { HttpError } from "../src/http";
+import { handleMcp } from "../src/mcp";
 import { REPORTED_STATE_TOOL_NAME } from "../src/read-tools";
 import { opsContext } from "../src/ops-api";
 import { callOpsTool } from "../src/ops-tools";
@@ -357,6 +358,10 @@ describe("a client connects through the MCP application", () => {
       [initialize("2025-03-26"), opening],
       [{ jsonrpc: "2.0", id: 1, method: "tools/list" }, OLDER],
       [{ ...propose, id: 1 }, OLDER],
+      [
+        { ...propose, id: 1 },
+        { ...OLDER, "mcp-protocol-version": "1900-01-01" },
+      ],
     ] as const) {
       const refused = await send("/mcp", message, { headers });
       expect(refused.status, JSON.stringify(message)).toBe(400);
@@ -441,6 +446,7 @@ describe("a client connects through the MCP application", () => {
     const oversized = mcpBody({ ...list, params: { pad: "x".repeat(70_000) } });
     for (const [options, status] of [
       [{ headers: { "content-type": "text/plain" } }, 415],
+      // Headers that disagree with the message they carry.
       [{ headers: { "mcp-protocol-version": "1900-01-01" } }, 400],
       [{ headers: { "mcp-method": "tools/call" } }, 400],
       [{ rawBody: "{" }, 400],
@@ -458,6 +464,33 @@ describe("a client connects through the MCP application", () => {
       await rpc("tools/call", { name: "kogane_change_commit", arguments: {} }, { environment })
     ).json()) as { error: { code: number; message: string } };
     expect(unknown.error).toMatchObject({ code: -32602, message: "unknown_tool" });
+  });
+
+  it("waits for a call whose client disconnects, so the call can record itself", async () => {
+    const message = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "synthetic_tool", arguments: {} },
+    };
+    const client = new AbortController();
+    let finished = false;
+    const response = await handleMcp(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: mcpHeaders(message),
+        body: mcpBody(message),
+        signal: client.signal,
+      }),
+      async () => {
+        client.abort();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        finished = true;
+        return { status: 200, body: {} };
+      },
+    );
+    expect(response.status).toBe(499);
+    expect(finished).toBe(true);
   });
 
   it("answers malformed tools/list params -32602 invalid_params, with no validator text (issue #1628)", async () => {

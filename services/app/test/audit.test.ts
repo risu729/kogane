@@ -808,7 +808,11 @@ describe("the agent routes (agent-http) and MCP (mcp)", () => {
         400,
         "invalid_body",
       ],
-      [{ body: message, headers: { "mcp-protocol-version": "1900-01-01" } }, 400, "invalid_body"],
+      [
+        { rawBody: JSON.stringify(message), headers: { "mcp-protocol-version": "1900-01-01" } },
+        400,
+        "invalid_body",
+      ],
       [{ rawBody: oversized }, 413, "request_too_large"],
       [{ body: message, headers: { "content-type": "text/plain" } }, 415, "unsupported_media_type"],
       [{ method: "GET", headers: { accept: "text/event-stream" } }, 405, "method_not_allowed"],

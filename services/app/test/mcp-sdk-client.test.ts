@@ -196,7 +196,7 @@ describe("the official SDK client against /mcp", () => {
       { name: "synthetic-sdk-client", version: "0" },
       { versionNegotiation: { mode: "legacy" } },
     );
-    await expect(client.connect(transport(GRANTED))).rejects.toThrow();
+    await expect(client.connect(transport(GRANTED))).rejects.toThrow(/-32022/);
     await client.close();
   });
 
