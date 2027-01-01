@@ -8,7 +8,9 @@
 //   receipts      the newest STATUS_OCCURRENCE_WINDOW + 1 receipts per job;
 //   recoveries    the newest STATUS_RUN_WINDOW visible fetch runs per source,
 //                 for a job that is the only one of its source;
-//   publication   every source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons);
+//   publication   every source's cells (STATUS_CELLS_SQL, with `cell` for waiting reasons),
+//                 then the current captures of the unpublished ones
+//                 (STATUS_CURRENT_CAPTURES_SQL);
 //   links         an aggregator's own link states, from its newest read
 //                 accounts index (PROVIDER_LINKS_SQL, ADR 0132);
 //   usage         the held answers of the source's usage checks
@@ -20,7 +22,11 @@ import { coreSourceId } from "../collection/descriptors.ts";
 import { usageChecks, type UsageCheck } from "../collection/usage-checks.ts";
 import {
   ACCOUNT_COVERAGE_CELL_BOUND,
+  needsCurrentCapture,
   STATUS_CELLS_SQL,
+  STATUS_CURRENT_CAPTURES_SQL,
+  statusCellKeys,
+  withCurrentCaptures,
   COLLECTION_QUALITY_ROW_BOUND,
   PROVIDER_LINKS_SQL,
   SCHEDULE_QUALITY_SQL,
@@ -29,6 +35,8 @@ import {
   STATUS_RUNS_SQL,
   USAGE_CHECKS_SQL,
   type StatusCellRow,
+  type StatusCurrentCaptureRow,
+  type StatusNewestRow,
   type ProviderLinkRow,
   type ScheduleQualityRow,
   type StatusOccurrenceRow,
@@ -318,9 +326,10 @@ function uncollectedUse(
 }
 
 /**
- * The cells of every given source, in one statement. A source above the
- * account view's bound, unit-only cells included, is refused. The row limit is
- * one more than all of them may hold, so a cut answer has such a source too.
+ * The cells of every given source, in one statement, then the current captures
+ * of the unpublished ones in a second. A source above the account view's
+ * bound, unit-only cells included, is refused. The row limit is one more than
+ * all of them may hold, so a cut answer has such a source too.
  */
 async function sourceCells(
   executor: SqlExecutor,
@@ -329,15 +338,25 @@ async function sourceCells(
   const cells = new Map<string, StatusCell[]>(sourceIds.map((source) => [source, []]));
   if (sourceIds.length === 0) return cells;
   const limit = ACCOUNT_COVERAGE_CELL_BOUND * sourceIds.length + 1;
-  const rows = await executor.all<StatusCellRow>(STATUS_CELLS_SQL, [
+  const rows = await executor.all<StatusNewestRow>(STATUS_CELLS_SQL, [
     JSON.stringify(sourceIds),
     limit,
   ]);
-  for (const row of rows) {
-    const own = cells.get(row.source_id)!;
-    own.push(statusCell(row));
-    if (own.length > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
+  const counts = new Map<string, number>();
+  for (const { source_id } of rows) {
+    const count = (counts.get(source_id) ?? 0) + 1;
+    if (count > ACCOUNT_COVERAGE_CELL_BOUND) throw new CollectionQualityLimitError();
+    counts.set(source_id, count);
   }
+  const asked = rows.filter(needsCurrentCapture);
+  const current =
+    asked.length === 0
+      ? []
+      : await executor.all<StatusCurrentCaptureRow>(STATUS_CURRENT_CAPTURES_SQL, [
+          statusCellKeys(asked),
+        ]);
+  for (const row of withCurrentCaptures(rows, asked, current))
+    cells.get(row.source_id)!.push(statusCell(row));
   return cells;
 }
 

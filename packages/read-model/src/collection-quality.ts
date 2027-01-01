@@ -34,7 +34,12 @@
 // scaled store with the complete CORE schema.
 //
 // Parameters: the cell read takes `?1` the CORE source id and `?2` the offset.
-import { snapshotCtes } from "../../parsers/src/snapshot-query";
+import {
+  artifactContainerPoliciesCte,
+  SNAPSHOT_POLICIES_TABLE,
+  snapshotCtes,
+  snapshotPoliciesCte,
+} from "../../parsers/src/snapshot-query";
 import {
   activeStateProjection,
   SNAPSHOT_RELATIONS,
@@ -336,12 +341,15 @@ const CURRENT_RULE = (
 /**
  * The policy test of `CURRENT_RULE` as two sets built once, for the read over
  * every source: the correlated form walks the whole policy list again for
- * each artifact. Neither side is null where it is compared (the policy
- * table's columns are NOT NULL, and a null dataset is in neither set).
+ * each artifact. So does an `IN` whose NULL has to be told from false, and a
+ * null dataset or parser makes one; a term of `WHEN` needs no such answer, so
+ * the two stand there on their own and not inside another CASE. A null in
+ * either side matches nothing, as in the correlated form (the policy table's
+ * columns are NOT NULL).
  */
 const POLICY_SETS = (fa: string, parser: string): string =>
-  `CASE WHEN ${parser} IS NULL THEN ${fa}.dataset IN (SELECT dataset FROM snapshot_policies)
-                ELSE (${fa}.dataset, ${parser}) IN (SELECT dataset, parser_name FROM snapshot_policies) END`;
+  `(${parser} IS NULL AND ${fa}.dataset IN (SELECT dataset FROM snapshot_policies))
+             OR (${fa}.dataset, ${parser}) IN (SELECT dataset, parser_name FROM snapshot_policies)`;
 
 /** How the dataset names its period, and the period, by the expressions its snapshot CTE partitions on. */
 const PERIOD_KIND = (fa: string): string => `CASE ${fa}.dataset
@@ -389,136 +397,20 @@ const SAME_SLOT = (a: string, b: string): string =>
     .map((column) => `${a}.${column} IS ${b}.${column}`)
     .join(" AND ");
 
-/**
- * One page of cells of source `?1`, from offset `?2`. A cell is (dataset,
- * parser, fetch unit, period, MyJCB statement state, currentness rule) over
- * the source's visible artifacts that a parser dataset, a parse job or a
- * recorded parse names. Its newest capture is its newest fetch run by capture
- * time; its current capture is the newest fetch run with a member of the
- * current set. A capture no parser names is its own cell, shown only while it
- * is newer than every parsed capture of its slot.
- *
- * `CELL_RESULT_CTES` is the read up to and including `cq_result`, the whole
- * source's cells unpaged; the cell page and the account coverage read
- * (`ACCOUNT_COVERAGE_SQL`, ADR 0088) both select from it, so the two cannot
- * disagree about a cell. Splitting it out left the cell page's text
- * byte-identical (pinned by its digest in the test).
- */
-function cellResultCtes(view: "detail" | "status"): string {
-  const status = view === "status";
-  // The status view reads every source in one statement, so its cells and
-  // producers are keyed by source as well.
-  const key = status ? STATUS_CELL_KEY : CELL_KEY;
-  const columns = (alias?: string): string => cellColumns(alias, key);
-  const sameCell = (a: string, b: string): string => SAME_CELL(a, b, key);
-  const sourceOf = (alias: string): string => (status ? `${alias}.source_id, ` : "");
-  const sameSource = (a: string, b: string): string =>
-    status ? `${a}.source_id = ${b}.source_id AND ` : "";
-  const sourceColumn = status ? "source_id, " : "";
-  const fromSource = (relation: string, alias: string): string =>
-    status
-      ? `FROM json_each(?1) wanted
-    CROSS JOIN ${relation} ${alias} ON ${alias}.source_id = wanted.value`
-      : `FROM ${relation} ${alias}`;
-  // The status caller uses current membership only when the newest
-  // capture has no publication. A published newest capture already
-  // supplies the dataset's newest possible parsed time for that cell.
-  // Keep the exact null-safe cell key, including period and current rule.
-  // Every rule counts published captures only, so the others are left out
-  // before any rule runs: a cell that was never published, such as a closed
-  // card's, would otherwise make its rule walk the whole history to find
-  // nothing.
-  const gapCaptures = status
-    ? `cq_gap_captures AS MATERIALIZED (
-  SELECT fa.*
-    FROM cq_cells gap CROSS JOIN cq_ordered fa ON ${sameCell("gap", "fa")}
-   WHERE gap.dataset IS NOT NULL AND gap.parser_name IS NOT NULL AND gap.published = 0
-     AND EXISTS (SELECT 1 FROM ${publishedParses.relation} pub
-                  WHERE pub.fetch_artifact_id = fa.id AND pub.parser_name = fa.parser_name)
-), `
-    : "";
-  const members = status ? "cq_gap_captures fa" : "cq_ordered fa";
-  // Both container partitions include the source. Restrict the full set
-  // of artifacts, including those without a parser, before ranking them. Not
-  // to the sources of `cq_gap_captures`: SQLite expands a CTE's whole text at
-  // every reference, and that cost more to compile than it saved.
-  const snapshots = status
-    ? snapshotCtes({
-        ...SNAPSHOT_RELATIONS,
-        fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} WHERE source_id IN (SELECT value FROM json_each(?1)))`,
-      })
-    : completeSnapshotCandidates.ctes;
-  // The Vpass rule walks the captures of each card-month it ranks.
-  const vpassSnapshots = status
-    ? vpassStatementSnapshotCtes(`(SELECT * FROM vpass_statement_slots
-           WHERE (source_id, unit_key, statement_month) IN (
-             SELECT source_id, fetch_unit_key, period FROM cq_gap_captures
-              WHERE current_rule = 'vpass-card-month'))`)
-    : VPASS_STATEMENT_SNAPSHOT_CTES;
-  // Status needs no observation or identity counts. The unused
-  // publication and claim CTEs have no plan steps in that read.
-  const publicationColumns = status
-    ? ""
-    : `       coalesce(publication.observations, 0) AS observations,
-       coalesce(publication.unresolved_identities, 0) AS unresolved_identities,
-       coalesce(publication.identity_missing, 0) AS identity_missing,
-`;
-  const publicationJoins = status
-    ? ""
-    : `  LEFT JOIN cq_publication publication ON ${SAME_CELL("publication", "c")}
-  LEFT JOIN cq_claims claims ON ${SAME_CELL("claims", "c")}
-`;
-  return `WITH ${snapshots},
+/** The currentness rules, over every capture or, for the status view, over the given ones. */
+const currentRuleCtes = (containers: string, vpass: string): string => `${containers},
 ${GLOBAL_PASS_ACTIVITY_SNAPSHOT_CTES},
-${vpassSnapshots},
+${vpass},
 ${MYJCB_LEDGER_SNAPSHOT_CTES},
 ${SMBC_DIRECT_SNAPSHOT_CTES},
 ${MONEYFORWARD_SNAPSHOT_CTES},
 ${ELIGIBLE_VPOINT_RUNS},
-${myjcbPastMonthsSnapshotCtes("cq_")},
-cq_artifacts AS MATERIALIZED (
-  SELECT fa.id, fa.fetch_run_id, fa.source_id, fa.dataset, fa.artifact_key, fa.fetch_unit_key,
-         fa.fetched_at${status ? "" : ", fa.sha256"},
-         ${PERIOD_KIND("fa")} AS period_kind,
-         ${PERIOD("fa")} AS period,
-         CASE WHEN fa.dataset = 'credit-ledger' THEN fa.statement_state END AS period_state
-    ${fromSource(visibleEvidence.fetchArtifacts, "fa")}
-   WHERE ${status ? "" : "fa.source_id = ?1\n     AND "}(fa.dataset IS NOT NULL
-          OR EXISTS (SELECT 1 FROM observation_parse_jobs job WHERE job.fetch_artifact_id = fa.id)
-          OR EXISTS (SELECT 1 FROM parse_runs attempt
-                      WHERE attempt.fetch_artifact_id = fa.id AND ${recordedParses.predicate("attempt")}))
-), cq_parsers AS MATERIALIZED (
-  SELECT fa.id AS artifact_id, job.parser_name
-    FROM cq_artifacts fa CROSS JOIN observation_parse_jobs job ON job.fetch_artifact_id = fa.id
-  UNION
-  SELECT fa.id, attempt.parser_name
-    FROM cq_artifacts fa CROSS JOIN parse_runs attempt ON attempt.fetch_artifact_id = fa.id
-   WHERE ${recordedParses.predicate("attempt")}
-), cq_targets AS ${status ? "" : "MATERIALIZED "}(
-  SELECT targeted.*, ${CURRENT_RULE("targeted", "targeted.parser_name", status ? POLICY_SETS("targeted", "targeted.parser_name") : undefined)} AS current_rule
-    FROM (
-      SELECT fa.*, k.parser_name FROM cq_artifacts fa JOIN cq_parsers k ON k.artifact_id = fa.id
-      UNION ALL
-      SELECT fa.*, NULL FROM cq_artifacts fa
-       WHERE NOT EXISTS (SELECT 1 FROM cq_parsers k WHERE k.artifact_id = fa.id)
-    ) targeted
-), cq_ordered AS MATERIALIZED (
-  SELECT fa.*,
-         MAX(fa.fetched_at) OVER capture AS run_captured_at,
-         MAX(fa.id) OVER capture AS run_newest_id
-    FROM cq_targets fa
-  WINDOW capture AS (PARTITION BY ${columns()}, fetch_run_id)
-), cq_newest AS MATERIALIZED (
-  SELECT *${status ? ", (SELECT stored.sha256 FROM fetch_artifacts stored WHERE stored.id = ranked.id) AS sha256" : ""} FROM (
-    SELECT ordered.*, DENSE_RANK() OVER (
-             PARTITION BY ${columns()}
-             ORDER BY run_captured_at DESC, run_newest_id DESC
-           ) AS capture_rank
-      FROM cq_ordered ordered
-  )${status ? " ranked" : ""} WHERE capture_rank = 1
-), ${gapCaptures}cq_members AS MATERIALIZED (
+${myjcbPastMonthsSnapshotCtes("cq_")}`;
+
+/** The members of `captures` that are in their rule's current set. */
+const currentMembersCte = (captures: string): string => `cq_members AS MATERIALIZED (
   SELECT fa.*
-    FROM ${members}
+    FROM ${captures} fa
    WHERE CASE fa.current_rule
      WHEN 'global-pass-month'
        THEN fa.id IN (SELECT fetch_artifact_id FROM current_global_pass_snapshots)
@@ -550,17 +442,245 @@ cq_artifacts AS MATERIALIZED (
           AND ${completeSnapshotCandidates.currentMember})
    END
      AND fa.parser_name IS NOT NULL
-), cq_current AS (
+)`;
+
+/** A visible artifact's parsers are its parse jobs' and its recorded parses'. */
+const RECORDED_PARSE = (artifact: string, parser = ""): string => `EXISTS (
+           SELECT 1 FROM parse_runs attempt
+            WHERE attempt.fetch_artifact_id = ${artifact}.id${parser && ` AND attempt.parser_name = ${parser}`}
+              AND ${recordedParses.predicate("attempt")})`;
+const PARSE_JOB = (artifact: string, parser = ""): string => `EXISTS (
+           SELECT 1 FROM observation_parse_jobs job
+            WHERE job.fetch_artifact_id = ${artifact}.id${parser && ` AND job.parser_name = ${parser}`})`;
+
+/** A capture time in milliseconds as the sealed view writes it. */
+const CAPTURED_AT = (ms: string): string =>
+  `strftime('%Y-%m-%dT%H:%M:%fZ', ${ms} / 1000.0, 'unixepoch')`;
+
+/** The period columns of a cell, which do not depend on the parser. */
+const SLOT_KEY = [
+  "source_id",
+  "dataset",
+  "fetch_unit_key",
+  "period_kind",
+  "period",
+  "period_state",
+] as const;
+
+/**
+ * The status view's captures, from `captured`: a FROM that binds `a` to
+ * artifacts of the visible runs in `cq_runs`. The same artifacts, periods, parsers and rules
+ * as the detail read's `cq_artifacts` to `cq_ordered`, written to cost less
+ * per artifact, because every source's whole history passes through here:
+ *
+ * - a run's visibility is decided once, in `cq_runs`, not per artifact;
+ * - an artifact named twice for one parser stays twice: only the newest time
+ *   and id of each (cell, run) are kept, so nothing has to be made distinct;
+ * - those are grouped, by the run first (an integer, and the order the
+ *   artifacts arrive in), where a window would keep and sort every row.
+ */
+const statusCaptureCtes = (captured: string, wanted = ""): string => `cq_artifacts AS MATERIALIZED (
+  SELECT fa.id, fa.fetch_run_id, fa.source_id, fa.dataset, fa.artifact_key, fa.fetch_unit_key, fa.captured_ms,
+         ${PERIOD_KIND("fa")} AS period_kind,
+         ${PERIOD("fa")} AS period,
+         fa.statement_state AS period_state
+    FROM (
+      SELECT a.id, a.fetch_run_id, a.source_id, a.dataset, a.artifact_key,
+             (SELECT unit.unit_key FROM fetch_units unit WHERE unit.id = a.fetch_unit_id) AS fetch_unit_key,
+             coalesce(a.fetched_at_ms, a.recorded_at_ms) AS captured_ms,
+             -- Only a credit ledger's period and state are not in its key.
+             CASE WHEN a.dataset = 'credit-ledger'
+               THEN ${CAPTURED_AT("coalesce(a.fetched_at_ms, a.recorded_at_ms)")} END AS fetched_at,
+             m.statement_state, m.period
+        ${captured}
+        LEFT JOIN observation_artifact_metadata m
+          ON m.fetch_artifact_id = a.id AND a.dataset = 'credit-ledger'
+    ) fa${wanted}
+), cq_captures AS MATERIALIZED (
+  SELECT ${cellColumns("target", STATUS_CELL_KEY)}, target.fetch_run_id,
+         MAX(target.captured_ms) AS captured_ms, MAX(target.id) AS newest_id
+    FROM (
+      SELECT targeted.*, ${CURRENT_RULE("targeted", "targeted.parser_name", POLICY_SETS("targeted", "targeted.parser_name"))} AS current_rule
+        FROM (
+          SELECT fa.*, job.parser_name
+            FROM cq_artifacts fa LEFT JOIN observation_parse_jobs job ON job.fetch_artifact_id = fa.id
+           WHERE job.parser_name IS NOT NULL
+              OR (fa.dataset IS NOT NULL AND NOT ${RECORDED_PARSE("fa")})
+          UNION ALL
+          SELECT fa.*, attempt.parser_name
+            FROM cq_artifacts fa CROSS JOIN parse_runs attempt ON attempt.fetch_artifact_id = fa.id
+           WHERE NOT ${PARSE_JOB("fa", "attempt.parser_name")}
+             AND ${recordedParses.predicate("attempt")}
+        ) targeted
+    ) target
+   GROUP BY target.fetch_run_id, target.period, target.fetch_unit_key, target.parser_name, target.dataset,
+            target.source_id, target.period_kind, target.period_state, target.current_rule
+)`;
+
+/** The visible runs of the sources in the `value` column of `sources`. */
+const visibleRunsCte = (sources: string): string => `cq_runs AS MATERIALIZED (
+  SELECT run.id FROM ${sources} wanted
+    CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.source_id = wanted.value
+)`;
+
+/** The artifacts `fa` of the `cq_captures` row `capture`. */
+const CAPTURE_ARTIFACT = `fa.fetch_run_id = capture.fetch_run_id
+     AND ${SAME_CELL("capture", "fa", SLOT_KEY)}
+   WHERE ${CURRENT_RULE("fa", "capture.parser_name", POLICY_SETS("fa", "capture.parser_name"))} = capture.current_rule
+     AND CASE WHEN capture.parser_name IS NULL
+           THEN fa.dataset IS NOT NULL AND NOT ${PARSE_JOB("fa")} AND NOT ${RECORDED_PARSE("fa")}
+           ELSE ${PARSE_JOB("fa", "capture.parser_name")} OR ${RECORDED_PARSE("fa", "capture.parser_name")} END`;
+
+/** The status read up to `cq_newest`: no snapshot rule is asked here. */
+const STATUS_NEWEST_CTES = `${snapshotPoliciesCte(SNAPSHOT_POLICIES_TABLE, "")}, ${artifactContainerPoliciesCte("")}, ${visibleRunsCte("json_each(?1)")}, ${statusCaptureCtes(`FROM cq_runs run CROSS JOIN fetch_artifacts a ON a.fetch_run_id = run.id`)}, cq_heads AS MATERIALIZED (
+  -- SQLite takes the other columns from the row that holds the MAX.
+  SELECT ${cellColumns(undefined, STATUS_CELL_KEY)}, fetch_run_id, captured_ms, newest_id,
+         MAX(printf('%015d%015d', captured_ms, newest_id)) AS newest
+    FROM cq_captures
+   GROUP BY period, fetch_unit_key, parser_name, dataset, source_id, period_kind, period_state, current_rule
+), cq_newest AS MATERIALIZED (
+  SELECT fa.id, fa.fetch_run_id, ${cellColumns("capture", STATUS_CELL_KEY)},
+         ${CAPTURED_AT("capture.captured_ms")} AS run_captured_at,
+         (SELECT stored.sha256 FROM fetch_artifacts stored WHERE stored.id = fa.id) AS sha256
+    FROM cq_heads capture CROSS JOIN cq_artifacts fa ON ${CAPTURE_ARTIFACT}
+), cq_newest_runs AS MATERIALIZED (
+  SELECT run.* FROM (SELECT DISTINCT fetch_run_id FROM cq_newest) newest
+    CROSS JOIN ${visibleEvidence.fetchRuns} run ON run.id = newest.fetch_run_id
+), `;
+
+/**
+ * One page of cells of source `?1`, from offset `?2`. A cell is (dataset,
+ * parser, fetch unit, period, MyJCB statement state, currentness rule) over
+ * the source's visible artifacts that a parser dataset, a parse job or a
+ * recorded parse names. Its newest capture is its newest fetch run by capture
+ * time; its current capture is the newest fetch run with a member of the
+ * current set. A capture no parser names is its own cell, shown only while it
+ * is newer than every parsed capture of its slot.
+ *
+ * `CELL_RESULT_CTES` is the read up to and including `cq_result`, the whole
+ * source's cells unpaged; the cell page and the account coverage read
+ * (`ACCOUNT_COVERAGE_SQL`, ADR 0088) both select from it, so the two cannot
+ * disagree about a cell. Splitting it out left the cell page's text
+ * byte-identical (pinned by its digest in the test).
+ */
+function cellResultCtes(view: "detail" | "status"): string {
+  const status = view === "status";
+  // The status view reads every source in one statement, so its cells and
+  // producers are keyed by source as well.
+  const key = status ? STATUS_CELL_KEY : CELL_KEY;
+  const columns = (alias?: string): string => cellColumns(alias, key);
+  const sourceOf = (alias: string): string => (status ? `${alias}.source_id, ` : "");
+  const sameSource = (a: string, b: string): string =>
+    status ? `${a}.source_id = ${b}.source_id AND ` : "";
+  const sourceColumn = status ? "source_id, " : "";
+  const fromSource = (relation: string, alias: string): string =>
+    status
+      ? `FROM json_each(?1) wanted
+    CROSS JOIN ${relation} ${alias} ON ${alias}.source_id = wanted.value`
+      : `FROM ${relation} ${alias}`;
+  // Whether a run succeeded reads its units and artifacts, so the status view
+  // asks it once per run and not once per capture of it.
+  const newestRuns = status ? "cq_newest_runs" : visibleEvidence.fetchRuns;
+  // Status needs no observation, identity or claim counts, and asks for the
+  // current captures of its unpublished cells on its own
+  // (STATUS_CURRENT_CAPTURES_SQL).
+  const detailCtes = `), cq_claims AS (
+  SELECT ${cellColumns("n")}, COUNT(*) AS incomplete_coverage,
+         json_group_array(DISTINCT claim.failure_cause) AS coverage_causes_json
+    FROM cq_newest n
+    CROSS JOIN published_parse_runs pub
+      ON pub.fetch_artifact_id = n.id AND pub.parser_name = n.parser_name
+    CROSS JOIN parse_coverage_claims claim ON claim.parse_run_id = pub.parse_run_id
+   WHERE claim.completeness <> 'complete' OR claim.membership_complete <> 1
+      OR claim.failure_cause IS NOT NULL
+   GROUP BY ${cellColumns("n")}
+), cq_publication AS (
+  SELECT ${cellColumns("n")},
+         SUM((SELECT COUNT(*) FROM transaction_observations o WHERE o.parse_run_id = pub.parse_run_id)
+           + (SELECT COUNT(*) FROM balance_observations o WHERE o.parse_run_id = pub.parse_run_id)
+           + (SELECT COUNT(*) FROM position_observations o WHERE o.parse_run_id = pub.parse_run_id)
+           + (SELECT COUNT(*) FROM valuation_observations o WHERE o.parse_run_id = pub.parse_run_id)) AS observations,
+         SUM(CASE WHEN NOT EXISTS (
+           SELECT 1 FROM eligible_identity_runs r JOIN identity_run_seals seal ON seal.identity_run_id = r.id
+            WHERE r.parse_run_id = pub.parse_run_id
+         ) THEN 1 ELSE 0 END) AS identity_missing,
+         SUM((SELECT COUNT(*) FROM identity_observations o
+           JOIN eligible_identity_runs r ON r.id = o.identity_run_id
+           JOIN identity_run_seals seal ON seal.identity_run_id = r.id
+           JOIN current_account_mappings mapping ON mapping.source_account_id = o.source_account_id
+           WHERE r.parse_run_id = pub.parse_run_id AND mapping.status = 'unresolved'
+             AND r.policy_version = (SELECT MAX(newest.policy_version) FROM eligible_identity_runs newest
+               JOIN identity_run_seals newest_seal ON newest_seal.identity_run_id = newest.id
+               WHERE newest.parse_run_id = pub.parse_run_id))) AS unresolved_identities
+    FROM cq_newest n
+    JOIN published_parse_runs pub ON pub.fetch_artifact_id = n.id AND pub.parser_name = n.parser_name
+   GROUP BY ${cellColumns("n")}
+`;
+  const detailColumns = `       cur.fetch_run_id AS current_run_id, cur.captured_at AS current_captured_at,
+       coalesce(publication.observations, 0) AS observations,
+       coalesce(publication.unresolved_identities, 0) AS unresolved_identities,
+       coalesce(publication.identity_missing, 0) AS identity_missing,
+`;
+  const detailJoins = `  LEFT JOIN cq_publication publication ON ${SAME_CELL("publication", "c")}
+  LEFT JOIN cq_claims claims ON ${SAME_CELL("claims", "c")}
+  LEFT JOIN cq_current cur ON ${SAME_CELL("cur", "c")}
+`;
+  const head = status
+    ? STATUS_NEWEST_CTES
+    : `${currentRuleCtes(completeSnapshotCandidates.ctes, VPASS_STATEMENT_SNAPSHOT_CTES)},
+cq_artifacts AS MATERIALIZED (
+  SELECT fa.id, fa.fetch_run_id, fa.source_id, fa.dataset, fa.artifact_key, fa.fetch_unit_key,
+         fa.fetched_at, fa.sha256,
+         ${PERIOD_KIND("fa")} AS period_kind,
+         ${PERIOD("fa")} AS period,
+         CASE WHEN fa.dataset = 'credit-ledger' THEN fa.statement_state END AS period_state
+    FROM ${visibleEvidence.fetchArtifacts} fa
+   WHERE fa.source_id = ?1
+     AND (fa.dataset IS NOT NULL
+          OR EXISTS (SELECT 1 FROM observation_parse_jobs job WHERE job.fetch_artifact_id = fa.id)
+          OR EXISTS (SELECT 1 FROM parse_runs attempt
+                      WHERE attempt.fetch_artifact_id = fa.id AND ${recordedParses.predicate("attempt")}))
+), cq_parsers AS MATERIALIZED (
+  SELECT fa.id AS artifact_id, job.parser_name
+    FROM cq_artifacts fa CROSS JOIN observation_parse_jobs job ON job.fetch_artifact_id = fa.id
+  UNION
+  SELECT fa.id, attempt.parser_name
+    FROM cq_artifacts fa CROSS JOIN parse_runs attempt ON attempt.fetch_artifact_id = fa.id
+   WHERE ${recordedParses.predicate("attempt")}
+), cq_targets AS MATERIALIZED (
+  SELECT targeted.*, ${CURRENT_RULE("targeted", "targeted.parser_name")} AS current_rule
+    FROM (
+      SELECT fa.*, k.parser_name FROM cq_artifacts fa JOIN cq_parsers k ON k.artifact_id = fa.id
+      UNION ALL
+      SELECT fa.*, NULL FROM cq_artifacts fa
+       WHERE NOT EXISTS (SELECT 1 FROM cq_parsers k WHERE k.artifact_id = fa.id)
+    ) targeted
+), cq_ordered AS MATERIALIZED (
+  SELECT fa.*,
+         MAX(fa.fetched_at) OVER capture AS run_captured_at,
+         MAX(fa.id) OVER capture AS run_newest_id
+    FROM cq_targets fa
+  WINDOW capture AS (PARTITION BY ${cellColumns()}, fetch_run_id)
+), cq_newest AS MATERIALIZED (
   SELECT * FROM (
-    SELECT ${columns()}, fetch_run_id, run_captured_at AS captured_at,
+    SELECT ordered.*, DENSE_RANK() OVER (
+             PARTITION BY ${cellColumns()}
+             ORDER BY run_captured_at DESC, run_newest_id DESC
+           ) AS capture_rank
+      FROM cq_ordered ordered
+  ) WHERE capture_rank = 1
+), ${currentMembersCte("cq_ordered")}, cq_current AS (
+  SELECT * FROM (
+    SELECT ${cellColumns()}, fetch_run_id, run_captured_at AS captured_at,
            ROW_NUMBER() OVER (
-             PARTITION BY ${columns()}
+             PARTITION BY ${cellColumns()}
              ORDER BY run_captured_at DESC, run_newest_id DESC
            ) AS current_rank
-      FROM (SELECT DISTINCT ${columns()}, fetch_run_id, run_captured_at, run_newest_id
+      FROM (SELECT DISTINCT ${cellColumns()}, fetch_run_id, run_captured_at, run_newest_id
               FROM cq_members)
   ) WHERE current_rank = 1
-), cq_states AS MATERIALIZED (
+), `;
+  return `WITH ${head}cq_states AS MATERIALIZED (
   SELECT n.id AS artifact_id, n.parser_name,
          CASE
            WHEN EXISTS (SELECT 1 FROM published_parse_runs pub
@@ -636,44 +756,13 @@ cq_artifacts AS MATERIALIZED (
          MAX((SELECT unit.unit_failure_code FROM observation_fetch_artifact_units unit
                WHERE unit.fetch_artifact_id = n.id)) AS unit_failure_code
     FROM cq_newest n
-    JOIN ${visibleEvidence.fetchRuns} f ON f.id = n.fetch_run_id
+    JOIN ${newestRuns} f ON f.id = n.fetch_run_id
     LEFT JOIN cq_latest_runs producer ON ${sameSource("producer", "f")}producer.tool = f.tool
     LEFT JOIN cq_latest_units producer_unit
       ON ${sameSource("producer_unit", "f")}producer_unit.tool = f.tool AND producer_unit.unit_key = n.fetch_unit_key
     LEFT JOIN cq_states k ON k.artifact_id = n.id AND k.parser_name = n.parser_name
    GROUP BY ${columns("n")}, n.fetch_run_id
-), cq_claims AS (
-  SELECT ${cellColumns("n")}, COUNT(*) AS incomplete_coverage,
-         json_group_array(DISTINCT claim.failure_cause) AS coverage_causes_json
-    FROM cq_newest n
-    CROSS JOIN published_parse_runs pub
-      ON pub.fetch_artifact_id = n.id AND pub.parser_name = n.parser_name
-    CROSS JOIN parse_coverage_claims claim ON claim.parse_run_id = pub.parse_run_id
-   WHERE claim.completeness <> 'complete' OR claim.membership_complete <> 1
-      OR claim.failure_cause IS NOT NULL
-   GROUP BY ${cellColumns("n")}
-), cq_publication AS (
-  SELECT ${cellColumns("n")},
-         SUM((SELECT COUNT(*) FROM transaction_observations o WHERE o.parse_run_id = pub.parse_run_id)
-           + (SELECT COUNT(*) FROM balance_observations o WHERE o.parse_run_id = pub.parse_run_id)
-           + (SELECT COUNT(*) FROM position_observations o WHERE o.parse_run_id = pub.parse_run_id)
-           + (SELECT COUNT(*) FROM valuation_observations o WHERE o.parse_run_id = pub.parse_run_id)) AS observations,
-         SUM(CASE WHEN NOT EXISTS (
-           SELECT 1 FROM eligible_identity_runs r JOIN identity_run_seals seal ON seal.identity_run_id = r.id
-            WHERE r.parse_run_id = pub.parse_run_id
-         ) THEN 1 ELSE 0 END) AS identity_missing,
-         SUM((SELECT COUNT(*) FROM identity_observations o
-           JOIN eligible_identity_runs r ON r.id = o.identity_run_id
-           JOIN identity_run_seals seal ON seal.identity_run_id = r.id
-           JOIN current_account_mappings mapping ON mapping.source_account_id = o.source_account_id
-           WHERE r.parse_run_id = pub.parse_run_id AND mapping.status = 'unresolved'
-             AND r.policy_version = (SELECT MAX(newest.policy_version) FROM eligible_identity_runs newest
-               JOIN identity_run_seals newest_seal ON newest_seal.identity_run_id = newest.id
-               WHERE newest.parse_run_id = pub.parse_run_id))) AS unresolved_identities
-    FROM cq_newest n
-    JOIN published_parse_runs pub ON pub.fetch_artifact_id = n.id AND pub.parser_name = n.parser_name
-   GROUP BY ${cellColumns("n")}
-), cq_empty_units AS (
+${status ? "" : detailCtes}), cq_empty_units AS (
   SELECT ${sourceOf("f")}u.unit_key, f.id AS fetch_run_id, coalesce(f.completed_at, f.started_at) AS captured_at,
          CASE WHEN ${successfulFetchRuns.predicate("f")} THEN 1 ELSE 0 END AS succeeded,
          report.normalized_outcome AS outcome, report.safe_failure_code AS failure_code,
@@ -692,11 +781,9 @@ SELECT ${sourceOf("c")}c.dataset, c.parser_name, c.fetch_unit_key, c.period_kind
        c.published, c.pending, c.failed, c.unpublished, c.failure_codes_json,
        c.unit_failed, c.unit_failure_code,
        ${status ? "" : "claims.incomplete_coverage, claims.coverage_causes_json, "}c.unreported_coverage,
-       cur.fetch_run_id AS current_run_id, cur.captured_at AS current_captured_at,
-${publicationColumns}       c.unit_outcome_unknown
+${status ? "" : detailColumns}       c.unit_outcome_unknown
   FROM cq_cells c
-${publicationJoins}  LEFT JOIN cq_current cur ON ${sameCell("cur", "c")}
- WHERE c.parser_name IS NOT NULL
+${status ? "" : detailJoins} WHERE c.parser_name IS NOT NULL
     OR NOT EXISTS (SELECT 1 FROM cq_cells parsed
                     WHERE parsed.parser_name IS NOT NULL AND ${sameSource("parsed", "c")}${SAME_SLOT("parsed", "c")}
                       AND parsed.newest_captured_at > c.newest_captured_at)
@@ -706,7 +793,7 @@ ${publicationJoins}  LEFT JOIN cq_current cur ON ${sameCell("cur", "c")}
         0, 0, 0, 0, 0, 0, 0, 0, '[]',
         CASE WHEN outcome IS NOT NULL AND (outcome <> 'success' OR failure_code IS NOT NULL)
              THEN 1 ELSE 0 END,
-        failure_code, ${status ? "" : "0, '[]', "}0, NULL, NULL,${status ? "" : " 0, 0, 0,"}
+        failure_code, ${status ? "" : "0, '[]', "}0,${status ? "" : " NULL, NULL, 0, 0, 0,"}
         CASE WHEN outcome IS NULL OR outcome = 'unknown' THEN 1 ELSE 0 END
    FROM cq_empty_units WHERE choice = 1
 )`;
@@ -743,16 +830,110 @@ export type StatusCellRow = { source_id: string } & Omit<
   | "incomplete_coverage"
   | "coverage_causes_json"
 >;
+/** A cell of `STATUS_CELLS_SQL`, before `STATUS_CURRENT_CAPTURES_SQL` names its current capture. */
+export type StatusNewestRow = Omit<StatusCellRow, "current_run_id" | "current_captured_at">;
 /**
  * The cells of every source in `?1` (a JSON array of distinct source ids), at
  * most `?2` rows, in no order: one statement for the whole view. D1 compiles a
  * statement on every call, and for a small source that took most of the read,
  * so one statement per source paid it once for each (ADR 0045, amendment
- * 2027-01-01).
+ * 2027-01-01). It names each cell's newest capture and runs no snapshot rule.
  */
 export const STATUS_CELLS_SQL = `${cellResultCtes("status")}
 SELECT * FROM cq_result
  LIMIT ?2`;
+
+/**
+ * The cells whose current capture the status view has to look up. A published
+ * newest capture already supplies the newest possible parsed time of its cell,
+ * and a cell without a dataset is only counted.
+ */
+export const needsCurrentCapture = (row: StatusNewestRow): boolean =>
+  row.published === 0 && row.dataset !== null && row.parser_name !== null;
+
+/** `?1` of `STATUS_CURRENT_CAPTURES_SQL`: the cells by key, answered by their place in the array. */
+export const statusCellKeys = (rows: readonly StatusNewestRow[]): string =>
+  JSON.stringify(rows.map((row) => STATUS_CELL_KEY.map((column) => row[column])));
+
+export interface StatusCurrentCaptureRow {
+  /** The cell's index in `?1`. A cell with no current capture has no row. */
+  cell: number;
+  current_run_id: number;
+  current_captured_at: string;
+}
+
+/** The sources and datasets of the asked cells, and a capture of them in `relation`. */
+const ASKED_DATASET = (relation: string): string =>
+  `(${relation}.source_id, ${relation}.dataset) IN (SELECT source_id, dataset FROM cq_asked)`;
+
+/**
+ * The current capture of each cell in `?1` (`statusCellKeys`), by the same
+ * rules and ranking as the detail read. The cells are an argument and not a
+ * CTE of `STATUS_CELLS_SQL` because SQLite expands a CTE's whole text at every
+ * reference, so narrowing each rule to them cost more to compile than it saved.
+ *
+ * Every rule counts published captures only, so the others are left out before
+ * any rule runs: a cell that was never published, such as a closed card's,
+ * would otherwise make its rule walk the whole history to find nothing. A rule
+ * that ranks by more than one dataset or unit still sees all it ranks: the
+ * container policies get every capture of the cells' datasets, and every
+ * capture of their sources that states none (a container may be one).
+ */
+export const STATUS_CURRENT_CAPTURES_SQL = `WITH cq_asked AS MATERIALIZED (
+  SELECT asked.key AS cell, ${STATUS_CELL_KEY.map((column, index) => `json_extract(asked.value, '$[${String(index)}]') AS ${column}`).join(", ")}
+    FROM json_each(?1) asked
+), ${currentRuleCtes(
+  snapshotCtes({
+    ...SNAPSHOT_RELATIONS,
+    fetchArtifacts: `(SELECT * FROM ${visibleEvidence.fetchArtifacts} asked_fa
+     WHERE asked_fa.source_id IN (SELECT source_id FROM cq_asked)
+       AND (asked_fa.dataset IS NULL OR ${ASKED_DATASET("asked_fa")}))`,
+  }),
+  vpassStatementSnapshotCtes(`(SELECT * FROM vpass_statement_slots
+           WHERE (source_id, unit_key, statement_month) IN (
+             SELECT source_id, fetch_unit_key, period FROM cq_published_captures
+              WHERE current_rule = 'vpass-card-month'))`),
+)}, ${visibleRunsCte("(SELECT DISTINCT source_id AS value FROM cq_asked)")}, ${statusCaptureCtes(
+  `FROM (SELECT DISTINCT source_id, dataset FROM cq_asked) asked
+        CROSS JOIN fetch_artifacts a
+           ON a.source_id = asked.source_id AND a.dataset = asked.dataset
+          AND coalesce(a.fetched_at_ms, a.recorded_at_ms) IS NOT NULL
+          AND a.fetch_run_id IN (SELECT id FROM cq_runs)`,
+  `
+   WHERE EXISTS (SELECT 1 FROM cq_asked asked
+                  WHERE asked.source_id = fa.source_id AND asked.dataset = fa.dataset
+                    AND asked.fetch_unit_key IS fa.fetch_unit_key
+                    AND asked.period_kind = ${PERIOD_KIND("fa")}
+                    AND asked.period IS ${PERIOD("fa")}
+                    AND asked.period_state IS fa.statement_state)`,
+)}, cq_published_captures AS MATERIALIZED (
+  SELECT asked.cell, fa.id, fa.fetch_run_id, fa.artifact_key, ${cellColumns("capture", STATUS_CELL_KEY)},
+         capture.captured_ms, capture.newest_id
+    FROM cq_asked asked
+    CROSS JOIN cq_captures capture ON ${SAME_CELL("asked", "capture", STATUS_CELL_KEY)}
+    CROSS JOIN cq_artifacts fa ON ${CAPTURE_ARTIFACT}
+     AND EXISTS (SELECT 1 FROM ${publishedParses.relation} pub
+                  WHERE pub.fetch_artifact_id = fa.id AND pub.parser_name = capture.parser_name)
+), ${currentMembersCte("cq_published_captures")}
+SELECT cell, fetch_run_id AS current_run_id, ${CAPTURED_AT("captured_ms")} AS current_captured_at
+  FROM (SELECT cell, fetch_run_id, captured_ms,
+               ROW_NUMBER() OVER (PARTITION BY cell ORDER BY captured_ms DESC, newest_id DESC) AS current_rank
+          FROM cq_members)
+ WHERE current_rank = 1`;
+
+/** `rows` with the current captures `STATUS_CURRENT_CAPTURES_SQL` answered for `asked`. */
+export function withCurrentCaptures(
+  rows: readonly StatusNewestRow[],
+  asked: readonly StatusNewestRow[],
+  answers: readonly StatusCurrentCaptureRow[],
+): StatusCellRow[] {
+  const current = new Map(answers.map((answer) => [asked[answer.cell], answer]));
+  return rows.map((row) => ({
+    ...row,
+    current_run_id: current.get(row)?.current_run_id ?? null,
+    current_captured_at: current.get(row)?.current_captured_at ?? null,
+  }));
+}
 
 export interface AccountCoverageRow extends CellQualityRow {
   /**

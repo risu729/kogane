@@ -998,7 +998,9 @@ source at its bound and refuses one cell more.
 
 ### Snapshot rules for published captures only (2027-01-01)
 
-Status: proposed
+Status: accepted (merged 2027-01-01 in
+[#2511](https://github.com/risu729/kogane/pull/2511)); its SQL is replaced by
+the next section, the rule stays
 
 More than half of that cost was one step: for a cell whose newest capture has
 no publication, the read looks for an older capture that is still current. It
@@ -1029,3 +1031,84 @@ and dropped. SQLite expands a CTE's whole text at every reference, so it took
 What remains is the walk over every stored capture to find each cell's newest
 one and, when a cell with an older publication is left, one ranking of the
 published captures of that cell's rule.
+
+In production the gain was small: 4.3 s and 3.4 million rows per statement. One
+of three reads at once was still refused.
+
+### Two statements: the newest captures, then the unpublished cells (2027-01-01)
+
+Status: proposed
+
+#### Context
+
+The estimates above came from a synthetic store whose time and rows did not
+follow production's. So the stages were timed on production itself, with
+aggregate counts only. Finding the newest captures took 1.9 s of the 4.3 s:
+
+| Stage, cumulative                     | Before | After  |
+| ------------------------------------- | ------ | ------ |
+| the sources' visible artifacts        | 0.42 s | 0.16 s |
+| with the parsers that name each       | 0.82 s | 0.34 s |
+| grouped by cell and run               | 1.74 s | 0.70 s |
+| the newest run of each of 1,124 cells | 1.90 s | 0.86 s |
+
+These probes leave out the current rule and shorten the period expressions, so
+the real statement takes somewhat longer. The rest of the 4.3 s was not timed by
+stage: it is the facts of the newest captures and the snapshot rules.
+
+#### Options considered
+
+1. **A table of cells kept by triggers or the Processor.** A read would no
+   longer grow with the history. It needs a migration, a backfill and a writer
+   that is right about visibility, parsers and rules. Still the way to go when
+   this read grows too heavy again.
+2. **Narrow every rule to the unpublished cells inside the one statement.**
+   Tried for #2511: SQLite expands a CTE's whole text at every reference, so it
+   cost more to compile than it saved.
+3. **Two statements (chosen).** What the first one finds is an argument of the
+   second, so nothing is expanded.
+
+#### Decision
+
+- `STATUS_CELLS_SQL` names each cell's newest capture and runs no snapshot rule.
+  It reads the artifacts of each visible run, so visibility is decided per run
+  and not per artifact; it groups them by cell and run instead of ranking every
+  one in a window; and its policy test no longer makes SQLite tell NULL from
+  false, which walked the whole policy list for each artifact.
+- `STATUS_CURRENT_CAPTURES_SQL` takes the unpublished cells by key and answers
+  the current capture of each. It composes the same rules. The container rules
+  get only the asked datasets, and the captures of their sources that state no
+  dataset, because a container can be one. It is not run when no cell is
+  unpublished.
+- The detail page and the account read keep their text.
+
+The two statements are not one snapshot. A parse published between them can
+give a cell a current capture newer than the one the first statement named; the
+view's other reads are separate statements too, and the next request agrees.
+
+#### Consequences
+
+The cells are equal on every store compared. Rows read and time on Miniflare's
+D1, 60,000 captures in the first three stores and 20,700 in the last:
+
+| Newest captures                             | One statement  | First         | Second        |
+| ------------------------------------------- | -------------- | ------------- | ------------- |
+| all published                               | 2.69 M, 0.78 s | 0.79 M, 0.36 s | not run       |
+| 19 cells failed, 1 with an older parse      | 2.75 M, 0.87 s | 0.79 M, 0.35 s | 0.15 M, 0.05 s |
+| 18 cells failed, 6 with an older parse      | 3.87 M, 1.25 s | 0.79 M, 0.36 s | 0.97 M, 0.31 s |
+| every MyJCB ledger and Vpass page for 3 days | 1.21 M, 0.89 s | 0.30 M, 0.28 s | 1.01 M, 0.99 s |
+
+In the last one the two together cost more than the one did: when whole parsers
+fail, the rules rank nearly all the history they ranked before. The first
+statement still walks every stored capture once, so it grows with the store.
+
+#### Verification
+
+`collection-quality-status-random.test.ts` compares the two statements with the
+detail page on random stores of the shapes the differential test has not:
+several files in a cell, several parsers and versions, excluded runs, files with
+their own time, unadopted parses, and the rules that read metadata, containers
+or unit aliases. Ties, a partly published run and a container stored without its
+dataset have their own cases. The application test checks that an older
+publication reaches `newestParsedCapture`. The order of a cell's failure codes
+can differ from the detail page's; the view only tests which are there.

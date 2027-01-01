@@ -17,7 +17,6 @@ import {
   ACCOUNT_COVERAGE_SQL,
   type AccountCoverageRow,
   CELL_QUALITY_SQL,
-  STATUS_CELLS_SQL,
   type CellQualityRow,
   type StatusCellRow,
 } from "../src/collection-quality";
@@ -32,6 +31,7 @@ import {
   byCell,
   expectedStatusCell,
   QualityStore,
+  statusCells,
 } from "./collection-quality-fixture";
 import { withoutSbiLegacySnapshotPartition } from "../../parsers/test/snapshot-partition-compatibility";
 
@@ -310,10 +310,6 @@ function legacyCells(store: QualityStore, source: string): CellQualityRow[] {
     rows.push(...page.slice(0, 500));
     if (page.length <= 500) return rows;
   }
-}
-
-function statusCells(store: QualityStore, sources: readonly string[]): StatusCellRow[] {
-  return byCell(store.all<StatusCellRow>(STATUS_CELLS_SQL, [JSON.stringify(sources), 100_000]));
 }
 
 /** The account read's rows without the column it adds. */
