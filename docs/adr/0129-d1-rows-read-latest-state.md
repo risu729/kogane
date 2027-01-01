@@ -1161,7 +1161,9 @@ undated count stays a second statement per page over the same set.
 Measured once on production D1 with read-only aggregates over the old and the
 new join order, with the St.George numbering, the Money Forward rule and the
 ranking but without the other families' capture rules: the same 43,517 rows with
-the same sum of ids, 4.39M rows read before and 0.95M after. The join of one
+the same sum of ids, 4.39M rows read before and 0.95M after. Both figures are
+higher than the shipped statements', because the rules left out would have
+dropped rows before the ranking. The join of one
 source (`sony-bank`), not ranked, read 0.13M. The shipped statements are
 to be measured after the release.
 

@@ -782,7 +782,7 @@ test("PRESTIA activity pages only 1.0.0 parsed state no key and still pair with 
 test("the key derived for a 1.0.0 row is the one 1.1.0 writes, whatever the amount's scale", () => {
   const sql = transactionsSql({}, 0).sql;
   const derived =
-    /p\.parser_version = '1\.0\.0'\n\s*THEN json_array\(fa\.source_id, 'prestia-deposit-movement', (\([\s\S]*?ELSE t\.amount_text END\)\))\)\n/u.exec(
+    /capture\.parser_version = '1\.0\.0'\n\s*THEN json_array\(capture\.source_id, 'prestia-deposit-movement', (\([\s\S]*?ELSE t\.amount_text END\)\))\)\n/u.exec(
       sql,
     )![1]!;
   const db = new Database(":memory:");

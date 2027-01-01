@@ -356,7 +356,7 @@ Consequences). The text above is left as it was decided.
 
 - Status: accepted
 - Date: 2026-12-24
-- Carried by: `TRANSACTIONS_SQL` in `packages/read-model/src/sql.ts`,
+- Carried by: `currentTransactionsSql` in `packages/read-model/src/sql.ts`,
   `packages/parsers/src/parsers/mizuho.ts`,
   [Mizuho source notes](../sources/mizuho-bank.md#a-shorter-period-is-answered-as-asked-2026-12-24)
 

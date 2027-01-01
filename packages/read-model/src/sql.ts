@@ -692,8 +692,8 @@ const ST_GEORGE_ROW = `json_array(capture.source_id, capture.parser_name, ${ST_G
  * observation ever stored, superseded parses included, and looked up its
  * parse, artifact and run each time (docs/read-model.md, "Transactions").
  *
- * The identity of a row always names its source, so a `source` scope (bound
- * first) is applied here, before the ranking. An account, a date or a text is
+ * The identity of a row names its source or is the row's own id, so a `source`
+ * scope (bound first) is applied here, before the ranking. An account, a date or a text is
  * not part of every identity and still filters the ranked rows.
  */
 const transactionCaptures = (

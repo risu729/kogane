@@ -2,8 +2,8 @@
 // of from every stored observation (ADR 0129's amendment of 2027-01-01). The
 // start may only decide where the read begins, never what it returns. So the
 // shipped text is rebuilt from the current one and pinned by its SHA-256, both
-// are run on random stores that draw every parser family the read has a rule
-// for, and the plan is checked without table statistics, as D1 has none.
+// are run on random stores that draw every kind of rule the read has for a
+// parser, and the plan is checked without table statistics, as D1 has none.
 // Synthetic only: invented keys, accounts, months and placeholder amounts.
 import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { createHash } from "node:crypto";
@@ -95,7 +95,17 @@ const unitMonth = (parser: string, source: string, prefix = ""): Family => ({
   unit: (pick) => `${prefix}${pick(MONTHS)}`,
 });
 
+/** One parser under two sources that share an account label: only the source tells its ids apart. */
+const shared = (source: string): Family => ({
+  parser: "sony-bank-wallet-history",
+  source,
+  dataset: null,
+  key: (pick) => `wallet-${pick(MONTHS)}`,
+});
+
 const FAMILIES: readonly Family[] = [
+  shared("wise"),
+  shared("opal"),
   { parser: "synthetic-activity", source: "paypay", dataset: null, key: () => "activity" },
   sonyHistory("sony-bank-history-json"),
   sonyHistory("sony-bank-history-csv"),
@@ -207,7 +217,7 @@ function parse(
     const amount = pick([1, 2]);
     insert.run(
       id,
-      pick([`${family.source}:account-1`, `${family.source}:account-2`]),
+      pick([`${family.source}:account-1`, `${family.source}:account-2`, "shared-account"]),
       pick([null, "id-1", "id-2", "id-3"]),
       amount,
       pick([String(amount), `${String(amount)}.00`]),
@@ -315,6 +325,7 @@ const SCOPES: readonly CollectionScope[] = [
   ...SOURCES.map((source) => ({ source })),
   { source: "prestia", ...WINDOW },
   { account: "sony-bank:account-1" },
+  { account: "shared-account" },
   { source: "st-george", account: "st-george:account-2", q: "one" },
   { q: "VPASS" },
   { source: "no-such-source" },
@@ -364,7 +375,7 @@ describe("the start returns what the shipped text returns", () => {
     }, 30_000);
 
   test.if(SEEDS.length >= 16)("the stores drew every family, shown and left out", () => {
-    const names = FAMILIES.map((family) => family.parser).sort();
+    const names = [...new Set(FAMILIES.map((family) => family.parser))].sort();
     expect([...ranked].sort()).toEqual(names);
     // ADR 0092: the JSON history is never listed.
     expect([...shown].sort()).toEqual(names.filter((name) => name !== "sony-bank-history-json"));

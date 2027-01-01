@@ -570,10 +570,10 @@ their rows
   the store.
 - `transaction_captures` keeps the visible, eligible ones and applies every rule
   about a capture: the current-capture memberships above, the excluded
-  `sony-bank-history-json`, and the `source` filter when there is one. Every
-  identity a row can have names its source, so that filter cannot change a
-  rank. An account, a date or a text is not in every identity, so those filters
-  still come after the ranking.
+  `sony-bank-history-json`, and the `source` filter when there is one. An
+  identity names its source or is the row's own id, so that filter cannot change
+  a rank. An account, a date or a text is not in every identity, so those
+  filters still come after the ranking.
 - The captures' rows are then read by `idx_txn_obs_parse_run`, ranked and
   filtered.
 
@@ -582,8 +582,8 @@ Superseded parses and the captures a rule leaves out cost no row. It still grows
 with the publications and, for the parsers whose every capture takes part in the
 ranking (most histories with an external id), with their stored rows.
 `test/transaction-captures.test.ts` rebuilds the text that shipped before, pins
-it by SHA-256, compares both on random stores that draw every parser family
-with a rule, and checks that no step reads observations except by parse.
+it by SHA-256, compares both on random stores that draw every kind of rule, and
+checks that no step reads observations except by parse.
 
 ### Rows read by the latest-state reads
 
@@ -817,7 +817,8 @@ migrations to an in-memory SQLite, runs every read through a plain SQLite
 executor (proving the reader is not tied to D1), and checks that every SQL
 text names a sealed `observation_*` view, contains no bare Layer A table,
 excludes pending parses wherever recorded results are shown, applies the
-filter after ranking and before paging, and treats source data that looks like
+filter after ranking and before paging (for Transactions every filter but the
+source), and treats source data that looks like
 SQL as a bound argument.
 
 ## Deploy order and rollback
