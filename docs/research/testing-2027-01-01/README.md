@@ -11,6 +11,9 @@ PRs.
 [Parser and cash experiments](parsers.md) cover generated inputs, exact coverage
 measurements, mutation survivors and how to repeat the MUFG sweep.
 
+[Reward claim order](rewards.md) gives the input masks, first counterexamples
+and comparison counts for the four profiles.
+
 ## What exposed a defect
 
 Keep the evidence fixed and change when each parse finishes. Check the
