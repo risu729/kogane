@@ -85,16 +85,19 @@ from the model. A dash marks a control omitted for that profile.
 Use a complete clone with [dependencies installed](../../ci.md#local-commands).
 Run from the root containing this record. Bun 1.4.4 loads the comparison
 SQL from a second, detached checkout. The old checkout needs no install.
-The probe prints one JSON line per profile with counts and the first
-disagreeing inputs, expected rows and observed rows for each control.
-A mismatch on a corrected read fails the run.
+The [saved full run](rewards.jsonl) has one JSON line per profile with
+counts and the first disagreeing inputs, expected rows and observed rows
+for each control. Each row lists the holder, bucket, parse ID, source row
+ID and quantity, in that order. A mismatch on a corrected read fails the
+run.
 
 ```sh
 probe="$PWD/docs/research/testing-2027-01-01/rewards.ts"
 work="$(mktemp -d)"
 git worktree add --detach "$work/old" 93f18bdfb142443052500cf287aeab668c5d5f00
 mise exec -- bun --no-install "$probe" "$work/old" --quick
-mise exec -- bun --no-install "$probe" "$work/old" --full
+mise exec -- bun --no-install "$probe" "$work/old" --full > "$work/rewards.jsonl"
+diff -u "$(dirname "$probe")/rewards.jsonl" "$work/rewards.jsonl"
 git worktree remove "$work/old"
 ```
 
@@ -102,5 +105,6 @@ The quick sample uses eight mask pairs, 768 states, 4,608 comparisons and 260
 old-query disagreements. It is a subset of the full run. The measurements used
 [this post-fix tree](https://github.com/risu729/kogane/commit/e914e0637545fad605ef9081e2d504737b3a43de).
 If the query text or schema has changed, run the same commands from that tree
-with `probe` pointing to this script. The script rejects a control whose text
-replacement no longer changes the query.
+with `probe` pointing to this script. Fixture changes can also change IDs in
+the saved rows. The script rejects a control whose text replacement no
+longer changes the query.

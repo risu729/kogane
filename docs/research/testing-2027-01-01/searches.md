@@ -37,6 +37,10 @@ Each timed execution used a new statement before the change. The table
 counts executions and, separately, the statement objects first seen after
 the change. A WeakSet spans one scenario file. Counts depend on sharing
 within that file. They do not measure recompilation inside SQLite.
+The [saved results](searches.jsonl) also give the distinct timed SQL
+strings per search after expanding the clock (`uniqueTimed`), counts
+by step (`taken`), the state digest and all seven shortest fault traces.
+The operator search executed 96 distinct timed strings in 233,097 calls.
 
 | Search | States | Paths | SQL calls | Timed calls | New timed objects after | Violations |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -82,12 +86,16 @@ files with the old and
 helpers. It uses the checked-out packages and services for both. Capture both
 streams for timings and any timeout alongside the state comparison. Each
 `SEARCH` line gives the measured counts, digest and traces for one row of
-the table in order.
+the table in order. The last two commands compare them with the saved
+observations. Check the Python exit status even if the files match.
 
 ```sh
 probe="$PWD/docs/research/testing-2027-01-01/searches.py"
+work="$(mktemp -d)"
 mise exec -- bun test tests/interleavings.test.ts
-mise exec -- python3 "$probe"
+mise exec -- python3 "$probe" > "$work/result"
+sed -n 's/^SEARCH //p' "$work/result" > "$work/searches.jsonl"
+diff -u "$(dirname "$probe")/searches.jsonl" "$work/searches.jsonl"
 ```
 
 In the original measured run the baseline recorded all 16 searches but

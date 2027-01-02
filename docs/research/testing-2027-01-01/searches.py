@@ -21,10 +21,12 @@ def instrument(original, before):
 import { createHash } from "node:crypto";
 const prepared = new WeakSet();
 let stats;
-function count(statement, timed) {
+let timedQueries;
+function count(statement, timedSql) {
   stats.calls++;
-  if (timed) {
+  if (timedSql !== null) {
     stats.timed++;
+    timedQueries.add(timedSql);
     if (!prepared.has(statement)) stats.objects++;
     prepared.add(statement);
   }
@@ -32,10 +34,11 @@ function count(statement, timed) {
 """
     start = """
   stats = { calls: 0, timed: 0, objects: 0 };
+  timedQueries = new Set();
   const history = createHash("sha256");
   function report() {
     const row = { states: seen.size, paths, violations: [...violations],
-      taken: [...taken], digest: history.digest("hex"), stats };
+      taken: [...taken], digest: history.digest("hex"), stats, uniqueTimed: timedQueries.size };
     process.stdout.write("SEARCH " + JSON.stringify(row) + "\\n");
     return { states: seen.size, paths, violations, taken };
   }
@@ -45,7 +48,11 @@ function count(statement, timed) {
         if before
         else "const statement = this.sqlite.query(query);"
     )
-    timed = "timed" if before else "query !== sql"
+    timed_sql = (
+        """timed ? sql.replaceAll("'now'", "'" + now + "'") : null"""
+        if before
+        else "query !== sql ? query : null"
+    )
     result = "return { states: seen.size, paths, violations, taken };"
     seen = "const seen = new Set<string>();"
     visit = "if (seen.has(key)) continue;"
@@ -58,7 +65,7 @@ function count(statement, timed) {
         raise ValueError(
             "Unexpected explorer source. Use the revisions in searches.md."
         )
-    source = original.replace(query, f"{query}\n      count(statement, {timed});")
+    source = original.replace(query, f"{query}\n      count(statement, {timed_sql});")
     source = source.replace(result, "return report();").replace(seen, start + seen)
     return preamble + source.replace(
         visit, 'history.update(key).update("\\n");\n        ' + visit
