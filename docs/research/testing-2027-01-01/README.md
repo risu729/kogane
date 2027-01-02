@@ -8,6 +8,9 @@ The
 contains the merged regression tests. The PRESTIA results refer to two separate
 PRs.
 
+[Parser and cash experiments](parsers.md) cover generated inputs, exact coverage
+measurements, mutation survivors and how to repeat the MUFG sweep.
+
 ## What exposed a defect
 
 Keep the evidence fixed and change when each parse finishes. Check the
