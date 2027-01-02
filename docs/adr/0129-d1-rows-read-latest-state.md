@@ -1011,6 +1011,31 @@ The amendment is done when, over 7 days after C, the guard's 24-hour sum stays
 below 300M and `d1_read_budget_exceeded` is never logged. Otherwise the next
 most expensive lane gets its own proposal.
 
+### The seven days (2026-12-26 to 2027-01-02 UTC)
+
+The condition holds, so the amendment is done. The seven days run from 12-26
+05:00 to 01-02 05:00, after the last follow-up was live, because the guard had
+logged `d1_read_budget_exceeded` on 12-24 and 12-25 with windows that still held
+older reads. In Workers Logs:
+
+- `d1_read_budget_exceeded` was never logged, over 2,305 `invocation_budget`
+  lines.
+- The largest 24-hour sum of their `d1RowsRead.reported` was 265.4M, for the 24
+  hours to 12-27 10:00. By day, from 05:00 to 05:00, the sums were 249.1M,
+  188.9M, 116.8M, 121.0M, 129.8M, 133.6M and 107.5M.
+- On the last day a tick read about 0.37M rows on average, with the queue
+  batches counted in. Before this ADR, on 2026-11-19, it read about 20M.
+
+The guard counts the Processor only. All reads of the CORE database, the App's
+and MCP's included, were 128M to 392M rows a UTC day from 12-26 to 01-01.
+
+The five `exception` entries of `tick-query-plan.test.ts` remain: these
+statements still read a growing table whole, and the test fails after 2027-03-31
+unless each is removed or decided again. On 01-01 D1 analytics counted 36.5M
+rows for the identity sweep's candidate page, 9.2M for the stale purchase keys,
+3.7M for the statement totals, 2.0M for the operational counts and a few hundred
+for the membership claims.
+
 ## Amendment 2026-12-29: reward claims after a run exclusion
 
 - Status: proposed.
