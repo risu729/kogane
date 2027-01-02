@@ -108,6 +108,43 @@ describe("an offer", () => {
     expect([...bucket.entries.keys()].sort()).toEqual(stored);
   });
 
+  test("without digests and an attempt is stored once, by its operation id alone", async () => {
+    const bucket = new FakeR2Bucket();
+    const {
+      requestSha256: _digest,
+      attempt: _attempt,
+      manifestSha256: _pin,
+      ...body
+    } = await offer();
+    const short = { ...body, manifestVersion: "9.9.9" };
+    const request = { schemaVersion: 1, operationId: short.operationId };
+    const answer = (result: "handled" | "not_found") => ({
+      schemaVersion: 1 as const,
+      operationId: short.operationId,
+      result,
+    });
+    expect(await cardUseNoticeReceipt(bucket, request)).toStrictEqual(answer("not_found"));
+    expect(await cardUseNoticeOffer(bucket, short)).toStrictEqual(answer("handled"));
+    const stored = [...bucket.entries.keys()].filter((key) => key.startsWith("runs/"));
+    const terminal = bucket.entries.get(stored[0]!);
+    for (const sent of [short, { ...short, input: vpassInput(vpassText({ amount: "1円" })) }])
+      expect(await cardUseNoticeOffer(bucket, sent)).toStrictEqual(answer("handled"));
+    expect(await cardUseNoticeReceipt(bucket, request)).toStrictEqual(answer("handled"));
+    expect([...bucket.entries.keys()].filter((key) => key.startsWith("runs/"))).toEqual(stored);
+    expect(bucket.entries.get(stored[0]!)).toEqual(terminal!);
+  });
+
+  test("that lost its digest and attempt between two sends is the same run", async () => {
+    const bucket = new FakeR2Bucket();
+    const request = await offer();
+    await cardUseNoticeOffer(bucket, request);
+    const stored = [...bucket.entries.keys()].sort();
+    const { requestSha256: _digest, attempt: _attempt, ...resent } = request;
+    expect((await cardUseNoticeOffer(bucket, resent)).result).toBe("handled");
+    expect([...bucket.entries.keys()].sort()).toEqual(stored);
+    expect(notices().at(-1)?.["reason"]).toBeNull();
+  });
+
   test("logs closed codes only", async () => {
     await cardUseNoticeOffer(new FakeR2Bucket(), await offer());
     expect(notices()).toEqual([

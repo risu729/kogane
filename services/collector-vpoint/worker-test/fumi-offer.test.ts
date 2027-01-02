@@ -82,6 +82,11 @@ const status = (request: FumiOfferRequest) => ({
   operationId: request.operationId,
   requestSha256: request.requestSha256,
 });
+/** The form without the digests and the attempt (ADR 0111, amendment 2027-01-02). */
+function shortForm(request: FumiOfferRequest) {
+  const { requestSha256: _digest, attempt: _attempt, manifestSha256: _pin, ...short } = request;
+  return short;
+}
 async function pauseAlarm(stub: DurableObjectStub<VPointSession>) {
   await runInDurableObject(stub, async (_instance, state) =>
     state.storage.setAlarm(Date.now() + 600_000),
@@ -139,6 +144,44 @@ describe("private durable owner offers", () => {
     await pauseAlarm(stub);
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
+  it("accepts the shorter form, whatever its manifest version, by its operation id alone", async () => {
+    const { stub, request } = await fixture();
+    const short = { ...shortForm(request), manifestVersion: "9.9.9" };
+    const { schemaVersion, operationId } = short;
+    expect(await stub.fumiReceipt({ schemaVersion, operationId })).toStrictEqual({
+      schemaVersion,
+      operationId,
+      result: "not_found",
+    });
+    const handled = { schemaVersion, operationId, result: "handled" };
+    expect(await stub.fumiOffer(short)).toStrictEqual(handled);
+    await pauseAlarm(stub);
+    await evictDurableObject(stub);
+    expect(await stub.fumiOffer(short)).toStrictEqual(handled);
+    expect(await stub.fumiOffer({ ...short, input: {} })).toStrictEqual(handled);
+    expect(await stub.fumiReceipt({ schemaVersion, operationId })).toStrictEqual(handled);
+    // Fumi can go back to the earlier form: the stored digest is the body's.
+    const requestSha256 = await fumiRequestSha256(short);
+    expect(await stub.fumiOffer({ ...short, requestSha256 })).toStrictEqual({
+      ...handled,
+      requestSha256,
+    });
+    expect(
+      (await stub.fumiReceipt({ schemaVersion, operationId, requestSha256: "0".repeat(64) }))
+        .result,
+    ).toBe("rejected");
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+  it("answers a retry that lost its digest and attempt between two sends", async () => {
+    const { stub, request } = await fixture();
+    expect((await stub.fumiOffer(request)).result).toBe("handled");
+    await pauseAlarm(stub);
+    const { requestSha256: _digest, attempt: _attempt, ...resent } = request;
+    const { schemaVersion, operationId } = request;
+    const handled = { schemaVersion, operationId, result: "handled" };
+    expect(await stub.fumiOffer(resent)).toStrictEqual(handled);
+    expect(await stub.fumiReceipt({ schemaVersion, operationId })).toStrictEqual(handled);
+  });
   it("accepts mail for a challenge requested three minutes earlier", async () => {
     const { stub, request } = await fixture(180_000);
     expect((await stub.fumiOffer(request)).result).toBe("handled");
@@ -176,7 +219,7 @@ describe("private durable owner offers", () => {
   });
   it("rejects stale attempt claims and exposes not_found only while nothing was accepted", async () => {
     const { stub, request } = await fixture();
-    request.attempt.expiresAt = Date.now() - 1;
+    request.attempt!.expiresAt = Date.now() - 1;
     expect((await stub.fumiOffer(request)).result).toBe("retryable_error");
     expect((await stub.fumiReceipt(status(request))).result).toBe("not_found");
     expect(globalThis.fetch).not.toHaveBeenCalled();

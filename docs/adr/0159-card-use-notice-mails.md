@@ -151,3 +151,13 @@ met, so `SHOWN_NOTICE_ISSUERS` holds both issuers.
   row is read before that mail, so it would show nothing sooner. The manifest
   still names only the notice at the use, and most JCB uses therefore never
   appear in this list.
+
+## Amendment, 2027-01-02 UTC: offers without digests or an attempt
+
+Fumi is dropping `requestSha256`, `manifestSha256` and `attempt`. The entrypoint
+accepts offers and receipts with or without each of them (owner, 2027-01-02
+04:57 UTC), as
+[ADR 0111](0111-fumi-vpoint-owner-offers.md#amendment-2027-01-02-accept-offers-without-digests-an-attempt-or-a-manifest-pin)
+describes. The run's attempt is still named by the digest of the body, now
+computed here. An operation that is already stored is `handled` when it is
+offered again without a request digest, whatever its body.

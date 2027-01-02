@@ -20,9 +20,9 @@ import {
   parseFumiReceiptRequest,
   receipt,
   validTime,
-  type FumiOfferRequest,
   type FumiReceipt,
   type FumiReceiptRequest,
+  type ParsedFumiOffer,
 } from "./fumi-offer";
 
 const SESSION_KEY = "session-cookie";
@@ -37,7 +37,9 @@ const COLLECTION_WATCHDOG_MS = 15 * 60_000;
 const receiptKey = (operationId: string) => `fumi:receipt:${operationId}`;
 const sourceKey = (rawSha256: string) => `fumi:source:${rawSha256}`;
 type JobStage = "queued" | "authenticating" | "collection_queued" | "collecting";
-interface JobBase extends FumiReceiptRequest {
+/** What is stored names the offer by its body's digest, whether Fumi sent one or not. */
+type StoredIdentity = Required<FumiReceiptRequest>;
+interface JobBase extends StoredIdentity {
   sourceSha256: string;
   requestedAt: string;
   runId: string;
@@ -46,7 +48,7 @@ type Job =
   | (JobBase & { stage: "queued"; code: string; challenge: VPointEmailChallengeState })
   | (JobBase & { stage: Exclude<JobStage, "queued"> });
 interface StoredReceipt {
-  value: FumiReceipt;
+  value: StoredIdentity & Pick<FumiReceipt, "result">;
   state: JobStage | "complete" | "failed" | "uncertain" | "no_claim" | "accepted_alias" | "stored";
 }
 export interface EmailChallengeResult {
@@ -54,12 +56,17 @@ export interface EmailChallengeResult {
   requestedAt: string;
 }
 
+function identity({ operationId, requestSha256 }: StoredIdentity): StoredIdentity {
+  return { schemaVersion: 1, operationId, requestSha256 };
+}
+function storedValue(offer: ParsedFumiOffer, result: FumiReceipt["result"]) {
+  const { schemaVersion, operationId, bodySha256 } = offer;
+  return { schemaVersion, operationId, requestSha256: bodySha256, result };
+}
 function jobStage(job: JobBase, stage: Exclude<JobStage, "queued">): Job {
   // Never retain the code or provider challenge after the external attempt begins.
   return {
-    schemaVersion: 1,
-    operationId: job.operationId,
-    requestSha256: job.requestSha256,
+    ...identity(job),
     sourceSha256: job.sourceSha256,
     requestedAt: job.requestedAt,
     runId: job.runId,
@@ -144,7 +151,6 @@ export class VPointSession extends DurableObject<Env> {
         input.source.receivedAt,
         code,
         crypto.randomUUID(),
-        input.attempt,
       );
     });
   }
@@ -155,7 +161,7 @@ export class VPointSession extends DurableObject<Env> {
    * the same terminal again and `retryable_error` is always safe to repeat.
    */
   private async fumiPayNotice(
-    input: FumiOfferRequest,
+    input: ParsedFumiOffer,
     eventType: OfferedNoticeType,
   ): Promise<FumiReceipt> {
     const previous = await this.state.storage.get<StoredReceipt>(receiptKey(input.operationId));
@@ -214,16 +220,16 @@ export class VPointSession extends DurableObject<Env> {
     return this.recordResult(input, "handled", "stored");
   }
   private async recordResult(
-    input: FumiReceiptRequest,
+    input: ParsedFumiOffer,
     result: "handled" | "not_applicable",
     state: StoredReceipt["state"],
   ): Promise<FumiReceipt> {
     return this.state.storage.transaction(async (txn) => {
       const previous = await txn.get<StoredReceipt>(receiptKey(input.operationId));
       if (previous) return this.previous(previous, input);
-      const value = receipt(input, result);
+      const value = storedValue(input, result);
       await txn.put(receiptKey(input.operationId), { value, state } satisfies StoredReceipt);
-      return value;
+      return receipt(input, result);
     });
   }
   override async alarm(): Promise<void> {
@@ -281,40 +287,37 @@ export class VPointSession extends DurableObject<Env> {
     await this.finishJob(job, "uncertain");
   }
   private previous(stored: StoredReceipt, input: FumiReceiptRequest): FumiReceipt {
-    return stored.value.requestSha256 === input.requestSha256
-      ? stored.value
-      : receipt(input, "rejected");
+    // Without a digest the operation id alone says that it is the same offer.
+    const same =
+      input.requestSha256 === undefined || input.requestSha256 === stored.value.requestSha256;
+    return receipt(input, same ? stored.value.result : "rejected");
   }
   private async recordNoClaim(
     txn: DurableObjectTransaction,
-    input: FumiReceiptRequest,
+    input: ParsedFumiOffer,
     result: "not_applicable" | "rejected",
   ): Promise<FumiReceipt> {
-    const value = receipt(input, result);
     await txn.put(receiptKey(input.operationId), {
-      value,
+      value: storedValue(input, result),
       state: "no_claim",
     } satisfies StoredReceipt);
-    return value;
+    return receipt(input, result);
   }
   private async claim(
     txn: DurableObjectTransaction,
-    input: FumiReceiptRequest,
+    input: ParsedFumiOffer,
     sourceSha256: string,
     receivedAt: string,
     code: string,
-    runId = crypto.randomUUID(),
-    attempt?: FumiOfferRequest["attempt"],
+    runId: string,
   ): Promise<FumiReceipt> {
     if (await txn.get<string>(sourceKey(sourceSha256))) {
-      if (attempt && !freshAttempt({ attempt }, Date.now()))
-        return receipt(input, "retryable_error");
-      const value = receipt(input, "handled");
+      if (!freshAttempt(input, Date.now())) return receipt(input, "retryable_error");
       await txn.put(receiptKey(input.operationId), {
-        value,
+        value: storedValue(input, "handled"),
         state: "accepted_alias",
       } satisfies StoredReceipt);
-      return value;
+      return receipt(input, "handled");
     }
     if (await txn.get(JOB_KEY)) return receipt(input, "retryable_error");
     const requesting = await txn.get<{ requestedAt: string }>(REQUESTING_KEY);
@@ -328,10 +331,11 @@ export class VPointSession extends DurableObject<Env> {
       !inRequestWindow(receivedAt, pending.requestedAt, now)
     )
       return this.recordNoClaim(txn, input, "not_applicable");
-    if (attempt && !freshAttempt({ attempt }, Date.now())) return receipt(input, "retryable_error");
-    const value = receipt(input, "handled");
+    if (!freshAttempt(input, Date.now())) return receipt(input, "retryable_error");
     const job: Job = {
-      ...input,
+      schemaVersion: 1,
+      operationId: input.operationId,
+      requestSha256: input.bodySha256,
       sourceSha256,
       requestedAt: pending.requestedAt,
       runId,
@@ -341,13 +345,16 @@ export class VPointSession extends DurableObject<Env> {
     };
     await txn.put({
       [JOB_KEY]: job,
-      [receiptKey(input.operationId)]: { value, state: "queued" } satisfies StoredReceipt,
+      [receiptKey(input.operationId)]: {
+        value: storedValue(input, "handled"),
+        state: "queued",
+      } satisfies StoredReceipt,
       [sourceKey(sourceSha256)]: input.operationId,
     });
     await txn.delete(PENDING_KEY);
     // SQLite alarm writes participate in the surrounding storage transaction.
     await this.state.storage.setAlarm(Date.now() + 1000);
-    return value;
+    return receipt(input, "handled");
   }
   private async startJob(job: Job, stage: "authenticating" | "collecting"): Promise<boolean> {
     return this.state.storage.transaction(async (txn) => {
@@ -356,7 +363,7 @@ export class VPointSession extends DurableObject<Env> {
         return false;
       await txn.put(JOB_KEY, jobStage(job, stage));
       await txn.put(receiptKey(job.operationId), {
-        value: receipt(job, "handled"),
+        value: { ...identity(job), result: "handled" },
         state: stage,
       } satisfies StoredReceipt);
       await this.state.storage.setAlarm(
@@ -370,7 +377,7 @@ export class VPointSession extends DurableObject<Env> {
       const current = await txn.get<Job>(JOB_KEY);
       if (!current || current.operationId !== job.operationId) return;
       await txn.put(receiptKey(job.operationId), {
-        value: receipt(job, "handled"),
+        value: { ...identity(job), result: "handled" },
         state,
       } satisfies StoredReceipt);
       await txn.delete(JOB_KEY);

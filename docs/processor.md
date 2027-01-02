@@ -1248,6 +1248,13 @@ result and a closed reason code (`unknown_notice`, `domain_unverified`,
 `report_outside_window`, `attempt_expired`, `store_unavailable`,
 `manifest_mismatch`), never the mail text.
 
+An offer may leave out `requestSha256`, `manifestSha256` and `attempt`, which
+Fumi is dropping
+([ADR 0111](adr/0111-fumi-vpoint-owner-offers.md#amendment-2027-01-02-accept-offers-without-digests-an-attempt-or-a-manifest-pin)).
+Each one that is sent is checked, so `attempt_expired` and `manifest_mismatch`
+for a digest arise only then. Without a request digest, a stored operation is
+answered by its ID alone. The same holds for the receiver below.
+
 ## 16. Card-use notice receiver (ADR 0159)
 
 The Worker also exports `FumiCardUseNotice`, to which Fumi hands a copy of each
@@ -1257,8 +1264,8 @@ reaches it. `src/card-use-notice.ts` builds the manifest, `offer()` writes one
 [`card-use-notice` run](collection.md#card-use-notice-fumicardusenotice-of-servicesprocessor)
 to the shared bucket, and `receipt()` answers from that run's terminal:
 `handled` when it is stored, `not_found` when it is not, `rejected` when the
-operation was stored with another request. Section 2 registers the run like any
-other.
+request names a digest and the operation was stored with another one. Section 2
+registers the run like any other.
 
 A storage failure is `retryable_error`, because every write can be repeated.
 Each valid offer writes one `card-use-notice-offer` log line with the issuer,

@@ -203,3 +203,58 @@ version by itself. Roll forward with a fixed version instead; the rollback
 workflow refuses such a target. Deploying an older Worker anyway needs a
 reviewed change of that gate, after a hand-written revision of Fumi's
 configuration with the 1.0.0 manifest.
+
+## Amendment 2027-01-02: accept offers without digests, an attempt or a manifest pin
+
+- Status: accepted
+- Date: 2027-01-02 UTC
+- Decided by: the owner, 2027-01-02 04:57 UTC, on a card that asked whether
+  Kogane may accept both forms (`両方受け取れるようにする`, "make it accept
+  both")
+
+Fumi reaches these entrypoints only through Service Bindings of the same
+account, so the digests and the ten-second window protect a hop that nobody else
+can use. Fumi is removing them
+([Fumi issue #814](https://github.com/risu729/fumi/issues/814)) and waits until
+each receiver accepts the shorter form. This covers all three Kogane receivers:
+this owner, the login notices
+([ADR 0140](0140-login-notice-correlation.md)) and the card-use notices
+([ADR 0159](0159-card-use-notice-mails.md)).
+
+| Call        | Fields of the shorter form                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `offer()`   | `schemaVersion`, `kind`, `operationId`, `source` (`eventId`, `rawSha256`, `receivedAt`), `pluginId`, `manifestVersion`, `input` |
+| `receipt()` | `schemaVersion`, `operationId`                                                                                                                |
+| answers     | `schemaVersion`, `operationId`, `result`                                                                                                      |
+
+1. **Each dropped field is optional on its own.** These are `requestSha256`,
+   `manifestSha256` and `attempt`. An offer that Fumi first sent before its
+   change and repeats after it still carries `manifestSha256` but neither of the
+   others. A dropped field that is sent is checked as before: the digest must
+   cover the body, the manifest digest must be an accepted one, and the attempt
+   must still be open.
+2. **The operation id alone says that two offers are the same.** Without
+   `requestSha256`, a stored operation is answered with its stored result and
+   the bodies are not compared. With it, another digest is still `rejected`.
+3. **The answer has the form of the request.** Fumi refuses an answer without
+   the digest it sent today, so the digest is returned when it was sent and left
+   out otherwise.
+4. **The body's digest is still stored.** The owner computes it as Fumi did,
+   over the body without `requestSha256` and `attempt`. A repeat in the other
+   form therefore has the same digest, no table or stored run changes its form,
+   and Fumi can go back to the earlier form.
+5. **No time limit replaces the attempt.** An owner that answers after Fumi
+   stopped waiting has stored its result, and Fumi reads it with `receipt()` or
+   by repeating the operation. A code is still accepted only inside the window
+   of its request.
+6. **`manifestVersion` is information.** No offer is refused because of it. An
+   accepted `manifestSha256` is no longer compared with the version beside it.
+
+**Do not roll V Point or the Processor back past this change once Fumi sends the
+shorter form.** An older Worker refuses every such offer: sign-in codes would
+stop, and login and card-use notices would go unread. The rollback workflow does
+not check this yet.
+
+The earlier form, `FUMI_PREVIOUS_MANIFEST_JSON` and the checks of point 1 are
+removed in a separate change, after Fumi reports that it sends only the shorter
+form. That change also adds the rollback check.

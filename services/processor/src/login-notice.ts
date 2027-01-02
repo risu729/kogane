@@ -11,6 +11,7 @@ import {
   parseFumiOffer,
   parseReceiptRequest,
   receiptOf,
+  sameRequest,
   sha256Hex,
   type FumiOffer,
   type OwnerReceipt,
@@ -405,9 +406,15 @@ interface StoredOffer {
   reason_code: string | null;
 }
 
-/** Fresh: Fumi's attempt is still open and no further than its own deadline ahead. */
-function fresh(offer: FumiOffer, now: number): boolean {
-  return offer.attempt.expiresAt > now && offer.attempt.expiresAt <= now + 10 * SECOND;
+/**
+ * An attempt that Fumi sent is still open and no further than its own deadline
+ * ahead. An offer without one has no deadline: a repeat of the same operation
+ * gets the stored answer.
+ */
+function fresh({ attempt }: FumiOffer, now: number): boolean {
+  return (
+    attempt === undefined || (attempt.expiresAt > now && attempt.expiresAt <= now + 10 * SECOND)
+  );
 }
 
 function iso(ms: number): string {
@@ -415,9 +422,10 @@ function iso(ms: number): string {
 }
 
 function previous(stored: StoredOffer, request: ReceiptRequest): OwnerReceipt {
-  return stored.request_sha256 === request.requestSha256
-    ? receiptOf(request, stored.result)
-    : receiptOf(request, "rejected");
+  return receiptOf(
+    request,
+    sameRequest(request, stored.request_sha256) ? stored.result : "rejected",
+  );
 }
 
 function planId(source: string, planned: number): string {
@@ -507,7 +515,9 @@ export async function loginNoticeOffer(
   now: () => number = Date.now,
 ): Promise<OwnerReceipt> {
   const offer = await parseFumiOffer(value);
-  const manifestSha256 = await sha256Hex(LOGIN_NOTICE_MANIFEST_JSON);
+  const pinned =
+    offer.manifestSha256 === undefined ||
+    offer.manifestSha256 === (await sha256Hex(LOGIN_NOTICE_MANIFEST_JSON));
   let stored: StoredOffer | null;
   try {
     stored = await db.prepare(READ_OFFER).bind(offer.operationId).first<StoredOffer>();
@@ -516,11 +526,7 @@ export async function loginNoticeOffer(
     return receiptOf(offer, "retryable_error");
   }
   if (stored) return previous(stored, offer);
-  if (
-    offer.pluginId !== LOGIN_NOTICE_PLUGIN_ID ||
-    offer.manifestVersion !== LOGIN_NOTICE_MANIFEST_VERSION ||
-    offer.manifestSha256 !== manifestSha256
-  ) {
+  if (offer.pluginId !== LOGIN_NOTICE_PLUGIN_ID || !pinned) {
     log(null, "rejected", "manifest_mismatch");
     return receiptOf(offer, "rejected");
   }
@@ -561,7 +567,7 @@ export async function loginNoticeOffer(
     const loginAt = verdict.kind === "match" ? iso(verdict.loginAt) : null;
     await db
       .prepare(RECORD_DECLINE)
-      .bind(offer.operationId, offer.requestSha256, verdict.source, loginAt, reason, decidedAt)
+      .bind(offer.operationId, offer.bodySha256, verdict.source, loginAt, reason, decidedAt)
       .run();
     log(verdict.source, "not_applicable", reason);
     return receiptOf(offer, "not_applicable");
@@ -579,7 +585,7 @@ export async function loginNoticeOffer(
       .prepare(RECORD_CLAIM)
       .bind(
         offer.operationId,
-        offer.requestSha256,
+        offer.bodySha256,
         verdict.source,
         iso(verdict.loginAt),
         loginId,
