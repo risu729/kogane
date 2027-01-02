@@ -51,6 +51,10 @@ Frontend tests require the built client and Chromium: `CHROMIUM_PATH` selects
 an installed executable locally, and the workspace browser task supplies the
 locked Playwright Chromium in CI. Wrangler telemetry is disabled in CI.
 
+The [2027-01-01 testing record](research/testing-2027-01-01/README.md)
+links the regression tests to the failures they reproduced and records
+the bounds and results of the separate local experiments.
+
 ### Money display and mutation testing
 
 The [money oracle](../packages/parsers/test/money.oracle.test.ts) runs in the

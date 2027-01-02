@@ -13,6 +13,7 @@ Recheck time-sensitive provider/runtime facts before restarting an experiment.
 - [OCI and WSL browser comparison for Vpass (retired)](oci-browser.md)
 - [SBI証券 Bitwarden CLI passkey overlay (retired)](sbi-securities.md)
 - [TAMIA raw TCP bridge (retired)](tamia-tcp-bridge.md)
+- [Testing capture order, amounts and failures (2027-01-01)](testing-2027-01-01/README.md)
 - [Vpass probe cleanup — 2026-08-26](vpass-probe-cleanup-2026-08-26.md)
 
 See [current status](../current-status.md),
