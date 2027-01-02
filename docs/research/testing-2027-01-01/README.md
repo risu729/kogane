@@ -8,11 +8,18 @@ The
 contains the merged regression tests. The PRESTIA results refer to two separate
 PRs.
 
-[Parser and cash experiments](parsers.md) cover generated inputs, exact coverage
-measurements, mutation survivors and how to repeat the MUFG sweep.
+| Local experiment | Observations and reproduction |
+| --- | --- |
+| [Parsers and cash](parsers.md) | MUFG's 58,032 statements, the six surviving money mutations and cash histories |
+| [Reward claim order](rewards.md) | First counterexamples and comparison counts across 24,576 states |
+| [Concurrency](searches.md) | State and path counts, fault traces and SQLite statement reuse in 16 searches |
+| [PRESTIA](#prestia) | Six collection scenarios and the calendar check over 146,097 dates |
 
-[Reward claim order](rewards.md) gives the input masks, first counterexamples
-and comparison counts for the four profiles.
+The scripts are dated research material. Use a disposable clone with the
+[normal toolchain](../../ci.md#local-commands) and full Git history. They
+read code from the checkout being measured and require no production
+credentials. Their extra instrumentation and injected faults stay outside
+CI.
 
 ## What exposed a defect
 
@@ -95,6 +102,24 @@ other than the first before the fix. Afterward we saw zero differences in
 5,086,692 daily row decisions (141,297 × 3 × 12), 14,400 first-day plans
 and 438,291 requested plans. The first difference was 2000-01-02, indices
 0, 1, 2 instead of 1, 2.
+
+## When the test harness changed the outcome
+
+| Change | Observation on synthetic data |
+| --- | --- |
+| [Processor CPU sharing](https://github.com/risu729/kogane/pull/2480) | With one through four CPUs available, the local runner started 1, 1, 2 and 2 Bun workers, leaving capacity for workerd. A 24-file probe found no omission or overlap across the three hosted shards. |
+| [Miniflare lifetime](https://github.com/risu729/kogane/pull/2484) | One deliberately late writer killed a runtime started in a hook. Three following readers failed with connection errors. Starting it at module load and waiting for the body to settle preserved the original failure and let the readers see the write. |
+| [Card fixture](https://github.com/risu729/kogane/pull/2495) | Seeding 502 newer parses took 1,474 ms before and 169 ms after reusing prepared inserts. Returned IDs and the contents of all 143 tables matched. |
+| [Ownership isolation](https://github.com/risu729/kogane/pull/2496) | Assigning a separate D1 to each of 14 cases reduced the number of statements visited by matching from 1,673 to 44. Forward and reverse orders passed 117 assertions each. Deliberately sharing one store failed 13 cases. |
+
+The times are individual measurements on a shared machine. Isolation did not
+eliminate timeouts. With the WESTER, exploration and both PRESTIA changes on
+[this base](https://github.com/risu729/kogane/commit/0cf58d5abb28480f046009253fb8a5d8f715b386),
+24 of 25 tests in three Processor files passed. A sole-personal declaration took
+5.86 s against a 5 s limit. In a separate instrumented run, each of the three
+timed-out cases made 401–513 prepare and bind calls combined. None of the other
+eleven exceeded 280. This counts local proxy calls. It cannot isolate the cause
+or measure production D1 latency. No deadlines were extended.
 
 ## Interpreting the results
 
