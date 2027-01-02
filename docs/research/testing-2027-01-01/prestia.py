@@ -1,8 +1,11 @@
-"""Compare Kogane's statement planner with Python's Gregorian calendar."""
+"""Replay the PRESTIA calendar check or the six synthetic HTTP scenarios."""
 
+import argparse
 import hashlib
 import json
+import re
 import subprocess
+import tempfile
 from calendar import monthrange
 from collections import Counter
 from datetime import date, timedelta
@@ -62,7 +65,72 @@ def months():
             }
 
 
+def transport(variant):
+    # Reuse only the synthetic provider and helpers from the recorded test.
+    # Its collect() passes the in-memory fetcher to the real collector.
+    root = Path("services/collector-prestia-bank").resolve()
+    fixture = root / "test/activity.test.ts"
+    prefix, _, _ = fixture.read_text().partition(
+        'describe("PRESTIA deposit-account activity walk"'
+    )
+    expected = "fe677e6411b975fc85dbdbc31e4a795003f736ea947c41e6579c051ee8cfded7"
+    if hashlib.sha256(prefix.encode()).hexdigest() != expected:
+        raise ValueError("Use the synthetic provider revision listed in README.md")
+    # Resolve the relative imports before moving the fixture to a temporary file.
+    prefix = re.sub(
+        r'from "(\.[^"]+)"',
+        lambda m: "from " + json.dumps(str((fixture.parent / m[1]).resolve())),
+        prefix,
+    )
+    cases = """
+for (const [clock, requested, refuse] of [
+  ["2039-11-30T14:59:59.999Z", false, false],
+  ["2039-11-30T14:59:59.999Z", false, true],
+  ["2039-11-30T14:59:59.999Z", true, false],
+  ["2039-11-30T15:00:00.000Z", false, false],
+  ["2040-01-01T15:00:00.000Z", false, false],
+  ["2040-02-01T15:00:00.000Z", false, false],
+] as const) {
+  test(clock + " requested " + requested + " refusal " + refuse, async () => {
+    const pdf = (path: string) => path.endsWith("ACESLSTnext2.prst");
+    const { server, run } = collect(
+      (path, _fields, month) => refuse && pdf(path) && month === "2039/12"
+        ? new Response(null, { status: 503 }) : undefined,
+      Date.parse(clock), requested,
+    );
+    const result = await run;
+    const indices = server.calls.filter(c => pdf(c.path)).map(c => c.fields.get("_SUBINDEX"));
+    const months = result.statements.map(s => s.issueMonth);
+    expect(result.signoffFailed).toBe(false);
+    expect(server.calls.at(-1)?.path).toBe("/ib/top/TOMETOPportalsignoff.prst");
+    console.log("RESULT " + JSON.stringify({
+      clock, requested, refuse, pdfs: indices.length, subindex: indices.slice(0, 4),
+      months: months.slice(0, 4), listed: result.statementListedCount,
+      error: result.statementError ?? null, signoff: !result.signoffFailed,
+    }));
+  });
+}
+"""
+    with tempfile.TemporaryDirectory() as folder:
+        test = Path(folder) / "requests.test.ts"
+        test.write_text(prefix + cases)
+        output = subprocess.check_output(["bun", "test", test], cwd=root, text=True)
+    actual = [
+        json.loads(line.removeprefix("RESULT "))
+        for line in output.splitlines()
+        if line.startswith("RESULT ")
+    ]
+    saved = Path(__file__).with_name("prestia-transport.jsonl")
+    recorded = [json.loads(line)[variant] for line in saved.read_text().splitlines()]
+    if len(actual) != 6 or actual != recorded:
+        raise ValueError(variant, actual)
+    print(variant, "six synthetic transport scenarios matched")
+
+
 def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transport", action="store_true", help="run the HTTP cases")
+    args = parser.parse_args()
     source = Path("services/collector-prestia-bank/src/statements.ts")
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     variants = {
@@ -72,6 +140,9 @@ def run():
     if digest not in variants:
         raise ValueError("Use a statement planner revision listed in README.md")
     variant = variants[digest]
+    if args.transport:
+        transport(variant)
+        return
     cmd = ["bun", "--no-install", "-e", PLANNER]
     inputs = list(months())
     output = subprocess.run(

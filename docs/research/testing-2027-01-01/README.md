@@ -5,8 +5,8 @@ fixtures. A failure below describes a program run on those inputs. It says
 nothing about the frequency of a provider response or losses on real accounts.
 The
 [reference tree](https://github.com/risu729/kogane/tree/2277393af16f97259b7443d560de265e638c45c0)
-contains the merged regression tests. The PRESTIA results refer to two separate
-PRs.
+contains the regression tests except for the two PRESTIA changes, which
+landed later. The [PRESTIA section](#prestia) links both changes.
 
 | Local experiment | Observations and reproduction |
 | --- | --- |
@@ -73,16 +73,17 @@ first day or on request. Real time made a daily fixture run the monthly path on
 the first day.
 [Fixing the fixture clock](https://github.com/risu729/kogane/pull/2505) made the
 test repeatable. The
-[boundary tests](https://github.com/risu729/kogane/pull/2509) then checked both
-ends of the first JST day of February 2040 at the boundary and one millisecond
-before it. In chronological order the year-list counts were 0, 6, 6, 0 and the
-PDF counts were 1, 72, 72, 0. Using UTC or shifting the clock by either sign of
-one millisecond passed all 19 earlier activity tests and failed two new cases
-each. Two wrong sign-off destinations passed all 12 earlier client tests.
+[boundary tests](https://github.com/risu729/kogane/pull/2509) checked both
+ends of the first JST day of February 2040, each at the boundary and one
+millisecond before it. In chronological order the year-list counts were
+0, 6, 6, 0 and the PDF counts were 1, 72, 72, 0. Using UTC or shifting the
+clock forward or back by one millisecond passed all 19 earlier activity
+tests and failed two new cases each. Two wrong sign-off destinations
+passed all 12 earlier client tests.
 Checking the destination detected both changes.
 
 The separate
-[daily selection fix](https://github.com/risu729/kogane/commit/43758507d0ea09706092281d32d731e686bf0df0)
+[daily selection fix](https://github.com/risu729/kogane/commit/ef2bf10bf79578e88d4e0f6bcff9c9806985b4b6)
 was compared with
 [the prior planner](https://github.com/risu729/kogane/commit/0cf58d5abb28480f046009253fb8a5d8f715b386).
 At 23:59:59.999 JST on 2039-11-30, a synthetic menu began with December,
@@ -103,16 +104,23 @@ other than the first before the fix. Afterward we saw zero differences in
 and 438,291 requested plans. The first difference was 2000-01-02, indices
 0, 1, 2 instead of 1, 2.
 
-To repeat the [calendar check](prestia.py), use Python 3.10 or later and set
-`probe="$PWD/docs/research/testing-2027-01-01/prestia.py"` from this
-tree. The fix was on a PR branch. If it is missing from the clone,
-run `git fetch origin refs/pull/2510/head`. Run
-`mise exec -- python3 "$probe"` at the root of each of the two linked
-planner revisions with dependencies installed. The script
-recognizes the source bytes and checks the observed mismatch count for
-that revision. An unexpected source or result fails the check. It compares
-the years or row indices only. The HTTP observations above came from
-the synthetic transport, separate from this date sweep.
+To repeat [both checks](prestia.py), use Python 3.10 or later. Set
+`probe="$PWD/docs/research/testing-2027-01-01/prestia.py"` in this checkout
+and keep it available. Run these commands at the root of each linked
+planner revision in a separate worktree with dependencies installed.
+
+```sh
+mise exec -- python3 "$probe"
+mise exec -- python3 "$probe" --transport
+```
+
+The merged fix has the same planner bytes as the tested PR. The first
+command recognizes the source and checks the counts for that revision.
+It compares only years or row indices. The second uses the original
+in-memory provider from the activity tests. It checks the sign-off route
+and compares each scenario with the [saved results](prestia-transport.jsonl).
+`pdfs` counts attempts, including a refused request. The form indices
+and saved months show at most the first four entries of each list.
 
 ## When the test harness changed the outcome
 
