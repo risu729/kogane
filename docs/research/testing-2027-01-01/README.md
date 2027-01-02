@@ -103,6 +103,15 @@ other than the first before the fix. Afterward we saw zero differences in
 and 438,291 requested plans. The first difference was 2000-01-02, indices
 0, 1, 2 instead of 1, 2.
 
+To repeat the [calendar check](prestia.py), set
+`probe="$PWD/docs/research/testing-2027-01-01/prestia.py"` from this
+tree. Run `mise exec -- python3 "$probe"` at the root of each of the
+two linked planner revisions with dependencies installed. The script
+recognizes the source bytes and checks the observed mismatch count for
+that revision. An unexpected source or result fails the check. It compares
+the years or row indices only. The HTTP observations above came from
+the synthetic transport, separate from this date sweep.
+
 ## When the test harness changed the outcome
 
 | Change | Observation on synthetic data |
@@ -110,7 +119,7 @@ and 438,291 requested plans. The first difference was 2000-01-02, indices
 | [Processor CPU sharing](https://github.com/risu729/kogane/pull/2480) | With one through four CPUs available, the local runner started 1, 1, 2 and 2 Bun workers, leaving capacity for workerd. A 24-file probe found no omission or overlap across the three hosted shards. |
 | [Miniflare lifetime](https://github.com/risu729/kogane/pull/2484) | One deliberately late writer killed a runtime started in a hook. Three following readers failed with connection errors. Starting it at module load and waiting for the body to settle preserved the original failure and let the readers see the write. |
 | [Card fixture](https://github.com/risu729/kogane/pull/2495) | Seeding 502 newer parses took 1,474 ms before and 169 ms after reusing prepared inserts. Returned IDs and the contents of all 143 tables matched. |
-| [Ownership isolation](https://github.com/risu729/kogane/pull/2496) | Assigning a separate D1 to each of 14 cases reduced the number of statements visited by matching from 1,673 to 44. Forward and reverse orders passed 117 assertions each. Deliberately sharing one store failed 13 cases. |
+| [Ownership isolation](https://github.com/risu729/kogane/pull/2496) | Assigning a separate D1 to each of 14 cases reduced visits to statements and debits over 18 matching sweeps from 1,673 to 44. Forward and reverse orders passed 117 assertions each. Deliberately sharing one store failed 13 cases. |
 
 The times are individual measurements on a shared machine. Isolation did not
 eliminate timeouts. With the WESTER, exploration and both PRESTIA changes on
