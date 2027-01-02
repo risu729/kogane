@@ -109,11 +109,18 @@ def main():
         raise ValueError("Incomplete searches")
     objects = [0, 0]
     for n, (left, right) in enumerate(zip(before, after, strict=True), 1):
-        for index, row in enumerate((left, right)):
-            objects[index] += row["stats"].pop("objects")
+        old = left["stats"].pop("objects")
+        new = right["stats"].pop("objects")
+        objects[0] += old
+        objects[1] += new
         if left != right:
             raise ValueError(f"Search {n} differs", left, right)
-        print(n, left["states"], left["paths"], left["stats"], left["violations"])
+        print(
+            "SEARCH",
+            json.dumps(
+                {"search": n, "objectsBefore": old, "objectsAfter": new, **left}
+            ),
+        )
     totals = (
         sum(r["states"] for r in after),
         sum(r["paths"] for r in after),

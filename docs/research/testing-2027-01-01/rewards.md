@@ -18,8 +18,8 @@ example deliberately assigns decreasing balance row IDs to A, B, C.
 The [snapshot rule](../../rewards.md) gives C, B, A priority in that
 order. Event balances such as V Point Pay instead use the highest source
 row ID and therefore prefer A, B, C here. D can win a slot only when
-the three newer candidates are absent. If no candidate survives, the
-slot disappears.
+all newer candidates for that slot are absent. If no candidate survives,
+the slot disappears.
 
 ## Scope and observations
 

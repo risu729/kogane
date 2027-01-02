@@ -103,10 +103,12 @@ other than the first before the fix. Afterward we saw zero differences in
 and 438,291 requested plans. The first difference was 2000-01-02, indices
 0, 1, 2 instead of 1, 2.
 
-To repeat the [calendar check](prestia.py), set
+To repeat the [calendar check](prestia.py), use Python 3.10 or later and set
 `probe="$PWD/docs/research/testing-2027-01-01/prestia.py"` from this
-tree. Run `mise exec -- python3 "$probe"` at the root of each of the
-two linked planner revisions with dependencies installed. The script
+tree. The fix was on a PR branch. If it is missing from the clone,
+run `git fetch origin refs/pull/2510/head`. Run
+`mise exec -- python3 "$probe"` at the root of each of the two linked
+planner revisions with dependencies installed. The script
 recognizes the source bytes and checks the observed mismatch count for
 that revision. An unexpected source or result fails the check. It compares
 the years or row indices only. The HTTP observations above came from

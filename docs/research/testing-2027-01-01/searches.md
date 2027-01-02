@@ -69,21 +69,31 @@ within their specified faults, clock choices and state limits. See the
 
 ## Repeat the comparison
 
-Run from the [reference tree](README.md) with dependencies installed, Bun 1.4.4,
-Python 3.10 or later, Git history and a filesystem supporting symbolic links.
+Start at the root of the checkout containing this record. Use Bun 1.4.4,
+Python 3.10 or later, full Git history and a filesystem supporting symbolic
+links. Set `probe` here even if you then switch to the
+[reference tree](https://github.com/risu729/kogane/tree/2277393af16f97259b7443d560de265e638c45c0)
+in a separate worktree. Run both checks at the root of the tree under test
+with its dependencies installed.
+
 The [script](searches.py) prepares temporary copies of the same four scenario
 files with the old and
 [merged](https://github.com/risu729/kogane/commit/54f80c4301f8960e3c99fec055c583d7edb1ad94)
 helpers. It uses the checked-out packages and services for both. Capture both
-streams for timings and any timeout alongside the state comparison.
+streams for timings and any timeout alongside the state comparison. Each
+`SEARCH` line gives the measured counts, digest and traces for one row of
+the table in order.
 
 ```sh
+probe="$PWD/docs/research/testing-2027-01-01/searches.py"
 mise exec -- bun test tests/interleavings.test.ts
-mise exec -- python3 docs/research/testing-2027-01-01/searches.py
+mise exec -- python3 "$probe"
 ```
 
 In the original measured run the baseline recorded all 16 searches but
 exceeded the operator test's 60-second budget. It passed 16 of 17 tests.
-With the fix all 17 passed. A test can print the last state count just
-before a timeout. The script requires all 16 results and reports both
-Bun exits even when the measured results agree. Keep deadlines intact.
+With the fix all 17 passed. In a later run on the reference tree all 17
+passed with each helper and the same search counts. A test can print the
+last state count just before a timeout. The script requires all 16 results
+and reports both Bun exits even when the measured results agree. Keep
+deadlines intact.
