@@ -200,27 +200,32 @@ const before = (month: string) =>
     .slice(0, 7);
 
 /**
- * The page asks for a month only when its own link is pressed. It opens with
- * the current month from another answer, so the first two steps go back and
- * forward once. Months are read one after another; the page fails when two are
+ * The page asks for a month only when its own link is pressed. It opens with a
+ * month from another answer, so the first two steps go back and forward once.
+ * It may open with an older month than the current one, as seems to have
+ * happened in January 2027: then the newer months are missing and the others
+ * are read. Months are read one after another; the page fails when two are
  * asked for at the same time.
  */
-async function* statements(page: Page, wanted: readonly string[]) {
-  const [current] = wanted;
-  if (current === undefined) return;
-  const show = async (text: string, month: string) => {
+async function* statements(page: Page, wanted: readonly string[], trace: Trace) {
+  if (wanted.length === 0) return;
+  const show = async (text: string, month?: string) => {
     await pause(DRAWN_MS);
-    return {
-      month,
-      answer: await answerTo(page, "wpl020201/v1/doMonthlyShow", () => press(page, text), {
-        dspYearMonth: month.replace("-", ""),
-      }),
-    };
+    return answerTo(
+      page,
+      "wpl020201/v1/doMonthlyShow",
+      () => press(page, text),
+      month === undefined ? {} : { dspYearMonth: month.replace("-", "") },
+    );
   };
   await answerTo(page, "wpl020201/v2/doInit", () => page.goto(STATEMENT, NAV));
-  await show("前の月", before(current));
-  yield await show("次の月", current);
-  for (const month of wanted.slice(1)) yield await show("前の月", month);
+  const asked = (await show("前の月")).query["dspYearMonth"];
+  const late = wanted.findIndex((month) => before(month).replace("-", "") === asked);
+  trace.count(late < 0 ? "opened-with-other-month" : "opened-months-late", Math.abs(late));
+  if (late < 0) throw new SbiBankFailure("activity-unavailable");
+  for (const [index, month] of wanted.slice(late).entries())
+    yield { month, answer: await show(index === 0 ? "次の月" : "前の月", month) };
+  if (late > 0) throw new SbiBankFailure("activity-unavailable");
 }
 
 export async function openSession(
@@ -270,8 +275,6 @@ export async function openSession(
       async () => {
         const page = await browser.newPage();
         await page.setViewport({ width: 1365, height: 768, deviceScaleFactor: 1 });
-        // The statement seems to open with the month of the browser's clock.
-        await page.emulateTimezone("Asia/Tokyo");
         const { tab, onSignature, onlyReads } = await limitRequests(browser, page, trace);
         if (visit.cookies) await tab.send("Network.setCookies", { cookies: visit.cookies });
         const answer: SignPasskey = async (request) => {
@@ -378,7 +381,7 @@ export async function openSession(
           answerTo(page, "wpl020101A/v1/doInit", () => page.goto(BALANCE, NAV)),
         ),
       async *months(wanted) {
-        const months = statements(page, wanted);
+        const months = statements(page, wanted, trace);
         for (;;) {
           const next = await step(trace, "read-month", "activity-unavailable", () => months.next());
           if (next.done) return;

@@ -83,6 +83,8 @@ After the sign-in the run opens the balance, statement and point pages. It keeps
 the JSON the pages themselves receive and calls no API on its own. On the
 statement page it presses `前の月` ("previous month") and `次の月` ("next
 month"), one month after another. It opens no transfer, order or settings page.
+If the page opens with an older month, as it probably did early in January 2027,
+only the newer months fail and the run is `partial`.
 
 The Processor owns the schedule: a daily job at 07:40 JST (`40 22 * * *` in
 UTC). CORE 0186 seeds it disabled; it has been on since 2026-12-26 UTC. Requests
