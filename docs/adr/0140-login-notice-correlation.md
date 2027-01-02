@@ -469,3 +469,15 @@ Mizuho, Sony Bank, SBI Shinsei, St.George, GLOBAL PASS, JAL, MUFG Card, Smart EX
 and Yodobashi. SMBC Direct did not run, so it could not be judged. A
 collector whose provider sends one adds it here as part of
 [its own work](../new-collectors.md#1-order-of-work).
+
+## Amendment 2027-01-02 · Offers without digests or an attempt
+
+- Status: accepted
+- Decided by: the owner (2027-01-02 04:57 UTC)
+
+Fumi is dropping `requestSha256`, `manifestSha256` and `attempt`. The owner
+accepts offers and receipts with or without each of them, as
+[ADR 0111](0111-fumi-vpoint-owner-offers.md#amendment-2027-01-02-accept-offers-without-digests-an-attempt-or-a-manifest-pin)
+describes. In decision 5, the expiry is checked only when an attempt is sent,
+and a repeat without a request digest gets the stored result. The stored
+`request_sha256` is then the digest of the body, computed here.

@@ -1,6 +1,9 @@
 // The offer protocol Fumi speaks to a mail owner (`fumi-offer-v1`): the strict
-// request envelope, its digest and the receipt. Shared by the login-notice owner
-// (ADR 0140) and the card-use notice receiver (ADR 0159).
+// request envelope and the receipt. Shared by the login-notice owner (ADR 0140)
+// and the card-use notice receiver (ADR 0159).
+//
+// Fumi is dropping `requestSha256`, `manifestSha256` and `attempt` (ADR 0111,
+// amendment 2027-01-02). Each is optional on its own, and is checked when sent.
 
 export type OwnerResult =
   | "handled"
@@ -9,24 +12,28 @@ export type OwnerResult =
   | "rejected"
   | "uncertain"
   | "not_found";
-export interface OwnerReceipt {
-  schemaVersion: 1;
-  operationId: string;
-  requestSha256: string;
-  result: OwnerResult;
-}
 export interface ReceiptRequest {
   schemaVersion: 1;
   operationId: string;
-  requestSha256: string;
+  /** Absent in the shorter form, where the operation id alone names the offer. */
+  requestSha256?: string;
+}
+export interface OwnerReceipt extends ReceiptRequest {
+  result: OwnerResult;
 }
 export interface FumiOffer extends ReceiptRequest {
   kind: "owner";
-  attempt: { generation: number; expiresAt: number };
+  /**
+   * `ownerRequestSha256` of what was sent, computed here. Equal to
+   * `requestSha256` when that is sent, and the same for every retry of a body.
+   */
+  bodySha256: string;
+  attempt?: { generation: number; expiresAt: number };
   source: { eventId: string; rawSha256: string; receivedAt: string };
   pluginId: string;
+  /** Information only: no offer is refused because of it. */
   manifestVersion: string;
-  manifestSha256: string;
+  manifestSha256?: string;
   input: {
     from?: string;
     subject?: string;
@@ -51,6 +58,9 @@ function object(value: unknown, keys?: readonly string[]): Record<string, unknow
 }
 function bounded(value: unknown, maximum: number): value is string {
   return typeof value === "string" && encoder.encode(value).byteLength <= maximum;
+}
+function optionalDigest(value: unknown): boolean {
+  return value === undefined || (typeof value === "string" && DIGEST.test(value));
 }
 function isoTime(value: unknown): value is string {
   if (typeof value !== "string" || value.length !== 24) return false;
@@ -90,8 +100,7 @@ export function parseReceiptRequest(value: unknown): ReceiptRequest {
     item["schemaVersion"] !== 1 ||
     typeof item["operationId"] !== "string" ||
     !DIGEST.test(item["operationId"]) ||
-    typeof item["requestSha256"] !== "string" ||
-    !DIGEST.test(item["requestSha256"])
+    !optionalDigest(item["requestSha256"])
   )
     throw invalid();
   return item as unknown as ReceiptRequest;
@@ -100,7 +109,7 @@ export function parseReceiptRequest(value: unknown): ReceiptRequest {
 /**
  * The envelope is strict; `input` keeps keys it does not know (ADR 0140
  * decision 3), so a field Fumi adds cannot turn every notice into an owner
- * failure. The digest covers whatever was sent.
+ * failure. A digest that was sent has to cover whatever was sent.
  */
 export async function parseFumiOffer(value: unknown): Promise<FumiOffer> {
   const item = object(value, [
@@ -121,24 +130,28 @@ export async function parseFumiOffer(value: unknown): Promise<FumiOffer> {
     requestSha256: item["requestSha256"],
   });
   const source = object(item["source"], ["eventId", "rawSha256", "receivedAt"]);
-  const attempt = object(item["attempt"], ["generation", "expiresAt"]);
   const input = object(item["input"]);
+  if (item["attempt"] !== undefined) {
+    const attempt = object(item["attempt"], ["generation", "expiresAt"]);
+    if (
+      !Number.isSafeInteger(attempt["generation"]) ||
+      (attempt["generation"] as number) < 0 ||
+      !Number.isSafeInteger(attempt["expiresAt"])
+    )
+      throw invalid();
+  }
   if (
     item["kind"] !== "owner" ||
     typeof item["pluginId"] !== "string" ||
     !PLUGIN.test(item["pluginId"]) ||
     typeof item["manifestVersion"] !== "string" ||
     !VERSION.test(item["manifestVersion"]) ||
-    typeof item["manifestSha256"] !== "string" ||
-    !DIGEST.test(item["manifestSha256"]) ||
+    !optionalDigest(item["manifestSha256"]) ||
     typeof source["eventId"] !== "string" ||
     !DIGEST.test(source["eventId"]) ||
     typeof source["rawSha256"] !== "string" ||
     !DIGEST.test(source["rawSha256"]) ||
-    !isoTime(source["receivedAt"]) ||
-    !Number.isSafeInteger(attempt["generation"]) ||
-    (attempt["generation"] as number) < 0 ||
-    !Number.isSafeInteger(attempt["expiresAt"])
+    !isoTime(source["receivedAt"])
   )
     throw invalid();
   for (const field of ["from", "subject"] as const)
@@ -146,15 +159,22 @@ export async function parseFumiOffer(value: unknown): Promise<FumiOffer> {
   if (input["text"] !== undefined && !bounded(input["text"], 16 * 1024)) throw invalid();
   const domain = input["authenticatedDomain"];
   if (domain !== undefined && domain !== null && !bounded(domain, 255)) throw invalid();
-  if ((await ownerRequestSha256(item)) !== item["requestSha256"]) throw invalid();
-  return item as unknown as FumiOffer;
+  const bodySha256 = await ownerRequestSha256(item);
+  if (item["requestSha256"] !== undefined && item["requestSha256"] !== bodySha256) throw invalid();
+  return { ...item, bodySha256 } as unknown as FumiOffer;
 }
 
+/** The answer in the form of the request: the digest is returned only when it was sent. */
 export function receiptOf(request: ReceiptRequest, result: OwnerResult): OwnerReceipt {
+  const { operationId, requestSha256 } = request;
   return {
     schemaVersion: 1,
-    operationId: request.operationId,
-    requestSha256: request.requestSha256,
+    operationId,
+    ...(requestSha256 === undefined ? {} : { requestSha256 }),
     result,
   };
+}
+/** Whether the request means the stored operation. Without a digest, its id says so. */
+export function sameRequest(request: ReceiptRequest, storedSha256: string): boolean {
+  return request.requestSha256 === undefined || request.requestSha256 === storedSha256;
 }

@@ -80,7 +80,7 @@ const status = ({ operationId, requestSha256 }: FumiOfferRequest) => ({
   operationId,
   requestSha256,
 });
-async function stored(request: FumiOfferRequest) {
+async function stored(request: Pick<FumiOfferRequest, "source">) {
   const read = await readTerminal(env.DATA, "v-point-pay-email", request.source.rawSha256);
   return read.outcome === "found" ? read.manifest : null;
 }
@@ -241,6 +241,23 @@ it("keeps one run per message: a lost answer repeats it and a changed input conf
   });
   expect((await stub.fumiOffer(other)).result).toBe("handled");
   expect(JSON.stringify(await stored(request))).toBe(digest);
+});
+
+it("stores a notice offered without digests or an attempt, once per operation", async () => {
+  const stub = session();
+  const {
+    requestSha256: _digest,
+    attempt: _attempt,
+    manifestSha256: _pin,
+    ...short
+  } = await offer();
+  const { schemaVersion, operationId } = short;
+  const handled = { schemaVersion, operationId, result: "handled" };
+  expect(await stub.fumiOffer(short)).toStrictEqual(handled);
+  const digest = JSON.stringify(await stored(short));
+  expect(await stub.fumiOffer(short)).toStrictEqual(handled);
+  expect(await stub.fumiReceipt({ schemaVersion, operationId })).toStrictEqual(handled);
+  expect(JSON.stringify(await stored(short))).toBe(digest);
 });
 
 it("does not store on an expired attempt or an unknown manifest pin", async () => {

@@ -3,7 +3,7 @@
 // it. Nothing is claimed: Fumi's rules decide what happens to the mail, and no
 // login or collection starts from it.
 //
-// The run is named by Fumi's operation and its attempt by the request digest, so
+// The run is named by Fumi's operation and its attempt by the body's digest, so
 // the stored terminal is itself the receipt and no table keeps one.
 import { persistRun } from "../../../packages/collection/src/writer.ts";
 import { sha256Hex as bytesSha256Hex } from "../../../packages/collection/src/digest.ts";
@@ -21,11 +21,11 @@ import {
   parseFumiOffer,
   parseReceiptRequest,
   receiptOf,
+  sameRequest,
   sha256Hex,
   type FumiOffer,
   type OwnerReceipt,
   type OwnerResult,
-  type ReceiptRequest,
 } from "./fumi-offer";
 
 const CARD_USE_NOTICE_SOURCE = "card-use-notice";
@@ -49,9 +49,7 @@ export const CARD_USE_NOTICE_MANIFEST_JSON = JSON.stringify({
   ).join(" || "),
 });
 
-function attemptOf(request: ReceiptRequest): string {
-  return `request-${request.requestSha256}`;
-}
+const ATTEMPT_PREFIX = "request-";
 
 async function cardUseNoticeRunPlan(
   offer: FumiOffer,
@@ -72,7 +70,7 @@ async function cardUseNoticeRunPlan(
       producer: CARD_USE_NOTICE_PRODUCER,
       producerVersion: CARD_USE_NOTICE_MANIFEST_VERSION,
       runId: offer.operationId,
-      attemptId: attemptOf(offer),
+      attemptId: `${ATTEMPT_PREFIX}${offer.bodySha256}`,
       acquisitionSessionRef: `email-${offer.source.rawSha256}`,
       requestedScope: {
         scopeKind: "unspecified",
@@ -129,7 +127,9 @@ export async function cardUseNoticeReceipt(
   if (stored.outcome !== "found") throw new Error("card_use_notice_terminal_unreadable");
   return receiptOf(
     request,
-    stored.manifest.attemptId === attemptOf(request) ? "handled" : "rejected",
+    sameRequest(request, stored.manifest.attemptId.slice(ATTEMPT_PREFIX.length))
+      ? "handled"
+      : "rejected",
   );
 }
 
@@ -152,8 +152,8 @@ export async function cardUseNoticeOffer(
   };
   if (
     offer.pluginId !== CARD_USE_NOTICE_PLUGIN_ID ||
-    offer.manifestVersion !== CARD_USE_NOTICE_MANIFEST_VERSION ||
-    offer.manifestSha256 !== (await sha256Hex(CARD_USE_NOTICE_MANIFEST_JSON))
+    (offer.manifestSha256 !== undefined &&
+      offer.manifestSha256 !== (await sha256Hex(CARD_USE_NOTICE_MANIFEST_JSON)))
   )
     return answer("rejected", "manifest_mismatch");
   if (template === null) return answer("not_applicable", "unknown_notice");
@@ -161,8 +161,13 @@ export async function cardUseNoticeOffer(
     return answer("not_applicable", "domain_unverified");
   try {
     const persisted = await persistRun(bucket, await cardUseNoticeRunPlan(offer, template.issuer));
+    // The operation is stored with other bytes. Without a request digest its id
+    // alone says that it is the same offer, as in `cardUseNoticeReceipt`.
     if (persisted.outcome === "conflict" && persisted.storedDigest !== null)
-      return answer("rejected", "operation_conflict");
+      return answer(
+        offer.requestSha256 === undefined ? "handled" : "rejected",
+        "operation_conflict",
+      );
     // Also a stored terminal that could not be read back just now.
     if (persisted.outcome === "conflict" || persisted.outcome === "incomplete")
       return answer("retryable_error", "store_unavailable");

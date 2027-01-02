@@ -411,7 +411,8 @@ for current behavior.
   amendment 2026-12-11 (accepted, #1900): OTP mail reaches Kogane only through
   Fumi's offer and the acceptance window is four minutes (the email states
   five); amendment 2026-12-11 (accepted, #1922): the legacy `email()` OTP
-  path is removed after the verified cutover
+  path is removed after the verified cutover; amendment 2027-01-02: all three
+  Fumi receivers accept offers without digests, an attempt or a manifest pin
 - [ADR 0112: Pin the branded Stable Chrome payload in collector images](0112-pinned-chrome-collector-builds.md)
   — accepted; signed official package provenance, bounded extraction, retained
   wrapper/channel paths and offline image validation without APT

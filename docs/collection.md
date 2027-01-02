@@ -1340,12 +1340,12 @@ domain. The text is not read here.
 | `fumi-offer-input.json` | `collector_derived` | the exact offered input, source identity and manifest version |
 
 Terminal: `source: card-use-notice`, `producer: collector-card-use-notice`,
-`runId` Fumi's operation id, `attemptId: request-<request digest>`, run window
-Fumi's receipt time, one unit (the issuer, `vpass` or `myjcb`, of kind
-`message`) and one `reencoded` step with no input (ADR 0021), because Fumi keeps
-the original mail. There is no schedule: a run exists only when a mail arrives,
-so a day without one says nothing. The collection quality summary still counts
-the days since the last run and calls the source `stale` after three.
+`runId` Fumi's operation id, `attemptId: request-<digest of the offered body>`,
+run window Fumi's receipt time, one unit (the issuer, `vpass` or `myjcb`, of
+kind `message`) and one `reencoded` step with no input (ADR 0021), because Fumi
+keeps the original mail. There is no schedule: a run exists only when a mail
+arrives, so a day without one says nothing. The collection quality summary still
+counts the days since the last run and calls the source `stale` after three.
 
 ### `v-point-pay-email` (Fumi offer to `services/collector-vpoint`)
 

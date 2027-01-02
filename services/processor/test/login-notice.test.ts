@@ -647,6 +647,65 @@ describe("the protocol", () => {
     await expect(loginNoticeOffer(db, envelope, clock)).rejects.toThrow();
   });
 
+  test("the form without digests and an attempt is decided by its operation id alone", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const {
+      requestSha256: _digest,
+      attempt: _attempt,
+      manifestSha256: _pin,
+      ...body
+    } = await offer(sbi(sbiText("2026/12/11 6:00")));
+    const short = { ...body, manifestVersion: "9.9.9" };
+    const request = { schemaVersion: 1, operationId: short.operationId };
+    expect(await loginNoticeReceipt(db, request)).toStrictEqual({
+      schemaVersion: 1,
+      operationId: short.operationId,
+      result: "not_found",
+    });
+    const handled = { schemaVersion: 1, operationId: short.operationId, result: "handled" };
+    for (const sent of [short, short, { ...short, input: {} }])
+      expect(await loginNoticeOffer(db, sent, clock)).toStrictEqual(handled as never);
+    expect(await loginNoticeReceipt(db, request)).toStrictEqual(handled as never);
+    // The stored digest is the body's, so the earlier form is still told apart.
+    const requestSha256 = await ownerRequestSha256(short);
+    expect(await loginNoticeOffer(db, { ...short, requestSha256 }, clock)).toStrictEqual({
+      ...handled,
+      requestSha256,
+    } as never);
+    expect(
+      (await loginNoticeReceipt(db, { ...request, requestSha256: await digest("x") })).result,
+    ).toBe("rejected");
+  });
+
+  test("a retry that lost its digest and attempt between two sends gets the stored answer", async () => {
+    await login("sbi-securities", "foreign-kabu-app", "2026-12-10T21:00:49.000Z");
+    const request = await offer(sbi(sbiText("2026/12/11 6:00")));
+    // The first send expired before the claim, so nothing was written.
+    expect((await loginNoticeOffer(db, request, () => NOW + 6_000)).result).toBe("retryable_error");
+    const { requestSha256: _digest, attempt: _attempt, ...resent } = request;
+    for (let send = 0; send < 2; send += 1)
+      expect((await loginNoticeOffer(db, resent, clock)).result).toBe("handled");
+    expect(await db.prepare("SELECT request_sha256 FROM login_notice_offers").first()).toEqual({
+      request_sha256: request.requestSha256,
+    });
+  });
+
+  test("a field of the earlier form that is sent is still checked", async () => {
+    const { requestSha256: _digest, ...body } = await offer(sbi(sbiText("2026/12/11 6:00")));
+    for (const wrong of [
+      { ...body, attempt: null },
+      { ...body, attempt: { generation: 0 } },
+      { ...body, manifestSha256: "short" },
+      { ...body, requestSha256: null },
+      { ...body, bodySha256: await ownerRequestSha256(body) },
+    ])
+      await expect(loginNoticeOffer(db, wrong, clock)).rejects.toThrow(
+        "invalid_fumi_owner_request",
+      );
+    const expired = { ...body, attempt: { generation: 0, expiresAt: NOW } };
+    expect((await loginNoticeOffer(db, expired, clock)).result).toBe("retryable_error");
+  });
+
   test("another manifest digest is rejected without a record", async () => {
     const request = await offer(sbi(sbiText("2026/12/11 6:00")), {
       manifestSha256: await digest("old manifest"),

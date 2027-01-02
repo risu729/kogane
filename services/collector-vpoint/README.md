@@ -127,31 +127,37 @@ email and offers it to this entrypoint through its Service Binding.
 owner-approved boundary and recovery behavior.
 
 The existing Worker's named `FumiOffer` entrypoint provides private RPC methods
-`manifest()`, `offer(request)` and
-`receipt({schemaVersion,operationId,requestSha256})`. Its default HTTP routes do
-not expose those methods. An administrator binds Fumi to Worker
-`kogane-vpoint-collector-poc`, entrypoint `FumiOffer`; no bearer secret or
-public endpoint is added. The manifest's exact JSON bytes and digest come from
-Kogane's `src/fumi-offer.ts`, not an edited copy of provider rules in Fumi.
+`manifest()`, `offer(request)` and `receipt({schemaVersion,operationId})`. Its
+default HTTP routes do not expose those methods. An administrator binds Fumi to
+Worker `kogane-vpoint-collector-poc`, entrypoint `FumiOffer`; no bearer secret
+or public endpoint is added. The manifest's exact JSON bytes and digest come
+from Kogane's `src/fumi-offer.ts`, not an edited copy of provider rules in Fumi.
 
 Fumi pins the manifest/version/digest, grants metadata-only matching on
 `subject` and `from`, and separately permits offer fields `from`, `subject`,
 trusted SMTP `envelope`, bounded decoded `text` and `authenticatedDomain`. For
 an authentication code the owner checks its configured recipient and pending
 request. An unrelated or expired OTP returns `not_applicable` without a claim or
-provider call. A new offer's attempt expires within ten seconds and is checked
-in the claim transaction. The host must offer promptly after durable MIME
-extraction, with a short retry cadence; a five-minute repair schedule cannot
-satisfy OTP validity.
+provider call. The host must offer promptly after durable MIME extraction, with
+a short retry cadence; a five-minute repair schedule cannot satisfy OTP
+validity.
 
 `handled` acknowledges durable responsibility. The existing session object
-stores an immutable operation/hash receipt and a queued job before
+stores an immutable receipt for the operation and a queued job before
 acknowledging; an alarm then authenticates and runs the shared terminal-last
-collection. Replays return the same receipt and changed request hashes reject. A
-lost external response is held internally as `uncertain` and is never
-automatically replayed or turned into normal fallback. Small receipts and
-source-deduplication markers are retained indefinitely. `not_found` is used only
-by status lookup; the host must first wait out the sending lease/attempt.
+collection. Replays of an operation return the same receipt. A lost external
+response is held internally as `uncertain` and is never automatically replayed
+or turned into normal fallback. Small receipts and source-deduplication markers
+are retained indefinitely. `not_found` is used only
+by status lookup. While an offer is still being decided it can be followed by
+`handled`, so the host repeats the same operation instead of starting another.
+
+Fumi still sends `requestSha256`, `manifestSha256` and an `attempt` that expires
+within ten seconds, and is dropping them
+([ADR 0111](../../docs/adr/0111-fumi-vpoint-owner-offers.md#amendment-2027-01-02-accept-offers-without-digests-an-attempt-or-a-manifest-pin)).
+Each is optional. When sent, it is checked: a changed request digest is
+`rejected`, an unknown manifest digest too, and an expired attempt claims
+nothing.
 
 Adopted offers never forward; Fumi keeps the message in its own mailbox.
 
