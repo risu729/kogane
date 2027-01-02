@@ -235,17 +235,22 @@ this owner, the login notices
    must still be open.
 2. **The operation id alone says that two offers are the same.** Without
    `requestSha256`, a stored operation is answered with its stored result and
-   the bodies are not compared. With it, another digest is still `rejected`.
+   the bodies are not compared. With it, another digest is still `rejected`. The
+   card-use receiver keeps no record of a mail it declines, so it judges the
+   sender, subject and domain of every offer before it looks at what is stored.
 3. **The answer has the form of the request.** Fumi refuses an answer without
    the digest it sent today, so the digest is returned when it was sent and left
    out otherwise.
 4. **The body's digest is still stored.** The owner computes it as Fumi did,
-   over the body without `requestSha256` and `attempt`. A repeat in the other
-   form therefore has the same digest, no table or stored run changes its form,
-   and Fumi can go back to the earlier form.
-5. **No time limit replaces the attempt.** An owner that answers after Fumi
-   stopped waiting has stored its result, and Fumi reads it with `receipt()` or
-   by repeating the operation. A code is still accepted only inside the window
+   over the body without `requestSha256` and `attempt`. A repeat of the same
+   body therefore has the same digest with or without those two, and no table or
+   stored run changes its form. `manifestSha256` is part of the body: a request
+   digest over a body that gained or lost it is another one.
+5. **No time limit replaces the attempt.** An owner can store `handled` after
+   Fumi stopped waiting. Fumi then reads it with `receipt()` or by repeating the
+   operation, and no login or code is claimed twice. A `not_found` can therefore
+   be followed by a late `handled`. At worst the owner hears of a mail that
+   Kogane also handled. A code is still accepted only inside the window
    of its request.
 6. **`manifestVersion` is information.** No offer is refused because of it. An
    accepted `manifestSha256` is no longer compared with the version beside it.

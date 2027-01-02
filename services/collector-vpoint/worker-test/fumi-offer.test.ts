@@ -172,6 +172,20 @@ describe("private durable owner offers", () => {
     ).toBe("rejected");
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
+  it("keeps the body's digest through the job of an offer that sent none", async () => {
+    provider();
+    const { stub, request } = await fixture();
+    const short = shortForm(request);
+    expect((await stub.fumiOffer(short)).result).toBe("handled");
+    await pauseAlarm(stub);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    await pauseAlarm(stub);
+    const { schemaVersion, operationId } = short;
+    const sealed = { schemaVersion, operationId, requestSha256: await fumiRequestSha256(short) };
+    expect(await stub.fumiReceipt(sealed)).toStrictEqual({ ...sealed, result: "handled" });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await stub.fumiReceipt(sealed)).toStrictEqual({ ...sealed, result: "handled" });
+  });
   it("answers a retry that lost its digest and attempt between two sends", async () => {
     const { stub, request } = await fixture();
     expect((await stub.fumiOffer(request)).result).toBe("handled");

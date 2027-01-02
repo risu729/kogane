@@ -159,5 +159,6 @@ accepts offers and receipts with or without each of them (owner, 2027-01-02
 04:57 UTC), as
 [ADR 0111](0111-fumi-vpoint-owner-offers.md#amendment-2027-01-02-accept-offers-without-digests-an-attempt-or-a-manifest-pin)
 describes. The run's attempt is still named by the digest of the body, now
-computed here. An operation that is already stored is `handled` when it is
-offered again without a request digest, whatever its body.
+computed here. A stored operation that is offered again without a request digest
+is `handled` even if its body differs, as long as it is still one of the two
+authenticated notices.

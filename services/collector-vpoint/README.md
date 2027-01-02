@@ -149,7 +149,8 @@ collection. Replays of an operation return the same receipt. A lost external
 response is held internally as `uncertain` and is never automatically replayed
 or turned into normal fallback. Small receipts and source-deduplication markers
 are retained indefinitely. `not_found` is used only
-by status lookup; the host must first wait out the sending lease/attempt.
+by status lookup. While an offer is still being decided it can be followed by
+`handled`, so the host repeats the same operation instead of starting another.
 
 Fumi still sends `requestSha256`, `manifestSha256` and an `attempt` that expires
 within ten seconds, and is dropping them
