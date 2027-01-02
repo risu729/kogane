@@ -146,7 +146,7 @@ function check(profile: Profile) {
     VALUES(?,?,?,'1.0.1','2099-01-04','ok','[]')`);
     const hold = program + ":" + holding;
     const slot = program + ":" + account;
-    const slots =
+    const slots: [holder: string, bucket: string][] =
       profile === "sparse"
         ? [
             ["A", "bucket-1"],
@@ -170,7 +170,7 @@ function check(profile: Profile) {
       const replacement = s.id();
       standby.run(replacement, artifact, parser);
       captures.push({ run, artifact, parse, replacement, at });
-      if (index > 0) assert.ok(captures[index - 1].artifact < artifact);
+      if (index > 0) assert.ok(captures[index - 1]!.artifact < artifact);
       // Deliberately sparse, contract-level keys in a Ponta-registered
       // programme. The slots here differ from those emitted by the Ponta parser.
       if (profile === "sparse") {
@@ -244,15 +244,16 @@ function check(profile: Profile) {
           result.push([
             match.holder,
             match.bucket,
-            captures[match.index].parse,
+            captures[match.index]!.parse,
             match.fact,
             match.quantity,
           ]);
       }
       return result;
     };
-    const fullMasks = Array.from({ length: 256 }, (_, n) => [n >> 4, n & 15]);
-    const quickMasks = [
+    type Masks = [excluded: number, replaced: number];
+    const fullMasks = Array.from({ length: 256 }, (_, n): Masks => [n >> 4, n & 15]);
+    const quickMasks: Masks[] = [
       [0, 0],
       [1, 0],
       [4, 0],
@@ -266,7 +267,7 @@ function check(profile: Profile) {
     for (const order of orders) {
       db.run("SAVEPOINT claim_order");
       for (const i of order) {
-        const { parse, at } = captures[i];
+        const { parse, at } = captures[i]!;
         for (const c of claims.filter((c) => c.index === i)) {
           insert.run(
             [release, c.fact, c.bucket].join("-"),
