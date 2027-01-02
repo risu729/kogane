@@ -14,6 +14,7 @@ landed later. The [PRESTIA section](#prestia) links both changes.
 | [Reward claim order](rewards.md) | First counterexamples and comparison counts across 24,576 states |
 | [Concurrency](searches.md) | State and path counts, fault traces and SQLite statement reuse in 16 searches |
 | [PRESTIA](#prestia) | Six collection scenarios and the calendar check over 146,097 dates |
+| [Local timeouts](local-runs.md) | Four runs of the 14 ownership cases and a missed request in the alarm test |
 
 The scripts are dated research material. Use a disposable clone with the
 [normal toolchain](../../ci.md#local-commands) and full Git history. They
@@ -135,10 +136,9 @@ The times are individual measurements on a shared machine. Isolation did not
 eliminate timeouts. With the WESTER, exploration and both PRESTIA changes on
 [this base](https://github.com/risu729/kogane/commit/0cf58d5abb28480f046009253fb8a5d8f715b386),
 24 of 25 tests in three Processor files passed. A sole-personal declaration took
-5.86 s against a 5 s limit. In a separate instrumented run, each of the three
-timed-out cases made 401–513 prepare and bind calls combined. None of the other
-eleven exceeded 280. This counts local proxy calls. It cannot isolate the cause
-or measure production D1 latency. No deadlines were extended.
+5.86 s against a 5 s limit. The [per-case measurements](local-runs.md)
+show where the time went in a separate instrumented run. We could not
+isolate the cause. No deadlines were extended.
 
 ## Interpreting the results
 
