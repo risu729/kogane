@@ -1253,7 +1253,8 @@ Fumi is dropping
 ([ADR 0111](adr/0111-fumi-vpoint-owner-offers.md#amendment-2027-01-02-accept-offers-without-digests-an-attempt-or-a-manifest-pin)).
 Each one that is sent is checked, so `attempt_expired` and `manifest_mismatch`
 for a digest arise only then. Without a request digest, a stored operation is
-answered by its ID alone. The receiver below takes the same form.
+answered by its ID alone. The receiver below takes the same form, and checks no
+attempt.
 
 ## 16. Card-use notice receiver (ADR 0159)
 

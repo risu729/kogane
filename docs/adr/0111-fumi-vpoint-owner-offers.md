@@ -232,7 +232,8 @@ this owner, the login notices
    change and repeats after it still carries `manifestSha256` but neither of the
    others. A dropped field that is sent is checked as before: the digest must
    cover the body, the manifest digest must be an accepted one, and the attempt
-   must still be open.
+   must still be open. The card-use receiver claims nothing and has never
+   checked that last one.
 2. **The operation id alone says that two offers are the same.** Without
    `requestSha256`, a stored operation is answered with its stored result and
    the bodies are not compared. With it, another digest is still `rejected`. The
@@ -249,9 +250,9 @@ this owner, the login notices
 5. **No time limit replaces the attempt.** An owner can store `handled` after
    Fumi stopped waiting. Fumi then reads it with `receipt()` or by repeating the
    operation, and no login or code is claimed twice. A `not_found` can therefore
-   be followed by a late `handled`. At worst the owner hears of a mail that
-   Kogane also handled. A code is still accepted only inside the window
-   of its request.
+   be followed by a late `handled`. At worst Fumi notifies the user of a mail
+   that Kogane also handled. A code is still accepted only inside the window of
+   its request.
 6. **`manifestVersion` is information.** No offer is refused because of it. An
    accepted `manifestSha256` is no longer compared with the version beside it.
 
